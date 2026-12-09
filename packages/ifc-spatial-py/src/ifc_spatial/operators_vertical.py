@@ -7,11 +7,12 @@ import numpy as np
 from shapely.geometry import Point as ShapelyPoint
 
 from ifc_spatial.operators_constants import AZIMUTH_TOLERANCE_DEGREES
+from ifc_spatial.operators_constants import CLEAR_HEIGHT_TRANSPARENT
+from ifc_spatial.operators_constants import COINCIDENT_FACES
 from ifc_spatial.operators_constants import COMPASS
 from ifc_spatial.operators_constants import COORDINATE_TOLERANCE
 from ifc_spatial.operators_constants import DIMENSION_TOLERANCE
 from ifc_spatial.operators_constants import FENESTRATION
-from ifc_spatial.operators_constants import FURNISHING
 from ifc_spatial.operators_constants import MIN_INTRUSION
 from ifc_spatial.operators_guards import _geometry_or_answer
 from ifc_spatial.operators_guards import _require
@@ -279,6 +280,12 @@ def distance(model: SpatialModel, a: str, b: str, mode: str = "min") -> Answer[f
     )
 
 
+_SAMPLING_CAVEAT = (
+    "Ein Raster kann eine schmale Unterzugslage zwischen zwei Punkten verfehlen — "
+    "für einen Nachweis das Raster verfeinern."
+)
+
+
 def clear_height(model: SpatialModel, space_global_id: str, samples: int = 5) -> Answer[float]:
     method = f"clearHeight({space_global_id}, samples={samples})"
     subject = _require(model, space_global_id, method)
@@ -313,18 +320,12 @@ def clear_height(model: SpatialModel, space_global_id: str, samples: int = 5) ->
             elif space_global_id not in [e.GlobalId for e in tree.select((x, y, floor_z + 0.05))]:
                 continue
             tested += 1
-            for hit in tree.select_ray((x, y, floor_z), (0.0, 0.0, 1.0), length=modelled + 5.0):
-                element = model.file.by_id(hit.instance.id())
-                if element.is_a() in AIR_TYPES or any(element.is_a(name) for name in FURNISHING):
-                    continue
-                if element.GlobalId == space_global_id:
-                    continue
-                run = float(hit.distance) + (floor_z - float(low[2]))
-                if run <= 0.01:
-                    continue
-                shortest = min(shortest, run)
-                hit_by.setdefault(element.GlobalId, run)
-                break
+            nearest = _nearest_clear_height_hit(model, space_global_id, (x, y, floor_z), float(low[2]), modelled + 5.0)
+            if nearest is None:
+                continue
+            run, global_id = nearest
+            shortest = min(shortest, run)
+            hit_by[global_id] = min(hit_by.get(global_id, run), run)
 
     if tested == 0:
         return undecidable(
@@ -352,8 +353,8 @@ def clear_height(model: SpatialModel, space_global_id: str, samples: int = 5) ->
             if lowering
             else "Kein Bauteil ragt in den Raum — lichte Höhe und Raumkörper stimmen überein. "
         )
-        + "Möblierung (IfcFurnishingElement) ist ausgenommen. Ein Raster kann eine schmale Unterzugslage "
-        "zwischen zwei Punkten verfehlen — für einen Nachweis das Raster verfeinern."
+        + "Möblierung, Treppen, Rampen, Geländer und Bodenaufbauten sind ausgenommen. "
+        + _SAMPLING_CAVEAT
     )
 
     return computed(
@@ -364,6 +365,63 @@ def clear_height(model: SpatialModel, space_global_id: str, samples: int = 5) ->
         method=method,
         caveat=caveat,
     )
+
+
+def _nearest_clear_height_hit(
+    model: SpatialModel, space_global_id: str, origin: tuple[float, float, float], base_z: float, length: float
+) -> tuple[float, str] | None:
+    above = _first_crossings(model, space_global_id, origin, (0.0, 0.0, 1.0), length)
+    left_upwards = {global_id for global_id, (_, leaves) in above.items() if leaves}
+    below = (
+        _first_crossings(model, space_global_id, origin, (0.0, 0.0, -1.0), length, beyond=COINCIDENT_FACES)
+        if left_upwards
+        else {}
+    )
+    underfoot = {global_id for global_id in left_upwards if below.get(global_id, (0.0, False))[1]}
+
+    nearest: tuple[float, str] | None = None
+    for global_id, (first, _) in above.items():
+        if global_id in underfoot:
+            continue
+        run = first + (origin[2] - base_z)
+        if run > 0.01 and (nearest is None or run < nearest[0]):
+            nearest = (run, global_id)
+    return nearest
+
+
+def _first_crossings(
+    model: SpatialModel,
+    space_global_id: str,
+    origin: tuple[float, float, float],
+    direction: tuple[float, float, float],
+    length: float,
+    beyond: float = -1.0,
+) -> dict[str, tuple[float, bool]]:
+    crossings: dict[str, list[tuple[float, bool]]] = {}
+    for hit in model.tree.select_ray(origin, direction, length=length):
+        element = model.file.by_id(hit.instance.id())
+        if element.is_a() in AIR_TYPES or element.GlobalId == space_global_id:
+            continue
+        if _lets_a_clear_height_ray_through(element) or float(hit.distance) <= beyond:
+            continue
+        crossings.setdefault(element.GlobalId, []).append((float(hit.distance), float(hit.dot_product) > 0.0))
+
+    first: dict[str, tuple[float, bool]] = {}
+    for global_id, faces in crossings.items():
+        nearest = min(distance for distance, _ in faces)
+        leaves_first = any(leaves for distance, leaves in faces if distance - nearest <= COINCIDENT_FACES)
+        first[global_id] = (nearest, leaves_first)
+    return first
+
+
+def _lets_a_clear_height_ray_through(element: Any) -> bool:
+    seen: set[int] = set()
+    while element is not None and element.id() not in seen:
+        seen.add(element.id())
+        if any(element.is_a(name) for name in CLEAR_HEIGHT_TRANSPARENT):
+            return True
+        element = next((rel.RelatingObject for rel in getattr(element, "Decomposes", None) or ()), None)
+    return False
 
 
 def _storey_datum_drift(model: SpatialModel) -> float:

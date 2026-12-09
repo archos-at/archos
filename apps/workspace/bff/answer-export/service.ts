@@ -7,11 +7,12 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { getLocale, getTranslations } from '@/i18n/server'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
-import { stripCardMarkers } from '@/lib/text/card-markers'
+import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
 import { buildAnswerDocument, EXPORTED_CAPPED_REASONS, type AnswerConfidence } from './answer-document'
 import { DOCX_MEDIA_TYPE, renderDocx } from './docx'
 import type { AiProvenance } from '@/lib/ai-provenance'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
+import { citationStylesFor } from '@/lib/citations/style'
 
 export interface ExportedAnswer {
   filename: string
@@ -103,16 +104,21 @@ export async function exportAnswerDocument(
     ? await findProjectInOrg(conversation.projectId, session.organizationId)
     : null
 
-  const [t, locale] = await Promise.all([getTranslations(answerExportCopy), getLocale()])
+  const [t, locale, citationStyles] = await Promise.all([
+    getTranslations(answerExportCopy),
+    getLocale(),
+    citationStylesFor(session.organizationId),
+  ])
 
   const blocks = buildAnswerDocument(
     {
       conversationTitle: conversation.title,
       projectName: project?.name ?? null,
       question: questionFor(history, index),
-      answer: stripCardMarkers(answer.content),
+      answer: stripCardMarkers(answer.content, viewCardLabels(metadata.cards)),
       createdAt: new Date(answer.createdAt),
       citations: metadata.citations,
+      citationStyles: citationStyles ?? undefined,
       cards: metadata.cards,
       findings: metadata.findings,
       quoteStamps: readQuoteStamps(metadata),

@@ -29,16 +29,40 @@ class Image:
     dockerfile: str
     target: str = ""
     repo: str = ""
+    generated_by: tuple[str, ...] = ()
+    generated_from: tuple[str, ...] = ()
 
     @property
     def repository(self) -> str:
         return self.repo or f"grid-oib-{self.name}"
 
 
+RELEASE_NOTES_CODE = (
+    "scripts/release_notes.py",
+    "scripts/release_notes_areas.py",
+    "scripts/release_notes_build.py",
+    "scripts/release_notes_rules.py",
+    "scripts/release_notes_translate.py",
+    "releasenotes/config.yaml",
+)
+RELEASE_NOTES_DATA = ("releasenotes/notes", "releasenotes/summaries.yaml", "releasenotes/translations")
+
 IMAGES = (
     Image("backend", context=".", dockerfile="apps/agent-host/Dockerfile", target="release"),
-    Image("frontend", context="apps/workspace", dockerfile="apps/workspace/deploy/Dockerfile"),
-    Image("web", context="apps/website", dockerfile="apps/website/Dockerfile"),
+    Image(
+        "frontend",
+        context="apps/workspace",
+        dockerfile="apps/workspace/deploy/Dockerfile",
+        generated_by=RELEASE_NOTES_CODE,
+        generated_from=RELEASE_NOTES_DATA,
+    ),
+    Image(
+        "web",
+        context="apps/website",
+        dockerfile="apps/website/Dockerfile",
+        generated_by=RELEASE_NOTES_CODE,
+        generated_from=RELEASE_NOTES_DATA,
+    ),
     Image("cms", context="apps/cms", dockerfile="apps/cms/Dockerfile", repo="cms"),
     Image("code-runner", context="apps/code-runner", dockerfile="apps/code-runner/Dockerfile", repo="code-runner"),
     Image(
@@ -47,6 +71,7 @@ IMAGES = (
         dockerfile="apps/browser-renderer/Dockerfile",
         repo="browser-renderer",
     ),
+    Image("files", context="apps/files", dockerfile="apps/files/Dockerfile", repo="files"),
 )
 
 _INSTRUCTION = re.compile(r"^\s*(COPY|ADD)\s+(.*)$", re.IGNORECASE)
@@ -113,10 +138,13 @@ def _tracks(rev: str, path: str) -> bool:
     )
 
 
-def inputs(image: Image, rev: str = "HEAD") -> list[str]:
+def inputs(image: Image, rev: str = "HEAD", *, data: bool = True) -> list[str]:
     dockerfile = _git("show", f"{rev}:{image.dockerfile}")
     paths = {image.dockerfile, _normalise(image.context, ".dockerignore")}
     paths.update(_normalise(image.context, source) for source in copy_sources(dockerfile))
+    paths.update(image.generated_by)
+    if data:
+        paths.update(image.generated_from)
     return sorted(paths)
 
 
@@ -138,11 +166,12 @@ def iso_week(today: datetime.date) -> str:
     return f"{year}-W{week:02d}"
 
 
-def input_hash(image: Image, rev: str = "HEAD", *, week: str) -> str:
-    paths = inputs(image, rev)
+def input_hash(image: Image, rev: str = "HEAD", *, week: str, data: bool = True) -> str:
+    paths = inputs(image, rev, data=data)
     listing = _git("ls-tree", "-r", "--full-tree", rev, "--", *paths)
     tracked = {line.split("\t", 1)[1] for line in listing.splitlines()}
-    missing = [path for path in paths if path != image.dockerfile and not _covered(path, tracked)]
+    generated = {*image.generated_by, *image.generated_from}
+    missing = [path for path in paths if path not in generated | {image.dockerfile} and not _covered(path, tracked)]
     missing = [path for path in missing if not path.endswith(".dockerignore")]
     if missing:
         raise ValueError(f"{image.dockerfile} copies {missing}, which {rev} does not track")
@@ -160,8 +189,8 @@ def _covered(path: str, tracked: set[str]) -> bool:
     return path in tracked or any(name.startswith(path + "/") for name in tracked)
 
 
-def hashes(rev: str = "HEAD", *, week: str) -> dict[str, str]:
-    return {image.name: input_hash(image, rev, week=week) for image in IMAGES}
+def hashes(rev: str = "HEAD", *, week: str, data: bool = True) -> dict[str, str]:
+    return {image.name: input_hash(image, rev, week=week, data=data) for image in IMAGES}
 
 
 def _entry(image: Image, digest: str) -> dict[str, str]:
@@ -170,9 +199,9 @@ def _entry(image: Image, digest: str) -> dict[str, str]:
 
 def plan_pull_request(base: str, *, week: str) -> tuple[list[dict], list[dict]]:
     merge_base = _git("merge-base", base, "HEAD").strip()
-    head = hashes("HEAD", week=week)
+    head = hashes("HEAD", week=week, data=False)
     before = {
-        image.name: input_hash(image, merge_base, week=week)
+        image.name: input_hash(image, merge_base, week=week, data=False)
         for image in IMAGES
         if _tracks(merge_base, image.dockerfile)
     }

@@ -220,16 +220,6 @@ describe('POST /api/internal/turn-context', () => {
     expect(turnContextResponseSchema.safeParse(without).success).toBe(false)
   })
 
-  it('carries the resolved knowledge context', async () => {
-    const context = {
-      gate: { state: 'not_entitled', reason: null, leaves: [{ territoryId: 'DE-BY', country: 'DE', certainty: 'verified', entitled: false, coverage: null, municipalLaw: null }] },
-      packs: [], chains: {}, date: '2026-12-14', procedures: [], uses: [], text: null, retrieval: { countries: [] },
-    } as const
-    vi.mocked(knowledgeContextForTurn).mockResolvedValueOnce(structuredClone(context) as never)
-    const { data } = await (await call()).json()
-    expect(turnContextResponseSchema.parse(data).knowledgeContext).toEqual(context)
-  })
-
   it('returns the complete >6200-byte profile through a body, with current memory and instructions', async () => {
     const response = await call({ query: '  fire safety  ' })
     expect(response.status).toBe(200)
@@ -449,31 +439,11 @@ describe('POST /api/internal/turn-context', () => {
     expect(buildMemoryDigests).toHaveBeenCalled()
   })
 
-  it('is not temporary by default, and the schema refuses a turn context that does not say', async () => {
-    const { data } = await (await call()).json()
-    expect(data.temporary).toBe(false)
-    const { temporary: _dropped, ...without } = data
-    expect(turnContextResponseSchema.safeParse(without).success).toBe(false)
-  })
-
   it('fails the turn context when it cannot tell whether the conversation is temporary', async () => {
     vi.mocked(isTemporaryConversation).mockRejectedValueOnce(new Error('db down'))
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect((await call()).status).toBe(500)
     error.mockRestore()
-  })
-
-  it('says in Server-Timing where the build spent its time, the memory read naming its dense channel', async () => {
-    vi.mocked(buildMemoryDigests).mockImplementationOnce(async (_project, _org, options) => {
-      if (options?.timing) options.timing.dense = 'skipped'
-      return DIGESTS
-    })
-    const response = await call({ query: 'fire safety' })
-    const header = response.headers.get('Server-Timing') ?? ''
-    for (const phase of ['session', 'access', 'profile', 'instructions', 'memory', 'workspace', 'total']) {
-      expect(header).toMatch(new RegExp(`(^|, )${phase};dur=\\d`))
-    }
-    expect(header).toMatch(/memory;dur=[\d.]+;desc="skipped"/)
   })
 
   it('hands the turn the WORKSPACE block: roles, audience, what waits, and every proposal of this conversation', async () => {

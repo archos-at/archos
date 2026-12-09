@@ -47,8 +47,8 @@ export function useCardFit(ref: RefObject<HTMLElement | null>, placement: 'right
       frame = 0
       const bounds = stage()
       if (!bounds) return
-      const shifted = Number.parseFloat(node.style.getPropertyValue('--card-shift')) || 0
-      const fit = fitCard(node.getBoundingClientRect().top + shifted, node.offsetHeight, bounds, side)
+      const hangs = side && node.parentElement ? node.parentElement : node
+      const fit = fitCard(hangs.getBoundingClientRect().top, node.offsetHeight, bounds, side)
       node.style.setProperty('--card-max-height', `${fit.maxHeight}px`)
       node.style.setProperty('--card-shift', `${fit.shift}px`)
     }

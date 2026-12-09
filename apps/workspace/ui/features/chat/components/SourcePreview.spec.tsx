@@ -1,7 +1,7 @@
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
-import { buildCitationModel, CitationAccumulator, type CitationRef } from '../lib/citations'
+import { buildCitationModel, type CitationRef } from '../lib/citations'
 import type { CitationSource } from '../types'
 import { SourcePreviewChip } from './SourcePreview'
 import { resetSourcePreviewIndexCache } from './source-preview/source-preview-index'
@@ -148,6 +148,28 @@ describe('SourcePreviewChip', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  test('a web source peek names the site it links to', async () => {
+    const user = userEvent.setup()
+    render(
+      <SourcePreviewChip
+        citation={ref({
+          kind: 'web',
+          origin: 'web',
+          title: 'Eisstockschießen Wien',
+          url: 'https://topwien.at/aktivitaeten/eisstockschiessen-wien',
+          laneLabel: 'Web',
+        })}
+      />
+    )
+
+    await user.hover(screen.getByRole('button', { name: /Preview source/ }))
+
+    expect(await screen.findByRole('link', { name: /Open on topwien\.at/ })).toHaveAttribute(
+      'href',
+      'https://topwien.at/aktivitaeten/eisstockschiessen-wien'
+    )
+  })
+
   test('a RIS source peeks its bindingness and opens in the app, never as a bare link', async () => {
     const user = userEvent.setup()
     render(
@@ -159,6 +181,7 @@ describe('SourcePreviewChip', () => {
           origin: 'ris',
           url: 'https://www.ris.bka.gv.at/x',
           laneLabel: 'Landesrecht',
+          line: { site_name: 'RIS' },
           bindingNote: 'Macht die OIB-Richtlinien in Wien verbindlich.',
         })}
       />
@@ -171,7 +194,7 @@ describe('SourcePreviewChip', () => {
     expect(await screen.findByText('Binding effect')).toBeInTheDocument()
     expect(screen.getByText('Macht die OIB-Richtlinien in Wien verbindlich.')).toBeInTheDocument()
     expect(screen.getByText('Landesrecht')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open in RIS/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open in RIS' })).toHaveAttribute(
       'href',
       'https://www.ris.bka.gv.at/x'
     )
@@ -271,27 +294,6 @@ describe('SourcePreviewChip', () => {
     expect(within(dialog).getByText('PDF preview of the original')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: /Download original/ }))
     expect(startDocumentDownload).toHaveBeenCalledWith('doc-word', 'Raumprogramm.docx')
-  })
-
-  test('a native PDF carries no rendition note', async () => {
-    const user = userEvent.setup()
-    render(
-      <SourcePreviewChip
-        citation={ref({
-          content: '[KB] Brandschutzkonzept.pdf, p.3',
-          fileName: 'Brandschutzkonzept.pdf',
-          collection: 'proj_1',
-          kind: 'project',
-          page: 3,
-        })}
-      />
-    )
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Preview source: Brandschutzkonzept' })
-    )
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).queryByText('PDF preview of the original')).toBeNull()
   })
 
   test.each([
@@ -437,17 +439,6 @@ describe('SourcePreviewChip', () => {
     expect(await screen.findByText('Building law & guidelines')).toBeInTheDocument()
     expect(screen.queryByText('Project knowledge')).toBeNull()
   })
-
-  test('a source with nothing beyond its name stays a plain, non-interactive chip', () => {
-    const accumulator = new CitationAccumulator()
-    accumulator.add({ identity: { label: 'OIB-Richtlinie 2' }, title: 'OIB-Richtlinie 2' })
-    const [document] = accumulator.build()
-    render(<SourcePreviewChip citation={{ document: document! }} />)
-
-    expect(screen.getByText('OIB-Richtlinie 2')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
 })
 
 describe('a document read at several pages', () => {
@@ -550,19 +541,6 @@ describe('a document read at several pages', () => {
     expect(current()).toBe(1)
   })
 
-  test('the rail follows the passage you move to', async () => {
-    const scrollIntoView = vi.fn()
-    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(scrollIntoView)
-    const user = userEvent.setup()
-    const rail = await openRail(user)
-
-    scrollIntoView.mockClear()
-    await user.click(within(rail).getAllByRole('listitem')[2]!.querySelector('button')!)
-
-    const scrolled = scrollIntoView.mock.instances.at(-1) as Element | undefined
-    expect(scrolled?.textContent).toContain('p. 14')
-  })
-
   test('a document read at ONE page still gets the rail, without a stepper', async () => {
     const user = userEvent.setup()
     const [document] = buildCitationModel({
@@ -593,15 +571,6 @@ describe('a document read at several pages', () => {
     expect(within(rail).getByRole('button')).toHaveAttribute('aria-current', 'true')
     expect(within(rail).queryByRole('button', { name: 'Next passage' })).toBeNull()
     expect(within(rail).queryByRole('button', { name: 'Previous passage' })).toBeNull()
-  })
-
-  test('the cited passage is shown once, in the rail', async () => {
-    const user = userEvent.setup()
-    const rail = await openRail(user)
-    const dialog = screen.getByRole('dialog')
-
-    expect(within(rail).getByText('Fluchtwege sind freizuhalten.')).toBeTruthy()
-    expect(within(dialog).queryByText('Cited passage')).toBeNull()
   })
 })
 

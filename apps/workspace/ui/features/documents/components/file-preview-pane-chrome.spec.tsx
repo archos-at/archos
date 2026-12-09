@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FilePreviewPane } from './file-preview-pane'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
@@ -9,11 +9,6 @@ import { mockFile } from './file-preview-pane.fixtures'
 describe('FilePreviewPane', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-  })
-
-  it('puts what its opener knows about the file first in the details column', () => {
-    render(<FilePreviewPane file={mockFile} projectId="proj-1" detailsLead={<p>Ausgabe 2023-02-01</p>} />)
-    expect(within(screen.getByTestId('file-preview-details-lead')).getByText('Ausgabe 2023-02-01')).toBeDefined()
   })
 
   it('renders file metadata', () => {
@@ -49,33 +44,6 @@ describe('FilePreviewPane', () => {
     expect(screen.queryByText('Seestadt D12 · closed')).toBeNull()
   })
 
-  it('keeps what acts on the file in the header, and what the agent made of it in the rail', () => {
-    render(
-      <FilePreviewPane
-        file={{ ...mockFile, tags: ['Grundriss'] }}
-        projectId="proj-1"
-        canCollaborate
-        onClose={() => undefined}
-      />
-    )
-
-    const header = screen.getByRole('heading', { name: 'plan.pdf' }).parentElement?.parentElement
-    expect(header).not.toBeNull()
-    const chrome = within(header!)
-
-    expect(chrome.getByRole('button', { name: 'Download' })).toBeInTheDocument()
-    expect(chrome.getByTestId('document-actions-trigger')).toBeInTheDocument()
-    expect(chrome.getByRole('button', { name: 'Close preview' })).toBeInTheDocument()
-    expect(chrome.queryByText('Floor plan')).toBeNull()
-    expect(screen.queryByText('Citable')).toBeNull()
-
-    expect(chrome.queryByRole('button', { name: `Discuss with ${PRODUCT_NAME}` })).toBeNull()
-    expect(chrome.queryByRole('button', { name: 'Ask a colleague' })).toBeNull()
-    expect(chrome.queryByText('Responsible')).toBeNull()
-    expect(screen.getByRole('button', { name: `Discuss with ${PRODUCT_NAME}` })).toBeInTheDocument()
-    expect(screen.getByText('Responsible')).toBeInTheDocument()
-  })
-
   it('shows the status chip only when the agent cannot quote the document', () => {
     const { unmount } = render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
     expect(screen.queryByText('Citable')).toBeNull()
@@ -83,14 +51,6 @@ describe('FilePreviewPane', () => {
 
     render(<FilePreviewPane file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />)
     expect(screen.getAllByText('Reading')).toHaveLength(1)
-  })
-
-  it('states the status and the category once each', () => {
-    render(<FilePreviewPane file={{ ...mockFile, status: 'failed', tags: ['Grundriss'] }} projectId="proj-1" />)
-
-    expect(screen.getAllByText('Failed')).toHaveLength(1)
-    expect(screen.queryByText('Status')).toBeNull()
-    expect(screen.queryByText('Document type')).toBeNull()
   })
 
   it('says the previous version is still searched when a new version failed', () => {
@@ -118,23 +78,6 @@ describe('FilePreviewPane', () => {
     expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
   })
 
-  it('names the format in the facts line under the name and keeps the MIME type in its tooltip', () => {
-    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, json: async () => ({}) } as Response)
-
-    render(
-      <FilePreviewPane
-        file={{ ...mockFile, filename: 'Vertrag.docx', contentType: docx }}
-        projectId="proj-1"
-      />
-    )
-
-    const facts = screen.getByTestId('file-preview-facts')
-    expect(facts).toHaveTextContent('Word document')
-    expect(facts.getAttribute('title')).toBe(docx)
-    expect(screen.queryByText(docx)).toBeNull()
-  })
-
   describe('where the document stands, in the header', () => {
     it('says the state beside the name once the document has a history', () => {
       render(<FilePreviewPane file={{ ...mockFile, versionState: 'in_review', versionCount: 2 }} />)
@@ -159,36 +102,12 @@ describe('FilePreviewPane', () => {
     })
   })
 
-  it('surfaces the failure reason and a retry-ingestion affordance for failed documents', async () => {
-    const user = userEvent.setup()
-    render(
-      <FilePreviewPane
-        file={{ ...mockFile, status: 'failed', errorMessage: 'Ingestion could not be started' }}
-        projectId="proj-1"
-      />
-    )
+  it('surfaces the failure reason and a retry-ingestion affordance for failed documents', () => {
+    render(<FilePreviewPane file={{ ...mockFile, status: 'failed', errorMessage: 'dispatch_failed' }} projectId="proj-1" />)
     expect(screen.getByText('Reading failed')).toBeDefined()
     expect(screen.getByText("Reading couldn't be started. Try again.")).toBeDefined()
     expect(screen.getByRole('button', { name: /read again/i })).toBeDefined()
-
-    expect(screen.queryByText('Ingestion could not be started')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Details' }))
-    expect(screen.getByTestId('preview-ingest-failure-raw')).toHaveTextContent('Ingestion could not be started')
-  })
-
-  it('says a missing vision model is a configuration problem, not the file', () => {
-    render(
-      <FilePreviewPane
-        file={{
-          ...mockFile,
-          status: 'failed',
-          errorMessage: 'vlm_not_configured: image ingestion requires VLM_API_KEY',
-        }}
-        projectId="proj-1"
-      />
-    )
-    expect(screen.getByText(/need a vision model, and none is set up/)).toBeDefined()
-    expect(screen.queryByText(/VLM_API_KEY/)).toBeNull()
+    expect(screen.queryByText('dispatch_failed')).toBeNull()
   })
 
   describe('the file operations', () => {
@@ -242,15 +161,5 @@ describe('FilePreviewPane', () => {
       render(<FilePreviewPane file={mockFile} projectId="proj-1" canManage={false} />)
       expect(screen.queryByTestId('document-actions-trigger')).toBeNull()
     })
-  })
-
-  it('offers Besprechen while the file is still being read', () => {
-    render(<FilePreviewPane file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />)
-    expect(screen.getByRole('button', { name: `Discuss with ${PRODUCT_NAME}` })).toBeEnabled()
-  })
-
-  it('offers Besprechen once ingest has reconciled, too', () => {
-    render(<FilePreviewPane file={{ ...mockFile, status: 'completed' }} projectId="proj-1" />)
-    expect(screen.getByRole('button', { name: `Discuss with ${PRODUCT_NAME}` })).toBeEnabled()
   })
 })

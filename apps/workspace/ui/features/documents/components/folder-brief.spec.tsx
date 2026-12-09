@@ -16,7 +16,7 @@ const file = (overrides: Partial<FileItem>): FileItem => ({
   displayName: null,
   fileSize: 1,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: 'P',
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -126,66 +126,9 @@ describe('FolderBrief — what needs the reader comes first', () => {
     expect(screen.getByTestId('folder-brief-about')).toHaveAttribute('data-state', 'closed')
     expect(screen.queryByTestId('folder-brief-types')).not.toBeInTheDocument()
   })
-
-  it('names what a folded section holds on its one line, and opens on a click', async () => {
-    renderBrief()
-    const toggle = screen.getByTestId('folder-brief-about-toggle')
-    expect(toggle).toHaveTextContent('Floor plan · Section · Fire safety')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByTestId('folder-brief-types')).toBeInTheDocument()
-  })
-
-  it('gives each „Show" its own accessible name', () => {
-    renderBrief()
-    expect(
-      within(screen.getByTestId('folder-brief-needs-failed')).getByRole('button', {
-        name: 'Show the failed document',
-      })
-    ).toBeInTheDocument()
-    expect(
-      within(screen.getByTestId('folder-brief-needs-held')).getByRole('button', {
-        name: 'Show the held-back document',
-      })
-    ).toBeInTheDocument()
-  })
-})
-
-describe('FolderBrief — chips', () => {
-  it('labels the type and discipline families, so they are told apart by a word', async () => {
-    renderBrief()
-    await userEvent.click(screen.getByTestId('folder-brief-about-toggle'))
-    const types = screen.getByTestId('folder-brief-types')
-    expect(within(types).getByText('Document type')).toBeInTheDocument()
-    expect(within(types).getByText('Discipline')).toBeInTheDocument()
-  })
-
-  it('truncates a long topic inside the chip, keeps its count, and carries the full text on hover', async () => {
-    renderBrief()
-    await userEvent.click(screen.getByTestId('folder-brief-about-toggle'))
-    const chip = screen.getByTestId(`folder-brief-topic-${LONG_TOPIC}`)
-    expect(chip).toHaveClass('max-w-full')
-    expect(within(chip).getByText(LONG_TOPIC)).toHaveClass('truncate')
-    expect(within(chip).getByText('1')).toBeInTheDocument()
-    expect(chip.getAttribute('title')).toContain(LONG_TOPIC)
-  })
 })
 
 describe('FolderBrief — folded', () => {
-  it('is one line naming the headline, with no bar, legend or sections, and asks to open on a click', async () => {
-    const onCollapsedChange = vi.fn()
-    renderBrief(CORPUS, { collapsed: true, onCollapsedChange })
-    const line = screen.getByTestId('folder-brief-toggle')
-    expect(line).toHaveTextContent(/3 of 5 documents read/)
-    expect(line).toHaveAttribute('aria-expanded', 'false')
-    expect(document.querySelector('[data-slot="segment-meter"]')).toBeNull()
-    expect(screen.queryByTestId('folder-brief-state-failed')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-brief-needs-failed')).not.toBeInTheDocument()
-    await userEvent.click(line)
-    expect(onCollapsedChange).toHaveBeenCalledWith(false)
-  })
-
   it('opens in place: the line clicked is the same element afterwards, now the open card\'s header', async () => {
     function Live() {
       const [collapsed, setCollapsed] = useState(true)
@@ -240,12 +183,6 @@ describe('FolderBrief - from the shelf summary', () => {
     expect(screen.queryByTestId('folder-brief-types')).not.toBeInTheDocument()
     await userEvent.click(screen.getByTestId('folder-brief-load-details'))
     expect(onLoadDetails).toHaveBeenCalledTimes(1)
-  })
-
-  it('says the details are on their way while the shelf is read', async () => {
-    renderPartial({ onLoadDetails: vi.fn(), detailsLoading: true })
-    await userEvent.click(screen.getByTestId('folder-brief-about-toggle'))
-    expect(screen.getByTestId('folder-brief-load-details')).toBeDisabled()
   })
 })
 

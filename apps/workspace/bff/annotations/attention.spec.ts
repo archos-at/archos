@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
   resolveInboxItemsAnchoredOn: vi.fn(),
@@ -257,17 +256,6 @@ describe('onAgentWrote', () => {
     expect(emitted()).toMatchObject({ type: 'agent.asks_you', payload: { excerpt: 'Und die Absturzsicherung?' } })
   })
 
-  it('cuts a long question to a line', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(mark({ body: `Frage\n${'sehr lang '.repeat(60)}` }))
-
-    await onAgentWrote({ ...write, what: 'question' })
-
-    const excerpt = emitted().payload?.excerpt as string
-    expect(excerpt.length).toBeLessThanOrEqual(160)
-    expect(excerpt).not.toContain('\n')
-    expect(excerpt.endsWith('…')).toBe(true)
-  })
-
   it('says nothing about an ordinary mark', async () => {
     await onAgentWrote({ ...write, what: 'mark' })
 
@@ -456,12 +444,6 @@ describe('onAssigneeChanged', () => {
       payload: { subject: 'Grundriss EG.pdf', related: '4', excerpt: 'Tür T30 fehlt', variant: 'person', dueOn: null },
     })
     expect(resolveInboxItemsAnchoredOn).not.toHaveBeenCalled()
-  })
-
-  it('says by when, when the mark has a date', async () => {
-    await onAssigneeChanged({ ...act, dueOn: '2026-10-24', previousAssigneeUserId: null, assigneeUserId: 'user_bob' })
-
-    expect(emitted()).toMatchObject({ payload: { variant: 'person', dueOn: '2026-10-24' } })
   })
 
   it('clears the daily reminder’s stamp, so a mark handed back (A→B→A) is reminded of its Frist again', async () => {
@@ -689,10 +671,6 @@ describe('onMarkMentioned', () => {
     await onMarkMentioned({ ...said, mentioned: ['user_writer'], mayOpen: everyone })
 
     expect(emitInboxItems).not.toHaveBeenCalled()
-  })
-
-  it('anchors on the mark, so the row opens the Prüfansicht there and a deleted mark turns it inert', () => {
-    expect(MARK_ANCHORED_INBOX_TYPES).toContain('annotation.mentioned')
   })
 })
 

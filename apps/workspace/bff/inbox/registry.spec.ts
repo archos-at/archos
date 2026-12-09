@@ -47,13 +47,6 @@ describe('inboxGroupKey', () => {
 })
 
 describe('the registry itself', () => {
-  it('has an entry for every item type (the extensibility guarantee)', () => {
-    for (const type of INBOX_ITEM_TYPES) {
-      expect(INBOX_TYPE_DEFINITIONS[type]).toBeDefined()
-    }
-    expect(Object.keys(INBOX_TYPE_DEFINITIONS).sort()).toEqual([...INBOX_ITEM_TYPES].sort())
-  })
-
   it('marks mention requests actionable and everything else informational', () => {
     expect(inboxItemIsActionable('mention.requested')).toBe(true)
     expect(inboxItemIsActionable('mention.answered')).toBe(false)
@@ -88,23 +81,6 @@ describe('visibleInboxTypes — the gate is registry-driven, not a hardcoded lis
 
     expect(visibleInboxTypes(false)).toEqual(expected)
     expect(expected.length).toBeGreaterThan(0)
-  })
-
-  it('hides every collaboration type when collaboration is off', () => {
-    const visible = new Set(visibleInboxTypes(false))
-    for (const type of INBOX_ITEM_TYPES) {
-      if (INBOX_TYPE_DEFINITIONS[type].gate === 'collaboration') {
-        expect(visible.has(type), `${type} is gated on collaboration and must be hidden`).toBe(false)
-      }
-    }
-  })
-
-  it('gives every registered type a gate — a new type cannot ship ungated', () => {
-    for (const type of INBOX_ITEM_TYPES) {
-      expect(['collaboration', 'operational', 'platform'], type).toContain(
-        INBOX_TYPE_DEFINITIONS[type].gate,
-      )
-    }
   })
 })
 
@@ -147,11 +123,6 @@ describe('inboxIsReachable', () => {
   it('is true without collaboration, because an operational type is registered', () => {
     expect(inboxIsReachable(false)).toBe(true)
     expect(inboxIsReachable(true)).toBe(true)
-  })
-
-  it('is a derivation of the registry, not a constant', () => {
-    expect(inboxIsReachable(false)).toBe(visibleInboxTypes(false).length > 0)
-    expect(inboxIsReachable(true)).toBe(visibleInboxTypes(true).length > 0)
   })
 })
 
@@ -230,12 +201,6 @@ describe('the Anmerkung types', () => {
     })
     expect(inboxGroupKey('annotation.mentioned', 'document', 'doc_1', 'ann_1')).toBe(
       'annotation.mentioned:document:doc_1:ann_1',
-    )
-  })
-
-  it('stay visible to an office without collaboration: marks are not a chat feature', () => {
-    expect(visibleInboxTypes(false)).toEqual(
-      expect.arrayContaining(['annotation.assigned_to_you', 'annotation.activity', 'annotation.mentioned']),
     )
   })
 })

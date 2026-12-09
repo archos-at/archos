@@ -14,12 +14,12 @@ import { hasPassedScreening } from '@/lib/documents/document-reader'
 import { documentDisplayName } from './display-name'
 import { announceNewRevision } from './revision-notify'
 import { isNamespacedAgentDocument } from './agent-namespace'
-import { resolveDocumentFolderPath } from './folder-path'
 import { resolveReviewers } from './reviewers'
 import { readVersionTextForTask } from './version-content'
 import { findPreviousVersion } from './version-repository'
 import type { DocumentVersionEffect, DocumentVersionTransition } from './lifecycle-types'
-import { agentProvenance, ingestPublishedUpload, purgeSupersededChunks } from './version-ingest'
+import { declareDocuments } from '../files/declaration'
+import { ingestPublishedUpload } from './version-ingest'
 
 export interface TransitionInput {
   comment?: string | null
@@ -168,42 +168,18 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
     })
   },
 
-  ingestPublished: async ({ session, document, version, previous }) => {
+  ingestPublished: async ({ session, document, version }) => {
     if (document.authoredBy === 'user') {
-      await ingestPublishedUpload(session, document, version)
+      await ingestPublishedUpload(session.organizationId, document, version)
       return
     }
-
     if (!isNamespacedAgentDocument(document)) {
       console.warn(
         `[documents] published version ${version.id} is not an agent document that may be indexed; not indexed`,
       )
       return
     }
-
-    const { dispatchDocument, AgentAuthoredDocumentNotIndexableError } = await import('./document-dispatch')
-
-    if (previous) {
-      await purgeSupersededChunks(document)
-    }
-
-    try {
-      await dispatchDocument({
-        organizationId: session.organizationId,
-        projectId: document.projectId,
-        documentId: document.id,
-        filename: document.filename,
-        storageKey: version.storageKey,
-        storageBucket: version.storageBucket,
-        collectionName: document.collectionName,
-        folderPath: await resolveDocumentFolderPath(document, session.organizationId),
-        versionId: version.id,
-        provenance: await agentProvenance(session.organizationId, document, version),
-      })
-    } catch (error) {
-      if (!(error instanceof AgentAuthoredDocumentNotIndexableError)) throw error
-      console.warn(`[documents] ingest refused the published version ${version.id}`)
-    }
+    await declareDocuments(session.organizationId, [document.id], { readAgain: true })
   },
 
   announceNewRevision: async ({ session, document, version, previous }) => {

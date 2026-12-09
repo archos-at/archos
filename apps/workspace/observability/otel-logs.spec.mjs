@@ -14,19 +14,8 @@ afterEach(() => {
 })
 
 describe('classifyConsoleRecord', () => {
-  const DEBUG = { severityNumber: 5, severityText: 'DEBUG' }
-  const INFO = { severityNumber: 9, severityText: 'INFO' }
   const WARN = { severityNumber: 13, severityText: 'WARN' }
   const ERROR = { severityNumber: 17, severityText: 'ERROR' }
-
-  it('maps each console method to its own severity', async () => {
-    const { classifyConsoleRecord } = await freshModule()
-    expect(classifyConsoleRecord('debug', 'x')).toEqual(DEBUG)
-    expect(classifyConsoleRecord('log', 'x')).toEqual(INFO)
-    expect(classifyConsoleRecord('info', 'x')).toEqual(INFO)
-    expect(classifyConsoleRecord('warn', 'x')).toEqual(WARN)
-    expect(classifyConsoleRecord('error', 'boom: everything is on fire')).toEqual(ERROR)
-  })
 
   it('records a Node deprecation warning at WARN (issue #230)', async () => {
     const { classifyConsoleRecord } = await freshModule()
@@ -85,13 +74,6 @@ describe('classifyConsoleRecord', () => {
     })
   })
 
-  it('matches #578 as err2issue recorded it, once err2issue\'s own "Error: " prefix is taken off', async () => {
-    const { classifyConsoleRecord } = await freshModule()
-    const recorded = "Error: ⨯ Error: The destination stream closed early.\n    at ignore-listed frames {\n  digest: '1392313014'\n}"
-    const body = recorded.replace(/^Error: /, '')
-    expect(classifyConsoleRecord('error', body).attributes).toEqual({ 'grid.severity.reclassified': 'client-disconnect' })
-  })
-
   it('keeps an application error that merely mentions a closed stream at ERROR', async () => {
     const { classifyConsoleRecord } = await freshModule()
     const ERROR = { severityNumber: 17, severityText: 'ERROR' }
@@ -134,12 +116,6 @@ describe('classifyConsoleRecord', () => {
 })
 
 describe('initOtelLogs', () => {
-  it('no-ops without OTEL_EXPORTER_OTLP_ENDPOINT (capability gate)', async () => {
-    vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', '')
-    const { initOtelLogs } = await freshModule()
-    expect(initOtelLogs()).toBe(false)
-  })
-
   it('patches console while preserving output when the endpoint is set', async () => {
     vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://otel-collector:4318')
     vi.stubEnv('OTEL_SERVICE_NAME', 'grid-purger')

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DOCUMENT_READ_FAMILIES, KNOWN_DOCUMENT_STATUSES, documentReadFamily, documentStatusFacts } from './document-status'
 import {
-  SURFACE_STATES,
   readFamilyOfState,
   stateOfReadFamily,
   surfaceStateOf,
@@ -24,13 +23,13 @@ describe('surfaceStateOf', () => {
     expect(surfaceStateVariant('uploading')).toBe('info')
   })
 
-  it('names each spelling of a state with one word', () => {
-    expect(surfaceStateOf('ready')).toBe('citable')
-    expect(surfaceStateOf('ingested')).toBe('citable')
+  it('names each status with one word, and a synonym of none', () => {
+    expect(surfaceStateOf('completed')).toBe('citable')
+    expect(surfaceStateOf('ready')).toBe('unknown')
     expect(surfaceStateOf('pending')).toBe('reading')
     expect(surfaceStateOf('processing')).toBe('reading')
     expect(surfaceStateOf('quarantined')).toBe('held')
-    expect(surfaceStateOf('error')).toBe('unreadable')
+    expect(surfaceStateOf('failed')).toBe('unreadable')
     expect(surfaceStateOf('uploaded')).toBe('stored')
     expect(surfaceStateOf('cancelled')).toBe('cancelled')
   })
@@ -42,7 +41,7 @@ describe('surfaceStateOf', () => {
   })
 
   it('reads the status the way the column writes it', () => {
-    expect(surfaceStateOf('READY')).toBe('citable')
+    expect(surfaceStateOf('COMPLETED')).toBe('citable')
   })
 
   it('reads the status alone, as the SQL that counts the families does', () => {
@@ -61,9 +60,5 @@ describe('families and states', () => {
     expect(readFamilyOfState('uploading')).toBe('reading')
     expect(documentReadFamily('uploading')).toBe('reading')
     expect(documentReadFamily('quasi-ready')).toBe('reading')
-  })
-
-  it('lists every state once', () => {
-    expect(new Set(SURFACE_STATES).size).toBe(SURFACE_STATES.length)
   })
 })

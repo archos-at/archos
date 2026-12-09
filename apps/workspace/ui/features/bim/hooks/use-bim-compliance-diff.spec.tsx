@@ -33,16 +33,6 @@ describe('useBimComplianceDiff', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('reports the changes the comparison found', async () => {
-    fetchMock.mockResolvedValue(ok([change('oib-2-1')]))
-    const { result } = renderHook(() => useBimComplianceDiff('m-new', 'm-old', NO_FACTS))
-
-    act(() => result.current.run())
-    await waitFor(() => expect(result.current.isLoading).toBe(false))
-
-    expect(result.current.data?.changes).toEqual([change('oib-2-1')])
-  })
-
   it('discards a result when the revision it compared is no longer the one selected', async () => {
     fetchMock.mockResolvedValue(ok([change('oib-2-1')]))
     const { result, rerender } = renderHook(

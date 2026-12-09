@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from functools import cache
 from typing import Any
 
@@ -11,6 +12,7 @@ from agent.common.status_keys import KEY_ACTION_HISTORY_READ
 from agent.common.status_keys import KEY_ACTION_RESULTS_READ
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
 from agent.common.status_keys import KEY_RETRIEVAL_PAGE
+from agent.common.status_keys import KEY_RETRIEVAL_READ
 from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
 from agent.common.tool_declaration import declared_tools
@@ -99,7 +101,7 @@ CHECKPOINT_FROM_NONE = "none"
 LOCATOR_TOOL_BASENAMES = frozenset({READ_PASSAGE_TOOL, READ_FILE_TOOL})
 
 
-MAX_DOCUMENT_CHARS = 32
+MAX_DOCUMENT_CHARS = 64
 
 
 _TOOL_NAME_SEPARATORS = ("__", ".")
@@ -283,28 +285,64 @@ def _filesystem_signature(base: str, args: dict[str, Any]) -> str | None:
 def locator_line(args: Any) -> tuple[str, dict[str, str]] | None:
     if not isinstance(args, dict):
         return None
-    document = str(args.get("document") or "").strip() or _file_path_document(args)
-    if not document:
+    asked = str(args.get("document") or "").strip() or _file_path_document(args)
+    if not asked:
         return None
-    values = {"document": clip(document, MAX_DOCUMENT_CHARS)}
     clause = _clause_argument(args).strip()
-    if clause:
-        return KEY_RETRIEVAL_CLAUSE, {**values, "clause": clause}
     page = args.get("page")
     if page is None or not str(page).strip():
         page = args.get("pages")
-    if page is not None and str(page).strip():
-        return KEY_RETRIEVAL_PAGE, {**values, "page": str(page).strip()}
+    if not clause and (page is None or not str(page).strip()):
+        return None
+    document = person_document_name(asked)
+    if document is None:
+        return KEY_RETRIEVAL_READ, {}
+    values = {"document": clip(document, MAX_DOCUMENT_CHARS)}
+    if clause:
+        return KEY_RETRIEVAL_CLAUSE, {**values, "clause": clause}
+    return KEY_RETRIEVAL_PAGE, values
+
+
+_FILE_EXTENSION_RE = re.compile(r"\.(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{1,5}$")
+_STORED_NAME_RE = re.compile(r"(?:^|[-_])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{10,}$", re.IGNORECASE)
+
+
+def _registered_title(leaf: str) -> str | None:
+    from agent.citations.session import get_session_registry
+    from agent.knowledge.restricted_use import may_name
+
+    registry = get_session_registry()
+    if registry is None:
+        return None
+    for entry in registry.entries_named(leaf):
+        title = (entry.title or "").strip()
+        if title and title.casefold() != leaf.casefold() and may_name(entry.collection):
+            return title
     return None
 
 
-def _file_path_document(args: dict[str, Any]) -> str:
-    path = str(args.get("file_path") or "").strip().rstrip("/")
-    if not path:
-        return ""
-    leaf = path.rsplit("/", 1)[-1]
-    stem = leaf[:-3] if leaf.lower().endswith(".md") and "." in leaf[:-3] else leaf
+def document_title(name: str) -> str | None:
+    from agent.common.norm_registry import guess_display_title
+
+    leaf = name.strip().rsplit("/", 1)[-1].strip()
+    return (_registered_title(leaf) or guess_display_title(leaf)) if leaf else None
+
+
+def person_document_name(name: str) -> str | None:
+    leaf = name.strip().rsplit("/", 1)[-1].strip()
+    if not leaf:
+        return None
+    titled = document_title(leaf)
+    if titled:
+        return titled
+    stem = _FILE_EXTENSION_RE.sub("", _FILE_EXTENSION_RE.sub("", leaf)).strip()
+    if not stem or _STORED_NAME_RE.search(stem):
+        return None
     return stem
+
+
+def _file_path_document(args: dict[str, Any]) -> str:
+    return str(args.get("file_path") or "").strip().rstrip("/").rsplit("/", 1)[-1]
 
 
 def query_text(args: Any) -> str | None:

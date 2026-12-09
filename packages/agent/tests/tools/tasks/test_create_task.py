@@ -27,12 +27,6 @@ class TestTheWire:
         assert payload["kind"] == "submission_check"
         assert payload["goal"] == "Mach den Einreichcheck bis Freitag"
 
-    async def test_the_old_name_of_a_kind_is_sent_by_the_new_one(self, monkeypatch, calls) -> None:
-        responder(monkeypatch, ACCEPTED, calls)
-        await task_tools.run_create_task("einreichcheck", "Prüf das")
-
-        assert calls[0][0]["kind"] == "submission_check"
-
     async def test_it_echoes_the_envelope_unchanged(self, monkeypatch, calls) -> None:
         responder(monkeypatch, ACCEPTED, calls)
         await task_tools.run_create_task("submission_check", "Prüf das")
@@ -172,11 +166,6 @@ class TestWhatTheReaderSees:
         answer = await task_tools.run_create_task("submission_check", "Prüf das")
         assert "Task created" in answer
         assert len(calls) == 1
-
-    async def test_an_answer_with_no_task_id_emits_no_card(self, monkeypatch, calls, registry) -> None:
-        responder(monkeypatch, {**ACCEPTED, "taskId": ""}, calls)
-        await task_tools.run_create_task("submission_check", "Prüf das")
-        assert task_cards(registry) == []
 
 
 @pytest.mark.parametrize("kind", ["compliance_check", "submission_check", "document", "revision"])

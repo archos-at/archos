@@ -2,97 +2,79 @@
  * @vitest-environment node
  */
 
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createZip } from './zip'
 
-vi.mock('server-only', () => ({}))
-
-interface StoredObject {
-  key: string
-  body: string
-  contentType: string | undefined
-  contentEncoding: string | undefined
-  metadata: Record<string, string> | undefined
-  byteLength: number | undefined
-  raw: Uint8Array | undefined
+interface StoredFile {
+  id: string
+  home: string
+  contentType: string
+  bytes: Uint8Array
 }
 
-const stored: StoredObject[] = []
-const deleted: string[] = []
-let sourceBytes = ''
-let sourceBinary: Uint8Array | null = null
-let putFailureSuffix: string | null = null
-function failNextPutFor(suffix: string): void {
-  putFailureSuffix = suffix
-}
+const UPLOAD = '11111111-1111-4111-8111-111111111111'
+const HOME = 'project.p1'
 
-vi.mock('@/lib/s3', () => ({
-  s3Client: {
-    send: async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
-      const name = command.constructor.name
-      const input = command.input
-      if (name === 'GetObjectCommand') {
-        return {
-          Body: {
-            transformToByteArray: async () =>
-              sourceBinary ?? new TextEncoder().encode(sourceBytes),
-          },
-        }
-      }
-      if (name === 'PutObjectCommand') {
-        if (putFailureSuffix && String(input.Key).endsWith(putFailureSuffix)) {
-          putFailureSuffix = null
-          throw new Error('store unavailable')
-        }
-        stored.push({
-          key: String(input.Key),
-          body: String(input.Body),
-          contentType: input.ContentType as string | undefined,
-          contentEncoding: input.ContentEncoding as string | undefined,
-          metadata: input.Metadata as Record<string, string> | undefined,
-          byteLength: (input.Body as Uint8Array | undefined)?.byteLength,
-          raw: input.Body instanceof Uint8Array ? input.Body : undefined,
-        })
-        return {}
-      }
-      if (name === 'ListObjectsV2Command') {
-        const prefix = String(input.Prefix)
-        return { Contents: stored.filter((o) => o.key.startsWith(prefix)).map((o) => ({ Key: o.key })) }
-      }
-      if (name === 'DeleteObjectCommand') {
-        deleted.push(String(input.Key))
-        return {}
-      }
-      throw new Error(`unexpected command ${name}`)
-    },
+const stored: StoredFile[] = []
+const forgotten: string[] = []
+let upload: Uint8Array | null = null
+let uploadSize: number | null = null
+let refuseType: string | null = null
+
+vi.mock('@/lib/files/client', async (original) => ({
+  ...(await original<typeof import('@/lib/files/client')>()),
+  files: {
+    file: vi.fn(async (_organization: string, id: string) =>
+      id === UPLOAD && upload ? { id, home: HOME, media: 'application/x-step', size: uploadSize ?? upload.byteLength, sha256: 'a', pages: null, created: '' } : null
+    ),
+    bytes: vi.fn(async (_organization: string, id: string) => {
+      const held = id === UPLOAD ? upload : (stored.find((file) => file.id === id)?.bytes ?? null)
+      if (!held) throw new Error(`no file ${id}`)
+      return new Response(held as BodyInit)
+    }),
+    upload: vi.fn(async (_organization: string, id: string, sent: { home: string; contentType: string; body: Uint8Array }) => {
+      if (refuseType === sent.contentType) throw new Error('the file service is unavailable')
+      stored.push({ id, home: sent.home, contentType: sent.contentType, bytes: new Uint8Array(sent.body) })
+      return { id }
+    }),
+    forgetFile: vi.fn(async (_organization: string, id: string) => {
+      forgotten.push(id)
+    }),
   },
 }))
 
-vi.mock('@/lib/storage/bucket', () => ({
-  resolveDocumentBucket: (bucket: string | null) => bucket ?? 'grid-documents',
-}))
+const declareDocuments = vi.fn(async (_organization: string, _documents: readonly string[]) => [])
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
+
+interface Completed {
+  run: unknown
+  elements: unknown[]
+  files: { indexFileId: string | null; sourceFileId: string | null; digestFileId: string | null }
+}
 
 const started: unknown[] = []
-const completed: Array<{ run: unknown; elements: unknown[]; indexStorageKey: string | null }> = []
+const completed: Completed[] = []
 const failed: Array<{ modelId: string; runId: string; reason: string }> = []
 let rowStillHeld = true
+let replacedFiles: string[] = []
 
 vi.mock('./extraction-repository', () => ({
   startBimModel: async (input: unknown) => {
     started.push(input)
-    return { modelId: 'model-1', runId: 'run-1' }
+    return { modelId: 'model-1', runId: 'run-1', replacedFiles }
   },
-  completeBimModel: async (input: { run: unknown; elements: unknown[]; indexStorageKey: string | null }) => {
+  completeBimModel: async (input: Completed) => {
     completed.push(input)
     return rowStillHeld
   },
   failBimModel: async (run: { modelId: string; runId: string }, _org: string, reason: string) => {
-    failed.push({ ...run, reason })
+    failed.push({ modelId: run.modelId, runId: run.runId, reason })
     return rowStillHeld
   },
 }))
 
-const { buildBimDerivedKeys, deleteBimDerivedObjects, runBimExtraction } = await import('./service')
+const { MODEL_SOURCE_TYPE, readModelSource, runBimExtraction } = await import('./service')
 
 const VALID_IFC = `ISO-10303-21;
 HEADER;
@@ -109,110 +91,135 @@ ENDSEC;
 END-ISO-10303-21;
 `
 
-const STORAGE_KEY = 'org/org_1/project/p1/doc/d1/haus-a.ifc'
+const text = (value: string): Uint8Array => new TextEncoder().encode(value)
+const ofType = (contentType: string): StoredFile | undefined => stored.find((file) => file.contentType === contentType)
+const read = (file: StoredFile | undefined): string => new TextDecoder().decode(file?.bytes)
 
-function baseInput(dispatchDigest = vi.fn(async () => undefined)) {
-  return {
-    organizationId: 'org_1',
-    projectId: 'p1',
-    documentId: 'd1',
-    filename: 'haus-a.ifc',
-    storageKey: STORAGE_KEY,
-    storageBucket: null,
-    dispatchDigest,
-  }
+function baseInput() {
+  return { organizationId: 'org_1', projectId: 'p1', documentId: 'd1', filename: 'haus-a.ifc', fileId: UPLOAD }
 }
 
 beforeEach(() => {
   stored.length = 0
-  deleted.length = 0
+  forgotten.length = 0
   started.length = 0
   completed.length = 0
   failed.length = 0
   rowStillHeld = true
-  sourceBytes = VALID_IFC
-  sourceBinary = null
-  putFailureSuffix = null
-})
-
-describe('buildBimDerivedKeys', () => {
-  it('keeps the original filename as the digest object’s last path segment', () => {
-    expect(buildBimDerivedKeys(STORAGE_KEY)).toEqual({
-      prefix: 'org/org_1/project/p1/doc/d1/_bim/',
-      digestKey: 'org/org_1/project/p1/doc/d1/_bim/haus-a.ifc',
-      indexKey: 'org/org_1/project/p1/doc/d1/_bim/index.json',
-      sourceKey: 'org/org_1/project/p1/doc/d1/_bim/source.ifc.gz',
-    })
-  })
-
-  it('refuses a key with no directory rather than writing to the bucket root', () => {
-    expect(buildBimDerivedKeys('haus-a.ifc')).toBeNull()
-    expect(buildBimDerivedKeys('some/dir/')).toBeNull()
-  })
+  replacedFiles = []
+  upload = text(VALID_IFC)
+  uploadSize = null
+  refuseType = null
+  declareDocuments.mockClear()
+  declareDocuments.mockResolvedValue([])
 })
 
 describe('runBimExtraction', () => {
-  it('parses, persists and hands the digest to ingestion', async () => {
-    const dispatchDigest = vi.fn(async () => undefined)
-    const outcome = await runBimExtraction(baseInput(dispatchDigest))
+  it('reads the upload from the file service, persists the model and declares its document', async () => {
+    const outcome = await runBimExtraction(baseInput())
 
     expect(outcome).toMatchObject({ modelId: 'model-1', status: 'ready', elementCount: 1 })
     expect(started[0]).toMatchObject({ organizationId: 'org_1', projectId: 'p1', documentId: 'd1' })
     expect(completed[0].elements).toHaveLength(1)
-    expect(dispatchDigest).toHaveBeenCalledWith('org/org_1/project/p1/doc/d1/_bim/haus-a.ifc')
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['d1'])
   })
 
-  it('writes the digest as markdown so the backend reads it as text', async () => {
+  it('stores the index, the digest and the source as three files in the home of the upload, and names them on the model', async () => {
     await runBimExtraction(baseInput())
 
-    const digest = stored.find((object) => object.key.endsWith('/_bim/haus-a.ifc'))
-    expect(digest?.contentType).toBe('text/markdown; charset=utf-8')
-    expect(digest?.body).toContain('# BIM-Modell: Haus A')
+    expect(stored).toHaveLength(3)
+    expect(stored.map((file) => file.home)).toEqual([HOME, HOME, HOME])
+    expect(completed[0].files).toEqual({
+      indexFileId: ofType('application/json')?.id,
+      digestFileId: ofType('text/markdown')?.id,
+      sourceFileId: ofType(MODEL_SOURCE_TYPE)?.id,
+    })
+    expect(new Set(stored.map((file) => file.id)).size).toBe(3)
+  })
 
-    const index = stored.find((object) => object.key.endsWith('/_bim/index.json'))
-    expect(index?.contentType).toBe('application/json')
-    expect(JSON.parse(index?.body ?? '{}')).toMatchObject({ schema: 'IFC4' })
+  it('writes the digest as markdown so the service reads it as text', async () => {
+    await runBimExtraction(baseInput())
+
+    expect(read(ofType('text/markdown'))).toContain('# BIM-Modell: Haus A')
+    expect(JSON.parse(read(ofType('application/json')))).toMatchObject({ schema: 'IFC4' })
+  })
+
+  it('forgets the files of the run before it', async () => {
+    replacedFiles = ['old-index', 'old-source', 'old-digest']
+
+    await runBimExtraction(baseInput())
+
+    expect(forgotten).toEqual(['old-index', 'old-source', 'old-digest'])
   })
 
   it('records a failure instead of throwing when the bytes are not IFC', async () => {
-    sourceBytes = 'this is not an IFC file'
-    const dispatchDigest = vi.fn(async () => undefined)
+    upload = text('this is not an IFC file')
 
-    const outcome = await runBimExtraction(baseInput(dispatchDigest))
+    const outcome = await runBimExtraction(baseInput())
 
     expect(outcome.status).toBe('failed')
     expect(failed[0]).toMatchObject({ modelId: 'model-1', runId: 'run-1' })
     expect(failed[0].reason).toContain('keine gültige IFC-Datei')
     expect(completed).toHaveLength(0)
-    expect(dispatchDigest).not.toHaveBeenCalled()
+    expect(stored).toHaveLength(0)
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
-  it('keeps the extraction when the ingest dispatch fails', async () => {
-    const dispatchDigest = vi.fn(async () => {
-      throw new Error('backend down')
-    })
+  it('refuses an upload above the extraction limit before it reads a byte', async () => {
+    const { files } = await import('@/lib/files/client')
+    uploadSize = Number.MAX_SAFE_INTEGER
 
-    const outcome = await runBimExtraction(baseInput(dispatchDigest))
+    const outcome = await runBimExtraction(baseInput())
+
+    expect(outcome.status).toBe('failed')
+    expect(failed[0].reason).toContain('extraction limit')
+    expect(files.bytes).not.toHaveBeenCalled()
+  })
+
+  it('fails the model whose upload the service no longer holds', async () => {
+    upload = null
+
+    const outcome = await runBimExtraction(baseInput())
+
+    expect(outcome.status).toBe('failed')
+    expect(stored).toHaveLength(0)
+  })
+
+  it('keeps the extraction when the declaration fails', async () => {
+    declareDocuments.mockRejectedValue(new Error('the file service is down'))
+
+    const outcome = await runBimExtraction(baseInput())
 
     expect(outcome.status).toBe('ready')
     expect(completed).toHaveLength(1)
     expect(failed).toHaveLength(0)
+    expect(forgotten).toEqual([])
   })
 
-  it('finishes as the run that started, and hands no digest on once a newer run has the row', async () => {
+  it('finishes as the run that started, and takes its files back once a newer run has the row', async () => {
     rowStillHeld = false
-    const dispatchDigest = vi.fn(async () => undefined)
 
-    const outcome = await runBimExtraction(baseInput(dispatchDigest))
+    const outcome = await runBimExtraction(baseInput())
 
-    expect(completed[0].run).toEqual({ modelId: 'model-1', runId: 'run-1' })
+    expect(completed[0].run).toMatchObject({ modelId: 'model-1', runId: 'run-1' })
     expect(outcome).toEqual({ modelId: 'model-1', status: 'superseded', elementCount: 0 })
-    expect(dispatchDigest).not.toHaveBeenCalled()
+    expect(forgotten.sort()).toEqual(stored.map((file) => file.id).sort())
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(failed).toHaveLength(0)
   })
 
+  it('takes back the index when the digest could not be stored, and fails the model', async () => {
+    refuseType = 'text/markdown'
+
+    const outcome = await runBimExtraction(baseInput())
+
+    expect(outcome.status).toBe('failed')
+    expect(completed).toHaveLength(0)
+    expect(forgotten).toEqual([ofType('application/json')?.id])
+  })
+
   it('does not report a failure for a model a newer run has taken', async () => {
-    sourceBytes = 'this is not an IFC file'
+    upload = text('this is not an IFC file')
     rowStillHeld = false
 
     const outcome = await runBimExtraction(baseInput())
@@ -223,71 +230,36 @@ describe('runBimExtraction', () => {
   })
 })
 
-describe('deleteBimDerivedObjects', () => {
-  it('removes everything under the model’s derived prefix', async () => {
-    await runBimExtraction(baseInput())
-    expect(stored).toHaveLength(3)
-
-    await deleteBimDerivedObjects(STORAGE_KEY, null)
-
-    expect(deleted.sort()).toEqual([
-      'org/org_1/project/p1/doc/d1/_bim/haus-a.ifc',
-      'org/org_1/project/p1/doc/d1/_bim/index.json',
-      'org/org_1/project/p1/doc/d1/_bim/source.ifc.gz',
-    ])
-  })
-
-  it('does nothing for a key with no directory', async () => {
-    await deleteBimDerivedObjects('haus-a.ifc', null)
-    expect(deleted).toEqual([])
-  })
-})
-
-describe('the viewer’s compressed source', () => {
-  it('is stored gzipped, smaller than the original, and says how big the original was', async () => {
+describe('the stored source of a model', () => {
+  it('is stored gzipped and smaller than the model it holds', async () => {
     await runBimExtraction(baseInput())
 
-    const gzip = stored.find((object) => object.key.endsWith('/source.ifc.gz'))
-    expect(gzip).toBeDefined()
-    expect(gzip?.contentEncoding).toBe('gzip')
-    expect(Number(gzip?.metadata?.['uncompressed-length'])).toBeGreaterThan(0)
+    const source = ofType(MODEL_SOURCE_TYPE)
+    expect(new TextDecoder().decode(gunzipSync(source?.bytes as Uint8Array))).toBe(VALID_IFC)
+    expect(source?.bytes.byteLength).toBeLessThan(text(VALID_IFC).byteLength)
   })
 
-  it('actually compresses — STEP is text, and this is the point of the object', async () => {
-    await runBimExtraction(baseInput())
-
-    const gzip = stored.find((object) => object.key.endsWith('/source.ifc.gz'))
-    const original = Number(gzip?.metadata?.['uncompressed-length'])
-    expect(gzip?.byteLength).toBeLessThan(original)
-  })
-
-  it('does not fail the extraction when the compressed write fails', async () => {
-    failNextPutFor('/source.ifc.gz')
+  it('does not fail the extraction when it could not be stored, and the model names no source', async () => {
+    refuseType = MODEL_SOURCE_TYPE
 
     const outcome = await runBimExtraction(baseInput())
 
     expect(outcome.status).toBe('ready')
+    expect(completed[0].files.sourceFileId).toBeNull()
+    expect(completed[0].files.digestFileId).toBe(ofType('text/markdown')?.id)
   })
 
   it('holds the MODEL for a `.ifczip`, not the container', async () => {
-    const archive = createZip([{ path: 'haus-a.ifc', content: VALID_IFC }])
-    sourceBinary = archive
+    upload = createZip([{ path: 'haus-a.ifc', content: VALID_IFC }])
 
     const outcome = await runBimExtraction({ ...baseInput(), filename: 'haus-a.ifczip' })
-    expect(outcome.status).toBe('ready')
 
-    const gzip = stored.find((object) => object.key.endsWith('/source.ifc.gz'))
-    const { gunzipSync } = await import('node:zlib')
-    expect(gzip?.raw).toBeDefined()
-    const written = gunzipSync(gzip?.raw as Uint8Array)
-    expect(new TextDecoder().decode(written)).toBe(VALID_IFC)
-    expect(Number(gzip?.metadata?.['uncompressed-length'])).toBe(
-      new TextEncoder().encode(VALID_IFC).byteLength
-    )
+    expect(outcome.status).toBe('ready')
+    expect(new TextDecoder().decode(gunzipSync(ofType(MODEL_SOURCE_TYPE)?.bytes as Uint8Array))).toBe(VALID_IFC)
   })
 
   it('reports an archive refusal in its own words, not as "not a valid IFC file"', async () => {
-    sourceBinary = createZip([
+    upload = createZip([
       { path: 'haus-a.ifc', content: VALID_IFC },
       { path: 'haus-b.ifc', content: VALID_IFC },
     ])
@@ -298,5 +270,24 @@ describe('the viewer’s compressed source', () => {
     expect(failed[0].reason).toContain('IFC-Archiv')
     expect(failed[0].reason).toContain('exactly one')
     expect(completed).toHaveLength(0)
+  })
+
+  it('is read back unpacked from the stored copy', async () => {
+    stored.push({ id: 'source-1', home: HOME, contentType: MODEL_SOURCE_TYPE, bytes: gzipSync(text(VALID_IFC)) })
+    upload = null
+
+    const source = await readModelSource({ organizationId: 'org_1', sourceFileId: 'source-1', fileId: UPLOAD })
+
+    expect(new TextDecoder().decode(source)).toBe(VALID_IFC)
+  })
+
+  it('is read from the upload, unwrapped again, when the model names no stored copy or the copy is gone', async () => {
+    upload = createZip([{ path: 'haus-a.ifc', content: VALID_IFC }])
+
+    const none = await readModelSource({ organizationId: 'org_1', sourceFileId: null, fileId: UPLOAD })
+    const gone = await readModelSource({ organizationId: 'org_1', sourceFileId: 'gone', fileId: UPLOAD })
+
+    expect(new TextDecoder().decode(none)).toBe(VALID_IFC)
+    expect(new TextDecoder().decode(gone)).toBe(VALID_IFC)
   })
 })

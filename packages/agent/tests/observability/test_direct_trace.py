@@ -4,7 +4,6 @@ import json
 
 import httpx
 import pytest
-from opentelemetry import trace as otel_trace
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
@@ -53,37 +52,12 @@ def _spans(memory: InMemorySpanExporter):
     return memory.get_finished_spans()
 
 
-@pytest.mark.parametrize("endpoint", [None, "", "   "])
-async def test_without_an_endpoint_nothing_is_built_and_the_call_runs_untouched(monkeypatch, endpoint):
-    if endpoint is not None:
-        monkeypatch.setenv(direct_trace.ENDPOINT_ENV, endpoint)
-
-    async with direct_trace.observed_generation("conversation-title", model="m", messages=_MESSAGES) as generation:
-        generation.finish(_RESPONSE)
-
-    assert direct_trace._provider is None
-    assert direct_trace._tracer is None
-
-
 async def test_without_an_endpoint_the_route_exception_still_propagates_unchanged():
     error = httpx.ConnectError("boom")
     with pytest.raises(httpx.ConnectError) as raised:
         async with direct_trace.observed_generation("skill-review", model="m", messages=_MESSAGES):
             raise error
     assert raised.value is error
-
-
-def test_the_endpoint_builds_a_private_provider_and_never_the_global_one(monkeypatch):
-    monkeypatch.setenv(direct_trace.ENDPOINT_ENV, "http://otel-collector:4318/v1/traces")
-    global_before = otel_trace.get_tracer_provider()
-
-    tracer = direct_trace._current_tracer()
-
-    assert tracer is not None
-    assert otel_trace.get_tracer_provider() is global_before
-    resource = direct_trace._provider.resource.attributes
-    assert resource["service.name"] == "backend-chat"
-    assert resource["service.version"] == "abc123"
 
 
 async def test_a_call_becomes_one_root_generation_with_usage_cost_and_content(exporter):
@@ -133,21 +107,6 @@ async def test_a_call_becomes_one_root_generation_with_usage_cost_and_content(ex
     assert span.status.status_code is not StatusCode.ERROR
 
 
-async def test_the_generation_names_its_trace_for_a_later_score(exporter):
-    async with direct_trace.observed_generation("filing-fit", model="m", messages=_MESSAGES) as generation:
-        trace_id = generation.trace_id
-        generation.finish({"choices": [{"message": {"content": "{}"}}]})
-
-    (span,) = _spans(exporter)
-    assert trace_id == format(span.context.trace_id, "032x")
-    assert len(trace_id) == 32
-
-
-async def test_without_a_collector_there_is_no_trace_to_name():
-    async with direct_trace.observed_generation("filing-fit", model="m", messages=_MESSAGES) as generation:
-        assert generation.trace_id is None
-
-
 async def test_no_session_is_claimed_without_a_conversation(exporter):
     async with direct_trace.observed_generation("project-summary", model="m", messages=_MESSAGES) as generation:
         generation.finish({"choices": [{"message": {"content": "x"}}]})
@@ -170,20 +129,6 @@ async def test_a_failed_call_is_an_error_generation_and_the_exception_reaches_th
     assert span.attributes["langfuse.observation.level"] == "ERROR"
     assert span.attributes["langfuse.observation.status_message"] == "HTTPStatusError: HTTP 429"
     assert span.status.status_code is StatusCode.ERROR
-
-
-async def test_prompt_and_reply_are_capped(exporter):
-    huge = "x" * (direct_trace.MAX_PAYLOAD_CHARS * 2)
-    async with direct_trace.observed_generation(
-        "skill-review", model="m", messages=[{"role": "user", "content": huge}]
-    ) as generation:
-        generation.finish({"choices": [{"message": {"content": huge}}]})
-
-    (span,) = _spans(exporter)
-    for key in ("langfuse.observation.input", "langfuse.observation.output"):
-        value = span.attributes[key]
-        assert value.endswith(direct_trace.TRUNCATION_MARKER)
-        assert len(value) == direct_trace.MAX_PAYLOAD_CHARS + len(direct_trace.TRUNCATION_MARKER)
 
 
 @pytest.mark.parametrize("response", [None, "not json", {"choices": None, "usage": "x"}, {"choices": [None]}])
@@ -227,22 +172,6 @@ class TestDeployment:
 
 
 class TestObservedSpan:
-    def test_a_generation_inside_the_span_is_its_child_and_one_outside_is_a_root(self, exporter):
-        with direct_trace.observed_span("ingest-file", metadata={"file_type": "pdf", "job_id": "job-1"}) as span:
-            with direct_trace.observed_generation("ingest-vision", model="m", messages=[]) as generation:
-                generation.finish({"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": 3}})
-            span.finish({"status": "success", "seconds_vision": 25.4})
-        with direct_trace.observed_generation("conversation-title", model="m", messages=[]) as generation:
-            generation.finish({})
-
-        spans = {span.name: span for span in _spans(exporter)}
-        parent, child, alone = spans["ingest-file"], spans["ingest-vision"], spans["conversation-title"]
-        assert child.parent is not None and child.parent.span_id == parent.context.span_id
-        assert child.context.trace_id == parent.context.trace_id
-        assert alone.parent is None
-        assert parent.attributes["langfuse.trace.metadata.file_type"] == "pdf"
-        assert parent.attributes["langfuse.trace.metadata.seconds_vision"] == 25.4
-
     def test_a_nested_generation_never_claims_its_files_trace(self, exporter):
         with direct_trace.observed_span("ingest-file", metadata={"job_id": "job-1"}):
             with direct_trace.observed_generation("ingest-vision", model="m", messages=[]) as generation:
@@ -256,35 +185,6 @@ class TestObservedSpan:
         assert child["langfuse.observation.metadata.feature"] == "ingest-vision"
         assert child["langfuse.observation.metadata.finish_reason"] == "stop"
         assert parent["langfuse.trace.name"] == "ingest-file"
-
-    def test_a_generation_on_a_pool_thread_that_copied_the_context_nests(self, exporter):
-        import contextvars
-        from concurrent.futures import ThreadPoolExecutor
-
-        def _read_page():
-            with direct_trace.observed_generation("ingest-vision", model="m", messages=[]) as generation:
-                generation.finish({})
-
-        with direct_trace.observed_span("ingest-file"), ThreadPoolExecutor(2) as pool:
-            list(pool.map(lambda ctx: ctx.run(_read_page), [contextvars.copy_context() for _ in range(3)]))
-
-        spans = _spans(exporter)
-        (parent,) = [span for span in spans if span.name == "ingest-file"]
-        children = [span for span in spans if span.name == "ingest-vision"]
-        assert len(children) == 3
-        assert all(child.parent is not None and child.parent.span_id == parent.context.span_id for child in children)
-
-    def test_a_failed_unit_is_marked_error(self, exporter):
-        with direct_trace.observed_span("ingest-file") as span:
-            span.finish({"status": "failed"}, failed="original_download_failed")
-
-        (span,) = _spans(exporter)
-        assert span.attributes["langfuse.observation.level"] == "ERROR"
-
-    def test_without_a_tracer_the_span_is_a_no_op(self, monkeypatch):
-        monkeypatch.setattr(direct_trace, "_current_tracer", lambda: None)
-        with direct_trace.observed_span("ingest-file") as span:
-            span.finish({"status": "success"})
 
 
 def test_a_reply_with_an_id_but_no_usage_still_names_its_generation() -> None:

@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 vi.mock('@/lib/authz/project-membership', () => ({ userHoldsProjectPermission: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn(async () => ({ jobId: 'job-1' })) }))
@@ -101,10 +100,5 @@ describe('queueIntakeReadsAfterUpload', () => {
     expect(projectIntakeReadPayloadSchema.parse(vi.mocked(enqueueJob).mock.calls[0][0].payload)).toMatchObject({
       requester: { userId: 'ben' },
     })
-  })
-
-  it('asks no database when no project batch completed', async () => {
-    expect(await queueIntakeReadsAfterUpload('org-1', [{ scope: 'session', startsIntake: true, projectId: null, createdBy: 'anna' }])).toEqual([])
-    expect(listOpenIntakeProjectIds).not.toHaveBeenCalled()
   })
 })

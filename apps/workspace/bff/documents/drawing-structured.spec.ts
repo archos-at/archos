@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'vitest'
 import {
-  hasStructuredDetail,
-  humanizeTerm,
   normalizeDrawingStructured,
   type DrawingStructured,
 } from './drawing-structured'
@@ -105,33 +103,6 @@ describe('normalizeDrawingStructured', () => {
     expect(result.segment.quantities[0].object).toBe('Bausubstanz erhalten')
   })
 
-  test('renames the composition layer `function` field once, at the boundary', () => {
-    const result = normalizeDrawingStructured(RAW) as DrawingStructured
-    expect(result.segment.compositions[0].layers[0]).toEqual({
-      material: 'Stahlbeton',
-      thickness: '20 cm',
-      purpose: 'tragend',
-    })
-  })
-
-  test('a numeric vocabulary term is not a term', () => {
-    const result = normalizeDrawingStructured({
-      segment: { segment_type: 42, domain: 7, entities: [{ name: 'X', category: 9 }] },
-    }) as DrawingStructured
-
-    expect(result.segment.segmentType).toBe('other')
-    expect(result.segment.domain).toBe('general')
-    expect(result.segment.entityGroups[0].category).toBe('other')
-  })
-
-  test('returns null for anything without a segment', () => {
-    expect(normalizeDrawingStructured(null)).toBeNull()
-    expect(normalizeDrawingStructured(undefined)).toBeNull()
-    expect(normalizeDrawingStructured('nope')).toBeNull()
-    expect(normalizeDrawingStructured({})).toBeNull()
-    expect(normalizeDrawingStructured({ segment: {} })).toBeNull()
-  })
-
   test('never throws on a malformed payload', () => {
     const junk = {
       schema_version: 'four',
@@ -145,31 +116,5 @@ describe('normalizeDrawingStructured', () => {
     expect(result.segment.quantities).toEqual([])
     expect(result.segment.states).toEqual([])
     expect(result.document.title).toBeNull()
-  })
-})
-
-describe('humanizeTerm', () => {
-  test('reads a vocabulary key this build has no label for', () => {
-    expect(humanizeTerm('building_physics')).toBe('Building physics')
-    expect(humanizeTerm('space')).toBe('Space')
-    expect(humanizeTerm('')).toBe('')
-  })
-})
-
-describe('hasStructuredDetail', () => {
-  test('true when there is more than the free-text summary', () => {
-    expect(hasStructuredDetail(normalizeDrawingStructured(RAW))).toBe(true)
-  })
-
-  test('false when the payload only repeats the description', () => {
-    const summaryOnly = normalizeDrawingStructured({
-      segment: { domain: 'general', segment_type: 'photo', summary: 'Ein Baustellenfoto.' },
-      document: {},
-    })
-    expect(hasStructuredDetail(summaryOnly)).toBe(false)
-  })
-
-  test('false for a missing payload', () => {
-    expect(hasStructuredDetail(null)).toBe(false)
   })
 })

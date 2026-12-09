@@ -8,16 +8,14 @@ import {
   admin,
   bin,
   closeBinFixtures,
-  collectionRef,
+  declaration,
   db,
   doc,
-  documentService,
   folder,
   folderState,
   folders,
   gf,
   inOrg,
-  lifecycle,
   openBinFixtures,
   pl,
   projectId,
@@ -30,17 +28,9 @@ import {
 } from './folder-bin.fixtures'
 import { projectShelf } from '@/lib/documents/shelf'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(async () => true),
-}))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 const projectState = vi.hoisted(() => ({ closed: false }))
 vi.mock('@/lib/authz/projects', async () => {
   const { NotFoundError } = await import('@/lib/api/errors')
@@ -70,9 +60,6 @@ vi.mock('@/lib/authz/folder-roles', async () => {
   const { levelsOf } = await import('@/lib/projects/folder-bin.fixtures')
   return { heldFolderLevels: vi.fn(async (_org: string, membershipId: string) => levelsOf(membershipId)) }
 })
-vi.mock('@/lib/documents/lifecycle', () => ({
-  redispatchPublishedVersion: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 
 describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', () => {
   beforeAll(openBinFixtures)
@@ -81,10 +68,7 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
     await wipe()
     await seed()
     await setting.saveDeletedFolderContentPolicy(admin, 'unchanged', new Request('http://test'))
-    vi.mocked(collectionRef.purgeIngestedChunks).mockReset()
-    vi.mocked(collectionRef.purgeIngestedChunks).mockResolvedValue(true)
-    vi.mocked(documentService.dispatchDocument).mockClear()
-    vi.mocked(lifecycle.redispatchPublishedVersion).mockClear()
+    vi.mocked(declaration.declareDocuments).mockReset().mockResolvedValue([])
   })
 
   afterAll(closeBinFixtures)

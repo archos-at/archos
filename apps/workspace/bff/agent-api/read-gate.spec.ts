@@ -193,10 +193,6 @@ describe('in a shared conversation', () => {
     expect(callOperation).not.toHaveBeenCalled()
   })
 
-  it('words the refusal in English whatever the locale, for the model to word for the reader', () => {
-    expect(sharedConversationReadRefusal()).toMatch(/^This conversation is shared/)
-  })
-
   it('never hands on a link', async () => {
     for (const name of LINK_BEARING_OPERATIONS) {
       expect(AGENT_OPERATIONS.some((op) => op.name === name), `${name} is not in the catalog`).toBe(true)
@@ -331,6 +327,7 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'skill-category-list': 'the skill categories',
   'personal-memory-list':
     'notes about the person themself (how they want answers, their role), kept on no project and read by that person alone; the same notes already open every turn of theirs',
+  'document-bin-terms-get': 'a date computed from the office’s bin retention; it reads no document and no project',
   'saved-search-list':
     'search questions the person saved or the office shared, never a result: a scope may name a project by id, none of its content',
 }

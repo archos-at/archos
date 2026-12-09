@@ -12,20 +12,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/documents/repository/quarantine-and-retry.ts#listQuarantinedDocuments':
     "The reviewers' queue: held rows are what it lists, and `listQuarantineQueue` authorizes each row with `mayReviewQuarantine`.",
 
-  'lib/documents/repository/ingest-state.ts#listStuckProcessingDocuments':
-    'Sweep: re-dispatches rows left at `processing`, which are held by definition. Returns ids to a worker, nothing to a person.',
-  'lib/documents/repository/ingest-state.ts#listStalePendingDocuments':
-    'Sweep: reads dispatched ingests back from the backend (`reconcileStalePending`) and writes their status. The rows go to a worker, never to a person.',
-  'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts':
-    'Analytics: the attempt count and upload batch of rows a status read just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',
-  'lib/documents/repository/ingest-state.ts#listSettleableDocumentsForIngestJobs':
-    "The settle push: the in-flight rows of jobs the worker says ended, held by definition, each reconciled in its own organization. Nothing to a person; the route answers a count.",
   'lib/documents/repository/quarantine-and-retry.ts#listFailedDocumentPageInOrg':
     'Sweep: the failed-ingestion rescan re-dispatches each id through `reingestDocument`. Ids only, to a job.',
-  'lib/platform/vector-reconcile.ts#liveDocumentsByCollection':
-    'Sweep: which document ids and filenames still have a row, so chunks of deleted documents are purged. A held row is not deleted.',
-  'lib/platform/vector-reconcile.ts#liveDocumentsIn':
-    "The same sweep's second look at one collection right before its delete, so a document filed since the snapshot keeps its chunks. A held row is not deleted either.",
   'lib/session-documents/repository.ts#listSessionDocumentsForCleanup':
     "Discarding a chat erases every attachment's objects, held ones first among them.",
 
@@ -48,24 +36,34 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "Narrows the recipient's own inbox rows to one project; the row exists either way and is redacted at read time by its target's access check.",
   'lib/mentions/repository.ts#deleteOrphanedMentionRequests':
     'Orphan sweep: NOT EXISTS over every row, or a held document loses its mention requests.',
-  'lib/documents/version-repository/content-swap.ts#keyIsUnnamed':
-    "Whether any row still names an object before it is deleted: a held row's object must not be.",
+  'lib/documents/version-repository/content-swap.ts#fileIsUnnamed':
+    "Whether any row still names a file before it is forgotten: a held row's file must not be.",
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
-  'lib/storage/repository.ts#aggregateStorageUsageByOrganization': 'Quota, per organization, for the platform view: every byte.',
+  'lib/annotations/view-backfill.ts#cameraLessPage':
+    "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
+  'lib/files/adopt-stored.ts#housingOf':
+    'The switch to the file service moves the bytes of every row still under an old key into a file, held documents and their versions, photos and views too, filed under their document\'s home. Keys and file ids to the service, never to a person.',
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
+    'Which files only the document being deleted names, held or not, so the file service forgets exactly those. File ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listDocumentIdsUnderPaths':
+    'Which documents lie under a renamed or removed folder, held ones too, so the file service files each under its new path. Ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listShelfDocumentIds':
+    "Which documents a project holds, held ones too, so each is declared with the project's changed facts. Ids only, to the service, never to a person.",
+  'lib/documents/declare-repository.ts#listOrganizationDocumentIds':
+    'The scheduled reconcile declares every document an organisation keeps, held ones too, so the file service agrees with the rows. Ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listOrganizationsWithDocuments':
+    'Which organizations keep a document at all, so the scheduled reconcile declares each one. Organization ids only, to a job.',
+  'lib/storage/repository.ts#countDocumentsByOrganization': 'How many documents each organization keeps, for the platform view and the hourly alert. A number per organization.',
 
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
-  'lib/documents/placement-repository.ts#takeAwaitingPlacementReingest':
-    'The `placement_reingest` job takes the rows placement marked for their re-read. Rows to a job, nothing to a person; a quarantined row is never marked.',
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
   'lib/office-shelf/project-norms/repository.ts#binnedOfficeDocuments':
     "Which office shelf copies a project's norm references name lie in the Papierkorb, so the reference reads as removed. Ids only.",
   'lib/projects/folder-bin-repository.ts#listDocumentPageInFolders':
-    'The Papierkorb purges, takes out of retrieval and restores every document of a folder, in pages for its jobs.',
-  'lib/projects/folder-bin-repository.ts#listRestoringDocumentPage':
-    'The `restore_folder_bin` job re-dispatches the rows its restore stamped; a quarantined row is never stamped. Rows to a job.',
+    'The Papierkorb purges every document of a folder, read in pages.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom':
     "The agent's own reports drawn from a purged folder: the purge marks every one of them, and none of them is an upload.",
   'lib/authz/folder-access-repository.ts#listProjectDocumentCollections':
@@ -86,12 +84,40 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
+    'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
+    'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
+  'lib/bim/model-bounds.ts#boundsState|bimModels':
+    "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag and a file id, no fact.",
+  'lib/bim/extraction-repository.ts#startBimModel|bimModels':
+    'Inside the extraction job: the files the earlier run of this document left, locked so the new run replaces them. File ids to the job, nothing to a person.',
+  'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
+    'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
+  'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
+    'The files the models of the document being deleted name, after its delete read it through its reader. File ids only.',
+  'lib/bim/model-bounds.ts#elementBoxes|bimElements':
+    'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
+  'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
+    'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
+  'lib/annotations/view-backfill.ts#cameraLessPage|bimModels':
+    'Sweep: the model of each stored view without a camera, so the backfill frames it. Ids to a job, nothing to a person.',
+  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
+    'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
     'A correlated count beside the thread document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/review-read-repository.ts#findCandidateDocuments|documentVersions':
     'A correlated count beside the document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/receive-repository.ts#findScreenedRevisionCandidates|documentVersions':
     'The newest version time orders the documents the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A timestamp, no fact.',
+  'lib/annotation-photos/repository.ts#findPhotoWithItem|documentAnnotations':
+    "Who an item's photo is shown to, on a sheet the reader passed first: `getAccessibleDocument` for the office, the guest link's one sheet for a guest.",
+  'lib/review-meetings/repository.ts#versionNumberOf|documentVersions':
+    'The number of the published version of a sheet the minutes draft read through `getAccessibleDocument` first. A number, no fact.',
+  'lib/documents/sheet-revisions-repository.ts#listIssuedRevisions|documentVersions':
+    "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
+  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
+    "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
@@ -107,8 +133,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The fork, the status read and the filing paths, each after reading the document (or writing it a moment ago).',
   'lib/documents/version-repository/lookup.ts#listDocumentVersionSummaries|documentVersions':
     'Annotates rows a listing already narrowed by its reader; ids in, never a project id.',
-  'lib/documents/version-repository/lookup.ts#listDocumentVersionObjects|documentVersions':
-    "Erasing a document's objects, after the delete authorized the document.",
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf|documentVersions':
+    'The files the versions of the document being deleted name, after its delete read it through its reader. File ids only.',
   'lib/documents/version-repository/lookup.ts#nextVersionNumber|documentVersions': 'The key of an upload that is replacing this document. A number, no fact.',
   'lib/documents/version-repository/insert.ts#allocateVersionNumber|documentVersions': 'Inside the insert of a new version. A number, no fact.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
@@ -138,11 +164,15 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':
     'The Fassung number it was set on, of that same document.',
+  'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
+    "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
   'lib/annotations/repository.ts#insertDocumentAnnotations|documentAnnotations':
     "The next number and the count, under the insert's lock, for a document the service read for writing.",
   'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':
     "Carrying a mark (migration 0151): the next number and the count of the replacing document, the close of the replaced one's mark and the linked copy. The service read both documents for writing first (`getAccessibleDocument`, the replacing one found through `loadRevisionFacts` for the reader).",
-  'lib/annotations/repository.ts#listReplies|documentAnnotationReplies':
+  'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
+    "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
+  'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
   'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
     "A subquery correlated to the outer row's `document_annotations.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
@@ -150,6 +180,16 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The estate tree's Fassung count, a subquery correlated to the outer row's `documents.id`; the outer query, and its join to the published version, read `documents` under the search reach (`reachWhere`) or `documentVisibleTo` itself.",
   'lib/annotations/repository.ts#insertAnnotationReply|documentAnnotationReplies':
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
+  'lib/annotations/sheet-number-floor.ts#sheetNumberFloor|documentAnnotations':
+    "The revision-changes job's number floor: the highest item number on the earlier revisions of a sheet the job read through `findDocumentInOrg(SCREENED_ONLY)` and resolved through its revision links. A number, no fact.",
+  'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
+    'Which findings of a comparison already stand as items, keyed by the comparison of a document the revision-changes job read first. Indexes, no fact.',
+  'lib/drawing-reviews/repository.ts#findReview|documentVersions':
+    "The revision number of a review's round, of a document the service read through `getAccessibleDocument` / `requireWritableDocument`, or the annotation service read first.",
+  'lib/drawing-reviews/repository.ts#listReviews|documentVersions':
+    "Each round's revision number, of a document read the same way as for `findReview`.",
+  'lib/drawing-reviews/repository.ts#insertNotes|documentAnnotations':
+    "The change items among the ids a person notes, of a document `noteChanges` read through `getAccessibleDocument` first.",
   'lib/drawing-calibrations/repository.ts#setDrawingCalibration|drawingCalibrations':
     "The page's active calibrations, under the insert's lock, to supersede the same region or refuse an overlap, for a document `setCalibration` read through `getAccessibleDocument(…, 'write')` first.",
 
@@ -182,6 +222,22 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:resolve-document'],
     why: "Learns WHICH document a model id belongs to; `findDocumentForSession` then decides on that document.",
   },
+  'lib/annotations/bcf-export.ts#exportAnnotationsBcf': {
+    makes: ['internal:reloaded'],
+    why: 'The model of the document `getAccessibleDocument` just read for this reader, to name its IfcProject in the BCF file.',
+  },
+  'lib/annotations/bcf-import.ts#importAnnotationsBcf': {
+    makes: ['internal:reloaded'],
+    why: 'The model of the document `requireWritableDocument` just read for this writer, to match the file to its elements.',
+  },
+  'lib/annotations/viewpoint-carry.ts#readyModelOf': {
+    makes: ['internal:reloaded'],
+    why: "The model of the carry's target, which `requireWritableDocument` or the carry's own read authorized a moment ago.",
+  },
+  'lib/annotations/view-place.ts#placeMarkViews': {
+    makes: ['internal:reloaded'],
+    why: 'Whether a document this request already read for the writer is a building model, and which of its elements a new mark names.',
+  },
   'lib/bim/model-service.ts#getModelForDocument': {
     makes: ['internal:reloaded'],
     why: 'The model of a document this request just loaded through `findDocumentForSession`.',
@@ -189,6 +245,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/drawing-calibrations/page-read.ts#activeCalibrationsOfPage': {
     makes: ['internal:reloaded'],
     why: "The measuring tool's read of a page's active calibrations: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
+  },
+  'lib/drawing-symbol-sorting/page-read.ts#symbolSortingOfPage': {
+    makes: ['internal:reloaded'],
+    why: "The counting tool's read of a page's stored symbol sorting: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
   },
   'lib/bim/query.ts#runBimQuery': {
     makes: ['internal:reloaded'],
@@ -218,14 +278,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:identity'],
     why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
   },
-  'lib/documents/repository/storage.ts#findStorageKeyByIdAndCollection': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline presigns a raster slot for the file it is reading (service token, no person).',
-  },
-  'lib/documents/repository/storage.ts#findPageTextTarget': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline presigns the page-text slots for the file it is reading (service token, no person).',
-  },
   'lib/documents/repository/storage.ts#documentExistsInCollection': {
     makes: ['internal:ingest'],
     why: 'The pipeline asks whether the file it just indexed still exists (service token, no person).',
@@ -238,15 +290,56 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: "The permit writer resolves the document the ingest just read (service token, no person); the search serves its record only through SCREENED_ONLY.",
   },
-  'lib/documents/ingest-dispatch.ts#dispatchIngest': { makes: ['internal:ingest'], why: "The dispatch reads the row it sends: whose spend, which rules." },
-  'lib/documents/document-dispatch.ts#dispatchDocument': { makes: ['internal:ingest'], why: 'The one funnel every ingest passes reads its row.' },
-  'lib/documents/extraction-jobs.ts#jobStillOwnsRow': { makes: ['internal:ingest'], why: 'A background job asks whether the row is still its own.' },
-  'lib/documents/ingest-recovery.ts#redispatchStuckDocument': { makes: ['internal:ingest'], why: 'The sweep re-dispatches a stuck row.' },
+  'lib/sheets/repository.ts#findMappableDocument': {
+    makes: ['internal:ingest'],
+    why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
+  },
+  'lib/documents/model-extraction-job.ts#runBimExtractJob': { makes: ['internal:ingest'], why: 'The model job reads the row whose IFC it extracts (no person).' },
+  'lib/files/reading-settled.ts#runReadingSettled': {
+    makes: ['internal:ingest'],
+    why: 'The reading_settled job reads the row the file service told read, to store its facets, page map and permit record only while it is still completed (no person).',
+  },
+  'lib/documents/revision-service.ts#linkChosenRevision': {
+    makes: ['internal:ingest'],
+    why: 'After the file service told the newer document read, the reading_settled job links the Fassung its uploader chose; the older row is checked as passed screening before the link is made (no person).',
+  },
+  'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
+    makes: ['internal:ingest'],
+    why: 'Analytics: the attempt count and upload batch of rows the file service just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments': {
+    makes: ['internal:ingest'],
+    why: 'The declaration to the file service reads every row it declares, quarantined ones included, to say how each is screened. Facts to a service, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listStuckExtractions': {
+    makes: ['internal:ingest'],
+    why: 'Sweep: model extractions whose job was lost, held by definition while they run. Ids to a job, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listUnsettledDocuments': {
+    makes: ['internal:ingest'],
+    why: 'Sweep: rows still in flight are asked of the file service again, held by definition. Rows to a worker, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#organizationsOfDocuments': {
+    makes: ['internal:ingest'],
+    why: 'The file service push names documents, not organizations: which organization each belongs to, so each is reconciled in its own. Ids only.',
+  },
+  'lib/documents/repository/reconcile.ts#rememberReading': {
+    makes: ['internal:ingest'],
+    why: 'A listing keeps on a completed row the reading the file service just told for the revision the row already holds, so later listings need not ask (no person).',
+  },
+  'lib/documents/repository/reconcile.ts#applyFilesState': {
+    makes: ['internal:ingest'],
+    why: 'Writes the state the file service reports onto its row, held ones included, under a row lock and the revision guard. Nothing to a person.',
+  },
   'lib/documents/reindex.ts#runReindexSlice': {
     makes: ['internal:ingest'],
-    why: 'A reindex re-dispatches every row of the project; `dispatchDocument` leaves a quarantine where it is.',
+    why: 'A reindex declares every row of the project again; it skips a quarantined row and one still in flight.',
   },
   'lib/documents/lifecycle.ts#recordUploadedVersion': {
+    makes: ['internal:just-written'],
+    why: 'Reads back the row the upload wrote a moment ago, to record its version.',
+  },
+  'lib/documents/version-creation.ts#recordUploadedVersionOrForget': {
     makes: ['internal:just-written'],
     why: 'Reads back the row the upload wrote a moment ago, to record its version.',
   },
@@ -318,6 +411,10 @@ const GUARDED_TABLES: Record<string, string> = {
   pilotiChanges: 'agent_changes',
   // The scale a person set for a region of a page of one version (migration 0236): a document fact.
   drawingCalibrations: 'drawing_calibrations',
+  // The agent's sorting of a page's symbols into the kinds it names, per version (migration 0296): document facts.
+  drawingSymbolKinds: 'drawing_symbol_kinds',
+  drawingSymbolGroups: 'drawing_symbol_groups',
+  drawingSymbolGroupKinds: 'drawing_symbol_group_kinds',
 }
 
 function documentRelations(): Set<string> {

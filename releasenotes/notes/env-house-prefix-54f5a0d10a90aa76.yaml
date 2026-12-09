@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-27
 operators:
   - >
     Every AIQ_ environment variable is renamed to GRID_ with the same rest, so

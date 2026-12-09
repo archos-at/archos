@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-20
 fixes:
   - >
     Piloti no longer switches to English on its own: pages open in the

@@ -19,10 +19,11 @@ export class SliceAbortedError extends Error {
 }
 
 export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
-  office_rendition: 'rendition',
   bim_extract: 'rendition',
   search_facets_sync: 'search-projection',
+  reading_settled: 'ingestion',
   revision_notice: 'document-notices',
+  revision_changes: 'document-notices',
   document_check: 'document-notices',
   annotation_due_reminders: 'document-notices',
 }

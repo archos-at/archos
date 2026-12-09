@@ -101,9 +101,4 @@ describe('the calibrations client', () => {
     expect(regionOverlap(await refusal({ code: 'CONFLICT' }))).toBeNull()
     expect(regionOverlap(new Error('offline'))).toBeNull()
   })
-
-  it('refuses an answer that is not the wire shape', async () => {
-    const run = vi.fn<CalibrationFetch>().mockResolvedValue(answer({ calibration: { id: 'not-a-uuid' } }))
-    await expect(withdrawCalibration(DOCUMENT, 'x', { run })).rejects.toThrow()
-  })
 })

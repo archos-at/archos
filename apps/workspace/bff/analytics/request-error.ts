@@ -12,6 +12,7 @@ import { isAuthzRefusal } from '@/lib/api/errors'
 import { isProjectClosedBody } from '@/lib/projects/project-status'
 
 import { isFrameworkControlFlow } from './control-flow-error'
+import { databaseUnavailableCode } from '@/lib/db/errors'
 import { getTenantContext } from '@/lib/db/tenant-context'
 
 import { posthogServerSettings, organizationProperties, serverSuperProperties } from './posthog-server'
@@ -77,13 +78,22 @@ export const beforeCapture = (
   if (isClientDisconnect(capture.error)) return false
   if (isUnparseableFormBody(capture.error)) return false
   if (isProjectClosedRefusal(capture.error)) return false
-  if (limiter.consumeRateLimit(fingerprintOf(capture))) return false
+  const unavailable = databaseUnavailableCode(capture.error)
+  const fingerprint = unavailable ? `database-unavailable|${unavailable}` : fingerprintOf(capture)
+  if (limiter.consumeRateLimit(fingerprint)) return false
   const scope = getTenantContext()
   const organizationId = scope?.kind === 'tenant' ? scope.organizationId : null
   return {
     source: 'bff-on-request-error',
     ...serverSuperProperties(),
     ...(organizationId ? organizationProperties(organizationId) : {}),
+    ...(unavailable
+      ? {
+          $exception_fingerprint: fingerprint,
+          $issue_name: `[db] database unavailable (${unavailable})`,
+          database_unavailable_code: unavailable,
+        }
+      : {}),
   }
 }
 

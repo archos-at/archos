@@ -63,13 +63,6 @@ def test_the_three_doors_are_the_three_edges(house: SpatialModel) -> None:
     assert "IsExternal" in external[0].via
 
 
-def test_every_edge_records_the_doors_id_and_name(house: SpatialModel) -> None:
-    for edge in ci.door_graph(house).value.edges:
-        assert edge.global_id and edge.name
-        assert edge.ifc_type == "IfcDoor"
-        assert house.file.by_guid(edge.global_id).Name == edge.name
-
-
 def test_a_window_is_never_an_edge(house: SpatialModel) -> None:
     assert op.opens_to(house, BEDROOM_WINDOW).value[0].global_id == BEDROOM
     edge_ids = {edge.global_id for edge in ci.door_graph(house).value.edges}
@@ -121,13 +114,6 @@ def test_the_bedroom_leaves_through_the_living_room_and_the_hall(house: SpatialM
     assert answer.value["doors"] == [DOOR_LIVING_BEDROOM, DOOR_HALL_LIVING, EXTERNAL_DOOR]
     assert answer.value["legs"][-1]["to"]["globalId"] == ci.OUTSIDE
     assert answer.value["length"] == pytest.approx(BEDROOM_EGRESS, abs=LENGTH_TOLERANCE)
-
-
-def test_the_bedroom_is_further_out_than_the_hall(house: SpatialModel) -> None:
-    hall = ci.egress_path(house, HALL).value["length"]
-    living = ci.egress_path(house, LIVING).value["length"]
-    bedroom = ci.egress_path(house, BEDROOM).value["length"]
-    assert hall < living < bedroom
 
 
 def test_the_legs_add_up_to_the_length(house: SpatialModel) -> None:

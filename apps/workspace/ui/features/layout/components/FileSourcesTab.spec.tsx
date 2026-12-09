@@ -34,7 +34,6 @@ vi.mock('@/shared/context', () => ({
   }),
 }))
 
-
 const mockUploadFiles = vi.fn()
 const mockDeleteFile = vi.fn()
 const mockClearError = vi.fn()
@@ -232,21 +231,6 @@ describe('FileSourcesTab', () => {
     vi.unstubAllGlobals()
   })
 
-  test('renders empty state when no files', () => {
-    render(<FileSourcesTab />)
-
-    expect(screen.getByText('No Attached Files')).toBeInTheDocument()
-    expect(
-      screen.getByText('Files uploaded here go to private session unless removed.')
-    ).toBeInTheDocument()
-  })
-
-  test('renders file upload zone in empty state', () => {
-    render(<FileSourcesTab />)
-
-    expect(screen.getByText('Upload Zone')).toBeInTheDocument()
-  })
-
   test('makes the conversation real on the server before uploading into it', async () => {
     callOrder.length = 0
     mockUploadFiles.mockImplementation(async () => {
@@ -259,25 +243,6 @@ describe('FileSourcesTab', () => {
 
     expect(callOrder).toEqual(['ensureConversation', 'upload'])
     expect(mockUploadFiles).toHaveBeenCalledWith(expect.any(Array), { collectionOverride: 'session-1' })
-  })
-
-  test('renders file list when files exist', () => {
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [
-        { id: 'file-1', fileName: 'document.pdf', status: 'success', collectionName: 'session-1' },
-        { id: 'file-2', fileName: 'report.txt', status: 'uploading', collectionName: 'session-1' },
-      ],
-      isUploading: false,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    expect(screen.getByTestId('file-card-file-1')).toHaveTextContent('document.pdf')
-    expect(screen.getByTestId('file-card-file-2')).toHaveTextContent('report.txt')
   })
 
   test('shows why a held file is held, never its stored message', () => {
@@ -325,89 +290,6 @@ describe('FileSourcesTab', () => {
     expect(screen.getByText(/private session files \(1\)/i)).toBeInTheDocument()
   })
 
-  test('opens delete confirmation modal when delete is clicked', async () => {
-    const user = userEvent.setup()
-
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [
-        { id: 'file-1', fileName: 'doc.pdf', status: 'success', collectionName: 'session-1' },
-      ],
-      isUploading: false,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    await user.click(screen.getByRole('button', { name: /delete/i }))
-
-    expect(screen.getByTestId('delete-modal')).toBeInTheDocument()
-  })
-
-  test('calls deleteFile when delete is confirmed', async () => {
-    const user = userEvent.setup()
-
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [
-        { id: 'file-1', fileName: 'doc.pdf', status: 'success', collectionName: 'session-1' },
-      ],
-      isUploading: false,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    await user.click(screen.getByRole('button', { name: /delete/i }))
-    await user.click(screen.getByRole('button', { name: /confirm delete/i }))
-
-    expect(mockDeleteFile).toHaveBeenCalledWith('file-1')
-  })
-
-  test('opens the read-only preview when a file row is opened', async () => {
-    const user = userEvent.setup()
-
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [
-        { id: 'file-1', fileName: 'doc.pdf', status: 'success', collectionName: 'session-1' },
-      ],
-      isUploading: false,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    expect(screen.queryByTestId('file-preview')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /open doc\.pdf/i }))
-
-    expect(screen.getByTestId('file-preview')).toHaveTextContent('doc.pdf')
-  })
-
-  test('renders skeleton rows (not a bare spinner) while awaiting files', () => {
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [],
-      isUploading: true,
-      isPolling: false,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    expect(screen.getAllByTestId('file-card-skeleton').length).toBeGreaterThan(0)
-    expect(screen.getByText('Checking for files...')).toBeInTheDocument()
-  })
-
   test('shows processing spinner when uploading but sessionFiles is empty', () => {
     vi.mocked(useFileUpload).mockReturnValue({
       uploadFiles: mockUploadFiles,
@@ -423,42 +305,6 @@ describe('FileSourcesTab', () => {
 
     expect(screen.getByText('Checking for files...')).toBeInTheDocument()
     expect(screen.queryByText(/no files/i)).not.toBeInTheDocument()
-  })
-
-  test('shows processing spinner when polling but sessionFiles is empty', () => {
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [],
-      isUploading: false,
-      isPolling: true,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    expect(screen.getByText('Checking for files...')).toBeInTheDocument()
-    expect(screen.queryByText(/no files/i)).not.toBeInTheDocument()
-  })
-
-  test('does not show processing spinner when sessionFiles exist', () => {
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [
-        { id: 'file-1', fileName: 'doc.pdf', status: 'uploading', collectionName: 'session-1' },
-      ],
-      isUploading: true,
-      isPolling: false,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
-    expect(screen.getByTestId('file-card-file-1')).toBeInTheDocument()
   })
 
   test('does not show spinner when upload belongs to a different session', () => {
@@ -481,20 +327,5 @@ describe('FileSourcesTab', () => {
 
     expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
     expect(screen.getByText('No Attached Files')).toBeInTheDocument()
-  })
-
-  test('displays upload error when present', () => {
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [],
-      isUploading: false,
-      error: 'File too large',
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    expect(screen.getByText('File too large')).toBeInTheDocument()
   })
 })

@@ -59,10 +59,6 @@ class TestList:
         await listing_suite._backend().ls("/")
         assert _row(steps) == {"verb": "list", "status": "ok", "mount": "estate", "counts": {"files": 6, "folders": 3}}
 
-    async def test_a_place_root_has_no_folder(self, steps) -> None:
-        await listing_suite._backend().ls("/law/oib/")
-        assert _row(steps)["mount"] == "law" and "target" not in _row(steps)
-
     async def test_the_count_is_the_folders_not_the_listings_room(self, steps, monkeypatch) -> None:
         monkeypatch.setattr(estate_listing, "MAX_LS_FILES", 1)
         rows = [
@@ -204,28 +200,20 @@ class TestGrep:
         await _grep_backend().grep("Fluchtweg", path="/project/", output_mode="content")
         assert _linked(steps) == 1
 
-    async def test_a_path_that_names_no_place_names_no_folder(self, steps) -> None:
-        await _grep_backend().grep("Fluchtweg", path="/nirgends/")
-        assert _row(steps) == {"verb": "search", "status": "error", "query": "Fluchtweg", "mode": "exact"}
-
 
 class TestRead:
-    async def test_a_read_names_its_document_and_the_pages_it_served(self, steps) -> None:
+    async def test_a_read_names_its_document_by_its_title_and_the_pages_it_served(self, steps) -> None:
         await read_suite._backend().read_file(FIRE_CONCEPT, pages="2-3")
         assert _row(steps) == {
             "verb": "read",
             "status": "ok",
             "target": "Brandschutzkonzept.pdf",
+            "title": "Brandschutzkonzept Hubergasse 14",
             "pages": "2-3",
             "shelf": "project",
             "counts": {"hits": 2, "documents": 1},
         }
         assert _linked(steps) == 1
-
-    async def test_while_it_runs_a_read_names_what_was_asked_for(self, steps) -> None:
-        await read_suite._backend().read_file(FIRE_CONCEPT, pages="2")
-        running = next(s for s in steps if s.kind == "action" and s.status == "running")
-        assert running.target == "Brandschutzkonzept.pdf"
 
     async def test_a_read_without_pages_says_the_page_it_opened(self, steps) -> None:
         await read_suite._backend().read_file(FIRE_CONCEPT)

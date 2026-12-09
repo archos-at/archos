@@ -18,6 +18,7 @@ from agent.citations.source_identity import source_origin_token
 from agent.common.knowledge_context import EditionUse
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import kind_for_lane
+from agent.common.web_sources import source_name_at
 
 logger = logging.getLogger(__name__)
 
@@ -81,9 +82,11 @@ def source_entry_to_wire(entry: SourceEntry, *, number: int | None = None) -> di
 
 
 def _line_fields(entry: SourceEntry, use: EditionUse | None) -> dict[str, Any]:
+    public_url = entry.public_url or (use.source_url if use else None)
     return {
         **(role_fields(use) or office_line_fields(entry)),
-        "public_url": entry.public_url or (use.source_url if use else None),
+        "public_url": public_url,
+        "site_name": source_name_at(entry.url or public_url),
         "retrieved_at": entry.retrieved_at,
         "revision": _wire_revision(entry),
     }

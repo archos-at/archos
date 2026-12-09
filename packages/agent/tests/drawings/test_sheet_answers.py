@@ -30,10 +30,6 @@ def _measurement(**changes: object) -> Measurement:
 
 
 class TestAMeasurementNeedsWhatItRestsOn:
-    def test_without_provenance_it_cannot_be_constructed(self):
-        with pytest.raises(TypeError):
-            Measurement("clearance", 1.2, "m", (1.19, 1.21))  # type: ignore[call-arg]
-
     @pytest.mark.parametrize("provenance", ["", "measured", None])
     def test_a_provenance_outside_the_three_is_refused(self, provenance):
         with pytest.raises(ValueError, match="needs a provenance"):

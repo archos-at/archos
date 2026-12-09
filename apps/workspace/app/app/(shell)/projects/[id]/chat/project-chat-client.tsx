@@ -245,7 +245,7 @@ const ProjectChatContent = ({
     <ChatArrivalProvider value={arrival ?? NO_ARRIVAL}>
       <MainLayout
         isAuthenticated={isAuthenticated}
-        onSignIn={signIn}
+        onSignIn={() => void signIn()}
         canCollaborate={canCollaborate}
         canChatInProject={canChatInProject}
       />

@@ -15,8 +15,6 @@ type Params = { id: string }
 const HEARTBEAT_MS = 25_000
 const RETRY_MS = 2_000
 
-export const dynamic = 'force-dynamic'
-
 export const GET = apiRoute<Params>(
   async ({ session, params, request }) => {
     const gated = requireCollaborationEnabled(session)

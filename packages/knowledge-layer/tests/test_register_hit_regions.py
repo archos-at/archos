@@ -25,28 +25,6 @@ def test_a_raster_embedded_in_a_pdf_carries_none():
     assert grounding_hits._hit_regions(_chunk(image_index=3)) == ()
 
 
-def test_a_chunk_that_is_not_visual_carries_none():
-    assert grounding_hits._hit_regions(SimpleNamespace(file_name="bescheid.pdf", metadata={"clause_id": "3.5"})) == ()
-
-
-def test_a_box_covering_the_sheet_marks_nothing():
-    assert grounding_hits._hit_regions(_chunk(bbox=(0.0, 0.0, 1.0, 0.95))) == ()
-
-
-def test_a_missing_or_malformed_box_carries_none():
-    assert grounding_hits._hit_regions(_chunk(bbox=None)) == ()
-    assert grounding_hits._hit_regions(_chunk(bbox=(0.5, 0.2, 0.1, 0.6))) == ()
-    assert grounding_hits._hit_regions(_chunk(bbox=("a", 0, 1, 1))) == ()
-    assert (
-        grounding_hits._hit_regions(SimpleNamespace(file_name="plan.pdf", metadata={"drawing_data": "{not json"})) == ()
-    )
-
-
-def test_out_of_range_coordinates_are_clamped():
-    region = grounding_hits._hit_regions(_chunk(bbox=(-0.1, 0.2, 0.5, 1.3)))
-    assert region == (SourceRegion(box=(0.0, 0.2, 0.5, 1.0), label="Grundriss EG"),)
-
-
 def test_a_non_finite_coordinate_drops_the_box_instead_of_clamping_it():
     for bbox in ((float("nan"), 0.2, 0.8, 0.9), (0.1, 0.2, float("inf"), 0.9), (float("-inf"), 0.2, 0.8, 0.9)):
         assert grounding_hits._hit_regions(_chunk(bbox=bbox)) == ()

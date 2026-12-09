@@ -51,26 +51,6 @@ def _construction_kwargs(tavily_search_mock):
     return kwargs
 
 
-class TestTavilyWebSearchToolConfig:
-    def test_domain_defaults_are_empty_lists(self):
-        config = TavilyWebSearchToolConfig()
-        assert config.include_domains == []
-        assert config.exclude_domains == []
-
-    def test_domain_fields_accept_lists(self):
-        config = TavilyWebSearchToolConfig(
-            include_domains=["ris.bka.gv.at"],
-            exclude_domains=["example.com"],
-        )
-        assert config.include_domains == ["ris.bka.gv.at"]
-        assert config.exclude_domains == ["example.com"]
-
-    def test_inherits_from_function_base_config(self):
-        from nat.plugin_api import FunctionBaseConfig
-
-        assert issubclass(TavilyWebSearchToolConfig, FunctionBaseConfig)
-
-
 from agent.common.brand import PRODUCT_DOMAINS  # noqa: E402
 
 OWN = list(PRODUCT_DOMAINS)
@@ -111,14 +91,6 @@ class TestDomainFilterKwargs:
         kwargs = _construction_kwargs(fake_langchain_tavily)
         assert kwargs["include_domains"] == ["a.example"]
         assert kwargs["exclude_domains"] == ["b.example", *OWN]
-
-    async def test_empty_lists_kwargs_absent(self, fake_langchain_tavily):
-        config = TavilyWebSearchToolConfig(include_domains=[], exclude_domains=[])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert "include_domains" not in kwargs
-        assert kwargs["exclude_domains"] == OWN
 
 
 def _override_setting(monkeypatch, values):

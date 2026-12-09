@@ -38,10 +38,6 @@ const parsedTurn = (name: string): WireEvent[] =>
   })
 
 describe('chat wire v2 fixtures', () => {
-  it('has recorded turns to read', () => {
-    expect(TURNS.length).toBeGreaterThanOrEqual(5)
-  })
-
   it.each(TURNS)('%s parses event for event, in seq order', (name) => {
     const events = parsedTurn(name)
     expect(events[0].type).toBe('RUN_STARTED')

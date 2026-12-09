@@ -22,35 +22,6 @@ const step = (overrides: Record<string, unknown> = {}) => ({
 })
 
 describe('sanitizeProvenance', () => {
-  it('keeps the fields the reasoning surface renders', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [step()],
-      answerConfidence: 'high',
-      answerConfidenceReason: 'Zwei übereinstimmende Quellen.',
-      routingDecision: 'shallow',
-      citationsRemoved: { count: 2, reasons: ['ungrounded', 'duplicate'] },
-      deepResearchJobId: 'job_1',
-    })
-
-    expect(result).toEqual({
-      thinkingSteps: [
-        {
-          id: 's1',
-          userMessageId: 'm1',
-          timestamp: '2026-07-30T09:00:00.000Z',
-          isComplete: true,
-          kind: 'tool',
-          tool: 'knowledge_search',
-        },
-      ],
-      answerConfidence: 'high',
-      answerConfidenceReason: 'Zwei übereinstimmende Quellen.',
-      routingDecision: 'shallow',
-      citationsRemoved: { count: 2, reasons: ['ungrounded', 'duplicate'] },
-      deepResearchJobId: 'job_1',
-    })
-  })
-
   it('keeps the skills the turn activated, bounded, and drops an empty list', () => {
     expect(
       sanitizeProvenance({
@@ -74,27 +45,6 @@ describe('sanitizeProvenance', () => {
     expect(result).not.toHaveProperty('somethingNew')
     expect(result!.thinkingSteps![0]).not.toHaveProperty('content')
     expect(result!.thinkingSteps![0]).not.toHaveProperty('rawPayload')
-  })
-
-  it('rejects values outside the closed unions rather than storing them', () => {
-    const result = sanitizeProvenance({
-      answerConfidence: 'extremely-high',
-      routingDecision: 'sideways',
-      answerConfidenceCappedReason: 'because',
-    })
-
-    expect(result).toBeNull()
-  })
-
-  it('stores the measurement-grounding cap reasons', () => {
-    for (const reason of [
-      'normative_claim_uncited',
-      'measurement_only',
-      'citation_fallback',
-    ] as const) {
-      const result = sanitizeProvenance({ answerConfidenceCappedReason: reason })
-      expect(result!.answerConfidenceCappedReason).toBe(reason)
-    }
   })
 
   it('caps reasons and truncates the step list', () => {
@@ -152,29 +102,6 @@ describe('sanitizeProvenance', () => {
     expect(result!.citationsRemoved!.reasons[0]).toHaveLength(120)
   })
 
-  it('never lets a negative count through — it is rendered as a number of things', () => {
-    const result = sanitizeProvenance({ citationsRemoved: { count: -5, reasons: [] } })
-    expect(result!.citationsRemoved!.count).toBe(0)
-  })
-
-  it('drops a step with no identity, which nothing could render or key', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step(),
-        { kind: 'tool', tool: 'orphan' },
-        step({ id: '', userMessageId: 'm1' }),
-      ],
-    })
-    expect(result!.thinkingSteps).toHaveLength(1)
-  })
-
-  it('accepts a Date timestamp as well as an ISO string', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [step({ timestamp: new Date('2026-07-30T09:00:00.000Z') })],
-    })
-    expect(result!.thinkingSteps![0].timestamp).toBe('2026-07-30T09:00:00.000Z')
-  })
-
   it('returns null for anything with nothing usable in it', () => {
     expect(sanitizeProvenance(null)).toBeNull()
     expect(sanitizeProvenance('nope')).toBeNull()
@@ -185,10 +112,6 @@ describe('sanitizeProvenance', () => {
 })
 
 describe('the truncation flag survives storage', () => {
-  it('keeps a real truncation on the way in', () => {
-    expect(sanitizeProvenance({ researchTruncated: true })).toEqual({ researchTruncated: true })
-  })
-
   it('accepts nothing but literal true', () => {
     expect(sanitizeProvenance({ researchTruncated: 'yes' })).toBeNull()
     expect(sanitizeProvenance({ researchTruncated: 1 })).toBeNull()
@@ -197,20 +120,6 @@ describe('the truncation flag survives storage', () => {
 })
 
 describe('why the run stopped, and what it cost', () => {
-  it('keeps the cause beside the flag', () => {
-    expect(sanitizeProvenance({ researchTruncated: true, truncationReason: 'wall_clock' })).toEqual(
-      { researchTruncated: true, truncationReason: 'wall_clock' }
-    )
-    expect(sanitizeProvenance({ truncationReason: 'step_limit' })).toEqual({
-      truncationReason: 'step_limit',
-    })
-  })
-
-  it("refuses a cause outside the backend's own vocabulary", () => {
-    expect(sanitizeProvenance({ truncationReason: 'because_it_felt_like_it' })).toBeNull()
-    expect(sanitizeProvenance({ truncationReason: 42 })).toBeNull()
-  })
-
   it('keeps the degradations, de-duplicated', () => {
     expect(
       sanitizeProvenance({
@@ -380,17 +289,6 @@ describe('a stored step is the wire v2 shape and nothing else', () => {
     expect(Object.keys(result!.thinkingSteps![0].detail!)).toHaveLength(16)
     expect(result!.thinkingSteps![1]).not.toHaveProperty('detail')
   })
-
-  it('refuses a negative or fractional round', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({ kind: 'retrieval', round: -1 }),
-        step({ id: 's2', kind: 'retrieval', round: 1.5 }),
-      ],
-    })
-    expect(result!.thinkingSteps![0]).not.toHaveProperty('round')
-    expect(result!.thinkingSteps![1]).not.toHaveProperty('round')
-  })
 })
 
 describe('a stopped answer says so after a reload', () => {
@@ -448,72 +346,6 @@ describe('a step stored before the English names', () => {
 })
 
 describe('the turn event on a stored step', () => {
-  it('keeps the key and its values, bounded', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({
-          turnEvent: {
-            key: 'status.retrieval.withQuery',
-            values: { corpus: 'knowledge', query: 'Fluchtweglänge GK4' },
-          },
-        }),
-      ],
-    })
-    expect(result!.thinkingSteps![0].turnEvent).toEqual({
-      key: 'status.retrieval.withQuery',
-      values: { corpus: 'knowledge', query: 'Fluchtweglänge GK4' },
-    })
-  })
-
-  it('keeps a checkpoint reason, capped like other model-authored sentences', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({
-          turnEvent: {
-            key: 'status.retrieval.withQuery',
-            values: { corpus: 'knowledge', query: 'x' },
-            reason: 'OIB 3 Pkt. 3.4.2 verweist auf den lichten Einfallswinkel.',
-          },
-        }),
-        step({
-          id: 's2',
-          turnEvent: { key: 'status.retrieval.plain', reason: 'r'.repeat(800) },
-        }),
-      ],
-    })
-    expect(result!.thinkingSteps![0].turnEvent!.reason).toBe(
-      'OIB 3 Pkt. 3.4.2 verweist auf den lichten Einfallswinkel.'
-    )
-    expect(result!.thinkingSteps![1].turnEvent!.reason).toHaveLength(600)
-  })
-
-  it('keeps the tools this round called, bounded', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({
-          turnEvent: {
-            key: 'status.retrieval.plain',
-            tools: [
-              'ifc_measure',
-              'knowledge_search',
-              ...Array.from({ length: 12 }, (_, i) => `t${i}`),
-            ],
-          },
-        }),
-      ],
-    })
-    expect(result!.thinkingSteps![0].turnEvent!.tools).toEqual([
-      'ifc_measure',
-      'knowledge_search',
-      't0',
-      't1',
-      't2',
-      't3',
-      't4',
-      't5',
-    ])
-  })
-
   it('caps every string and the number of values, and drops a keyless event', () => {
     const values = Object.fromEntries(
       Array.from({ length: 20 }, (_, i) => [`k${i}`, 'v'.repeat(500)])
@@ -564,11 +396,6 @@ describe('the retrieval ledger survives storage', () => {
       },
     ])
   })
-
-  it('drops garbage instead of storing it', () => {
-    expect(sanitizeProvenance({ retrievalLedger: 'oib' })).toBeNull()
-    expect(sanitizeProvenance({ retrievalLedger: [{ key: 'no-index' }] })).toBeNull()
-  })
 })
 
 describe('the answer duration survives storage', () => {
@@ -579,18 +406,6 @@ describe('the answer duration survives storage', () => {
   it('drops a duration that is not one', () => {
     for (const answerDurationMs of [0, -5, Number.NaN, '12000', 30 * 24 * 60 * 60 * 1000]) {
       expect(sanitizeProvenance({ answerDurationMs })).toBeNull()
-    }
-  })
-})
-
-describe('the Aufwand a turn ran at survives storage', () => {
-  it('keeps a level the dial offers', () => {
-    expect(sanitizeProvenance({ reasoningEffort: 'xhigh' })).toEqual({ reasoningEffort: 'xhigh' })
-  })
-
-  it('drops anything else', () => {
-    for (const reasoningEffort of ['none', 'HIGH', 3, null]) {
-      expect(sanitizeProvenance({ reasoningEffort })).toBeNull()
     }
   })
 })

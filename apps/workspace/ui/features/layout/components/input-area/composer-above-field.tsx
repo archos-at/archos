@@ -70,8 +70,8 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
                       shelf: 'session',
                     })
                   }}
-                  onRemove={controller.deleteFile}
-                  onRetry={controller.retryFile}
+                  onRemove={(id) => void controller.deleteFile(id)}
+                  onRetry={(id) => void controller.retryFile(id)}
                   readOnly={controller.cannotContribute}
                 />
               ))}

@@ -347,8 +347,8 @@
     "needs": [],
     "scripts": "in_the_run",
     "restricted": {
-      "kind": "lists_nothing_restricted",
-      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed"
+      "kind": "reports",
+      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_reports_meine_ablage_when_asked_for_it"
     },
     "members": []
   },
@@ -536,6 +536,25 @@
     "members": []
   },
   {
+    "name": "show_view",
+    "nat_type": "show_view",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "shows an HTML page the agent wrote as a live view"
+    },
+    "corpus": null,
+    "status": "status.action.viewShown",
+    "step": "view",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "writes and shows the conversation's own HTML draft; reads no collection"
+    },
+    "members": []
+  },
+  {
     "name": "surface_documents",
     "nat_type": "surface_documents",
     "chat": true,
@@ -551,6 +570,25 @@
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "packages/agent/tests/cards/test_surface_documents.py::test_a_restricted_folders_collection_is_never_listed"
+    },
+    "members": []
+  },
+  {
+    "name": "view_guide",
+    "nat_type": "view_guide",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "returns the fixed guide to drawing a view"
+    },
+    "corpus": null,
+    "status": "status.action.viewShown",
+    "step": "view",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "returns a fixed text; reads no collection"
     },
     "members": []
   },

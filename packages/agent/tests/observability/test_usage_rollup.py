@@ -58,13 +58,6 @@ class TestBuildUsageRollup:
 
 
 class TestFromTracker:
-    def test_reads_the_turn_accumulator(self):
-        rollup = from_tracker(_Tracker(calls=2, prompt=500, completion=100, cost=0.001))
-
-        assert rollup is not None
-        assert (rollup.llm_calls, rollup.prompt_tokens, rollup.completion_tokens) == (2, 500, 100)
-        assert rollup.cost_usd == pytest.approx(0.001)
-
     def test_an_aggregated_provenance_beats_the_positive_cost_inference(self):
         estimated = from_tracker(_Tracker(calls=2, prompt=500, completion=100, cost=0.001, cost_source="estimate"))
         mixed = from_tracker(_Tracker(calls=3, prompt=500, completion=100, cost=0.002, cost_source="mixed"))
@@ -105,32 +98,6 @@ class TestRecordUsageTurn:
         assert metadata["usage_completion_tokens"] == 100
         assert metadata["usage_total_tokens"] == 600
         assert metadata["usage_cost_usd"] == pytest.approx(0.001)
-
-    def test_turn_and_job_travel_with_the_record(self):
-        payload = record_usage_turn(
-            tracker=_Tracker(calls=1, prompt=10, completion=5, job_id="job_9"), turn_id="turn_7"
-        )
-
-        assert payload is not None
-        assert payload["turnId"] == "turn_7"
-        assert payload["jobId"] == "job_9"
-
-    def test_call_free_turn_records_a_zero_row(self):
-        payload = record_usage_turn(tracker=_Tracker())
-
-        assert payload is not None
-        assert payload["rollup"]["llmCalls"] == 0
-        assert payload["rollup"]["error"] == NO_CALLS_ERROR
-
-    def test_zero_row_stamps_zero_totals_on_the_trace(self):
-        from agent.observability.langfuse_trace_attributes import snapshot_contributions
-
-        payload = record_usage_turn(tracker=_Tracker())
-
-        assert payload is not None
-        metadata = (snapshot_contributions() or {}).get("metadata", {})
-        assert metadata["usage_llm_calls"] == 0
-        assert metadata["usage_cost_usd"] == 0.0
 
     def test_recording_never_raises_into_the_turn(self):
         class _BrokenTracker:

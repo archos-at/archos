@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -132,6 +134,25 @@ class TestTheWire:
         assert slot == "turn" and values["needs_evidence"] == 0.93
         assert (values["corpus"], values["corpus.p"]) == ("baurecht", 0.8)
 
+    async def test_a_state_that_shows_images_goes_to_the_image_model_with_its_header(self, records, monkeypatch):
+        monkeypatch.delenv(decisions.IMAGE_MODEL_ENV, raising=False)
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return _ok(request)
+
+        state = [decisions.text_part("Older first"), decisions.image_part(b"png")]
+        await decide(state, QUESTIONS, slot="look", transport=_transport(handler))
+        await decide({"message": "words"}, QUESTIONS, slot="read", transport=_transport(handler))
+
+        looked, read = (json.loads(request.content) for request in seen)
+        assert looked["model"] == decisions.DEFAULT_IMAGE_MODEL
+        assert looked["state"][1]["image_url"]["url"] == "data:image/png;base64,cG5n"
+        assert seen[0].headers["typesafe-danger-zone-images"] == "true"
+        assert read["model"] == "typesafe/jev-1.13"
+        assert "typesafe-danger-zone-images" not in seen[1].headers
+
     async def test_an_unanswered_question_is_none_not_a_guess(self):
         decision = await decide("s", QUESTIONS, slot="t", transport=_transport(_ok))
         assert decision is not None
@@ -141,6 +162,28 @@ class TestTheWire:
     def test_a_probability_is_clamped_and_a_bool_is_refused(self):
         decision = Decision(answers={"a": {"type": "noul", "noul": 1.7}, "b": {"type": "noul", "noul": True}})
         assert decision.noul("a") == 1.0 and decision.noul("b") is None
+
+    def test_a_box_is_four_shares_of_the_image_and_a_malformed_one_is_none(self):
+        decision = Decision(
+            answers={
+                "title_block": {
+                    "type": "box",
+                    "box": {"left": 0.74, "top": 0.7, "right": 0.96, "bottom": 1.2},
+                    "confidence": 0.91,
+                },
+                "inverted": {"type": "box", "box": {"left": 0.5, "top": 0.1, "right": 0.4, "bottom": 0.2}},
+                "partial": {"type": "box", "box": {"left": 0.5, "top": 0.1}},
+            }
+        )
+
+        assert decision.box("title_block") == ((0.74, 0.7, 0.96, 1.0), 0.91)
+        assert decision.box("inverted") is None and decision.box("partial") is None and decision.box("x") is None
+        assert decision.summary()["title_block"] == "0.740,0.700,0.960,1.000"
+        assert decision.summary()["title_block.p"] == 0.91
+        assert decisions.box("Where is the title block?") == {
+            "type": "box",
+            "instructions": "Where is the title block?",
+        }
 
     def test_the_question_builders_refuse_what_the_endpoint_would(self):
         with pytest.raises(ValueError):
@@ -338,8 +381,49 @@ class TestLangfuseSeesEveryDecision:
         assert slot == "reference_fit" and body_in["states"] == 2 and body_out["decided"] == 2
         assert body_out["usage"]["prompt_tokens"] == 952 and body_out["usage"]["cost"] == pytest.approx(0.00004)
 
-    async def test_a_decision_that_did_not_run_says_why(self, spans):
-        await decide("s", QUESTIONS, slot="turn", transport=_transport(lambda request: httpx.Response(500)))
+    async def test_a_failed_batch_names_the_cause_its_endpoint_gave(self, spans):
+        await decide_many(["a", "b"], QUESTIONS, slot="count:look", transport=_transport(lambda r: httpx.Response(400)))
 
-        [(slot, _, body_out)] = spans
-        assert slot == "turn" and body_out == {"decided": 0, "skipped": "error"}
+        [(_, _, body_out)] = spans
+        assert body_out["decided"] == 0 and body_out["skipped"] == "error" and body_out["detail"] == "http_400"
+
+    async def test_a_refusal_carries_the_reason_the_endpoint_gave(self, spans):
+        refused = httpx.Response(400, json={"error": {"message": "Image   too small\nfor this model"}})
+        await decide_many(["a"], QUESTIONS, slot="count:look", transport=_transport(lambda r: refused))
+
+        [(_, _, body_out)] = spans
+        assert body_out["detail"] == "http_400: Image too small for this model"
+
+
+class TestADeadline:
+    async def test_a_call_still_running_at_the_deadline_is_cut_and_its_state_left_undecided(self, records):
+        async def handler(request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(0.3)
+            return _ok(request)
+
+        began = time.monotonic()
+        decided = await decide_many(
+            ["a", "b", "c", "d"],
+            QUESTIONS,
+            slot="count:look",
+            concurrency=2,
+            transport=_transport(handler),
+            deadline=time.monotonic() + 0.45,
+        )
+
+        assert [decision is not None for decision in decided] == [True, True, False, False]
+        assert time.monotonic() - began < 0.6
+        assert records.call_args.args[1]["skipped"] == decisions.SKIPPED_DEADLINE
+
+    async def test_a_deadline_already_past_asks_nothing(self, records):
+        asked: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            asked.append("one")
+            return _ok(request)
+
+        decided = await decide_many(
+            ["a", "b"], QUESTIONS, slot="count:look", transport=_transport(handler), deadline=time.monotonic() - 1
+        )
+
+        assert decided == [None, None] and asked == []

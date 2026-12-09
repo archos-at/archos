@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-27
 operators:
   - >
     On Kubernetes the chat and api tiers start running a second time under

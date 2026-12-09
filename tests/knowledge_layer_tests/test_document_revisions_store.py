@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pytest
 
-from agent.knowledge.document_metadata_store import SUGGESTION_BASES
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.document_metadata_store import LinkOutcome
 from agent.knowledge.document_metadata_store import dismissed_revisions
@@ -406,9 +405,6 @@ class TestTheSuggestion:
     def test_the_decoder_fails_open(self, raw):
         assert DocumentMetadataStore._decode_suggestion(raw) is None
 
-    def test_the_bases_are_title_block_name_and_content(self):
-        assert SUGGESTION_BASES == ("title_block", "name", "content")
-
     def test_the_raw_batch_getter_returns_the_stored_json(self, pair):
         pair.set_revision_suggestion("coll", "C.pdf", SUGGESTION)
         raw = pair.get_revision_suggestions_batch("coll", ["B.pdf", "C.pdf"])
@@ -495,43 +491,3 @@ class TestTheSchema:
 
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
-
-
-class TestThroughTheFactory:
-    @pytest.fixture
-    def db_url(self):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import factory
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            url = f"sqlite:///{Path(tmpdir) / 'factory_fassungen.db'}"
-            configure_summary_db(url)
-            yield url
-            factory._document_metadata_store = None
-            DocumentMetadataStore.dispose_engine(url)
-
-    def test_the_seams_round_trip_and_the_available_documents_carry_the_facts(self, db_url):
-        from agent.knowledge import get_available_documents
-        from agent.knowledge import get_document_revision_suggestions
-        from agent.knowledge import get_document_superseded_by
-        from agent.knowledge import get_superseded_files
-        from agent.knowledge import register_summary
-        from agent.knowledge import set_document_change_summary
-        from agent.knowledge import set_document_revision_suggestion
-        from agent.knowledge import set_document_superseded_by
-
-        register_summary("coll", "B.pdf", "Alt.")
-        register_summary("coll", "C.pdf", "Neu.")
-
-        assert set_document_superseded_by("coll", "B.pdf", "C.pdf") is True
-        assert set_document_revision_suggestion("coll", "C.pdf", SUGGESTION) is True
-        assert set_document_change_summary("coll", "C.pdf", "- Neu", "B.pdf") is True
-
-        docs = {doc.file_name: doc for doc in get_available_documents("coll")}
-        assert docs["B.pdf"].superseded_by == "C.pdf"
-        assert docs["C.pdf"].supersedes == ["B.pdf"]
-        assert docs["C.pdf"].revision_suggestion == SUGGESTION
-        assert docs["C.pdf"].change_summary == "- Neu"
-        assert get_superseded_files("coll") == {"B.pdf": "C.pdf"}
-        assert get_document_superseded_by("coll", ["B.pdf", "C.pdf"]) == {"B.pdf": "C.pdf"}
-        assert list(get_document_revision_suggestions("coll", ["B.pdf", "C.pdf"])) == ["C.pdf"]

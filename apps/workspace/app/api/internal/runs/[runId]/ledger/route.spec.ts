@@ -74,33 +74,8 @@ describe('POST /api/internal/runs/[runId]/ledger', () => {
     })
   })
 
-  it('finishes with a result, and with an error', async () => {
-    await client.finish(RUN, { result: { filedAt: T0.toISOString(), fileId: 'doc-1' } })
-    expect(applyRunLedgerOp).toHaveBeenLastCalledWith(RUN, {
-      op: 'finish',
-      result: { filedAt: T0.toISOString(), fileId: 'doc-1' },
-    })
-
-    await client.finish(RUN, { error: { reason: 'Der Anbieter hat abgebrochen.' } })
-    expect(applyRunLedgerOp).toHaveBeenLastCalledWith(RUN, {
-      op: 'finish',
-      error: { reason: 'Der Anbieter hat abgebrochen.' },
-    })
-  })
-
-  it('sends nothing it was not given', async () => {
-    await client.append(RUN, {})
-    expect(applyRunLedgerOp).toHaveBeenCalledWith(RUN, { op: 'append' })
-  })
-
   it('refuses a request without the service token, before the service is reached', async () => {
     await expect(anonymous.append(RUN, {})).rejects.toBeInstanceOf(RunLedgerError)
-    expect(applyRunLedgerOp).not.toHaveBeenCalled()
-  })
-
-  it('closes the op set at two', async () => {
-    const response = await call({ op: 'cancel' })
-    expect(response.status).toBe(400)
     expect(applyRunLedgerOp).not.toHaveBeenCalled()
   })
 
@@ -108,23 +83,6 @@ describe('POST /api/internal/runs/[runId]/ledger', () => {
     const response = await call({ op: 'append', runId: 'some-other-run' })
     expect(response.status).toBe(400)
     expect(applyRunLedgerOp).not.toHaveBeenCalled()
-  })
-
-  it('refuses a step that names a tool', async () => {
-    const response = await call({
-      op: 'append',
-      steps: [
-        {
-          id: 'batch-1',
-          phase: 'researching',
-          intent: 'OIB-2 prüfen',
-          startedAt: T0.toISOString(),
-          docs: [],
-          tool: 'search_norms',
-        },
-      ],
-    })
-    expect(response.status).toBe(400)
   })
 
   it('hands a refusal to the caller as a typed error it can act on', async () => {

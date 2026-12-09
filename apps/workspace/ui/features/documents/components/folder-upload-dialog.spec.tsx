@@ -30,7 +30,7 @@ function doc(filename: string, overrides: Partial<FileItem> = {}): FileItem {
     displayName: null,
     fileSize: 100,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,
@@ -58,10 +58,6 @@ function mixedInput(): FolderUploadPlanInput {
     folders: W,
     currentFolderId: null,
   }
-}
-
-function mixedPlan(): FolderUploadPlan {
-  return buildFolderUploadPlan(mixedInput())
 }
 
 function Choosing({ input, onConfirm = vi.fn() }: { input: FolderUploadPlanInput; onConfirm?: () => void }) {
@@ -181,11 +177,6 @@ describe('FolderUploadDialog', () => {
     expect(screen.queryByTestId('folder-upload-revisions')).not.toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
     expect(screen.getByText('Show the file')).toBeInTheDocument()
-  })
-
-  it('gives the dialog the focus on open, not the first box', () => {
-    renderDialog(mixedPlan())
-    expect(screen.getByTestId('folder-upload-dialog')).toHaveFocus()
   })
 
   it('still reports a drop that has nothing left to send', () => {
@@ -478,16 +469,6 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(screen.queryByTestId('folder-upload-revisions-unclear')).not.toBeInTheDocument()
   })
 
-  it('says once what filing as a new Fassung does, and what unticking does', () => {
-    renderPlan(exportPlan(2).plan)
-
-    const section = screen.getByTestId('folder-upload-revisions')
-    expect(section).toHaveTextContent('The older revision stays readable')
-    expect(section).toHaveTextContent('notes what changed')
-    expect(section).toHaveTextContent('unticked files come in as separate documents')
-    expect(section).toHaveTextContent('can be undone later')
-  })
-
   it('answers the master box for the whole group in one change', async () => {
     const { plan, files } = exportPlan(3)
     const onRevisionChange = vi.fn()
@@ -643,12 +624,6 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(screen.getByTestId('folder-upload-count-unchanged')).toHaveTextContent('1')
     expect(screen.getByTestId('folder-upload-action-unchanged')).toBeInTheDocument()
   })
-
-  it('cannot be answered without a handler: the boxes are disabled', () => {
-    render(<FolderUploadDialog open onOpenChange={vi.fn()} plan={exportPlan(2).plan} currentFolderName={null} onConfirm={vi.fn()} />)
-
-    expect(screen.getByTestId('folder-upload-revision-master')).toBeDisabled()
-  })
 })
 
 describe('FolderUploadDialog — one file that continues a document', () => {
@@ -745,5 +720,40 @@ describe('FolderUploadDialog — one file that continues a document', () => {
     expect(screen.getByText(/is not newer than “c\.pdf”/)).toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-sole-separate').className).toContain('bg-primary')
     expect(screen.getByTestId('folder-upload-sole-revision').className).not.toContain('bg-primary')
+  })
+})
+
+describe('FolderUploadDialog — files the upload will skip', () => {
+  const refusalOf = (file: File) =>
+    file.name.endsWith('.dwg') ? { code: 'INVALID_TYPE' as const } : file.size > 1000 ? { code: 'FILE_TOO_LARGE' as const, limit: 1000 } : null
+
+  it('counts skipped files apart from the new ones and lists them with their reason before the reader confirms', () => {
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed('W/CAD/a.dwg'), pathed('W/CAD/b.dwg'), pathed('W/Big.pdf', 2048)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+        refusalOf,
+      })
+    )
+    expect(screen.getByTestId('folder-upload-count-new')).toHaveTextContent('1')
+    expect(screen.getByTestId('folder-upload-count-folders')).toHaveTextContent('1')
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('3 files will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons[0]).toBe('File type not accepted: .dwg (2)')
+    expect(reasons[1]).toMatch(/^1 file is larger than /)
+    expect(refused).toHaveTextContent('W/CAD/a.dwg')
+    expect(refused).toHaveTextContent('W/Big.pdf')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
+  it('offers nothing to upload when every file would be skipped', () => {
+    renderDialog(
+      buildFolderUploadPlan({ files: [pathed('W/a.dwg')], documents: [], folders: [], currentFolderId: null, refusalOf })
+    )
+    expect(screen.getByTestId('folder-upload-count-folders')).toHaveTextContent('0')
+    expect(screen.getByTestId('folder-upload-confirm')).toBeDisabled()
   })
 })

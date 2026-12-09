@@ -3,8 +3,8 @@ from __future__ import annotations
 import threading
 import time
 
-from knowledge_layer.ingest import pdfium_lock
-from knowledge_layer.ingest import pdfium_pause
+from knowledge_layer.pdfium_guard import pdfium_lock
+from knowledge_layer.pdfium_guard import pdfium_pause
 
 
 def test_a_long_read_hands_the_lock_to_a_waiting_caller_between_chunks() -> None:

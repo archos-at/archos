@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-08-23
 operators:
   - >
     Document uploads work again in setups where the file storage runs inside the

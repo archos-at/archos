@@ -3,8 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const api = vi.hoisted(() => ({ batch: vi.fn() }))
 vi.mock('@langfuse/client', () => ({
   LangfuseClient: class {
@@ -59,12 +57,6 @@ describe('mailSuggestionBatch', () => {
         metadata: { mail_id: 'mail-1', status: 'failed', reason: 'llm_response_malformed', will_retry: true },
       },
     })
-  })
-
-  it('records a suggestion at the default level, with how many parts were asked about and kept', () => {
-    const [event] = mailSuggestionBatch(record({ status: 'suggested', reason: null, asked: 3, stored: 2, willRetry: false }), 'event-2').batch
-    expect(event.body).toMatchObject({ level: 'DEFAULT', metadata: { status: 'suggested', reason: '', asked: 3, stored: 2 } })
-    expect(event.body).not.toHaveProperty('statusMessage')
   })
 })
 

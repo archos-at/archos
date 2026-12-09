@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-14
 fixes:
   - >
     Renaming a folder in the Dateiablage grid view works again: clicking into

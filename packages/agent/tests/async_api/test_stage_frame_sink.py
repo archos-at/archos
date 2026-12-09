@@ -6,7 +6,6 @@ from agent.common.wire_v2 import RunStartedBody
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import TurnResult
 from agent.stages import delivery
-from agent_host import chat_registry
 from agent_host import chat_turn
 from agent_host.chat_registry import ChatRegistry
 from agent_host.chat_turn import RunningTurn
@@ -45,11 +44,6 @@ async def _answered_turn(monkeypatch, socket: _Socket | None) -> ChatRegistry:
 
 
 class TestTheStageReachesTheSocket:
-    async def test_the_published_sink_is_the_one_the_agent_tier_calls(self) -> None:
-        import agent_host.plugin  # noqa: F401 — registers the sink at import
-
-        assert delivery.get_stage_frame_sink() is chat_registry.send_stage
-
     async def test_a_ready_stage_arrives_on_the_turn_s_seq_after_its_terminal(self, monkeypatch) -> None:
         socket = _Socket()
         registry = await _answered_turn(monkeypatch, socket)

@@ -7,9 +7,9 @@ import { DELETION_LIFECYCLE, DELETION_MAX_ATTEMPTS, deletionQueue, type Deletion
 
 export interface FolderBinPayload {
   projectId: string | null
+  ownerUserId?: string
   folderIds: string[]
   documents: number
-  chunksPurgedAt?: string
   derivedRemoval?: DerivedRemovalRecord
   purged?: FolderPurgeCounts
   documentId?: string
@@ -40,6 +40,7 @@ export async function insertFolderBinEntry(
     folderId: string
     displayName: string
     requestedBy: string
+    ownerUserId: string | null
     purgeAfter: Date
     payload: FolderBinPayload
   }
@@ -52,25 +53,12 @@ export async function insertFolderBinEntry(
       displayName: entry.displayName,
       organizationId: entry.organizationId,
       requestedBy: entry.requestedBy,
+      ownerUserId: entry.ownerUserId,
       purgeAfter: entry.purgeAfter,
       payload: { ...entry.payload },
     })
     .returning({ id: deletionQueue.id })
   return row.id
-}
-
-export async function findBinEntryById(organizationId: string, entryId: string): Promise<FolderQueueRow | null> {
-  const db = getDb()
-  const [row] = await withTenant({ organizationId }, () =>
-    db
-      .select()
-      .from(deletionQueue)
-      .where(
-        and(eq(deletionQueue.id, entryId), eq(deletionQueue.entityType, 'folder'), eq(deletionQueue.organizationId, organizationId))
-      )
-      .limit(1)
-  )
-  return row ?? null
 }
 
 export type FolderQueueRow = typeof deletionQueue.$inferSelect

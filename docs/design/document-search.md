@@ -129,6 +129,33 @@ operation's schema is the same zod object:
 - `sort` and `dir`: relevance when there is text, else any register column.
 - `limit` and `cursor`, `nextCursor` back (ADR-0131 rule 3).
 
+### How the text is read
+
+`lib/search/query-syntax.ts` reads the text once per search, before the reach
+is narrowed, for every client alike (palette, page, agent, MCP): `*.ifc`,
+`.ifc`, `typ:ifc` and `IFC-Dateien` become `filters.fileTypes`; `projekt:Name`
+becomes `filters.projectIds` (part of a reached project's name); `von Name`
+becomes `filters.uploadedBy` when a member of the office has that first, last or
+full name (the directory is read only then); a word with `*` (or `?` inside it)
+is a wildcard every name must match; `"…"` (German quotes too) is a phrase the
+name, the reading's vector (`phraseto_tsquery`) or the passage shown must hold;
+`-word` leaves out what names or reads it, and any passage that says it. A
+project or person nobody has stays a word. A filter the body already sets is
+narrowed, never widened. The answer's `understood` lists what was read as
+syntax (with the token typed, so a client can take it out) and the `terms` to
+highlight; telemetry sends only the kinds.
+
+A name matches when it holds every word that is not a stop word, folded
+(`fold_german`) and with `-`, `_`, `.` and spaces read as one space, so
+„FZK Haus ifc“ finds `AC20-FZK-Haus.ifc`.
+
+Relevance ranks in three tiers: a name holding every word, then what the reading,
+the plan number or a passage holding a word matched (in the content search's
+order, then `ts_rank`), then what matched only in meaning. The document section
+carries `similar`, how many of its `total` match only in meaning; the page and
+the palette count those apart, and the agent's documents card says
+„N document(s) … and M more only near in meaning“.
+
 Scope is a query parameter, as the documents API has it (`scope`, `projectId`,
 `folderId`; ADR-0131 rules 4 and 5): absent is the whole office, `projectId` one
 project, `scope=office_shelf` the Bürobibliothek, `folderId` a subtree.
@@ -358,6 +385,15 @@ chosen columns on a line under it, the order in a menu.
   search reaches and offers the recent searches (this browser, five) and the
   saved ones. The palette's commands stay below. On the search page itself ⌘K
   focuses the page's field, which is the same search.
+- The way back out. Opened from another page (the palette's last row or ⌘↵,
+  a chat answer's „In der Suche öffnen“, „Im ganzen Büro suchen“ on a project's search),
+  the search page carries that page's address in `back` and shows „Zurück zu
+  …“ above its title, named as `BackLink` names a page; refining the search on
+  the page keeps the first `back`, and a hit's return to the search keeps it
+  too. Opened as a place of its own (the rail's „Suche“, a pasted link) it has
+  no `back` and shows none. A link, not browser Back: every filter change is a
+  history entry, so Back only steps through the filters
+  (`withSearchOrigin`, `components/search-back-link.tsx`).
 - A hit in the list is at most three lines: the name, the searched words set
   apart in it; one muted line of where it lives (the shelf's mark only when
   the scope does not already say it, then the folder) and what it is

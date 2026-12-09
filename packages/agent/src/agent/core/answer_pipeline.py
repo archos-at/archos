@@ -15,6 +15,7 @@ from langchain_core.tools import BaseTool
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.entries import merged_citations
+from agent.citations.passage_ids import cites_passage_ids
 from agent.citations.quote_matching import UnverifiedQuote
 from agent.citations.quote_verification import verify_quoted_spans
 from agent.citations.registry import SourceRegistry
@@ -28,6 +29,7 @@ from agent.common.retrieval_status import emit_answer_repair
 from agent.common.retrieval_status import emit_citation_check
 from agent.common.unlisted_citations import writer_numbering
 from agent.observability.answer_scores import dialect_scores
+from agent.observability.answer_scores import passage_id_scores
 from agent.observability.answer_scores import quote_patch_scores
 from agent.observability.langfuse_scores import dropped_citation_scores
 from agent.observability.langfuse_scores import emit_scores
@@ -98,9 +100,10 @@ def _verify(
     *,
     with_nearest: bool = False,
     numbering: Sequence[SourceEntry | None] | None = None,
+    bound: dict[int, str] | None = None,
 ) -> _Verified:
     verification = verify_citations(
-        content, registry, reference_sources=numbering, drop_unresolved=True, check_locus=True
+        content, registry, reference_sources=numbering, drop_unresolved=True, check_locus=True, bound=bound
     )
     logger.debug(
         "Piloti: citation verification complete — %d valid, %d removed",
@@ -130,9 +133,19 @@ async def _verify_with_quote_patch(
     emit_scores(quote_patch_scores(count), writer="piloti")
     if not count:
         return verified
-    shipped = await asyncio.to_thread(partial(_verify, numbering=numbering), patched, registry)
-    removed = [*verified.verification.removed_citations, *shipped.verification.removed_citations]
-    return replace(shipped, verification=replace(shipped.verification, removed_citations=removed))
+    first = verified.verification
+    bound = first.bound if first.cited_by_id else None
+    shipped = await asyncio.to_thread(partial(_verify, numbering=numbering, bound=bound), patched, registry)
+    removed = [*first.removed_citations, *shipped.verification.removed_citations]
+    return replace(
+        shipped,
+        verification=replace(
+            shipped.verification,
+            removed_citations=removed,
+            unknown_passage_ids=first.unknown_passage_ids,
+            cited_by_id=first.cited_by_id,
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -142,21 +155,16 @@ class _Grounding:
     cited: tuple[CitedSource, ...] = ()
     unverified_quotes: tuple[UnverifiedQuote, ...] = ()
     removed_citations: tuple[dict[str, Any], ...] = ()
-
-
-def _entry_for(citation: dict[str, Any], registry: SourceRegistry) -> SourceEntry | None:
-    if citation.get("citation_key"):
-        return registry.entry_for_citation_key(citation["citation_key"])
-    if citation.get("url"):
-        return registry.entry_for_url(citation["url"])
-    return None
+    cited_ids: dict[str, int] = field(default_factory=dict)
+    unknown_ids: tuple[str, ...] = ()
+    cited_by_id: bool = False
 
 
 def _cited_sources(valid_citations: Sequence[dict[str, Any]], registry: SourceRegistry) -> tuple[CitedSource, ...]:
     cited: list[CitedSource] = []
     seen: set[int] = set()
     for citation in valid_citations:
-        entry = _entry_for(citation, registry)
+        entry = registry.entry_for_citation(citation)
         if entry is None or id(entry) in seen:
             continue
         seen.add(id(entry))
@@ -172,9 +180,13 @@ def _ground(verified: _Verified, registry: SourceRegistry) -> _Grounding:
             "Piloti: %d quoted span(s) not verbatim in any retrieved passage; confidence capped",
             len(verified.unverified_quotes),
         )
+    verification = verified.verification
     common = {
         "unverified_quotes": verified.unverified_quotes,
-        "removed_citations": tuple(verified.verification.removed_citations),
+        "removed_citations": tuple(verification.removed_citations),
+        "cited_ids": {passage_id: number for number, passage_id in verification.bound.items()},
+        "unknown_ids": tuple(verification.unknown_passage_ids),
+        "cited_by_id": verification.cited_by_id,
     }
     if verified.verification.valid_citations:
         cited = _cited_sources(verified.verification.valid_citations, registry)
@@ -187,6 +199,7 @@ def _recite_surface_cards(
     renumber_map: dict[int, int] | None,
     cited: tuple[CitedSource, ...],
     removed_citations: Sequence[dict[str, Any]] = (),
+    cited_ids: dict[str, int] | None = None,
 ) -> None:
     from agent.cards.registry import get_card_registry
     from agent.cards.surface_citations import recite_surface
@@ -197,7 +210,7 @@ def _recite_surface_cards(
     numbers = {source.number for source in cited if source.number is not None}
     merged = merged_citations(removed_citations)
     for index, card in enumerate(registry.snapshot()):
-        recited = recite_surface(card, renumber_map or {}, numbers, merged)
+        recited = recite_surface(card, renumber_map or {}, numbers, merged, cited_ids or {})
         if recited is not card:
             registry.replace(index, recited)
 
@@ -211,7 +224,7 @@ def settle_streamed_citations(
 ) -> SettledStream | None:
     from .ledger import wire_sources  # ledger imports this module
 
-    if not sources_text.strip() or not registry.all_sources():
+    if not registry.all_sources() or not (sources_text.strip() or cites_passage_ids(prose)):
         return None
     verified = _verify(prose.rstrip() + "\n\n" + sources_text.strip(), registry)
     grounding = _ground(verified, registry)
@@ -224,6 +237,7 @@ def settle_streamed_citations(
         renumber_map=dict(sanitized.renumber_map or {}),
         numbers=frozenset(source.number for source in cited if source.number is not None),
         merged=merged_citations(grounding.removed_citations),
+        cited_ids=grounding.cited_ids,
     )
 
 
@@ -235,6 +249,7 @@ class SettledStream:
     numbers: frozenset[int] = frozenset()
     merged: dict[int, int] = field(default_factory=dict)
     answer_meta: dict[str, Any] | None = None
+    cited_ids: dict[str, int] = field(default_factory=dict)
 
 
 def _renumbered(cited: tuple[CitedSource, ...], renumber_map: dict[int, int] | None) -> tuple[CitedSource, ...]:
@@ -254,13 +269,10 @@ def _held_to_dialect(content: str, meta: AnswerMeta | None) -> DialectResult:
     return dialect
 
 
-def _lookup_found_nothing(
-    meta: AnswerMeta | None, sources: Sequence[SourceEntry], turn: Sequence[Any], tools: Sequence[BaseTool]
-) -> bool:
+def _lookup_found_nothing(sources: Sequence[SourceEntry], turn: Sequence[Any], tools: Sequence[BaseTool]) -> bool:
     if any(not is_look_place(source) for source in sources):
         return False
-    ruling = meta is not None and meta.kind == "ruling"
-    return _require_retrieval(_passage_lookup_attempted(turn), tools, ruling=ruling)
+    return _require_retrieval(_passage_lookup_attempted(turn), tools)
 
 
 async def _verified_grounding(
@@ -294,6 +306,11 @@ def _emit_answer_scores(
         [
             *look_scores(looks=looks_made, drawing_value=drawing_value, region_look_first=region_look_first),
             *dropped_citation_scores(len(grounding.removed_citations)),
+            *passage_id_scores(grounding.cited_by_id, len(grounding.cited), grounding.unknown_ids),
         ],
         writer="piloti",
+    )
+    record_trace_metadata(
+        citation_form="passage_id" if grounding.cited_by_id else "written_list",
+        citation_ids_unknown=list(grounding.unknown_ids),
     )

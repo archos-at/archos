@@ -5,7 +5,7 @@
  * (ADR-0087).
  *
  * Every user-facing BIM surface authorizes through the model's DOCUMENT: the
- * header, the element query, the presigned URL to the raw IFC, the
+ * header, the element query, the link to the raw IFC, the
  * document-model route and the project's model list. Before this, all of them
  * checked the project and nothing finer, so a project viewer could list, query
  * and download a model filed under a folder they cannot even see. Restricted
@@ -55,10 +55,13 @@ vi.mock('./repository', () => ({
   deleteBimCheckConfirmation: vi.fn(),
 }))
 vi.mock('./query', () => ({ runBimQuery: vi.fn(async () => ({ op: 'overview' })) }))
-vi.mock('@/lib/s3', () => ({ s3Client: { send: vi.fn(async () => ({})) }, signingS3Client: {}, bucketName: 'grid-documents' }))
-vi.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: vi.fn(async () => 'https://s3.example/presigned') }))
+vi.mock('./extraction-repository', () => ({ modelSourceFile: vi.fn(async () => null) }))
+vi.mock('@/lib/files/client', () => ({
+  files: { link: vi.fn(async () => ({ url: 'https://files.example/link', expires: '2026-12-08T10:10:00Z' })) },
+}))
 
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { files } from '@/lib/files/client'
+import { modelSourceFile } from './extraction-repository'
 import { getHiddenFolderIds, isFolderVisibleTo } from '@/lib/authz/folder-access'
 import { NotFoundError } from '@/lib/api/errors'
 import { recordDocumentAccess } from '@/lib/download-log/service'
@@ -90,7 +93,7 @@ const HIDDEN_FOLDER = 'folder-verwaltung'
 beforeEach(() => {
   documents.clear()
   const filed = (id: string, folderId: string | null) =>
-    documents.set(id, makeDocument({ id, scope: 'project', projectId: 'project-a', folderId, storageKey: `k/${id}.ifc` }))
+    documents.set(id, makeDocument({ id, scope: 'project', projectId: 'project-a', folderId, fileId: `file-of-${id}`, filename: `${id}.ifc` }))
   filed('doc-of-model-hidden', HIDDEN_FOLDER)
   filed('doc-of-model-open', null)
   filed('doc-hidden', HIDDEN_FOLDER)
@@ -104,9 +107,9 @@ describe('a model in a folder the session is not cleared for is not found', () =
     expect(isFolderVisibleTo).toHaveBeenCalledWith(SESSION, 'project-a', HIDDEN_FOLDER)
   })
 
-  it('GET /api/bim/models/[id]/source — no presigned URL to the raw IFC', async () => {
+  it('GET /api/bim/models/[id]/source — no link to the raw IFC', async () => {
     await expect(getModelSource(SESSION, 'model-hidden')).rejects.toBeInstanceOf(NotFoundError)
-    expect(getSignedUrl).not.toHaveBeenCalled()
+    expect(files.link).not.toHaveBeenCalled()
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
@@ -130,7 +133,23 @@ describe('a model in a folder the session is not cleared for is not found', () =
 
   it('serves a model outside every hidden folder as before', async () => {
     await expect(getAccessibleModel(SESSION, 'model-open')).resolves.toMatchObject({ id: 'model-open' })
-    await expect(getModelSource(SESSION, 'model-open')).resolves.toMatchObject({ url: 'https://s3.example/presigned' })
+    await expect(getModelSource(SESSION, 'model-open')).resolves.toMatchObject({ url: 'https://files.example/link' })
+  })
+
+  it('links the upload itself for a model that keeps no stored source', async () => {
+    const source = await getModelSource(SESSION, 'model-open')
+
+    expect(files.link).toHaveBeenCalledWith('org-1', 'file-of-doc-of-model-open', { name: 'doc-of-model-open.ifc', seconds: 600, inline: true })
+    expect(source).toEqual({ url: 'https://files.example/link', filename: 'doc-of-model-open.ifc', expiresInSeconds: 600 })
+  })
+
+  it('links the stored source of a model that keeps one', async () => {
+    vi.mocked(modelSourceFile).mockResolvedValueOnce('source-file-1')
+
+    await getModelSource(SESSION, 'model-open')
+
+    expect(modelSourceFile).toHaveBeenCalledWith('org-1', 'model-open')
+    expect(vi.mocked(files.link).mock.calls[0].slice(0, 2)).toEqual(['org-1', 'source-file-1'])
   })
 
   it('records the open of the model file in the download log, with the document row', async () => {

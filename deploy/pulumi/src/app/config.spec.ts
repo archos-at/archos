@@ -23,17 +23,6 @@ function secretRef(env: EnvEntry[], name: string) {
   return env.find((e) => e.name === name)?.valueFrom?.secretKeyRef;
 }
 
-const RETIRED_FEATURE_SWITCHES = [
-  "ENFORCE_FEATURE_FLAGS",
-  "SKILLS_ENABLED",
-  "COLLABORATION_ENABLED",
-  "MAIL_IMPORT_ENABLED",
-  "IFC_MODELS_ENABLED",
-  "AGENT_AUTHORED_DOCUMENTS_ENABLED",
-  "MEMORY_REFLECTION_ENABLED",
-  "WORKFLOWS_ENABLED",
-];
-
 const EXTRACTION_SWITCHES = ["EXTRACT_TABLES", "EXTRACT_IMAGES", "EXTRACT_CHARTS"];
 
 let app: typeof import("./config");
@@ -82,11 +71,11 @@ describe("purgerEnv", () => {
   });
 });
 
-describe("frontendEnv", () => {
-  it("emits none of the retired feature switches", () => {
-    const names = (app.frontendEnv(wiring) as EnvEntry[]).map((e) => e.name);
-    expect(names).toContain("BACKEND_URL");
-    expect(names.filter((name) => RETIRED_FEATURE_SWITCHES.includes(name))).toEqual([]);
+describe("the object store", () => {
+  it("is reached by the file service alone: the frontend and the purger get no SEAWEED_ variable", () => {
+    const seaweed = (env: EnvEntry[]) => env.map((e) => e.name).filter((name) => name.startsWith("SEAWEED_"));
+    expect(seaweed(app.frontendEnv(wiring) as EnvEntry[])).toEqual([]);
+    expect(seaweed(app.purgerEnv(wiring) as EnvEntry[])).toEqual([]);
   });
 });
 

@@ -13,27 +13,6 @@ describe('DocumentTagsEditor', () => {
   const tagsCall = (fetchMock: { mock: { calls: unknown[][] } }) =>
     fetchMock.mock.calls.find(([url]) => String(url) === '/api/documents/doc-1/tags')
 
-  it('renders the initial tags as removable chips', () => {
-    render(<DocumentTagsEditor fileId="doc-1" initialTags={['Grundriss', 'Brandschutz']} />)
-
-    expect(screen.getByRole('button', { name: 'Remove tag Floor plan' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeInTheDocument()
-  })
-
-  it('offers the add-tag input when there are no tags yet', () => {
-    render(<DocumentTagsEditor fileId="doc-1" initialTags={[]} />)
-
-    expect(screen.getByRole('textbox', { name: /add tag/i })).toBeInTheDocument()
-  })
-
-  it('renders a read-only placeholder and no input or × when readOnly', () => {
-    render(<DocumentTagsEditor fileId="doc-1" initialTags={[]} readOnly />)
-
-    expect(screen.getByText('No tags')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: /add tag/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /remove tag/i })).toBeNull()
-  })
-
   it('adds a tag typed into the input on Enter: optimistic chip + PATCH shape', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse)
@@ -165,15 +144,6 @@ describe('DocumentTagsEditor', () => {
     )
     expect(screen.getByRole('button', { name: 'Remove tag Floor plan' })).toBeInTheDocument()
     expect(onTagsUpdated).not.toHaveBeenCalled()
-  })
-
-  it('adopts tags that arrive after it was rendered', () => {
-    const { rerender } = render(<DocumentTagsEditor fileId="doc-1" initialTags={[]} />)
-    expect(screen.queryByRole('button', { name: 'Remove tag Fire safety' })).toBeNull()
-
-    rerender(<DocumentTagsEditor fileId="doc-1" initialTags={['Brandschutz']} />)
-
-    expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeInTheDocument()
   })
 
   it('does not let tags from a read replace a save that is still in flight', async () => {

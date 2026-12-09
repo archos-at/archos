@@ -117,7 +117,9 @@ Changed alongside:
 - **The single-source fallback is removed.**
 - **A lookup that found nothing** ships the answer with every unsupported sentence
   labelled `model_knowledge` and a note under it
-  (`TurnResult.lookup_found_nothing`). A `ruling` is still refused.
+  (`TurnResult.lookup_found_nothing`). A `ruling` keeps its kind and loses its
+  verdict: the verdict gate drops it (`lookup_found_nothing`), as it drops one
+  resting on a document the agent wrote.
 - **Quote polarity** (`common/quote_polarity.py`): a quote whose aligned passage
   stretch negates or restricts something else is not verbatim.
 - **A work turn** (`kind: "work"`, ADR-0123) is judged by the same rule. It is
@@ -192,7 +194,7 @@ Changed alongside:
 
 * Good, because the chip and `[N]` machinery already exist.
 * Bad, because `[N]` resolving through the registry is what "high" and
-  `EmptySourceRegistryError` mean. A record there grounds a verdict the way a
+  `lookup_found_nothing` mean. A record there grounds a verdict the way a
   measurement in it would (`tools/bim/measurement_sources.py` says why), and a
   turn that read the task list and retrieved nothing would stop reporting the
   failure. Deferred: a record chip that opens the object belongs to a later

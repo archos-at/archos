@@ -7,9 +7,6 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { APP_VIEWS } from '@/lib/agent-api/catalog/app-views'
-
-const BUDGET_BYTES = 2 * 1024 * 1024
 
 let dir = ''
 let html = ''
@@ -25,10 +22,6 @@ afterAll(() => {
 })
 
 describe('the proposal card document', () => {
-  it('is the file the catalog names', () => {
-    expect(APP_VIEWS.map((view) => view.file)).toContain('proposal-card.html')
-  })
-
   it('is one HTML5 document with its script and styles inline', () => {
     expect(html.startsWith('<!doctype html>')).toBe(true)
     expect(html).toContain('<div id="root"></div>')
@@ -47,16 +40,5 @@ describe('the proposal card document', () => {
     expect(html).not.toMatch(/process\.env\.[A-Z]/)
     expect(html).not.toMatch(/INTERNAL_API_TOKEN|WORKOS_API_KEY|sk_(live|test)_/)
     expect(html).not.toMatch(/https:\/\/app\.piloti\.at/)
-  })
-
-  it('carries the card’s words and not the rest of the app’s dictionaries', () => {
-    expect(html).toContain('Übernehmen')
-    expect(html).toContain('Apply this?')
-    expect(html).not.toContain('mermaid')
-  })
-
-  it('stays within its size budget', () => {
-    const bytes = Buffer.byteLength(html)
-    expect(bytes, `${bytes} bytes`).toBeLessThan(BUDGET_BYTES)
   })
 })

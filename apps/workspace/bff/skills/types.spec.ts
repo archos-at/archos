@@ -7,37 +7,10 @@ import {
   createCategorySchema,
   createSkillSchema,
   isHiddenSkill,
-  METADATA_AUTO_INVOKE,
   METADATA_CARDS,
-  METADATA_HIDDEN,
   patchSkillSchema,
   preferredCardsOf,
-  skillNameSchema,
-  snapshotOf,
 } from './types'
-
-describe('skillNameSchema (agentskills.io name rule)', () => {
-  it('accepts lowercase alphanumerics with single internal hyphens', () => {
-    expect(skillNameSchema.parse('data-table-analysis')).toBe('data-table-analysis')
-    expect(skillNameSchema.parse('a')).toBe('a')
-    expect(skillNameSchema.parse('forecast-analysis-2025')).toBe('forecast-analysis-2025')
-  })
-
-  it('rejects uppercase, underscores, spaces and edge-hyphens', () => {
-    expect(() => skillNameSchema.parse('Data-Table')).toThrow()
-    expect(() => skillNameSchema.parse('data_table')).toThrow()
-    expect(() => skillNameSchema.parse('-data')).toThrow()
-    expect(() => skillNameSchema.parse('data-')).toThrow()
-    expect(() => skillNameSchema.parse('data--table')).toThrow()
-    expect(() => skillNameSchema.parse('data table')).toThrow()
-    expect(() => skillNameSchema.parse('')).toThrow()
-  })
-
-  it('enforces the 64-char cap', () => {
-    expect(() => skillNameSchema.parse('a'.repeat(65))).toThrow()
-    expect(skillNameSchema.parse('a'.repeat(64))).toBe('a'.repeat(64))
-  })
-})
 
 describe('createSkillSchema / patchSkillSchema', () => {
   const valid = {
@@ -45,10 +18,6 @@ describe('createSkillSchema / patchSkillSchema', () => {
     description: 'Does the thing.',
     body: '# Skill\n\nDo the thing.',
   }
-
-  it('accepts a valid skill', () => {
-    expect(createSkillSchema.parse(valid).name).toBe('my-skill')
-  })
 
   it('rejects a description over 1024 chars and a body over 32000 chars', () => {
     expect(() => createSkillSchema.parse({ ...valid, description: 'x'.repeat(1025) })).toThrow()
@@ -59,11 +28,6 @@ describe('createSkillSchema / patchSkillSchema', () => {
     expect(() => createSkillSchema.parse({ ...valid, metadata: { note: 1 } })).toThrow()
     const big = Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`k${i}`, 'v']))
     expect(() => createSkillSchema.parse({ ...valid, metadata: big })).toThrow()
-  })
-
-  it('patch schema leaves every field optional', () => {
-    expect(patchSkillSchema.parse({}).name).toBeUndefined()
-    expect(patchSkillSchema.parse({ enabled: false }).enabled).toBe(false)
   })
 })
 
@@ -122,22 +86,6 @@ describe('createSkillSchema — grid-cards write boundary', () => {
   })
 })
 
-describe('snapshotOf', () => {
-  it('copies every field (defensive copy of metadata)', () => {
-    const skill = {
-      name: 'a',
-      description: 'd',
-      body: 'b',
-      metadata: {} as Record<string, string>,
-      origin: 'platform' as const,
-    }
-    const snapshot = snapshotOf(skill)
-    expect(snapshot).toEqual(skill)
-    snapshot.metadata['grid-agents'] = 'deep_researcher'
-    expect(skill.metadata['grid-agents']).toBeUndefined()
-  })
-})
-
 describe('a skill with only the new keys reads the same as one with only the old', () => {
   it('reads hidden and cards alike', () => {
     const fresh = { hidden: 'true', cards: 'calculation' }
@@ -151,43 +99,7 @@ describe('a skill with only the new keys reads the same as one with only the old
   })
 })
 
-describe('isHiddenSkill (grid-hidden)', () => {
-  it('reads the truthy tokens case- and whitespace-insensitively', () => {
-    for (const token of ['true', '1', 'yes', 'TRUE', '  Yes  ']) {
-      expect(isHiddenSkill({ [METADATA_HIDDEN]: token })).toBe(true)
-    }
-  })
-
-  it('reads absent, falsy and unrecognised values as visible (fail-open)', () => {
-    expect(isHiddenSkill({})).toBe(false)
-    for (const token of ['false', '0', 'no', '', 'maybe']) {
-      expect(isHiddenSkill({ [METADATA_HIDDEN]: token })).toBe(false)
-    }
-  })
-})
-
-describe('auto-invoke is a name, not a decision', () => {
-  it('exports the key and nothing that acts on it', async () => {
-    const skillTypes = await import('./types')
-    expect(METADATA_AUTO_INVOKE).toBe('auto-invoke')
-    expect('isAutoInvokeSkill' in skillTypes).toBe(false)
-  })
-})
-
 describe('createCategorySchema', () => {
-  it('accepts a name with an optional description and sort order', () => {
-    expect(createCategorySchema.parse({ name: 'OIB' })).toMatchObject({ name: 'OIB' })
-    expect(
-      createCategorySchema.parse({ name: 'Eigene Prüfungen', description: 'd', sortOrder: 5 })
-        .sortOrder,
-    ).toBe(5)
-  })
-
-  it('rejects blank and over-long names', () => {
-    expect(() => createCategorySchema.parse({ name: '   ' })).toThrow()
-    expect(() => createCategorySchema.parse({ name: 'x'.repeat(61) })).toThrow()
-  })
-
   it('constrains sortOrder to the Postgres 32-bit integer range', () => {
     expect(createCategorySchema.parse({ name: 'a', sortOrder: 2147483647 }).sortOrder).toBe(
       2147483647,

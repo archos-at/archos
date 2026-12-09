@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-24
 fixes:
   - >
     A chat now reads only the project it belongs to. A chat without a project,

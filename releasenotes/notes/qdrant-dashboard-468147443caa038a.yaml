@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-18
 operators:
   - >
     Qdrant's web dashboard opens in the browser at qdrant.<baseDomain>, behind

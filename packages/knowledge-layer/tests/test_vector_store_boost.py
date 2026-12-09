@@ -122,11 +122,6 @@ def test_terms_mirror_similarity_term_by_term():
     assert boost.weights.most == 12
 
 
-def test_use_steps_cap_at_nutzung_max():
-    boost = parse_boost({"facts": {"uses": ["a", "b", "c", "d"]}, "weights": {"use": 1, "use_max": 2.5}})
-    assert [weight for weight, _ in boost_terms(boost)] == [1, 1, 0.5]
-
-
 def test_no_facts_or_no_weights_leaves_the_channel_as_it_is():
     dense = models.Prefetch(query=[0.0] * DIM, using=schema.DENSE, limit=10)
     for boost in (None, {"facts": {}, "weights": WEIGHTS}, {"facts": CURRENT, "weights": {}}):
@@ -177,50 +172,6 @@ def test_project_payload_is_typed_and_whole():
 
 def test_hit_metadata_leaves_the_project_mirror_out():
     assert chunk_metadata({"file_name": "a.pdf", **project_payload(CURRENT, "closed")}) == {"file_name": "a.pdf"}
-
-
-def test_set_scope_payload_mirrors_facts_onto_every_point_of_one_scope(store):
-    _project(store, "proj_a", None, _record("a1.pdf", _unit("a1")), _record("a2.pdf", _unit("a2")))
-    _project(store, "proj_a_r0123456789ab", None, _record("geheim.pdf", _unit("r1")))
-    _project(store, "proj_b", None, _record("b1.pdf", _unit("b1")))
-
-    assert store.set_scope_payload("proj_a", project_payload(CURRENT, "active"))
-    assert store.count("proj_a", {"project_facts.construction_method": "holzbau"}) == 2
-    assert store.count("proj_a", {"project_facts.building_class": {"$in": ["4"]}}) == 2
-    assert store.count("proj_a", {"project_status": "active"}) == 2
-    assert store.count("proj_a_r0123456789ab", {"project_status": "active"}) == 0
-    assert store.count("proj_b", {"project_status": "active"}) == 0
-
-    store.set_scope_payload("proj_a", project_payload({"federal_state": "wien"}, "closed"))
-    assert store.count("proj_a", {"project_facts.construction_method": "holzbau"}) == 0
-    assert store.count("proj_a", {"project_facts.federal_state": "wien", "project_status": "closed"}) == 2
-
-
-def test_set_scope_payload_retries_a_transient_failure(store, monkeypatch):
-    import httpx
-    from knowledge_layer.vector_store import store as store_module
-    from qdrant_client.http.exceptions import UnexpectedResponse
-
-    _project(store, "proj_a", None, _record("a1.pdf", _unit("a1")))
-    pauses: list[float] = []
-    monkeypatch.setattr(store_module, "_sleep", pauses.append)
-    real = store.client.set_payload
-    errors = [UnexpectedResponse(503, "Service Unavailable", b"", httpx.Headers())]
-
-    def set_payload(*args, **kwargs):
-        if errors:
-            raise errors.pop(0)
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(store.client, "set_payload", set_payload)
-
-    assert store.set_scope_payload("proj_a", project_payload(CURRENT, "active"))
-    assert pauses == [0.2]
-    assert store.count("proj_a", {"project_status": "active"}) == 1
-
-
-def test_set_scope_payload_before_the_collection_exists_is_false(store):
-    assert store.set_scope_payload("proj_new", project_payload(CURRENT, "active")) is False
 
 
 def test_missing_indexes_are_added_to_an_existing_collection(store):

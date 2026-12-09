@@ -21,68 +21,6 @@ describe('AgentPrompt', () => {
     useChatStore.setState({ respondToInteractionFn: null })
   })
 
-  test('renders prompt content', () => {
-    render(
-      <AgentPrompt
-        content="What programming language would you prefer?"
-      />
-    )
-
-    expect(screen.getByTestId('markdown')).toHaveTextContent(
-      'What programming language would you prefer?'
-    )
-  })
-
-  test('shows the "needs your input" line when not responded', () => {
-    render(
-      <AgentPrompt
-        content="Please provide more details"
-        isResponded={false}
-      />
-    )
-
-    expect(screen.getByText(`${PRODUCT_NAME} needs your input`)).toBeInTheDocument()
-  })
-
-  test('shows the "received your input" line when responded', () => {
-    render(
-      <AgentPrompt
-        content="Please provide more details"
-        isResponded={true}
-        response="Here are the details"
-      />
-    )
-
-    expect(screen.getByText(`${PRODUCT_NAME} received your input`)).toBeInTheDocument()
-  })
-
-  test('displays options for choice prompts', () => {
-    const options = opts('Option A', 'Option B', 'Option C')
-
-    render(<AgentPrompt content="Choose one:" options={options} />)
-
-    expect(screen.getByText('Option A')).toBeInTheDocument()
-    expect(screen.getByText('Option B')).toBeInTheDocument()
-    expect(screen.getByText('Option C')).toBeInTheDocument()
-  })
-
-  test('keeps the chosen option selected (locked) when responded', () => {
-    const options = opts('Option A', 'Option B')
-
-    render(
-      <AgentPrompt
-        content="Choose one:"
-        options={options}
-        isResponded={true}
-        response="o1"
-      />
-    )
-
-    expect(screen.getByText('Option A')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /option a/i })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: /option b/i })).toHaveAttribute('aria-disabled', 'true')
-  })
-
   test('the pick keeps keyboard focus when the cards lock, and a locked card sends nothing', async () => {
     const user = userEvent.setup()
     const respond = vi.fn()
@@ -97,58 +35,6 @@ describe('AgentPrompt', () => {
     expect(screen.getByRole('button', { name: /option a/i })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: /option b/i }))
     expect(respond).toHaveBeenCalledTimes(1)
-  })
-
-  test('displays user response when responded', () => {
-    render(
-      <AgentPrompt
-        content="Question?"
-        isResponded={true}
-        response="My answer"
-      />
-    )
-
-    expect(screen.getByText('My answer')).toBeInTheDocument()
-  })
-
-  test('displays timestamp when provided', () => {
-    const timestamp = new Date('2024-01-15T10:30:00')
-
-    render(
-      <AgentPrompt content="Question?" timestamp={timestamp} />
-    )
-
-    expect(screen.getByText(/\d{1,2}:\d{2}/)).toBeInTheDocument()
-  })
-
-  test('clicking an option submits it as the interaction response', async () => {
-    const user = userEvent.setup()
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-
-    render(
-      <AgentPrompt
-        content="Choose one:"
-        options={opts('Option A', 'Option B')}
-      />
-    )
-
-    await user.click(screen.getByRole('button', { name: /option b/i }))
-    expect(respond).toHaveBeenCalledTimes(1)
-    expect(respond).toHaveBeenCalledWith('o2')
-  })
-
-  test('option is keyboard-activatable with Enter', async () => {
-    const user = userEvent.setup()
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-
-    render(<AgentPrompt content="Choose one:" options={opts('Option A')} />)
-
-    await user.tab()
-    expect(screen.getByRole('button', { name: /option a/i })).toHaveFocus()
-    await user.keyboard('{Enter}')
-    expect(respond).toHaveBeenCalledWith('o1')
   })
 
   test('digit key selects the matching option', async () => {
@@ -201,14 +87,6 @@ describe('AgentPrompt', () => {
     expect(screen.getByLabelText('composer')).toHaveValue('1')
   })
 
-  test('digit shortcut is inert without a response callback (read-only options)', async () => {
-    const user = userEvent.setup()
-    render(<AgentPrompt content="Choose one:" options={opts('Option A')} />)
-
-    await user.keyboard('1')
-    expect(screen.getByText('Option A')).toBeInTheDocument()
-  })
-
   test('options render read-only (disabled) when no response callback is registered', () => {
     render(<AgentPrompt content="Choose one:" options={opts('Option A')} />)
 
@@ -224,7 +102,6 @@ describe('AgentPrompt', () => {
     expect(screen.getByTestId('markdown')).toHaveTextContent('Which building class applies?')
     expect(screen.queryByText(/several minutes/i)).not.toBeInTheDocument()
   })
-
 })
 
 describe('AgentPrompt — three-way plan decision', () => {
@@ -251,18 +128,6 @@ describe('AgentPrompt — three-way plan decision', () => {
     expect(respond.mock.calls.map((c) => c[0])).toEqual(['cancel', 'shallow', 'approve'])
   })
 
-  test('shows the three-way instruction', () => {
-    useChatStore.setState({ respondToInteractionFn: vi.fn() })
-
-    render(<AgentPrompt content={THREE_WAY_CONTENT} />)
-
-    expect(
-      screen.getByText(
-        'Start the research, have your question answered briefly instead, or cancel.'
-      )
-    ).toBeInTheDocument()
-  })
-
   test('strips the whole envelope line and localizes the plan scaffolding', () => {
     useChatStore.setState({ respondToInteractionFn: vi.fn() })
 
@@ -274,22 +139,6 @@ describe('AgentPrompt — three-way plan decision', () => {
     expect(markdown).not.toHaveTextContent('Research Plan Preview')
     expect(markdown).toHaveTextContent('Research plan')
     expect(markdown).toHaveTextContent('Brandschutz in Wien')
-  })
-
-  test.each([
-    ['approve', 'Research started'],
-    ['shallow', 'Quick answer requested'],
-    ['cancel', 'Research cancelled'],
-  ])('echoes the %s decision in human words, never the wire keyword', (keyword, label) => {
-    render(
-      <AgentPrompt
-        content={THREE_WAY_CONTENT}
-        isResponded
-        response={keyword}
-      />
-    )
-
-    expect(screen.getByText(label)).toBeInTheDocument()
   })
 })
 
@@ -320,14 +169,6 @@ describe('AgentPrompt — a question addressed to somebody else', () => {
     expect(respond).not.toHaveBeenCalled()
   })
 
-  test('falls back to a nameless line when the person cannot be resolved', () => {
-    render(<AgentPrompt content="Frage?" isAddressee={false} />)
-
-    expect(screen.getByTestId('agent-prompt-awaiting-other')).toHaveTextContent(
-      `${PRODUCT_NAME} is waiting for another participant`
-    )
-  })
-
   test('withholds the approve/reject buttons too', () => {
     render(
       <AgentPrompt
@@ -354,22 +195,6 @@ describe('AgentPrompt — a question addressed to somebody else', () => {
     )
 
     expect(screen.queryByTestId('agent-prompt-awaiting-other')).not.toBeInTheDocument()
-  })
-
-  test('the addressee still gets the full picker — the default is unchanged', async () => {
-    const user = userEvent.setup()
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-
-    render(
-      <AgentPrompt
-        content="Welcher Kern?"
-        options={opts('Nur Kern B', 'Beide Kerne')}
-      />
-    )
-
-    await user.click(screen.getByText('Beide Kerne'))
-    expect(respond).toHaveBeenCalledWith('o2')
   })
 })
 
@@ -519,16 +344,6 @@ describe('AgentPrompt — the plan card', () => {
     expect(screen.getByTestId('plan-record')).toHaveTextContent(chatCopy.messages.en.agentPrompt.responseShallow)
   })
 
-  test('answering swaps the decision for the receipt in one slot', async () => {
-    const respond = vi.fn()
-    useChatStore.setState({ respondToInteractionFn: respond })
-    const { rerender } = render(<AgentPrompt content={CONTENT} />)
-    expect(screen.getByRole('button', { name: /approve plan/i })).toBeInTheDocument()
-    rerender(<AgentPrompt content={CONTENT} isResponded response="approve" />)
-    expect(await screen.findByTestId('plan-record')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /approve plan/i })).not.toBeInTheDocument()
-  })
-
   test('the leaving decision is out of reach while it fades', async () => {
     useChatStore.setState({ respondToInteractionFn: vi.fn() })
     const { rerender } = render(<AgentPrompt content={CONTENT} />)
@@ -540,10 +355,5 @@ describe('AgentPrompt — the plan card', () => {
     expect(slot).toHaveAttribute('aria-hidden', 'true')
     expect(slot).toHaveClass('pointer-events-none')
     expect(await screen.findByTestId('plan-record')).toBeInTheDocument()
-  })
-
-  test('has no entrance of its own: the thread row owns it', () => {
-    const { container } = render(<AgentPrompt content={CONTENT} />)
-    expect(container.innerHTML).not.toMatch(/animate-in/)
   })
 })

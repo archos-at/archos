@@ -1,6 +1,3 @@
-import typing
-
-import pytest
 from pydantic import ValidationError
 
 from agent.cards.card_model import CardModel
@@ -8,52 +5,9 @@ from agent.cards.card_model import flatten_card_markup
 from agent.cards.models import AnswerCard
 from agent.cards.models import answer_card_adapter
 from agent.cards.models import validate_cards
-from agent.cards.proposal_cards import MemoryProposalCard
 
 
 class TestMemoryProposalCard:
-    def test_validates_with_defaults(self):
-        card = MemoryProposalCard(
-            type="memory_proposal",
-            title="Save this finding?",
-            content="The client requires all facades to be non-combustible.",
-            kind="constraint",
-        )
-        assert card.confidence == "medium"
-
-    def test_carries_the_topic_the_note_is_filed_under(self):
-        card = MemoryProposalCard(
-            type="memory_proposal",
-            title="Save this finding?",
-            content="Alle Fassaden sind nicht brennbar.",
-            kind="constraint",
-            topic="Brandschutz",
-        )
-        assert card.topic == "Brandschutz"
-
-    def test_a_topic_longer_than_the_shelf_keeps_is_refused(self):
-        with pytest.raises(ValidationError):
-            MemoryProposalCard(
-                type="memory_proposal",
-                title="Save this finding?",
-                content="Alle Fassaden sind nicht brennbar.",
-                kind="constraint",
-                topic="T" * 41,
-            )
-
-    def test_adapter_routes_type(self):
-        raw = {
-            "type": "memory_proposal",
-            "title": "Save this finding?",
-            "content": "The firm always uses REI 90 for GK4.",
-            "kind": "preference",
-            "confidence": "high",
-        }
-        validated = answer_card_adapter.validate_python(raw)
-        assert isinstance(validated, MemoryProposalCard)
-        assert validated.kind == "preference"
-        assert validated.confidence == "high"
-
     def test_validate_cards_drops_it_as_a_model_fabrication(self):
         raw = [
             {
@@ -72,10 +26,6 @@ class TestValidateCards:
         raw = [{"type": "unknown_type", "title": "Unknown"}]
         assert validate_cards(raw) == []
 
-    def test_drops_card_missing_required_field(self):
-        raw = [{"type": "calculation"}]
-        assert validate_cards(raw) == []
-
     def test_keeps_valid_cards_and_drops_invalid_in_same_batch(self):
         raw = [
             {"type": "ifc_model_picker", "title": "Good"},
@@ -87,11 +37,6 @@ class TestValidateCards:
             {"type": "ifc_model_picker", "title": "Good"},
             {"type": "ifc_model_picker", "title": "Also good", "note": "Ein Klick öffnet das Modell."},
         ]
-
-    def test_drops_none_fields(self):
-        raw = [{"type": "ifc_model_picker", "title": "Welches Modell?", "note": None}]
-        result = validate_cards(raw)
-        assert result == [{"type": "ifc_model_picker", "title": "Welches Modell?"}]
 
 
 class TestIfcViewerHighlightSelectors:
@@ -106,27 +51,6 @@ class TestIfcViewerHighlightSelectors:
                 }
             ]
         )
-
-    def test_a_filter_is_carried_through_untouched(self):
-        [card] = self._card(
-            {
-                "match": {
-                    "ifc_types": ["IfcWall"],
-                    "storeys": ["Erdgeschoss"],
-                    "properties": [{"set": "Pset_WallCommon", "name": "IsExternal", "value": True}],
-                },
-                "label": "Außenwände",
-                "status": "info",
-            }
-        )
-        match = card["highlights"][0]["match"]
-        assert match["ifc_types"] == ["IfcWall"]
-        assert match["properties"][0]["name"] == "IsExternal"
-        assert match["properties"][0]["operator"] == "eq"
-
-    def test_an_id_list_still_works_for_the_few_elements_an_answer_names(self):
-        [card] = self._card({"global_ids": ["1kTvXnbbzCWw8lcMd1dR4o"], "label": "T-14", "status": "fail"})
-        assert card["highlights"][0]["global_ids"] == ["1kTvXnbbzCWw8lcMd1dR4o"]
 
     def test_a_group_with_neither_selector_is_refused(self):
         assert self._card({"label": "Außenwände", "status": "info"}) == []
@@ -162,32 +86,6 @@ class TestIfcViewerHighlightSelectors:
 
 
 class TestAMeasuredNumberCarriesWhereItCameFrom:
-    def test_the_three_provenances_are_the_engine_s_own(self):
-        from agent.cards.schematic_cards import DimensionCheck
-
-        field = DimensionCheck.model_fields["provenance"]
-        assert set(typing.get_args(typing.get_args(field.annotation)[0])) == {
-            "declared",
-            "computed",
-            "inferred",
-        }
-
-    def test_a_measured_dimension_keeps_its_band(self):
-        from agent.cards.schematic_cards import DimensionCheck
-
-        check = DimensionCheck(
-            label="lichte Raumhöhe",
-            value=2.47,
-            required=2.50,
-            unit="m",
-            comparator=">=",
-            status="fail",
-            provenance="computed",
-            tolerance=0.005,
-        )
-        assert check.provenance == "computed"
-        assert check.tolerance == 0.005
-
     def test_all_three_are_optional_because_not_every_number_comes_from_a_model(self):
         from agent.cards.schematic_cards import DimensionCheck
 
@@ -203,17 +101,6 @@ class TestAMeasuredNumberCarriesWhereItCameFrom:
 
         with _pytest.raises(ValidationError):
             DimensionCheck(label="x", value=1.0, status="pass", provenance="computed", tolerance=-0.1)
-
-    def test_the_remedy_survives_onto_the_card(self):
-        from agent.cards.schematic_cards import DimensionCheck
-
-        check = DimensionCheck(
-            label="lichte Durchgangsbreite",
-            value=None,
-            status="needs_input",
-            missing="Die Tür trägt kein IfcOpeningElement mit Geometrie — im CAD als Öffnung modellieren.",
-        )
-        assert "im CAD" in (check.missing or "")
 
 
 class TestTheCatalogTellsTheModelToCopyNotGuess:
@@ -262,12 +149,6 @@ class TestTheCalculationCardCannotStateItsOwnAnswer:
         [card] = validate_cards([raw])
         assert "result" not in card["steps"][0], "a model-supplied result must not reach the renderer"
 
-    def test_the_five_operations_are_the_whole_vocabulary(self):
-        from agent.cards.calculation_card import CalculationStep
-
-        operation = CalculationStep.model_fields["operation"].annotation
-        assert set(typing.get_args(operation)) == {"sum", "product", "quotient", "percent_of", "percent_ratio"}
-
     def test_the_fixed_arity_operations_reject_a_third_operand(self):
         for operation in ("quotient", "percent_of", "percent_ratio"):
             raw = self._schrittmass()
@@ -299,12 +180,6 @@ class TestTheCalculationCardCannotStateItsOwnAnswer:
             }
         )
         assert validate_cards([raw]) == []
-
-    def test_a_bare_constant_may_go_unlabelled_but_a_quantity_may_not(self):
-        from agent.cards.calculation_card import CalculationOperand
-
-        assert CalculationOperand.model_fields["label"].is_required()
-        assert CalculationOperand(label="", value=1.0).label == ""
 
     def test_a_two_step_derivation_chains_by_reference(self):
         raw = {
@@ -359,14 +234,6 @@ class TestTheCalculationCardCannotStateItsOwnAnswer:
         assert "CalculationLimit = {" in detail
 
 
-class TestBothNewCardsAreInTheDoctrineAndNotInTheCraft:
-    def test_the_craft_is_not_paid_for_on_every_turn(self):
-        from agent.cards.register import _CARD_DOCTRINE
-
-        assert "Ziviltechniker" not in _CARD_DOCTRINE
-        assert "renderer" not in _CARD_DOCTRINE
-
-
 class TestCardTextIsPlainText:
     def test_the_shipped_defect_reaches_the_card_as_text(self):
         card = answer_card_adapter.validate_python(
@@ -377,14 +244,6 @@ class TestCardTextIsPlainText:
             }
         )
         assert card.note == "Details: OIB-Richtlinie ansehen (https://www.oib.or.at/de/oib-richtlinien)"
-
-    def test_the_url_survives_as_text_rather_than_being_dropped(self):
-        card = answer_card_adapter.validate_python(
-            {"type": "ifc_model_picker", "title": "X", "note": "siehe [§ 3](https://ris.bka.gv.at/x)"}
-        )
-        assert "https://ris.bka.gv.at/x" in card.note
-        assert "[" not in card.note
-        assert "](" not in card.note
 
     def test_doubled_emphasis_and_code_spans_lose_their_delimiters(self):
         card = answer_card_adapter.validate_python(

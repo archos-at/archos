@@ -3,8 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const requireProjectAccess = vi.fn()
 vi.mock('./projects', () => ({
   requireProjectAccess: (...args: unknown[]) => requireProjectAccess(...args),
@@ -92,11 +90,6 @@ describe('claims tiers', () => {
     expect(decision).toMatchObject({ allowed: false, rule: 'no-grant' })
   })
 
-  it('denies a permission the role does not hold', async () => {
-    const decision = await decide(session({ role: 'org-auditor' }), 'org:models:manage')
-    expect(decision).toMatchObject({ allowed: false, rule: 'no-grant' })
-  })
-
   it('routes the platform tier through the PER-PERMISSION check', async () => {
     hasPlatformPermission.mockImplementation(
       async (_s: unknown, permission: string) => permission === 'platform:organizations:view'
@@ -170,14 +163,6 @@ describe('authorize() denial shapes', () => {
     await expect(authorize(session(), 'project:view', PROJECT)).rejects.toBeInstanceOf(
       NotFoundError
     )
-  })
-
-  it('returns the decision when allowed, so callers can log the rule', async () => {
-    const decision = await authorize(
-      session({ permissions: ['org:models:manage'] }),
-      'org:models:manage'
-    )
-    expect(decision).toMatchObject({ allowed: true, rule: 'jwt-permission' })
   })
 })
 

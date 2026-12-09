@@ -125,7 +125,7 @@ flowchart TB
 | Container | Tech | Responsibility |
 |---|---|---|
 | **frontend** | Next.js 16, React 18, TypeScript | The UI, the BFF (all `/api/*`), and the `server.js` gateway. System of record for `app`. |
-| **aiq-agent / aiq-api** | Python 3.14, FastAPI, the agent runtime, LangGraph | Stateless AI orchestration, one image run as separate roles (ADR-0082): `aiq-agent` is the `chat` role (the chat socket), `aiq-api` the `api` role (every other HTTP route), beside the `agent-worker` and `ingest-worker`. Owns the vector store and the job/checkpoint DBs. |
+| **aiq-agent / aiq-api** | Python 3.14, FastAPI, the agent runtime, LangGraph | Stateless AI orchestration, one image run as separate roles (ADR-0082): `aiq-agent` is the `chat` role (the chat socket), `aiq-api` the `api` role (every other HTTP route), beside the `agent-worker` and the `folder-cards-worker`. Owns the vector store and the job/checkpoint DBs. |
 | **postgres** | PostgreSQL 16 | Three logical DBs: `app` (app state), `jobs` (jobs/events/summaries), `checkpoints` (LangGraph state). |
 | **seaweedfs** | SeaweedFS (S3-compatible) | Object storage for OIB PDFs and uploaded documents (`grid-documents` bucket). |
 | **Qdrant** | shared `qdrant` server (HTTP) | Vector store: two physical collections behind aliases, `piloti_corpus` and `piloti_office`, persisted to a volume and queried by every backend role (ADR-0115). |
@@ -249,8 +249,8 @@ backend async jobs are not a task's scheduled „job“ (a `task_definitions` ro
 
 ### 5.6 Documents & ingestion
 Uploads go to SeaweedFS (server-side) under a tenant-scoped key
-(`org/<org>/project/<project>/…`), then are ingested into the project's vector
-collection via the backend `/v1/ingest`. Browser preview/download use presigned
+(`org/<org>/project/<project>/…`), then are read by the file service `apps/files`
+into the project's vector collection. Browser preview/download use presigned
 URLs signed with a **browser-reachable** SeaweedFS endpoint (distinct from the
 internal one). → `docs/technical-reference/document-ingestion.md`.
 
@@ -349,9 +349,10 @@ generates the answer + any cards → streams back → the UI renders text, sourc
 and cards.
 
 **Upload → ingest.** Browser uploads → BFF stores the object in SeaweedFS
-server-side and records a `documents` row → BFF calls backend `/v1/ingest` with a
-presigned URL → the backend chunks/embeds into `proj_<id>` → the document is now
-in scope for that project's chats.
+server-side and records a `documents` row → the BFF declares the document to the
+file service → the service reads it into `proj_<id>` and pushes what it learned
+to the backend (`POST /v1/documents/learned`) → the document is now in scope for
+that project's chats.
 
 **Memory write.** Mid-turn the agent calls `remember(kind, content)` → the tool
 POSTs to the internal BFF memory API (token-authenticated) → the BFF writes a
@@ -423,7 +424,7 @@ Seven Compose services on one bridge network: `postgres`, `seaweedfs` (+ `seawee
 `aiq-agent`, `qdrant`, `frontend`, and `purger`.
 Frontend on `:3000` (the only public port for the app), backend on `:8000`,
 Postgres `:5432`, SeaweedFS `:8333/:8888`. Migrations run on frontend start; the
-OIB corpus is uploaded after first boot (admin UI or `scripts/upload_oib_corpus.py`) and ingested by the ingest workers, from jobs the upload and the base-corpus housekeeping queue. → `docs/deployment/`.
+OIB corpus is uploaded after first boot (admin UI or `scripts/upload_oib_corpus.py`) and read by the file service, to which the upload and the base-corpus housekeeping declare each file. → `docs/deployment/`.
 
 ---
 
@@ -465,7 +466,7 @@ What lives where in the checkout.
 | `packages/knowledge-layer`, `packages/ris-adapter`, `packages/tavily-web-search` | The Python packages of the uv workspace: the knowledge layer, the RIS adapter and web search, each a plugin entry point |
 | `apps/workspace/` | Next.js app: UI + BFF API routes + WS proxy (`server.js`) |
 | `apps/website/` | The public website (Astro, static with a few server endpoints, `de`/`en`, blog in MDX), built from `packages/brand`; the `web` image builds it |
-| `apps/agent-host/` | The backend FastAPI front-end plugin (`_type: agent_host`): REST routes, async jobs, `/v1/ingest` |
+| `apps/agent-host/` | The backend FastAPI front-end plugin (`_type: agent_host`): REST routes, async jobs, what the file service learned |
 | `evals/` | The agent's evals, each with its tests: `oib-retrieval` and the live `turn-shapes` check |
 | `packages/` | Libraries outside the uv and bun workspaces: `ifc-spatial` and `ifc-spatial-py` (the IFC spatial engine, ADR-0045) and `brand` (the product mark and the script that renders every icon from it) |
 | `configs/` | Workflow configs. **LLM-agnostic** — any OpenAI-compatible endpoint (set `base_url`/key per config). **`config_oib_openrouter.yml` is the working reference config** (the legacy Kimi config is currently unmaintained). The `model_name` values are only the **boot fallback**: the live default per agent group is admin-controlled (Platform → Models, `platform_model_defaults`) and a tenant may override it (Organization → Models) — see `docs/architecture/org-model-configuration.md`. Do not edit the YAML to move the fleet to a new model. |
@@ -473,5 +474,5 @@ What lives where in the checkout.
 | `docs/architecture/` | Architecture docs (see `backend-deep-dive.md`, `project-memory-design.md`, `docs/audit/citation-system-audit-2026-07.md` for the citation pipeline as built) |
 | `skills/` | API-consumer skill examples |
 | `scripts/` | Utility scripts, including `scripts/upload_oib_corpus.py` |
-| `releasenotes/` | reno release notes — one YAML file per user-visible change, published to the app's What's new; the website's changelog shows the weekly summaries (ADR-0156) |
+| `releasenotes/` | Release notes — one YAML file per user-visible change, published to the app's What's new; the website's changelog shows the weekly summaries (ADR-0156) |
 | `data/oib/` | A local, gitignored copy of the OIB Richtlinien PDFs for the evals and tests. The platform does not read it: the base corpus is uploaded through the admin UI into object storage |

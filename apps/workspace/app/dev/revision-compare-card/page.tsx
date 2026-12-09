@@ -1,8 +1,10 @@
 'use client'
 
-import type { FC, ReactNode } from 'react'
+import { useEffect, type FC, type ReactNode } from 'react'
 import { I18nProvider } from '@/i18n'
 import { RevisionCompareCard } from '@/features/cards/components/RevisionCompareCard'
+import { useRevisionCompare } from '@/features/documents/components/revision-compare'
+import { onRevisionCompareRequest } from '@/lib/documents/compare-request'
 import { a1SheetPdf } from '../_fixtures/a1-sheet'
 
 const OLDER_ID = 'dev-compare-older'
@@ -21,14 +23,26 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
           ? 'D'
           : null
       if (revision) return new Response(a1SheetPdf(revision), { headers: { 'Content-Type': 'application/pdf' } })
+      if (url.endsWith('/annotations/recheck')) {
+        return Response.json({ olderId: OLDER_ID, olderName: 'EG_Grundriss_Index_C.pdf', newerId: NEWER_ID, marks: [], withheld: false })
+      }
       return real(input, init)
     }
   }
 }
 
+/** In the order the reader found them: the card leads with what matters and folds the title block. */
 const CHANGES = [
-  { region: [0.765, 0.852, 0.225, 0.135], label: 'Plankopf: Index D statt C' },
-  { region: [0.415, 0.39, 0.105, 0.16], label: 'Treppenkern: Laufbreite 1,10 m statt 1,00 m' },
+  {
+    region: [0.765, 0.852, 0.225, 0.135],
+    label: 'Plankopf: Index D statt C',
+    triage: { kind: 'sheet' as const, sure: 0.96, matters: 0.08 },
+  },
+  {
+    region: [0.415, 0.39, 0.105, 0.16],
+    label: 'Treppenkern: Laufbreite 1,10 m statt 1,00 m',
+    triage: { kind: 'dimension' as const, sure: 0.9, matters: 0.93 },
+  },
 ]
 
 const Scenario: FC<{ id: string; title: string; children: ReactNode }> = ({ id, title, children }) => (
@@ -37,6 +51,15 @@ const Scenario: FC<{ id: string; title: string; children: ReactNode }> = ({ id, 
     {children}
   </section>
 )
+
+function CompareHost(): ReactNode {
+  const { openRevisionCompare, compareElement } = useRevisionCompare()
+  useEffect(
+    () => onRevisionCompareRequest(({ older, newer, overlays, page }) => openRevisionCompare(older, newer, overlays, { page })),
+    [openRevisionCompare],
+  )
+  return compareElement
+}
 
 const Preview: FC = () => (
   <main
@@ -56,8 +79,28 @@ const Preview: FC = () => (
       />
     </Scenario>
     <Scenario id="none" title="Ohne Änderungen">
-      <RevisionCompareCard olderId={OLDER_ID} newerId={NEWER_ID} page={1} changes={[]} summary={[]} eager />
+      <RevisionCompareCard
+        olderId={OLDER_ID}
+        newerId={NEWER_ID}
+        olderName="EG_Grundriss_Index_C.pdf"
+        newerName="EG_Grundriss_Index_D.pdf"
+        page={1}
+        changes={[]}
+        summary={['keine sichtbare Änderung']}
+        eager
+      />
     </Scenario>
+    <Scenario id="unnamed" title="Ohne Dateinamen: jede Seite öffnet für sich">
+      <RevisionCompareCard
+        olderId={OLDER_ID}
+        newerId={NEWER_ID}
+        page={1}
+        changes={CHANGES}
+        summary={CHANGES.map((change) => change.label)}
+        eager
+      />
+    </Scenario>
+    <CompareHost />
   </main>
 )
 

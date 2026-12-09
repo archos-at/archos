@@ -309,9 +309,8 @@ out:
 A list with **Alle Projektmitglieder dürfen lesen** keeps the folder readable
 by everyone, so its documents stay in the project's own index; such a list only
 decides who may edit. Every other own list moves the folder's documents into
-their own index and reads them again when it is saved; for a large folder that
-takes a few minutes, and the documents show „Wird gelesen" meanwhile. Changing
-only who may edit moves nothing.
+their own index when it is saved. Nothing is read again: search follows within
+moments. Changing only who may edit moves nothing.
 
 Someone taken off a list stops opening the folder within a minute, usually at
 once.
@@ -440,6 +439,9 @@ that works the same way (ADR-0195), with two differences: whoever may manage the
 Bürobibliothek deletes, restores and deletes for good there, and a folder or a
 document under a legal hold cannot be deleted at all. A topic of Normen &
 Richtlinien still moves its norms into the topic above when it is deleted.
+**Meine Ablage** has a Papierkorb too (ADR-0193): only you see it, not a
+colleague and not an administrator, and only you restore from it or delete
+from it for good.
 
 You may delete a folder when you may edit it and every folder inside it. If it
 holds a folder you may not read, or may only read, ARCHOS refuses with „Dieser
@@ -450,14 +452,15 @@ does not say which folder.
 read: who deleted each, when, what it holds and when it will be deleted for
 good. For 14 days (your operator may set up to 23) a folder can be
 **restored**, with its access list, its subfolders and its documents, by anyone
-who could edit it. Its documents are read into the search index again, which
-takes a few minutes for a large folder. If the folder it was in has been
+who could edit it. Its documents are found by search again at once; nothing
+is read again. Tick several entries to restore them together. If the folder it was in has been
 deleted meanwhile, it comes back at the top of the project, and ARCHOS says so.
 If a folder with the same name exists there now, rename that one first.
 
 After the 14 days the folder is **deleted for good**: its documents, every
 version and preview are erased. Project admins can do that at once with
-**Endgültig löschen**. What remains is an invisible record of the folder and its
+**Endgültig löschen**, for one entry, or with **Papierkorb leeren** for every
+entry they may delete, after a question that says how many go. What remains is an invisible record of the folder and its
 access list, so ARCHOS can still decide who may see what it said about it.
 
 **A legal hold** on the folder, on a folder above it, on a document in it, on

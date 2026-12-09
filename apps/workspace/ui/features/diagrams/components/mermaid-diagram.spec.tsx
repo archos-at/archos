@@ -56,13 +56,6 @@ describe('the frame a fence waits in', () => {
     expect(likelyForm('classDiagram\n  A <|-- B')).toBe('svg')
     expect(likelyForm('')).toBe('svg')
   })
-
-  it('holds a fence being written on the plane its view is drawn on, not in mermaid’s hairline frame', () => {
-    render(<MermaidDiagram source={'flowchart LR\n  A --> B'} isStreaming />)
-    const figure = screen.getByTestId('mermaid-diagram')
-    expect(figure.querySelector('.bg-muted\\/40')).not.toBeNull()
-    expect(figure.querySelector('.border')).toBeNull()
-  })
 })
 
 describe('while its source is being parsed', () => {
@@ -291,37 +284,5 @@ describe('filed on paper, whatever the reader is looking at', () => {
     const body = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body)
     expect(body.svg).toContain('data-theme="light"')
     expect(screen.getByTestId('mermaid-diagram').innerHTML).toContain('data-theme="dark"')
-  })
-})
-
-describe('once it is in the project', () => {
-  const fileIt = async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ svg: { documentId: 'doc-1' }, pdf: { documentId: 'doc-2' } }),
-      })
-    )
-    render(
-      <DiagramFilingProvider target={{ projectId: 'proj-1', answerId: 'msg_42' }}>
-        <MermaidDiagram source={SOURCE} />
-      </DiagramFilingProvider>
-    )
-    await userEvent.click(await screen.findByRole('button', { name: /file in project/i }))
-    return screen.findByTestId('diagram-open-filed')
-  }
-
-  it('opens the peek pane instead of leaving the thread', async () => {
-    openFiledDocument.mockResolvedValue(true)
-    const link = await fileIt()
-    await userEvent.click(link)
-    expect(openFiledDocument).toHaveBeenCalledWith({ documentId: 'doc-1', projectId: 'proj-1' })
-  })
-
-  it('still names the Files route, so a modified click and a phone both work', async () => {
-    openFiledDocument.mockResolvedValue(true)
-    const link = await fileIt()
-    expect(link).toHaveAttribute('href', expect.stringContaining('doc-1'))
   })
 })

@@ -77,12 +77,6 @@ class ScreeningRules:
 DETECTORS_ONLY: ScreeningRules = ScreeningRules(detectors=DETECTORS)
 
 
-def screening_config_unusable(raw: object) -> bool:
-    if raw is None or (isinstance(raw, Mapping) and not raw.get("content_terms") and not raw.get("detectors")):
-        return False
-    return not is_screening_config(raw) or ScreeningRules.from_config(raw) is None
-
-
 def is_screening_config(raw: object) -> bool:
     if not isinstance(raw, Mapping):
         return False

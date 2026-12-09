@@ -38,7 +38,7 @@ takes every path that differs from the merge base with `origin/develop`
 for a pull request, from the same two definitions:
 
 - a tier runs when [`.github/filters.yml`](../../.github/filters.yml) names a changed path;
-- the UI tier runs the specs `ci/pr_selection.py` selects (`vitest related`),
+- the UI tier runs the specs `ci/pr_selection.py` selects (`scripts/related-specs.mjs`),
   or the whole suite when the change reaches what every spec loads;
 - the backend tier runs whole, without coverage (`be:verify:fast`), until you
   record this checkout's testmon databases once with `task be:test:testmon`.
@@ -52,7 +52,7 @@ for a pull request, from the same two definitions:
   CI's Repo checks job runs them on every pull request.
 
 It prints the plan first, and names a gate outside `verify` (`db:test:rls`,
-`pkg:test`, `cms:test:db`) when the change touches what that gate guards. A
+`pkg:test`, `cms:test:db`, `files:test:proof`) when the change touches what that gate guards. A
 one-file UI change is about a minute and a half. A change to
 `Taskfile.yml` or `.github/filters.yml` reaches every tier and costs the whole
 run.
@@ -92,6 +92,7 @@ Reach for the narrow task rather than the whole gate:
 | Pulumi and the policy pack | `task infra:types` |
 | The public website (`apps/website`) and the riso kit | `task website:verify` |
 | A page behind a session, in the real app (click through, capture, Playwright) | `task local:up`, then `task local:session -- anna` ([local-stack.md](local-stack.md)) |
+| An area of the real app, explored at random against invariants | `task local:up`, then `task local:explore -- <path>` ([local-stack.md](local-stack.md#exploring-it-with-bombadil)) |
 
 Then run `task verify:fast` before you push.
 
@@ -103,34 +104,52 @@ workers agent_host went from 67 s to 44 s and the core suite from about 3m20s to
 2m27s. A test that passes only after another one ran fails under it; fix the
 test, do not drop the flag.
 
-**The UI suite runs in vitest's vm pool, and seven specs do not.** A worker
-process runs many spec files, each in a fresh vm context, instead of one
-process per file (`pool: 'vmForks'` in `apps/workspace/vitest.config.ts`; the
-whole suite went from 800s to 351s on four cores, 2026-11-10). A context is a
-realm of its own, so specs still do not share globals, modules or mocks. Three
-things follow from the realm:
+**The UI suite runs on `bun test` (`apps/workspace/bunfig.toml`), in four
+timed shards, locally as in CI.** `--parallel` gives each spec file a fresh
+global object and module registry, so specs do not share globals, modules or
+mocks, but a worker process runs many files. Three things follow:
 
-- An object from Node itself (a `Buffer` off a socket, a `URL`, a
-  `DOMException` raised by a built-in) is not an `instanceof` the context's own
-  class. Test by shape, or list the spec in `PROCESS_PER_FILE` in the config
-  with the reason; those specs keep a process each (the `process` project).
+- An object the runtime itself made (a `Buffer` off a socket, a `URL`, a
+  `DOMException` raised by a built-in) is not an `instanceof` the file's own
+  class. Test by shape (`isAbort` in `upload-tracked-file.ts`).
 - `process.env` is shared by every spec a worker runs.
-  `config/vitest/polyfills.ts` puts it back to the worker's starting
+  `config/test-runner/polyfills.ts` puts it back to the worker's starting
   environment before each spec file, so a spec may set a variable without
   restoring it. Anything else a spec changes on `process` (`chdir`, a listener)
   it must undo itself.
-- A worker's heap grows with every context; `vmMemoryLimit` replaces a worker
-  past 1.2 GB. Without it the first full run lost eleven workers to the heap
-  limit.
+- The DOM classes are shared too: happy-dom loads once per worker, so
+  `Element.prototype` outlives the file that patched it while that file's
+  `window` does not. `config/test-runner/dom-baseline.ts` puts every node
+  class's prototype back to how the worker first saw it before each spec file,
+  so a spec may stub a DOM method or measured property without restoring it.
+  The one stub it cannot undo is a member defined with `configurable: false`:
+  the next file in that worker fails at load and names the member.
+- A worker's memory grows with every file it runs, and Bun has no setting that
+  replaces a worker past a limit (Vitest's `vmMemoryLimit`). The whole suite on
+  three workers lost four of them to a 15 GB machine's memory (2026-11-26); a
+  shard of ~310 files peaks at about 5 GB on three. So `bun run test` runs the
+  four shards one after another, each on every core, and a run of the whole
+  suite in one `bun test --parallel` is not one to make.
 
-**`next build` does not typecheck the specs; `task workspace:types` does.** The build
-reads `apps/workspace/tsconfig.build.json` (`typescript.tsconfigPath` in
-`next.config.ts`), which leaves specs and test helpers out of its roots, so a
-type error in a test fails `workspace:types` and never the production build.
+`bun test` runs on a pinned canary (`test:specs` in `package.json`) until a
+release carries the test environment and the `vi` API the specs use;
+`tests/test_bun_version_pin.py` fails once the toolchain pin passes it. The
+rule specs in `eslint-rules/` run on `node --test` (`bun run test:rules`),
+because oxlint's `RuleTester` refuses Bun.
 
-**`task workspace:types` is `bun check`, which is TypeScript 7.** It checks the whole UI
-in about six seconds with no cache, and the pinned Bun version decides which
-TypeScript that is (`tests/test_bun_version_pin.py`). Your editor runs its own
+**`next build` does not typecheck; `task workspace:types` is the one type check.**
+`typescript.ignoreBuildErrors` in `next.config.ts` skips the build's own pass, which
+took 27 s of a 100 s build and caught nothing `workspace:types` misses: a page
+whose `params` is not a Promise passes both. `workspace:types` runs `next typegen`
+first, so it also checks Next's generated route types, and CI runs it before
+anything merges or deploys.
+
+**`task workspace:types` is `tsrs --noEmit --fast`, TypeScript 7.1's checker ported to
+Rust (ADR-0209).** It checks the whole UI in about four seconds with no cache, and the
+`tsrs` pin, one exact version in every package (`tests/test_tsrs_pin.py`), decides which
+TypeScript that is. `task workspace:lint` runs oxlint's type-aware rules on the same
+tsrs. Lint cannot replace this check: it skips `.next/`, so it misses the errors of
+Next's generated route validator (a wrong `generateStaticParams`). Your editor runs its own
 TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree
 ([gotchas](gotchas.md)). `next build` also runs TypeScript 7, through the
 `typescript` package. Five structural specs parse source with the compiler API,
@@ -150,6 +169,10 @@ specs). Each listed file carries a `RLS_SUITE_REQUIRED` guard so the CI job
 fails if the database goes missing instead of skipping green; CI sets that
 variable (`.github/workflows/ci.yml`), the script does not, so a local run can
 still skip green.
+The suites run in groups at once, each group that shares state with another
+(a territory it releases, a queue it sweeps) on its own `CREATE DATABASE … TEMPLATE grid_app`
+copy taken before any suite writes: 117 s serial became 63 s on 2026-12-03. A new
+suite that releases a territory or sweeps a whole table gets its own step there.
 The script takes the newest server binaries under `/usr/lib/postgresql` (or
 `PGBIN`): production runs 17, Ubuntu and `ubuntu-latest` ship 16, and the dev
 cluster's CI runners carry 17 (`deploy/ci-runner/Dockerfile`).
@@ -183,7 +206,7 @@ joins the task's list.
 **The base-corpus tests run on SQLite by default, and the Postgres paths need
 `TEST_CORPUS_DB`.** `tests/test_corpus_store.py`, `test_oib_sync.py`,
 `test_oib_status.py` and `apps/agent-host/tests/test_oib_documents_routes.py`
-keep the corpus table, the ingest queue and the ingest status store in a throwaway SQLite file and the object store in memory.
+keep the corpus table in a throwaway SQLite file and the file service as a stand-in.
 The Postgres upsert, the conditional update that records an ingested hash and the
 advisory locks behind `keyed_lock` (SQLite has none) are only exercised when you
 point `TEST_CORPUS_DB` at a scratch database, for example
@@ -210,7 +233,7 @@ release rather than trusting a green suite.
 
 CI calls the Taskfile, so there is no second copy of the commands. Only the
 scheduling differs: the workspace tier's card check, lint, types and the
-tenant-isolation suite share one job, the suite is sharded eight ways
+tenant-isolation suite share one job, the suite is sharded four ways
 (`workspace:test:shard`, without coverage instrumentation), and the production UI build runs inside the frontend image build
 rather than as `workspace:build`. The backend core suite is sharded four ways too
 (`be:test:shard`, split by `tests/.test_durations`), and `be:test:coverage`
@@ -232,7 +255,7 @@ The mechanics behind those tasks, each a reason a flag is there:
 - **The packages run with `--dist loadfile`**, so a file's Qdrant collections and module fixtures stay on one worker. The database suites run serially: every test drops and recreates the same tables in one scratch database.
 - **Coverage instrumentation** costs the core suite 30 s (168 s against 138 s, 2026-11-10) for a 65 % gate it clears at 93 %, so the fast paths leave it off.
 - **`be:test:harness`** runs on workers: 16 s serial against 9 s on four (2026-11-10).
-- **The UI shards** each write a blob report to an explicit `--outputFile` named for the shard (`.vitest-reports/blob-1-8.json` for the first of eight), so the shards of one local run sit side by side in one directory, where a fixed name would overwrite the rest. The default reporter and, on Actions, the `github-actions` reporter are named beside it, because Vitest adds the latter only when no reporter is named. CI runs each shard with `COVERAGE=false` and uploads and merges nothing, since nothing gates on UI coverage. Locally, coverage is collected per shard (a shard loads only its slice of the app) and `workspace:test:merge` stitches the blobs together with `--merge-reports=.vitest-reports`.
+- **The UI shards** split by `tests/test-timings.json` (`bun test --timings`). Spec files missing from it pile onto one shard (785 of 2,490 in the first of eight with a quarter missing, 2026-11-26): re-record with `task workspace:test:durations`. Nothing gates on UI coverage, so CI collects none; `task workspace:test:coverage` writes text and lcov locally.
 - **`ifc-spatial-py` runs with `--dist loadfile`** too: its modules build their IFC models in module-scoped fixtures.
 
 What decides which jobs run (a pull request against its base, a push against the
@@ -248,6 +271,28 @@ Four required checks are not in `task verify` at all: `db:test:rls` and
 minutes, on a directory most changes never touch — see below), and the
 release-note gate (it needs the PR's base and head). Run the first three by hand
 when you touch what they cover; the last only exists on a PR.
+
+## The file service (`apps/files`)
+
+`apps/files` is Rust. `task setup` and `task verify` skip it with a notice on a machine without
+`cargo`, and CI's **Files** job is then the gate; with [rustup](https://rustup.rs) installed,
+`task files:install` fetches the toolchain `apps/files/rust-toolchain.toml` pins.
+
+| Task | Needs | Runs |
+|---|---|---|
+| `task files:lint` | cargo | `cargo fmt --check`, then clippy on every target with warnings as errors |
+| `task files:deny` | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (CI pins 0.22.1) | refuses a crate with a RustSec advisory, a license `apps/files/deny.toml` does not allow, or a source other than crates.io; a yanked crate only warns. CI's Files job runs it first |
+| `task files:test` | cargo | the tests of the reader, the passages and the screening; the service's unit tests and its `understand*` tests |
+| `task files:contract` | cargo, bun | rewrites what the routes and their types are written into: `apps/files/openapi.json` and the fixture `apps/workspace/tests/fixtures/files-changed.json`, then the clients generated from the contract (`task files:clients`, `scripts/generate_files_contract.py`): the agent's pydantic models `packages/agent/src/agent/common/files_contract.py` (datamodel-code-generator, `[tool.datamodel-codegen]` in `pyproject.toml`) and the web app's types and zod schemas in `bff/files-contract/` (`@hey-api/openapi-ts`, `apps/files/clients`). The unit tests `api::tests` fail while the first two are stale (writing the service's version into the folder contract of the Rust build directory, which CI's Files job keeps as the artifact `files-contract`: `task files:contract:from-ci -- <run-id>` puts them in place and regenerates the clients), when an operation states a `default` answer, a 405 or not every refusal any layer gives, when a path parameter is not stated, and when the contract names a schema it does not hold (an answer type's schema goes into `components(schemas(...))` of `Contract` in `api/mod.rs`). Nothing in the contract is written by hand: each operation's parameters and body come from its extractors (`Path<FileAt>`, `Query<Upload>`, `Json<Declared>`; `#[utoipa::path]` names the `Path` and `Query` types in `params(...)`, as utoipa needs), its answers from `IntoResponses` on its success type (`answer.rs`) and on its `Refuses<(NotFound, Conflict)>` (`refusal.rs`): the refusals any layer gives on every operation (400, 401, 403, 500, 503), those of its body's extractor (413, 415 and 422 for JSON, 408 for a streamed body), and its handler's own. Their statuses are the one enum `RefusalStatus` that also sets the status the service sends. A JSON body reads a whole number written `1.0` as the integer JSON Schema takes it for (`api/body.rs`). A rule on one value is a type that checks it while it is read (`#[serde(try_from)]`, `values.rs`; `Home` and `Scope` in `domain.rs`) and writes the same rule into its schema, so a value it refuses is a 422 `bad_request`; a rule across fields or items (a document declared twice in one request) stays in the handler as a 400. A stale client fails the `files-contract` hook (`task lint:repo`, so `task verify`, and CI's **Repo checks**; without bun it regenerates only the Python models) and `task files:clients:check` (CI's **Workspace** job, and `task workspace:verify`); `task generate` rewrites them |
+| `task files:test:index` | `task files:stores:up` (Docker) | the `flow*` tests: `flow` (`api.rs` and `read.rs` over one harness, `world.rs`) takes one file through its whole life in the running binary (stored, its plan page looked at and described, searchable, renamed, hidden, moved, read again, copied, forgotten); `flow_delivery` hands bytes out (ranges, signed links fetched without a header, the PDF form of an Office file made once, thumbnails, page pictures, ZIPs) and checks that a read books each model call once and keeps the office's own key out of every log, table, object and index entry; `flow` also takes every kind to passages, holds by screening, releases by its sha256, and keeps or forgets a file while it is read. They run one at a time. Then the `index*` tests. Both run against Qdrant, Dragonfly, Postgres and SeaweedFS in production's versions (`apps/files/test-stores.yaml`, ports 57333, 57334, 57379, 57432, 57833), with a stand-in for the embedding and model provider (`apps/files/testing`, the dev-only crate whose answers `understand*` and the proof use too). They read `FILES_INDEX_QDRANT_URL` (the gRPC address), `FILES_INDEX_REDIS_URL`, `FILES_FLOW_DATABASE_URL` and `FILES_FLOW_S3_ENDPOINT` |
+| `task files:test:contract` | `task files:stores:up` (Docker), uv | `apps/files/service/tests/contract.sh`: builds the `files` binary, starts it on a database and a bucket of its own in the test stores (model providers at an address that answers nothing) with a caller key it makes for the run, and runs [Schemathesis](https://schemathesis.readthedocs.io) (pinned in the script) over every operation of `apps/files/openapi.json` as a caller with a token signed by that key, with every check (`--checks all`, the expected statuses in `apps/files/schemathesis.toml`): examples, boundary and hostile values, and fuzzing. It fails on a 5xx, on a status, media type, header or body the contract does not state, on schema-breaking input the service takes, and on schema-valid input it refuses with 422. CI's Files job runs it after the index tests. Arguments pass through to `st run`: `task files:test:contract -- --max-examples 20 --include-path /v1/zip` |
+| `task files:test:proof` | Docker | `apps/files/service/tests/proof.sh`: the failure proof against a Postgres, an object store, a vector store and a cache the script starts and removes, in production's versions on ports of its own. Embeddings and model answers come from a stand-in inside the test, never from a provider. Its corpus is the real PDFs in `FILES_PROOF_PDFS` (`<name>/doc.pdf`, which the repository does not carry), or without it PDFs of the same names and page counts that `testing::pdf` makes: text on every page, 3000 lines drawn on each page of a `plan` so it is read as a drawing (looked at, rendered, described), no scans. It starts the service at `FILES_PATIENCE=0.02` with an eighth of the files, all of them light, so each staged outage passes in seconds; `FILES_PROOF_FULL=1` runs every test at full size, full patience and on the whole corpus, for the numbers in `numbers.tsv`. [`files-proof.yml`](../../.github/workflows/files-proof.yml) runs it every night on `develop` with the made corpus, and a failure opens or comments on the issue *The nightly file service proof fails* |
+
+A pull request that rebuilds the `files` image also scans it with trivy (the **Image build** job, `ci/trivy_scan.sh --archive`), failing on a fixable HIGH or CRITICAL finding in its base image.
+
+A test marked `#[ignore]` asks a paid model provider (`understand_proof`) or exports data
+(`passage_parity`). No task and no CI job passes `--ignored`, and the Files job holds no secret
+(`tests/test_ci_workflows.py`).
 
 ## The standalone package under `packages/`
 
@@ -289,9 +334,13 @@ research before it retrieves anything.
 [`evals/turn-shapes/test_turn_shapes_live.py`](../../evals/turn-shapes/test_turn_shapes_live.py)
 pins both, plus a control question that must still search. It runs the real
 agent on the real prompt against the agent's own model through OpenRouter, with
-stub tools in place of retrieval, and reads the trace from the turn's own
+stand-ins in place of retrieval and filing, and reads the trace from the turn's own
 transcript (every tool call the model asked for), so the assertion is on the
-trace rather than on the prose.
+trace rather than on the prose. A stand-in answers with canned text, but its
+name, description and arguments are the production tool's, read from the
+model-facing snapshot (`packages/agent/tests/fixtures/model_facing_text.json`):
+a tool production drops or renames fails the eval's collection in CI, rather
+than the weekly run offering the model a tool that no longer exists.
 
 It needs a model, so it is not in `task verify`: the `live` marker in
 `pyproject.toml` names the class, and `addopts` deselects it in every run that
@@ -490,12 +539,13 @@ header spelled one way by every caller and read the other way by the guard,
 which 403'd every scheduled run in a real deployment while both sides' tests
 stayed green.
 
-Two of these exist:
+Three of these exist:
 
 | Fixture | Producer side | Consumer side |
 |---|---|---|
 | `request_context.json` | `request-context.spec.ts` builds the headers | `test_project_context.py` parses them back |
 | `job_fire_headers.json` | `tests/lib/jobs/fire-headers.test.ts` fires a real submit and captures what went out | `test_fire_path_contract.py` asserts each backend-required set is a subset |
+| `files-changed.json` | `apps/files/service/src/api/mod.rs` (`api::tests`) writes a document in every state as the file service serialises it | `bff/files-contract.spec.ts` parses it with the generated schema (`bff/files-contract/zod.generated.ts`) and must get every key back |
 
 Such a fixture lives in `apps/workspace/tests/fixtures/`, once.
 `apps/workspace/Dockerfile.typecheck`'s build context is scoped to `apps/workspace`

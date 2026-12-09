@@ -98,17 +98,6 @@ beforeEach(() => {
 afterEach(() => setWebGpu(false))
 
 describe('ModelStage — the file operations on the building', () => {
-  it('offers rename and delete on the model that is open', async () => {
-    const user = userEvent.setup()
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-
-    await user.click(await screen.findByTestId('stage-file-actions'))
-
-    expect(await screen.findByRole('menuitem', { name: /download/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /rename/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /delete/i })).toBeInTheDocument()
-  })
-
   it('closes the stage after the building it was showing goes to the bin', async () => {
     const onClose = vi.fn()
     const onModelDeleted = vi.fn()

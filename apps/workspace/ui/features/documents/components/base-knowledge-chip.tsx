@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { baseKnowledgeHref } from '@/lib/base-knowledge/entry-link'
 import type { FileItem } from '../file-types'
 
-export function BaseKnowledgeChip({ file, className }: { file: Pick<FileItem, 'baseKnowledgeEntryId'>; className?: string }): JSX.Element | null {
+export function BaseKnowledgeChip({ file, className, tabIndex }: { file: Pick<FileItem, 'baseKnowledgeEntryId'>; className?: string; tabIndex?: number }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   if (!file.baseKnowledgeEntryId) return null
   return (
@@ -20,6 +20,7 @@ export function BaseKnowledgeChip({ file, className }: { file: Pick<FileItem, 'b
         onClick={(event) => event.stopPropagation()}
         title={t('baseKnowledge.open')}
         data-testid="base-knowledge-chip"
+        tabIndex={tabIndex}
       >
         <Library aria-hidden />
         {t('baseKnowledge.label')}

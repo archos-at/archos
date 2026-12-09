@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-09-09
 operators:
   - >
     Document search now runs on a new embedding model. Search indexes built

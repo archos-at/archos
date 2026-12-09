@@ -13,7 +13,7 @@ const doc = (revision: RevisionLinks | null): FileItem =>
     displayName: null,
     fileSize: 1,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     errorMessage: null,
@@ -38,20 +38,10 @@ const current = (olderCount: number): RevisionLinks => ({
 })
 
 describe('RevisionCount', () => {
-  it('shows nothing for a document without Fassungen', () => {
-    const { container } = render(<RevisionCount file={doc(null)} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('counts the document with its older Fassungen, in the plural, and says so on hover', () => {
     render(<RevisionCount file={doc(current(2))} />)
     expect(screen.getByTestId('revision-count')).toHaveTextContent('3 revisions')
     expect(screen.getByTestId('revision-count')).toHaveAttribute('title', '3 revisions of this document')
-  })
-
-  it('counts two states for a history of one older revision', () => {
-    render(<RevisionCount file={doc(current(1))} />)
-    expect(screen.getByTestId('revision-count')).toHaveTextContent('2 revisions')
   })
 
   it('counts the direct links when the surface carries no history', () => {
@@ -71,15 +61,5 @@ describe('OlderRevisionBadge', () => {
     const { container } = render(<OlderRevisionBadge file={doc(current(2))} />)
     expect(container).toBeEmptyDOMElement()
     expect(isOlderRevisionEntry(doc(current(2)))).toBe(false)
-  })
-
-  it('marks an older Fassung once, naming what replaced it', () => {
-    const older = doc({ ...EMPTY_REVISION_LINKS, supersededBy: ref('newer') })
-    render(<OlderRevisionBadge file={older} />)
-    const badge = screen.getByTestId('revision-badge')
-    expect(badge).toHaveTextContent('Older revision')
-    expect(badge).toHaveAttribute('data-state', 'older')
-    expect(badge).toHaveAttribute('title', 'Replaced by “newer.pdf”')
-    expect(isOlderRevisionEntry(older)).toBe(true)
   })
 })

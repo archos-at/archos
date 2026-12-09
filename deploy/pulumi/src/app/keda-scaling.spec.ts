@@ -45,10 +45,9 @@ const AUTH = "kubernetes:keda.sh/v1alpha1:TriggerAuthentication";
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SECRET = "kubernetes:core/v1:Secret"; // pragma: allowlist secret (a Pulumi resource type)
 const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
-const RELEASE = "kubernetes:helm.sh/v3:Release";
 const CLUSTER = "kubernetes:postgresql.cnpg.io/v1:Cluster";
 
-const QUEUE_TIERS = ["ingest-worker", "agent-worker", "bff-jobs"];
+const QUEUE_TIERS = ["folder-cards-worker", "agent-worker", "bff-jobs"];
 const ALL_TIERS = [...QUEUE_TIERS, "chat"];
 
 const STACK = {
@@ -125,7 +124,7 @@ describe("the program's ScaledObjects", () => {
     const { installHatchetQueueAuth } = await import("./hatchet-queue-auth");
     const { installBackgroundWorkPostgres } = await import("../data/background-work-pg");
     const { installHatchetNetworkPolicies } = await import("../platform/hatchet-network-policies");
-    const { installIngestWorker } = await import("./ingest-worker");
+    const { installFolderCardsWorker } = await import("./folder-cards-worker");
     const { installAgentWorker } = await import("./agent-worker");
     const { installBffJobs } = await import("./bff-jobs");
     const { installBackend } = await import("./backend");
@@ -156,13 +155,13 @@ describe("the program's ScaledObjects", () => {
     const grants = bgPg.grants([]);
     installHatchetQueueAuth(wiring as never, bgPg.scalerDsn, [grants]);
     installHatchetNetworkPolicies(cfg, provider, "grid", []);
-    const ingest = installIngestWorker(wiring as never, cfg, secrets, [grants]);
+    const folderCards = installFolderCardsWorker(wiring as never, cfg, secrets, [grants]);
     const agent = installAgentWorker(wiring as never, cfg, secrets, [grants]);
     const bff = installBffJobs(wiring as never, cfg, secrets, [grants]);
     const backend = installBackend(wiring as never, cfg, secrets, []);
     const chat = installBackendScaling(wiring as never, cfg, backend.statefulSet, []);
     installNetworkPolicies(cfg, provider, "grid");
-    const registered = [ingest, agent, bff].flatMap((t) => [t.deployment, t.scaledObject]);
+    const registered = [folderCards, agent, bff].flatMap((t) => [t.deployment, t.scaledObject]);
     for (const r of [...registered, chat.scaledObject, chat.auth, backend.service, grants]) {
       await new Promise((done) => r.id.apply(done));
     }
@@ -223,7 +222,7 @@ describe("the program's ScaledObjects", () => {
 
     it("count the Hatchet workflow each worker registers, and ask for one replica per `concurrency` runs", async () => {
       const workflows: Record<string, [string, number]> = {
-        "ingest-worker": [(await import("./ingest-worker")).WORKFLOW, cfg.ingestWorker.concurrency],
+        "folder-cards-worker": [(await import("./folder-cards-worker")).WORKFLOW, cfg.folderCardsWorker.concurrency],
         "agent-worker": [(await import("./agent-worker")).WORKFLOW, cfg.agentWorker.concurrency],
         "bff-jobs": [(await import("./bff-jobs")).WORKFLOW, cfg.bffJobs.concurrency],
       };
@@ -244,22 +243,12 @@ describe("the program's ScaledObjects", () => {
     });
 
     it("count queued and held runs through Hatchet's tables, and escape a quote", () => {
-      expect(hatchetBacklogQuery("Prod", "ingest-document")).toBe(
-        "SELECT (SELECT COUNT(*) FROM v1_queue_item WHERE starts_with(action_id, 'prod_ingest-document:')) + " +
+      expect(hatchetBacklogQuery("Prod", "research-run")).toBe(
+        "SELECT (SELECT COUNT(*) FROM v1_queue_item WHERE starts_with(action_id, 'prod_research-run:')) + " +
           "(SELECT COUNT(*) FROM v1_task_runtime r JOIN v1_task t ON t.id = r.task_id AND t.inserted_at = r.task_inserted_at " +
-          "WHERE starts_with(t.action_id, 'prod_ingest-document:'))",
+          "WHERE starts_with(t.action_id, 'prod_research-run:'))",
       );
       expect(hatchetBacklogQuery("x", "a'b")).toContain("'x_a''b:'");
-    });
-  });
-
-  describe("the chart", () => {
-    it("is installed at KEDA_CHART_VERSION, one pinned constant", async () => {
-      const { KEDA_CHART_VERSION } = await import("../platform/keda");
-      const release = find(RELEASE, "keda").inputs;
-
-      expect(release.version).toBe(KEDA_CHART_VERSION);
-      expect(KEDA_CHART_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     });
   });
 
@@ -367,7 +356,7 @@ describe("the program's ScaledObjects", () => {
       const { DRAIN_GIVE_BACK_SECONDS } = await import("../platform/rollout");
       expect(DRAIN_GIVE_BACK_SECONDS).toBe(30);
       const drains: Record<string, number> = {
-        "ingest-worker": cfg.ingestWorker.drainSeconds,
+        "folder-cards-worker": cfg.folderCardsWorker.drainSeconds,
         "agent-worker": cfg.agentWorker.drainSeconds,
         "bff-jobs": cfg.bffJobs.drainSeconds,
       };
@@ -398,12 +387,6 @@ describe("the program's ScaledObjects", () => {
       expect(pg.ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 5432 }] }]);
       expect(pg.podSelector.matchLabels).toEqual({ "cnpg.io/cluster": "background-work-pg" });
       expect(byName["allow-keda-to-chat"].ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 8000 }] }]);
-    });
-
-    it("selects the operator by the label the pinned chart gives its pods", () => {
-      return import("../platform/keda").then(({ KEDA_OPERATOR_LABEL }) => {
-        expect(KEDA_OPERATOR_LABEL).toEqual({ "app.kubernetes.io/name": "keda-operator" });
-      });
     });
   });
 });

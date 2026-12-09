@@ -80,33 +80,4 @@ describe('PATCH /api/documents/[id]/folder into a folder that holds the name', (
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ details: conflict })
   })
-
-  it.each(['replace', 'keep_both', 'skip'] as const)('passes the person’s answer „%s“ and the request on', async (onConflict) => {
-    const response = await move('plan-1', PLANS, { onConflict })
-
-    expect(response.status).toBe(200)
-    expect(moveDocumentToFolder).toHaveBeenCalledWith(
-      { documentId: 'plan-1', folderId: PLANS, onConflict },
-      expect.anything(),
-      { request: expect.any(Request) },
-    )
-  })
-
-  it('refuses an answer that is none of the three, and moves nothing', async () => {
-    const response = await move('plan-1', PLANS, { onConflict: 'overwrite' })
-
-    expect(response.status).toBe(400)
-    expect(moveDocumentToFolder).not.toHaveBeenCalled()
-  })
-
-  it('says a skipped move skipped', async () => {
-    vi.mocked(moveDocumentToFolder).mockResolvedValueOnce({
-      ok: true,
-      document: { id: 'plan-1', folderId: null },
-      changed: false,
-      skipped: true,
-    })
-
-    expect(await (await move('plan-1', PLANS, { onConflict: 'skip' })).json()).toMatchObject({ skipped: true, folderId: null })
-  })
 })

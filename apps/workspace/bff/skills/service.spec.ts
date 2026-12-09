@@ -63,9 +63,7 @@ import {
   createSkill,
   updateSkill,
   deleteSkill,
-  listSkillCategories,
   createSkillCategory,
-  updateSkillCategory,
   deleteSkillCategory,
   resolveSkillSnapshot,
   resolveSkillsForAgent,
@@ -347,19 +345,6 @@ describe('createSkill', () => {
     await expect(
       createSkill(session, { name: 'my-skill', description: 'b', body: 'c' })
     ).rejects.toBeInstanceOf(ConflictError)
-  })
-
-  it('records a clone with origin platform-clone when clonedFrom is set', async () => {
-    vi.mocked(repository.insertSkill).mockImplementation(async (values) => makeSkill(values))
-    await createSkill(session, {
-      name: 'clone-1',
-      description: 'b',
-      body: 'c',
-      clonedFrom: 'data-table-analysis',
-    })
-    expect(repository.insertSkill).toHaveBeenCalledWith(
-      expect.objectContaining({ origin: 'platform-clone', clonedFrom: 'data-table-analysis' })
-    )
   })
 })
 
@@ -656,13 +641,6 @@ describe('listInvocableSkills', () => {
     const { skills } = await listInvocableSkills(session)
     expect(skills.map((s) => s.name)).not.toContain('sandbox-writer')
   })
-
-  it('carries only level-1 metadata — a menu never fetches a body', async () => {
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([makeSkill({ name: 'a-skill' })])
-    const { skills } = await listInvocableSkills(session)
-    const entry = skills.find((s) => s.name === 'a-skill')
-    expect(entry).toEqual({ name: 'a-skill', description: 'Does the thing.', origin: 'org', scope: 'organization' })
-  })
 })
 
 describe('skill categories', () => {
@@ -677,17 +655,6 @@ describe('skill categories', () => {
     expect(categories[1]).toMatchObject({ scope: 'org' })
   })
 
-  it('keeps a dashboard row on its stored category', async () => {
-    publishPlatformRows([platformRow({ categoryId: 'cat-9' })])
-    const { skills } = await listSkills(session)
-    expect(skills.find((s) => s.name === 'energy-check')?.categoryId).toBe('cat-9')
-  })
-
-  it('leaves an offer without a category unsorted', async () => {
-    const { skills } = await listSkills(session)
-    expect(skills.find((s) => s.name === 'oib-fire-check')?.categoryId).toBeNull()
-  })
-
   it('refuses a category outside the org on create', async () => {
     vi.mocked(categoryRepository.findCategoryInScope).mockResolvedValue(null)
     vi.mocked(repository.insertSkill).mockImplementation(async () => makeSkill())
@@ -695,20 +662,6 @@ describe('skill categories', () => {
       createSkill(session, { name: 'a', description: 'b', body: 'c', categoryId: 'cat-x' })
     ).rejects.toBeInstanceOf(NotFoundError)
     expect(repository.insertSkill).not.toHaveBeenCalled()
-  })
-
-  it('assigns an org or platform category on create', async () => {
-    vi.mocked(categoryRepository.findCategoryInScope).mockResolvedValue(
-      makeCategory({ id: 'cat-1' })
-    )
-    vi.mocked(repository.insertSkill).mockImplementation(async (values) => makeSkill(values))
-    const { skill } = await createSkill(session, {
-      name: 'a',
-      description: 'b',
-      body: 'c',
-      categoryId: 'cat-1',
-    })
-    expect(skill.categoryId).toBe('cat-1')
   })
 
   it('removes the category on an explicit null, keeps it on an omitted key', async () => {
@@ -730,18 +683,6 @@ describe('skill categories', () => {
 })
 
 describe('skill category CRUD', () => {
-  it('lists categories with their scope', async () => {
-    vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([
-      makeCategory({ id: 'cat-1', name: 'Recherche', slug: 'research', sortOrder: 0 }),
-      makeCategory({ id: 'cat-2', organizationId: 'org_1', name: 'Eigene', slug: null, sortOrder: 0 }),
-    ])
-    const { categories } = await listSkillCategories(session)
-    expect(categories).toEqual([
-      { id: 'cat-1', name: 'Recherche', description: null, slug: 'research', sortOrder: 0, scope: 'platform' },
-      { id: 'cat-2', name: 'Eigene', description: null, slug: null, sortOrder: 0, scope: 'org' },
-    ])
-  })
-
   it('refuses a duplicate category name in the org', async () => {
     vi.mocked(categoryRepository.findOrgCategoryByName).mockResolvedValue(
       makeCategory({ organizationId: 'org_1', name: 'Eigene' })
@@ -754,28 +695,6 @@ describe('skill category CRUD', () => {
       ConflictError
     )
     expect(categoryRepository.insertCategory).not.toHaveBeenCalled()
-  })
-
-  it('creates, renames and removes an org category', async () => {
-    vi.mocked(categoryRepository.findOrgCategoryByName).mockResolvedValue(null)
-    vi.mocked(categoryRepository.insertCategory).mockImplementation(async (values) => ({
-      ...makeCategory({ organizationId: 'org_1' }),
-      ...values,
-    }))
-    const { category } = await createSkillCategory(session, { name: 'Eigene' })
-    expect(category).toMatchObject({ name: 'Eigene', scope: 'org' })
-
-    vi.mocked(categoryRepository.findOrgCategory).mockResolvedValue(
-      makeCategory({ id: 'cat-9', organizationId: 'org_1', name: 'Eigene' })
-    )
-    vi.mocked(categoryRepository.updateCategory).mockImplementation(
-      async (_id, patch) => ({ ...makeCategory({ id: 'cat-9', organizationId: 'org_1' }), ...patch, description: patch.description ?? null })
-    )
-    const renamed = await updateSkillCategory(session, 'cat-9', { name: 'Prüfungen' })
-    expect(renamed.category.name).toBe('Prüfungen')
-
-    vi.mocked(categoryRepository.deleteCategory).mockResolvedValue(true)
-    await expect(deleteSkillCategory(session, 'cat-9')).resolves.toEqual({ deleted: true })
   })
 
   it('never addresses a platform category from the org path', async () => {

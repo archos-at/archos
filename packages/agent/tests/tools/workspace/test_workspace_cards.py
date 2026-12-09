@@ -248,24 +248,45 @@ async def test_a_comparison_puts_both_pages_and_the_boxes_in_the_chat(server, re
     assert answer_card_adapter.validate_python(card).model_dump(exclude_none=True) == card
 
 
-async def test_a_comparison_that_names_its_documents_puts_the_file_names_on_the_card(server, registry) -> None:
-    named = {**COMPARED, "older_name": "Grundriss_A.pdf", "newer_name": " Grundriss_B.pdf "}
-    server.append(structured_answer(named, "{}"))
+async def test_a_comparison_carries_each_change_s_triage_so_the_card_can_order_and_fold(server, registry) -> None:
+    triaged = {
+        **COMPARED,
+        "regions": [
+            {**COMPARED["regions"][0], "triage": {"kind": "dimension", "sure": 0.9, "matters": 0.92}},
+            {**COMPARED["regions"][1], "triage": {"kind": "sheet", "sure": 0.95, "matters": 0.1}},
+            {
+                "page": 2,
+                "x": 0.2,
+                "y": 0.2,
+                "w": 0.1,
+                "h": 0.1,
+                "label": "unknown kind",
+                "triage": {"kind": "x", "matters": 1},
+            },
+            {"page": 2, "x": 0.3, "y": 0.3, "w": 0.1, "h": 0.1, "label": "untriaged", "triage": None},
+        ],
+    }
+    server.append(structured_answer(triaged, "{}"))
 
     await workspace.run_call("document-revision-compare", COMPARE_INPUT)
 
     (card,) = registry.snapshot()
-    assert (card["older_name"], card["newer_name"]) == ("Grundriss_A.pdf", "Grundriss_B.pdf")
+    assert [(change["label"], change.get("triage")) for change in card["changes"]] == [
+        ("Laufbreite 1,10 m statt 1,00 m", {"kind": "dimension", "sure": 0.9, "matters": 0.92}),
+        ("Plankopf", {"kind": "sheet", "sure": 0.95, "matters": 0.1}),
+        ("unknown kind", None),
+        ("untriaged", None),
+    ]
+    assert answer_card_adapter.validate_python(card).model_dump(exclude_none=True) == card
 
 
-async def test_a_comparison_without_names_leaves_them_off_the_card(server, registry) -> None:
-    server.append(structured_answer({**COMPARED, "older_name": "", "newer_name": 7}, "{}"))
+def test_the_card_knows_every_kind_the_triage_can_name() -> None:
+    from typing import get_args
 
-    await workspace.run_call("document-revision-compare", COMPARE_INPUT)
+    from agent.cards.revision_compare_card import TriageKind
+    from agent.knowledge.revision_triage import Kind
 
-    (card,) = registry.snapshot()
-    assert "older_name" not in card
-    assert "newer_name" not in card
+    assert set(get_args(TriageKind)) == set(get_args(Kind))
 
 
 async def test_a_comparison_with_no_visible_change_still_shows_both_pages(server, registry) -> None:
@@ -286,20 +307,6 @@ async def test_the_same_pair_on_the_same_page_is_one_card_and_the_model_gets_its
 
     assert len(registry.snapshot()) == 1
     assert text.split("\n\nFull result (", 1)[0].endswith("[[card:1]].")
-
-
-async def test_the_page_defaults_to_one_as_the_route_does(server, registry) -> None:
-    server.append(
-        structured_answer(
-            {"regions": [{"page": 1, "x": 0, "y": 0, "w": 1, "h": 1, "label": "x"}], "summary": ["a"]}, "{}"
-        )
-    )
-
-    await workspace.run_call("document-revision-compare", {"params": {"id": NEWER_ID}, "body": {"older": OLDER_ID}})
-
-    (card,) = registry.snapshot()
-    assert card["page"] == 1
-    assert len(card["changes"]) == 1
 
 
 @pytest.mark.parametrize(
@@ -384,9 +391,62 @@ async def test_a_rate_limited_call_is_an_error_row(server, registry, emitted) ->
     assert _action_row(emitted)[1].status == "error"
 
 
-async def test_the_other_workspace_tools_leave_no_row(server, registry, emitted) -> None:
-    server.append(structured_answer({"operations": []}, "[]"))
+async def test_a_comparison_read_from_the_drawings_carries_its_placement_to_the_card(server, registry) -> None:
+    placed = {**COMPARED, "method": "geometry", "alignment": [1, 0, 0, 1, 0.1, -0.05]}
+    server.append(structured_answer(placed, "{}"))
 
-    await workspace.run_search("list projects")
+    await workspace.run_call("document-revision-compare", COMPARE_INPUT)
 
-    assert [step for step in emitted.steps if step.kind == "action"] == []
+    (card,) = registry.snapshot()
+    assert card["alignment"] == [1, 0, 0, 1, 0.1, -0.05]
+
+
+@pytest.mark.parametrize("alignment", [None, [1, 0, 0], ["a", 0, 0, 1, 0, 0], {"matrix": [1, 2]}])
+async def test_a_comparison_without_a_usable_placement_leaves_it_off_the_card(server, registry, alignment) -> None:
+    server.append(structured_answer({**COMPARED, "alignment": alignment}, "{}"))
+
+    await workspace.run_call("document-revision-compare", COMPARE_INPUT)
+
+    (card,) = registry.snapshot()
+    assert "alignment" not in card
+
+
+CHECK_ID = str(uuid.uuid4())
+PROJECT_ID = str(uuid.uuid4())
+DRAWN_UP = {
+    "id": CHECK_ID,
+    "projectId": PROJECT_ID,
+    "title": "Floor plans against the room schedule",
+    "status": "planned",
+}
+
+
+async def test_a_drawn_up_plan_check_shows_its_plan_card_with_ids_only(server, registry) -> None:
+    server.append(structured_answer(DRAWN_UP, "{}"))
+
+    text = await workspace.run_call("plan-check-create", {"params": {"id": PROJECT_ID}, "body": {}})
+
+    (card,) = registry.snapshot()
+    assert card == {
+        "type": "plan_check",
+        "plan_check_id": CHECK_ID,
+        "project_id": PROJECT_ID,
+        "title": DRAWN_UP["title"],
+    }
+    assert "[[card:1]]" in text
+    assert "only once they press Start" in text
+
+
+async def test_a_refused_plan_check_shows_no_card(server, registry) -> None:
+    server.append(structured_answer(DRAWN_UP, "refused", is_error=True))
+
+    await workspace.run_call("plan-check-create", {"params": {"id": PROJECT_ID}, "body": {}})
+
+    assert registry.snapshot() == []
+
+
+def test_the_same_plan_check_is_one_card(registry) -> None:
+    assert cards.emit_plan_check_card(DRAWN_UP) == 1
+    assert cards.emit_plan_check_card(DRAWN_UP) == 1
+    assert cards.emit_plan_check_card({"id": "not-a-uuid", "projectId": PROJECT_ID, "title": "x"}) is None
+    assert len(registry.snapshot()) == 1

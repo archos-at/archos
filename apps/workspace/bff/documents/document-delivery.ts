@@ -1,23 +1,20 @@
 import 'server-only'
 import { contentDisposition } from './content-disposition'
 import { deliveredFilename } from './agent-namespace'
-import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { s3Client, signingS3Client, buildThumbnailStorageKey } from '@/lib/s3'
-import { resolveDocumentBucket } from '@/lib/storage/bucket'
 import { isFolderVisibleToMember } from '@/lib/authz/folder-access'
-import { ForbiddenError } from '@/lib/api/errors'
-import { ApiError, NotFoundError } from '@/lib/api/errors'
+import { ApiError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { buildDocumentImageUrl, DOCUMENT_IMAGE_CACHE_CONTROL, verifyDocumentImageUrl } from '@/lib/images/signed-image-url'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
+import { files, FilesRefusal } from '@/lib/files/client'
 import { findDocumentInOrg } from './repository'
 import { decodeTextBytes } from '@/lib/text/decode-text'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
-import { INLINE_PREVIEW_CONTENT_TYPES, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES, isRenditionSource } from './preview-types'
-import { RenditionFailedError, RenditionUnavailableError, ensureRendition, isRenditionEnabledFor } from './rendition'
+import { answered, firstBytes, passedOn } from './file-answers'
+import { fileOf } from './file-of'
+import { INLINE_PREVIEW_CONTENT_TYPES, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
 
 const PREVIEW_CONTENT_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -33,9 +30,14 @@ const OPTIMIZABLE_IMAGE_CONTENT_TYPES = [
   'image/webp',
 ]
 
-const presignTtlSeconds = (): number => Number(process.env.SEAWEED_PRESIGNED_URL_TTL_SECONDS || 600)
+const PDF = 'application/pdf'
 
-const RENDITION_READER_WAIT_MS = 85_000
+const downloadLinkSeconds = (): number => Number(process.env.DOCUMENT_LINK_TTL_SECONDS || 600)
+
+const PREVIEW_LINK_SECONDS = 3600
+
+const unsupported = (message: string, contentType: string | null) => () =>
+  new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', message, { contentType })
 
 export async function getDocumentDownload(
   session: AuthorizedSession,
@@ -48,71 +50,27 @@ export async function getDocumentDownload(
   fileSize: number | null
 }> {
   const doc = await getAccessibleDocument(session, documentId)
-  if (!doc.storageKey) throw new NotFoundError('File not available')
-  const asRendition = options.format === 'pdf' && servedAsRendition(doc)
-  if (options.format === 'pdf' && !asRendition && doc.contentType !== 'application/pdf') {
-    throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'This file has no PDF form', { contentType: doc.contentType })
-  }
-  const key = asRendition ? await officeRenditionKey(doc, doc.contentType || 'application/octet-stream') : doc.storageKey
+  const asPdf = options.format === 'pdf' && doc.contentType !== PDF
   const plain = deliveredFilename(doc.filename)
-  const filename = asRendition ? renditionFilename(plain) : plain
+  const filename = asPdf ? pdfFilename(plain) : plain
 
-  const downloadUrl = await getSignedUrl(
-    signingS3Client,
-    new GetObjectCommand({
-      Bucket: resolveDocumentBucket(doc.storageBucket),
-      Key: key,
-      ResponseContentDisposition: contentDisposition('attachment', filename),
-      ...(asRendition ? { ResponseContentType: 'application/pdf' } : {}),
-    }),
-    { expiresIn: presignTtlSeconds() }
+  const link = await answered(
+    files.link(doc.organizationId, fileOf(doc), { form: asPdf ? 'pdf' : 'original', name: filename, seconds: downloadLinkSeconds() }),
+    unsupported('This file has no PDF form', doc.contentType)
   )
-  await recordDocumentAccess(session, doc, 'download', { asPdf: asRendition })
+  await recordDocumentAccess(session, doc, 'download', { asPdf })
 
   return {
-    downloadUrl,
+    downloadUrl: link.url,
     filename,
-    contentType: asRendition ? 'application/pdf' : doc.contentType,
-    fileSize: asRendition ? null : doc.fileSize,
+    contentType: asPdf ? PDF : doc.contentType,
+    fileSize: asPdf ? null : doc.fileSize,
   }
 }
 
-async function officeRenditionKey(
-  doc: Pick<Document, 'storageKey' | 'storageBucket' | 'filename' | 'contentType'>,
-  contentType: string
-): Promise<string> {
-  const unsupported = () =>
-    new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Preview not available for this file type', { contentType })
-  if (!isRenditionEnabledFor(doc) || !doc.storageKey) throw unsupported()
-  try {
-    return await ensureRendition(
-      {
-        bucket: resolveDocumentBucket(doc.storageBucket),
-        storageKey: doc.storageKey,
-        filename: doc.filename,
-        contentType: doc.contentType,
-      },
-      { readerWaitMs: RENDITION_READER_WAIT_MS }
-    )
-  } catch (error) {
-    if (error instanceof RenditionUnavailableError) throw unsupported()
-    if (error instanceof RenditionFailedError) {
-      console.warn('[documents] office rendition failed:', error.message)
-      throw new ApiError(502, 'RENDITION_FAILED', 'The PDF preview of this file could not be created')
-    }
-    throw error
-  }
-}
-
-function renditionFilename(filename: string): string {
+function pdfFilename(filename: string): string {
   const dot = filename.lastIndexOf('.')
   return `${dot > 0 ? filename.slice(0, dot) : filename}.pdf`
-}
-
-export function servedAsRendition(doc: Pick<Document, 'contentType' | 'filename'>): boolean {
-  const contentType = doc.contentType || 'application/octet-stream'
-  if (PREVIEW_CONTENT_TYPES.includes(contentType)) return false
-  return isRenditionSource({ contentType: doc.contentType, filename: doc.filename })
 }
 
 export interface DocumentPreview {
@@ -129,25 +87,25 @@ export async function getDocumentPreview(
   documentId: string
 ): Promise<DocumentPreview> {
   const doc = await getAccessibleDocument(session, documentId)
-  if (!doc.storageKey) throw new NotFoundError('File not available')
-
   const contentType = doc.contentType || 'application/octet-stream'
-  if (servedAsRendition(doc)) {
-    const renditionKey = await officeRenditionKey(doc, contentType)
-    const url = await getSignedUrl(
-      signingS3Client,
-      new GetObjectCommand({
-        Bucket: resolveDocumentBucket(doc.storageBucket),
-        Key: renditionKey,
-        ResponseContentDisposition: contentDisposition('inline', renditionFilename(deliveredFilename(doc.filename))),
-        ResponseContentType: 'application/pdf',
-      }),
-      { expiresIn: 3600 }
-    )
-    await recordDocumentAccess(session, doc, 'preview')
+  const asItIs = PREVIEW_CONTENT_TYPES.includes(contentType)
+  const name = deliveredFilename(doc.filename)
+
+  const link = await answered(
+    files.link(doc.organizationId, fileOf(doc), {
+      form: asItIs ? 'original' : 'pdf',
+      name: asItIs ? name : pdfFilename(name),
+      inline: true,
+      seconds: PREVIEW_LINK_SECONDS,
+    }),
+    unsupported('Preview not available for this file type', contentType)
+  )
+  await recordDocumentAccess(session, doc, 'preview')
+
+  if (!asItIs) {
     return {
-      url,
-      contentType: 'application/pdf',
+      url: link.url,
+      contentType: PDF,
       filename: doc.filename,
       imageUrl: null,
       rendition: true,
@@ -155,77 +113,50 @@ export async function getDocumentPreview(
     }
   }
 
-  if (!PREVIEW_CONTENT_TYPES.includes(contentType)) {
-    throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Preview not available for this file type', {
-      contentType,
-    })
-  }
-
-  const url = await getSignedUrl(
-    signingS3Client,
-    new GetObjectCommand({
-      Bucket: resolveDocumentBucket(doc.storageBucket),
-      Key: doc.storageKey,
-      ResponseContentDisposition: contentDisposition('inline', deliveredFilename(doc.filename)),
-      ResponseContentType: contentType,
-    }),
-    { expiresIn: 3600 }
-  )
-  await recordDocumentAccess(session, doc, 'preview')
-
   const imageUrl =
     OPTIMIZABLE_IMAGE_CONTENT_TYPES.includes(contentType) && hasPassedScreening(doc)
       ? buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'original')
       : null
 
-  return { url, contentType, filename: doc.filename, imageUrl, rendition: false, sourceContentType: null }
+  return { url: link.url, contentType, filename: doc.filename, imageUrl, rendition: false, sourceContentType: null }
 }
 
 export async function streamDocumentFile(
   session: AuthorizedSession,
-  documentId: string
+  documentId: string,
+  range: string | null = null
 ): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
-  if (!doc.storageKey) throw new NotFoundError('File not available')
+  return streamPdfOf(doc, () => recordDocumentAccess(session, doc, 'pdf'), range)
+}
 
-  const contentType = doc.contentType || 'application/octet-stream'
-  let key = doc.storageKey
-  let filename = deliveredFilename(doc.filename)
-  if (servedAsRendition(doc)) {
-    key = await officeRenditionKey(doc, contentType)
-    filename = renditionFilename(filename)
-  } else if (contentType !== 'application/pdf') {
-    throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Only PDF documents stream from this route', {
-      contentType,
-    })
-  }
+/** The PDF of a document its caller already holds the right to: a member's session, or a guest's link (ADR-0214). */
+export async function streamPdfOf(doc: Document, served: () => Promise<unknown>, range: string | null = null): Promise<Response> {
+  const isPdf = doc.contentType === PDF
+  const name = deliveredFilename(doc.filename)
+  const bytes = await answered(
+    files.bytes(doc.organizationId, fileOf(doc), { form: isPdf ? 'original' : 'pdf', range: range ?? undefined }),
+    unsupported('Only PDF documents stream from this route', doc.contentType || 'application/octet-stream')
+  )
+  await releasedAfter(bytes, served)
 
-  let body
-  try {
-    const object = await s3Client.send(
-      new GetObjectCommand({
-        Bucket: resolveDocumentBucket(doc.storageBucket),
-        Key: key,
-      })
-    )
-    body = object.Body
-  } catch {
-    throw new NotFoundError('File not available')
-  }
-  if (!body) throw new NotFoundError('File not available')
-  await recordDocumentAccess(session, doc, 'pdf')
-
-  return new Response(body.transformToWebStream(), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': contentDisposition('inline', filename),
-      // Private: these bytes are tenant data.
-      'Cache-Control': 'private, max-age=300',
-      'X-Frame-Options': 'SAMEORIGIN',
-      'Content-Security-Policy': "frame-ancestors 'self'",
-    },
+  return passedOn(bytes, {
+    'Content-Type': PDF,
+    'Content-Disposition': contentDisposition('inline', isPdf ? name : pdfFilename(name)),
+    // Private: these bytes are tenant data.
+    'Cache-Control': 'private, max-age=300',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Content-Security-Policy': "frame-ancestors 'self'",
   })
+}
+
+async function releasedAfter(bytes: Response, served: () => Promise<unknown>): Promise<void> {
+  try {
+    await served()
+  } catch (error) {
+    await bytes.body?.cancel().catch(() => undefined)
+    throw error
+  }
 }
 
 export async function getDocumentTextPreview(
@@ -233,7 +164,6 @@ export async function getDocumentTextPreview(
   documentId: string
 ): Promise<{ text: string; truncated: boolean; contentType: string; filename: string }> {
   const doc = await getAccessibleDocument(session, documentId)
-  if (!doc.storageKey) throw new NotFoundError('File not available')
 
   const contentType = doc.contentType || 'application/octet-stream'
   if (!TEXT_PREVIEW_CONTENT_TYPES.includes(contentType)) {
@@ -246,20 +176,8 @@ export async function getDocumentTextPreview(
     )
   }
 
-  let bytes: Uint8Array
-  try {
-    const object = await s3Client.send(
-      new GetObjectCommand({
-        Bucket: resolveDocumentBucket(doc.storageBucket),
-        Key: doc.storageKey,
-        Range: `bytes=0-${TEXT_PREVIEW_MAX_BYTES}`,
-      })
-    )
-    if (!object.Body) throw new NotFoundError('File not available')
-    bytes = await object.Body.transformToByteArray()
-  } catch {
-    throw new NotFoundError('File not available')
-  }
+  const answer = await answered(files.bytes(doc.organizationId, fileOf(doc), { range: `bytes=0-${TEXT_PREVIEW_MAX_BYTES}` }))
+  const bytes = await firstBytes(answer, TEXT_PREVIEW_MAX_BYTES + 1)
   await recordDocumentAccess(session, doc, 'text')
 
   const truncated = bytes.byteLength > TEXT_PREVIEW_MAX_BYTES
@@ -272,46 +190,30 @@ export async function getDocumentTextPreview(
   return { text, truncated, contentType, filename: doc.filename }
 }
 
+async function thumbnailOf(doc: Pick<Document, 'id' | 'organizationId'>, fileId: string): Promise<Response | null> {
+  let thumbnail: Response
+  try {
+    thumbnail = await files.thumbnail(doc.organizationId, fileId)
+  } catch (error) {
+    const none = error instanceof FilesRefusal && (error.refused.error === 'no_such_form' || error.refused.error === 'no_such_file')
+    if (!none) console.warn(`[documents] no thumbnail of document ${doc.id}:`, error)
+    return null
+  }
+  if (thumbnail.headers.get('content-length') === '0') {
+    await thumbnail.body?.cancel().catch(() => undefined)
+    return null
+  }
+  return thumbnail
+}
+
 export async function getDocumentThumbnail(
   session: AuthorizedSession,
   documentId: string
 ): Promise<{ url: string | null }> {
   const doc = await getAccessibleDocument(session, documentId)
-  if (!doc.storageKey) return { url: null }
-  if (!hasPassedScreening(doc)) return { url: null }
+  if (!hasPassedScreening(doc) || doc.fileId === null) return { url: null }
 
-  const thumbnailKey = buildThumbnailStorageKey(doc.storageKey)
-  if (!thumbnailKey) return { url: null }
-
-  try {
-    const head = await s3Client.send(
-      new HeadObjectCommand({
-        Bucket: resolveDocumentBucket(doc.storageBucket),
-        Key: thumbnailKey,
-      })
-    )
-    if ((head?.ContentLength ?? 0) <= 0) return { url: null }
-  } catch {
-    return { url: null }
-  }
-
-  const signedUrl = buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb')
-  if (signedUrl) return { url: signedUrl }
-
-  try {
-    const url = await getSignedUrl(
-      signingS3Client,
-      new GetObjectCommand({
-        Bucket: resolveDocumentBucket(doc.storageBucket),
-        Key: thumbnailKey,
-        ResponseContentType: 'image/jpeg',
-      }),
-      { expiresIn: 3600 }
-    )
-    return { url }
-  } catch {
-    return { url: null }
-  }
+  return { url: buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb') }
 }
 
 export async function streamDocumentImage(
@@ -328,7 +230,7 @@ export async function streamDocumentImage(
 
   const { organizationId, userId, variant } = verified.claims
   const doc = await findDocumentInOrg(documentId, organizationId, SCREENED_ONLY)
-  if (!doc?.storageKey) throw new NotFoundError()
+  if (!doc) throw new NotFoundError()
   if (
     doc.scope === 'project' &&
     doc.projectId &&
@@ -340,29 +242,21 @@ export async function streamDocumentImage(
   const contentType = variant === 'thumb' ? 'image/jpeg' : doc.contentType || ''
   if (!contentType.startsWith('image/')) throw new NotFoundError()
 
-  const key = variant === 'thumb' ? buildThumbnailStorageKey(doc.storageKey) : doc.storageKey
-  if (!key) throw new NotFoundError('Image not available')
+  const fileId = fileOf(doc)
+  const image = variant === 'thumb' ? await thumbnailOf(doc, fileId) : await originalImageOf(doc.organizationId, fileId)
+  if (!image) throw new NotFoundError('Image not available')
 
-  let body
-  try {
-    const object = await s3Client.send(
-      new GetObjectCommand({ Bucket: resolveDocumentBucket(doc.storageBucket), Key: key })
-    )
-    if ((object?.ContentLength ?? 0) <= 0) throw new NotFoundError('Image not available')
-    body = object.Body
-  } catch (error) {
-    if (error instanceof NotFoundError) throw error
-    throw new NotFoundError('Image not available')
-  }
-  if (!body) throw new NotFoundError('Image not available')
-
-  return new Response(body.transformToWebStream(), {
-    status: 200,
-    headers: {
-      'Content-Type': contentType,
-      'Content-Disposition': 'inline',
-      'Cache-Control': DOCUMENT_IMAGE_CACHE_CONTROL,
-      'X-Content-Type-Options': 'nosniff',
-    },
+  return passedOn(image, {
+    'Content-Type': contentType,
+    'Content-Disposition': 'inline',
+    'Cache-Control': DOCUMENT_IMAGE_CACHE_CONTROL,
+    'X-Content-Type-Options': 'nosniff',
   })
+}
+
+async function originalImageOf(organizationId: string, fileId: string): Promise<Response | null> {
+  const image = await answered(files.bytes(organizationId, fileId))
+  if (image.headers.get('content-length') !== '0') return image
+  await image.body?.cancel().catch(() => undefined)
+  return null
 }

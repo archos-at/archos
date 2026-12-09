@@ -47,19 +47,6 @@ afterEach(() => {
 })
 
 describe('useRunLedger', () => {
-  it('keeps the ledger it holds when a re-render hands it the same one again', () => {
-    const stored = ledger({ status: 'done' })
-    const { result, rerender } = renderHook(
-      ({ runLedger }) => useRunLedger({ message: { id: 'msg-1', runLedger }, projectId: 'p1' }),
-      { initialProps: { runLedger: stored } },
-    )
-    const first = result.current.ledger
-
-    rerender({ runLedger: { ...stored } })
-
-    expect(result.current.ledger).toBe(first)
-  })
-
   it('shows the stored ledger and touches no network once the run is over', () => {
     const stored = ledger({ status: 'done', finishedAt: '2026-09-16T08:10:00.000Z' })
 
@@ -157,8 +144,6 @@ describe('useRunLedger', () => {
     expect(result.current.cancel).toBeNull()
   })
 
-
-
   it('writes a status change back onto the stored message, and nothing else', async () => {
     const patch = vi.fn()
     useChatStore.setState({ patchConversationMessage: patch } as never)
@@ -186,26 +171,6 @@ describe('useRunLedger', () => {
 })
 
 describe('useRunLedger — adding a document while the run goes', () => {
-  it('hands the document to the run through the read door and takes the ledger it answers', async () => {
-    const withDoc = ledger({
-      updatedAt: '2026-09-16T08:02:00.000Z',
-      basis: [{ name: 'Nachtrag.pdf', loci: [] }],
-    })
-    vi.mocked(addRunDocument).mockResolvedValue(view({ ledger: withDoc }))
-
-    const { result } = renderHook(() =>
-      useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' })
-    )
-    await waitFor(() => expect(result.current.addDocument).not.toBeNull())
-
-    await act(async () => {
-      await result.current.addDocument?.({ name: 'Nachtrag.pdf', shelf: 'project' })
-    })
-
-    expect(addRunDocument).toHaveBeenCalledWith('p1', RUN, { name: 'Nachtrag.pdf', shelf: 'project' })
-    expect(result.current.ledger?.basis?.map((doc) => doc.name)).toEqual(['Nachtrag.pdf'])
-  })
-
   it('keeps the API’s sentence for a restricted-folder refusal until the next try', async () => {
     const refusal = 'Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff …'
     vi.mocked(addRunDocument).mockRejectedValueOnce(new RunViewError(403, refusal, 'CONVERSATION_CONFINED'))

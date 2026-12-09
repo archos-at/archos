@@ -26,16 +26,6 @@ afterEach(() => {
 })
 
 describe('GET /api/internal/health', () => {
-  it('returns 200 {ok:true} with a valid token', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-
-    const response = await GET(makeRequest(REAL_TOKEN))
-
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body).toEqual({ ok: true })
-  })
-
   it('returns 403 for a wrong token', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
 

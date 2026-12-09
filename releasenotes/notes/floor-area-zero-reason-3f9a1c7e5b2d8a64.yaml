@@ -1,5 +1,6 @@
 ---
 # area: bim
+# date: 2026-11-24
 fixes:
   - >
     When the floor area of an element cannot be measured from its geometry, the

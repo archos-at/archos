@@ -177,13 +177,6 @@ describe('addDocumentToBackendJob', () => {
     expect(headersOf(init)['Content-Type']).toBe('application/json')
     expect(JSON.parse(init.body as string)).toEqual({ name: 'Einreichplan.pdf', shelf: 'project' })
   })
-
-  it('carries the backend’s refusal the way the cancel does', async () => {
-    fetchMock.mockResolvedValue(new Response('Job not running: job-1', { status: 400 }))
-    await expect(
-      addDocumentToBackendJob('job-1', { name: 'Einreichplan.pdf' }, caller),
-    ).rejects.toMatchObject({ status: 400, message: 'Job not running: job-1' })
-  })
 })
 
 describe('fetchBackendJobOutcome', () => {

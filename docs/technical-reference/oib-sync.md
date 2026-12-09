@@ -1,8 +1,8 @@
 # OIB Richtlinien Sync
 
-How the base corpus (the OIB, Österreichisches Institut für Bautechnik, Richtlinien and the other documents the platform owner uploads) is stored and ingested into the `base_corpus` collection in Qdrant (named `oib_knowledge` until 2026-11; the sync moves points still filed under the old name before each cycle, `move_legacy_base_corpus`). ADR-0082 step A2.
+How the base corpus (the OIB, Österreichisches Institut für Bautechnik, Richtlinien and the other documents the platform owner uploads) is stored and read into the `base_corpus` collection in Qdrant (named `oib_knowledge` until 2026-11; the file service files every passage it writes under the new name, and routes still take the old one). ADR-0082 step A2.
 
-There is one design and no switch: the corpus lives in object storage, one table says what is in it, and every file that is not indexed yet becomes one job on the durable ingest queue (ADR-0076), run by the ingest workers. Nothing is ingested in the web process. The code is `packages/agent/src/agent/corpus_store.py` (storage, table, cache), `packages/agent/src/agent/oib_sync.py` (ingestion), `packages/agent/src/agent/oib_status.py` (the status view) and `apps/agent-host/src/agent_host/routes/oib.py` (the routes).
+There is one design and no switch: the corpus is stored once, in the file service (`apps/files`), one table says what is in it, and every file that is not read yet is declared to the service as one document. The file service reads it; nothing is read in the web process or in any Python process, and no Python process keeps a copy. The code is `packages/agent/src/agent/corpus_store.py` (the table), `packages/agent/src/agent/oib_sync.py` (declaring and bookkeeping), `packages/agent/src/agent/common/file_service.py` (the calls to the file service), `packages/agent/src/agent/oib_status.py` (the status view) and `apps/agent-host/src/agent_host/routes/oib.py` (the routes).
 
 ---
 
@@ -10,25 +10,27 @@ There is one design and no switch: the corpus lives in object storage, one table
 
 | Piece | Where |
 |-------|-------|
-| A PDF | The object `base-corpus/<file name>` in `SEAWEED_BUCKET`. Written through the BFF (`POST /api/internal/base-corpus/upload-url`, then a presigned `PUT` as `application/pdf`; `DELETE /api/internal/base-corpus/<name>`, header `x-grid-internal-token`), because the backend's S3 credential is read-only. Read with that credential (`agent.common.seaweed_s3`, shared with `look`) |
-| The list of PDFs and what ingestion knows about each | One table in the knowledge database (`SUMMARY_DB`), `oib_corpus_files`, created on first use |
-| A copy on a replica's disk | A cache in `BASE_CORPUS_CACHE_DIR` (default `/tmp/base-corpus`), filled one file at a time |
+| A PDF | The file `uuid5(name, sha256)` in the home `base_corpus` of the organisation `platform`, stored with `PUT /v1/files/{id}` and read with `GET /v1/files/{id}/bytes` and `GET /v1/files/{id}/pages/{number}/picture`. The same bytes under the same name are the same file. The id is a function of the row (`FileRow.file_id`, `corpus_store.file_id_of`); no column holds it |
+| The list of PDFs and what the bookkeeping knows about each | One table in the knowledge database (`SUMMARY_DB`), `oib_corpus_files`, created on first use |
+| The document | `uuid5(name)` in the scope `base_corpus` of the organisation `platform`, declared with `PUT /v1/documents/{id}`: one document per file name, whatever its bytes |
+
+Both ids are version 5 UUIDs in the namespace `corpus_store.IDS`: the file's name is `file\0<file name>\0<sha256>`, the document's `document\0<file name>`.
 
 ```
 oib_corpus_files
   file_name              text pk
-  storage_key            text not null      -- base-corpus/<file name>
   sha256                 text not null      -- of the stored bytes
   size_bytes             bigint not null
   uploaded_at            timestamptz not null default now()
   ingested_sha256        text null          -- the bytes the index was last built from
-  chunk_format_version   int null           -- the chunking pipeline's version at that ingestion
-  failed_job_id          text null          -- the ingest job that ran for these bytes and gave up
-  mark_generation        int not null default 0  -- how often the file was marked (set_mark bumps it)
-  job_mark_generation    int null           -- the mark_generation the job for these bytes was prepared at
+  chunk_format_version   int null           -- the corpus round (CORPUS_ROUND) the index was last built at
+  mark_generation        int not null default 0  -- bumped by a re-read (read_again); a mark is declared without one
+  job_mark_generation    int null           -- the mark_generation the document was last declared at
 ```
 
-The last two were added after the table (`_ADDED_FILE_COLUMNS`): a table created before them gets them on first use, under the schema lock and only when the catalog says they are missing.
+A table from before the file service also holds `failed_job_id`; nothing reads or writes it. It held `storage_key` too, the object `base-corpus/<file name>` the PDF had in the object store: the first use of the table drops that column (`DROPPED_FILE_COLUMNS`). The deploy's backfill `files-adopt-stored-objects` moves that object under the row's `file_id_of` once (see the copy job in [`schema.md`](../database/schema.md)).
+
+The last two were added after the table (`ADDED_FILE_COLUMNS`): a table created before them gets them on first use, under the schema lock and only when the catalog says they are missing.
 
 ```
 oib_corpus_marks                            -- ADR-0173: the platform record a file is the text of
@@ -39,21 +41,21 @@ oib_corpus_marks                            -- ADR-0173: the platform record a f
   marked_at    timestamptz not null default now()
 ```
 
-The platform's indexing job (`platform_text_index`, `bff/base-knowledge/platform/indexing.ts`) sends a published text's country and edition with its re-ingest (`marks` on `POST /v1/admin/oib/reingest`); every ingest job of the file carries them, and each chunk gets `country_id` and `knowledge_edition_id`. Every base-corpus read filters by the countries its request may see (`vector_store.scope.scope_filter`): the turn's gate, or the office's entitled countries signed onto the base corpus's scope entry. A chunk without `country_id` is read by nobody: a base-corpus ingest job that names no country writes `released: false`, and the first sync after the deploy marks the corpus that predates the field as Austrian and released, once (`backfill_legacy_marks`, recorded by a marker row). A rollback that leaves a text unreleased marks its chunks and its row `released: false` and keeps their country (`platform_text_deindex`, through `PUT …/knowledge-mark` with `released` alone, which leaves the licence fields as they are; the BFF checks the answer echoes it), so a re-ingest keeps it unread until a re-release marks it released again. A chunk or row from before the flag has none and is read by its country alone, so the flag hides nothing that was readable; a rollback before it marked the country `ZZ`, which no office is entitled to. `released` (`ADDED_MARK_COLUMNS`) is added to an older mark table on first use, like the file table's columns. While an image from before the flag still serves (a rolling deploy, a revert), the BFF refuses its answers so the job retries on the new one: a withdrawal must echo `released: false` and may not answer 404 (the new route writes the row and answers 200 with 0 chunks), and a re-index with release marks must list each marked file under `released`, since the old upsert leaves a withdrawn row withdrawn. What the flag does not hold across a revert: an image from before it reads a withdrawn text by its country. The prod revert target named in the rollover predates the country filter altogether, so `ZZ` held nothing there either.
+The platform's indexing job (`platform_text_index`, `bff/base-knowledge/platform/indexing.ts`) sends a published text's country and edition with its re-ingest (`marks` on `POST /v1/admin/oib/reingest`); every declaration of the file carries them as reading facts (`country`, `edition`, `released`), and each chunk gets `country_id` and `knowledge_edition_id`. Every base-corpus read filters by the countries its request may see (`vector_store.scope.scope_filter`): the turn's gate, or the office's entitled countries signed onto the base corpus's scope entry. A chunk without `country_id` is read by nobody: a base-corpus document declared with no country is written `released: false`, and the first sync after the deploy marks the corpus that predates the field as Austrian and released, once, and declares each of those files again with the round it was read in, so the service places the country on its passages without a read (`backfill_legacy_marks`, recorded by a marker row; a file the service refuses takes it with its next declaration). A rollback that leaves a text unreleased marks its row `released: false`, keeps its country and declares it again (`platform_text_deindex`, through `PUT …/knowledge-mark` with `released` alone, `oib_sync.declare_mark`; the BFF checks the answer echoes it); the service places the flag on the passages without reading the file, so a re-ingest keeps it unread until a re-release marks it released again. A chunk or row from before the flag has none and is read by its country alone, so the flag hides nothing that was readable; a rollback before it marked the country `ZZ`, which no office is entitled to. `released` (`ADDED_MARK_COLUMNS`) is added to an older mark table on first use, like the file table's columns. While an image from before the flag still serves (a rolling deploy, a revert), the BFF refuses its answers so the job retries on the new one: a withdrawal must echo `released: false` and may not answer 404 (the new route writes the row and answers 200 with 0 chunks), and a re-index with release marks must list each marked file under `released`, since the old upsert leaves a withdrawn row withdrawn. What the flag does not hold across a revert: an image from before it reads a withdrawn text by its country. The prod revert target named in the rollover predates the country filter altogether, so `ZZ` held nothing there either.
 
 Without `SUMMARY_DB` the store fails with an error. It does not fall back to a local SQLite file, which would recreate the per-replica state it exists to remove.
 
-There are no files on the backend that matter. A replica that loses its cache downloads again what it needs; nothing is pulled speculatively. The backend image ships no PDFs and reads no bind mount.
+There are no corpus files on the backend at all: no cache directory, no bind mount, no PDF in the image, and no object-store credential. Whoever needs a file's bytes asks the file service as the organisation `platform`.
 
 ---
 
-## The one rule: when a file needs ingestion
+## The one rule: when a file needs reading
 
-A file needs ingestion when
+A file needs reading when
 
 ```
 ingested_sha256 IS DISTINCT FROM sha256
-OR chunk_format_version IS DISTINCT FROM CHUNK_FORMAT_VERSION
+OR chunk_format_version IS DISTINCT FROM CORPUS_ROUND
 ```
 
 (`FileRow.needs_ingestion`). That single rule is the whole change detector:
@@ -62,90 +64,104 @@ OR chunk_format_version IS DISTINCT FROM CHUNK_FORMAT_VERSION
 |------|--------------------|
 | A new upload | `ingested_sha256` is `NULL` |
 | An upload that replaces a file | `sha256` changed, `ingested_sha256` is still the old one |
-| A failed ingestion | Nothing was recorded as ingested, so the rule keeps firing, but no new job is queued: the file reads `failed` (see below) until its bytes change or an admin re-indexes it |
-| A change to chunking or to what a chunk carries | Bump `CHUNK_FORMAT_VERSION` in `oib_sync.py`; every file's recorded version differs (and its job id changes), so the next cycle queues the whole corpus again. The ingestor replaces a document's chunks by name once the new version is indexed, so the re-ingest is not additive |
-| A Qdrant cluster that was wiped or repointed (`QDRANT_URL`) | The cycle sees rows claiming ingestion while the collection is empty, forgets every `ingested_sha256` and re-ingests |
-| An admin's "re-index" | `POST /v1/admin/oib/reingest` clears `ingested_sha256` and `failed_job_id` for the named files, drops their finished or failed job and queues a new one |
+| A failed reading | Nothing was recorded, so the rule keeps firing, but the document is not declared again: the file reads `failed` (see below) until its bytes change or an admin re-indexes it |
+| A corpus the service must read again from the start | Bump `CORPUS_ROUND` in `oib_sync.py`: every file's recorded round differs and every declaration names a new `round`, so the next cycle has the service read the whole corpus again. It replaces a document's passages once the new reading is searchable |
+| A Qdrant cluster that was wiped or repointed (`QDRANT_URL`) | The cycle sees rows claiming a reading while the collection is empty, bumps every `mark_generation`, forgets every `ingested_sha256` and declares every file again |
+| An admin's "re-index" | `POST /v1/admin/oib/reingest` clears `ingested_sha256` for the named files and declares them at a new `round` |
 
-The hash and version are written only after the file's job reached `FileStatus.SUCCESS`, and only if the row still holds the bytes that were ingested (`mark_ingested` is a conditional update), so a file replaced while it was being ingested still needs ingestion afterwards. The same update takes only a job prepared at the file's current mark (`job_mark_generation = mark_generation`): `begin_job` records the generation when a job is prepared, `set_mark` bumps it, and a job a mark overtook wrote chunks without that mark, so `settle` drops it and the next cycle queues one that carries it (ADR-0165). No timestamp decides this. The worker never writes the table; whoever reads the job's status next does (`oib_sync.settle`, called by the sync cycle and by the status view).
+The hash and round are written only after the file's document is `searchable` in the service, and only if the row still holds the bytes the document names (`mark_ingested` is a conditional update), so a file replaced while it was being read still needs reading afterwards. No timestamp decides this, and the file service never writes the table: whoever reads the document next does (`oib_sync.settle`, called by the sync cycle and by the status view).
 
 ---
 
-## Who runs ingestion
+## Who reads a file
 
-**The ingest workers do.** A file that needs ingestion becomes exactly one ingest job, an `ingest-document` run on Hatchet (ADR-0150, [`hatchet.md`](../deployment/hatchet.md)) with no organisation and `bulk` priority. It runs on the ingest-worker tier, and on nothing else: the `chat` and `api` roles only dispatch (ADR-0082 step B). Kubernetes runs it as the `ingest-worker` Deployment and both Compose files as the `ingest-worker` service.
-
-**There is no in-process path.** `oib_sync` never calls `upload_file`, `submit_job` or `run_prepared`, and has no thread pool (a test greps for it). If the queue is off or cannot take the job (no database, a write error), `ingest_dispatch.enqueue_only` (the API tier's own enqueue, which its routes hand to `oib_sync` as `enqueue`, so the agent tier never imports the API tier) raises `QueueUnavailable`: the upload route answers 500, the sync cycle fails loudly, and the next cycle queues the file once the queue is back.
-
-**The job** is built like `POST /v1/ingest` builds one: `ingestor.prepare_job(...)` records a `PENDING` status and `ingest_dispatch.enqueue_only(prepared)` stores it. Its pieces:
+**The file service does.** The file is stored there when it is uploaded, and a file that needs reading is declared once:
 
 | Piece | Value |
 |-------|-------|
-| Job id | `oib-` plus the first 32 hex characters of `sha256(name \0 sha256 \0 CHUNK_FORMAT_VERSION)` (`oib_sync.job_id_for`). The job id is what keeps one job per (name, bytes, pipeline version): `ingest_workflow.trigger` starts no second run while one for the id is live |
-| File | `corpus_store.CorpusObjectDownload(storage_key, sha256)`: a deferred download in the job payload. The worker downloads the object with its own read-only S3 credential, into a temp file, and checks the hash (a mismatch fails the job). No presigned URL goes into the payload, so a job that waits in the queue longer than a URL would live is not a problem. The key must start with `base-corpus/`; a payload naming anything else is refused when it is decoded |
-| Config | `cleanup_files`, `original_filenames=[name]`, `priority=bulk`, and `doc_class` when an admin chose one |
-| What the ingestor does with it | The same as for any file: summary, the Dokumentart (the admin's choice, else the one a person set on the replaced version, else the file-name guess), the display title seeded from the file name, and the replacement of the previous version's chunks |
+| Organisation | `platform` (`PLATFORM_ORGANIZATION`), named by the token the BFF grants for it (ADR-0217) |
+| File | id `uuid5("file", name, sha256)`, home `base_corpus`, `application/pdf`. Storing bytes the service already holds under that id is not an error |
+| Document | id `uuid5("document", name)`, scope `base_corpus`, `wanted: searchable`, `priority: bulk`, screening off |
+| `round` | `CORPUS_ROUND * 100000 + mark_generation`. The service reads a document again when its declaration changes, so a new round is the one way to ask for a new reading of the same bytes |
+| Reading facts | `doc_class` (the admin's choice, else the one stored on the row, else the file-name guess) and the mark's `country`, `edition` and `released` |
 
-**An upload** (`POST /v1/admin/oib/documents`, one PDF or a ZIP of PDFs) calls `oib_sync.store_and_request(name, bytes, doc_class)`: under the document's lock it stores the object, writes the row and the cache file, and queues the job, then answers. A cycle cannot queue the file between the row and the job. A store that refuses the object fails the request, and no job is made for a file that was never kept; a queue that refuses the job fails it too, and the file stays, to be queued by the next cycle. Uploading the same bytes twice is one job.
+**How the bookkeeping learns the outcome.** `settle` reads `GET /v1/documents/{id}` for every file that needs reading. A document that names other bytes or another round says nothing about this file. Otherwise its state decides:
+
+| State in the service | The file |
+|----------------------|----------|
+| `queued`, `waiting` | waits |
+| `reading` | is being read |
+| `searchable` | what the service learned is written to `document_metadata` (`knowledge_layer.learned.apply`, the writer behind `POST /v1/documents/learned`), then `mark_ingested` records the bytes and the round |
+| `kept`, `held`, `failed` | failed: the row an earlier reading wrote is removed, and the document is not declared again until the bytes change or an admin re-indexes it |
+
+The sync writes what the service learned itself, so the corpus does not depend on the web app passing on the service's push for a document it does not list. The writer drops a revision it already applied, so the push and the sync may both arrive. If the write fails, the file stays unrecorded and the next cycle writes it.
+
+**An upload** (`POST /v1/admin/oib/documents`, one PDF or a ZIP of PDFs) calls `oib_sync.store_and_request(name, bytes, doc_class)`: under the document's lock it stores the file in the service, writes the row and declares the document, then answers. The row is written only after the service holds the bytes, so a file service that gives no answer fails the request and lists nothing. A service that keeps the file and then refuses the declaration fails the request too; the file stays listed, and the next cycle declares it. Uploading the same bytes twice is one declaration, and other bytes under a listed name are refused (`CorpusFileImmutable`, 409): delete the document first.
+
+**A fetched public text** (`POST /v1/public-sources/corpus-text`) is kept the same way, through `store_and_request`.
 
 **A sync cycle** (`oib_sync.sync()`) is housekeeping. It runs
 
 - every ten minutes, as the base-corpus housekeeping route `POST /v1/maintenance/housekeeping/base-corpus` (internal token). On Kubernetes that is the `housekeeping-base-corpus` CronJob (`deploy/pulumi/src/app/workers.ts`, `*/10 * * * *`, `concurrencyPolicy: Forbid`); each Kubernetes deploy also runs one cycle as soon as the api tier has rolled out, the Job `housekeeping-base-corpus-deploy` (`syncBaseCorpusAfterRollout`, same Job spec, not awaited by the deploy); in Compose it is the housekeeping clock (`apps/workspace/workers/housekeeping-clock.js`);
 - on demand, as `POST /v1/admin/oib/sync`, the admin's "run it now". It calls the same function.
 
-There is no sync at boot and no boot thread. A cycle does bookkeeping and queues; it ingests nothing:
+There is no sync at boot and no boot thread. A cycle does bookkeeping and declares; it reads nothing:
 
 ```
 sync()
   keyed_lock("oib-sync")                       one cycle at a time, across replicas
   ├─ read every row
-  ├─ if rows claim ingestion but the collection is empty: drop their jobs, forget all ingested hashes
-  ├─ settle(rows)                              read each unfinished file's job in the ingest status store
-  │     job finished, file SUCCESS  → mark_ingested(name, sha256, version)
-  │     job ran and gave up / died  → mark_failed(name, sha256, job id)
-  └─ for each file with no job for its current bytes:
+  ├─ if rows claim a reading but the collection is empty: new round for every file, forget all recorded hashes
+  ├─ settle(rows)                              read each unfinished file's document in the file service
+  │     searchable                  → write what was learned, then mark_ingested(name, sha256, CORPUS_ROUND)
+  │     kept / held / failed        → remove what an earlier reading wrote; counted as failed
+  └─ for each file with no document for its current bytes and round:
         request_ingestion(name)
           keyed_lock("oib-file:<name>")
-          ├─ re-read the row; if current, or a job exists → nothing
-          └─ prepare_job(..., job_id=job_id_for(row)) + enqueue_only
+          ├─ re-read the row; if current, or a document exists → nothing
+          └─ PUT /v1/documents/{document id}
   returns {enqueued, ingested_recorded, failed, total}
 ```
 
-Run twice, the second cycle queues nothing: the job exists, waiting or running. A job whose Hatchet run failed shows as `failed`; the cycle counts it in `failed`, records the job id in `failed_job_id` (the status row is pruned after an hour, so the table is the memory), and does not queue the file again until the bytes change (a new job id) or an admin re-indexes it.
+Run twice, the second cycle declares nothing: the document exists. A cycle stores no bytes. A file the table lists and the service does not hold (`404 no_such_file` on the declaration) is logged as an error and counted in `failed`, and the cycle goes on with the other files; it is declared once the bytes are stored under its id. A file service that gives no answer fails the cycle with its error, and the next cycle goes on where this one stopped. The wire names `enqueued` and `ingested_recorded` are from before the file service; they count declarations and recorded readings.
 
 ---
 
-## The cache
+## Who reads a file's bytes
 
-`ensure_local(name)` is the one way to get a path: it looks the name up in the table, downloads the object if this process lacks the current bytes (to a temp file beside the target, verified against the row's sha256, then renamed into place), and returns the path. A file counts as present when its sha256 equals the row's; hashes are memoised by size and mtime, so the check is a `stat`.
+Every read goes to the file service as the organisation `platform`, for the file id the row gives (`FileRow.stored`, a `StoredFile`). A name the table does not list is not in the corpus; a listed file the service cannot serve is an error, never "not in the corpus".
 
-- A name the table does not list returns `None`, and any copy this process still holds is deleted: the table says what exists.
-- A listed file that cannot be fetched (the object is gone, the hash does not match) raises `CorpusStoreError`; a table that cannot be read raises too. Neither is "not in the corpus", and nothing is deleted on a guess.
+| Reader | What it asks for |
+|--------|------------------|
+| The chat tool `look` (`knowledge_layer.view_image`) | A whole page as the service's picture of it; a region from the PDF bytes, rendered in the tool. A file is looked at only when its release marks it for a country the turn may read |
+| `GET /v1/corpus/documents/{file_name}` for an office | The PDF bytes. It serves a file only to a reader of a country its release marked it with and answers 404 otherwise |
+| `GET /v1/admin/corpus/documents/{file_name}` for the platform operator | The PDF bytes of any listed file |
+| The corpus export `GET /v1/admin/oib/corpus.tar.gz` | The PDF bytes of every listed file. It fails rather than ship half a corpus |
 
-What calls it: ingestion, the two PDF reads (`GET /v1/corpus/documents/{file_name}` for an office, which serves a file only to a reader of a country its release marked it with and answers 404 otherwise, and `GET /v1/admin/corpus/documents/{file_name}` for the platform operator, which serves any listed file; both 404 for a name the table does not list and 503 for a listed one the store cannot serve), the corpus export (`GET /v1/admin/oib/corpus.tar.gz`, which fails rather than ship half a corpus) and the chat tool `look`.
+Both PDF routes answer 404 for a name the table does not list and 503 for a listed one the file service does not serve.
 
 ---
 
 ## Deleting
 
-`DELETE /v1/admin/oib/documents/{file_name}` deletes. There is no exclusion list and no second kind of removal. It takes the document's lock, then removes, in this order, the file's ingest job (status and queue row, so a queued job never runs and a running one stops before it writes), the chunks, the summary registration, the row, the object (through the BFF) and this replica's cached file. The row goes after the chunks, so a failure in between leaves the document listed and a retry finds it; the object goes after the row, so a failure there leaves an unreachable object that a later upload of the same name overwrites. A name only the index knows (chunks a half-finished delete left behind, a restored vector store) is cleared the same way; the status shows it as `removed`. Uploading the same file again adds it back.
+`DELETE /v1/admin/oib/documents/{file_name}` deletes. There is no exclusion list and no second kind of removal. It takes the document's lock, then, in this order, has the file service forget the document and the file (so a queued reading never runs, and its passages and bytes go), removes the chunks and the `document_metadata` row here, then the table row and its mark. A file service that gives no answer fails the request before anything here is removed, so the document stays listed and a retry finds it. A name only the index knows (chunks a half-finished delete left behind, a restored vector store) is cleared the same way; the status shows it as `removed`. Uploading the same file again adds it back.
 
 ---
 
 ## The status view
 
-`GET /v1/oib/status` merges the table with the Qdrant file listing and with the file's job in the ingest status store, one entry per file. It calls `oib_sync.settle` first, so a file whose job has just finished reads `ingested` at once instead of at the next cycle:
+`GET /v1/oib/status` merges the table with the Qdrant file listing and with the file's document in the file service, one entry per file. It calls `oib_sync.settle` first, so a file the service has just made searchable reads `ingested` at once instead of at the next cycle. If the file service gives no answer, the status shows the table and the index without the progress of unfinished files:
 
 | State | Meaning |
 |-------|---------|
-| `ingested` | The index was built from the file's current bytes by the current pipeline, and chunks exist |
-| `stale` | The file changed (or the pipeline did) since it was ingested; the index still reflects the old version |
-| `pending` | Never ingested, or its job is queued or running |
-| `failed` | Its ingest job ran and gave up, or every worker that claimed it died. It is not queued again until the file changes or an admin re-indexes it |
+| `ingested` | The index was built from the file's current bytes in the current corpus round, and chunks exist |
+| `stale` | The file changed (or the corpus round did) since it was read; the index still reflects the old version |
+| `pending` | Never read, or its document is queued or being read |
+| `failed` | The file service could not make its document searchable (`failed`, `held` or `kept`). It is not declared again until the file changes or an admin re-indexes it |
 | `inconsistent` | The table says ingested, the collection holds no chunks for it |
 | `removed` | The collection holds chunks for it, the table does not list it. Delete the document to clear them |
 
-The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `ingested_sha256`, `current_sha256`, `ingested_at`, `summary`, `doc_class`, `doc_class_suggestion` and `display_title`; the summary carries a count per state (`ingested`, `stale`, `pending`, `failed`, `removed`, `inconsistent`) and `total_chunks`. `ingested_at` is the ingest job's completion while its record lasts (24 hours), then when the collection's chunks for the file were last written (`indexed_at`, `ingest/listing.py`), so it never goes blank on an older file.
+The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `ingested_sha256`, `current_sha256`, `ingested_at`, `summary`, `doc_class`, `doc_class_suggestion` and `display_title`; the summary carries a count per state (`ingested`, `stale`, `pending`, `failed`, `removed`, `inconsistent`) and `total_chunks`. `ingested_at` is when the collection's chunks for the file were last written (`indexed_at`).
 
 ---
 
@@ -154,15 +170,16 @@ The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `inge
 | Lock | Protects |
 |------|----------|
 | `keyed_lock("oib-sync")` | One sync cycle at a time, across replicas |
-| `keyed_lock("oib-file:<name>")` | The decision to queue a job for **one** document, an upload's store plus its enqueue, `mark_for_reingest` (so a job is prepared wholly before a mark or wholly after it) and `remove_document`. Held for milliseconds, never for an ingestion. Different documents stay fully concurrent |
+| `keyed_lock("oib-file:<name>")` | The decision to declare **one** document, an upload's store plus its declaration, `mark_for_reingest` (so a document is declared wholly before a mark or wholly after it) and `remove_document`. Held for the calls to the file service, never for a reading. Different documents stay fully concurrent |
+| `keyed_lock("learned:<document id>")` | One write of what the service learned about a document at a time, whether the push or the sync brings it |
 
-`keyed_lock` waits, in this process and, on Postgres, across replicas (a Postgres advisory lock); without Postgres only the process lock holds. The ingestor also serialises the replacement of one document's previous version, under its own key. Two workers cannot run one job: the queue claim is exclusive and the job id is unique.
+`keyed_lock` waits, in this process and, on Postgres, across replicas (a Postgres advisory lock); without Postgres only the process lock holds. The file service reads one document once at a time, whoever declares it.
 
 ---
 
 ## Collection management
 
-`_ensure_collection(ingestor)` creates `base_corpus` (`BASE_CORPUS_COLLECTION`) with the description `"Persistent OIB Richtlinien knowledge base."` if it is missing, and is safe to call repeatedly. Base and project collections like `base_corpus` are **never** subject to TTL auto-deletion (only `s_`-prefixed session collections are reaped).
+The file service writes the `base_corpus` collection (`BASE_CORPUS_COLLECTION`) when it makes the first document searchable. Base and project collections like `base_corpus` are **never** subject to TTL auto-deletion (only `s_`-prefixed session collections are reaped).
 
 ---
 
@@ -170,10 +187,8 @@ The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `inge
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `BASE_CORPUS_CACHE_DIR` | `/tmp/base-corpus` | This process's cache of corpus files. May be lost at any restart |
 | `SUMMARY_DB` | none | The knowledge database; holds `oib_corpus_files`. Required |
-| `FRONTEND_INTERNAL_URL`, `INTERNAL_API_TOKEN` | none | How the backend reaches the BFF to write and delete objects |
-| `SEAWEED_ENDPOINT`, `SEAWEED_ACCESS_KEY`, `SEAWEED_SECRET_KEY`, `SEAWEED_BUCKET` | none, none, none, `grid-documents` | The read-only credential and bucket the backend downloads with |
+| `FILES_URL`, `FILES_TOKEN` | none | The file service that stores and reads the corpus. Without it an upload, a sync cycle and every read of a corpus file fail with an error |
 | `QDRANT_URL` | none (required) | The Qdrant cluster every chunk is stored in |
 
 ---
@@ -186,41 +201,28 @@ Upload them in the platform-admin UI. A developer with a directory of PDFs runs
 ADMIN_TOKEN=... uv run python scripts/upload_oib_corpus.py data/oib --url http://localhost:8000
 ```
 
-which sends each PDF through `POST /v1/admin/oib/documents` (header `X-Admin-Token`). The upload queues one ingest job per file; watch `/v1/oib/status`.
+which sends each PDF through `POST /v1/admin/oib/documents` (header `X-Admin-Token`). The upload declares one document per file to the file service; watch `/v1/oib/status`.
 
 ---
 
-## Ingestor initialization
+## The collection catalogue
 
-`oib_sync` imports `knowledge_layer.ingest.adapter` lazily to register the ingestor backend with the factory, then obtains an ingestor, which it uses only to prepare jobs and to read and clean the collection, via:
-
-```python
-from agent.knowledge.factory import get_ingestor
-
-ingestor = get_ingestor("llamaindex")
-```
-
-The adapter reaches Qdrant at `QDRANT_URL`, in every deployment and in local development alike.
+`oib_sync` reads and cleans the collection through the catalogue the knowledge layer registers with the factory (`get_ingestor("llamaindex")`): whether the collection is empty, which file names it holds, and the delete of one document's chunks and rows. It reaches Qdrant at `QDRANT_URL`, in every deployment and in local development alike.
 
 ---
 
 ## Dependency graph
 
 ```
-apps/agent-host routes/oib.py  ·  routes/jobs.py (housekeeping/base-corpus)
+apps/agent-host routes/oib.py  ·  routes/jobs.py (housekeeping/base-corpus)  ·  routes/public_source_capture.py
        │
        ▼
 packages/agent/src/agent/oib_sync.py ──────────► packages/agent/src/agent/corpus_store.py
-       │   │                              │ table: oib_corpus_files (SUMMARY_DB)
-       │   │                              │ writes: BFF presigned URLs / delete
-       │   │                              │ reads:  agent.common.seaweed_s3
-       │   │                              └ cache:  BASE_CORPUS_CACHE_DIR
-       │   └── enqueue (handed in by the route) ─► agent_host.jobs.ingest_dispatch.enqueue_only ─► Hatchet ingest run
-       │                                                          │ run by
-       │                                                          ▼
-       │                                         ingest workers ─► CorpusObjectDownload
-       ├── knowledge_layer.ingest.adapter   (prepare_job; the worker runs the job)
-       ├── agent.knowledge.ingest_status_store (job outcomes, read by settle)
+       │                                  └ tables: oib_corpus_files, oib_corpus_marks (SUMMARY_DB)
+       ├── agent.common.file_service        (store the file, declare the document, read its state, forget both)
+       │        └─► the file service (FILES_URL), which reads the file and writes the passages
+       ├── knowledge_layer.learned          (writes what the service learned into document_metadata)
+       ├── the collection catalogue         (is the collection empty, which names it holds, delete)
        ├── agent.knowledge.leader_lock
        └── Qdrant (base_corpus scope)
 ```

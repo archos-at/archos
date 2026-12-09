@@ -429,6 +429,7 @@
   --color-field-border: var(--field-border);
   --color-paper-ink: var(--paper-ink);
   --color-paper-ink-foreground: var(--paper-ink-foreground);
+  --color-paper-pressed: var(--paper-pressed);
 
   /* sidebar primitive — aliases onto the existing paper/ink tokens, not a second palette */
   /* The rail is the desk (Paper on a desk): what the pointer is over, or what stands open, is one step down the
@@ -547,6 +548,62 @@
 :root {
   --paper-ink: oklch(0.244 0.006 271.2); /* #1f2023, the light theme's ink */
   --paper-ink-foreground: oklch(1 0 0); /* words on a paper-ink tag */
+  --paper-pressed: #dcdad7; /* the light theme's pressed grey: an agent's pin that waits on you */
+}
+
+/* =============================================================================
+   A person's ink (ADR-0211). Eight inks clear of the verdict colours (ochre, red,
+   green); each person holds one, stored with them, and their own variables
+   (`--ink-of-<id>`, `--paper-ink-of-<id>`, `--tint-of-<id>`,
+   `bff/person-inks/variables.ts`) name it. `-none` is a person whose ink has not
+   arrived: neutral, never a guess.
+   * paper ink: what sits on a document's page, which stays white in both themes,
+     so it has no `.dark` step (as `--paper-ink`). White words on it: 4.5:1.
+   * ink: the app's planes. Dark lifts it to 3:1 or more on every plane.
+   * tint: an avatar's base, mixed into the card and the words as the theme says.
+   `avatar-identity.spec.ts` holds the contrasts.
+   ============================================================================= */
+:root {
+  --person-paper-ink-0: oklch(0.52 0.16 250);
+  --person-paper-ink-1: oklch(0.58 0.16 352);
+  --person-paper-ink-2: oklch(0.45 0.16 176);
+  --person-paper-ink-3: oklch(0.45 0.16 320);
+  --person-paper-ink-4: oklch(0.45 0.16 56);
+  --person-paper-ink-5: oklch(0.52 0.13 215);
+  --person-paper-ink-6: oklch(0.56 0.15 290);
+  --person-paper-ink-7: oklch(0.4 0.1 265);
+  --person-paper-ink-none: oklch(0.473 0.007 75.3); /* #5e5b57, the light theme's muted ink */
+
+  --person-ink-0: var(--person-paper-ink-0);
+  --person-ink-1: var(--person-paper-ink-1);
+  --person-ink-2: var(--person-paper-ink-2);
+  --person-ink-3: var(--person-paper-ink-3);
+  --person-ink-4: var(--person-paper-ink-4);
+  --person-ink-5: var(--person-paper-ink-5);
+  --person-ink-6: var(--person-paper-ink-6);
+  --person-ink-7: var(--person-paper-ink-7);
+  --person-ink-none: var(--muted-foreground);
+
+  --person-tint-0: oklch(0.62 0.13 250);
+  --person-tint-1: oklch(0.62 0.13 352);
+  --person-tint-2: oklch(0.62 0.13 176);
+  --person-tint-3: oklch(0.62 0.13 320);
+  --person-tint-4: oklch(0.62 0.13 56);
+  --person-tint-5: oklch(0.62 0.13 215);
+  --person-tint-6: oklch(0.62 0.13 290);
+  --person-tint-7: oklch(0.62 0.13 265);
+  --person-tint-none: var(--muted-foreground);
+}
+
+.dark {
+  --person-ink-0: oklch(0.7 0.14 250);
+  --person-ink-1: oklch(0.72 0.15 352);
+  --person-ink-2: oklch(0.72 0.12 176);
+  --person-ink-3: oklch(0.68 0.16 320);
+  --person-ink-4: oklch(0.72 0.13 56);
+  --person-ink-5: oklch(0.78 0.1 215);
+  --person-ink-6: oklch(0.76 0.11 290);
+  --person-ink-7: oklch(0.62 0.09 265);
 }
 
 /* =============================================================================

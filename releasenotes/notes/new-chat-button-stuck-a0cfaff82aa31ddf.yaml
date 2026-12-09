@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-01
 fixes:
   - >
     „Neuer Chat“ now always opens an empty chat. Before, it could reopen your

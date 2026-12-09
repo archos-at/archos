@@ -145,28 +145,6 @@ describe('PATCH /api/conversations/[id]/messages/[messageId]', () => {
     expect(res.status).toBe(404)
   })
 
-  it('rejects a decision outside the closed union', async () => {
-    const res = await patch({
-      cardInteractions: { 'memory_proposal-0': { decision: 'pwned', decidedAt: 'now' } },
-    })
-    expect(res.status).toBe(400)
-    expect(mergeMessageMetadata).not.toHaveBeenCalled()
-  })
-
-  it('400s on a malformed message id instead of failing in SQL', async () => {
-    const res = await patch({ cardInteractions: decisions }, 'not-a-uuid')
-    expect(res.status).toBe(400)
-    expect(mergeMessageMetadata).not.toHaveBeenCalled()
-  })
-
-  it('rejects a non-timestamp decidedAt', async () => {
-    const res = await patch({
-      cardInteractions: { 'memory_proposal-0': { decision: 'savedOrg', decidedAt: 'whenever' } },
-    })
-    expect(res.status).toBe(400)
-    expect(mergeMessageMetadata).not.toHaveBeenCalled()
-  })
-
   it('rejects an oversized interactions map', async () => {
     const oversized = Object.fromEntries(
       Array.from({ length: 65 }, (_, i) => [

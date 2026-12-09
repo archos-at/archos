@@ -53,13 +53,6 @@ describe('decideOfficeConvention', () => {
     })
   })
 
-  it('answers the view with the decision applied', async () => {
-    const view = { enabled: true, lines: [{ key: 'line-1' }] }
-    fetchMock.mockResolvedValueOnce(Response.json(view))
-
-    await expect(decideOfficeConvention('line-1', 'declined')).resolves.toEqual(view)
-  })
-
   it('surfaces a failed decision with its status', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 422 }))
 

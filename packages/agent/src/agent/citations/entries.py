@@ -52,6 +52,9 @@ class CitationVerificationResult:
     verified_report: str
     removed_citations: list[dict] = field(default_factory=list)
     valid_citations: list[dict] = field(default_factory=list)
+    bound: dict[int, str] = field(default_factory=dict)
+    unknown_passage_ids: list[str] = field(default_factory=list)
+    cited_by_id: bool = False
 
 
 DUPLICATE_REASON_PREFIX = "duplicate_of_citation_"
@@ -73,23 +76,6 @@ def merged_citations(removed_citations: Sequence[dict]) -> dict[int, int]:
         if reason.startswith(DUPLICATE_REASON_PREFIX) and canonical.isdigit() and isinstance(entry.get("number"), int):
             merged[entry["number"]] = int(canonical)
     return merged
-
-
-class EmptySourceRegistryError(Exception):
-    def __init__(
-        self,
-        agent_type: str = "research",
-        unavailable_tools: list[str] | None = None,
-        available_count: int = 0,
-    ) -> None:
-        self.agent_type = agent_type
-        self.unavailable_tools = unavailable_tools or []
-        self.available_count = available_count
-        super().__init__(
-            f"Research failed: no sources were captured during {agent_type}. "
-            "All tool calls may have failed or returned no results. "
-            "Please try again."
-        )
 
 
 _TRACKING_PARAMS = frozenset(

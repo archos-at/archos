@@ -169,10 +169,9 @@ class ActionStep(_StepBase):
     target: str | None = Field(
         default=None, max_length=300, description="Folder path, document name, project or operation, in words."
     )
+    title: str | None = Field(default=None, max_length=300, description="Its title and edition; said, not `target`.")
     document_id: str | None = Field(default=None, description="The workspace document a read or look opened.")
-    pages: str | None = Field(
-        default=None, max_length=40, description="The pages or Punkt read, e.g. '2-3', 'Pkt. 3.5'."
-    )
+    pages: str | None = Field(default=None, max_length=40, description="Pages or Punkt served: '2-3', 'Pkt. 3.5'.")
     shelf: str | None = Field(default=None, max_length=40, description="Which shelf: project, office, base, web.")
     mount: Literal["project", "office", "chat", "law", "estate"] | None = Field(
         default=None,
@@ -825,7 +824,7 @@ class FocusRegion(_Model):
 
 
 class TurnTrigger(_Model):
-    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult", "new_document"]
+    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult", "new_document", "plan_check"]
     event_id: str = Field(min_length=1, max_length=128)
     annotation_id: str | None = Field(default=None, min_length=1, max_length=128)
 

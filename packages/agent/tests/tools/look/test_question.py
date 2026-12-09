@@ -9,14 +9,18 @@ import pypdfium2 as pdfium
 import pytest
 from agent_testing.canvas import DOCUMENT
 from agent_testing.canvas import answering
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import JPEG
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from agent.common import image_view_budget
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.focus_file import set_turn_intent
+from agent.common.stored_file import StoredFile
 from agent.observability import direct_trace
 from agent.tools.look import reading
-from agent.tools.look.register import DESCRIPTION
 from agent.tools.look.register import run_look
 
 REPLY = {
@@ -80,13 +84,13 @@ def model(monkeypatch):
 def stored(monkeypatch, calls):
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
     monkeypatch.setenv("VLM_API_KEY", "sk-test")
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
 
-    async def locate(collection, file_name, organization_id=None, image_index=None, document_id=None):
-        return ("key", None) if collection == "proj_1" else None
+    async def locate(collection, file_name, organization_id=None, document_id=None):
+        return StoredFile(ORGANISATION, FILE_ID) if collection == "proj_1" else None
 
-    monkeypatch.setattr(view, "_resolve_storage_location", locate)
-    monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: _pdf())
+    monkeypatch.setattr(view, "locate", locate)
+    stand_in_file_service(monkeypatch).hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
     answering(monkeypatch, calls, {"ok": True})
     set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
@@ -186,9 +190,6 @@ class TestAQuestion:
 
         assert isinstance(result, list) and "did not answer in the requested form" in result[0]["text"]
 
-    def test_the_description_tells_the_model_when_to_ask(self) -> None:
-        assert "`question`" in DESCRIPTION and "never a measurement" in DESCRIPTION
-
 
 class TestATextOnlyModel:
     async def test_it_gets_the_readings_alone_and_never_an_image(self, sees, model) -> None:
@@ -262,14 +263,6 @@ class TestParsing:
         assert len(parsed.lines[0].text) == reading.MAX_READING_CHARS
         assert (parsed.lines[0].kind, parsed.lines[0].confidence) == ("other", "low")
         assert len(parsed.summary) == reading.MAX_SUMMARY_CHARS
-
-    async def test_no_vision_key_is_a_sentence(self, monkeypatch) -> None:
-        cred = ResolvedCredential(api_key="", base_url="https://vlm.test/v1", model="vision-1", source="none")
-        monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
-
-        result = await reading.read_region(b"jpeg", "What?")
-
-        assert result.failure == "no vision model is configured"
 
 
 class TestAPageOfALicensedCopy:

@@ -29,7 +29,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { SearchReach } from './reach'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth/membership-roles', () => ({
   resolveMembershipRoles: vi.fn(async () => ['member']),
 }))
@@ -113,9 +112,9 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     first(
       await inOrg(() =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome, folder_id)
-          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${projectId}/${filename}`},
+          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_sp_${projectId}`}, ${createdBy}, ${held ? 'quarantined' : 'completed'}, ${held ? null : 'clean'},
                   ${folderId}::uuid) returning id`)
       )

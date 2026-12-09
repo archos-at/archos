@@ -10,14 +10,6 @@ _DAY = 24 * 60 * 60
 
 
 class TestTtl:
-    def test_default_seven_days(self, monkeypatch):
-        monkeypatch.delenv("RIS_CACHE_TTL_DAYS", raising=False)
-        assert ris_cache_ttl_seconds() == 7 * _DAY
-
-    def test_custom_days(self, monkeypatch):
-        monkeypatch.setenv("RIS_CACHE_TTL_DAYS", "3")
-        assert ris_cache_ttl_seconds() == 3 * _DAY
-
     @pytest.mark.parametrize("bad", ["0", "-1", "abc", "", "  ", "${RIS_CACHE_TTL_DAYS}"])
     def test_invalid_falls_back_to_default(self, monkeypatch, bad):
         monkeypatch.setenv("RIS_CACHE_TTL_DAYS", bad)

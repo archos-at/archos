@@ -25,13 +25,23 @@ DOCUMENT_ID = "5d0c1c2e-0000-4000-8000-000000000001"
 TOKEN = "backfill-test-token"  # pragma: allowlist secret
 
 
+DOCUMENT_ID_BACKFILLS = ("document-metadata-document-id", "qdrant-document-id-stamp")
+
+
 def _registered() -> list[tuple[str, list[str]]]:
     found = []
     for manifest in sorted(REGISTRY.glob("*/backfill.json")):
         entry = json.loads(manifest.read_text(encoding="utf-8"))
-        if entry["kind"] == "backend":
+        if entry["kind"] == "backend" and manifest.parent.name in DOCUMENT_ID_BACKFILLS:
             found.append((manifest.parent.name, entry["command"]))
     return found
+
+
+def test_every_registered_backend_backfill_has_its_suite():
+    tested = {*DOCUMENT_ID_BACKFILLS, "files-adopt-stored-objects"}
+    for manifest in REGISTRY.glob("*/backfill.json"):
+        if json.loads(manifest.read_text(encoding="utf-8"))["kind"] == "backend":
+            assert manifest.parent.name in tested, f"{manifest.parent.name} runs on every deploy and no suite runs it"
 
 
 def _main(command: list[str]):

@@ -50,7 +50,7 @@ const FILL_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['files', 'auto
 
 const SUBTITLE_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['knowledge', 'intake', 'setup'])
 
-const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup'])
+const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup', 'checks'])
 
 const RETURN_TARGET_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['members', 'model'])
 

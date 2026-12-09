@@ -5,6 +5,7 @@ from collections.abc import Collection
 from dataclasses import replace
 from typing import Any
 
+from agent.citations.passage_ids import StreamedIds
 from agent.citations.registry import SourceRegistry
 from agent.citations.session import get_turn_captures
 from agent.citations.source_identity import agent_authored_document_names
@@ -25,6 +26,7 @@ class LiveAnswer:
         self._handed = frozenset(handed)
         self._settled: SettledStream | None = None
         self._tool_cards: list[dict[str, Any]] | None = None
+        self._ids = StreamedIds(registry)
 
     def masthead(self, fields: dict[str, Any], prose: str = "") -> dict[str, Any] | None:
         from agent.common.answer_markdown import answer_meta_from_fields
@@ -67,6 +69,9 @@ class LiveAnswer:
         return list(self._tool_cards)
 
     def place(self, text: str) -> str:
+        text = self._ids(text)
+        if "[[card:" not in text:
+            return text
         tools = len(self.tool_cards())
         if not tools and not self._handed:
             return text
@@ -85,4 +90,4 @@ class LiveAnswer:
         if card is None:
             return None
         settled = self._settled or SettledStream(content="", sources=[])
-        return recite_surface(card, settled.renumber_map, settled.numbers, settled.merged)
+        return recite_surface(card, settled.renumber_map, settled.numbers, settled.merged, settled.cited_ids)

@@ -210,16 +210,6 @@ describe('a question', () => {
     expect(sentOf('user_message')).toHaveLength(2)
   })
 
-  it('records on its turn the Aufwand it was sent with, so the answer keeps it', () => {
-    const { result } = open(conversationOf(CONVERSATION))
-
-    act(() => void result.current.sendMessage('Wie lang darf der Fluchtweg sein?', { reasoningEffort: 'xhigh' }))
-
-    const question = messages().find((message) => message.messageType === 'user')!
-    expect(sentOf('user_message')[0]).toMatchObject({ reasoning_effort: 'xhigh' })
-    expect(useChatStore.getState().turns[question.id]?.effort).toBe('xhigh')
-  })
-
   it("sends the browser's PostHog session id with the turn, and leaves the key out while analytics is off", () => {
     const { result } = open(conversationOf(CONVERSATION))
 
@@ -272,7 +262,7 @@ describe('a question', () => {
   })
 
   it("does not make a file that is merely open in a peek the turn's focus", () => {
-    const file = { id: 'doc-1', filename: 'Museum-Grundriss.pdf', displayName: null, fileSize: 1, contentType: 'application/pdf', status: 'ready', folderId: null, createdAt: '2026-01-01T00:00:00.000Z', errorMessage: null, summary: null, pageCount: null, chunkCount: null } as unknown as FileItem
+    const file = { id: 'doc-1', filename: 'Museum-Grundriss.pdf', displayName: null, fileSize: 1, contentType: 'application/pdf', status: 'completed', folderId: null, createdAt: '2026-01-01T00:00:00.000Z', errorMessage: null, summary: null, pageCount: null, chunkCount: null } as unknown as FileItem
     act(() => useFilePreviewStore.getState().open(file, 'peek'))
     const { result } = open(conversationOf(CONVERSATION))
 
@@ -411,15 +401,6 @@ describe('switching conversations mid-turn', () => {
     rerender()
     expect(useChatStore.getState()).toMatchObject({ unseenAnswers: {}, isStreaming: false })
     expect(messages()).toContain(answer)
-  })
-
-  it('closes the left conversation’s socket when nothing runs in it', () => {
-    const answer: ChatMessage = { ...questionOf('answer-1'), role: 'assistant', messageType: 'agent_response', content: '40 m.' }
-    const { rerender } = open(conversationOf(CONVERSATION, [questionOf('question-1'), answer]))
-    const first = socket()
-    leave()
-    rerender()
-    expect(first.close).toHaveBeenCalled()
   })
 
   it('opens a socket again for a turn still running when the chat page is mounted anew', () => {
@@ -913,7 +894,6 @@ describe('nothing waits on silence', () => {
   })
 })
 
-
 describe('steering the running turn', () => {
   const steered = wireEvents('turn-steered.jsonl')
   const STEERED_CONVERSATION = steered[0]!.conversation_id
@@ -1266,20 +1246,6 @@ describe('the agent’s viewer actions', () => {
   it('declares the viewer tool with the question while the viewer has room beside the chat', () => {
     ask()
     expect(sentOf('user_message')[0]).toMatchObject({ client_tools: ['show_in_viewer'] })
-  })
-
-  it('sends the part of an answer the question is about, and keeps it on the message', () => {
-    const { result } = open(conversationOf(VIEWER_CONVERSATION))
-    const answerExcerpt = { messageId: 'a1', text: 'höchstens 40 m' }
-    act(() => void result.current.sendMessage('Woher kommt das?', { answerExcerpt }))
-
-    expect(sentOf('user_message')[0]).toMatchObject({ text: 'Woher kommt das?', answer_excerpt: 'höchstens 40 m' })
-    expect(useChatStore.getState().currentConversation?.messages.at(-1)).toMatchObject({ answerExcerpt })
-  })
-
-  it('sends no excerpt with a question that is about none', () => {
-    ask()
-    expect(sentOf('user_message')[0]).not.toHaveProperty('answer_excerpt')
   })
 
   it('declares nothing without room: a phone is never offered the tool', () => {

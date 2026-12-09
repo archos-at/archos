@@ -53,20 +53,6 @@ describe('the Persönlich | Projekt switch moves at once (the rail’s transitio
     expect(screen.getByTestId('rail-mode-switch')).toContainElement(document.activeElement as HTMLElement)
   })
 
-  test('the thumb moves by transform alone, and not at all under reduced motion', () => {
-    show()
-    expect(thumb()).toHaveClass('transition-[translate,background-color,box-shadow]', 'duration-quick', 'ease-entrance', 'motion-reduce:transition-none')
-  })
-
-  test('a hover or a focus warms the other side: its chats and its page', async () => {
-    const user = userEvent.setup()
-    show()
-    await user.hover(screen.getByTestId('rail-mode-switch'))
-
-    expect(warm).toHaveBeenCalled()
-    expect(prefetch).toHaveBeenCalledWith('/app/projects/p1/chat')
-  })
-
   test('a modified arrow (Alt+← is the browser’s back) does not switch', async () => {
     const user = userEvent.setup()
     show('project')

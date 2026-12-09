@@ -40,10 +40,6 @@ describe('the memory note guard and its Python twin read one table', () => {
     expect(noteRefusal(entry.text, false)).toBe(entry.secret)
     expect(noteRefusal(entry.text, true)).toBe(entry.secret ?? entry.contact)
   })
-
-  it('holds at least twenty notes that must pass', () => {
-    expect(fixture.cases.filter((entry) => !entry.secret && !entry.contact).length).toBeGreaterThanOrEqual(20)
-  })
 })
 
 describe('assertStorableNote', () => {

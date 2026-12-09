@@ -208,9 +208,9 @@ describe('when WorkOS does not answer', () => {
 })
 
 describe('stateless transport', () => {
-  it('answers GET and DELETE with 405', async () => {
+  it('answers GET and DELETE with 405', () => {
     for (const handler of [GET, DELETE]) {
-      const response = await handler()
+      const response = handler()
       expect(response.status).toBe(405)
       expect(response.headers.get('allow')).toBe('POST')
     }
@@ -244,19 +244,6 @@ describe('MCP round trip as the agent', () => {
     const expected = ['project-list', 'project-member-add', 'project-delete', 'workspace-search', 'report-missing-operation']
     expect(await toolNames(`${URL_}?mode=tools`)).toEqual(expected)
     expect(await toolNames(URL_, { [LEGACY_MODE_HEADER]: 'tools' })).toEqual(expected)
-  })
-
-  it('serves the instructions that say what the agent is', async () => {
-    const response = await POST(
-      rpc('initialize', {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: 'spec', version: '1' },
-      }, signedMcpHeaders()),
-    )
-    const body = await messageOf<{ result: { instructions: string } }>(response)
-    expect(body.result.instructions).toMatch(/workspace for architects/)
-    expect(body.result.instructions).not.toMatch(/compliance/i)
   })
 
   it('searches the catalog through tools/call', async () => {

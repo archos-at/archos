@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-08
 operators:
   - >
     Research jobs run only on the database-claimed queue now. Jobs queued or

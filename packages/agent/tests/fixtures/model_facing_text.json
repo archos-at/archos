@@ -1,6 +1,6 @@
 {
   "backend_tool:drawing_measure": {
-    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Use it for what is printed on a sheet and for a width, a distance, a path or an area on it. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind` (dimension, level_mark, opening_size, scale_note, room_stamp, other).\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the file's text layer. Use it whenever legibility, overlapping labels or colliding text is asked: it finds a full overlap the page image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed NEAR the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, set a canvas `mark` (`line`, `path`, `polygon`) on the same points; the server re-measures it. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and never work a length out yourself from a printed scale. State every number with its interval and provenance; never recompute, round or convert one.",
+    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed NEAR the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often ONE kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `from`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, set a canvas `mark` (`line`, `path`, `polygon`) on the points answered; the server re-measures it. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and never work a length out yourself from a printed scale. State every number with its interval and provenance; never recompute, round or convert one.",
     "schema": {
       "additionalProperties": false,
       "properties": {
@@ -86,7 +86,10 @@
             "clearance",
             "distance",
             "path",
-            "area"
+            "area",
+            "room",
+            "rooms_detected",
+            "count"
           ],
           "title": "Operation",
           "type": "string"
@@ -186,6 +189,20 @@
           "default": null,
           "description": "[x, y]: the second point.",
           "title": "To"
+        },
+        "what": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For 'count': what to count, e.g. 'doors'.",
+          "title": "What"
         }
       },
       "required": [
@@ -598,7 +615,7 @@
     }
   },
   "backend_tool:knowledge_search": {
-    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -766,7 +783,7 @@
     }
   },
   "backend_tool:law_lookup": {
-    "description": "Answers a legal question from RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) with the actual provisions, quotable and citable: the statutes of the state and of each Bundesland, building codes among them, and court decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, not here.\n\nOne call covers the whole path: it reads the address out of the question (§/Artikel, the named law, the Bundesland), takes the verified catalog pointer or searches RIS live, downloads at most two documents and cuts the provisions that answer the question out of them. No document number is passed.\n\nArgs:\n    question (str): The legal question, in German, as the user means it, not a search string.\n    conclusion (str): Optional. One line on what you are looking for; no effect on the call.\n    jurisdiction (str): The Bundesland (\"Wien\", \"Niederösterreich\", …). When omitted it is taken from the instrument, the question, then the project's site, and the answer states which.\n    instrument (str): An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. Naming a § makes the lookup deterministic: the provision is cut out by its number. Up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"); past six it names those it did not read. A line of the building-law record that names a route address gives the instrument of its route, verbatim.\n    application (str): Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.\n    as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a submission). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text, and says so.\n\nReturns:\n    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key to copy verbatim, and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Answers a legal question from RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) with the actual provisions, quotable and citable: the statutes of the state and of each Bundesland, building codes among them, and court decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, not here.\n\nOne call covers the whole path: it reads the address out of the question (§/Artikel, the named law, the Bundesland), takes the verified catalog pointer or searches RIS live, downloads at most two documents and cuts the provisions that answer the question out of them. No document number is passed.\n\nArgs:\n    question (str): The legal question, in German, as the user means it, not a search string.\n    conclusion (str): Optional. One line on what you are looking for; no effect on the call.\n    jurisdiction (str): The Bundesland (\"Wien\", \"Niederösterreich\", …). When omitted it is taken from the instrument, the question, then the project's site, and the answer states which.\n    instrument (str): An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. Naming a § makes the lookup deterministic: the provision is cut out by its number. Up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"); past six it names those it did not read. A line of the building-law record that names a route address gives the instrument of its route, verbatim.\n    application (str): Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.\n    as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a submission). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text, and says so.\n\nReturns:\n    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key, and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
     "schema": {
       "properties": {
         "application": {
@@ -807,7 +824,7 @@
     }
   },
   "backend_tool:list_files": {
-    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base (base, the platform OIB corpus, is listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {
@@ -985,25 +1002,13 @@
     }
   },
   "backend_tool:look": {
-    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. `image_index` shows the embedded image a hit's `Image:` line names, at its own resolution; a hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
+    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
     "schema": {
       "properties": {
         "document": {
           "default": "",
           "title": "Document",
           "type": "string"
-        },
-        "image_index": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Image Index"
         },
         "page": {
           "default": 1,
@@ -1875,6 +1880,37 @@
               "minLength": 1,
               "title": "Name",
               "type": "string"
+            },
+            "project_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The document's project, on the project shelf",
+              "title": "Project Id"
+            },
+            "shelf": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "project",
+                    "office",
+                    "session"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Where the document is filed: a project, the office's Archiv, or the chat it was attached to. Absent on a card stored before the BFF named it",
+              "title": "Shelf"
             }
           },
           "required": [
@@ -2720,7 +2756,7 @@
   "card:document_draft": {
     "description": null,
     "schema": {
-      "description": "A document the agent wrote into this conversation's working directory.\n\nSystem-emitted by ``present_draft``, when the agent shows the person a file it\nmade, and by ``file_draft`` once the draft has become a project document. Until\nthen a file in the working directory has no card. Once shown, every later\n``write_file`` / ``edit_file`` or run that changes it updates this card.\n\n**The card has two states, and the difference is three fields.** Unfiled, it\nreports a file that exists in this conversation and nowhere else: not filed,\nnot indexed, not citable, not in the Files pane. Filed, it names a\n``documents`` row — and then it can offer the two things a reader wants,\nopening it and sending it for review, both through the routes the Files pane\nitself uses.\n\nThe three fields travel together or not at all: a card carrying a\n``document_id`` and no ``version_state`` could not say whether the draft is\nstill submittable, and one carrying a state with no ``version_id`` could not\nsubmit it. ``_require_filed_together`` is what refuses the half-filled shape,\nbecause the alternative is a card that renders a live-looking control over\nnothing.",
+      "description": "A document the agent wrote into this conversation's working directory.\n\nSystem-emitted by ``present_draft``, when the agent shows the person a file it\nmade, by ``show_view``, whose page the card shows as a live view (``view``), and\nby ``file_draft`` once the draft has become a project document. Until\nthen a file in the working directory has no card. Once shown, every later\n``write_file`` / ``edit_file`` or run that changes it updates this card.\n\n**The card has two states, and the difference is three fields.** Unfiled, it\nreports a file that exists in this conversation and nowhere else: not filed,\nnot indexed, not citable, not in the Files pane. Filed, it names a\n``documents`` row — and then it can offer the two things a reader wants,\nopening it and sending it for review, both through the routes the Files pane\nitself uses.\n\nThe three fields travel together or not at all: a card carrying a\n``document_id`` and no ``version_state`` could not say whether the draft is\nstill submittable, and one carrying a state with no ``version_id`` could not\nsubmit it. ``_require_filed_together`` is what refuses the half-filled shape,\nbecause the alternative is a card that renders a live-looking control over\nnothing.",
       "properties": {
         "bytes": {
           "description": "Size in bytes: UTF-8 for text, the file's own size for a binary file",
@@ -2865,6 +2901,19 @@
           "default": null,
           "description": "That version's editorial state, as the lifecycle API last reported it",
           "title": "Version State"
+        },
+        "view": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True when ``show_view`` made this page: the card is the live view itself, not a file",
+          "title": "View"
         }
       },
       "required": [
@@ -5651,6 +5700,47 @@
       "type": "object"
     }
   },
+  "card:plan_check": {
+    "description": null,
+    "schema": {
+      "description": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start,\nChange and Discard while it is planned, its progress while it runs, its counts once done.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``plan-check-create`` result; the model\ncannot emit it (``SYSTEM_CARD_TYPES``). The card carries ids only and reads the check live.",
+      "properties": {
+        "plan_check_id": {
+          "description": "The plan check's id",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "title": "Plan Check Id",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "The project the check belongs to",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "title": {
+          "description": "The check's title when it was drawn up; the live check's title wins",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
+          "title": "Title",
+          "type": "string"
+        },
+        "type": {
+          "const": "plan_check",
+          "default": "plan_check",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan_check_id",
+        "project_id",
+        "title"
+      ],
+      "title": "PlanCheckCard",
+      "type": "object"
+    }
+  },
   "card:project_profile_patch": {
     "description": "Building blocks (reused object shapes):\n  ProjectProfilePatchOperation = { op*: \"add\" | \"replace\" | \"remove\", path*: string (For a confirmed hard fact use \"/facts/<key>\" with op \"add\" (works for both new and changed values). For an uncertain inference use \"/assumptions/<key>\". Known fact keys and values: main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; building_class: GK1|GK2|GK3|GK4|GK5; escape_level: <=7m|7-11m|11-22m|>22m; existing_or_new: existing|new_build|extension_and_conversion; land_designation: building_land|traffic_area|open_land|core|mixed; development_pattern: open|semi_detached|closed; safety_category: low|medium|high; existing_age: <10|10-30|30-50|>50; storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; high_rise_details: free text), value: Any (The PLAIN value only (e.g. \"GK4\", 3, true) — never wrap it in an object; the app adds provenance metadata when the user accepts.) }\n  ProjectProfilePatchPreviewItem = { label*: string, before*: string, after*: string }\n\nCard types:\n  - \"project_profile_patch\"\n      shape: { title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation], preview: [ProjectProfilePatchPreviewItem] }\n\nEvery text field is PLAIN TEXT:\n  No card renders markdown. Write the words, not the markup — no [text](url) links, no\n  **bold**, no `code`. A card that needs a link to its source already has one: the card\n  builds it from the fields you filled in, so writing one yourself adds a second, unchecked\n  claim next to the checked one.\n\nWorked examples (copy the nesting exactly):\n  project_profile_patch:\n    {\"type\": \"project_profile_patch\", \"title\": \"Projektkontext aktualisieren: Fluchtniveau\", \"rationale\": \"Sie haben angegeben, dass das oberste Fluchtniveau bei 25 m liegt — damit ist das Gebäude ein Hochhaus (> 22 m) und OIB-Richtlinie 2.3 wird anwendbar.\", \"patch\": [{\"op\": \"add\", \"path\": \"/facts/fluchtniveau\", \"value\": \">22m\"}], \"preview\": [{\"label\": \"Escape level\", \"before\": \"11–22m\", \"after\": \"> 22m\"}]}",
     "schema": {
@@ -5793,6 +5883,18 @@
               "minItems": 4,
               "title": "Region",
               "type": "array"
+            },
+            "triage": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RevisionCompareTriage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The triage of the change; absent when the decision model did not answer"
             }
           },
           "required": [
@@ -5801,10 +5903,68 @@
           ],
           "title": "RevisionCompareChange",
           "type": "object"
+        },
+        "RevisionCompareTriage": {
+          "description": "What the decision model saw at a change: its kind and whether it matters.",
+          "properties": {
+            "kind": {
+              "description": "Which kind of change it is",
+              "enum": [
+                "dimension",
+                "layout",
+                "opening",
+                "label",
+                "equipment",
+                "sheet",
+                "graphics"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "matters": {
+              "description": "How likely an architect checking the revision needs to look here; under 0.5 the card folds it",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Matters",
+              "type": "number"
+            },
+            "sure": {
+              "description": "How sure the decision model is of the kind",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Sure",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sure",
+            "matters"
+          ],
+          "title": "RevisionCompareTriage",
+          "type": "object"
         }
       },
       "description": "The same page of an older and a newer Fassung, side by side, with the changes boxed on each.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``document-revision-compare``\nresult; the model cannot emit it (``SYSTEM_CARD_TYPES``). The boxes were found\non the newer page and are drawn at the same place on the older one.",
       "properties": {
+        "alignment": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "[a, b, c, d, e, f] when both Fassungen were read as drawings: a point (x, y) in shares of the older page lies at (a·x + c·y + e, b·x + d·y + f) on the newer, so the older side's boxes are drawn there",
+          "title": "Alignment"
+        },
         "changes": {
           "description": "The boxed changes; empty when none",
           "items": {
@@ -6802,6 +6962,20 @@
             "name": "name",
             "required": true,
             "type": "string"
+          },
+          {
+            "constraints": [],
+            "description": "Where the document is filed: a project, the office's Archiv, or the chat it was attached to. Absent on a card stored before the BFF named it",
+            "name": "shelf",
+            "required": false,
+            "type": "\"project\" | \"office\" | \"session\""
+          },
+          {
+            "constraints": [],
+            "description": "The document's project, on the project shelf",
+            "name": "project_id",
+            "required": false,
+            "type": "string"
           }
         ],
         "DaylightRatioFormula": [
@@ -7509,6 +7683,40 @@
             "name": "label",
             "required": true,
             "type": "string"
+          },
+          {
+            "constraints": [],
+            "description": "The triage of the change; absent when the decision model did not answer",
+            "name": "triage",
+            "required": false,
+            "type": "RevisionCompareTriage"
+          }
+        ],
+        "RevisionCompareTriage": [
+          {
+            "constraints": [],
+            "description": "Which kind of change it is",
+            "name": "kind",
+            "required": true,
+            "type": "\"dimension\" | \"layout\" | \"opening\" | \"label\" | \"equipment\" | \"sheet\" | \"graphics\""
+          },
+          {
+            "constraints": [
+              ">= 0"
+            ],
+            "description": "How sure the decision model is of the kind",
+            "name": "sure",
+            "required": true,
+            "type": "number"
+          },
+          {
+            "constraints": [
+              ">= 0"
+            ],
+            "description": "How likely an architect checking the revision needs to look here; under 0.5 the card folds it",
+            "name": "matters",
+            "required": true,
+            "type": "number"
           }
         ],
         "SectionMarker": [
@@ -8902,6 +9110,13 @@
               "name": "removed",
               "required": false,
               "type": "boolean"
+            },
+            {
+              "constraints": [],
+              "description": "True when ``show_view`` made this page: the card is the live view itself, not a file",
+              "name": "view",
+              "required": false,
+              "type": "boolean"
             }
           ],
           "interaction": "interactive",
@@ -9128,12 +9343,54 @@
               "name": "summary",
               "required": true,
               "type": "[Annotated]"
+            },
+            {
+              "constraints": [
+                "non-empty"
+              ],
+              "description": "[a, b, c, d, e, f] when both Fassungen were read as drawings: a point (x, y) in shares of the older page lies at (a·x + c·y + e, b·x + d·y + f) on the newer, so the older side's boxes are drawn there",
+              "name": "alignment",
+              "required": false,
+              "type": "[Annotated]"
             }
           ],
           "interaction": "presentational",
           "model": "RevisionCompareCard",
           "summary": "The same page of an older and a newer Fassung, side by side, with the changes boxed on each.",
           "type": "revision_compare"
+        },
+        {
+          "emittedBy": "system",
+          "example": null,
+          "fields": [
+            {
+              "constraints": [],
+              "description": "The plan check's id",
+              "name": "plan_check_id",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "description": "The project the check belongs to",
+              "name": "project_id",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "constraints": [
+                "non-empty"
+              ],
+              "description": "The check's title when it was drawn up; the live check's title wins",
+              "name": "title",
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "interaction": "interactive",
+          "model": "PlanCheckCard",
+          "summary": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start, Change and Discard while it is planned, its progress while it runs, its counts once done.",
+          "type": "plan_check"
         },
         {
           "emittedBy": "agent",
@@ -11995,7 +12252,7 @@
     }
   },
   "tool:chat:canvas__mark": {
-    "description": "Sets `proposals` as PROPOSALS: none counts until a person takes it over or dismisses it. Never say a defect has been entered. `open=true` only when the person asks for exactly this annotation (open at once, in their name; if the office lets you only propose, retry without it); your own findings always stay proposals. Estimate the spot with `look` first. Per proposal: `page` (from 1); `shape` `region` (preferred, tight) with top left `x`/`y` and `w`/`h`, or `point` with `x`/`y`; a measurement on a PDF drawing: `line`, `path` or `polygon` with ordered `points`, no number; `body` in the office's German, concrete and short; `basis` the norm it rests on. At most 20 per call, most important first. The file is called Dokument or Fassung, never Plan. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+    "description": "Sets `proposals` as PROPOSALS: none counts until a person takes it over or dismisses it. Never say a defect has been entered. `open=true` only when the person asks for exactly this annotation (open at once, in their name; if the office lets you only propose, retry without it); your own findings always stay proposals. Estimate the spot with `look` first. Per proposal: `page` (from 1); `shape` `region` (preferred, tight) with top left `x`/`y` and `w`/`h`, or `point` with `x`/`y`; a measurement on a PDF drawing: `line`, `path` or `polygon` with ordered `points`, no number; `body` in the office's German, concrete and short; `basis` the norm it rests on. The result of a check or comparison is a `finding`: `deviation`, `undecidable`, `met` or `not_read` (an area you could not read, always a `region`); its `basis` is then the evidence to check against the sheet: the measured value with its tolerance, the printed figure, the schedule row, the clause. The same finding on several documents: one call per document, one shared `link` label. On a building model a mark sits on its elements: `elements` (GlobalIds `ifc_query` or `ifc_measure` gave this turn) instead of `page` and a place; no `finding` there. At most 20 per call, most important first. The file is called Dokument or Fassung, never Plan. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -12027,6 +12284,32 @@
                     "title": "Body",
                     "type": "string"
                   },
+                  "elements": {
+                    "default": [],
+                    "items": {
+                      "type": "string"
+                    },
+                    "title": "Elements",
+                    "type": "array"
+                  },
+                  "finding": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "deviation",
+                          "undecidable",
+                          "met",
+                          "not_read"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Finding"
+                  },
                   "h": {
                     "anyOf": [
                       {
@@ -12048,9 +12331,29 @@
                     "title": "Kind",
                     "type": "string"
                   },
+                  "link": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Link"
+                  },
                   "page": {
-                    "title": "Page",
-                    "type": "integer"
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Page"
                   },
                   "points": {
                     "default": [],
@@ -12074,6 +12377,18 @@
                     ],
                     "title": "Shape",
                     "type": "string"
+                  },
+                  "subject": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Subject"
                   },
                   "w": {
                     "anyOf": [
@@ -12099,7 +12414,6 @@
                   }
                 },
                 "required": [
-                  "page",
                   "kind",
                   "body"
                 ],
@@ -12263,7 +12577,7 @@
     }
   },
   "tool:chat:drawing_measure": {
-    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Use it for what is printed on a sheet and for a width, a distance, a path or an area on it. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind` (dimension, level_mark, opening_size, scale_note, room_stamp, other).\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the file's text layer. Use it whenever legibility, overlapping labels or colliding text is asked: it finds a full overlap the page image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed NEAR the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, set a canvas `mark` (`line`, `path`, `polygon`) on the same points; the server re-measures it. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and never work a length out yourself from a printed scale. State every number with its interval and provenance; never recompute, round or convert one.",
+    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed NEAR the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often ONE kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `from`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, set a canvas `mark` (`line`, `path`, `polygon`) on the points answered; the server re-measures it. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and never work a length out yourself from a printed scale. State every number with its interval and provenance; never recompute, round or convert one.",
     "schema": {
       "properties": {
         "between": {
@@ -12343,7 +12657,10 @@
             "clearance",
             "distance",
             "path",
-            "area"
+            "area",
+            "room",
+            "rooms_detected",
+            "count"
           ],
           "type": "string"
         },
@@ -12434,6 +12751,19 @@
           ],
           "default": null,
           "description": "A minimum to compare with, in m or m²."
+        },
+        "what": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For 'count': what to count, e.g. 'doors'."
         }
       },
       "required": [
@@ -12560,7 +12890,7 @@
     }
   },
   "tool:chat:execute": {
-    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their citation keys, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their keys to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__delete(args: { annotation: string; document?: string }): Promise<Result>;\n  canvas__highlight(args: { page: number; x: number; y: number; w: number; h: number; label: string; document?: string }): Promise<Result>;\n  canvas__mark(args?: { proposals?: ({ page: number; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; x?: number; y?: number; w?: number | null; h?: number | null; points?: number[][]; kind: \"hint\" | \"question\" | \"defect\"; body: string; basis?: string | null })[] | null; document?: string; open?: boolean }): Promise<Result>;\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__point(args: { page: number; x: number; y: number; label?: string; document?: string }): Promise<Result>;\n  canvas__reply(args: { annotation: string; body: string; document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string }): Promise<Result>;\n  canvas__update(args: { annotation: string; note: string; status?: string; assignee?: string; due_on?: string; kind?: string; body?: string; document?: string }): Promise<Result>;\n  create_task(args: { kind: string; goal: string; due?: string; cadence?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  file_draft(args: { path: string; title?: string | null; folder?: string | null; file_as?: \"new_revision\" | \"separate_file\" | null; change_note?: string | null }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  ifc_query(args?: { operation?: string; filters?: string; metric?: string; quantity?: string; group_by?: string; global_id?: string; ifc_type?: string; model_name?: string; compare_with?: string; building_class?: number; main_use?: string; limit?: number }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; image_index?: number | null; question?: string }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  project_lookup(args: { action: \"search\" | \"find\" | \"brief\"; query?: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; project_ids?: string[] | null; document_types?: string[] | null; disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[] | null; period_from?: string; period_to?: string; offset?: number; project_id?: string; open_folders_only?: boolean; project_facts?: string[] | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  remember(args: { kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\" | \"profile\"; content?: string; confidence?: \"low\" | \"medium\" | \"high\"; scope?: \"project\" | \"organization\" | \"personal\"; supersedes?: string; topic?: string }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__describe(args: { name: string }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
+    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by one when the answer needs more than two calls, dependent or independent: several look-ups, the same question for several states or editions, a comparison, fan-out over many items. One look-up is a direct call. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools, as TypeScript:\n```ts\ntype Result = { text: string; data: unknown };\ndeclare const tools: {\n  canvas__delete(args: { annotation: string; document?: string }): Promise<Result>;\n  canvas__highlight(args: { page: number; x: number; y: number; w: number; h: number; label: string; document?: string }): Promise<Result>;\n  canvas__mark(args?: { proposals?: ({ page?: number | null; shape?: \"point\" | \"region\" | \"line\" | \"path\" | \"polygon\"; x?: number; y?: number; w?: number | null; h?: number | null; points?: number[][]; kind: \"hint\" | \"question\" | \"defect\"; body: string; basis?: string | null; finding?: \"deviation\" | \"undecidable\" | \"met\" | \"not_read\" | null; link?: string | null; subject?: string | null; elements?: string[] })[] | null; document?: string; open?: boolean }): Promise<Result>;\n  canvas__marks(args?: { document?: string }): Promise<Result>;\n  canvas__point(args: { page: number; x: number; y: number; label?: string; document?: string }): Promise<Result>;\n  canvas__reply(args: { annotation: string; body: string; document?: string }): Promise<Result>;\n  canvas__room(args?: { document?: string }): Promise<Result>;\n  canvas__update(args: { annotation: string; note: string; status?: string; assignee?: string; due_on?: string; kind?: string; body?: string; document?: string }): Promise<Result>;\n  create_task(args: { kind: string; goal: string; due?: string; cadence?: string }): Promise<Result>;\n  drawing_measure(args: { operation: string; document?: string; page?: number; region?: number[] | null; query?: string; kind?: \"dimension\" | \"level_mark\" | \"opening_size\" | \"scale_note\" | \"room_stamp\" | \"other\" | null; limit?: number; from?: number[] | null; to?: number[] | null; between?: number[] | null; points?: number[][]; what?: string | null; snap?: boolean; threshold_min?: number | null; threshold_max?: number | null }): Promise<Result>;\n  dxf_measure(args: { operation: string; document?: string; parcel?: string; parcels?: string[]; between?: string[]; setback_m?: number | null; setbacks?: Record<string, unknown>; coverage_limit?: number | null; density_limit?: number | null; query?: string; building_layers?: string[]; limit?: number }): Promise<Result>;\n  file_draft(args: { path: string; title?: string | null; folder?: string | null; file_as?: \"new_revision\" | \"separate_file\" | null; change_note?: string | null }): Promise<Result>;\n  ifc_measure(args: { operation: string; global_id?: string | string[]; other_global_id?: string | string[]; relation?: string | null; measure?: string | null; mode?: \"min\" | \"centroid\" | \"horizontal\" | \"vertical\" | \"highlight\" | \"only\" | null; ifc_type?: string; name_contains?: string; storey?: string; kind?: string | null; room_kind?: \"habitable_room\" | \"ancillary_room\" | \"circulation\" | null; model_name?: string; limit?: number; angle_deg?: number | null; swivel_deg?: number | null; when?: string }): Promise<Result>;\n  ifc_query(args?: { operation?: string; filters?: string; metric?: string; quantity?: string; group_by?: string; global_id?: string; ifc_type?: string; model_name?: string; compare_with?: string; building_class?: number; main_use?: string; limit?: number }): Promise<Result>;\n  knowledge_search(args: { query: string; doc_class?: string | null; title_contains?: string | null; group_by?: \"document\" | null; document_type?: string | null; refers_to?: string | null; conclusion?: string; path?: string | null }): Promise<Result>;\n  law_lookup(args: { question: string; conclusion?: string; jurisdiction?: string; instrument?: string; application?: string; as_of?: string }): Promise<Result>;\n  list_files(args?: { folder?: string | null; name_contains?: string | null; doc_class?: string | null; added_since?: string | null; shelf?: string | null; sort?: string | null; offset?: number | string | null; limit?: number | string | null; topic?: string | null; revisions_of?: string | null; compare_to?: string | null }): Promise<Result>;\n  look(args?: { document?: string; page?: number; region?: number[] | null; question?: string }): Promise<Result>;\n  present_draft(args: { path: string; title?: string | null }): Promise<Result>;\n  project_lookup(args: { action: \"search\" | \"find\" | \"brief\"; query?: string; scope?: \"similar\" | \"closed\" | \"all\" | \"named\"; project_ids?: string[] | null; document_types?: string[] | null; disciplines?: (\"Standsicherheit\" | \"Brandschutz\" | \"Hygiene/Gesundheit/Umweltschutz\" | \"Nutzungssicherheit/Barrierefreiheit\" | \"Schallschutz\" | \"Energieeinsparung/Wärmeschutz\")[] | null; period_from?: string; period_to?: string; offset?: number; project_id?: string; open_folders_only?: boolean; project_facts?: string[] | null }): Promise<Result>;\n  propose_file_change(args: { operation: string; document?: string; target_folder?: string; new_name?: string; member?: string; reason?: string }): Promise<Result>;\n  remember(args: { kind: \"decision\" | \"constraint\" | \"open_question\" | \"derived_fact\" | \"preference\" | \"profile\"; content?: string; confidence?: \"low\" | \"medium\" | \"high\"; scope?: \"project\" | \"organization\" | \"personal\"; supersedes?: string; topic?: string }): Promise<Result>;\n  show_view(args: { title: string; html: string; path?: string | null }): Promise<Result>;\n  surface_documents(args?: { query?: string; filename?: string | null; title?: string | null; mode?: string | null; shelf?: string | null }): Promise<Result>;\n  view_guide(args?: { form?: \"chart\" | \"drawing\" | \"control\" | \"3d\" | null }): Promise<Result>;\n  web_search_tool(args: { question: string }): Promise<Result>;\n  workspace__call(args: { name: string; input?: Record<string, unknown> | null }): Promise<Result>;\n  workspace__describe(args: { name: string }): Promise<Result>;\n  workspace__search(args: { query: string; domain?: string; limit?: number }): Promise<Result>;\n};\n```",
     "schema": {
       "properties": {
         "code": {
@@ -13059,7 +13389,7 @@
     }
   },
   "tool:chat:law_lookup": {
-    "description": "Answers a legal question from RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) with the actual provisions, quotable and citable: the statutes of the state and of each Bundesland, building codes among them, and court decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, not here.\n\nOne call covers the whole path: it reads the address out of the question (§/Artikel, the named law, the Bundesland), takes the verified catalog pointer or searches RIS live, downloads at most two documents and cuts the provisions that answer the question out of them. No document number is passed.\n\nArgs:\n    question (str): The legal question, in German, as the user means it, not a search string.\n    conclusion (str): Optional. One line on what you are looking for; no effect on the call.\n    jurisdiction (str): The Bundesland (\"Wien\", \"Niederösterreich\", …). When omitted it is taken from the instrument, the question, then the project's site, and the answer states which.\n    instrument (str): An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. Naming a § makes the lookup deterministic: the provision is cut out by its number. Up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"); past six it names those it did not read. A line of the building-law record that names a route address gives the instrument of its route, verbatim.\n    application (str): Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.\n    as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a submission). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text, and says so.\n\nReturns:\n    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key to copy verbatim, and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Answers a legal question from RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) with the actual provisions, quotable and citable: the statutes of the state and of each Bundesland, building codes among them, and court decisions. The office's uploads and the technical guidelines in the knowledge base are in knowledge_search, not here.\n\nOne call covers the whole path: it reads the address out of the question (§/Artikel, the named law, the Bundesland), takes the verified catalog pointer or searches RIS live, downloads at most two documents and cuts the provisions that answer the question out of them. No document number is passed.\n\nArgs:\n    question (str): The legal question, in German, as the user means it, not a search string.\n    conclusion (str): Optional. One line on what you are looking for; no effect on the call.\n    jurisdiction (str): The Bundesland (\"Wien\", \"Niederösterreich\", …). When omitted it is taken from the instrument, the question, then the project's site, and the answer states which.\n    instrument (str): An address: \"Bauordnung für Wien\", \"§ 63 Bauordnung für Wien\", a RIS document number or a www.ris.bka.gv.at URL. Naming a § makes the lookup deterministic: the provision is cut out by its number. Up to six in one call (\"§§ 75 und 81 Bauordnung für Wien\"); past six it names those it did not read. A line of the building-law record that names a route address gives the instrument of its route, verbatim.\n    application (str): Only for the non-statute collections: \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees. Empty for statute law.\n    as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a submission). A past day is read only from RIS version documents of that day, a miss rather than today's text; today or a later day reads today's text, and says so.\n\nReturns:\n    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key, and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
     "schema": {
       "properties": {
         "application": {
@@ -13093,7 +13423,7 @@
     }
   },
   "tool:chat:list_files": {
-    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base (base, the platform OIB corpus, is listed only when asked). `offset=` the next page, as the result says.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {
@@ -13228,23 +13558,12 @@
     }
   },
   "tool:chat:look": {
-    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. `image_index` shows the embedded image a hit's `Image:` line names, at its own resolution; a hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
+    "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. `document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the place it sits. Where something lies on a sheet is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop as short lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the prose, not shown as a card. At most 6 looks per turn, at most 2 of them whole pages; every result says how many are left. Fails open with a sentence saying why.",
     "schema": {
       "properties": {
         "document": {
           "default": "",
           "type": "string"
-        },
-        "image_index": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "page": {
           "default": 1,
@@ -13615,6 +13934,35 @@
       "type": "object"
     }
   },
+  "tool:chat:show_view": {
+    "description": "Shows a small page you write as a live view in the answer. Before your first view in a conversation, read view_guide: when a view is right, how to place it, the theme, the layout classes and the libraries. `html`: one self-contained page, everything inline, nothing from another host; images data: or blob:; libraries only as the guide names them; at most 256 KB. Colours only as the theme's variables (var(--chart-1)), never a literal colour; the content sets the height, never vh. Never use a view to hand over a file. `path` (`/drafts/<name>.html`) defaults from `title`; the same path again updates the view.",
+    "schema": {
+      "properties": {
+        "html": {
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "html"
+      ],
+      "type": "object"
+    }
+  },
   "tool:chat:surface_documents": {
     "description": "Show the user a REAL project or Bürobibliothek FILE in the UI (preview card). This is not a citation tool — it does not return quotable passages.\nWHEN TO CALL — the user asked to SEE or BROWSE their own files, with no legal question to answer. Examples: 'zeig mir den Brandschutzplan', 'öffne Schnitt.pdf', 'welche Unterlagen habe ich zu Fluchtwegen'.\n- `filename=` the exact indexed name (inventory or the user) when they named a file. Opens that one file.\n- `mode=one` (default) + `query=` when they asked to see the best matching file and you do not have the name. Opens one file. Not a follow-up to a citation.\n- `mode=many` + `query=` only when they are choosing among two or three NEARLY EQUALLY relevant files of the same kind. Never a catalogue, never the inventory.\n- `shelf=office_shelf` / `shelf=project` when they asked to see files on ONE shelf (Bürobibliothek vs this project). Do not mix the two.\nAsking for files of a KIND ('hab ich sonst noch Grundrisse', 'welche Fotos vom Bestand') is a browse: `mode=many` on that shelf, so they can open them.\nWHEN NOT TO CALL — to say what is on a shelf ('welche Dateien hast du im Bürobibliothek'), answer from the knowledge-base inventory, or from a listing where the inventory is incomplete or the question filters by folder, name or date; file names written in the answer already open on click. To read, quote, or cite a passage, use `knowledge_search`. The UI already peeks the cited file; do not also call this tool after citing. Do not use this for OIB / RIS / web questions.\nNever invent filenames. After a successful call, talk about the file in prose; do not dump a filename list.",
     "schema": {
@@ -13659,6 +14007,31 @@
         "title": {
           "anyOf": [
             {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    }
+  },
+  "tool:chat:view_guide": {
+    "description": "Returns the guide to show_view: when a view earns its place and when words, a table or a block are better, where to place it in the answer, the theme variables, layout classes and libraries, with worked examples. `form` (chart, drawing, control, 3d) keeps only that form's library notes; leave it out for all.",
+    "schema": {
+      "properties": {
+        "form": {
+          "anyOf": [
+            {
+              "enum": [
+                "chart",
+                "drawing",
+                "control",
+                "3d"
+              ],
               "type": "string"
             },
             {
@@ -13828,7 +14201,7 @@
     }
   },
   "tool:intake:knowledge_search": {
-    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable passages, each with a Citation key: the evidence tool. It does not put a file on screen (`surface_documents` does).\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), `folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, office, personal or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns EVERY passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one document opens it, and what is left to open is a Punkt by number.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 excerpts by default (platform-configurable up to 50; the result header counts them), spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -13980,7 +14353,7 @@
     }
   },
   "tool:intake:list_files": {
-    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base (base, the platform OIB corpus, is listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
+    "description": "Lists the reader's OWN files the way the Files pane shows them: folder, Dokumentart, upload date. Deterministic, paged, not capped by the prompt inventory. It says which files exist, not what they say: reading or searching the documents does.\nInputs, all optional: with none, every file on Projektwissen, Bürobibliothek and Private Sitzung, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `sort=newest`. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` project | office_shelf | session | base | personal (base, the platform OIB corpus, and personal are listed only when asked). `offset=` the next page, as the result says.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. File names are written exactly as returned; each becomes a link the reader can open.",
     "schema": {
       "properties": {
         "added_since": {

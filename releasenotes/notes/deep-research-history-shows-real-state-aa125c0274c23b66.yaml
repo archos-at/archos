@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-24
 fixes:
   - >
     The Deep Research list in the chat history now shows each research run

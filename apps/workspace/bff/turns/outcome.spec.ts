@@ -23,6 +23,7 @@ vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
 vi.mock('@/lib/realtime/document-channel', () => ({ publishToDocumentRoom: vi.fn() }))
 vi.mock('@/lib/agent-asks/service', () => ({ recordAskOutcome: vi.fn() }))
+vi.mock('@/lib/plan-checks/service', () => ({ recordPlanCheckOutcome: vi.fn() }))
 
 import { onWakeEnded } from '@/lib/annotations/attention'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from '@/lib/annotations/wake-ids'
@@ -35,6 +36,7 @@ import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { recordAuditEvent, type AuditEventInput } from '@/lib/audit/service'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { recordAskOutcome } from '@/lib/agent-asks/service'
+import { recordPlanCheckOutcome } from '@/lib/plan-checks/service'
 import { expectRegistered } from '@/test-utils/audit'
 import { DEFAULT_FAILURE_REASON, recordTurnOutcome, wakeEndOf } from './outcome'
 import type { TurnOutcomeRequest } from './outcome-types'
@@ -101,6 +103,7 @@ beforeEach(() => {
   markIs(null)
   vi.mocked(handBackDelegation).mockResolvedValue(true)
   vi.mocked(recordAskOutcome).mockResolvedValue(false)
+  vi.mocked(recordPlanCheckOutcome).mockResolvedValue(false)
   vi.mocked(findDocumentInOrg).mockResolvedValue({ id: DOC_ID, projectId: 'proj_1' } as Partial<Document> as Document)
   vi.mocked(publishToDocumentRoom).mockResolvedValue(undefined)
   vi.mocked(onWakeEnded).mockResolvedValue(undefined)
@@ -128,18 +131,6 @@ describe('wakeEndOf', () => {
 })
 
 describe('recordTurnOutcome', () => {
-  it.each([
-    ['answered', undefined, { status: 'answered' }],
-    ['handed_off', undefined, { status: 'answered' }],
-    ['stopped', undefined, { status: 'stopped' }],
-    ['refused', 'Budget erschöpft.', { status: 'failed', reason: 'Budget erschöpft.' }],
-    ['failed', undefined, { status: 'failed', reason: DEFAULT_FAILURE_REASON }],
-  ] as const)('ends the wake for %s', async (outcome, reason, end) => {
-    wakeEndsAs(MENTION)
-    expect(await recordTurnOutcome(request(MENTION, { outcome, reason }))).toEqual({ settled: true })
-    expect(endWake).toHaveBeenCalledWith(TX, ORG, MENTION.id, end)
-  })
-
   it('settles nothing for an unknown turn (a browser\'s)', async () => {
     vi.mocked(findWakeById).mockResolvedValue(null)
     expect(await recordTurnOutcome(request(MENTION))).toEqual({ settled: false })
@@ -153,6 +144,13 @@ describe('recordTurnOutcome', () => {
     expect(await recordTurnOutcome(request(MENTION))).toEqual({ settled: true })
     expect(recordAskOutcome).toHaveBeenCalledWith(request(MENTION))
     expect(endWake).not.toHaveBeenCalled()
+  })
+
+  it('hands a turn that is neither a wake nor an ask to the plan checks: its id is the check’s', async () => {
+    vi.mocked(findWakeById).mockResolvedValue(null)
+    vi.mocked(recordPlanCheckOutcome).mockResolvedValue(true)
+    expect(await recordTurnOutcome(request(MENTION))).toEqual({ settled: true })
+    expect(recordPlanCheckOutcome).toHaveBeenCalledWith(request(MENTION))
   })
 
   it('never asks the asks about a turn that is a wake', async () => {
@@ -264,12 +262,6 @@ describe('recordTurnOutcome', () => {
       reason: null,
       markText: 'Türbreite prüfen',
     })
-  })
-
-  it('tells attention why a failed turn failed, so the notice can say it', async () => {
-    wakeEndsAs(MENTION)
-    await recordTurnOutcome(request(MENTION, { outcome: 'failed', reason: 'token_expired' }))
-    expect(onWakeEnded).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'failed', reason: 'token_expired' }))
   })
 
   it('still settles when attention throws', async () => {

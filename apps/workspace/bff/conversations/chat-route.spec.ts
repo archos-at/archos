@@ -2,13 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
-vi.mock('server-only', () => ({}))
 const tenancy = vi.hoisted(() => vi.fn())
 const access = vi.hoisted(() => vi.fn())
 vi.mock('./repository', () => ({ findConversationTenancy: tenancy }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: access }))
 
-import { chatRouteElsewhere, chatRouteOf } from './chat-route'
+import { chatRouteElsewhere, chatRouteFor, chatRouteOf, withCarriedParams } from './chat-route'
 
 const session = { organizationId: 'org-1', userId: 'u-1', organizationMembershipId: 'm-1' } as AuthorizedSession
 const row = (projectId: string | null, organizationId = 'org-1') => ({
@@ -63,5 +62,32 @@ describe('a chat page shows only a chat of its own side (the owner’s report fr
 
   it('encodes what it puts into the route', () => {
     expect(chatRouteOf('a b', 's/1')).toBe('/app/projects/a%20b/chat?session=s%2F1')
+  })
+})
+
+describe('a link to /app/chat opens the chat on its own side (a shared or cited personal chat landed on /app)', () => {
+  it('a personal chat opens on the personal side, a project chat in its project', async () => {
+    tenancy.mockResolvedValue(row(null))
+    expect(await chatRouteFor(session, 's_me')).toBe('/app/personal/chat?session=s_me')
+    tenancy.mockResolvedValue(row('p1'))
+    expect(await chatRouteFor(session, 's_holz')).toBe('/app/projects/p1/chat?session=s_holz')
+  })
+
+  it('a chat the reader may not see, of another office, deleted or unknown opens nothing', async () => {
+    tenancy.mockResolvedValue(row(null))
+    access.mockRejectedValue(new ForbiddenError('no'))
+    expect(await chatRouteFor(session, 's_x')).toBeNull()
+    tenancy.mockResolvedValue(row(null, 'org-2'))
+    expect(await chatRouteFor(session, 's_y')).toBeNull()
+    tenancy.mockResolvedValue({ ...row(null), deletedAt: new Date() })
+    expect(await chatRouteFor(session, 's_z')).toBeNull()
+    tenancy.mockResolvedValue(null)
+    expect(await chatRouteFor(session, 's_new')).toBeNull()
+  })
+
+  it('keeps the cited page and the run the link names', () => {
+    expect(withCarriedParams('/app/personal/chat?session=s_1', { session: 's_1', cite: 'ZG9j', run: ['r1', 'r2'] })).toBe(
+      '/app/personal/chat?session=s_1&cite=ZG9j&run=r1&run=r2'
+    )
   })
 })

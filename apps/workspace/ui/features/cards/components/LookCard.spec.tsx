@@ -5,7 +5,7 @@ import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { lookCardSchema } from '@/shared/cards/generated'
 import { placeFileUrl } from '@/features/knowledge/lib/page-place'
-import { LookCard, lookItemColor, lookItemPlace } from './LookCard'
+import { LookCard, lookItemPlace } from './LookCard'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
@@ -54,13 +54,6 @@ describe('LookCard', () => {
     expect(reference).toHaveTextContent('Laufbreite 1,10 m')
   })
 
-  test('marks its section with the word, not an icon', () => {
-    render(<LookCard document={DOCUMENT} items={ITEMS} />)
-    const mark = screen.getByText('Looked at')
-    expect(mark).toHaveClass('card-eyebrow')
-    expect(mark.querySelector('svg')).toBeNull()
-  })
-
   test('folds the explanation, and opens it on a press: the question, the reading, marked as read', async () => {
     const user = userEvent.setup()
     render(<LookCard document={DOCUMENT} items={ITEMS} />)
@@ -83,18 +76,6 @@ describe('LookCard', () => {
     expect(panel).not.toHaveTextContent('Laufbreite')
   })
 
-  test('opens and closes the explanation from the keyboard', async () => {
-    const user = userEvent.setup()
-    render(<LookCard document={DOCUMENT} items={ITEMS} />)
-    const trigger = screen.getByRole('button', { name: 'Explanation' })
-    trigger.focus()
-    await user.keyboard('{Enter}')
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('Maßstab im Plankopf?')).toBeInTheDocument()
-    await user.keyboard(' ')
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-  })
-
   test('without a question or a reading, nothing to unfold and no note about readings', () => {
     render(<LookCard document={DOCUMENT} items={parsed([{ page: 1, scope: 'overview' }])} />)
     expect(screen.getByTestId('look-item')).toHaveTextContent('p. 1 · whole page')
@@ -107,22 +88,6 @@ describe('LookCard', () => {
     render(<LookCard document={DOCUMENT} items={[ITEMS[0]!]} />)
     await user.click(screen.getByRole('button', { name: 'Explanation' }))
     expect(screen.getByTestId('look-explanation')).not.toHaveTextContent('oben rechts')
-  })
-
-  test('an item is an address: the place, its tint, a reference’s label on its box', () => {
-    expect(lookItemPlace(DOCUMENT, ITEMS[1]!)).toEqual({
-      document: { id: DOCUMENT.id, name: 'Grundriss EG.pdf', shelf: 'stored' },
-      page: 2,
-      frame: 'page',
-      region: [0.58, 0.34, 0.14, 0.22],
-      point: null,
-      imageIndex: null,
-      revisionId: null,
-      label: 'Laufbreite 1,10 m',
-    })
-    expect(lookItemColor('base', 'look')).toBe('var(--source-law)')
-    expect(lookItemColor('stored', 'look')).toBe('var(--source-project)')
-    expect(lookItemColor('stored', 'reference')).toBe('var(--paper-ink)')
   })
 
   test('an item that names its Fassung is drawn from that Fassung, not the current one', () => {

@@ -20,3 +20,4 @@ export const FILE_LIST_META_LINE = 'text-meta text-muted-foreground block trunca
 
 export const FILE_LIST_DATE_CELL = 'hidden whitespace-nowrap text-left text-xs text-muted-foreground tabular-nums @2xl/filelist:table-cell'
 export const FILE_LIST_SIZE_CELL = 'hidden whitespace-nowrap text-right text-xs text-muted-foreground tabular-nums @xl/filelist:table-cell'
+export const FILE_LIST_PLACE_WIDTH = 'w-[38%] @xl/filelist:w-[200px] @3xl/filelist:w-[240px]'

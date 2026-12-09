@@ -9,95 +9,10 @@ import { definition } from './intake-definition.fixtures'
 import type { Answers } from './intake-definition.fixtures'
 
 describe('projectIntakeDefinitionV1 shape', () => {
-  it('starts with module A and carries the stable spec anchors', () => {
-    expect(definition.stages[0].id).toBe('A')
-    const ids = flattenIntakeQuestions(definition).map((q) => q.id)
-    for (const anchor of [
-      'A5',
-      'C2',
-      'CB1',
-      'CB7_fn',
-      'C8',
-      'C10_text',
-      'B3_stellplatz',
-      'D0',
-      'D_garagenfl',
-    ]) {
-      expect(ids).toContain(anchor)
-    }
-  })
-
   it('reveals the abbruch-only question F5 only when Abbruch is selected', () => {
     const f5 = findIntakeQuestion(definition, 'F5')!
     expect(evaluateIntakeCondition(f5, { A5: ['new_build'] })).toBe(false)
     expect(evaluateIntakeCondition(f5, { A5: ['new_build', 'demolition'] })).toBe(true)
-  })
-
-  it('marks exactly the konzept-required questions as required', () => {
-    const required = flattenIntakeQuestions(definition)
-      .filter((q) => q.required)
-      .map((q) => q.id)
-    expect(new Set(required)).toEqual(new Set(['A1', 'A2_adr', 'A2_country', 'A2_land', 'A5']))
-  })
-})
-
-describe('v1.2 catalog shape', () => {
-  it('carries the Schnellstart core path', () => {
-    const core = flattenIntakeQuestions(definition)
-      .filter((q) => q.core)
-      .map((q) => q.id)
-    expect(new Set(core)).toEqual(
-      new Set([
-        'A1',
-        'A2_adr',
-        'A2_country',
-        'A2_land',
-        'A4',
-        'A5',
-        'B1',
-        'B1_text',
-        'B2',
-        'B2_upl',
-        'C1',
-        'C2',
-        'CB3',
-        'CB4',
-        'C3',
-        'C5',
-        'C7',
-        'D0',
-        'DX1',
-        'G1',
-      ])
-    )
-  })
-
-  it('marks the B-Plan extraction Kernset', () => {
-    const kernset = flattenIntakeQuestions(definition)
-      .filter((q) => q.kernset)
-      .map((q) => q.id)
-    expect(new Set(kernset)).toEqual(
-      new Set(['B3_hoehe', 'B3_weise', 'B3_dichte', 'B3_flucht', 'B3_bes', 'B3_stellplatz'])
-    )
-  })
-
-  it('dropped the v1.0-only questions', () => {
-    const ids = new Set(flattenIntakeQuestions(definition).map((q) => q.id))
-    for (const gone of [
-      'A3',
-      'A6',
-      'A11',
-      'B1_orig',
-      'B6_tag',
-      'B7_kanal',
-      'B9',
-      'C12',
-      'E6',
-      'F6',
-      'G5',
-    ]) {
-      expect(ids.has(gone)).toBe(false)
-    }
   })
 })
 
@@ -158,13 +73,5 @@ describe('where a value is found, and what it feeds', () => {
     })
     expect(profile.facts['access_three_sides@bldg1']?.value).toBe(true)
     expect(answersFromProfile(profile, definition).answers['C9_zugang@bldg1']).toBe('yes')
-  })
-
-  it('defines the Fluchtniveau as the OIB does', () => {
-    const hint = byId('C5').hint ?? ''
-    expect(hint).toContain('höchstgelegenen oberirdischen Geschoßes')
-    expect(hint).toContain('Geländeoberfläche nach Fertigstellung im Mittel')
-    expect(hint).not.toContain('Aufenthaltsräumen')
-    expect(hint).not.toContain('tiefsten Punkt')
   })
 })

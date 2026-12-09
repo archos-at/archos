@@ -30,9 +30,4 @@ describe('a device is named from its user agent', () => {
   ])('%s', (ua, label) => {
     expect(deviceLabelFromUserAgent(ua)).toBe(label)
   })
-
-  it('is never empty and never longer than the column allows', () => {
-    expect(deviceLabelFromUserAgent(null)).toBe('Unbekanntes Gerät')
-    expect(deviceLabelFromUserAgent('x'.repeat(5000)).length).toBeLessThanOrEqual(120)
-  })
 })

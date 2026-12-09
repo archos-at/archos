@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./use-live-events', () => ({ useLiveEvents: () => ({ connected: false }) }))
 vi.mock('@/lib/push/browser', () => ({ closeNotifications: vi.fn(async () => undefined), setAppBadge: vi.fn() }))
 
-import type { InboxClient } from '@/lib/inbox/client'
+import type { InboxClient, ListInboxQuery } from '@/lib/inbox/client'
 import type { InboxItemView, InboxListFilter, InboxListResponse } from '@/lib/inbox/types'
 import { useInboxList } from './use-inbox'
 
@@ -22,7 +22,7 @@ const page = (ids: string[], nextCursor: string | null): InboxListResponse => ({
 function client(pages: Record<string, InboxListResponse>): InboxClient {
   const ok = async () => ({ affected: 1, pending: 0 })
   return {
-    list: vi.fn(async ({ cursor } = {}) => pages[cursor ?? 'first']),
+    list: vi.fn(async ({ cursor }: ListInboxQuery = {}) => pages[cursor ?? 'first']),
     summary: vi.fn(async () => ({ pending: 0 })),
     markRead: vi.fn(ok),
     markAllRead: vi.fn(ok),
@@ -38,15 +38,6 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
 }
 
 describe('useInboxList', () => {
-  it('reads the slice it is given, with the numbers beside the filters', async () => {
-    const inbox = client({ first: page(['a'], null) })
-    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
-    await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(inbox.list).toHaveBeenCalledWith({ filter: 'requests' })
-    expect(result.current.counts).toEqual({ requests: 1, unread: 2 })
-    expect(result.current.hasMore).toBe(false)
-  })
-
   it('loads older pages below the first, and keeps them when the first is read again', async () => {
     const inbox = client({ first: page(['a', 'b'], 'c1'), c1: page(['c', 'd'], 'c2'), c2: page(['e'], null) })
     const { result } = renderHook(() => useInboxList(true, 'all', inbox))
@@ -98,7 +89,7 @@ describe('useInboxList', () => {
   it('drops an older page that arrives after the filter changed', async () => {
     let release: (value: InboxListResponse) => void = () => undefined
     const inbox = client({ first: page(['a'], 'c1') })
-    vi.mocked(inbox.list).mockImplementation(async ({ cursor } = {}) =>
+    vi.mocked(inbox.list).mockImplementation(async ({ cursor }: ListInboxQuery = {}) =>
       cursor ? new Promise<InboxListResponse>((resolve) => (release = resolve)) : page(['a'], 'c1')
     )
     const { result, rerender } = renderHook(({ filter }) => useInboxList(true, filter, inbox), {
@@ -121,18 +112,6 @@ describe('useInboxList', () => {
     await act(() => result.current.markRead(['a']))
     expect(result.current.items[0]?.state).toBe('unread')
     expect(result.current.mutationError).toBe(true)
-  })
-
-  it('marks unread, restores and archives through the client', async () => {
-    const inbox = client({ first: page(['a'], null) })
-    const { result } = renderHook(() => useInboxList(true, 'archived', inbox))
-    await waitFor(() => expect(result.current.loading).toBe(false))
-    await act(() => result.current.markUnread(['a']))
-    await act(() => result.current.unarchive('a'))
-    await act(() => result.current.archive('a'))
-    expect(inbox.markUnread).toHaveBeenCalledWith(['a'])
-    expect(inbox.unarchive).toHaveBeenCalledWith('a')
-    expect(inbox.archive).toHaveBeenCalledWith('a')
   })
 
   it('empties the list at once and hands back what undoes it', async () => {

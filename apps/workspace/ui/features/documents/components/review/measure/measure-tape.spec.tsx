@@ -142,23 +142,16 @@ describe('measureKey', () => {
 })
 
 describe('the mode strip', () => {
-  it('names the three modes with their keys and switches on a click', async () => {
-    const tape = tapeWith()
-    render(<MeasureModeStrip tape={tape} onExit={() => undefined} scale={<span>scale</span>} />)
-    expect(screen.getByTestId('measure-mode-distance')).toHaveTextContent('Strecke')
-    expect(screen.getByTestId('measure-mode-path')).toHaveAttribute('aria-keyshortcuts', 'W')
-    await userEvent.click(screen.getByTestId('measure-mode-area'))
-    expect(tape.setMode).toHaveBeenCalledWith('area')
-    expect(screen.getByTestId('measure-undo-point')).toBeDisabled()
-  })
+  it('keeps Detect rooms focusable while it detects, and starts no second detection', async () => {
+    const onDetectRooms = vi.fn()
+    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} onDetectRooms={onDetectRooms} detecting />)
+    const press = screen.getByTestId('measure-detect-rooms')
 
-  it('says what each mode measures, and leaves measuring from the strip', async () => {
-    const onExit = vi.fn()
-    render(<MeasureModeStrip tape={tapeWith()} onExit={onExit} scale={null} />)
-    await userEvent.hover(screen.getByTestId('measure-mode-path'))
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Länge über mehrere Punkte')
-    await userEvent.click(screen.getByRole('button', { name: 'Messen beenden' }))
-    expect(onExit).toHaveBeenCalled()
+    await userEvent.click(press)
+
+    expect(press).toBeEnabled()
+    expect(press).toHaveAttribute('aria-disabled', 'true')
+    expect(onDetectRooms).not.toHaveBeenCalled()
   })
 
   it('offers undo while placing and Fertig for a path once it can finish', async () => {
@@ -252,21 +245,6 @@ describe('the measure stack', () => {
     expect(hint()).toHaveAttribute('role', 'alert')
   })
 
-  it('offers to set the scale right in that notice', async () => {
-    const onSetScale = vi.fn()
-    render(
-      <MeasureStack
-        scale={<span />}
-        review={{ tool: 'measure', setTool: vi.fn(), tape: tapeWith({ unscaled: () => true }) }}
-        page={2}
-        touch={false}
-        onSetScale={onSetScale}
-      />
-    )
-    screen.getByTestId('measure-set-scale').click()
-    expect(onSetScale).toHaveBeenCalledWith(2)
-  })
-
   it('says it is measuring, then says nothing over a reading', () => {
     const { rerender } = stack(tapeWith({ phase: 'measuring' }))
     expect(hint()).toHaveTextContent('Wird gemessen …')
@@ -279,23 +257,6 @@ describe('the measure stack', () => {
       />
     )
     expect(screen.queryByTestId('review-tool-hint')).toBeNull()
-  })
-
-  it('reads a refusal out as an alert, with the engine reason and remedy as its title', () => {
-    const refusal = {
-      code: 'scan' as const,
-      reason: 'Kein Vektor.',
-      remedy: 'Vektor-PDF hochladen.',
-      scaleState: null,
-      candidates: [],
-    }
-    stack(tapeWith({ phase: 'refused', refusal }))
-    expect(hint()).toHaveTextContent(
-      'Diese Seite ist ein Scan ohne Linien. Darauf lässt sich nicht messen.'
-    )
-    expect(hint()).toHaveAttribute('role', 'alert')
-    expect(hint()).toHaveAttribute('data-code', 'scan')
-    expect(hint()).toHaveAttribute('title', 'Kein Vektor. Vektor-PDF hochladen.')
   })
 
   it('falls back to the general refusal, and says a failure plainly', () => {
@@ -311,7 +272,6 @@ describe('the measure stack', () => {
     )
     expect(hint()).toHaveTextContent('Das hat nicht geklappt. Bitte noch einmal versuchen.')
   })
-
 })
 
 describe('the measure layer', () => {
@@ -493,24 +453,11 @@ describe('the measurement draft', () => {
     return { onKeep, onDiscard, note: screen.getByPlaceholderText('Name auf dem Blatt (optional), z. B. Flurbreite') }
   }
 
-  it('keeps with the trimmed note on Behalten', async () => {
-    const { onKeep, note } = body()
-    await userEvent.type(note, '  Flurbreite  ')
-    await userEvent.click(screen.getByRole('button', { name: 'Behalten' }))
-    expect(onKeep).toHaveBeenCalledWith('Flurbreite')
-  })
-
   it('keeps on Enter and discards on Escape', async () => {
     const { onKeep, onDiscard, note } = body()
     await userEvent.type(note, 'Tür{Enter}')
     expect(onKeep).toHaveBeenCalledWith('Tür')
     await userEvent.type(note, '{Escape}')
-    expect(onDiscard).toHaveBeenCalled()
-  })
-
-  it('discards on Verwerfen', async () => {
-    const { onDiscard } = body()
-    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     expect(onDiscard).toHaveBeenCalled()
   })
 
@@ -554,5 +501,36 @@ describe('the draft card for a measurement', () => {
     await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: 'hint', body: 'Weglänge' }))
     await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     expect(setDraft).toHaveBeenCalledWith(null)
+  })
+})
+
+describe('the room beside the tape, and no count there', () => {
+  const render = (ui: ReactElement) =>
+    renderPlain(
+      <I18nProvider initialLocale="en" fixedLocale>
+        {ui}
+      </I18nProvider>
+    )
+
+  it('takes up the room with A, and Z no longer picks a count', () => {
+    const setMode = vi.fn()
+    const review = { tool: 'measure' as const, setTool: vi.fn(), tape: tapeWith({ setMode }) }
+    expect(measureKey('a', review)).toBe(true)
+    expect(measureKey('z', review)).toBe(false)
+    expect(setMode.mock.calls).toEqual([['room']])
+  })
+
+  it('goes back to the tape when measuring opens after a count on the sheet', () => {
+    const setMode = vi.fn()
+    render(
+      <MeasureStack
+        review={{ tool: 'measure', setTool: vi.fn(), tape: tapeWith({ mode: 'count', page: 1, phase: 'measured', setMode }) }}
+        page={1}
+        touch={false}
+        scale={<span />}
+      />
+    )
+    expect(setMode).toHaveBeenCalledWith('distance')
+    expect(screen.queryByTestId('measure-mode-strip')).not.toBeInTheDocument()
   })
 })

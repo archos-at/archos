@@ -11,6 +11,14 @@ export interface InsertedTranscript {
 const ABUTS_AFTER = /^[\s.,;:!?)\]}»“"']/
 const ABUTS_BEFORE = /[\s([{„«"']$/
 
+function caretIndex(value: string, caret: ComposerCaret | null): number {
+  return caret === null ? value.length : Math.min(Math.max(caret.end, 0), value.length)
+}
+
+export function textBeforeDictation(value: string, caret: ComposerCaret | null): string {
+  return value.slice(0, caretIndex(value, caret))
+}
+
 export function insertTranscript(
   value: string,
   transcript: string,
@@ -18,7 +26,7 @@ export function insertTranscript(
 ): InsertedTranscript | null {
   const text = transcript.trim()
   if (!text) return null
-  const at = caret === null ? value.length : Math.min(Math.max(caret.end, 0), value.length)
+  const at = caretIndex(value, caret)
   const before = value.slice(0, at)
   const after = value.slice(at)
   const lead = before.length > 0 && !ABUTS_BEFORE.test(before) ? ' ' : ''

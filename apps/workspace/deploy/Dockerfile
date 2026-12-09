@@ -175,8 +175,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # carries the original source), and the build fails if a map survives, if no
 # map-bearing chunk was kept, or if any kept chunk carries no id.
 #
-# `.next/cache` is Turbopack's persistent build cache (1.4 GB): warm, `next
-# build` compiles in ~12 s instead of ~120 s. It lives in a cache mount, never
+# `.next/cache` is Turbopack's persistent build cache, one directory per Next version
+# (~0.9 GB; a dead 8.5 GB 16.4.6 one rode along until 2026-12-03, ~140 s to pull):
+# warm, `next build` compiles in ~13 s instead of ~120 s. The build logs the sizes. It lives in a cache mount, never
 # in a layer, so neither the image nor the registry layer cache carries it. A
 # fresh BuildKit (every CI runner) starts it from the `next-cache-seed` build
 # context, which CI fills from the last push's cache and `next build` then
@@ -187,8 +188,10 @@ ARG GIT_SHA=""
 
 RUN --mount=type=cache,id=workspace-next-cache,target=/app/.next/cache,sharing=locked \
     --mount=type=bind,from=next-cache-seed,target=/next-cache-seed \
-    if [ -z "$(ls -A .next/cache)" ] && [ -n "$(ls -A /next-cache-seed)" ]; then cp -a /next-cache-seed/. .next/cache/; fi \
+    du -h -d 2 /next-cache-seed | sort -h | tail -6 \
+    && if [ -z "$(ls -A .next/cache)" ] && [ -n "$(ls -A /next-cache-seed)" ]; then cp -a /next-cache-seed/. .next/cache/; fi \
     && EMIT_SOURCE_MAPS=1 bun run build \
+    && du -h -d 2 .next/cache | sort -h | tail -6 \
     && export POSTHOG_CLI_API_KEY=phx_offline_inject POSTHOG_CLI_PROJECT_ID=0 \
     && node_modules/.bin/posthog-cli sourcemap inject --directory .next/static \
     && node_modules/.bin/posthog-cli sourcemap inject --directory .next/server \
@@ -235,13 +238,17 @@ COPY --from=builder /sourcemaps.tar /
 # copy depends on the build's BUILD_ID, so it never comes from a layer cache.
 # When the builder stage itself came from the layer cache (a re-run), the
 # mount is empty and the seed goes back out unchanged instead of nothing.
+# Only the newest Turbopack version goes out, and none over 3 GB: the next
+# build then starts cold once and writes a fresh ~1 GB cache.
 # =============================================================================
 FROM base AS next-cache-copy
 COPY --from=builder /app/.next/BUILD_ID /next-cache-build-id
 RUN --mount=type=cache,id=workspace-next-cache,target=/next-cache,sharing=locked \
     --mount=type=bind,from=next-cache-seed,target=/next-cache-seed \
     if [ -n "$(ls -A /next-cache)" ]; then cp -a /next-cache /next-cache-out; \
-    else cp -a /next-cache-seed /next-cache-out; fi
+    else cp -a /next-cache-seed /next-cache-out; fi \
+    && ls -dt /next-cache-out/turbopack/*/ 2>/dev/null | tail -n +2 | xargs -r rm -rf \
+    && if [ "$(du -sm /next-cache-out | cut -f1)" -gt 3072 ]; then rm -rf /next-cache-out && mkdir /next-cache-out; fi
 
 FROM scratch AS next-cache
 COPY --from=next-cache-copy /next-cache-out /
@@ -305,6 +312,7 @@ COPY --link --from=builder --chown=1001:1001 /app/bff/audit/schemas*.mjs ./bff/a
 # they import needs a copy here too.
 COPY --link --from=builder --chown=1001:1001 /app/bff/images/avatar-hosts.ts ./bff/images/avatar-hosts.ts
 COPY --link --from=builder --chown=1001:1001 /app/bff/images/optimizable.ts ./bff/images/optimizable.ts
+COPY --link --from=builder --chown=1001:1001 /app/bff/html-views/routes.ts ./bff/html-views/routes.ts
 # The renamed API paths' redirects (`redirects()`); import-free like the two above.
 # The request-body ceiling, which becomes `proxyClientMaxBodySize` and the
 # server-action body limit. It has to clear the largest file any route admits —

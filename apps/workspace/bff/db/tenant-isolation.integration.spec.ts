@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 
@@ -271,8 +270,8 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
     for (const org of [ORG_A, ORG_B]) {
       await withTenant({ organizationId: org, userId: `user_${org}` }, () =>
         db.execute(
-          sql`insert into mail_imports (organization_id, project_id, user_id, filename, size_bytes, staging_bucket, staging_key)
-              select ${org}, id, ${'user_' + org}, 'Postfach.pst', 1000, 'grid-documents', ${'org/' + org + '/mail-imports/x/archive'}
+          sql`insert into mail_imports (organization_id, project_id, user_id, filename, size_bytes)
+              select ${org}, id, ${'user_' + org}, 'Postfach.pst', 1000
               from projects where organization_id = ${org} limit 1`
         )
       )
@@ -337,18 +336,17 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
         )
         const [mail] = await db.execute(
           sql`insert into inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
-                                         staging_bucket, raw_scan_status, raw_scanned_at, sender_address, sender_trust, sender_class, sender_reason, expires_at)
-              values (${org}, ${projectId}, ${address.id}, 'waiting', ${'e'.repeat(64)}, 100, 'documents', 'clean', now(),
+                                         raw_scan_status, raw_scanned_at, sender_address, sender_trust, sender_class, sender_reason, expires_at)
+              values (${org}, ${projectId}, ${address.id}, 'waiting', ${'e'.repeat(64)}, 100, 'clean', now(),
                       'huber@statik.at', 'external_verified', 'external', 'dkim_pass', now() + interval '30 days') returning id`
         )
         const [text] = await db.execute(
           sql`insert into inbound_mail_parts (organization_id, project_id, mail_id, position, kind, content_type, size_bytes, sha256, scan_status)
               values (${org}, ${projectId}, ${mail.id}, 0, 'message', 'text/plain', 10, ${'a'.repeat(64)}, 'not_applicable') returning id`
         )
-        const key = `org/${org}/project/${projectId}/_inbound-mail/${mail.id}/1`
         const [file] = await db.execute(
-          sql`insert into inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, storage_key, scan_status)
-              values (${org}, ${projectId}, ${mail.id}, 1, 'attachment', 'S-101.pdf', 'application/pdf', 10, ${'b'.repeat(64)}, ${key}, 'pending') returning id`
+          sql`insert into inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, file_id, scan_status)
+              values (${org}, ${projectId}, ${mail.id}, 1, 'attachment', 'S-101.pdf', 'application/pdf', 10, ${'b'.repeat(64)}, gen_random_uuid(), 'pending') returning id`
         )
         return {
           project: projectId,
@@ -645,9 +643,9 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
       values: { id: string; scope: 'project' | 'office_shelf'; projectId: string | null; folderId?: string },
     ) =>
       db.execute(
-        sql`insert into documents (id, organization_id, project_id, scope, folder_id, filename, storage_key, collection_name, created_by, status)
+        sql`insert into documents (id, organization_id, project_id, scope, folder_id, filename, file_id, collection_name, created_by, status)
             values (${values.id}, ${org}, ${values.projectId}, ${values.scope}, ${values.folderId ?? null},
-                    ${values.id + '.pdf'}, ${'k/' + values.id}, ${values.scope === 'office_shelf' ? 'archiv_' + org : 'coll_' + org}, 'u', 'uploaded')`,
+                    ${values.id + '.pdf'}, gen_random_uuid(), ${values.scope === 'office_shelf' ? 'archiv_' + org : 'coll_' + org}, 'u', 'uploaded')`,
       )
 
     beforeAll(async () => {
@@ -754,8 +752,8 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
       const cause = await rejectionCause(() =>
         withTenant({ organizationId: ORG_A }, () =>
           db.execute(
-            sql`insert into documents (organization_id, scope, conversation_id, folder_id, filename, storage_key, collection_name, created_by, status)
-                values (${ORG_A}, 'session', ${conversationId}, ${OFFICE_SHELF_FOLDER_A}, 's.pdf', 'k/s', ${'s_' + conversationId}, 'u', 'uploaded')`,
+            sql`insert into documents (organization_id, scope, conversation_id, folder_id, filename, file_id, collection_name, created_by, status)
+                values (${ORG_A}, 'session', ${conversationId}, ${OFFICE_SHELF_FOLDER_A}, 's.pdf', gen_random_uuid(), ${'s_' + conversationId}, 'u', 'uploaded')`,
           ),
         ),
       )

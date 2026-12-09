@@ -44,7 +44,7 @@ function listStatusOf(mail: InboundMailRow, parts: readonly InboundMailPartRow[]
 
 function restorableUntil(mail: InboundMailRow, part: InboundMailPartRow, now: number): string | null {
   if (mail.status !== 'waiting' || (part.state !== 'dismissed' && part.state !== 'expired') || !part.endedAt) return null
-  if (part.kind === 'attachment' && part.storageKey === null) return null
+  if (part.kind === 'attachment' && part.fileId === null) return null
   const until = new Date(part.endedAt).getTime() + INBOUND_MAIL_RESTORE_DAYS * DAY_MS
   return until > now ? new Date(until).toISOString() : null
 }
@@ -131,7 +131,7 @@ function mailView(
     expiresAt: new Date(mail.expiresAt).toISOString(),
     automatic: mail.automatic,
     rawScan: mail.rawScanStatus,
-    originalHeld: mail.rawStorageKey !== null,
+    originalHeld: mail.rawFileId !== null,
     notStaged: mail.notStaged,
     parts: parts.map((part) => partView(mail, part, candidates, { now: context.now, fallback })),
     threadCandidates: threads.shown,
@@ -251,7 +251,7 @@ export async function loadMailViews(
     maskRulesFor(session.organizationId, projectId),
     findFollowDeciders(mails.map((mail) => mail.id)),
     findFiledVias(mails.map((mail) => mail.id)),
-    Promise.all(mails.map((mail) => (options.senderMemory ? senderMemoryOf(session, projectId, mail) : NO_MEMORY))),
+    Promise.all(mails.map((mail) => (options.senderMemory ? senderMemoryOf(session, projectId, mail) : Promise.resolve(NO_MEMORY)))),
   ])
   const byMail = groupParts(parts)
   const now = Date.now()

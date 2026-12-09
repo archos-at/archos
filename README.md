@@ -31,7 +31,7 @@ and Node on your `PATH`, and [go-task](https://taskfile.dev) (`task`). See
 
 ```bash
 task setup                              # 1. backend venv, UI, web and infra dependencies
-.venv/bin/pre-commit install            # 2. git hooks (separate from setup)
+.venv/bin/prek install --force          # 2. git hooks (separate from setup)
 task verify                             # 3. the merge gate, the same tasks CI runs
 
 cp deploy/.env.example deploy/.env      # 4. then set OPENROUTER_API_KEY and TAVILY_API_KEY in deploy/.env
@@ -47,10 +47,10 @@ The building-law corpus starts empty. Put the OIB PDFs in `data/oib` (run
 ADMIN_TOKEN=... uv run python scripts/upload_oib_corpus.py data/oib
 ```
 
-Each upload queues its own ingestion. Follow it in the logs:
+Each upload is declared to the file service, which reads it. Follow it in the logs:
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env logs -f ingest-worker
+docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env logs -f files
 ```
 
 Auth needs the `WORKOS_*` values in `deploy/.env` (see

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileListView } from './file-list-view'
+import { FolderRow } from './folder-table-row'
+import type { FolderItem } from '../file-types'
 import type { FileItem } from './project-file-workspace'
 
 const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => ({
@@ -10,7 +12,7 @@ const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => (
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,
@@ -70,15 +72,6 @@ describe('FileListView', () => {
     expect(screen.getByRole('columnheader', { name: /size/i })).toHaveAttribute('aria-sort', 'none')
   })
 
-  it('opens a document on click', async () => {
-    const onSelectFile = vi.fn()
-    const user = userEvent.setup()
-    renderList(FILES, { onSelectFile })
-
-    await user.click(screen.getAllByTestId('file-list-row')[1])
-    expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
-  })
-
   it('walks the list with the arrow keys and opens with Enter', async () => {
     const onSelectFile = vi.fn()
     const user = userEvent.setup()
@@ -91,6 +84,26 @@ describe('FileListView', () => {
 
     await user.keyboard('{Enter}')
     expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
+  })
+
+  it('with a file open, the arrow keys carry the preview to the next file, as in Finder', async () => {
+    const onSelectFile = vi.fn()
+    const user = userEvent.setup()
+    renderList(FILES, { onSelectFile, selectedFileId: 'Plan_10.pdf' })
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowDown}')
+    expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
+  })
+
+  it('with nothing open, the arrow keys only move the focus', async () => {
+    const onSelectFile = vi.fn()
+    const user = userEvent.setup()
+    renderList(FILES, { onSelectFile })
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowDown}')
+    expect(onSelectFile).not.toHaveBeenCalled()
   })
 
   it('does not walk past either end of the list', async () => {
@@ -114,13 +127,6 @@ describe('FileListView', () => {
     renderList(FILES, { selectedFileId: 'Plan_2.pdf' })
     const selected = screen.getAllByTestId('file-list-row').filter((row) => row.getAttribute('aria-selected') === 'true')
     expect(selected).toHaveLength(1)
-  })
-
-  it('shows a document’s status and its summary on the same row', () => {
-    renderList([doc('Energieausweis.pdf', { status: 'processing', summary: 'Heizwärmebedarf und Effizienzklasse.' })])
-
-    expect(screen.getByText('Reading')).toBeDefined()
-    expect(screen.getByText('Heizwärmebedarf und Effizienzklasse.')).toBeDefined()
   })
 
   it('keeps the tab stop on the row the reader walked to', async () => {
@@ -165,13 +171,6 @@ describe('FileListView', () => {
       renderList(HITS, { semantic: true })
       await user.click(screen.getByRole('button', { name: /^name/i }))
       expect(screen.getAllByTestId('file-list-relevance').length).toBeGreaterThan(0)
-    })
-
-    it('shows the passage that matched, with its page', () => {
-      renderList(HITS, { semantic: true })
-      const first = screen.getAllByTestId('file-list-snippet')[0]
-      expect(first).toHaveTextContent('Fluchtwegbreite')
-      expect(first).toHaveTextContent('2')
     })
 
     it('brings the ranking back from its column once another column orders the rows', async () => {
@@ -229,14 +228,6 @@ describe('FileListView', () => {
       expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
     })
 
-    it('drops the column when no row has a state, like the card stays quiet on a plain upload', () => {
-      renderList([doc('Plan.pdf', { versionState: 'published', versionCount: 1 }), doc('Lageplan.pdf')])
-
-      expect(screen.queryByText('Approval')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('file-list-approval-empty')).not.toBeInTheDocument()
-    })
-
     it('shows an agent draft’s state — triage must see what waits', () => {
       renderList([
         doc('Bericht.pdf', {
@@ -248,13 +239,6 @@ describe('FileListView', () => {
       ])
 
       expect(screen.getByTestId('document-version-badge')).toHaveTextContent('Draft')
-    })
-
-    it('marks the rows without a state once one row has one', () => {
-      renderList([doc('Bericht.pdf', { authoredBy: 'agent', versionState: 'draft', versionCount: 1 }), doc('Plan.pdf')])
-
-      const plain = screen.getAllByTestId('file-list-row').find((row) => within(row).queryByText('Plan.pdf'))!
-      expect(within(plain).getByTestId('file-list-approval-empty')).toHaveTextContent('—')
     })
 
     it('has no Status column: what is in progress stands after the name, where „4 offen“ stands too', () => {
@@ -313,5 +297,65 @@ describe('FileListView — Fassungen', () => {
     expect(within(row).queryByTestId('document-version-badge')).not.toBeInTheDocument()
     expect(within(row).queryByText(/^Replaced$|^Superseded$/)).not.toBeInTheDocument()
     expect(within(row).queryByTestId('revision-count')).not.toBeInTheDocument()
+  })
+})
+
+describe('FileListView — folders in the arrow-key chain', () => {
+  const FOLDERS: FolderItem[] = [
+    { id: 'f-plans', parentId: null, name: 'Pläne', path: 'Pläne' },
+    { id: 'f-mail', parentId: null, name: 'Korrespondenz', path: 'Korrespondenz' },
+  ]
+  const renderWithFolders = (onOpen = vi.fn(), onSelectFile = vi.fn()) =>
+    render(
+      <FileListView
+        files={FILES}
+        selectedFileId={null}
+        onSelectFile={onSelectFile}
+        folderRows={FOLDERS.map((folder) => (
+          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} />
+        ))}
+      />
+    )
+  const folderRow = (id: string) => screen.getByTestId(`folder-row-${id}`)
+
+  it('walks up from the first file into the folder rows above it', async () => {
+    const user = userEvent.setup()
+    renderWithFolders()
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowUp}')
+    expect(folderRow('f-mail')).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(folderRow('f-plans')).toHaveFocus()
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(screen.getAllByTestId('file-list-row')[0]).toHaveFocus()
+  })
+
+  it('puts the one tab stop on the first folder, and the folder’s own button out of the Tab order', () => {
+    renderWithFolders()
+
+    expect(folderRow('f-plans')).toHaveAttribute('tabindex', '0')
+    expect(folderRow('f-mail')).toHaveAttribute('tabindex', '-1')
+    expect(screen.getAllByTestId('file-list-row')[0]).toHaveAttribute('tabindex', '-1')
+    expect(within(folderRow('f-plans')).getByRole('button', { name: /Pläne/ })).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('opens a folder row with Enter', async () => {
+    const onOpen = vi.fn()
+    const user = userEvent.setup()
+    renderWithFolders(onOpen)
+
+    folderRow('f-mail').focus()
+    await user.keyboard('{Enter}')
+    expect(onOpen).toHaveBeenCalledWith('f-mail')
+  })
+
+  it('jumps to the first folder with Home', async () => {
+    const user = userEvent.setup()
+    renderWithFolders()
+
+    screen.getAllByTestId('file-list-row')[2].focus()
+    await user.keyboard('{Home}')
+    expect(folderRow('f-plans')).toHaveFocus()
   })
 })

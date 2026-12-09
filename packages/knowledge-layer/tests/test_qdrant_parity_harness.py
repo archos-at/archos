@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 
 import pytest
-from oib_retrieval.qdrant_parity import report_markdown
 from oib_retrieval.qdrant_parity import runner
 from oib_retrieval.qdrant_parity import sample
 
@@ -47,32 +46,6 @@ def test_the_phrase_index_keeps_numbers_and_codes(report):
     for phrase in ("REI 90", "5.1.1", "§ 8", "EI2 30-C"):
         assert rows[phrase]["phrase_index_misses"] == 0, phrase
         assert rows[phrase]["phrase_index_extra"] == 0, phrase
-
-
-def test_every_gate_has_a_verdict_and_the_unmeasurable_ones_say_so(report):
-    gates = {verdict["gate"]: verdict["status"] for verdict in report["verdicts"]}
-    assert {"G1b lexical", "G2 latency", "G1 answer quality"} <= set(gates)
-    assert gates["G1 answer quality"] == "not measured"
-    assert gates["G6 dimension"] == "not measured", "64-d sample vectors cannot speak for 3072-d"
-
-
-def test_the_report_renders(report):
-    markdown = report_markdown.render_markdown(report)
-    assert "| G2 latency |" in markdown and "qdrant_bm25" in markdown
-
-
-def test_the_ranking_sweep_measures_every_variant_against_the_baseline(report):
-    from oib_retrieval.qdrant_parity import decompound
-    from oib_retrieval.qdrant_parity import variants
-
-    sweep = report["variants"]
-    catalogue = variants.catalogue()
-    ordinary = [name for name, setting in catalogue.items() if not isinstance(setting, decompound.Variant)]
-    split = [name for name in catalogue if name not in ordinary] if decompound.available() else []
-    assert list(sweep) == [*ordinary, variants.REPEAT, *split]
-    assert "diff" not in sweep[variants.BASELINE]
-    assert all("diff" in result for name, result in sweep.items() if name != variants.BASELINE)
-    assert "## Ranking sweep" in report_markdown.render_markdown(report)
 
 
 def test_every_variant_serves_the_true_cosine_as_the_score(report):

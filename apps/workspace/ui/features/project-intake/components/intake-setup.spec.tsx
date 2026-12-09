@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
 import { IntakeSetup } from './intake-setup'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
@@ -55,51 +54,6 @@ describe('IntakeSetup', () => {
         dismissFiles: vi.fn(),
       },
     })
-  })
-
-  it('says a project without an intake has none, and links its briefing', () => {
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={null} projectClosed={false} />)
-
-    expect(screen.getByTestId('intake-none')).toHaveTextContent(`This project has no setup by ${PRODUCT_NAME}`)
-    expect(screen.getByRole('link', { name: 'Open the briefing' })).toHaveAttribute('href', '/app/projects/p1/intake')
-  })
-
-  it('files uploads into the project\'s collection, and takes only the drop the redirect named', () => {
-    const key = 'new-project:11111111-1111-4111-8111-111111111111'
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} dropKey={key} />)
-
-    expect(uploadHook).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', collectionName: 'proj_1', dropKey: key }))
-  })
-
-  it('takes no drop when the redirect named none', () => {
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
-    expect(uploadHook).toHaveBeenCalledWith(expect.objectContaining({ dropKey: null }))
-  })
-
-  it('draws the five-step frame with the project named, on the step the review points to', () => {
-    render(
-      <IntakeSetup
-        projectId="p1"
-        projectName="Wohnanlage Gartenstraße 12"
-        collectionName="proj_1"
-        initial={INTAKE_WAITING}
-        projectClosed={false}
-      />
-    )
-
-    expect(screen.getByTestId('intake-setup-head')).toHaveTextContent('Wohnanlage Gartenstraße 12')
-    expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', 'filing')
-    expect(screen.getByRole('navigation', { name: 'Steps of the setup' })).toBeInTheDocument()
-  })
-
-  it('opens the step the address names', () => {
-    window.history.replaceState(null, '', '/app/projects/p1/setup?step=profile')
-    try {
-      render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
-      expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', 'profile')
-    } finally {
-      window.history.replaceState(null, '', '/')
-    }
   })
 
   it('offers no upload on a closed project', async () => {

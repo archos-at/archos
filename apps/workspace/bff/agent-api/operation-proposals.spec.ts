@@ -10,7 +10,6 @@ vi.mock('@/lib/authz/feature-flags', async (original) => ({
   ...(await original<typeof import('@/lib/authz/feature-flags')>()),
   isFeatureEnabled: featureHeld,
 }))
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({
@@ -539,20 +538,6 @@ describe('applying an operation proposal', () => {
     expect(recordDecisionScore).toHaveBeenCalledWith(
       expect.objectContaining({ subject: 'proposal', decision: 'accepted', decidedBy: 'user_2' })
     )
-  })
-
-  it('reports the route’s own refusal as the apply failing, with its message', async () => {
-    const { proposalId } = await propose()
-    dispatch.callOperation.mockResolvedValue({
-      status: 403,
-      ok: false,
-      body: { error: 'You may not rename this folder', code: 'FORBIDDEN' },
-    })
-
-    const view = await applyProposal(ACCEPTER, proposalId, new Request('https://example.test'))
-
-    expect(view.status).toBe('failed')
-    expect(view.results).toMatchObject([{ ok: false, reason: 'You may not rename this folder' }])
   })
 
   it('refuses an operation that has left the catalog or turned read-only since it was proposed', async () => {

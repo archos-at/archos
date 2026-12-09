@@ -1,6 +1,6 @@
 # Ingestion north star: from "file uploaded" to "the agent knows what this brings the project"
 
-Status: proposed, 2026-10-27. Current state, drawn: [`docs/architecture/ingestion-pipeline.md`](../architecture/ingestion-pipeline.md).
+Status: proposed, 2026-10-27. Current state, drawn: `docs/architecture/ingestion-pipeline.md`.
 Every claim about today below is measured or cited there.
 
 The app is the workspace a planning office runs its projects in. Ingestion is the
@@ -88,7 +88,7 @@ architecture doc.
   Unstructured and the drawing tools (Bluebeam, Togal, Kreo) all render, detect
   regions (views, title block, legend), crop, then read each region. Our schema asks
   the vision model to segment a whole sheet in one reply; the region detector is the
-  documented gap ([`visual-ingestion.md`](../architecture/visual-ingestion.md#direction-not-yet-built)).
+  documented gap (`visual-ingestion.md`).
 - **A cheap first stage, an expensive second.** Visual retrieval pipelines put a fast
   first pass (BM25 or one vector) in front of late-interaction scoring
   ([Mixpeek](https://mixpeek.com/guides/visual-document-retrieval)). The PULSAR
@@ -317,8 +317,10 @@ says it worked.
 | The agent sees the type, facts, references and unread pages of each document | 5 | `browse/tool.py`, `inventory.py` |
 | The Eingangsbericht on the uploader's `upload.completed` inbox row: documents read by type, new and settled findings, unresolved references, unread pages, a link to the findings; computed at the settle as the uploader, bounded, fail-open | 6 (second half, inbox) | `lib/upload-batches/upload-report.ts` |
 | Findings compare documents with the confirmed project profile (`profile_contradiction`): GK, storeys, plot area, Bauweise, Nutzung, Bundesland | 6 | `lib/documents/profile-contradictions.ts` |
+| The page map (2026-12-02): one Jev look per page (kind, view, title block box), drawing number, index, scale and storey read from the text layer inside the box; stored per page, the project's sheet index for people and agents, and the document's title block when the vision call read none, so a later index is proposed as a revision under any name (ADR-0064 use 16) | 2 (first half) | `knowledge_layer/ingest/page_map.py`, `apps/workspace/bff/sheets/` |
 
-Not built yet: the page map (slice 2; the eval says title blocks first), the
+Not built yet: the second half of the page map (slice 2: a box per view, the
+title block read from a crop for scans, every page past the cap), the
 two-speed queue (3), the Eingangsbericht on the project timeline and profile
 suggestions from it (6, second half; the inbox row is built), crop-level
 reading (7), the visual channel (8). Considered and rejected: an embedding cache.

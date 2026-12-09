@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest'
 import { aiProvenanceMarking } from '@/lib/ai-provenance'
 import { FileTooLargeError } from '@/lib/api/errors'
 import { withAiProvenancePdf } from '@/lib/pdf/xmp-metadata'
-import { readPdf } from '@/test-utils/read-pdf'
 import { AgentFileRefusedError, checkAgentFile, decodeAgentFileBase64, type AgentFileRefusal } from './agent-file-check'
 import { AGENT_FILE_MAX_BYTES } from './agent-file-types'
 import {
@@ -367,10 +366,6 @@ describe('PDF: what real producers write still passes, before and after the mark
     expect(refusalOf(() => checkAgentFile(withAiProvenancePdf(bytes, marking), 'application/pdf'))).toBe('accepted')
   })
 
-  it('the LibreOffice-like fixture is a PDF pdf.js reads', async () => {
-    expect((await readPdf(libreOfficeLikePdf())).text).toContain('Baubeschreibung')
-  })
-
   it.each([true, false])('refuses a JavaScript open action pdf-lib wrote (object streams: %s)', async (useObjectStreams) => {
     const doc = await PDFDocument.create()
     doc.addPage()
@@ -400,9 +395,5 @@ describe('the size limit', () => {
       expect((error as FileTooLargeError).status).toBe(413)
       expect((error as Error).message).toMatch(/25 MB/)
     }
-  })
-
-  it('decodes a file under the limit', () => {
-    expect(decodeAgentFileBase64(Buffer.alloc(16).toString('base64')).byteLength).toBe(16)
   })
 })

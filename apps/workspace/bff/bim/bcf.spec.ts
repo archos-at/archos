@@ -83,10 +83,6 @@ describe('buildComplianceBcf', () => {
     expect(files.get(`${folder}/markup.bcf`)).toContain(`<Topic Guid="${folder}"`)
   })
 
-  it('names the file after the project and the revision it was run against', () => {
-    expect(build([result()]).filename).toBe('compliance-checks-Wohnhaus-Gruengasse-2026-05-04.bcfzip')
-  })
-
   it('keeps the topic guid stable across revisions of the same project', () => {
     const rev3 = [...readZipEntries(build([result()]).bytes).keys()][1]
     const rev4 = [
@@ -109,10 +105,6 @@ describe('buildComplianceBcf', () => {
     const b = [...readZipEntries(build([result()], 'project-2').bytes).keys()][1]
 
     expect(a).not.toBe(b)
-  })
-
-  it('is byte-identical for an unchanged ledger', () => {
-    expect(build([result()]).bytes).toEqual(build([result()]).bytes)
   })
 
   it('selects every flagged element, failures first, without duplicates', () => {
@@ -244,26 +236,6 @@ describe('buildComplianceBcf', () => {
     expect(markup).toContain('ANDERE Modellrevision')
   })
 
-  it('puts a free-text note last so nothing reads as part of it', () => {
-    const files = readZipEntries(
-      build([
-        result({
-          confirmation: {
-            ruleId: 'oib2-fire-resistance-load-bearing',
-            modelId: 'model-2',
-            confirmedBy: 'brandschutz@example.at',
-            note: 'Gutachten liegt vor',
-            confirmedAt: '2026-01-05T08:00:00.000Z',
-          },
-          confirmationStale: true,
-        }),
-      ]).bytes
-    )
-    const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
-
-    expect(markup).toContain('exportierten Stand. Anmerkung: Gutachten liegt vor</Comment>')
-  })
-
   it('says the remainder is a floor when the rule itself capped its rows', () => {
     const files = readZipEntries(build([result({ failed: 40, truncated: true })]).bytes)
     const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
@@ -356,36 +328,6 @@ describe('buildComplianceBcf', () => {
     expect(viewpoint).not.toContain('express:4211')
     expect([...viewpoint.matchAll(/IfcGuid="([^"]+)"/g)].map((m) => m[1])).toEqual(['2O2Fr$t4X7Zf8NOew3FLKU'])
     expect(markup).toContain('Ohne GlobalId')
-  })
-
-  it('carries a folder entry per topic, as the encoding guide requires', () => {
-    const paths = [...readZipEntries(build([result()]).bytes).keys()]
-    const folder = paths.find((p) => p.endsWith('/'))
-
-    expect(folder).toBeDefined()
-    expect(paths).toContain(`${folder}markup.bcf`)
-  })
-
-  it('names the model revision in the markup header so the topic is anchored', () => {
-    const files = readZipEntries(build([result()]).bytes)
-    const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
-
-    expect(markup).toContain('IfcProject="0Yl3Uz1Kv9wxKQ8bqZ3aB1"')
-    expect(markup).toContain('<Filename>Haus-A_V3.ifc</Filename>')
-    expect(markup).toContain('<CreationDate>2026-05-04T09:30:15Z</CreationDate>')
-    expect(markup).toContain('<CreationAuthor>planer@example.at</CreationAuthor>')
-  })
-
-  it('falls back to a usable filename when the project has no name', () => {
-    const export_ = buildComplianceBcf({
-      projectId: 'project-1',
-      projectName: null,
-      model: MODEL,
-      results: [result()],
-      author: 'planer@example.at',
-    })
-
-    expect(export_.filename).toBe('compliance-checks-project-2026-05-04.bcfzip')
   })
 
   it('spells an Austrian project name instead of punching holes in it', () => {

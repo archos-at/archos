@@ -1,10 +1,11 @@
 'use client'
 
+import { undoAction } from '../../lib/last-undo'
 import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { DOCUMENT_SCOPE_COPY, scopeHasBin, type DocumentScope } from './document-scope'
+import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { formatCalendarDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
@@ -31,6 +32,7 @@ export interface ActionableDocument extends NamedDocument {
   authoredBy?: string | null
   folderId?: string | null
   contentType?: string | null
+  retryable?: boolean
 }
 
 export interface UseDocumentActionsOptions {
@@ -113,7 +115,7 @@ export function useDocumentActions({
 
   const name = documentDisplayName(document)
   const isRenamed = name !== document.filename
-  const erases = document.status === HELD_STATUS || !scopeHasBin(scope)
+  const erases = document.status === HELD_STATUS
 
   const rename = useCallback(
     async (displayName: string | null): Promise<RenameOutcome> => {
@@ -133,11 +135,24 @@ export function useDocumentActions({
             : displayName
         notifyDocumentsChanged()
         onRenamed?.(document.id, stored)
-        toast.success(
-          stored === null
-            ? t('rename.restored', { name: document.filename })
-            : t('rename.success', { name: stored })
-        )
+        const before = document.displayName ?? null
+        const undo = async (): Promise<void> => {
+          const back = await fetch(`/api/documents/${document.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: before }),
+          }).catch(() => null)
+          if (!back?.ok) {
+            toast.error(t('rename.error'))
+            return
+          }
+          notifyDocumentsChanged()
+          onRenamed?.(document.id, before)
+          toast.success(tFiles('workspace.renameUndone', { name: before ?? document.filename }))
+        }
+        const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: stored })
+        if (before === stored) toast.success(said)
+        else toast.success(said, { action: undoAction(tFiles('folders.moveUndo'), undo) })
         return 'renamed'
       } catch {
         toast.error(t('rename.error'))
@@ -146,7 +161,7 @@ export function useDocumentActions({
         setIsRenaming(false)
       }
     },
-    [document.id, document.filename, onRenamed, t]
+    [document.id, document.filename, document.displayName, onRenamed, t, tFiles]
   )
 
   const remove = useCallback(async (): Promise<boolean> => {
@@ -160,11 +175,21 @@ export function useDocumentActions({
       if (!res.ok && res.status !== 204) throw new Error(`Delete failed (${res.status})`)
       const restorableUntil = erases ? null : await binnedUntil(res)
       notifyDocumentsChanged()
-      toast.success(
-        restorableUntil
-          ? tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) })
-          : t('delete.success', { name })
-      )
+      const restore = async (): Promise<void> => {
+        try {
+          const restored = await fetch(`/api/documents/${encodeURIComponent(document.id)}/restore`, { method: 'POST' })
+          if (!restored.ok) throw new Error(`Restore failed (${restored.status})`)
+          notifyDocumentsChanged()
+          toast.success(tFiles('workspace.restoreUndone', { name }))
+        } catch {
+          toast.error(tFiles('workspace.restoreUndoFailed', { name }))
+        }
+      }
+      if (restorableUntil) {
+        toast.success(tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) }), {
+          action: undoAction(tFiles('folders.moveUndo'), restore),
+        })
+      } else toast.success(t('delete.success', { name }))
       onDeleted?.(document.id)
       return true
     } catch {

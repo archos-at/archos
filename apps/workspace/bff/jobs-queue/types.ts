@@ -6,11 +6,15 @@ export const BFF_JOB_KINDS = [
   'root_sort',
   'reindex_project',
   'reingest_failed',
-  'placement_reingest',
-  'restore_folder_bin',
-  'purge_binned_chunks',
+  'bin_documents',
+  'restore_binned_documents',
+  'restore_bin_entries',
+  'purge_bin_entries',
+  'move_items',
+  'return_moved_items',
+  'copy_items',
+  'remove_copied_items',
   'bim_extract',
-  'office_rendition',
   'mail_import',
   'piloti_wake',
   'piloti_wake_stop',
@@ -19,6 +23,7 @@ export const BFF_JOB_KINDS = [
   'inbox_push',
   'annotation_due_reminders',
   'revision_notice',
+  'revision_changes',
   'document_check',
   'inbound_mail_receive',
   'inbound_mail_suggest',
@@ -29,6 +34,8 @@ export const BFF_JOB_KINDS = [
   'platform_text_index',
   'platform_text_deindex',
   'erase_conversations',
+  'site_photo_check',
+  'reading_settled',
 ] as const
 export type BffJobKind = (typeof BFF_JOB_KINDS)[number]
 
@@ -75,20 +82,29 @@ export const reingestFailedPayloadSchema = z.object({
 })
 export type ReingestFailedPayload = z.infer<typeof reingestFailedPayloadSchema>
 
-export const placementReingestPayloadSchema = z.object({
-  projectId: z.string().min(1),
-})
-export type PlacementReingestPayload = z.infer<typeof placementReingestPayloadSchema>
-
-export const restoreFolderBinPayloadSchema = z.object({
-  projectId: z.string().min(1).nullable(),
-  folderId: z.string().min(1),
-  jobId: z.guid(),
+export const documentBinRunPayloadSchema = z.object({
+  runId: z.guid(),
   requester: requesterSchema,
-  cursor: z.string().nullable(),
-  counts: countsSchema,
 })
-export type RestoreFolderBinPayload = z.infer<typeof restoreFolderBinPayloadSchema>
+export type DocumentBinRunPayload = z.infer<typeof documentBinRunPayloadSchema>
+
+export const binEntryRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type BinEntryRunPayload = z.infer<typeof binEntryRunPayloadSchema>
+
+export const documentMoveRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type DocumentMoveRunPayload = z.infer<typeof documentMoveRunPayloadSchema>
+
+export const documentCopyRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type DocumentCopyRunPayload = z.infer<typeof documentCopyRunPayloadSchema>
 
 export const eraseConversationsPayloadSchema = z.object({
   markedAt: z.iso.datetime(),
@@ -104,50 +120,13 @@ export const rootSortPayloadSchema = z.object({
 })
 export type RootSortPayload = z.infer<typeof rootSortPayloadSchema>
 
-export const purgeBinnedChunksPayloadSchema = z.object({
-  projectId: z.string().min(1).nullable(),
-  folderId: z.string().min(1),
-  entryId: z.string().min(1),
-  requester: requesterSchema,
-  cursor: z.string().nullable(),
-  documents: z.number().int().nonnegative(),
-})
-export type PurgeBinnedChunksPayload = z.infer<typeof purgeBinnedChunksPayloadSchema>
-
-const documentWorkPayloadSchema = z.object({
+export const bimExtractPayloadSchema = z.object({
   projectId: z.string().nullable(),
   documentId: z.string().min(1),
   filename: z.string().min(1),
-  storageKey: z.string().min(1),
-  storageBucket: z.string().nullable(),
-  collectionName: z.string().min(1),
-  folderPath: z.string().nullable().optional(),
-  versionId: z.string().nullable().optional(),
-  priority: z.enum(['interactive', 'bulk']).optional(),
+  fileId: z.string().min(1),
 })
-
-export const bimExtractPayloadSchema = documentWorkPayloadSchema
 export type BimExtractPayload = z.infer<typeof bimExtractPayloadSchema>
-
-export const officeRenditionPayloadSchema = documentWorkPayloadSchema.extend({
-  fileName: z.string().min(1),
-  provenance: z
-    .object({
-      authored_by: z.literal('agent'),
-      approved_by: z.string().nullable(),
-      approved_at: z.string().nullable(),
-      producer: z.string().nullable(),
-    })
-    .nullable()
-    .optional(),
-  revisionOf: z.string().nullable().optional(),
-  revisionOfId: z.string().uuid().nullable().optional(),
-  fassungOf: z.string().nullable().optional(),
-  documentType: z.string().nullable().optional(),
-  mailThread: z.unknown().optional(),
-  mailOrigin: z.unknown().optional(),
-})
-export type OfficeRenditionPayload = z.infer<typeof officeRenditionPayloadSchema>
 
 export const mailImportPayloadSchema = z.object({
   importId: z.guid(),
@@ -229,6 +208,16 @@ export const revisionNoticePayloadSchema = z.object({
 })
 export type RevisionNoticePayload = z.infer<typeof revisionNoticePayloadSchema>
 
+export const revisionChangesPayloadSchema = z.object({
+  documentId: z.guid(),
+  versionId: z.guid().nullable(),
+  olderDocumentId: z.guid(),
+  olderVersionId: z.guid().nullable(),
+  actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
+  pages: z.array(z.number().int().positive()).min(1).optional(),
+})
+export type RevisionChangesPayload = z.infer<typeof revisionChangesPayloadSchema>
+
 export const documentCheckPayloadSchema = z.object({
   checkId: z.guid(),
   documentId: z.guid(),
@@ -237,6 +226,13 @@ export const documentCheckPayloadSchema = z.object({
   waits: z.number().int().nonnegative(),
 })
 export type DocumentCheckPayload = z.infer<typeof documentCheckPayloadSchema>
+
+export const sitePhotoCheckPayloadSchema = z.object({
+  photoId: z.guid(),
+  projectId: z.string().min(1),
+  uploader: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
+})
+export type SitePhotoCheckPayload = z.infer<typeof sitePhotoCheckPayloadSchema>
 
 export const inboundMailReceivePayloadSchema = z.object({
   mailId: z.string().uuid(),
@@ -288,6 +284,9 @@ export interface JobSliceResult<TPayload> {
   payload: TPayload
   notBefore?: Date
 }
+
+export const readingSettledPayloadSchema = z.object({ documentId: z.string().min(1) })
+export type ReadingSettledPayload = z.infer<typeof readingSettledPayloadSchema>
 
 export const searchFacetsSyncPayloadSchema = z.object({
   shelfKey: z.string().min(1).max(60),

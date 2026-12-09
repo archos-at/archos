@@ -103,7 +103,7 @@ is how old the answers about the person may be:
 | Client | A read | A write |
 |---|---|---|
 | External agent | Runs | The client asks its user, driven by the tool annotations. On a 2026-07-28 request from a client that declares form elicitation, the door asks the person itself before a destructive write, and before deciding a proposal (`proposal-apply`, `proposal-dismiss`: `personDecides`), whatever the proposal changes (below). An operation marked `requiresPersonConfirmation` runs only on that yes, and is refused with a link for every client that cannot give it (below) |
-| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105) |
+| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). The one exception is an operation marked `agentRecordsOwnWork`: it records the agent's own work on something the person asked for or confirmed, and runs; only the plan check's draft, outcomes, findings and finish carry it, and their routes refuse them outside a check the person started ([plan-checks.md](plan-checks.md#the-operations)) |
 | The agent in-product, in a shared conversation | Runs only a document's content or a project's facts (`AUDIENCE_READS`), of the conversation's own project or one every reader may open, never of a restricted folder, recorded first; every other read is refused with a sentence the model relays | As above, refused when it names a project outside the audience's reach |
 
 #### The person confirms in their own chat
@@ -427,7 +427,7 @@ exposure config (`withheld: { category, reason }`, [below](#the-exposure-config)
 | `model-compute` | Model work the caller can do itself, whose result is no office artifact (titles, citation formatting, skill review) |
 | `ui-state` | This person's own screen or device (push devices and preferences, the preference bag, read and unread marks) |
 | `evidence` | Bytes kept as proof, which no model reads (a held or filed mail's original `.eml`, ADR-0137) |
-| `tenant-content` | A console operation that reads what offices wrote, or changes their own state, across offices: conversations, feedback, ratings, lessons, spend per person, the kill switch, the vector reconcile. Staff use it in the console; no agent does (ADR-0160) |
+| `tenant-content` | A console operation that reads what offices wrote, or changes their own state, across offices: conversations, feedback, ratings, lessons, spend per person, the kill switch, the vector reconcile. Staff use it in the console; no agent does (ADR-0160). One exception: the reads of rated turns (`RATED_TURN`, `platform-answer-feedback-*`) are on the platform door, because a vote opens the turn it rates (ADR-0160, amendment of 2026-12-02) |
 
 A withheld operation reads as an unknown name everywhere: `tools/list`,
 `search-operations` (and no hint that it exists), `describe-operation`,
@@ -621,7 +621,7 @@ ceiling.
 | `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
-| `drawing_measure` | `drawing-measure` (`external: false` while the tool is behind the `drawing-measure` entitlement, ADR-0190) |
+| `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
@@ -950,7 +950,7 @@ Do this in the same change that adds or changes the route. The exemplar is
    applies. Separately, an operation whose answer holds projects, documents,
    task runs or conversations declares `links:`
    ([Links into the app](#links-into-the-app)).
-9. **Run the gate**: `cd apps/workspace && bunx vitest run bff/agent-api/`, then
+9. **Run the gate**: `cd apps/workspace && bun run test:specs --parallel bff/agent-api/`, then
    `task generate`, which rewrites `tests/fixtures/exposure.json` and the other
    fixtures the catalog feeds; commit the diff.
 
@@ -1165,6 +1165,27 @@ the artifact's `metadata` (`bff/a2a/task-mapping.ts`).
 The key carries no vendor prefix: MCP reserves prefixes for itself and allows a plain key, a
 prefix of ours would put the product's name into a wire name (ADR-0149), and no standard key for
 this exists yet. `digitalSourceType` beside it is the standard's own word.
+
+### Operations behind a feature flag
+
+An operation that sits behind an organization's feature flag says so in its own
+entry: `feature: FEATURE_FLAGS.x` on a catalog operation (`catalog/*.ts`) or a
+backend one (`backend-operations.ts`). `canSee` (`policy.ts`) checks it for every
+caller, the chat agent included, against the flags of the session the call runs
+as (`isFeatureEnabled`), so listing (`tools/list` in tools mode,
+`search-operations`) and calling go through the one check. A caller whose
+organization does not hold the flag is not offered the operation; naming it in
+`describe-operation` or `call-operation` gets the refusal the route gives
+(`feature_disabled`, 403, `featureDisabledProblem`), never the route itself
+(`withheldFeature`). The flag is no reason to shut a door: an operation behind
+one is `external: true` like any other. `feature-gate.spec.ts` holds this for the
+drawing operations, `document-measure`, `document-rooms-keep` and
+`drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+
+A backend operation that needs the turn to state a file kind names it in
+`statedKinds`: `drawing-measure` sends `stated_kinds: ["pdf"]` with the call, and
+`/v1/internal/tools/{name}` states it for that call (`turn_file_kinds.stating`),
+as the review view's tape route does. The door checked the entitlement first.
 
 ### Sensitive operations
 

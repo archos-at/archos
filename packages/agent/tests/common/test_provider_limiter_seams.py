@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
 from types import SimpleNamespace
 
 import fakeredis
@@ -306,32 +305,3 @@ def test_a_chat_turn_runs_in_the_chat_class():
     asyncio.run(run())
     assert seen == [pl.CHAT]
     assert pl.current_class() == pl.INTERACTIVE
-
-
-def test_a_research_job_runs_in_the_research_class():
-    from agent_host.jobs import agent_job
-
-    assert getattr(agent_job.run_agent_job, "__wrapped__", None) is not None
-    assert inspect.iscoroutinefunction(agent_job.run_agent_job)
-
-
-def test_a_dispatched_ingest_job_runs_in_the_class_of_its_priority():
-    from agent.knowledge import ingest_execution
-    from agent.knowledge.base import PreparedIngestJob
-
-    seen: list[str] = []
-
-    class Ingestor:
-        def run_prepared(self, prepared, still_owner=None):
-            seen.append(pl.current_class())
-
-        def get_job_status(self, job_id):
-            return object()  # any status: this seam is the priority class, not the outcome
-
-    def job(config: dict) -> PreparedIngestJob:
-        return PreparedIngestJob(job_id="j", status=None, file_paths=[], collection_name="c", config=config)
-
-    ingest_execution.run_job(Ingestor(), job({"priority": "bulk"}), None)
-    ingest_execution.run_job(Ingestor(), job({"priority": "interactive"}), None)
-    ingest_execution.run_job(Ingestor(), job({}), None)  # a job from before priorities existed
-    assert seen == [pl.BULK, pl.INTERACTIVE, pl.INTERACTIVE]

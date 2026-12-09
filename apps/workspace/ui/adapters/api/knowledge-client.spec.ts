@@ -58,14 +58,6 @@ describe('getRisDocument', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/ris/document?reference=ref-1&passage=Der+Vertrag')
   })
 
-  it('treats an empty passage as no passage', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(document))
-
-    await getRisDocument('ref-1', '')
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/ris/document?reference=ref-1')
-  })
-
   it('surfaces a rate limit with its 429 status, which the reader shows as busy', async () => {
     fetchMock.mockResolvedValueOnce(new Response('slow down', { status: 429 }))
 

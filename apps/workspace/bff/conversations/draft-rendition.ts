@@ -2,7 +2,7 @@ import 'server-only'
 import { ServiceUnavailableError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { contentDisposition } from '@/lib/documents/content-disposition'
-import { convertOfficeToPdf, RenditionUnavailableError } from '@/lib/documents/rendition'
+import { files, FilesRefusal } from '@/lib/files/client'
 import { readConversationDraftBytes, type ConversationDraftBytes } from './draft-file'
 
 const DRAFT_RENDITION_TIMEOUT_MS = 45_000
@@ -36,16 +36,26 @@ export function forgetDraftRenditions(): void {
   renditions.clear()
 }
 
+const NOT_OFFERED: readonly FilesRefusal['refused']['error'][] = ['unavailable']
+
 async function officePdf(session: AuthorizedSession, conversationId: string, draft: ConversationDraftBytes) {
   const key = `${session.organizationId}\u0000${conversationId}\u0000${draft.etag}`
   const cached = recall(key)
   if (cached) return cached
   try {
-    const pdf = await convertOfficeToPdf(new Blob([Buffer.from(draft.bytes)]), draft.filename, DRAFT_RENDITION_TIMEOUT_MS)
+    const answer = await files.pdf(
+      session.organizationId,
+      draft.filename,
+      { body: Buffer.from(draft.bytes), contentType: draft.type.contentType },
+      AbortSignal.timeout(DRAFT_RENDITION_TIMEOUT_MS),
+    )
+    const pdf = new Uint8Array(await answer.arrayBuffer())
     remember(key, pdf)
     return pdf
   } catch (error) {
-    if (error instanceof RenditionUnavailableError) throw new ServiceUnavailableError('Office preview is not configured')
+    if (error instanceof FilesRefusal && NOT_OFFERED.includes(error.refused.error)) {
+      throw new ServiceUnavailableError('Office preview is not available right now')
+    }
     throw new UpstreamError('The file could not be shown as a PDF', { reason: 'rendition-failed' })
   }
 }

@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-26
 fixes:
   - >
     On an iPhone, tapping into a chat's input now leaves it right above the

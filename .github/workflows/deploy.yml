@@ -69,6 +69,7 @@ jobs:
       contents: read
       packages: read
       statuses: write
+      id-token: write # PostHog/resolve-release exchanges the job's OIDC token
     env:
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       IMAGE_TAG: ${{ inputs.imageTag || format('sha-{0}', github.event.workflow_run.head_sha || github.sha) }}
@@ -153,7 +154,7 @@ jobs:
           fi
           echo "stack file preflight OK"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
@@ -214,7 +215,8 @@ jobs:
              && same frontend "$FRONTEND_IMAGE_REF" && same web "$WEB_IMAGE_REF" \
              && { [ -z "$CMS_IMAGE_REF" ] || same cms "$CMS_IMAGE_REF"; } \
              && { [ -z "$CODE_RUNNER_IMAGE_REF" ] || same code-runner "$CODE_RUNNER_IMAGE_REF"; } \
-             && { [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || same browser-renderer "$BROWSER_RENDERER_IMAGE_REF"; }; then
+             && { [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || same browser-renderer "$BROWSER_RENDERER_IMAGE_REF"; } \
+             && { [ -z "$FILES_IMAGE_REF" ] || same files "$FILES_IMAGE_REF"; }; then
             echo "::notice::staging already runs ${IMAGE_TAG} on every service; nothing to apply"
             echo "ALREADY_DEPLOYED=true" >> "$GITHUB_ENV"
           fi
@@ -235,9 +237,10 @@ jobs:
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
         id: posthog-release
         continue-on-error: true
-        uses: PostHog/resolve-release@52d3bea6f86a713545874057b7d4bfebb6b5f367 # v1.0.0
+        uses: PostHog/resolve-release@89d59077eb9b832f5ed92055b46760b9abc705f9 # v2.1.0
         with:
-          api-key: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          hog-version: 1.1.1
+          hog-sha256: 8cc4a8549f30bf38650a8c721e0c33562f50610450e482a9b0525cf16a9e3bac # hog-linux-x64.tar.gz
           project-id: ${{ vars.POSTHOG_PROJECT_ID }}
           host: ${{ vars.POSTHOG_CLI_HOST || 'https://eu.posthog.com' }}
           release-name: grid-agent
@@ -256,6 +259,7 @@ jobs:
           [ -z "$CMS_IMAGE_REF" ] || pulumi config set cmsImage "$CMS_IMAGE_REF"
           [ -z "$CODE_RUNNER_IMAGE_REF" ] || pulumi config set grid-oib:codeRunnerImage "$CODE_RUNNER_IMAGE_REF"
           [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || pulumi config set grid-oib:browserRendererImage "$BROWSER_RENDERER_IMAGE_REF"
+          [ -z "$FILES_IMAGE_REF" ] || pulumi config set grid-oib:filesImage "$FILES_IMAGE_REF"
           [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # `--json` puts the plan on stdout, but policy-pack violations are NOT
@@ -313,6 +317,7 @@ jobs:
           [ -z "$CMS_IMAGE_REF" ] || pulumi config set cmsImage "$CMS_IMAGE_REF"
           [ -z "$CODE_RUNNER_IMAGE_REF" ] || pulumi config set grid-oib:codeRunnerImage "$CODE_RUNNER_IMAGE_REF"
           [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || pulumi config set grid-oib:browserRendererImage "$BROWSER_RENDERER_IMAGE_REF"
+          [ -z "$FILES_IMAGE_REF" ] || pulumi config set grid-oib:filesImage "$FILES_IMAGE_REF"
           [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # The plan step above previewed this exact config a minute ago, under
@@ -405,6 +410,7 @@ jobs:
             echo "| CMS | \`${CMS_IMAGE_REF:-not pinned}\` |"
             echo "| Code runner | \`${CODE_RUNNER_IMAGE_REF:-not pinned}\` |"
             echo "| Browser renderer | \`${BROWSER_RENDERER_IMAGE_REF:-not pinned}\` |"
+            echo "| Files | \`${FILES_IMAGE_REF:-not pinned}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
@@ -438,7 +444,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 

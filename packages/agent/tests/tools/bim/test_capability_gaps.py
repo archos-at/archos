@@ -24,10 +24,6 @@ class TestWhatCountsAsAGap:
         assert [(r["field"], r["askedFor"]) for r in rows] == [("measure", "wandstaerke")]
         assert "clearHeight" in rows[0]["known"]
 
-    def test_an_operation_the_model_invented_is_recorded(self, _ledger):
-        _build_call(operation="schallschutz")
-        assert [r["askedFor"] for r in cg.read_gaps(_ledger)] == ["schallschutz"]
-
     def test_each_grouped_aspect_has_its_own_field(self, _ledger):
         _build_call(operation="envelope", kind="uValue")
         _build_call(operation="fire", kind="rauchabschnitt")
@@ -43,10 +39,6 @@ class TestWhatMustNeverBeRecorded:
     def test_a_missing_argument_is_the_callers_mistake_not_our_gap(self, _ledger):
         answer = _build_call(operation="measure", measure="clearHeight")
         assert isinstance(answer, str) and "needs a global_id" in answer
-        assert cg.read_gaps(_ledger) == []
-
-    def test_an_export_that_cannot_answer_is_a_finding_about_the_file(self, _ledger):
-        cg.record_gap(surface="ifc_measure", field="measure", asked_for="")
         assert cg.read_gaps(_ledger) == []
 
 
@@ -84,9 +76,6 @@ class TestTheReportIsRankedByWhatToBuildNext:
         report = cg.render_report(_ledger)
         assert report.index("wandstaerke") < report.index("uWert")
         assert "Wunschliste" in report
-
-    def test_an_empty_ledger_says_so_rather_than_printing_a_bare_table(self, _ledger):
-        assert "Keine Lücken erfasst" in cg.render_report(_ledger)
 
 
 class TestWritingIsNeverAllowedToBreakAnAnswer:

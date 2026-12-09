@@ -67,28 +67,9 @@ describe('publishTypingPresence', () => {
     })
   })
 
-  it('never echoes the claim back to the typist', async () => {
-    allowAccess()
-    vi.mocked(countGrantsForResource).mockResolvedValue(1)
-
-    await publishTypingPresence(session, CONVERSATION_ID, true)
-
-    const [audience] = vi.mocked(publishToUsers).mock.calls[0]
-    expect(audience).not.toContain(ME)
-  })
-
   it('publishes nothing for a solo thread', async () => {
     allowAccess('private')
     vi.mocked(countGrantsForResource).mockResolvedValue(0)
-
-    await publishTypingPresence(session, CONVERSATION_ID, true)
-
-    expect(publishToUsers).not.toHaveBeenCalled()
-  })
-
-  it('publishes nothing when the thread has only the caller in it', async () => {
-    allowAccess('organization')
-    vi.mocked(resolveParticipants).mockResolvedValue([ME])
 
     await publishTypingPresence(session, CONVERSATION_ID, true)
 

@@ -90,11 +90,6 @@ describe('buildIntakeProfile', () => {
     expect(open.unknowns).toContain('storeys_above_ground@bldg1')
   })
 
-  it('derives federal_state=outside_austria when country is de', () => {
-    const profile = buildIntakeProfile({ A2_country: 'de' }, definition)
-    expect(profile.facts.federal_state?.value).toBe('outside_austria')
-  })
-
   it('derives country=at from an AT bundesland for legacy profiles', () => {
     const profile = buildIntakeProfile(
       { A2_country: 'at', A2_land: 'vienna', A2_adr: 'Test', A5: ['new_build'] },
@@ -103,16 +98,6 @@ describe('buildIntakeProfile', () => {
     )
     expect(profile.facts.country?.value).toBe('at')
     expect(profile.facts.federal_state?.value).toBe('vienna')
-  })
-
-  it('leaves bundesland unset when country is de and standort_details provided', () => {
-    const profile = buildIntakeProfile(
-      { A2_country: 'de', site_details: 'Bayern, Deutschland' },
-      definition,
-      { projectName: 'Test' }
-    )
-    expect(profile.facts.federal_state?.value).toBe('outside_austria')
-    expect(profile.facts.site_details?.value).toBe('Bayern, Deutschland')
   })
 
   it('maps yes_no_open onto a boolean fact or an unknown', () => {

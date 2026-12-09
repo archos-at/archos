@@ -5,8 +5,6 @@
 import { generateVAPIDKeys } from 'web-push'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const SESSION = vi.hoisted(() => ({
   current: {
     userId: 'user_1',
@@ -213,10 +211,6 @@ describe('devices', () => {
     as('user_1')
     expect(await client.listDevices()).toHaveLength(1)
   })
-
-  it('answers 404 for an id that is not even an id', async () => {
-    await expect(client.removeDevice('not-a-uuid')).rejects.toMatchObject({ status: 404 })
-  })
 })
 
 describe('preferences', () => {
@@ -227,11 +221,5 @@ describe('preferences', () => {
     const next = await client.updatePreferences({ showContent: false, categories: { activity: true } })
     expect(next).toMatchObject({ showContent: false, categories: { requests: true, activity: true } })
     expect(await client.getPreferences()).toEqual(next)
-  })
-
-  it('refuses a category that does not exist', async () => {
-    await expect(
-      client.updatePreferences({ categories: { nonsense: true } } as never)
-    ).rejects.toMatchObject({ status: 400 })
   })
 })

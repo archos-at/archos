@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
@@ -9,6 +10,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 
@@ -105,6 +107,9 @@ export const llmUsageEvents = pgTable(
       table.createdAt
     ),
     orgMessageIdx: index('idx_llm_usage_events_org_message').on(table.organizationId, table.messageId),
+    generationOnce: uniqueIndex('uniq_llm_usage_events_generation')
+      .on(table.organizationId, table.generationId)
+      .where(sql`${table.generationId} IS NOT NULL`),
   })
 )
 

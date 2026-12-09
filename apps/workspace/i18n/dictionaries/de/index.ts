@@ -17,6 +17,7 @@ import { research } from './research'
 import { skills } from './skills'
 import { jobs } from './jobs'
 import { tasks } from './tasks'
+import { planChecks } from './plan-checks'
 import { runs } from './runs'
 import { members } from './members'
 import { onboarding } from './onboarding'
@@ -45,6 +46,9 @@ import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { roomSchedule } from './room-schedule'
+import { sheetReview } from './sheet-review'
+import { reviewMeetings } from './review-meetings'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
@@ -73,6 +77,7 @@ export const de: Dictionary = {
   skills,
   jobs,
   tasks,
+  planChecks,
   runs,
   members,
   onboarding,
@@ -98,6 +103,9 @@ export const de: Dictionary = {
   mailThread,
   search,
   whatsNew,
+  roomSchedule,
+  sheetReview,
+  reviewMeetings,
   personalMemory,
   memoryNotes,
   memoryTopics,

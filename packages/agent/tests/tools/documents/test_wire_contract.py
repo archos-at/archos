@@ -32,9 +32,6 @@ def _validator(schema: dict[str, Any], name: str) -> Draft202012Validator:
 
 
 class TestTheRequestBodies:
-    async def test_the_fixture_is_where_the_contract_lives(self, schema: dict[str, Any]) -> None:
-        assert "internalDocumentVersionRequest" in schema["$defs"]
-
     async def test_create_validates(self, schema, _one_store, monkeypatch, calls) -> None:
         await _write(_one_store)
         monkeypatch.setattr(

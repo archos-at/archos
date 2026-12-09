@@ -9,6 +9,7 @@ export interface DirectoryPerson {
   email: string | null
   name: string
   profilePictureUrl: string | null
+  ink?: number | null
 }
 
 export interface ResourceAccessEntry {

@@ -19,13 +19,17 @@ from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.entries import is_look_tool
 from agent.citations.extraction import extract_sources_from_tool_result
+from agent.citations.passage_ids import label_passages
 from agent.citations.registry import SourceRegistry
 from agent.citations.session import get_session_registry
 from agent.citations.session import record_turn_capture
 from agent.citations.session import set_session_registry
 from agent.common import content_to_text
 from agent.common import nested_calls
+from agent.common.data_sources import FILESYSTEM_READ_TOOLS
 from agent.common.data_sources import source_id_for_call
+from agent.common.grounding_block import get_grounding_block
+from agent.common.grounding_block import record_grounding_block
 from agent.common.grounding_block import strip_trace_lanes
 from agent.common.nested_calls import Grounded
 from agent.core.deep.stack import BuildContext
@@ -111,8 +115,9 @@ class GroundingMiddleware(AgentMiddleware):
     async def ground_nested(self, message: ToolMessage, names: frozenset[str]) -> Grounded:
         (admitted,) = await admit_tool_results([message])
         registry = get_session_registry()
-        sources = _captured_sources(admitted, names, registry)
-        return Grounded(_without_trace_lanes(admitted).content, tuple(_cite_as(source) for source in sources))
+        labelled = _captured_sources(admitted, names, registry)
+        shown = _labelled(_without_trace_lanes(admitted), labelled)
+        return Grounded(shown.content, tuple(_cite_as(source, passage_id) for source, passage_id in labelled))
 
 
 @dataclass
@@ -136,13 +141,18 @@ class _Nested:
             held.nested[parent_id] = list(self.results)
 
 
-def _cite_as(source: SourceEntry) -> str:
+def _cite_as(source: SourceEntry, passage_id: str | None = None) -> str:
     if source.citation_key:
-        return source.citation_key
-    return f"{source.title} - {source.url}" if source.title else str(source.url or "")
+        label = source.citation_key
+    else:
+        label = f"{source.title} - {source.url}" if source.title else str(source.url or "")
+    return f"[{passage_id}] {label}" if passage_id else label
 
 
-def _captured_sources(message: Any, names: frozenset[str], registry: SourceRegistry | None) -> list[SourceEntry]:
+Labelled = list[tuple[SourceEntry, str | None]]
+
+
+def _captured_sources(message: Any, names: frozenset[str], registry: SourceRegistry | None) -> Labelled:
     if not isinstance(message, ToolMessage) or not message.content or message.status == "error" or registry is None:
         return []
     content = content_to_text(message.content) if isinstance(message.content, list) else str(message.content)
@@ -155,10 +165,27 @@ def _captured(message: Any, names: frozenset[str], registry: SourceRegistry | No
     tool_name = message.name or ""
     content = content_to_text(message.content) if isinstance(message.content, list) else str(message.content)
     if registry is not None:
-        _capture_sources(tool_name, content, names, registry, message.artifact)
+        message = _labelled(message, _capture_sources(tool_name, content, names, registry, message.artifact))
     if not tool_result_is_measurement(tool_name, content):
         return message
     return message.model_copy(update={"response_metadata": {**message.response_metadata, MEASURED_KEY: True}})
+
+
+def _labelled(message: Any, labelled: Labelled) -> Any:
+    if not isinstance(message, ToolMessage) or not any(passage_id for _source, passage_id in labelled):
+        return message
+    if isinstance(message.content, str):
+        shown = label_passages(message.content, labelled)
+        if (block := get_grounding_block(message.content)) is not None:
+            record_grounding_block(block, shown)
+        return message.model_copy(update={"content": shown})
+    texts = [i for i, block in enumerate(message.content) if isinstance(block, dict) and block.get("type") == "text"]
+    if len(texts) != 1:
+        return message
+    blocks = list(message.content)
+    block = blocks[texts[0]]
+    blocks[texts[0]] = {**block, "text": label_passages(str(block.get("text") or ""), labelled)}
+    return message.model_copy(update={"content": blocks})
 
 
 def _without_trace_lanes(message: Any) -> Any:
@@ -176,7 +203,7 @@ def _capture_sources(
     source_tool_names: frozenset[str],
     registry: SourceRegistry,
     artifact: Any = None,
-) -> list[SourceEntry]:
+) -> Labelled:
     if tool_name not in source_tool_names:
         return []
     source_id = source_id_for_call(tool_name)
@@ -184,8 +211,7 @@ def _capture_sources(
         logger.debug("[CitationRegistry] Skipping non-data-source tool result from %s", tool_name)
         return []
     sources = extract_sources_from_tool_result(tool_name, content, source_id=source_id, artifact=artifact)
-    for source in sources:
-        registry.add(source)
+    labelled = [(source, registry.add_passage(source)) for source in sources]
     record_turn_capture([source for source in sources if not is_look_place(source)])
     if sources:
         logger.info(
@@ -194,7 +220,7 @@ def _capture_sources(
             tool_name,
             [s.url or s.citation_key for s in sources],
         )
-    return sources
+    return labelled
 
 
 def bind_registry() -> tuple[SourceRegistry, Any]:
@@ -205,6 +231,10 @@ def bind_registry() -> tuple[SourceRegistry, Any]:
     return registry, set_session_registry(registry)
 
 
+def source_tool_names(build: BuildContext) -> frozenset[str] | None:
+    bound = frozenset(getattr(tool, "name", "") for tool in build.tools)
+    return bound | FILESYSTEM_READ_TOOLS if bound else None
+
+
 def middleware(build: BuildContext) -> list[Any]:
-    names = frozenset(getattr(tool, "name", "") for tool in build.tools) or None
-    return [GroundingMiddleware(names)]
+    return [GroundingMiddleware(source_tool_names(build))]

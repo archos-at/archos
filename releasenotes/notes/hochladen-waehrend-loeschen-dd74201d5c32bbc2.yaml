@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-27
 incident:
   - >
     If a file is deleted while someone is uploading a new version of it, the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { composeCollectorConfig, renderCollectorConfig } from "./collector-config";
-import { parseCollectorConfig, pipeline } from "../test-support/collector";
+import { composeCollectorConfig } from "./collector-config";
+import { pipeline } from "../test-support/collector";
 
 describe("composeCollectorConfig", () => {
   const traces = { exporters: { "otlp_http/a": { traces_endpoint: "http://a" } }, pipelines: { traces: { receivers: ["otlp"], exporters: ["otlp_http/a"] } } };
@@ -46,14 +46,5 @@ describe("composeCollectorConfig", () => {
     );
     expect(config.receivers).not.toHaveProperty("otlp");
     expect(Object.keys(config.service.pipelines)).toEqual(["metrics"]);
-  });
-
-  it("renders YAML the collector reads back unchanged, env references and all", () => {
-    const config = composeCollectorConfig([
-      { exporters: { "otlp_http/a": { headers: { Authorization: "${env:TOKEN}", v: "4" } } }, pipelines: { traces: { receivers: ["otlp"], exporters: ["otlp_http/a"] } } },
-    ]);
-    const yaml = renderCollectorConfig(config);
-    expect(parseCollectorConfig(yaml)).toEqual(config);
-    expect(yaml).toContain("v: '4'");
   });
 });

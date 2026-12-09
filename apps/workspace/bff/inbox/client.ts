@@ -93,7 +93,7 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
   const itemPath = (itemId: string) => `${BASE}/${encodeURIComponent(itemId)}/archive`
 
   return {
-    list: async ({ filter = 'all', cursor, type, projectId, limit } = {}) => {
+    list: async ({ filter = 'all', cursor, type, projectId, limit }: ListInboxQuery = {}) => {
       const params = new URLSearchParams({ filter })
       if (cursor) params.set('cursor', cursor)
       if (type) params.set('type', type)

@@ -85,10 +85,10 @@ updates:
         patterns:
           - "@opentelemetry/*"
     ignore:
-      # ext-apps 2.0.4 adds ~124 KiB to proposal-card.html and crosses the 2 MiB
+      # ext-apps 2.0.4 and 2.1.0 each add ~125 KiB to proposal-card.html and cross the 2 MiB
       # budget in view-build.spec.ts. A later release may arrive; that test gates it.
       - dependency-name: "@modelcontextprotocol/ext-apps"
-        versions: ["2.0.4"]
+        versions: ["2.0.4", "2.1.0"]
       # A2UI is pinned exactly (ADR-0065): nearly every 0.x minor has broken its
       # API (0.13 moved every component into a custom element and changed the
       # catalog), so an upgrade is its own change gated by the `features/a2ui`
@@ -128,6 +128,8 @@ updates:
       # (ADR-0103). Moving it to 7 removes that API. It goes when 7.1's lands.
       - dependency-name: "typescript-api"
         versions: [">=7"]
+      - dependency-name: "bun-types"
+        versions: ["1.4.5"]
       # The runtime is Node 22 (`FROM node:22-slim` in the Dockerfiles,
       # node-version "22" in CI), so newer @types/node majors type APIs that
       # crash at runtime. Lift this when the runtime moves to a new major, and
@@ -238,7 +240,7 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       # `pulumi preview`/`up` run ts-node on TypeScript's JS API (@pulumi/pulumi cmd/run/run.js),
-      # which 7 drops: `typecheck` (`bun check`, TS 7) stays green while every deploy breaks.
+      # which 7 drops: `typecheck` (tsrs, TS 7) stays green while every deploy breaks.
       - dependency-name: "typescript"
         versions: [">=7"]
 
@@ -293,6 +295,49 @@ updates:
       browser-renderer-security:
         applies-to: security-updates
         patterns: ["*"]
+
+  - package-ecosystem: bun
+    directory: "/apps/files/clients"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Vienna
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=7"]
+
+  - package-ecosystem: cargo
+    directory: "/apps/files"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Vienna
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      files-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+      files-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: "/apps/files"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Vienna
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
 
   # Keep the Actions current. They are pinned by commit SHA with a version
   # comment (tests/test_ci_workflows.py), and Dependabot bumps both. "/" reads

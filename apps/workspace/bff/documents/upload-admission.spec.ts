@@ -7,19 +7,18 @@
  * The doors are driven for real; only the gates (recording each call), what a
  * door checks before admission, and the first step after it are mocked. That
  * step is `acceptedUploadBatchId`, the first thing both doors do once a file is
- * admitted; `ensureTenantBucketChecked`, the provisioning before the PUT, is
- * watched too, so "not called" means no byte reached storage.
+ * admitted; the upload to the file service is watched too, so "not called"
+ * means no byte reached storage.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const calls = vi.hoisted(() => [] as string[])
 const assertUploadNameAllowed = vi.hoisted(() => vi.fn())
 const assertUploadTypeAllowed = vi.hoisted(() => vi.fn())
 const assertFileSizeAllowed = vi.hoisted(() => vi.fn())
 const assertWithinStorageQuota = vi.hoisted(() => vi.fn())
-const ensureTenantBucketChecked = vi.hoisted(() => vi.fn())
+const files = vi.hoisted(() => ({ upload: vi.fn(), copy: vi.fn(), forgetFile: vi.fn() }))
 const acceptedUploadBatchId = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/upload-screening/service', async (importOriginal) => ({
@@ -32,7 +31,10 @@ vi.mock('@/lib/storage/service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/storage/service')>()),
   assertWithinStorageQuota,
 }))
-vi.mock('@/lib/storage/bucket', () => ({ ensureTenantBucketChecked }))
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files,
+}))
 vi.mock('@/lib/upload-batches/service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/upload-batches/service')>()),
   acceptedUploadBatchId,
@@ -48,10 +50,8 @@ vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
     collectionFor: () => 'proj_abc',
   })),
 }))
-vi.mock('@/lib/conversations/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/service')>()),
-  createConversation: vi.fn(),
-}))
+vi.mock('@/lib/conversations/service', () => ({ createConversation: vi.fn(), assertConversationAcceptsUploads: vi.fn() }))
+vi.mock('./version-effects', () => ({ runEffects: vi.fn() }))
 
 import { BadRequestError, FileTooLargeError, InsufficientStorageError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -104,7 +104,7 @@ describe.each(Object.entries(DOORS))('%s', (_door, upload) => {
     await expect(upload()).rejects.toBeInstanceOf(PastAdmission)
 
     expect(calls).toEqual([...ALL_GATES, 'admitted'])
-    expect(ensureTenantBucketChecked).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
     expect(assertFileSizeAllowed).toHaveBeenCalledWith('org-1', 3, 'plan.pdf')
     expect(assertWithinStorageQuota).toHaveBeenCalledWith('org-1', 3)
   })
@@ -126,7 +126,7 @@ describe.each(Object.entries(DOORS))('%s', (_door, upload) => {
 
     expect(calls).toEqual(ALL_GATES.slice(0, ALL_GATES.indexOf(gate) + 1))
     expect(acceptedUploadBatchId).not.toHaveBeenCalled()
-    expect(ensureTenantBucketChecked).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 })
 

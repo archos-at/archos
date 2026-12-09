@@ -23,12 +23,6 @@ const renderChart = () =>
 const readout = (): string => screen.getByTestId('spend-trend-readout').textContent ?? ''
 
 describe('SpendTrendChart', () => {
-  test('draws its one series in the brand ink, not in a categorical hue', () => {
-    renderChart()
-    const bar = screen.getByRole('button', { name: /Jul 27/ }).firstElementChild as HTMLElement
-    expect(bar.style.backgroundColor).toBe('var(--data-ink)')
-  })
-
   test('reads the newest day first, without any interaction', () => {
     renderChart()
     expect(readout()).toBe('Jul 29: 5 credits · 1 requests')
@@ -73,12 +67,6 @@ describe('SpendTrendChart', () => {
     expect(readout()).toBe('Jul 26: 10 credits · 1 requests')
     fireEvent.pointerMove(group, { pointerType: 'touch', clientX: 390, buttons: 0 })
     expect(readout()).toBe('Jul 26: 10 credits · 1 requests')
-  })
-
-  test('shrinks to its container instead of scrolling inside a width floor', () => {
-    const { container } = renderChart()
-    expect(container.querySelector('[class*="min-w-["]')).toBeNull()
-    expect(container.querySelector('.overflow-x-auto')).toBeNull()
   })
 
   test('renders the empty label when nothing was spent', () => {

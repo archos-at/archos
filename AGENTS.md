@@ -9,19 +9,19 @@ before you describe the product anywhere.
 ## Setup
 
 ```bash
-task setup && .venv/bin/pre-commit install  # first; task setup again after a pull that moves a lockfile
+task setup && .venv/bin/prek install --force  # first; task setup again after a pull that moves a lockfile
 task verify                                  # the merge gate; task verify:fast before a push
 task generate                                # after changing what a committed file is generated from
 ```
 
-Nothing here installs `task` (go-task), `uv`, `bun` or Node ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Nothing here installs `task` (go-task), `uv`, `bun`, Node or the Rust toolchain of `apps/files` ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ## Start here
 
 | Question | Go to |
 |---|---|
 | Where does X live in the code | [`where-is-what.md`](docs/architecture/where-is-what.md) |
-| What does this word mean, how do I name X | [`CONTEXT.md`](CONTEXT.md), [`glossary.md`](docs/glossary.md), [`naming.md`](docs/contributing/naming.md) |
+| What does this word mean, how do I name X, which existing concept is X | [`CONTEXT.md`](CONTEXT.md), [`glossary.md`](docs/glossary.md), [`naming.md`](docs/contributing/naming.md) |
 | How we work: the rules and their cases | [`working-style.md`](docs/contributing/working-style.md) |
 | What every change must do, and what checks it | [`obligations.md`](docs/contributing/obligations.md) |
 | Code conventions and the rules that span services | [`code-conventions.md`](docs/contributing/code-conventions.md) |
@@ -61,7 +61,7 @@ default. Run the writing form when the user asked for it in this session:
 |---|---|
 | `task workspace:provision:authz` and its siblings, which check | the same task with `-- --apply`, which writes the catalog into WorkOS (every deploy also runs it, as the Job `grid-app-authz-catalog`) |
 | `npm run preview` in `deploy/pulumi` | `npm run up`, which mutates the cluster, and `npm run destroy`, which deletes it |
-| writing a migration file | `bun run db:migrate` or `migrate:storage` against a database you did not create |
+| writing a migration file | `bun run db:migrate` against a database you did not create |
 | `task prompts:push`, which checks | the same task with `-- --apply`, which publishes the platform prompt to Langfuse |
 | `task langfuse:provision`, which checks | the same task with `-- --apply`, which creates score configs, the review queue, judges and the golden dataset in Langfuse |
 | a commit, a branch, a push to your own branch | a force-push, or any history rewrite on a branch someone else may have checked out |
@@ -81,4 +81,4 @@ and their checks fail loudly. Only review catches these:
   ([which run](docs/contributing/testing-and-verification.md#which-run-gates-a-change)).
 - A model call, check or agent step is observable in Langfuse; the tests see
   only part of it ([`langfuse.md`](docs/observability/langfuse.md)).
-- A change to behaviour a doc describes updates the doc in the same commit.
+- A change to behaviour a doc describes updates the doc in the same commit. Nothing is for the agent alone ([`headless-first.md`](docs/contributing/headless-first.md#nothing-for-the-agent-alone)).

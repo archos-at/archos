@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-11
 security:
   - >
     A ZIP of source texts uploaded on the platform console is now measured by

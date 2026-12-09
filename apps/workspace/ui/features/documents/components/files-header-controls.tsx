@@ -3,7 +3,8 @@
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
-import { FolderPlus, LayoutGrid, List, ListTodo, Mail, MoreHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { FolderPlus, LayoutGrid, List, ListTodo, Mail, MoreHorizontal, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { FolderTreeToggle } from './folder-tree-column'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
@@ -31,8 +32,10 @@ export interface FilesHeaderControlsProps {
     onSubmit: () => void
     onClear: () => void
     placeholder?: string
+    within?: ReactNode
   }
   upload?: ReactNode
+  tree?: { shown: boolean; onShownChange: (next: boolean) => void }
   moreEntries?: readonly ActionMenuEntry[]
   levelEntries?: readonly ActionMenuEntry[]
   advancedEntries?: readonly ActionMenuEntry[]
@@ -49,6 +52,7 @@ export function FilesHeaderControls({
   filterCount = 0,
   search,
   upload,
+  tree,
   moreEntries,
   levelEntries,
   advancedEntries,
@@ -160,10 +164,11 @@ export function FilesHeaderControls({
       ...(advancedEntries && advancedEntries.length > 0 ? [{ type: 'separator' as const }, ...advancedEntries] : []),
     ]
     return (
-      <div className="flex min-w-0 items-center gap-2" data-testid="files-controls">
-        {searchField('flex-1')}
+      <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="files-controls">
+        {searchField('min-w-0 flex-1')}
         {renderFilter(true)}
         {moreMenu(entries, 'files-more')}
+        {search.within && <div className="basis-full">{search.within}</div>}
       </div>
     )
   }
@@ -173,6 +178,19 @@ export function FilesHeaderControls({
     const more: ActionMenuEntry[] = [
       { type: 'label', label: t('workspace.view.label') },
       viewChoice,
+      ...(tree
+        ? [
+            {
+              type: 'item' as const,
+              id: 'folder-tree',
+              label: t(tree.shown ? 'folders.treeHide' : 'folders.treeShow'),
+              icon: tree.shown ? PanelLeftClose : PanelLeftOpen,
+              onSelect: () => tree.onShownChange(!tree.shown),
+              testId: 'folder-tree-toggle',
+              attr: 'files-tree-column',
+            },
+          ]
+        : []),
       { type: 'separator' },
       {
         type: 'item',
@@ -210,6 +228,7 @@ export function FilesHeaderControls({
     return (
       <div className={cn('flex min-w-0 flex-1 items-center [&_[data-slot=button]]:text-sm', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
         {searchField(TOOL_ROW_SEARCH_CLASS)}
+        {search.within}
         <div className={cn('ml-auto flex shrink-0 items-center', narrow ? 'gap-2' : 'gap-3')}>
           <SectionLevelTools />
           {binHref && (
@@ -228,6 +247,7 @@ export function FilesHeaderControls({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 [&_[data-slot=button]]:text-sm" data-testid="files-controls">
+      {tree && <FolderTreeToggle shown={tree.shown} onShownChange={tree.onShownChange} />}
       {viewToggle}
       {/* The open Anmerkungen of every document, for the Jour fixe: a page of its own, as the Papierkorb is. */}
       {openPointsHref && (
@@ -268,6 +288,7 @@ export function FilesHeaderControls({
       )}
       {renderFilter(false)}
       {searchField('w-full sm:w-64 lg:w-72')}
+      {search.within}
       {upload}
       {advancedEntries && advancedEntries.length > 0 && moreMenu(advancedEntries, 'files-advanced')}
     </div>

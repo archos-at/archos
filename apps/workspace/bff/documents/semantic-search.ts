@@ -13,8 +13,9 @@ import { findProjectDocumentsByFilenames, findProjectDocumentsByIds } from './re
 import { hitDocumentId } from './legacy-search-hit'
 import { SCREENED_ONLY } from './document-reader'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
-import { BACKEND_FETCH_TIMEOUT_MS } from './ingest-dispatch'
 import { signedScopeEntries } from '@/lib/retrieval-scope/base-entry'
+
+const BACKEND_FETCH_TIMEOUT_MS = 10_000
 
 export interface BackendSearchHit {
   file_name: string

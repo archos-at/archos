@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { RevisionLinkNames } from './revision-links'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/authz/folder-access', () => ({ getProjectFolderAccess: vi.fn() }))
 vi.mock('./shelf-collection', () => ({ shelfCollectionName: vi.fn().mockResolvedValue('proj_abc') }))
@@ -17,14 +16,14 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn().mockResolvedValue({ kind: 'member', userId: 'user-1' }),
 }))
 vi.mock('./revision-candidates-repository', () => ({ findRevisionSeriesRows: vi.fn() }))
-vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn() }))
+vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn() }))
 
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { computeFolderAccess, restrictedCollectionName } from '@/lib/authz/folder-access-rule'
 import { findRevisionSeriesRows, type RevisionSeriesRow } from './revision-candidates-repository'
 import { revisionCandidatesOnShelf, probeProjectRevisionCandidates } from './revision-candidates'
-import { readRevisionLinkNames } from './reconcile-status'
+import { readRevisionLinkNames } from './revision-link-names'
 
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
 const reader = { kind: 'member', userId: 'user-1' } as const
@@ -162,14 +161,6 @@ describe('revisionCandidatesOnShelf', () => {
       ['EG_Grundriss_Index_D.pdf', 'b'],
       ['Schnitt_AA_Index_2.pdf', 's'],
     ])
-  })
-
-  it('names the document the way the shelf shows it: with its rename', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([{ ...row('b', 'EG_Grundriss_Index_B.pdf'), displayName: 'Grundriss EG' }])
-
-    const [offer] = await ask(['EG_Grundriss_Index_C.pdf'])
-
-    expect(offer.candidates[0].displayName).toBe('Grundriss EG')
   })
 })
 

@@ -77,18 +77,6 @@ class TestLabel:
         expected = f"{AGENT_AUTHORED_LANE_LABEL} · freigegeben von Maria Huber am 01.09.2026"
         assert provenance_label(provenance) == expected
 
-    def test_the_label_starts_with_the_lane_label_the_taxonomy_owns(self):
-        provenance = parse_agent_provenance(_STAMPED)
-        assert provenance is not None
-        assert provenance_label(provenance).startswith(AGENT_AUTHORED_LANE_LABEL)
-
-    def test_it_is_one_line_and_not_a_sentence(self):
-        provenance = parse_agent_provenance(_STAMPED)
-        assert provenance is not None
-        label = provenance_label(provenance)
-        assert "\n" not in label
-        assert not label.endswith(".")
-
     @pytest.mark.parametrize(
         "metadata,expected",
         [

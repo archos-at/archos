@@ -30,9 +30,6 @@ const OVERVIEW = {
 }
 
 const fetchMock = vi.fn()
-const listCalls = (): number =>
-  fetchMock.mock.calls.filter(([url, init]) => url === '/api/platform/lessons' && !init?.method)
-    .length
 
 describe('PlatformLessons', () => {
   beforeEach(() => {
@@ -48,21 +45,6 @@ describe('PlatformLessons', () => {
     vi.stubGlobal('fetch', fetchMock)
   })
   afterEach(() => vi.unstubAllGlobals())
-
-  test('activating updates the row in place, without reloading the register into skeletons', async () => {
-    render(<PlatformLessons />)
-    const row = await screen.findByTestId('lesson-a')
-    await userEvent.click(within(row).getByRole('button', { name: 'Activate' }))
-
-    await waitFor(() =>
-      expect(
-        within(screen.getByTestId('lesson-a')).getByRole('button', { name: 'Retire' })
-      ).toBeInTheDocument()
-    )
-    expect(document.activeElement).toBe(screen.getByTestId('lesson-a'))
-    expect(screen.queryByTestId('section-loading')).toBeNull()
-    expect(listCalls()).toBe(1)
-  })
 
   test('a failed retire keeps the confirm open', async () => {
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>

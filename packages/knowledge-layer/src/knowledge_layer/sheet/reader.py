@@ -7,11 +7,13 @@ from array import array
 from contextlib import closing
 from typing import Any
 
-from knowledge_layer.ingest import pdfium_lock
-from knowledge_layer.ingest import pdfium_pause
+from knowledge_layer.pdfium_guard import pdfium_lock
+from knowledge_layer.pdfium_guard import pdfium_pause
 
 MAX_SEGMENTS_PER_PAGE = 2_000_000
 MAX_CHARACTERS_PER_PAGE = 400_000
+BEZIER_TOLERANCE_PT = 0.25
+MAX_BEZIER_PIECES = 32
 
 MM_PER_POINT = 25.4 / 72
 
@@ -200,7 +202,7 @@ def _open(source: str | bytes) -> Any:
     return pdfium.PdfDocument(source)
 
 
-def _read_page(raw: Any, page: Any, *, paths: bool) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
+def _read_page(raw: Any, page: Any) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
     drawn: dict[str, Any] = {"paths": [], "points": 0, "images": 0, "objects": 0}
     frame = _frame(page)
     text_page = page.get_textpage()
@@ -208,44 +210,88 @@ def _read_page(raw: Any, page: Any, *, paths: bool) -> tuple[dict[str, Any], lis
         characters = _raw_characters(raw, text_page)
     finally:
         text_page.close()
-    if paths:
-        count = raw.FPDFPage_CountObjects(page)
-        _walk(raw, count, lambda index: raw.FPDFPage_GetObject(page, index), _IDENTITY, 0, drawn)
+    count = raw.FPDFPage_CountObjects(page)
+    _walk(raw, count, lambda index: raw.FPDFPage_GetObject(page, index), _IDENTITY, 0, drawn)
     return frame, characters, drawn
 
 
-def _read_raw(
-    source: str | bytes, page_number: int, *, paths: bool
-) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
+def _read_raw(source: str | bytes, page_number: int) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
     from pypdfium2 import raw
 
     with pdfium_lock(), closing(_open(source)) as document:
         if not 1 <= page_number <= len(document):
             raise ValueError(f"page {page_number} is not in the document ({len(document)} pages)")
         with closing(document[page_number - 1]) as page:
-            return _read_page(raw, page, paths=paths)
+            return _read_page(raw, page)
 
 
 def _chords(points: list[tuple], place: Any) -> list[tuple[tuple[float, float], tuple[float, float]]]:
     out: list[tuple[tuple[float, float], tuple[float, float]]] = []
     previous = first = None
-    pending = 0
+    controls: list[tuple[float, float]] = []
     for px, py, kind, close in points:
         here = place(px, py)
         if kind == _MOVE:
-            previous, first, pending = here, here, 0
+            previous, first, controls = here, here, []
             continue
-        pending = pending + 1 if kind == _BEZIER else 0
-        if 0 < pending < 3:
+        controls = [*controls, here] if kind == _BEZIER else []
+        if 0 < len(controls) < 3:
             continue
-        pending = 0
-        if previous is not None and previous != here:
-            out.append((previous, here))
-        previous = here
-        if close and first is not None and first != here:
-            out.append((here, first))
+        previous = _joined(out, previous, _ends(previous, controls, here))
+        controls = []
+        if close and first is not None and previous is not None and first != previous:
+            out.append((previous, first))
             previous = first
     return out
+
+
+def _ends(
+    previous: tuple[float, float] | None, controls: list[tuple[float, float]], here: tuple[float, float]
+) -> list[tuple[float, float]]:
+    """The points a line runs to: the point itself, or a Bézier's three cut into the points along it."""
+    if not controls:
+        return [here]
+    return _flattened(previous, *controls) if previous is not None else []
+
+
+def _joined(
+    out: list, previous: tuple[float, float] | None, ends: list[tuple[float, float]]
+) -> tuple[float, float] | None:
+    for end in ends:
+        if previous is not None and previous != end:
+            out.append((previous, end))
+        previous = end
+    return previous
+
+
+def _flattened(
+    start: tuple[float, float], one: tuple[float, float], two: tuple[float, float], end: tuple[float, float]
+) -> list[tuple[float, float]]:
+    """The points after `start` of a cubic cut into chords that stay within BEZIER_TOLERANCE_PT of it."""
+    bulge = max(_off_chord(one, start, end), _off_chord(two, start, end))
+    # n chords miss a cubic by at most 3/4 of its control polygon's bulge over n squared; one more keeps an arc an arc
+    pieces = 1
+    if bulge > BEZIER_TOLERANCE_PT:
+        pieces = min(MAX_BEZIER_PIECES, math.ceil(math.sqrt(0.75 * bulge / BEZIER_TOLERANCE_PT)) + 1)
+    out = []
+    for step in range(1, pieces + 1):
+        t = step / pieces
+        s = 1 - t
+        out.append(
+            (
+                s**3 * start[0] + 3 * s * s * t * one[0] + 3 * s * t * t * two[0] + t**3 * end[0],
+                s**3 * start[1] + 3 * s * s * t * one[1] + 3 * s * t * t * two[1] + t**3 * end[1],
+            )
+        )
+    return out
+
+
+def _off_chord(point: tuple[float, float], start: tuple[float, float], end: tuple[float, float]) -> float:
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy)
+    if length == 0:
+        return math.dist(point, start)
+    return abs((point[0] - start[0]) * dy - (point[1] - start[1]) * dx) / length
 
 
 def _segments(drawn: dict[str, Any], frame: dict[str, Any]) -> dict[str, Any]:
@@ -386,18 +432,8 @@ def read_page_entries(source: str | bytes, page_number: int) -> dict[str, Any]:
     return _page_entries(io.BytesIO(source), page_number)
 
 
-def read_characters(source: str | bytes, page_number: int) -> dict[str, Any]:
-    frame, raw_characters, _ = _read_raw(source, page_number, paths=False)
-    try:
-        user_unit = read_page_entries(source, page_number)["user_unit"]
-    except Exception:  # noqa: BLE001 - a page dictionary pdfminer cannot parse still has characters
-        user_unit = 1.0
-    page = _finish_frame(frame, user_unit)
-    return {"page": page, "characters": _characters(raw_characters, page)}
-
-
 def read_sheet(source: str | bytes, page_number: int) -> dict[str, Any]:
-    frame, raw_characters, drawn = _read_raw(source, page_number, paths=True)
+    frame, raw_characters, drawn = _read_raw(source, page_number)
     entries = read_page_entries(source, page_number)
     page = _finish_frame(frame, entries["user_unit"])
     segments = _segments(drawn, page)

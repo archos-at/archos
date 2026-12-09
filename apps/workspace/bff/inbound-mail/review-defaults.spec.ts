@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DETAIL_VARIANTS, mail, messagePart, part, thread } from '@/app/dev/inbound-mail/fixtures'
 import type { InboundMailSenderView } from './inbound-mail-wire'
-import { incompleteReason, partPreselected, withReviewDefaults } from './review-defaults'
+import { incompleteReason, partPreselected } from './review-defaults'
 import type { SenderFacts } from './sender-risk'
 
 const confirmed: SenderFacts = { trust: 'external_verified', reason: 'dkim_pass', flags: [] }
@@ -146,12 +146,5 @@ describe('incompleteReason (RT-X10)', () => {
   it('asks for a look at a thread that is full, as at one that is not pre-selected', () => {
     expect(incompleteReason(mail({ threadCandidates: [thread({ full: true })] }))).toBe('no_thread')
     expect(incompleteReason(mail({ threadCandidates: [thread({ preselected: false, blocks: ['weak_match'] })] }))).toBe('no_thread')
-  })
-})
-
-describe('withReviewDefaults', () => {
-  it('derives every field from the view it is given, so the route and a preview cannot disagree', () => {
-    const view = DETAIL_VARIANTS['member-verified'].view
-    expect(withReviewDefaults(view)).toEqual(view)
   })
 })

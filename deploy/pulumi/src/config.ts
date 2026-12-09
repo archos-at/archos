@@ -10,6 +10,7 @@ import { type DnsConfig, loadDns } from "./config/dns";
 import { type DragonflyConfig, type RateLimitConfig, loadDragonfly } from "./config/dragonfly";
 import { type ImagesConfig, loadImages } from "./config/images";
 import { type BrowserRendererConfig, loadBrowserRenderer } from "./config/browser-renderer";
+import { type FilesConfig, loadFiles } from "./config/files";
 import { type CodeRunnerConfig, loadCodeRunner } from "./config/code-runner";
 import { type CiRunnersConfig, loadCiRunners } from "./config/ci-runners";
 import { type LangfuseConfig, loadLangfuse, refuseLangfuseV4WriteMode } from "./config/langfuse";
@@ -37,7 +38,7 @@ import { type InboundMailConfig, inboundMailConfig } from "./config/inbound-mail
 import {
   type BffJobsConfig,
   type GotenbergConfig,
-  type IngestWorkerConfig,
+  type FolderCardsWorkerConfig,
   type KedaConfig,
   type ProviderLimitsConfig,
   loadWorkers,
@@ -92,6 +93,7 @@ export interface DeployConfig {
   codeRunner: CodeRunnerConfig;
 
   browserRenderer: BrowserRendererConfig;
+  files: FilesConfig;
 
   geocoderUrl: string;
 
@@ -118,7 +120,7 @@ export interface DeployConfig {
   conversationBus: boolean;
   agentWorker: AgentWorkerConfig;
 
-  ingestWorker: IngestWorkerConfig;
+  folderCardsWorker: FolderCardsWorkerConfig;
 
   bffJobs: BffJobsConfig;
 
@@ -268,6 +270,7 @@ export function loadConfig(): DeployConfig {
   );
 
   const codeRunner = loadCodeRunner(cfg, images);
+  const files = loadFiles(cfg, images);
   const namespace = cfg.get("namespace") ?? objectName("namespace");
   if (namespace === LOG_SHIPPER.namespace) {
     throw new Error(
@@ -311,11 +314,12 @@ export function loadConfig(): DeployConfig {
     malwareScan,
     publicSourceFetcher: publicSourceFetcherConfig(cfg),
 
-    ...loadWorkers(cfg),
+    ...loadWorkers(cfg, files),
 
     codeRunner,
     ciRunners: loadCiRunners(cfg),
     browserRenderer: loadBrowserRenderer(cfg, images, codeRunner.enabled),
+    files,
 
     geocoderUrl: loadGeocoderUrl(cfg),
 
@@ -340,7 +344,7 @@ export function loadConfig(): DeployConfig {
 
     vectorReconcile: {
       enabled: bool(cfg, "vectorReconcileEnabled", true),
-      schedule: cfg.get("vectorReconcileSchedule") ?? "0 3 * * 0",
+      schedule: cfg.get("vectorReconcileSchedule") ?? "0 3 * * *",
     },
 
     observability,

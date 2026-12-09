@@ -73,6 +73,7 @@ extend-ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "docs/notebooks/*.ipynb" = ["E501", "E402"]
+"packages/agent/src/agent/common/files_contract.py" = ["PLC2401"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
@@ -121,7 +122,6 @@ source_modules = ["agent"]
 forbidden_modules = ["knowledge_layer"]
 allow_indirect_imports = true
 ignore_imports = [
-  "agent.knowledge.factory -> knowledge_layer.**",
   "agent.knowledge.licences -> knowledge_layer.estate",
   "agent.core.register -> knowledge_layer.chat_binding",
   "agent.core.register -> knowledge_layer.estate",
@@ -130,14 +130,18 @@ ignore_imports = [
   "agent.knowledge.folder_cards.inputs -> knowledge_layer.browse",
   "agent.knowledge.folder_cards.worker -> knowledge_layer.browse",
   "agent.knowledge.folder_cards.worker -> knowledge_layer.vector_store",
-  "agent.oib_sync -> knowledge_layer.ingest",
+  "agent.oib_sync -> knowledge_layer.catalog",
+  "agent.oib_sync -> knowledge_layer.learned",
   "agent.tools.cross_project.hit_judge -> knowledge_layer.search",
   "agent.tools.cross_project.lookup_rendering -> knowledge_layer.search",
-  "agent.tools.look.reading -> knowledge_layer.ingest",
+  "agent.tools.look.reading -> knowledge_layer.vision_credentials",
   "agent.tools.look.register -> knowledge_layer.view_image",
   "agent.tools.look.resolve -> knowledge_layer.view_image",
   "agent.tools.drawings.sheet_source -> knowledge_layer.sheet.figures",
   "agent.tools.drawings.sheet_source -> knowledge_layer.sheet.reader",
+  "agent.tools.drawings.sheet_source -> knowledge_layer.sheet.page_images",
+  "agent.knowledge.revision_geometry -> knowledge_layer.sheet.figures",
+  "agent.knowledge.revision_geometry -> knowledge_layer.sheet.reader",
   "agent.knowledge.law_lookup.render -> knowledge_layer.search",
   "agent.knowledge.law_lookup.sections -> knowledge_layer.search",
 ]
@@ -155,7 +159,7 @@ dev = [
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
     "pytest-env>=1.8.1",
-    "pre-commit>=3.5.0",
+    "prek>=0.6.0",
     "ruff~=0.17.2",
     "yapf>=0.40.0",
     "mypy>=2.3.0",
@@ -172,10 +176,27 @@ dev = [
     "pytest-testmon>=2.2.0",
     "import-linter>=2.15",
     "python-stdnum>=1.20",
+    "reportlab>=4.4",
     "tree-sitter>=0.25",
     "tree-sitter-typescript>=0.23",
     "tree-sitter-javascript>=0.23",
+    "datamodel-code-generator==0.99.0",
 ]
+
+[tool.datamodel-codegen]
+input = "apps/files/openapi.json"
+input-file-type = "openapi"
+output = "packages/agent/src/agent/common/files_contract.py"
+output-model-type = "pydantic_v2.BaseModel"
+preset = "standard-py312-20261118"
+naming-strategy = "enclosing-model"
+use-tag-as-union-variant-name = true
+collapse-root-models = false
+use-type-alias = true
+strict-nullable = true
+type-mappings = ["string+uuid=string"]
+formatters = ["ruff-check", "ruff-format"]
+disable-timestamp = true
 
 [tool.uv]
 prerelease = "if-necessary-or-explicit"

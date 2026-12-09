@@ -8,7 +8,7 @@ import {
   READING_SITE_SEARCHING,
   READING_WAITING,
 } from '@/app/dev/_fixtures/project-setup-reading'
-import { documentName, foundValues } from './found-values'
+import { foundValues } from './found-values'
 import { readingDocuments, readingMilestones, readingPhase, valuesFound } from './reading-milestones'
 
 const byId = (view: Parameters<typeof readingMilestones>[0]) =>
@@ -79,11 +79,5 @@ describe('foundValues', () => {
     expect(last).toBeDefined()
     const shown = foundValues(READING_READY, new Map([[last?.key ?? '', 1]]))
     expect(shown[0]).toMatchObject({ key: last?.key, fresh: true })
-  })
-
-  it('names a document without its extension', () => {
-    expect(documentName('E-02 Schnitt A-A.pdf')).toBe('E-02 Schnitt A-A')
-    expect(documentName('Wohnungsliste.xlsx')).toBe('Wohnungsliste')
-    expect(documentName('.pdf')).toBe('.pdf')
   })
 })

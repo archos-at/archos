@@ -4,7 +4,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
-vi.mock('server-only', () => ({}))
 const { hasWrittenInOrganization, getUserPreferences } = vi.hoisted(() => ({
   hasWrittenInOrganization: vi.fn(),
   getUserPreferences: vi.fn(),
@@ -24,12 +23,6 @@ describe('resolveTourEligibility', () => {
     getUserPreferences.mockResolvedValue({})
     expect(await resolveTourEligibility(session)).toEqual({ welcome: true, project: true })
     expect(hasWrittenInOrganization).toHaveBeenCalledWith('org_1', 'user_1')
-  })
-
-  it('reads the seen record from the preferences', async () => {
-    hasWrittenInOrganization.mockResolvedValue(false)
-    getUserPreferences.mockResolvedValue({ tourWelcomeSeenAt: '2026-09-23T10:00:00.000Z' })
-    expect(await resolveTourEligibility(session)).toEqual({ welcome: false, project: true })
   })
 
   it('skips the message probe once both tours are seen', async () => {

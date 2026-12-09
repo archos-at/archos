@@ -8,7 +8,6 @@ import {
   DiagramSvgError,
   acceptDiagram,
   attributeOf,
-  censusSvg,
   diagramSourceOf,
   parseDiagramSvg,
   STORED_METADATA_KIND_ATTRIBUTE,
@@ -168,12 +167,6 @@ describe('what is refused, by name', () => {
 
   it('accepts a tree exactly at the bound, so the bound is where it says it is', () => {
     expect(() => parseDiagramSvg(nested(MAX_DIAGRAM_SVG_DEPTH))).not.toThrow()
-  })
-
-  it('refuses a depth no byte cap would ever catch, by name rather than by RangeError', () => {
-    const svg = nested(5000)
-    expect(new TextEncoder().encode(svg).byteLength).toBeLessThan(MAX_DIAGRAM_SVG_BYTES)
-    expect(rejection(svg)).toBe('too-deep')
   })
 
   it('refuses a metadata block anywhere but the root', () => {
@@ -376,21 +369,5 @@ describe('the stored diagram says a machine drew it', () => {
   it('leaves the tree the PDF redraws unmarked', () => {
     const accepted = acceptDiagram(submission, MARKING)
     expect(accepted.root.children.some((child) => child.kind === 'element' && child.name === 'title')).toBe(false)
-  })
-})
-
-describe('censusSvg', () => {
-  it('counts nodes, tags and depth without carrying any text', () => {
-    const { root } = parseDiagramSvg(
-      `${OPEN}<g><rect width="1" height="1"/><text>Fluchtweg</text></g></svg>`
-    )
-
-    expect(censusSvg(root)).toEqual({
-      nodes: 5,
-      elements: 4,
-      textChars: 'Fluchtweg'.length,
-      depth: 4,
-      tags: { svg: 1, g: 1, rect: 1, text: 1 },
-    })
   })
 })

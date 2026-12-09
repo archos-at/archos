@@ -1,0 +1,13 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    A document whose stored file was lost now says so and asks you to upload it
+    again, instead of failing to open or download with a server error.
+operators:
+  - >
+    The files-adopt-stored-objects dry run now logs, per store, how many stored
+    objects are gone before anything changes; a document whose object is gone
+    is marked failed (bytes_missing), and migration 0312 does the same for rows
+    an earlier run left.

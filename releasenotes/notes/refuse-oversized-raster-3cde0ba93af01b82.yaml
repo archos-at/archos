@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-19
 fixes:
   - >
     A plan set that contains an extremely large scanned image no longer fails

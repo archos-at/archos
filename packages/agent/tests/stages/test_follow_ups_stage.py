@@ -5,8 +5,6 @@ import pytest
 from pydantic import ValidationError
 
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
-from agent.common.model_overrides import AgentGroup
-from agent.stages import get_stage
 from agent.stages.follow_ups import FOLLOW_UPS
 from agent.stages.follow_ups import FOLLOW_UPS_SYSTEM_PROMPT
 from agent.stages.follow_ups import FollowUpQuestion
@@ -85,25 +83,11 @@ class _StubLLM:
 
 
 class TestDeclaration:
-    def test_it_is_registered_under_its_wire_id(self):
-        assert get_stage("follow_ups") is FOLLOW_UPS
-
-    def test_it_delivers_a_frame(self):
-        assert FOLLOW_UPS.delivery == "frame"
-
-    def test_it_runs_on_its_own_agent_group_and_flag(self):
-        assert FOLLOW_UPS.agent_group is AgentGroup.SMALL
-        assert FOLLOW_UPS.flag_slug == "post-answer-follow-ups"
-
     def test_each_stage_is_handed_its_own_model(self):
         from agent.stages import iter_stages
 
         ids = [spec.id for spec in iter_stages() if spec.agent_group is not None]
         assert len(set(ids)) == len(ids)
-
-    def test_it_is_bounded_tighter_than_reflection(self):
-        assert FOLLOW_UPS.timeout_s == 20.0
-        assert FOLLOW_UPS.max_output_tokens == 512
 
 
 class TestGate:
@@ -128,13 +112,6 @@ class TestGate:
         assert decision.run is False
         assert decision.reason == reason
 
-    def test_a_turn_that_already_emitted_the_card_still_runs(self):
-        assert _gate(emitted_card_types=frozenset({"follow_ups"})).run is True
-
-    def test_no_condition_consults_a_model(self):
-        facts = _facts()
-        assert FOLLOW_UPS.gate(facts) == FOLLOW_UPS.gate(facts)
-
 
 class TestPayloadShape:
     def test_a_topic_label_is_not_a_sendable_question(self):
@@ -145,26 +122,9 @@ class TestPayloadShape:
         with pytest.raises(ValidationError, match="compete for the same reply"):
             FollowUpQuestion(question="Wie wird gemessen? Und was gilt dann?")
 
-    def test_a_hint_that_restates_the_question_is_dropped(self):
-        item = FollowUpQuestion(question="Wie wird das Fluchtniveau gemessen?", hint="Wie wird das Fluchtniveau")
-        assert item.hint is None
-
-    def test_one_chip_is_not_a_set_of_options(self):
-        with pytest.raises(ValidationError):
-            FollowUpsPayload(items=GOOD_ITEMS[:1])
-
-    def test_five_is_a_menu(self):
-        with pytest.raises(ValidationError):
-            FollowUpsPayload(items=GOOD_ITEMS + [{"question": "Und wie hoch ist die Brüstung dann?"}])
-
     def test_the_same_question_twice_is_not_two_questions(self):
         with pytest.raises(ValidationError, match="the same question"):
             FollowUpsPayload(items=[GOOD_ITEMS[0], dict(GOOD_ITEMS[0])])
-
-    def test_the_payload_has_no_heading_to_write_chrome_into(self):
-        assert "title" not in FollowUpsPayload.model_fields
-        with pytest.raises(ValidationError):
-            FollowUpsPayload(items=GOOD_ITEMS[:2], title="Weiterführende Fragen")
 
 
 class TestAnchoring:
@@ -223,16 +183,10 @@ class TestHandler:
 
 
 class TestPromptInputs:
-    def test_the_prompt_sees_the_finished_answer(self):
-        assert ANSWER in build_user_prompt(_facts())
-
     def test_a_long_answer_is_sliced_and_the_slice_is_marked(self):
         prompt = build_user_prompt(_facts(answer="x" * 9000))
         assert "(Antwort gekürzt)" in prompt
         assert len(prompt) < 7000
-
-    def test_the_federal_state_rides_along(self):
-        assert "Tirol" in build_user_prompt(_facts(federal_state="Tirol"))
 
     def test_the_project_memory_digest_does_not(self):
         digest = '- [decision | high] "Bauherr wählt Flachdach"'

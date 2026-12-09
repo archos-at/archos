@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/limits/enforce', () => ({ enforceLimit: vi.fn(async () => undefined) }))
 vi.mock('@/lib/workos/feature-flags', () => ({ enabledFlagsForOrganization: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', () => ({ withPlatformAccess: vi.fn(), withTenant: vi.fn() }))
@@ -15,7 +14,7 @@ vi.mock('./repository', () => ({
   insertReception: vi.fn(),
   stagedBytes: vi.fn(async () => ({ address: 0, organization: 0 })),
 }))
-vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(), putRawMessage: vi.fn(), stagingBucketFor: vi.fn() }))
+vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(), putRawMessage: vi.fn() }))
 
 import type { VerifiedSignature } from '@/lib/internal-auth'
 import { enforceLimit } from '@/lib/limits/enforce'

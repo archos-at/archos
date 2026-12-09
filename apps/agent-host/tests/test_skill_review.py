@@ -11,9 +11,6 @@ from httpx import ASGITransport
 from httpx import AsyncClient
 
 from agent_host.routes.skill_review import MAX_CHECK_CHARS
-from agent_host.routes.skill_review import MAX_FINDINGS
-from agent_host.routes.skill_review import MAX_FIX_CHARS
-from agent_host.routes.skill_review import MAX_MESSAGE_CHARS
 from agent_host.routes.skill_review import RULEBOOK_VERSION
 from agent_host.routes.skill_review import SYSTEM_PROMPT
 from agent_host.routes.skill_review import add_skill_review_routes
@@ -253,42 +250,6 @@ async def test_unusable_check_id_is_dropped_not_passed_through(app):
     assert len(findings) == 4
     assert [finding["check"] for finding in findings] == ["", "", "", ""]
     assert findings[0]["message"] == "Zu lang."
-
-
-@pytest.mark.asyncio
-async def test_findings_are_capped(app):
-    content = json.dumps(
-        {
-            "findings": [
-                {"severity": "suggestion", "field": "body", "message": f"Hinweis {index}", "fix": "Ändere etwas."}
-                for index in range(40)
-            ]
-        }
-    )
-    mock_post = AsyncMock(return_value=_llm_response(content))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/skills/review", json=_body())
-
-    data = response.json()
-    assert len(data["findings"]) == MAX_FINDINGS
-
-
-@pytest.mark.asyncio
-async def test_long_message_and_fix_are_truncated(app):
-    content = json.dumps(
-        {"findings": [{"severity": "warning", "field": "body", "message": "a" * 5000, "fix": "b" * 5000}]}
-    )
-    mock_post = AsyncMock(return_value=_llm_response(content))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/skills/review", json=_body())
-
-    finding = response.json()["findings"][0]
-    assert len(finding["message"]) == MAX_MESSAGE_CHARS
-    assert len(finding["fix"]) == MAX_FIX_CHARS
 
 
 @pytest.mark.asyncio

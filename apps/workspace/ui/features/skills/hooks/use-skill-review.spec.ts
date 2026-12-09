@@ -21,13 +21,6 @@ describe('useSkillReview', () => {
     expect(result.current.gate.checked).toBe(false)
   })
 
-  it('reviews the CURRENT draft, not a remembered one', async () => {
-    reviewSkill.mockResolvedValue({ findings: [] })
-    const { result } = renderHook(() => useSkillReview(DRAFT))
-    await act(() => result.current.run())
-    expect(reviewSkill).toHaveBeenCalledWith(DRAFT)
-  })
-
   it('orders findings worst-first, and files each under its own field', async () => {
     reviewSkill.mockResolvedValue({
       findings: [

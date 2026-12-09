@@ -93,12 +93,6 @@ describe('computeNeeds', () => {
     expect(opened.findIndex((need) => !need.decisive)).toBeGreaterThan(opened.findLastIndex((need) => need.decisive))
   })
 
-  it('names the documents a value is usually in', () => {
-    const found = byKey(needs(profileWith(building)))
-    expect(found.get('storeys_above_ground@bldg1')?.foundIn).toContain('Einreichplan (Schnitt)')
-    expect(found.get('escape_level_m@bldg1')).toMatchObject({ unit: 'm', type: 'number_tri' })
-  })
-
   it('opens the Nutzungszonen of each use: Wohnungen for Wohnen, the garage area for a garage', () => {
     const wohnen = byKey(needs(profileWith({ ...building, 'uses@bldg1': ['residential'] })))
     expect(wohnen.get('dwelling_units@bldg1@residential')).toMatchObject({

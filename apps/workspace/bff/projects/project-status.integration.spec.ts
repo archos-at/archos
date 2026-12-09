@@ -22,7 +22,6 @@ import { PROJECT_CLOSED_SQLSTATE } from './project-status'
 import { REVIEWER_READER } from '@/lib/documents/document-reader'
 import { PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
 
-vi.mock('server-only', () => ({}))
 
 const ROLES: Record<string, string[]> = {
   user_member: ['member'],
@@ -109,8 +108,8 @@ describe.skipIf(!url)('a closed project against Postgres', () => {
   const insertDocument = (filename: string, folderId: string | null, collection = COLLECTION) =>
     inTenant(() =>
       db.execute(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${filename}, ${`k/${STAMP}/${filename}`}, ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
       `)
     )
 

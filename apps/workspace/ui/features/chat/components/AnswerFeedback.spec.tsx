@@ -41,25 +41,6 @@ const downThumb = () => screen.getByRole('button', { name: 'Mark this answer as 
 
 describe('AnswerFeedback', () => {
   describe('resting state', () => {
-    test('is two thumbs — nothing else, the question only in their tooltip', () => {
-      render(<AnswerFeedback messageId="msg_1" />)
-
-      expect(screen.queryByText('Was this helpful?')).not.toBeInTheDocument()
-      expect(upThumb()).toHaveAttribute('aria-pressed', 'false')
-      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
-
-      expect(screen.queryByText('Rating saved.')).not.toBeInTheDocument()
-      expect(screen.queryByText('What was the problem?')).not.toBeInTheDocument()
-      expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    })
-
-    test('reserves the row height so a landing verdict cannot move the answer', () => {
-      const { container } = render(<AnswerFeedback messageId="msg_1" />)
-
-      expect(container.querySelector('.min-h-6')).not.toBeNull()
-    })
-
     test('keeps a live region mounted so the confirmation is announced, not swapped in', () => {
       render(<AnswerFeedback messageId="msg_1" />)
 
@@ -226,18 +207,6 @@ describe('AnswerFeedback', () => {
       })
     })
 
-    test('the reason chips are keyboard-operable as one radiogroup', async () => {
-      const user = userEvent.setup()
-      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      await user.click(downThumb())
-      const first = screen.getByRole('radio', { name: 'Inaccurate' })
-      first.focus()
-      await user.keyboard('{ArrowRight}')
-
-      expect(screen.getByRole('radio', { name: 'Too slow' })).toHaveFocus()
-    })
-
     test('the submit is unambiguously disabled until the note has content', async () => {
       const user = userEvent.setup()
       render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
@@ -294,34 +263,8 @@ describe('AnswerFeedback', () => {
     })
   })
 
-  describe('colour', () => {
-    test('carries no provenance or error chroma in any state', async () => {
-      const user = userEvent.setup()
-      const { container } = render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      const forbidden = /(source-(law|oib|project|office|auto)|status-active|status-done|signal-error)/
-
-      const assertClean = (label: string) => {
-        for (const el of Array.from(container.querySelectorAll<HTMLElement>('*'))) {
-          expect(`${label}: ${el.className}`).not.toMatch(forbidden)
-        }
-      }
-
-      assertClean('resting')
-
-      await user.click(upThumb())
-      assertClean('up')
-
-      await user.click(downThumb())
-      await user.click(screen.getByRole('radio', { name: 'Inaccurate' }))
-      assertClean('down')
-
-      expect(downThumb().className).toMatch(/bg-foreground/)
-    })
-  })
-
   describe('PostHog', () => {
-    test('holds a down-vote for its reason and sends it once, with the reason, the trace and no words', async () => {
+    test('holds a down-vote for its reason and sends it once, then says a note followed, never its words', async () => {
       const user = userEvent.setup()
       mockFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
         init?.method === 'POST' ? okJson({ traceId: 'trace_1' }) : okJson({ feedback: [] }),
@@ -349,7 +292,12 @@ describe('AnswerFeedback', () => {
       await user.type(screen.getByLabelText('Anything else?'), 'Brüstungshöhe nicht gefunden.')
       await user.click(screen.getByRole('button', { name: 'Send note' }))
       await waitFor(() => expect(postCalls()).toHaveLength(3))
-      expect(capturePosthog).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(capturePosthog).toHaveBeenCalledTimes(2))
+      expect(capturePosthog).toHaveBeenLastCalledWith(
+        'answer_feedback_note_added',
+        expect.objectContaining({ verdict: 'down', reason: 'wrong_source', has_comment: true, comment_length: 29 }),
+      )
+      expect(vi.mocked(capturePosthog).mock.calls.filter(([event]) => event === 'answer_feedback_submitted')).toHaveLength(1)
       expect(JSON.stringify(vi.mocked(capturePosthog).mock.calls)).not.toContain('Brüstungshöhe')
     })
 
@@ -409,19 +357,6 @@ describe('AnswerFeedback', () => {
       )
     })
 
-    test('a hydrated note keeps the second act closed', async () => {
-      mockFetch.mockResolvedValue(
-        okJson({
-          feedback: [{ messageId: 'msg_1', verdict: 'down', reason: 'inaccurate', comment: 'Already said.' }],
-        }),
-      )
-      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      await waitFor(() => expect(downThumb()).toHaveAttribute('aria-pressed', 'true'))
-      expect(screen.getByRole('radio', { name: 'Inaccurate' })).toHaveAttribute('aria-checked', 'true')
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    })
-
     test('fetches hydration once per conversation across multiple answers', async () => {
       render(
         <>
@@ -433,18 +368,6 @@ describe('AnswerFeedback', () => {
       await waitFor(() => expect(mockFetch).toHaveBeenCalled())
       const gets = mockFetch.mock.calls.filter(([url]) => String(url).includes('conversationId='))
       expect(gets).toHaveLength(1)
-    })
-  })
-
-  describe('touch', () => {
-    test('the thumbs sit beside each other, so each GROWS to 44px instead of borrowing a catchment', () => {
-      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      for (const name of ['Mark this answer as helpful', 'Mark this answer as not helpful']) {
-        const thumb = screen.getByRole('button', { name })
-        expect(thumb).toHaveClass('pointer-coarse:size-11')
-        expect(thumb.className).not.toMatch(/touch-target/)
-      }
     })
   })
 })

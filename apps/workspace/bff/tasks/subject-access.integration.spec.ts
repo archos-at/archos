@@ -35,7 +35,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { FolderClearance } from '@/lib/authz/folder-access'
 import { NO_RATINGS_FILTERS, type FeedbackQuery } from '@/lib/feedback/filters'
 
-vi.mock('server-only', () => ({}))
 
 const STAMP = Date.now()
 const ORG = `org_subj_${STAMP}`
@@ -221,8 +220,8 @@ describe.skipIf(!url)('revision tasks judged by their document’s current folde
       first(
         await inOrg(() =>
           db.execute<{ id: string }>(sql`
-            insert into documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-            values (${ORG}, ${CLEARED}, 'angebot.md', ${`k/subj/${STAMP}`}, ${collection}, 'completed', 'project', ${projectId}::uuid, ${openFolder}::uuid)
+            insert into documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+            values (${ORG}, ${CLEARED}, 'angebot.md', gen_random_uuid(), ${collection}, 'completed', 'project', ${projectId}::uuid, ${openFolder}::uuid)
             returning id`)
         )
       ).id

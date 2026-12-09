@@ -149,11 +149,11 @@ export const LimitEditor: FC<{
           </Field>
         </div>
         <DialogFooter>
-          <Button onClick={save} disabled={busy || !limitsValid}>
+          <Button onClick={() => void save()} disabled={busy || !limitsValid}>
             {tCommon('actions.save')}
           </Button>
           {current && (
-            <Button variant="ghost" onClick={remove} disabled={busy}>
+            <Button variant="ghost" onClick={() => void remove()} disabled={busy}>
               <Trash2 className="mr-1 size-3.5" aria-hidden />
               {t('budgets.removePolicy')}
             </Button>

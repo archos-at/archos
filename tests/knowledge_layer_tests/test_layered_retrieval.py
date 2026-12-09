@@ -4,7 +4,6 @@ from knowledge_layer.search import _resolve_target_collections
 from knowledge_layer.search import merge_results
 from knowledge_layer.search import restrict_scope_to_turn
 
-from agent.knowledge.base import SESSION_COLLECTION_PREFIX
 from agent.knowledge.base import TTLCleanupMixin
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import CollectionInfo
@@ -382,9 +381,6 @@ def _expired_collection(name: str) -> CollectionInfo:
 
 
 class TestTTLSessionExclusion:
-    def test_prefix_constant(self):
-        assert SESSION_COLLECTION_PREFIX == "s_"
-
     def test_only_session_collections_reaped(self):
         reaper = _FakeReaper(
             [

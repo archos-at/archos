@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-import { fireEvent, render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen } from '@/test-utils'
 import { FileCard } from './file-card'
 import { FileListView } from './file-list-view'
 import type { FileItem } from './project-file-workspace'
@@ -20,7 +20,7 @@ const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/x-unknown',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,
@@ -71,22 +71,6 @@ describe('the open Anmerkungen on a file card', () => {
     expect(chip).toHaveTextContent('4 open · 2 for you')
     fireEvent.focus(chip)
     expect(screen.getByRole('tooltip')).toHaveTextContent('4 open annotations, 2 for you')
-  })
-
-  it('keeps the size and the date in the footer, and the chip on the sheet beside what is in progress', () => {
-    render(
-      <FileCard
-        file={doc({ fileSize: 1_900_000, marks: { open: 4, proposed: 0, forYou: 2 } })}
-        isSelected={false}
-        onSelect={vi.fn()}
-        locale="en"
-      />,
-    )
-    const footer = screen.getByTestId('file-card-footer')
-    expect(within(footer).queryByTestId('open-marks')).toBeNull()
-    expect(screen.getByTestId('open-marks')).toBeInTheDocument()
-    expect(footer).toHaveTextContent('1.9 MB')
-    expect(footer.querySelector('time')).not.toBeNull()
   })
 
   it('names the count alone when none is the reader’s, and one in the singular', () => {

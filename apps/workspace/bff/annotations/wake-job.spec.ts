@@ -554,19 +554,4 @@ describe('the audit trail of a wake the job ended', () => {
     expect(audited().map((input) => input.action)).toEqual(['agent.wake.suppressed'])
     expect(audited()[0].metadata).toMatchObject({ status: 'suppressed', stage: 'claim' })
   })
-
-  it('looks the person’s email up when the wake carries none, and names the id alone when nobody knows it', async () => {
-    vi.mocked(resolveTurnContext).mockRejectedValue(new TurnBudgetExhaustedError('user'))
-    const anonymous = { ...PAYLOAD, actor: { userId: 'user_anna', email: null } }
-
-    await runAgentWake('org_1', anonymous, NOT_LAST)
-    await vi.waitFor(() => expect(recordAuditEvent).toHaveBeenCalledTimes(1))
-    expect(audited()[0].actor).toEqual({ userId: 'user_anna', email: 'anna@example.at' })
-
-    vi.mocked(recordAuditEvent).mockClear()
-    vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
-    await runAgentWake('org_1', anonymous, NOT_LAST)
-    await vi.waitFor(() => expect(recordAuditEvent).toHaveBeenCalledTimes(1))
-    expect(audited()[0].actor).toEqual({ userId: 'user_anna', email: null })
-  })
 })

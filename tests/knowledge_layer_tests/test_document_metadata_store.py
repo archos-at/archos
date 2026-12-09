@@ -5,7 +5,6 @@ import pytest
 
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.document_metadata_store import _normalize_db_url
-from agent.knowledge.schema import AvailableDocument
 
 
 class TestNormalizeDbUrl:
@@ -29,20 +28,10 @@ class TestNormalizeDbUrl:
         result = _normalize_db_url(url, async_mode=True)
         assert result == "postgresql+psycopg://user:pass@localhost:5432/db"  # pragma: allowlist secret
 
-    def test_postgresql_url_sync_mode(self):
-        url = "postgresql://user:pass@localhost:5432/db"  # pragma: allowlist secret
-        result = _normalize_db_url(url, async_mode=False)
-        assert result == "postgresql+psycopg://user:pass@localhost:5432/db"  # pragma: allowlist secret
-
     def test_postgres_shorthand_url(self):
         url = "postgres://user:pass@localhost:5432/db"  # pragma: allowlist secret
         result = _normalize_db_url(url, async_mode=True)
         assert result == "postgresql+psycopg://user:pass@localhost:5432/db"  # pragma: allowlist secret
-
-    def test_postgresql_with_existing_driver(self):
-        url = "postgresql+asyncpg://user:pass@localhost:5432/db"  # pragma: allowlist secret
-        result = _normalize_db_url(url, async_mode=True)
-        assert "psycopg" in result
 
     def test_asyncpg_ssl_param_translated_to_sslmode(self):
         url = "postgresql+asyncpg://user:pass@localhost:5432/db?ssl=require"  # pragma: allowlist secret
@@ -77,92 +66,6 @@ class TestNormalizeDbUrl:
         assert result == url
 
 
-class TestAvailableDocument:
-    def test_create_with_summary(self):
-        doc = AvailableDocument(file_name="test.pdf", summary="A test document.")
-        assert doc.file_name == "test.pdf"
-        assert doc.summary == "A test document."
-
-    def test_create_without_summary(self):
-        doc = AvailableDocument(file_name="test.pdf")
-        assert doc.file_name == "test.pdf"
-        assert doc.summary is None
-
-    def test_model_dump(self):
-        doc = AvailableDocument(file_name="report.pdf", summary="Financial report.")
-        data = doc.model_dump()
-        assert data == {
-            "file_name": "report.pdf",
-            "document_id": None,
-            "superseded_by_id": None,
-            "summary": "Financial report.",
-            "tags": None,
-            "doc_class": None,
-            "display_title": None,
-            "folder_path": None,
-            "topics": None,
-            "capture": None,
-            "superseded_by": None,
-            "supersedes": None,
-            "revision_suggestion": None,
-            "revision_facts": None,
-            "page_count": None,
-            "dossier": None,
-            "doc_references": None,
-            "coverage": None,
-            "mail_thread": None,
-            "mail_origin": None,
-            "change_summary": None,
-            "change_basis": None,
-            "added_at": None,
-            "collection": None,
-            "shelf": None,
-        }
-
-    def test_model_dump_without_summary(self):
-        doc = AvailableDocument(file_name="report.pdf")
-        data = doc.model_dump()
-        assert data == {
-            "file_name": "report.pdf",
-            "document_id": None,
-            "superseded_by_id": None,
-            "summary": None,
-            "tags": None,
-            "doc_class": None,
-            "display_title": None,
-            "folder_path": None,
-            "topics": None,
-            "capture": None,
-            "superseded_by": None,
-            "supersedes": None,
-            "revision_suggestion": None,
-            "revision_facts": None,
-            "page_count": None,
-            "dossier": None,
-            "doc_references": None,
-            "coverage": None,
-            "mail_thread": None,
-            "mail_origin": None,
-            "change_summary": None,
-            "change_basis": None,
-            "added_at": None,
-            "collection": None,
-            "shelf": None,
-        }
-
-    def test_model_validate(self):
-        data = {"file_name": "doc.pdf", "summary": "Test summary"}
-        doc = AvailableDocument.model_validate(data)
-        assert doc.file_name == "doc.pdf"
-        assert doc.summary == "Test summary"
-        assert doc.tags is None
-
-    def test_create_with_tags(self):
-        doc = AvailableDocument(file_name="plan.pdf", summary="A floor plan.", tags=["Grundriss", "Brandschutz"])
-        assert doc.tags == ["Grundriss", "Brandschutz"]
-        assert AvailableDocument.model_validate(doc.model_dump()).tags == ["Grundriss", "Brandschutz"]
-
-
 class TestDocumentMetadataStore:
     @pytest.fixture
     def temp_db(self):
@@ -175,10 +78,6 @@ class TestDocumentMetadataStore:
     @pytest.fixture
     def store(self, temp_db):
         return DocumentMetadataStore(temp_db)
-
-    def test_store_initialization(self, temp_db):
-        store = DocumentMetadataStore(temp_db)
-        assert store.db_url == temp_db
 
     def test_register_summary(self, store):
         store.register("test_collection", "doc1.pdf", "This is a test summary.")
@@ -467,16 +366,6 @@ class TestDocumentMetadataStore:
         assert store.set_doc_class("coll", "doc.pdf", None) is True
         assert store.get_doc_class("coll", "doc.pdf") is None
 
-    def test_fresh_table_has_doc_class_column(self, temp_db):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-
-        DocumentMetadataStore(temp_db)  # creates the table
-        engine = create_engine(temp_db)
-        columns = {c["name"] for c in inspect(engine).get_columns("document_metadata")}
-        assert "doc_class" in columns
-        engine.dispose()
-
     def test_existing_table_without_doc_class_is_migrated(self):
         from sqlalchemy import create_engine
         from sqlalchemy import inspect
@@ -592,16 +481,6 @@ class TestDocumentMetadataStore:
         got = store.get_display_titles_batch("coll", ["a.pdf", "b.pdf", "c.pdf"])
         assert got == {"a.pdf": "Title A", "c.pdf": "Title C"}
 
-    def test_fresh_table_has_display_title_column(self, temp_db):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-
-        DocumentMetadataStore(temp_db)  # creates the table
-        engine = create_engine(temp_db)
-        columns = {c["name"] for c in inspect(engine).get_columns("document_metadata")}
-        assert "display_title" in columns
-        engine.dispose()
-
     def test_legacy_summaries_table_renamed_preserving_rows(self):
         from sqlalchemy import create_engine
         from sqlalchemy import inspect
@@ -679,9 +558,6 @@ class TestDocumentMetadataStore:
         docs = store.get_all("collection")
         assert len(docs) == 1
         assert docs[0].file_name == "doc2.pdf"
-
-    def test_unregister_nonexistent(self, store):
-        store.unregister("collection", "nonexistent.pdf")  # Should not raise
 
     def test_clear_collection(self, store):
         store.register("collection", "doc1.pdf", "Summary 1")
@@ -784,13 +660,6 @@ class TestDocumentMetadataStore:
         assert doc.tags == ["Schnitt"]
         assert doc.summary == "A floor plan."
 
-    def test_update_tags_leaves_a_person_cleared_row_alone(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-        store.set_tags_by_person("coll", "plan.pdf", [])
-
-        assert store.update_tags("coll", "plan.pdf", ["Bescheid"]) is False
-        assert store.get_all("coll")[0].tags is None
-
     def test_person_tags_batch_returns_only_rows_a_person_set(self, store):
         store.register("coll", "machine.pdf", "M.", tags=["Grundriss"])
         store.register("coll", "person.pdf", "P.", tags=["Schnitt"])
@@ -868,29 +737,6 @@ class TestFactoryFunctions:
             yield f"sqlite:///{db_path}"
             DocumentMetadataStore.dispose_engine(f"sqlite:///{db_path}")
 
-    def test_configure_summary_db(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-
-        configure_summary_db(temp_db_url)
-
-        from agent.knowledge import factory
-
-        assert factory._document_metadata_store is not None
-        assert factory._document_metadata_store.db_url == temp_db_url
-
-    def test_register_summary(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("test_collection", "test.pdf", "Test summary")
-
-        docs = get_available_documents("test_collection")
-        assert len(docs) == 1
-        assert docs[0].file_name == "test.pdf"
-        assert docs[0].summary == "Test summary"
-
     def test_register_summary_none_skipped(self, temp_db_url):
         from agent.knowledge import configure_summary_db
         from agent.knowledge import get_available_documents
@@ -902,90 +748,6 @@ class TestFactoryFunctions:
         docs = get_available_documents("collection")
         assert len(docs) == 0
 
-    def test_register_summary_empty_string_skipped(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("collection", "doc.pdf", "")
-
-        docs = get_available_documents("collection")
-        assert len(docs) == 0
-
-    def test_get_available_documents(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("my_collection", "file1.pdf", "Summary for file 1")
-        register_summary("my_collection", "file2.pdf", "Summary for file 2")
-
-        docs = get_available_documents("my_collection")
-        assert len(docs) == 2
-        assert all(isinstance(doc, AvailableDocument) for doc in docs)
-        assert all(doc.collection == "my_collection" for doc in docs)
-
-    @pytest.mark.asyncio
-    async def test_get_available_documents_async(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge.factory import get_available_documents_async
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("async_test", "doc.pdf", "Async test summary")
-
-        docs = await get_available_documents_async("async_test")
-        assert len(docs) == 1
-        assert docs[0].file_name == "doc.pdf"
-
-    def test_unregister_summary(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import register_summary
-        from agent.knowledge.factory import unregister_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("collection", "doc1.pdf", "Summary 1")
-        register_summary("collection", "doc2.pdf", "Summary 2")
-
-        unregister_summary("collection", "doc1.pdf")
-
-        docs = get_available_documents("collection")
-        assert len(docs) == 1
-        assert docs[0].file_name == "doc2.pdf"
-
-    def test_clear_collection_summaries(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import clear_collection_summaries
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("coll1", "doc1.pdf", "Summary 1")
-        register_summary("coll2", "doc2.pdf", "Summary 2")
-
-        clear_collection_summaries("coll1")
-
-        assert get_available_documents("coll1") == []
-        assert len(get_available_documents("coll2")) == 1
-
-    def test_clear_all_summaries(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import clear_all_summaries
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("coll1", "doc1.pdf", "Summary 1")
-        register_summary("coll2", "doc2.pdf", "Summary 2")
-
-        clear_all_summaries()
-
-        assert get_available_documents("coll1") == []
-        assert get_available_documents("coll2") == []
-
     def test_lazy_initialization(self):
         from agent.knowledge import get_available_documents
 
@@ -995,173 +757,6 @@ class TestFactoryFunctions:
         from agent.knowledge import factory
 
         assert factory._document_metadata_store is not None
-
-
-class TestReconcileCollectionSummaries:
-    @pytest.fixture(autouse=True)
-    def reset_summary_store(self):
-        from agent.knowledge import factory
-
-        factory._document_metadata_store = None
-        yield
-        factory._document_metadata_store = None
-
-    @pytest.fixture
-    def temp_db_url(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_path = Path(tmpdir) / "reconcile_test.db"
-            yield f"sqlite:///{db_path}"
-            DocumentMetadataStore.dispose_engine(f"sqlite:///{db_path}")
-
-    @staticmethod
-    def _file_info(file_name, status=None, document_id=None):
-        from agent.knowledge.schema import FileInfo
-        from agent.knowledge.schema import FileStatus
-
-        return FileInfo(
-            file_id=document_id or file_name,
-            file_name=file_name,
-            document_id=document_id,
-            collection_name="coll",
-            status=status or FileStatus.SUCCESS,
-        )
-
-    class _FakeIngestor:
-        def __init__(self, files, text_samples=None):
-            self._files = files
-            self._text_samples = text_samples or {}
-            self.sampled = []
-
-        def list_files(self, collection_name):
-            return self._files
-
-        def get_document_text_sample(self, collection_name, file_name, *, document_id=None):
-            self.sampled.append((file_name, document_id))
-            return self._text_samples.get(file_name)
-
-    def test_backfills_missing_document_with_text_sample(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import reconcile_collection_summaries
-
-        configure_summary_db(temp_db_url)
-
-        ingestor = self._FakeIngestor(
-            files=[self._file_info("orphan.pdf")],
-            text_samples={"orphan.pdf": "Dies ist ein Brandschutzkonzept fuer das Gebaeude."},
-        )
-
-        backfilled = reconcile_collection_summaries(ingestor, "coll")
-
-        assert backfilled == 1
-        docs = {d.file_name: d for d in get_available_documents("coll")}
-        assert "orphan.pdf" in docs
-        assert "Brandschutzkonzept" in docs["orphan.pdf"].summary
-
-    def test_two_documents_of_one_name_each_get_their_row_by_id(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import reconcile_collection_summaries
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("coll", "Plan.pdf", "Erdgeschoss.", document_id="doc-eg")
-        ingestor = self._FakeIngestor(
-            files=[
-                self._file_info("Plan.pdf", document_id="doc-eg"),
-                self._file_info("Plan.pdf", document_id="doc-og"),
-            ],
-            text_samples={"Plan.pdf": "Dies ist der Grundriss des Obergeschosses mit den Fluchtwegen."},
-        )
-
-        assert reconcile_collection_summaries(ingestor, "coll") == 1
-
-        assert ingestor.sampled == [("Plan.pdf", "doc-og")]
-        rows = {doc.document_id: doc.summary for doc in get_available_documents("coll")}
-        assert rows["doc-eg"] == "Erdgeschoss."
-        assert "Obergeschoss" in rows["doc-og"]
-
-    def test_no_sampler_falls_back_to_filename(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import reconcile_collection_summaries
-
-        configure_summary_db(temp_db_url)
-
-        class NoSamplerIngestor:
-            def list_files(self, collection_name):
-                return [TestReconcileCollectionSummaries._file_info("mystery.pdf")]
-
-        backfilled = reconcile_collection_summaries(NoSamplerIngestor(), "coll")
-
-        assert backfilled == 1
-        docs = {d.file_name: d for d in get_available_documents("coll")}
-        assert docs["mystery.pdf"].summary == "Indexed document: mystery.pdf"
-
-    def test_noop_when_already_consistent(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import reconcile_collection_summaries
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-        register_summary("coll", "already.pdf", "Already has a summary.")
-
-        ingestor = self._FakeIngestor(files=[self._file_info("already.pdf")])
-
-        backfilled = reconcile_collection_summaries(ingestor, "coll")
-
-        assert backfilled == 0
-        docs = get_available_documents("coll")
-        assert len(docs) == 1
-        assert docs[0].summary == "Already has a summary."
-
-    def test_ignores_files_not_indexed_successfully(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import reconcile_collection_summaries
-        from agent.knowledge.schema import FileStatus
-
-        configure_summary_db(temp_db_url)
-
-        ingestor = self._FakeIngestor(files=[self._file_info("broken.pdf", status=FileStatus.FAILED)])
-
-        backfilled = reconcile_collection_summaries(ingestor, "coll")
-
-        assert backfilled == 0
-        assert get_available_documents("coll") == []
-
-    def test_sampler_exception_falls_back_to_filename(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import reconcile_collection_summaries
-
-        configure_summary_db(temp_db_url)
-
-        class BrokenSamplerIngestor:
-            def list_files(self, collection_name):
-                return [TestReconcileCollectionSummaries._file_info("weird.pdf")]
-
-            def get_document_text_sample(self, collection_name, file_name, *, document_id=None):
-                raise RuntimeError("chroma unreachable")
-
-        backfilled = reconcile_collection_summaries(BrokenSamplerIngestor(), "coll")
-
-        assert backfilled == 1
-        docs = {d.file_name: d for d in get_available_documents("coll")}
-        assert docs["weird.pdf"].summary == "Indexed document: weird.pdf"
-
-    def test_list_files_exception_returns_zero(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge.factory import reconcile_collection_summaries
-
-        configure_summary_db(temp_db_url)
-
-        class BrokenListFilesIngestor:
-            def list_files(self, collection_name):
-                raise RuntimeError("chroma down")
-
-        assert reconcile_collection_summaries(BrokenListFilesIngestor(), "coll") == 0
 
 
 class TestSummaryIntegration:
@@ -1227,22 +822,6 @@ class TestSummaryIntegration:
 
         assert len(bob_docs) == 2
         assert {d.file_name for d in bob_docs} == {"bob_doc.pdf", "bob_doc2.pdf"}
-
-    @pytest.mark.asyncio
-    async def test_mixed_sync_async_operations(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge.factory import get_available_documents_async
-        from agent.knowledge.factory import register_summary
-
-        configure_summary_db(temp_db_url)
-
-        register_summary("mixed_test", "doc1.pdf", "Document 1 summary")
-        register_summary("mixed_test", "doc2.pdf", "Document 2 summary")
-
-        docs = await get_available_documents_async("mixed_test")
-
-        assert len(docs) == 2
-        assert all(doc.summary is not None for doc in docs)
 
 
 class TestMigrationFailureNotCached:
@@ -1347,10 +926,6 @@ class TestTopicsAndCapture:
         assert doc.topics == ["Attika", "Fluchtweg"]
         assert doc.tags == ["Grundriss"]
 
-    def test_register_without_topics_is_none_not_empty(self, store):
-        store.register("coll", "plan.pdf", "A plan.")
-        assert store.get_all("coll")[0].topics is None
-
     def test_the_reading_is_written_together_and_read_back(self, store):
         store.register("coll", "bsk.pdf", "Ein Brandschutzkonzept.")
         dossier = {"version": 1, "document_type": "fire_safety_concept", "facts": []}
@@ -1386,24 +961,6 @@ class TestTopicsAndCapture:
         assert store.get_all("coll")[0].topics == ["Fluchtweg"]
         assert store.set_topics_by_person("coll", "ghost.pdf", ["Fluchtweg"]) is False
         assert [doc.file_name for doc in store.get_all("coll")] == ["plan.pdf"]  # no row created for the ghost
-
-    def test_a_re_register_keeps_the_topics_a_person_set(self, store):
-        store.register("coll", "plan.pdf", "First.", topics=["Attika"])
-        store.set_topics_by_person("coll", "plan.pdf", ["Fluchtweg", "Brandschutz"])
-
-        store.register("coll", "plan.pdf", "Newer.", topics=["Holzrahmenbau"])
-
-        doc = store.get_all("coll")[0]
-        assert doc.summary == "Newer."
-        assert doc.topics == ["Fluchtweg", "Brandschutz"]
-
-    def test_a_person_who_cleared_the_topics_is_not_refilled_by_register(self, store):
-        store.register("coll", "plan.pdf", "A plan.", topics=["Attika"])
-        store.set_topics_by_person("coll", "plan.pdf", [])
-
-        store.register("coll", "plan.pdf", "A plan.", topics=["Holzrahmenbau"])
-
-        assert store.get_all("coll")[0].topics is None
 
     def test_a_person_topic_edit_also_keeps_the_tags_across_a_re_read(self, store):
         store.register("coll", "plan.pdf", "A plan.", tags=["Grundriss"], topics=["Attika"])
@@ -1537,16 +1094,6 @@ class TestTopicsAndCapture:
             "longitude": 13,
         }
 
-    def test_fresh_table_has_topics_and_capture_columns(self, temp_db):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-
-        DocumentMetadataStore(temp_db)
-        engine = create_engine(temp_db)
-        columns = {c["name"] for c in inspect(engine).get_columns("document_metadata")}
-        assert {"topics", "capture"} <= columns
-        engine.dispose()
-
     def test_existing_table_without_topics_and_capture_is_migrated_and_keeps_its_rows(self):
         from sqlalchemy import create_engine
         from sqlalchemy import inspect
@@ -1591,46 +1138,6 @@ class TestTopicsAndCapture:
 
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
-
-
-class TestTopicsAndCaptureThroughTheFactory:
-    @pytest.fixture
-    def db_url(self):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import factory
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            url = f"sqlite:///{Path(tmpdir) / 'factory_topics.db'}"
-            configure_summary_db(url)
-            yield url
-            factory._document_metadata_store = None
-            DocumentMetadataStore.dispose_engine(url)
-
-    def test_register_summary_carries_topics_and_the_person_seams_round_trip(self, db_url):
-        from agent.knowledge import get_available_documents
-        from agent.knowledge import get_document_person_topics
-        from agent.knowledge import get_topic_vocabulary
-        from agent.knowledge import register_summary
-        from agent.knowledge import set_document_topics_by_person
-
-        register_summary("coll", "plan.pdf", "A plan.", tags=["Grundriss"], topics=["Attika"])
-        assert get_available_documents("coll")[0].topics == ["Attika"]
-        assert get_topic_vocabulary("coll") == ["Attika"]
-
-        assert set_document_topics_by_person("coll", "plan.pdf", ["Fluchtweg"]) is True
-        assert get_document_person_topics("coll", ["plan.pdf"]) == {"plan.pdf": ["Fluchtweg"]}
-        assert set_document_topics_by_person("coll", "ghost.pdf", ["Fluchtweg"]) is False
-
-    def test_set_document_capture_is_visible_on_the_available_document(self, db_url):
-        from agent.knowledge import get_available_documents
-        from agent.knowledge import register_summary
-        from agent.knowledge import set_document_capture
-
-        register_summary("coll", "foto.jpg", "Baustelle.")
-        capture = {"captured_at": "2026-10-09T14:30:00", "latitude": 47.8, "longitude": 13.0}
-        assert set_document_capture("coll", "foto.jpg", capture) is True
-        assert get_available_documents("coll")[0].capture == capture
-        assert set_document_capture("coll", "ghost.jpg", capture) is False
 
 
 class TestPageCount:

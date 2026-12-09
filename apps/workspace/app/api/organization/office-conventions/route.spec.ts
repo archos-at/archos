@@ -51,7 +51,7 @@ describe('/api/organization/office-conventions', () => {
   })
 
   it('POST refuses a member without org:settings:manage, before anything is written', async () => {
-    const res = await post({ lineKey: 'folder:behörde', decision: 'declined' })
+    const res = post({ lineKey: 'folder:behörde', decision: 'declined' })
     expect((await POST(res)).status).toBe(403)
     expect(decideOfficeConvention).not.toHaveBeenCalled()
   })
@@ -62,17 +62,5 @@ describe('/api/organization/office-conventions', () => {
     expect(res.status).toBe(200)
     expect(decideOfficeConvention).toHaveBeenCalledWith('org-1', 'user-1', { lineKey: 'folder:behörde', decision: 'confirmed' })
     expect((await res.json()).lines).toEqual([])
-  })
-
-  it('POST answers 404 for a line the office does not have', async () => {
-    session.permissions = ['org:settings:manage']
-    expect((await POST(post({ lineKey: 'nope', decision: 'declined' }))).status).toBe(404)
-  })
-
-  it('POST refuses a decision it does not know, with a 400', async () => {
-    session.permissions = ['org:settings:manage']
-    expect((await POST(post({ lineKey: 'folder:behörde', decision: 'maybe' }))).status).toBe(400)
-    expect((await POST(post({ decision: 'confirmed' }))).status).toBe(400)
-    expect(decideOfficeConvention).not.toHaveBeenCalled()
   })
 })

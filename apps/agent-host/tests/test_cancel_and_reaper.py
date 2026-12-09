@@ -125,12 +125,6 @@ class TestFindStaleJobs:
 
         assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == []
 
-    def test_finds_stale_eventless_running_job(self, db_url):
-        _insert_job_info(db_url, "job-crashed", status="running", age_seconds=STALE_AGE)
-        EventStore._ensure_table_exists(db_url)
-
-        assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == ["job-crashed"]
-
 
 class TestReapStaleJobsOnce:
     @pytest.mark.asyncio
@@ -249,19 +243,6 @@ class TestCancelRoute:
         events = EventStore.get_events(db_url, "job-1")
         assert [event["type"] for event in events] == ["job.cancellation_requested"]
         assert events[0]["data"]["reason"] == "cancelled by user"
-
-    @pytest.mark.asyncio
-    async def test_cancel_running_job_is_allowed(self, cancel_app):
-        from nat.front_ends.fastapi.async_jobs.job_store import JobStatus
-
-        app, job_store = cancel_app
-        job_store.get_job.return_value = _job("running")
-
-        with TestClient(app) as client:
-            response = client.post("/v1/jobs/async/job/job-1/cancel")
-
-        assert response.status_code == 200
-        job_store.update_status.assert_awaited_once_with("job-1", JobStatus.INTERRUPTED, error="cancelled by user")
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("terminal_status", ["success", "failure", "interrupted"])

@@ -254,6 +254,8 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
         parts: {
           overdue: 'overdue',
           due_soon: 'due_soon',
+          nudged: 'nudged',
+          done: 'done',
           person: 'assigned',
           piloti: 'assigned',
           due: 'redated',

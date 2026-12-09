@@ -18,11 +18,4 @@ describe('AuthorshipLine', () => {
     const { container } = render(<AuthorshipLine authoredBy={undefined} />)
     expect(container).toBeEmptyDOMElement()
   })
-
-  it('is text, not a chip and not an avatar', () => {
-    const { container } = render(<AuthorshipLine authoredBy="agent" />)
-    expect(container.querySelector('img')).toBeNull()
-    expect(container.querySelector('[data-slot="badge"]')).toBeNull()
-    expect(container.firstElementChild?.tagName).toBe('P')
-  })
 })

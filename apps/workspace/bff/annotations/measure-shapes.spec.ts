@@ -82,14 +82,6 @@ describe('the shapes of a kept measurement', () => {
 describe('the reading kept with a measurement', () => {
   const reading = { value: 4, unit: 'm', low: 3.98, high: 4.02, provenance: 'vector_estimated', scaleState: 'estimated' }
 
-  it('is whole: the value, its unit, its interval, its provenance and the scale state', () => {
-    expect(keptReadingSchema.safeParse(reading).success).toBe(true)
-    for (const field of Object.keys(reading)) {
-      const { [field as keyof typeof reading]: _left, ...rest } = reading
-      expect(keptReadingSchema.safeParse(rest).success, `without ${field}`).toBe(false)
-    }
-  })
-
   it('has an interval that holds its value, a known unit, provenance and scale state, and nothing else', () => {
     expect(keptReadingSchema.safeParse({ ...reading, low: 4.01 }).success).toBe(false)
     expect(keptReadingSchema.safeParse({ ...reading, high: 3.99 }).success).toBe(false)

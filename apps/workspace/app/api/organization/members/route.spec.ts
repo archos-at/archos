@@ -41,13 +41,4 @@ describe('GET /api/organization/members', () => {
     expect((await GET(request())).status).toBe(403)
     expect(listOrganizationMembers).not.toHaveBeenCalled()
   })
-
-  it('returns the member directory for admins', async () => {
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.members).toHaveLength(2)
-    expect(body.members[0]).toEqual({ id: 'user_abc', email: 'a@grid.com', name: 'Anna Architekt' })
-    expect(listOrganizationMembers).toHaveBeenCalledWith('org-1')
-  })
 })

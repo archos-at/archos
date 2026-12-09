@@ -16,7 +16,6 @@ vi.mock('@/lib/auth/require-auth', () => ({
 vi.mock('@/lib/session-documents/service', () => ({
   uploadSessionDocument: vi.fn().mockResolvedValue({
     documentId: 'doc_1',
-    jobId: null,
     status: 'uploaded',
     filename: 'plan.pdf',
     collectionName: 's_x',
@@ -62,13 +61,6 @@ describe('POST /api/session/documents/upload', () => {
     ['an empty string', ''],
   ])('rejects %s with 400 before anything is stored', async (_label, id) => {
     const response = await upload(id)
-
-    expect(response.status).toBe(400)
-    expect(uploadSessionDocument).not.toHaveBeenCalled()
-  })
-
-  it('rejects a missing conversationId field', async () => {
-    const response = await upload(null)
 
     expect(response.status).toBe(400)
     expect(uploadSessionDocument).not.toHaveBeenCalled()

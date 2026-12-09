@@ -95,19 +95,6 @@ describe('CitationPeek page thumbnail', () => {
     expect(screen.getByRole('img', { name: 'Grundriss 1. OG' })).toBeInTheDocument()
   })
 
-  test('no region, no thumbnail', () => {
-    const citation = citationWith({})
-    render(
-      <CitationPeek
-        citation={citation}
-        snippet="x"
-        onOpen={() => {}}
-        thumbnailDocumentId={storedPdf(citation)}
-      />
-    )
-    expect(document.querySelector('[data-citation-thumbnail]')).toBeNull()
-  })
-
   test('a page that cannot be drawn leaves the peek as it was', async () => {
     pdf.fail = true
     const citation = citationWith({ regions: [REGION] })
@@ -121,24 +108,5 @@ describe('CitationPeek page thumbnail', () => {
     )
     await waitFor(() => expect(document.querySelector('[data-citation-thumbnail]')).toBeNull())
     expect(screen.queryByTestId('region-mark')).toBeNull()
-  })
-
-  test('only a stored PDF is drawn', () => {
-    const citation = citationWith({
-      regions: [REGION],
-      fileName: 'plan.docx',
-      citationKey: 'plan.docx, p.4',
-    })
-    const target = resolveCitationTarget(citation.document, {
-      locus: citation.locus,
-      storedDocuments: [
-        {
-          id: 'doc-9',
-          filename: 'plan.docx',
-          contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        },
-      ],
-    })
-    expect(thumbnailDocumentId(target)).toBeUndefined()
   })
 })

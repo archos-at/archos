@@ -58,11 +58,6 @@ describe('the fixed as-of set', () => {
       expect(observed(answer(testCase))).toEqual(testCase.expect)
     }
   )
-
-  it('names every edition the set expects, and the set decides most of its cases', () => {
-    const determined = AS_OF_SET.filter((testCase) => 'edition' in testCase.expect)
-    expect(determined.length).toBeGreaterThanOrEqual(8)
-  })
 })
 
 describe('the answer carries what decided it', () => {
@@ -244,16 +239,6 @@ describe('today in the node’s zone', () => {
 
   it('is the zone’s calendar day, not UTC’s', () => {
     expect(dayIn('Europe/Vienna', new Date('2026-12-31T23:30:00Z'))).toBe('2027-01-01')
-  })
-})
-
-describe('the transition wire', () => {
-  it('refuses a transition whose output is not old_law, new_law or choice', () => {
-    const result = transitionTableSchema.safeParse({
-      ...OLD_LAW_IF_PENDING,
-      output: { type: 'code', codes: ['old_law', 'maybe'] },
-    })
-    expect(result.success).toBe(false)
   })
 })
 

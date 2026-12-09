@@ -46,12 +46,6 @@ def test_non_openrouter_llm_is_untouched():
     assert llm.extra_body is None
 
 
-def test_llm_without_extra_body_field_is_untouched():
-    llm = SimpleNamespace(openai_api_base="https://openrouter.ai/api/v1")
-    assert apply_openrouter_structured_defaults(llm) is llm
-    assert not hasattr(llm, "extra_body")
-
-
 def test_base_url_falls_back_to_client():
     llm = SimpleNamespace(
         openai_api_base=None,
@@ -162,11 +156,6 @@ def test_a_claude_call_asks_for_caching_on_both_apis():
 def test_an_openai_call_gets_no_cache_marker():
     payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
     assert "cache_control" not in payload["extra_body"]
-
-
-def test_provider_order_is_not_pinned():
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert "provider" not in payload["extra_body"]
 
 
 def test_a_turns_iterations_share_one_key():

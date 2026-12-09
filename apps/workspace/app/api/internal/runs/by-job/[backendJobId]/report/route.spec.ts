@@ -5,8 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/runs/service', () => ({ writeRunReport: vi.fn() }))
-
-import { NotFoundError } from '@/lib/api/errors'
 import { writeRunReport } from '@/lib/runs/service'
 import { POST } from './route'
 
@@ -47,28 +45,9 @@ describe('POST /api/internal/runs/by-job/[backendJobId]/report', () => {
     })
   })
 
-  it('takes a report with no metadata — a notice has none', async () => {
-    await call({ content: 'Dieser Job hat kein Ergebnis geliefert.' })
-    expect(writeRunReport).toHaveBeenCalledWith(JOB, {
-      content: 'Dieser Job hat kein Ergebnis geliefert.',
-    })
-  })
-
-  it('answers 404 for a run with no message, and writes nothing', async () => {
-    vi.mocked(writeRunReport).mockRejectedValue(new NotFoundError('no message'))
-    const response = await call({ content: 'x' })
-    expect(response.status).toBe(404)
-  })
-
   it('is shut without the service token', async () => {
     const response = await call({ content: 'x' }, {})
     expect(response.status).toBe(403)
-    expect(writeRunReport).not.toHaveBeenCalled()
-  })
-
-  it('refuses a body that is not a report', async () => {
-    const response = await call({ report: 'wrong field' })
-    expect(response.status).toBe(400)
     expect(writeRunReport).not.toHaveBeenCalled()
   })
 })

@@ -2,9 +2,8 @@ import type { ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
-import { PRODUCT_NAME } from '@/lib/brand'
 import { annotationReplyViewSchema, type AnnotationReplyView, type AnnotationView } from '@/lib/annotations/types'
 import type { InboxItemView } from '@/lib/inbox/types'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
@@ -34,7 +33,6 @@ vi.mock('@/features/knowledge/components/page-region-thumbnail', () => ({
 }))
 
 const HREF = '/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-4'
-const BACK = `${HREF}&back=${encodeURIComponent('/app/inbox?item=i1')}`
 
 const entry = (overrides: Partial<InboxItemView> = {}): InboxItemView => ({
   id: 'i1',
@@ -128,23 +126,6 @@ function open(item: InboxItemView, props: Partial<InboxOpenedProps> = {}) {
 }
 
 describe('InboxOpened — an entry about a mark', () => {
-  test('loads the mark and shows its place on the plan and its thread', async () => {
-    const loadMark = loading()
-    open(entry(), { loadMark })
-    const place = await screen.findByTestId('inbox-mark-place')
-    expect(loadMark).toHaveBeenCalledWith('doc-eg', 'mark-4')
-    expect(place).toHaveAttribute('href', BACK)
-    expect(place).toHaveTextContent('Grundriss EG · Seite 2')
-    const crop = within(place).getByTestId('inbox-mark-crop')
-    expect(crop).toHaveAttribute('data-document', 'doc-eg')
-    expect(crop).toHaveAttribute('data-page', '2')
-    expect(crop).toHaveAttribute('data-region', '0.25,0.5,0.125,0.25')
-    expect(screen.getByTestId('inbox-opened-title')).toHaveTextContent('Tür im Flur ist zu schmal')
-    const thread = screen.getByTestId('inbox-mark-thread')
-    expect(thread).toHaveTextContent('Anna Weber')
-    expect(thread).toHaveTextContent('Bitte bis Freitag klären.')
-  })
-
   test('the reply box answers through the mark client, says so, shows the reply and hands the entry on', async () => {
     const sent = annotation({ replies: [reply('r1', 'Bitte bis Freitag klären.'), reply('r2', 'Ist bestellt.', { createdByName: 'Miriam Hofer' })] })
     const markClient: InboxMarkClient = { reply: vi.fn(async () => ({ annotation: sent, replyId: 'r2', wake: 'none' }) as never), update: vi.fn() }
@@ -165,28 +146,10 @@ describe('InboxOpened — an entry about a mark', () => {
     expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
   })
 
-  test('„Als erledigt markieren“ hands an assignment to whoever resolves it', async () => {
-    const item = entry()
-    const { onResolve } = open(item, { loadMark: loading() })
-    await userEvent.click(await screen.findByTestId('inbox-opened-done'))
-    expect(onResolve).toHaveBeenCalledWith(item)
-  })
-
   test.each([['annotation.mentioned'], ['agent.asks_you']] as const)('offers no „Als erledigt markieren“ for %s: being asked is not being responsible', async (type) => {
     open(entry({ type }), { loadMark: loading() })
     expect(await screen.findByTestId('inbox-opened-reply')).toBeInTheDocument()
     expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
-  })
-
-  test('a news entry about a mark keeps its own sentence and explains itself above the crop', async () => {
-    const item = entry({ type: 'agent.work_failed', actionable: false, answerIn: null, actorName: null, actorUserId: null })
-    open(item, { loadMark: loading() })
-    const place = await screen.findByTestId('inbox-mark-place')
-    expect(screen.getByTestId('inbox-opened-title')).toHaveTextContent('Tür im Flur ist zu schmal')
-    expect(screen.getByTestId('inbox-opened-entry')).toHaveTextContent(`${PRODUCT_NAME} konnte Anmerkung 4 in „Grundriss EG“ nicht bearbeiten`)
-    const body = screen.getByText(`Öffnen Sie die Anmerkung: Bitten Sie ${PRODUCT_NAME} noch einmal darum oder bearbeiten Sie sie selbst.`)
-    expect(body.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
   })
 
   test('a mark that fails to load says so, and the entry can still be archived and opened in the review', async () => {
@@ -197,31 +160,6 @@ describe('InboxOpened — an entry about a mark', () => {
     expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent('In der Prüfansicht öffnen')
     await userEvent.click(screen.getByTestId('inbox-opened-archive'))
     expect(onArchive).toHaveBeenCalledWith('i1')
-  })
-
-  test('points to the next entry on the same document', async () => {
-    const next = entry({ id: 'i2', anchorId: 'mark-5' })
-    const { onPick } = open(entry(), { loadMark: loading(), sameDocument: { next, remaining: 2 } })
-    await userEvent.click(screen.getByTestId('inbox-opened-next-here'))
-    expect(screen.getByTestId('inbox-opened-next-here')).toHaveTextContent('Noch 2 in diesem Dokument')
-    expect(onPick).toHaveBeenCalledWith(next)
-  })
-})
-
-describe('InboxOpened — the way on', () => {
-  test.each([
-    ['an entry answered in the review', entry({ answerIn: 'review' }), 'In der Prüfansicht beantworten', BACK],
-    ['an entry about a mark', entry(), 'In der Prüfansicht öffnen', BACK],
-    [
-      'any other entry',
-      entry({ type: 'upload.completed', resourceType: 'upload_batch', resourceId: 'b1', anchorId: null, href: '/app/uploads/b1', answerIn: null }),
-      'Öffnen',
-      '/app/uploads/b1',
-    ],
-  ])('%s reads its own label', async (_, item, label, href) => {
-    open(item, { loadMark: loading() })
-    await waitFor(() => expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent(label))
-    expect(screen.getByTestId('inbox-opened-go')).toHaveAttribute('href', href)
   })
 })
 

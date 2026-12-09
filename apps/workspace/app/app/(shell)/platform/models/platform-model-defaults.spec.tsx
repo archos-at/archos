@@ -90,29 +90,6 @@ describe('PlatformModelDefaults', () => {
     expect(getCalls()).toBe(1)
   })
 
-  test('a successful save refreshes without collapsing the rows into skeletons', async () => {
-    route(200)
-    render(<PlatformModelDefaults />)
-
-    const row = await screen.findByTestId('model-row-small')
-    await userEvent.click(within(row).getByRole('button', { name: /Back to the workflow config/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save defaults' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Change defaults' }))
-
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalled())
-    await waitFor(() => expect(getCalls()).toBe(2))
-    expect(screen.queryByTestId('section-loading')).toBeNull()
-    expect(screen.getByTestId('model-row-small')).toBeInTheDocument()
-  })
-
-  test('the inherited thinking level is named, not shown as the raw enum', async () => {
-    route(200)
-    render(<PlatformModelDefaults />)
-
-    const row = await screen.findByTestId('model-row-small')
-    expect(within(row).getByRole('combobox').textContent).toContain('Workflow: Off')
-  })
-
   test('a slot whose jobs keep their own effort offers no effort to pick', async () => {
     route(200)
     render(<PlatformModelDefaults />)

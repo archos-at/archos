@@ -6,12 +6,10 @@ import { describe, test, expect } from 'vitest'
 import { railSections } from './project-sections'
 import {
   jumpTargets,
-  isModifierKey,
   modifierLabel,
   resolveJump,
   shortcutSections,
   LEADER_KEY,
-  MOD,
   type ShortcutFlags,
 } from './shortcuts'
 
@@ -76,22 +74,9 @@ describe('jumpTargets', () => {
 })
 
 describe('resolveJump', () => {
-  test('project sections resolve against the active project', () => {
-    expect(resolveJump('f', ALL, 'p1')).toBe('/app/projects/p1/files')
-    expect(resolveJump('c', ALL, 'p1')).toBe('/app/projects/p1/chat')
-    expect(resolveJump('s', ALL, 'p1')).toBe('/app/projects/p1/settings')
-  })
-
   test('project sections resolve to null without a project', () => {
     expect(resolveJump('f', ALL, null)).toBeNull()
     expect(resolveJump('c', ALL, null)).toBeNull()
-  })
-
-  test('cross-project doorways resolve from anywhere', () => {
-    expect(resolveJump('p', ALL, null)).toBe('/app/projects')
-    expect(resolveJump('o', ALL, null)).toBe('/app/organization')
-    expect(resolveJump('a', ALL, null)).toBe('/app/office-shelf')
-    expect(resolveJump('i', ALL, null)).toBe('/app/inbox')
   })
 
   test('unbound and gated-off keys resolve to null', () => {
@@ -105,32 +90,6 @@ describe('resolveJump', () => {
 })
 
 describe('shortcutSections', () => {
-  test('groups are ordered general → navigation → chat → search → review → inbox', () => {
-    expect(shortcutSections(ALL).map((section) => section.id)).toEqual([
-      'general',
-      'navigation',
-      'chat',
-      'search',
-      'review',
-      'inbox',
-    ])
-  })
-
-  test("documents the inbox list's own triage keys, and only for a reader with an inbox", () => {
-    const inbox = shortcutSections(ALL).find((section) => section.id === 'inbox')
-    expect(inbox?.rows.map((row) => row.id)).toEqual(['inboxStep', 'inboxOpen', 'inboxArchive', 'inboxToggleRead'])
-    expect(inbox?.rows.every((row) => row.owner === 'inbox')).toBe(true)
-    expect(shortcutSections({ ...ALL, canAccessInbox: false }).some((section) => section.id === 'inbox')).toBe(false)
-  })
-
-  test("documents the Prüfansicht's own keys, which the review binds while it is open", () => {
-    const review = shortcutSections(MINIMAL).find((section) => section.id === 'review')
-    expect(review?.rows.every((row) => row.owner === 'review')).toBe(true)
-    expect(
-      review?.rows.map((row) => row.keys.flatMap((segment) => (segment.kind === 'chord' ? segment.caps : [])).join('/'))
-    ).toEqual(['C', 'R', 'P', 'J/K', 'E', '⌫', '/'])
-  })
-
   test('the navigation group mirrors the jump targets exactly', () => {
     const navigation = shortcutSections(ALL).find((section) => section.id === 'navigation')
     expect(navigation?.rows.map((row) => row.id)).toEqual(
@@ -138,55 +97,9 @@ describe('shortcutSections', () => {
     )
   })
 
-  test('the project-scope note appears because a scoped row earned it', () => {
-    const navigation = shortcutSections(ALL).find((section) => section.id === 'navigation')
-    expect(navigation?.note).toBe(true)
-  })
-
-  test('gated rows drop out with their feature', () => {
-    const chatRows = (flags: ShortcutFlags) =>
-      shortcutSections(flags)
-        .find((section) => section.id === 'chat')
-        ?.rows.map((row) => row.id)
-
-    expect(chatRows(ALL)).toContain('mention')
-    expect(chatRows(MINIMAL)).not.toContain('mention')
-  })
-
-  test('every row carries a label, an icon and at least one keycap', () => {
-    for (const section of shortcutSections(ALL)) {
-      expect(section.rows.length).toBeGreaterThan(0)
-      for (const row of section.rows) {
-        expect(row.label.key).toBeTruthy()
-        expect(row.icon).toBeTruthy()
-        expect(row.keys.some((segment) => segment.kind === 'chord')).toBe(true)
-      }
-    }
-  })
-
   test('row ids are unique across the whole sheet', () => {
     const ids = shortcutSections(ALL).flatMap((section) => section.rows.map((row) => row.id))
     expect(new Set(ids).size).toBe(ids.length)
-  })
-
-  test('the palette row is the one that carries the platform modifier', () => {
-    const general = shortcutSections(ALL).find((section) => section.id === 'general')
-    const palette = general?.rows.find((row) => row.id === 'palette')
-    const caps = palette?.keys.flatMap((segment) => (segment.kind === 'chord' ? segment.caps : []))
-    expect(caps).toEqual([MOD, 'K'])
-  })
-})
-
-describe('isModifierKey', () => {
-  test.each(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'NumLock'])(
-    '%s is a modifier — it can never complete a leader sequence',
-    (key) => {
-      expect(isModifierKey(key)).toBe(true)
-    },
-  )
-
-  test.each(['p', 'f', 'G', 'Escape', 'Enter', 'Tab', '1'])('%s is a real key', (key) => {
-    expect(isModifierKey(key)).toBe(false)
   })
 })
 

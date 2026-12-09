@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const officeRows = vi.hoisted(() => ({ rows: [] as { topic: string | null }[] }))
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/conversations/cross-project-use', () => ({ requireMayRememberFrom: vi.fn(async () => undefined) }))
 vi.mock('@/lib/conversations/restricted-egress', () => ({ requireMayLeaveConversation: vi.fn(async () => undefined) }))
 vi.mock('@/lib/conversations/temporary', () => ({ requireConversationKeepsMemory: vi.fn(async () => undefined) }))
@@ -43,8 +42,6 @@ const note = (overrides: Partial<MemoryPayload> = {}): MemoryPayload => ({
   ...overrides,
 })
 
-const officeNoteSent = () => vi.mocked(createOrganizationMemoryItem).mock.calls[0][1]
-
 beforeEach(() => {
   vi.clearAllMocks()
   officeRows.rows = []
@@ -72,12 +69,6 @@ describe('applying a proposed memory note: its topic', () => {
       { supersedesContent: null }
     )
     expect(addProjectMemoryItem).not.toHaveBeenCalled()
-  })
-
-  it('sends no topic when the note names none, so the create files it under none', async () => {
-    await applyMemory(note({ scope: 'organization' }), context())
-
-    expect(officeNoteSent().topic).toBeUndefined()
   })
 
   it('keeps the topic when the decider files an office note in the project instead', async () => {

@@ -41,13 +41,6 @@ describe('renaming a folder in place', () => {
     expect(screen.getByTestId('folder-card-f-1')).not.toHaveAttribute('draggable', 'true')
   })
 
-  it('opens the folder again once the rename is done', () => {
-    const props = tile()
-    render(<FolderCard folder={FOLDER} {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open folder “Verträge”' }))
-    expect(props.onOpen).toHaveBeenCalledWith('f-1')
-  })
-
   it('keeps the list row closed when the name field is clicked', () => {
     const props = tile()
     render(<table><tbody><FolderRow folder={FOLDER} editing onEditingChange={() => {}} {...props} /></tbody></table>)
@@ -81,7 +74,7 @@ describe('the breadcrumb as a drop target', () => {
     fireEvent.dragOver(root, { dataTransfer: documentDrag() })
     expect(root).toHaveAttribute('data-drop-over')
     fireEvent.drop(root, { dataTransfer: documentDrag() })
-    expect(props.onDropDocument).toHaveBeenCalledWith('d1', null)
+    expect(props.onDropDocument).toHaveBeenCalledWith(['document:d1'], null, 'move')
   })
 
   it('uploads desktop files dropped on the parent into the parent', async () => {

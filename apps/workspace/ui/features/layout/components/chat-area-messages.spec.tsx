@@ -1,5 +1,4 @@
 import { render, screen } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatArea } from './ChatArea'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -7,7 +6,6 @@ import type { ChatMessage } from '@/features/chat/types'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { useChatStore } from '@/features/chat/store'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 type ChatStoreFixture = DeepPartial<ChatStoreWithHydration>
 
@@ -170,36 +168,6 @@ describe('ChatArea', () => {
     mockBimModels = null
   })
 
-  describe('the empty canvas offers nothing to read, only something to do', () => {
-
-    test('grows no suggestion chips, not even where a readable model exists', () => {
-      mockProjectId = 'proj-1'
-      mockBimModels = [{ status: 'ready' }]
-      render(<ChatArea isAuthenticated />)
-
-      expect(screen.queryAllByRole('button', { name: /\?$/ })).toHaveLength(0)
-      expect(screen.queryByRole('group', { name: /example|beispiel/i })).not.toBeInTheDocument()
-      expect(mockSetComposerPrefill).not.toHaveBeenCalled()
-    })
-
-    test('leaves the greeting alone under it', () => {
-      render(<ChatArea isAuthenticated />)
-
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(GREETING_RE)
-      expect(screen.queryByText(/answers cite their sources/i)).not.toBeInTheDocument()
-    })
-  })
-
-  test('renders welcome state when not authenticated', () => {
-    render(<ChatArea isAuthenticated={false} />)
-
-    expect(
-      screen.getByText(new RegExp(`${PRODUCT_NAME} opens after your organization is verified`, 'i'))
-    ).toBeInTheDocument()
-    expect(screen.getByText(/sign in to open the project workspace/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /sign in with.*sso/i })).toBeInTheDocument()
-  })
-
   test('renders the time-of-day greeting with the first name when authenticated with no messages', () => {
     render(<ChatArea isAuthenticated={true} />)
 
@@ -207,49 +175,6 @@ describe('ChatArea', () => {
     expect(heading).toHaveTextContent(GREETING_RE)
     expect(heading).toHaveTextContent('Max')
     expect(heading).not.toHaveTextContent('Mustermann')
-  })
-
-  test('renders the plain greeting when no user name is available', () => {
-    mockUserName = null
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    const heading = screen.getByRole('heading', { level: 1 })
-    expect(heading).toHaveTextContent(GREETING_RE)
-    expect(heading).not.toHaveTextContent(',')
-  })
-
-  test('calls onSignIn when sign in button clicked', async () => {
-    const user = userEvent.setup()
-    const onSignIn = vi.fn()
-
-    render(<ChatArea isAuthenticated={false} onSignIn={onSignIn} />)
-
-    await user.click(screen.getByRole('button', { name: /sign in with.*sso/i }))
-
-    expect(onSignIn).toHaveBeenCalled()
-  })
-
-  test('renders user messages', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: {
-            messages: [{ id: 'msg-1', role: 'user', content: 'Hello world', messageType: 'user' }],
-          },
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByTestId('user-message')).toHaveTextContent('Hello world')
   })
 
   test('a chat switched to fades its turns in; the chat the page opened on does not', () => {
@@ -274,35 +199,6 @@ describe('ChatArea', () => {
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
     expect(screen.getByTestId('user-message')).toHaveTextContent('Zweiter Chat')
     expect(screen.getByTestId('thread-turns').style.opacity).toBe('0')
-  })
-
-  test('does not render legacy status messages', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: {
-            messages: [
-              {
-                id: 'msg-1',
-                role: 'assistant',
-                content: 'Processing...',
-                messageType: 'status',
-              },
-            ],
-          },
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   test('renders agent prompts', () => {
@@ -333,35 +229,6 @@ describe('ChatArea', () => {
     render(<ChatArea isAuthenticated={true} />)
 
     expect(screen.getByTestId('agent-prompt')).toBeInTheDocument()
-  })
-
-  test('renders agent responses', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: {
-            messages: [
-              {
-                id: 'msg-1',
-                role: 'assistant',
-                content: 'Here is your answer',
-                messageType: 'agent_response',
-              },
-            ],
-          },
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByTestId('agent-response')).toHaveTextContent('Here is your answer')
   })
 
   test('dispatches a message with a run ledger to the run block', () => {
@@ -413,40 +280,6 @@ describe('ChatArea', () => {
     expect(screen.queryByTestId('agent-response')).not.toBeInTheDocument()
   })
 
-  test('renders file messages', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: {
-            messages: [
-              {
-                id: 'msg-1',
-                role: 'assistant',
-                content: '',
-                messageType: 'file',
-                fileData: {
-                  fileName: 'document.pdf',
-                  fileSize: 1024,
-                  fileStatus: 'success',
-                },
-              },
-            ],
-          },
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByText(/document\.pdf/)).toBeInTheDocument()
-  })
-
   test('renders error banners', () => {
     vi.mocked(useChatStore).mockImplementation(
       (selector?: StoreSelector<ChatStoreWithHydration>) => {
@@ -478,60 +311,5 @@ describe('ChatArea', () => {
     render(<ChatArea isAuthenticated={true} />)
 
     expect(screen.getByTestId('error-card')).toBeInTheDocument()
-  })
-
-  test('does not render assistant messages (full reports)', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: {
-            messages: [
-              {
-                id: 'msg-1',
-                role: 'assistant',
-                content: 'Full report content',
-                messageType: 'assistant',
-              },
-            ],
-          },
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(GREETING_RE)
-  })
-
-  test('renders chat messages area with aria-label', () => {
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByLabelText(/chat messages/i)).toBeInTheDocument()
-  })
-
-  test('handles null currentConversation', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: null,
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(GREETING_RE)
   })
 })

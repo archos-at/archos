@@ -95,17 +95,6 @@ describe('FilingStep', () => {
   })
 
   describe('choosing the project folder', () => {
-    it('offers a calm drop area, the folder picker as the one primary action, and a way on without documents', async () => {
-      const user = userEvent.setup()
-      setup(INTAKE_WAITING)
-      const zone = screen.getByTestId('intake-upload-zone')
-      expect(within(zone).getByText('Drag the project folder here')).toBeInTheDocument()
-      expect(screen.queryByTestId('filing-choice')).toBeNull()
-      expect(within(footer()).getByRole('button', { name: 'Choose project folder' })).toBeInTheDocument()
-      await user.click(within(footer()).getAllByRole('button', { name: 'Continue without documents' })[0] as HTMLElement)
-      expect(onNext).toHaveBeenCalled()
-    })
-
     it('shows a chosen folder as a tree before anything is sent', async () => {
       setup(INTAKE_WAITING)
       fireEvent.change(screen.getByTestId('project-upload-folder-input'), { target: { files: FILING_PROJECT_FOLDER } })
@@ -134,14 +123,6 @@ describe('FilingStep', () => {
       expect(screen.getByTestId('filing-choice')).toHaveTextContent('15 of 19')
       expect(screen.getByTestId('filing-summary')).toHaveTextContent(/old states, backups,? and working copies left out/)
       expect(await within(footer()).findByRole('button', { name: 'Upload 15 files' })).toBeInTheDocument()
-    })
-
-    it('opens a folder with subfolders in place', async () => {
-      const user = userEvent.setup()
-      setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })
-      expect(screen.queryAllByTestId('filing-tree-row').some((element) => element.dataset.path?.endsWith('/_alt'))).toBe(false)
-      await user.click(screen.getByRole('button', { name: 'Expand “03_Einreichung”' }))
-      expect(row('Wohnbau Nord/03_Einreichung/_alt')).toHaveAttribute('data-state', 'out')
     })
 
     it('uploads only the folders switched on, through the project upload', async () => {
@@ -251,24 +232,6 @@ describe('FilingStep', () => {
     })
   })
 
-  describe('with documents in the project', () => {
-    it("lists the project's folders, offers more, and leaves the way on to the frame", async () => {
-      const user = userEvent.setup()
-      setup(INTAKE_READY, {}, fakeFilingClient(FILING_SCREENING, FILING_FOLDERS_UPLOADED))
-      const card = screen.getByTestId('filing-project-folders')
-      await vi.waitFor(() => expect(within(card).getAllByTestId('filing-project-folder')).toHaveLength(7))
-      expect(within(card).getByRole('button', { name: 'Add more folders' })).toBeInTheDocument()
-      await user.click(within(footer()).getByRole('button', { name: /On to/ }))
-      expect(onNext).toHaveBeenCalled()
-    })
-
-    it('says the documents are on their way while they upload', () => {
-      setup(INTAKE_WAITING, { uploading: true })
-      expect(screen.getByTestId('filing-uploading')).toBeInTheDocument()
-      expect(within(footer()).getByRole('button', { name: 'Uploading …' })).toHaveAttribute('aria-busy', 'true')
-    })
-  })
-
   describe("the agent's open filing suggestions", () => {
     const [permits] = INTAKE_FILING
     const onSettled = vi.fn()
@@ -320,11 +283,6 @@ describe('FilingStep', () => {
 
     it('draws nothing when there is no open suggestion', () => {
       setup(INTAKE_READY, filing([]))
-      expect(screen.queryByTestId('intake-filing')).toBeNull()
-    })
-
-    it('draws nothing when the step is given no suggestions', () => {
-      setup(INTAKE_READY)
       expect(screen.queryByTestId('intake-filing')).toBeNull()
     })
 

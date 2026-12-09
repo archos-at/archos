@@ -16,7 +16,7 @@
  * repository and the real sender's filing and filing jobs:
  *
  * 1. A member WITHOUT write rights, signed for real: it waits (`office_member`),
- *    zero documents, no object outside its own `_inbound-mail/<mail>/`, no job
+ *    zero documents, no file outside its own project’s home, no job
  *    that files.
  * 2. The filing job, run before anyone decided, files nothing.
  * 3. Once a person decides to file its attachment, exactly that file becomes a
@@ -40,7 +40,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const store = vi.hoisted(() => ({
   objects: new Map<string, Uint8Array>(),
@@ -52,26 +51,30 @@ const store = vi.hoisted(() => ({
 
 vi.mock('./staging', () => ({
   RAW_MESSAGE_CONTENT_TYPE: 'message/rfc822',
-  readStagedObject: vi.fn(async (_bucket: string, key: string) => {
-    const bytes = store.objects.get(key)
-    if (!bytes) throw new Error(`no object ${key}`)
+  readStagedObject: vi.fn(async (_organizationId: string, fileId: string) => {
+    const bytes = store.objects.get(fileId)
+    if (!bytes) throw new Error(`no file ${fileId}`)
     return bytes
   }),
-  readStagedObjectIfHeld: vi.fn(async (_bucket: string, key: string) => store.objects.get(key) ?? null),
-  putStagedObject: vi.fn(async (_bucket: string, key: string, body: Uint8Array) => {
-    store.writes.push(key)
-    store.objects.set(key, body)
-  }),
-  eraseStagedObjects: vi.fn(async (_bucket: string, keys: readonly string[]) => {
-    for (const key of keys) {
-      store.erased.push(key)
-      store.objects.delete(key)
+  readStagedObjectIfHeld: vi.fn(
+    async (_organizationId: string, fileId: string) => store.objects.get(fileId) ?? null
+  ),
+  putStagedObject: vi.fn(
+    async (
+      staged: { organizationId: string; projectId: string; fileId: string },
+      body: Uint8Array
+    ) => {
+      store.writes.push(`${staged.organizationId}/${staged.projectId}`)
+      store.objects.set(staged.fileId, body)
+    }
+  ),
+  eraseStagedObjects: vi.fn(async (_organizationId: string, fileIds: readonly string[]) => {
+    for (const fileId of fileIds) {
+      store.erased.push(fileId)
+      store.objects.delete(fileId)
     }
     return []
   }),
-  stagedObjectUrlForBackend: vi.fn(
-    async (_bucket: string, key: string) => `http://store.test/${key}`
-  ),
 }))
 vi.mock('@/lib/malware-scan/client', () => ({
   scanForMalware: vi.fn(async () => ({
@@ -152,7 +155,7 @@ vi.mock('./quiet-batch', () => ({
 vi.mock('@/lib/inbox/service', () => ({
   resolveInboxItemsAnchoredOn: vi.fn(async () => undefined),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -281,11 +284,11 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
   async function stage(raw: string): Promise<string> {
     const id = crypto.randomUUID()
     delivery += 1
-    const rawKey = `org/${ORG}/project/${projectId}/_inbound-mail/${id}/raw.eml`
-    store.objects.set(rawKey, hostile.bytes(raw))
+    const rawFile = crypto.randomUUID()
+    store.objects.set(rawFile, hostile.bytes(raw))
     await rows(sql`
-      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, staging_bucket, raw_storage_key, expires_at)
-      VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'received', ${String(delivery).padStart(64, 'e')}, ${MEMBER_EMAIL}, ${raw.length}, 'org-test-bucket', ${rawKey}, now() + interval '30 days')`)
+      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, raw_file_id, expires_at)
+      VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'received', ${String(delivery).padStart(64, 'e')}, ${MEMBER_EMAIL}, ${raw.length}, ${rawFile}::uuid, now() + interval '30 days')`)
     return id
   }
 
@@ -331,9 +334,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     expect(await documentCount()).toBe(0)
     expect(store.writes.length).toBeGreaterThan(0)
     expect(
-      store.writes.every((key) =>
-        key.startsWith(`org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/`)
-      )
+      store.writes.every((home) => home === `${ORG}/${projectId}`)
     ).toBe(true)
     expect(await jobKinds()).not.toContain('inbound_mail_file')
     expect(await jobKinds()).not.toContain('inbound_mail_follow')
@@ -342,7 +343,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
 
   it('2. files nothing when the filing job runs before anyone decided', async () => {
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     const requester = {
       userId: MEMBER_ID,
       email: MEMBER_EMAIL,
@@ -362,17 +363,17 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
   it('3. files exactly what the person decided, as that person, and the text becomes nothing', async () => {
     const repository = await import('./repository')
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(uploadDocument).mockImplementation(async (asWho, input) => {
       const [row] = Array.from(
         await db.execute(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, ${`k/${STAMP}/upload`}, ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, gen_random_uuid(), ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
           RETURNING id`)
       ) as Array<{ id: string }>
       await db.execute(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/upload/v1`}, ${asWho.userId}, ${asWho.userId}, now())`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now())`)
       return { documentId: row!.id, jobId: 'job', status: 'pending', filename: input.file.name }
     })
 
@@ -427,13 +428,13 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     expect(await documentCount()).toBe(1)
     expect(
       await rows(
-        sql`SELECT kind, state, storage_key IS NULL AS erased FROM inbound_mail_parts WHERE mail_id = ${mailId}::uuid ORDER BY position`
+        sql`SELECT kind, state, file_id IS NULL AS erased FROM inbound_mail_parts WHERE mail_id = ${mailId}::uuid ORDER BY position`
       )
     ).toEqual([
       { kind: 'message', state: 'dismissed', erased: true },
       { kind: 'attachment', state: 'filed', erased: true },
     ])
-    expect(store.erased).toContain(file.storageKey)
+    expect(store.erased).toContain(file.fileId)
     const filedPart = (await inTenant(() => repository.findMailParts([mailId]))).find((part) => part.kind === 'attachment')
     expect(filedPart?.documentVersionId).toEqual(expect.any(String))
     const versionId = filedPart?.documentVersionId as string
@@ -452,12 +453,12 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     const { runInboundMailSenderFile, SENDER_FILE_MAX_WAITS } = await import('./sender-file-job')
     const { runInboundMailFiling } = await import('./file-job')
     const { resolvePinnedRequesterSessionStrict } = await import('@/lib/auth/pinned-session')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
     vi.mocked(uploadDocument).mockClear()
     store.memberWrites = true
     const { readMail } = await import('./read-client')
-    const read = await readMail('unused')
+    const read = await readMail({ organizationId: ORG, fileId: 'unused' })
     vi.mocked(readMail).mockResolvedValueOnce({ ...read, unreadable: true, unreadableReasons: ['failed'] })
     const direct = await stage(await memberMail('S-102_A.pdf', { 'Message-ID': '<m4@buero-muster.at>' }))
     const before = await documentCount()

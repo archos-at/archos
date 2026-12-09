@@ -238,7 +238,7 @@ export function formDataOf(body: UploadBody): FormData {
   for (const [key, value] of Object.entries(body.fields ?? {})) {
     if (typeof value === 'string' && value !== '') form.append(key, value)
   }
-  for (const file of body.files) {
+  for (const file of body.files ?? []) {
     const bytes = decodeBase64(file.contentBase64)
     if (!bytes) throw new OperationInputError('body.files: contentBase64 is not valid base64 or is over the size cap')
     form.append('file', new File([bytes], file.name, { type: file.mimeType || 'application/octet-stream' }))
@@ -250,10 +250,11 @@ function requestInit(op: AgentOperation, input: OperationInput): Pick<RequestIni
   const headers: Record<string, string> = {}
   if (input.ifMatch) headers['if-match'] = input.ifMatch
   if (input.idempotencyKey) headers[IDEMPOTENCY_HEADER.toLowerCase()] = input.idempotencyKey
-  if (op.method === 'GET' || input.body === undefined) return { headers }
+  if (op.method === 'GET') return { headers }
   if (op.bodyEncoding === 'multipart') {
-    return { headers, body: formDataOf(input.body as UploadBody) }
+    return { headers, body: formDataOf((input.body ?? {}) as UploadBody) }
   }
+  if (input.body === undefined) return { headers }
   if (op.bodyEncoding === 'raw') {
     const bytes = decodeBase64((input.body as { contentBase64: string }).contentBase64)
     if (!bytes) throw new OperationInputError('body.contentBase64 is not valid base64 or is over the size cap')

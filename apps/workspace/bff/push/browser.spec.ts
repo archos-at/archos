@@ -2,10 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   classifyPushSupport,
   closeNotifications,
-  deviceOfSubscription,
   forgetThisDevice,
   readCapabilities,
-  urlBase64ToBytes,
   type PushCapabilities,
 } from './browser'
 import { LEGACY_WORKER_MESSAGES } from './legacy-worker-names'
@@ -66,20 +64,6 @@ describe('reading the capabilities', () => {
       isIos: false,
       isStandalone: false,
     })
-  })
-})
-
-describe('keys and devices', () => {
-  it('decodes a URL-safe base64 key', () => {
-    expect(Array.from(urlBase64ToBytes('AQID'))).toEqual([1, 2, 3])
-  })
-
-  it('finds this browser among the person’s devices by its endpoint', () => {
-    const device = (endpoint: string) => ({ id: endpoint, endpoint }) as PushDeviceView
-    const devices = [device('https://a'), device('https://b')]
-    expect(deviceOfSubscription(devices, { endpoint: 'https://b' } as PushSubscription)?.id).toBe('https://b')
-    expect(deviceOfSubscription(devices, { endpoint: 'https://c' } as PushSubscription)).toBeNull()
-    expect(deviceOfSubscription(devices, null)).toBeNull()
   })
 })
 

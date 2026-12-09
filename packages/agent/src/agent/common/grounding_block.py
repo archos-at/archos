@@ -236,8 +236,6 @@ def _header_lines(hit: GroundingHit) -> Iterator[str]:
     if hit.document_id:
         yield f"Document-ID: {_key(hit.document_id)}"
     yield f"Content Type: {_key(hit.content_type)}"
-    if hit.stored_image_index is not None:
-        yield f"Image: stored (look image_index={hit.stored_image_index})"
     yield f"Relevance Score: {hit.score:.2f}"
 
 
@@ -258,7 +256,7 @@ def _project_line(project: SourceProject) -> str:
 
 MAX_SOURCE_TITLE_CHARS = 200
 
-_MARKER_IN_VALUE_RE = re.compile(r"-{3,}(?=\s*Result\s+\d)", re.IGNORECASE)
+_MARKER_IN_VALUE_RE = re.compile(r"-{3,}(?=\s*(?:Result\s+\d|\[S\d))", re.IGNORECASE)
 
 
 def _capped(title: str) -> str:

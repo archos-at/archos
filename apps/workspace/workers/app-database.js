@@ -9,7 +9,7 @@
  * processes off the frontend image, with no build step.
  */
 
-const postgres = require('postgres')
+const postgres = require('postgres').default
 
 /**
  * @param {NodeJS.ProcessEnv} [env]

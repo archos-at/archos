@@ -127,7 +127,7 @@ describe("the backfill Jobs around the rollout", () => {
     expect(QDRANT_CALLERS).toContain(BACKFILL_POD);
   });
 
-  it("runs a backend backfill in the backend image with the backend's own Qdrant, metadata database and BFF credentials", () => {
+  it("runs a backend backfill in the backend image with the backend's own Qdrant, metadata database and BFF credentials, and the web app's file token", () => {
     const backend = loadBackfills().filter((x) => x.kind === "backend");
     expect(backend.map((b) => b.name)).toEqual(
       expect.arrayContaining(["document-metadata-document-id", "qdrant-document-id-stamp"]),
@@ -139,9 +139,14 @@ describe("the backfill Jobs around the rollout", () => {
       expect(container.image).toMatch(/-backend:/);
       expect(container.command).toEqual(["sh", "-c", QDRANT_SEQUENCE, b.name, ...b.command]);
       const names = (container.env ?? []).map((e) => e.name);
-      expect(names).toEqual(expect.arrayContaining(["QDRANT_URL", "QDRANT_API_KEY", "SUMMARY_DB", "FRONTEND_INTERNAL_URL", "INTERNAL_API_TOKEN"]));
+      expect(names).toEqual(expect.arrayContaining(["QDRANT_URL", "QDRANT_API_KEY", "SUMMARY_DB", "FRONTEND_INTERNAL_URL", "INTERNAL_API_TOKEN", "FILES_ACTOR"]));
       expect(names.every((name) => (BACKEND_BACKFILL_ENV as readonly string[]).includes(name))).toBe(true);
-      for (const e of container.env ?? []) expect(e, e.name).toEqual(apiEnv.get(e.name));
+      for (const e of container.env ?? []) {
+        if (e.name === "FILES_TOKEN") expect(e.valueFrom?.secretKeyRef?.key, "a backfill adopts objects, which only the web token may").toBe("FILES_WEB_TOKEN");
+        else if (e.name === "FILES_ACTOR") expect(e.value, "a backfill asks the BFF for a maintenance token, which may adopt").toBe("maintenance");
+        else expect(e, e.name).toEqual(apiEnv.get(e.name));
+      }
+      expect(apiEnv.get("FILES_TOKEN")?.valueFrom?.secretKeyRef?.key).toBe("FILES_AGENT_TOKEN");
     }
   });
 

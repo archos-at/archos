@@ -112,6 +112,7 @@ export type FileFormatKey =
   | 'plainText'
   | 'ifc'
   | 'dxf'
+  | 'bcf'
   | 'email'
   | 'image'
   | 'extension'
@@ -187,6 +188,8 @@ const EXT_FORMAT: Record<string, NamedFormat> = {
   '.ifc': 'ifc',
   '.ifczip': 'ifc',
   '.dxf': 'dxf',
+  '.bcfzip': 'bcf',
+  '.bcf': 'bcf',
   '.eml': 'email',
   '.msg': 'email',
 }

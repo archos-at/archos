@@ -4,6 +4,7 @@ export type CompareKeyAction =
   | { type: 'page'; delta: 1 | -1 }
   | { type: 'edge'; edge: 'first' | 'last' }
   | { type: 'mode'; mode: CompareMode }
+  | { type: 'changes' }
 
 const MODE_KEYS: Record<string, CompareMode> = { '1': 'side', '2': 'overlay', '3': 'swipe' }
 
@@ -21,6 +22,7 @@ export function compareKeyAction(event: KeyLike): CompareKeyAction | null {
   if (event.key === 'ArrowLeft' || event.key === 'PageUp') return { type: 'page', delta: -1 }
   if (event.key === 'Home') return { type: 'edge', edge: 'first' }
   if (event.key === 'End') return { type: 'edge', edge: 'last' }
+  if (event.key === 'l' || event.key === 'L') return { type: 'changes' }
   const mode = MODE_KEYS[event.key]
   return mode ? { type: 'mode', mode } : null
 }

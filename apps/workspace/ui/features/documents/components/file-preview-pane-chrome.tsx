@@ -1,6 +1,6 @@
 
 
-import { Download, Maximize2, RotateCcw, ScanEye, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Maximize2, RotateCcw, ScanEye, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,9 +30,12 @@ import { ReaderActions, ReaderHeader } from './file-preview-reader'
 
 import type { FilePreviewController } from './use-file-preview-controller'
 import { MailProvenanceRow } from './mail-thread'
+import { RevisionCompareRow } from './revision-compare-row'
+import { usePreviewStepsFor } from './preview-steps'
 
 export function FilePreviewChrome({ controller }: { controller: FilePreviewController }) {
-  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, moveInSheet, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
+  const steps = usePreviewStepsFor(controller.file.id)
+  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewMissing, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
   return (
     <>
         {/* Peek chrome lives on the host — this header is the modal/expanded one,
@@ -66,7 +69,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
             status={
               <>
                 {!isCitable(file) && (
-                  <DocumentStatusBadge status={file.status} queueAhead={file.queueAhead} className="shrink-0" />
+                  <DocumentStatusBadge status={file.status} inFlight={file.inFlight} className="shrink-0" />
                 )}
                 <DocumentVersionStateBadge
                   versionState={mailThread ? null : file.versionState}
@@ -108,7 +111,6 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                       actions={['download', 'downloadPdf', 'rename', 'delete']}
                       canManage={canManage}
                       surface="toolbar"
-                      moveInSheet={moveInSheet}
                       onRenamed={onRenamed}
                       onDeleted={handleDeleted}
                     />
@@ -173,7 +175,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 {!isCitable(file) && (
                   <DocumentStatusBadge
                     status={file.status}
-                    queueAhead={file.queueAhead}
+                    inFlight={file.inFlight}
                     className="shrink-0"
                   />
                 )}
@@ -270,7 +272,6 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
               actions={['downloadPdf', 'rename', 'delete']}
               canManage={canManage}
               surface="toolbar"
-              moveInSheet={moveInSheet}
               onRenamed={onRenamed}
               onDeleted={handleDeleted}
             />
@@ -309,6 +310,34 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 <Maximize2 className="size-4" />
               </Button>
             )}
+            {steps.previous !== undefined || steps.next !== undefined ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  onClick={steps.previous}
+                  disabled={!steps.previous}
+                  aria-label={t('preview.previousFile')}
+                  title={t('preview.previousFile')}
+                  data-testid="preview-previous-file"
+                >
+                  <ChevronUp className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  onClick={steps.next}
+                  disabled={!steps.next}
+                  aria-label={t('preview.nextFile')}
+                  title={t('preview.nextFile')}
+                  data-testid="preview-next-file"
+                >
+                  <ChevronDown className="size-4" />
+                </Button>
+              </>
+            ) : null}
             {onClose && (
               <Button
                 variant="ghost"
@@ -327,6 +356,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
             header, so the header keeps its one shape on every document. A thread
             document's own mails are its „E-Mails“ tab. */}
         {projectId && !mailThread && <MailProvenanceRow key={file.id} projectId={projectId} documentId={file.id} />}
+        {!mailThread && <RevisionCompareRow key={`compare-${file.id}`} file={file} />}
 
         {actions.downloadFailed && (
           <div
@@ -340,7 +370,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 said the document is gone, this says it too, and offers the way
                 out rather than the retry. */}
             <p className="text-destructive text-xs">
-              {previewGone ? t('preview.gone') : t('preview.downloadFailed')}
+              {previewGone ? t('preview.gone') : previewMissing ? t('preview.fileMissing') : t('preview.downloadFailed')}
             </p>
             {previewGone ? (
               <Button
@@ -358,7 +388,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 <X className="size-3.5" aria-hidden />
                 {t('preview.goneAction')}
               </Button>
-            ) : (
+            ) : previewMissing ? null : (
               <Button
                 type="button"
                 variant="secondary"

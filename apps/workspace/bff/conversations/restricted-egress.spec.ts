@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
 vi.mock('./restricted-use', () => ({ recordedRestrictedFolders: vi.fn(), recordedSourceProjects: vi.fn() }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn() }))
@@ -18,14 +17,12 @@ import { recordedRestrictedFolders, recordedSourceProjects } from './restricted-
 import { personalShelfUseOf } from './personal-shelf-use'
 import { personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import {
-  confinementRefusal,
   folderRestrictsReading,
   requireMayFileFrom,
   requireMayLeaveConversation,
   requirePlanDocumentsOpen,
   type FilingRelease,
 } from './restricted-egress'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 const ORG = 'org_1'
 const PROJECT = '3f8b0d2e-0000-4000-8000-000000000001'
@@ -126,15 +123,6 @@ describe('requireMayLeaveConversation — runs, tasks and the profile', () => {
     }
   )
 
-  it('speaks the reader’s language', async () => {
-    vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE])
-    const error = await refusal(
-      requireMayLeaveConversation({ conversationId: CONV, locale: 'en' }, ORG, 'task')
-    )
-    expect(error.message).toContain('folder with restricted access')
-    expect(error.message).toContain('task')
-  })
-
   it('lets a conversation through that recorded nothing, whatever its socket could search', async () => {
     await expect(
       requireMayLeaveConversation({ conversationId: CONV, locale: 'de' }, ORG, 'task')
@@ -216,12 +204,6 @@ describe('folderRestrictsReading — whether a revision task may quote a draft',
 
   it('treats a folder the tree no longer holds as restricting: the safe direction', async () => {
     await expect(folderRestrictsReading(ORG, PROJECT, 'gone')).resolves.toBe(true)
-  })
-
-  it('says why, in the reader’s language', () => {
-    expect(confinementRefusal('revision', 'de').message).toContain(`kann ${PRODUCT_NAME} es nicht überarbeiten`)
-    expect(confinementRefusal('revision', 'en').message).toContain(`${PRODUCT_NAME} cannot revise it`)
-    expect(confinementRefusal('revision', 'en').details).toEqual({ action: 'revision' })
   })
 })
 

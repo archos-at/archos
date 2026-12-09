@@ -3,22 +3,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn() }))
 vi.mock('@/lib/storage/service', () => ({ assertWithinStorageQuota: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn(async () => ({ jobId: 'job_1' })) }))
-vi.mock('./staging', () => ({
-  stagingBucket: vi.fn(async () => 'grid-org-o1'),
-  stagingKey: (org: string, project: string, id: string) => `org/${org}/project/${project}/mail-imports/${id}/archive`,
-  beginStagedUpload: vi.fn(async () => 'u1'),
-  stagedArchiveSize: vi.fn(async () => null),
-  isNoSuchUpload: (error: unknown) => (error as { name?: string }).name === 'NoSuchUpload',
-  putStagedPart: vi.fn(),
-  listStagedParts: vi.fn(async () => []),
-  completeStagedUpload: vi.fn(),
-  abortStagedUpload: vi.fn(),
-  deleteStagedArchive: vi.fn(),
+vi.mock('@/lib/files/client', async (original) => ({
+  ...(await original<typeof import('@/lib/files/client')>()),
+  files: { upload: vi.fn(), forgetFile: vi.fn() },
 }))
 vi.mock('./upload-batch', () => ({ sealImportBatch: vi.fn() }))
 vi.mock('./repository', () => ({
@@ -27,12 +18,14 @@ vi.mock('./repository', () => ({
   listProjectMailImports: vi.fn(async () => ({ rows: [], next: null })),
   findOpenMailImportOf: vi.fn(async () => null),
   updateMailImport: vi.fn(async (_org: string, _id: string, _from: unknown, patch: object) => ({ ...row(), ...patch })),
+  recordMailImportPart: vi.fn(async () => ({ recorded: true, replaced: null })),
 }))
 
 import { ConflictError, ForbiddenError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { MailImport } from '@/lib/db/schema/mail-imports'
 import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/documents/list-cursor'
+import { FilesRefusal, files } from '@/lib/files/client'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { MAIL_IMPORT_PART_BYTES } from './config'
 import * as repository from './repository'
@@ -44,12 +37,15 @@ import {
   listMailImports,
   missingParts,
   putMailImportPart,
+  resumeMailImportUpload,
   startMailImport,
-  toView,
 } from './service'
-import * as staging from './staging'
 
 const PART = MAIL_IMPORT_PART_BYTES
+const FIRST = 'aaaaaaaa-0000-4000-8000-000000000001'
+const SECOND = 'aaaaaaaa-0000-4000-8000-000000000002'
+const THIRD = 'aaaaaaaa-0000-4000-8000-000000000003'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 const session: AuthorizedSession = {
   userId: 'user_anna',
@@ -73,9 +69,7 @@ function row(overrides: Partial<MailImport> = {}): MailImport {
     filename: 'Büro 2019.pst',
     sizeBytes: PART * 2 + 10,
     status: 'uploading',
-    stagingBucket: 'grid-org-o1',
-    stagingKey: 'org/o1/mail-imports/i1/archive',
-    uploadId: 'u1',
+    partFileIds: [],
     stagingDeletedAt: null,
     rootFolderId: null,
     totalItems: null,
@@ -118,9 +112,10 @@ describe('the part arithmetic', () => {
     expect(() => expectedPartSize(size, 0)).toThrow()
   })
 
-  it('names a part that is absent or the wrong size as missing', () => {
+  it('names a part no file is held for as missing', () => {
     const size = PART * 2 + 10
-    expect(missingParts(size, [{ partNumber: 1, size: PART, etag: 'a' }, { partNumber: 3, size: 9, etag: 'c' }])).toEqual([2, 3])
+    expect(missingParts(size, [FIRST, null, THIRD])).toEqual([2])
+    expect(missingParts(size, [FIRST])).toEqual([2, 3])
   })
 })
 
@@ -154,15 +149,12 @@ describe('startMailImport', () => {
   it('refuses at the database what the read missed: two tabs starting at once', async () => {
     vi.mocked(repository.insertMailImport).mockResolvedValueOnce(null)
     await expect(startMailImport(session, PROJECT, { filename: 'b.ost', sizeBytes: 10 })).rejects.toBeInstanceOf(ConflictError)
-    expect(staging.beginStagedUpload).not.toHaveBeenCalled()
   })
 
-  it('stages the archive inside the project prefix, after the row exists', async () => {
+  it('opens the import as a row and plans its parts, storing nothing yet', async () => {
     const plan = await startMailImport(session, PROJECT, { filename: 'Büro 2019.pst', sizeBytes: PART * 2 + 10 })
-    expect(vi.mocked(repository.insertMailImport).mock.calls[0][0].stagingKey).toMatch(
-      new RegExp(`^org/org_1/project/${PROJECT}/mail-imports/`),
-    )
-    expect(staging.beginStagedUpload).toHaveBeenCalledOnce()
+    expect(vi.mocked(repository.insertMailImport).mock.calls[0][0]).toMatchObject({ projectId: PROJECT, sizeBytes: PART * 2 + 10 })
+    expect(files.upload).not.toHaveBeenCalled()
     expect(plan.partCount).toBe(3)
     expect(plan.uploadedParts).toEqual([])
     expect(plan.import).toMatchObject({ status: 'uploading', ownedByViewer: true, cancellable: true })
@@ -185,9 +177,13 @@ describe('listMailImports', () => {
     await listMailImports(session, PROJECT, { limit: 5, cursor: encodeDocumentListCursor(CURSOR) })
     expect(repository.listProjectMailImports).toHaveBeenCalledWith('org_1', PROJECT, { limit: 5, cursor: CURSOR })
   })
+})
 
-  it('says the last page is the last', async () => {
-    expect((await listMailImports(session, PROJECT)).nextCursor).toBeNull()
+describe('resumeMailImportUpload', () => {
+  it('names the parts a file is already held for, so only the rest is sent again', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [FIRST, null, THIRD] }))
+    const plan = await resumeMailImportUpload(session, PROJECT, IMPORT)
+    expect(plan).toMatchObject({ partCount: 3, uploadedParts: [1, 3] })
   })
 })
 
@@ -196,7 +192,7 @@ describe('putMailImportPart', () => {
     vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
     const request = new Request('http://x', { method: 'PUT', body: new Uint8Array(11) })
     await expect(putMailImportPart(session, PROJECT, IMPORT, 3, request)).rejects.toThrow(/must be 10 bytes/)
-    expect(staging.putStagedPart).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
   it('stops reading a body without a declared length the moment it passes the part size', async () => {
@@ -211,7 +207,7 @@ describe('putMailImportPart', () => {
     const request = new Request('http://x', { method: 'PUT', body, duplex: 'half' } as RequestInit)
     await expect(putMailImportPart(session, PROJECT, IMPORT, 3, request)).rejects.toThrow(/must be 10 bytes/)
     expect(pulled).toBeLessThanOrEqual(3)
-    expect(staging.putStagedPart).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
   it('answers a part cut short in transit as a 503 the browser retries, and stores nothing', async () => {
@@ -227,7 +223,7 @@ describe('putMailImportPart', () => {
       status: 503,
       details: { reason: 'body-truncated', expected: 10, received: 6 },
     })
-    expect(staging.putStagedPart).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
   it("refuses a part of somebody else's import as not found", async () => {
@@ -236,46 +232,51 @@ describe('putMailImportPart', () => {
     await expect(putMailImportPart(session, PROJECT, IMPORT, 3, request)).rejects.toThrow(/not found/)
   })
 
-  it('writes an exact part through', async () => {
+  it('stores an exact part as a file of the project and names it on the import at its number', async () => {
     vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
     const request = new Request('http://x', { method: 'PUT', body: new Uint8Array(10) })
     await expect(putMailImportPart(session, PROJECT, IMPORT, 3, request)).resolves.toEqual({ partNumber: 3 })
-    expect(staging.putStagedPart).toHaveBeenCalledWith(expect.anything(), 'u1', 3, expect.any(Uint8Array))
+    const [organization, fileId, upload] = vi.mocked(files.upload).mock.calls[0]
+    expect(organization).toBe('org_1')
+    expect(fileId).toMatch(UUID)
+    expect(upload).toMatchObject({ home: `project.${PROJECT}`, contentType: 'application/octet-stream', length: 10 })
+    expect(repository.recordMailImportPart).toHaveBeenCalledWith('org_1', IMPORT, 3, fileId)
+    expect(files.forgetFile).not.toHaveBeenCalled()
+  })
+
+  it('forgets the file a part held before, when the part is sent again', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [null, null, THIRD] }))
+    vi.mocked(repository.recordMailImportPart).mockResolvedValueOnce({ recorded: true, replaced: THIRD })
+    const request = new Request('http://x', { method: 'PUT', body: new Uint8Array(10) })
+    await putMailImportPart(session, PROJECT, IMPORT, 3, request)
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', THIRD)
+  })
+
+  it('takes the file back and refuses a part that arrives after the import stopped receiving', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
+    vi.mocked(repository.recordMailImportPart).mockResolvedValueOnce({ recorded: false, replaced: null })
+    const request = new Request('http://x', { method: 'PUT', body: new Uint8Array(10) })
+    await expect(putMailImportPart(session, PROJECT, IMPORT, 3, request)).rejects.toBeInstanceOf(ConflictError)
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', vi.mocked(files.upload).mock.calls[0][1])
   })
 })
 
 describe('completeMailImportUpload', () => {
   it('refuses while a part is missing, naming it', async () => {
-    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
-    vi.mocked(staging.listStagedParts).mockResolvedValueOnce([{ partNumber: 1, size: PART, etag: 'a' }])
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [FIRST] }))
     await expect(completeMailImportUpload(session, PROJECT, IMPORT)).rejects.toMatchObject({
       details: { missingParts: [2, 3] },
     })
-    expect(staging.completeStagedUpload).not.toHaveBeenCalled()
+    expect(repository.updateMailImport).not.toHaveBeenCalled()
+    expect(enqueueJob).not.toHaveBeenCalled()
   })
 
-  it('reads a join whose answer was lost as done, when the archive is there at its size', async () => {
-    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
-    vi.mocked(staging.listStagedParts).mockRejectedValueOnce(Object.assign(new Error('gone'), { name: 'NoSuchUpload' }))
-    vi.mocked(staging.stagedArchiveSize).mockResolvedValueOnce(PART * 2 + 10)
+  it('queues the import whose parts are all held and enqueues its job as bulk work', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [FIRST, SECOND, THIRD] }))
+    vi.mocked(repository.updateMailImport).mockResolvedValueOnce(row({ status: 'queued' }))
 
     const view = await completeMailImportUpload(session, PROJECT, IMPORT)
-    expect(staging.completeStagedUpload).not.toHaveBeenCalled()
-    expect(view.status).toBe('queued')
-    expect(enqueueJob).toHaveBeenCalledOnce()
-  })
-
-  it('joins the parts, queues the import and enqueues its job as bulk work', async () => {
-    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
-    vi.mocked(staging.listStagedParts).mockResolvedValueOnce([
-      { partNumber: 1, size: PART, etag: 'a' },
-      { partNumber: 2, size: PART, etag: 'b' },
-      { partNumber: 3, size: 10, etag: 'c' },
-    ])
-    vi.mocked(repository.updateMailImport).mockResolvedValueOnce(row({ status: 'queued', uploadId: null }))
-
-    const view = await completeMailImportUpload(session, PROJECT, IMPORT)
-    expect(staging.completeStagedUpload).toHaveBeenCalledOnce()
+    expect(repository.updateMailImport).toHaveBeenCalledWith('org_1', IMPORT, ['uploading'], { status: 'queued' })
     expect(view.status).toBe('queued')
     expect(enqueueJob).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -284,13 +285,6 @@ describe('completeMailImportUpload', () => {
         payload: expect.objectContaining({ importId: IMPORT, projectId: PROJECT }),
       }),
     )
-  })
-})
-
-describe('toView', () => {
-  it('carries the Verläufe the import opened and joined, and the mails the project already had (D33)', () => {
-    const view = toView(row({ threadsCreated: 12, threadsAppended: 3, alreadyInProject: 7 }), session)
-    expect(view).toMatchObject({ threadsCreated: 12, threadsAppended: 3, alreadyInProject: 7 })
   })
 })
 
@@ -310,13 +304,26 @@ describe('cancelMailImport', () => {
     expect(sealImportBatch).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }))
   })
 
-  it('aborts the staged upload of a cancelled send', async () => {
-    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
-    vi.mocked(repository.updateMailImport).mockResolvedValueOnce(row({ status: 'cancelled', completedAt: new Date() }))
+  it('forgets every part file of a cancelled send, and only then marks the staging gone', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [FIRST, null, THIRD] }))
+    vi.mocked(repository.updateMailImport).mockResolvedValueOnce(
+      row({ status: 'cancelled', completedAt: new Date(), partFileIds: [FIRST, null, THIRD] }),
+    )
     const view = await cancelMailImport(session, PROJECT, IMPORT)
     expect(view.status).toBe('cancelled')
-    expect(staging.abortStagedUpload).toHaveBeenCalledWith(expect.anything(), 'u1')
-    expect(staging.deleteStagedArchive).toHaveBeenCalledOnce()
+    expect(vi.mocked(files.forgetFile).mock.calls).toEqual([['org_1', FIRST], ['org_1', THIRD]])
+    expect(repository.updateMailImport).toHaveBeenLastCalledWith('org_1', IMPORT, expect.anything(), {
+      partFileIds: [],
+      stagingDeletedAt: expect.any(Date),
+    })
+  })
+
+  it('keeps the part files named on the row while the service has not forgotten them all', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [FIRST] }))
+    vi.mocked(repository.updateMailImport).mockResolvedValueOnce(row({ status: 'cancelled', completedAt: new Date(), partFileIds: [FIRST] }))
+    vi.mocked(files.forgetFile).mockRejectedValueOnce(new FilesRefusal('forget_file', 503, { error: 'unavailable', message: 'down' }))
+    await expect(cancelMailImport(session, PROJECT, IMPORT)).rejects.toThrow(/could not be forgotten/)
+    expect(repository.updateMailImport).toHaveBeenCalledTimes(1)
   })
 
   it('leaves an ended import as it is', async () => {

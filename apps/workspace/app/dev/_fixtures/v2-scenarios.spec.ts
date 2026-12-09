@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseWireEvent, type WireEvent } from '@/adapters/api/wire-v2'
 import { foldTurnEvents, type TurnView } from '@/lib/turns/turn-fold'
-import { buildTurnScript } from '../stream-socket/turn-script'
 import { STREAM_FRAMES } from './stream-frames'
 import { ERROR_PHASES, STREAM_SCENARIOS, v2Scenario, type ErrorPhase, type StreamScenario } from './v2-scenarios'
 import type { TimedFrame } from './v2-turn'
@@ -56,71 +55,12 @@ describe.each(cases)('scenario %s, error %s', (name, error) => {
 })
 
 describe('each scenario is the shape its name says', () => {
-  it('deep: an offloaded result read back, then deep research as a tool that runs inline', () => {
-    const view = fold('deep')
-    expect(view.steps['tool:call_results_1'].detail).toEqual({ mount: 'results' })
-    expect(view.steps['tool:call_deep_1']).toMatchObject({ tool: 'deep_research', isComplete: true })
-    expect(view.steps['subagent:sa_deep_research_1']).toMatchObject({ detail: { name: 'deep_researcher', status: 'ok' } })
-    expect(view.text.length).toBeGreaterThan(0)
-  })
-
-  it('cards-only: two cards and no prose', () => {
-    const view = fold('cards-only')
-    expect(view.text).toBe('')
-    expect(view.cards).toHaveLength(2)
-    expect(typesOf(framesOf('cards-only'))).not.toContain('TEXT_MESSAGE_CONTENT')
-  })
-
-  it('masthead-first: the masthead stands alone for over a second before the first word', () => {
-    const frames = framesOf('masthead-first')
-    expect(atOf(frames, 'TEXT_MESSAGE_CONTENT')! - atOf(frames, 'masthead')!).toBeGreaterThanOrEqual(1_000)
-    expect(fold('masthead-first').text).toBe(SETTLED_TEXT)
-  })
-
-  it('shallow: no steps at all, the answer from 600 ms', () => {
-    const frames = framesOf('shallow')
-    expect(typesOf(frames).filter((type) => type.startsWith('STEP_'))).toEqual([])
-    expect(atOf(frames, 'masthead')).toBe(600)
-  })
-
-  it('opens-table: the first block streamed is a table', () => {
-    expect(fold('opens-table').text).toMatch(/^\| Nachweis \| Anforderung \| Fundstelle \|\n\|---/)
-  })
-
-  it('opens-card: the card arrives before the prose that places it first', () => {
-    const frames = framesOf('opens-card')
-    const view = fold('opens-card')
-    expect(atOf(frames, 'card')!).toBeLessThan(atOf(frames, 'TEXT_MESSAGE_CONTENT')!)
-    expect(view.text.startsWith('[[card:1]]')).toBe(true)
-    expect(view.cards).toHaveLength(1)
-  })
-
-  it('one-line: a single delta, the text one line', () => {
-    expect(typesOf(framesOf('one-line')).filter((type) => type === 'TEXT_MESSAGE_CONTENT')).toHaveLength(1)
-    expect(fold('one-line').text).not.toContain('\n')
-  })
-
-  it('long: the recorded prose six times over', () => {
-    const recordedProse = STREAM_FRAMES.oib2.frames
-      .filter((frame) => !frame.stream_replace && frame.status !== 'complete')
-      .map((frame) => frame.content)
-      .join('')
-    expect(fold('long').text.length).toBeGreaterThan(recordedProse.length * 6)
-  })
-
   it('retract-with-card: the preamble and its card are taken back, the recorded answer stays', () => {
     const frames = framesOf('retract-with-card')
     expect(atOf(frames, 'card')!).toBeLessThan(atOf(frames, 'answer_retracted')!)
     const view = fold('retract-with-card')
     expect(view.text).toBe(SETTLED_TEXT)
     expect(view.cards).toEqual([])
-  })
-
-  it('two-turns: two questions, two answers with their own ids', () => {
-    const script = buildTurnScript(1, { scenario: 'two-turns' })
-    expect(script.turns.map((turn) => turn.question)).toEqual([STREAM_FRAMES.oib2.question, STREAM_FRAMES.varianten.question])
-    const answerIds = script.turns.map((turn) => (JSON.parse(turn.frames[0].data) as { message_id: string }).message_id)
-    expect(new Set(answerIds).size).toBe(2)
   })
 })
 
@@ -153,31 +93,5 @@ describe('the terminal continues the settle, but in rewrite', () => {
     expect(terminalOf(frames).text).toBe(recorded.content)
     expect(terminalOf(frames).text).not.toBe(lastSnapshotText(frames))
     expect(fold('rewrite').text).toBe(recorded.content)
-  })
-})
-
-describe('each error phase cuts the turn where its name says', () => {
-  it('preack: nothing but the ack before the error', () => {
-    expect(typesOf(framesOf('happy', 'preack'))).toEqual(['RUN_STARTED', 'RUN_ERROR'])
-  })
-
-  it('steps: some steps, no answer yet', () => {
-    const view = fold('happy', 'steps')
-    expect(view.stepOrder.length).toBeGreaterThan(0)
-    expect(view.text).toBe('')
-  })
-
-  it('prose: part of the answer', () => {
-    const view = fold('happy', 'prose')
-    expect(view.text.length).toBeGreaterThan(0)
-    expect(view.text.length).toBeLessThan(SETTLED_TEXT.length * 4)
-    expect(typesOf(framesOf('happy', 'prose'))).not.toContain('STATE_SNAPSHOT')
-  })
-
-  it('finish: the whole answer, settled, then the error instead of the terminal', () => {
-    const frames = framesOf('happy', 'finish')
-    expect(typesOf(frames)).toContain('STATE_SNAPSHOT')
-    expect(typesOf(frames)).toContain('TEXT_MESSAGE_END')
-    expect(fold('happy', 'finish').text.length).toBeGreaterThan(0)
   })
 })

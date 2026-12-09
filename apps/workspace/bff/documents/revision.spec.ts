@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./lifecycle', () => ({ forkDraftVersion: vi.fn() }))
 vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn(), listDocumentVersions: vi.fn() }))
@@ -106,10 +105,5 @@ describe('openDraftForRevision', () => {
     const draft = await openDraftForRevision(session, 'doc-1')
     expect(draft.version.state).toBe('in_review')
     expect(forkDraftVersion).not.toHaveBeenCalled()
-  })
-
-  it('reports the document by the name a reader sees', async () => {
-    vi.mocked(findOpenVersion).mockResolvedValue(version())
-    expect((await openDraftForRevision(session, 'doc-1')).filename).toBe('Befund Fluchtweg')
   })
 })

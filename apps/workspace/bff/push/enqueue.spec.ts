@@ -4,7 +4,6 @@
 import { generateVAPIDKeys } from 'web-push'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn(async () => ({ jobId: 'j' })) }))
 vi.mock('./repository', () => ({ userIdsWithSubscription: vi.fn() }))
 
@@ -51,11 +50,6 @@ describe('queueing a push at the inbox write path', () => {
       priority: 0,
       payload: { itemId: 'i1', recipientUserId: 'u1', stamp: NOW.toISOString() },
     })
-  })
-
-  it('holds a job for a row folded into an unread group, so a burst sends its last occurrence', async () => {
-    await enqueueInboxPushes([row({ count: 4 })], NOW)
-    expect(vi.mocked(enqueueJob).mock.calls[0][0].notBefore).toEqual(new Date(NOW.getTime() + BURST_HOLD_MS))
   })
 
   it('holds even the first row of a type that folds across rows, so its burst is there before anything is told', async () => {

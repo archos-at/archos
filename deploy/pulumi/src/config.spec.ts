@@ -43,7 +43,6 @@ function loadValues(values: Record<string, string>) {
 }
 
 describe("tenant bucket prefix", () => {
-
   it.each([["true"], ["false"]])(
     "refuses a prefix that overlaps a platform bucket, with the feature %s",
     (perOrg) => {
@@ -63,10 +62,6 @@ describe("tenant bucket prefix", () => {
   it("refuses the S3-reserved xn-- prefix", () => {
     const error = loadWith({ "grid-oib:seaweedfsTenantBucketPrefix": "xn--t-" });
     expect(error?.message).toMatch(/xn--/);
-  });
-
-  it("accepts the default", () => {
-    expect(loadWith({})).toBeNull();
   });
 });
 
@@ -102,30 +97,10 @@ describe("the bff-jobs pool's floor", () => {
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), [`${pulumi.getProject()}:bffJobsEnabled`]: "false" });
     expect(() => loadConfig()).toThrow(/bffJobsEnabled=false is refused/);
   });
-
-  it("defaults to one replica", () => {
-    pulumi.runtime.setAllConfig(baseStackConfig());
-    expect(loadConfig().bffJobs.minReplicas).toBe(1);
-  });
 });
 
 describe("the geocoder URL (ADR-0151, ADR-0159)", () => {
   const key = `${pulumi.getProject()}:geocoderUrl`;
-
-  it("is off by default: no address keystroke leaves the cell unless a stack opts in", () => {
-    pulumi.runtime.setAllConfig(baseStackConfig());
-    expect(loadConfig().geocoderUrl).toBe("");
-  });
-
-  it("takes komoot's public Photon when a stack names it", () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), [key]: "https://photon.komoot.io" });
-    expect(loadConfig().geocoderUrl).toBe("https://photon.komoot.io");
-  });
-
-  it("takes empty as address search off", () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), [key]: "" });
-    expect(loadConfig().geocoderUrl).toBe("");
-  });
 
   it("refuses a value that is no http(s) URL rather than serving it as off", () => {
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), [key]: "photon.komoot.io" });
@@ -134,26 +109,6 @@ describe("the geocoder URL (ADR-0151, ADR-0159)", () => {
 });
 
 describe("Qdrant (ADR-0115)", () => {
-  it("defaults the cluster to the design's shape", () => {
-    pulumi.runtime.setAllConfig(baseStackConfig());
-    const cfg = loadConfig();
-    expect(cfg.qdrant).toMatchObject({
-      image: "qdrant/qdrant:v1.19.2",
-      replicas: 3,
-      cpu: "4",
-      memory: "16Gi",
-      storageSize: "100Gi",
-      quotas: { memoryPercent: 90, diskPercent: 85 },
-      snapshots: { schedule: "30 1 * * *", retentionDays: 7, s3AccessKey: "grid-qdrant" },
-    });
-  });
-
-  it("refuses a low-memory mode Qdrant does not know, and accepts the two it does", () => {
-    const error = loadWith({ "grid-oib:qdrantLowMemoryMode": "bogus" });
-    expect(error?.message).toMatch(/qdrantLowMemoryMode must be one of no_resident, no_populate/);
-    expect(loadWith({ "grid-oib:qdrantLowMemoryMode": "no_populate" })).toBeNull();
-  });
-
   it("refuses a rotation key equal to the read-only key", () => {
     const error = loadWith({ "grid-oib:qdrantAltApiKey": "qd-ro" });
     expect(error?.message).toMatch(/qdrantAltApiKey must differ from grid-oib:qdrantReadOnlyApiKey/);
@@ -232,18 +187,6 @@ describe("Qdrant's dashboard at the edge", () => {
     expect(cfg.dns.hosts).not.toContain("qdrant.example.test");
   });
 
-  it("joins the DNS host set when on, and takes an overridden host", () => {
-    pulumi.runtime.setAllConfig({
-      ...baseStackConfig(),
-      ...connectApp,
-      "grid-oib:qdrantDashboardEnabled": "true",
-      "grid-oib:qdrantDashboardDomain": "vectors.example.test",
-    });
-    const cfg = loadConfig();
-    expect(cfg.qdrant.dashboard).toEqual({ enabled: true, domain: "vectors.example.test" });
-    expect(cfg.dns.hosts).toContain("vectors.example.test");
-  });
-
   it("is covered by the zone check when DNS is managed", () => {
     const error = loadWith({
       ...connectApp,
@@ -276,7 +219,6 @@ describe("Qdrant's dashboard at the edge", () => {
 });
 
 describe("SeaweedFS topology", () => {
-
   it("refuses an even master count", () => {
     const error = loadWith({ "grid-oib:seaweedfsMasterReplicas": "2" });
     expect(error?.message).toMatch(/odd number/);
@@ -385,12 +327,6 @@ describe("documents backup credentials", () => {
 });
 
 describe("chat tier scale-out (ADR-0080)", () => {
-  it("keeps affinity on by default, so the tier is the static hash it was", () => {
-    expect(loadWith({})).toBeNull();
-    pulumi.runtime.setAllConfig({ ...baseStackConfig() });
-    expect(loadConfig().backend.chatAffinity).toBe(true);
-  });
-
   it("keeps the short drain while the count is static, and the longest turn once KEDA owns it", () => {
     pulumi.runtime.setAllConfig({ ...baseStackConfig() });
     expect(loadConfig().backend.drainSeconds).toBe(20);

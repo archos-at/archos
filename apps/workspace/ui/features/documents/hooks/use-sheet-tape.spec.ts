@@ -433,3 +433,106 @@ describe('the tape on a page without a scale, and taking a discarded measurement
     expect(t.placed.at(-1)).toMatchObject({ page: 2, shape: 'polygon' })
   })
 })
+
+describe('the room at a point and counting by example', () => {
+  const outline: [number, number][] = [
+    [0.1, 0.1],
+    [0.4, 0.1],
+    [0.4, 0.3],
+    [0.1, 0.3],
+  ]
+
+  it('asks for the room at one click, unsnapped, and keeps the outline the engine found as a polygon draft', async () => {
+    const t = setup({
+      measure: vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', points: outline, room: ['Bathroom'] }) })),
+    })
+    await t.loadPage()
+    act(() => t.tape().setMode('room'))
+    t.click([0.505, 0.505])
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(t.measure).toHaveBeenCalledWith('doc_1', { page: 1, operation: 'room', points: [[0.505, 0.505]] })
+    expect(t.tape().points).toEqual(outline)
+    expect(t.placed.at(-1)).toMatchObject({ page: 1, shape: 'polygon', x: 0.1, y: 0.1, points: outline })
+    expect(t.tape().provisional).toBeNull()
+    expect(t.tape().canFinish).toBe(false)
+  })
+
+  it('counts at the second corner of the box and places no draft', async () => {
+    const count = {
+      total: 3,
+      withExample: 4,
+      example: [0.1, 0.1, 0.1, 0.1] as [number, number, number, number],
+      boxes: [],
+      unsure: [],
+      suggestions: [],
+      kinds: [],
+      pointed: true,
+    }
+    const t = setup({ measure: vi.fn<TapeMeasure>(async () => ({ count })) })
+    await t.loadPage()
+    act(() => t.tape().setMode('count'))
+    t.click([0.1, 0.1])
+    expect(t.tape().phase).toBe('placing')
+    t.click([0.2, 0.2])
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(t.measure).toHaveBeenCalledWith('doc_1', {
+      page: 1,
+      operation: 'count',
+      points: [
+        [0.1, 0.1],
+        [0.2, 0.2],
+      ],
+    })
+    expect(t.tape().count).toEqual(count)
+    expect(t.placed.filter(Boolean)).toEqual([])
+  })
+})
+
+describe('what the page names, read once', () => {
+  const KINDS = [
+    { kind: 'Tür', found: 23 },
+    { kind: 'Fenster', found: 17 },
+  ]
+  const pageCount = (kinds: { kind: string; found: number }[]): MeasureResponse => ({
+    count: { total: 0, withExample: 0, example: [0, 0, 1, 1], boxes: [], unsure: [], suggestions: [], kinds, pointed: false },
+  })
+  const READ_PAGE: MeasureRequest = { page: 1, operation: 'count', points: [] }
+
+  it('reads the whole page with a count of nothing, once per version and page, and leaves the tape alone', async () => {
+    const answer = deferred<MeasureResponse>()
+    const t = setup({ measure: vi.fn<TapeMeasure>(() => answer.promise) })
+    act(() => t.tape().readKinds(1))
+    expect(t.measure).not.toHaveBeenCalled()
+    await t.loadPage()
+    act(() => t.tape().readKinds(1))
+    expect(t.measure).toHaveBeenCalledWith('doc_1', READ_PAGE)
+    expect(t.tape().kindsOf(1)).toEqual({ state: 'reading' })
+    act(() => t.tape().readKinds(1))
+    await act(async () => answer.resolve(pageCount(KINDS)))
+    expect(t.tape().kindsOf(1)).toEqual({ state: 'read', kinds: KINDS })
+    act(() => t.tape().readKinds(1))
+    expect(t.measure).toHaveBeenCalledTimes(1)
+    expect([t.tape().phase, t.tape().count, t.tape().mode]).toEqual(['placing', null, 'distance'])
+  })
+
+  it('holds nothing when the read fails, and reads again when asked again', async () => {
+    const measure = vi.fn<TapeMeasure>().mockRejectedValueOnce(new TapeRequestError(502, 'upstream', 'down')).mockResolvedValueOnce(pageCount(KINDS))
+    const t = setup({ measure })
+    await t.loadPage()
+    act(() => t.tape().readKinds(1))
+    await waitFor(() => expect(t.tape().kindsOf(1)).toEqual({ state: 'failed' }))
+    act(() => t.tape().readKinds(1))
+    await waitFor(() => expect(t.tape().kindsOf(1)).toEqual({ state: 'read', kinds: KINDS }))
+    expect(measure).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes the kinds of a count as the page’s, so the next opening needs no read', async () => {
+    const t = setup({ measure: vi.fn<TapeMeasure>(async () => pageCount(KINDS)) })
+    await t.loadPage()
+    act(() => t.tape().countAt(1, [], 'Tür'))
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(t.tape().kindsOf(1)).toEqual({ state: 'read', kinds: KINDS })
+    act(() => t.tape().readKinds(1))
+    expect(t.measure).toHaveBeenCalledTimes(1)
+  })
+})

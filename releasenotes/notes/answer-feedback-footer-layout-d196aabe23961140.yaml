@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-04
 fixes:
   - >
     Rating an answer as not helpful no longer pulls the layout beneath it out of

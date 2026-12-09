@@ -4,8 +4,6 @@ import { ForbiddenError } from '@/lib/api/errors'
 import { NotFoundError } from '@/lib/api/errors'
 import { IN_FLIGHT_DOCUMENT_STATUSES } from './document-status'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { resolveDocumentFolderPath } from './folder-path'
-import { collectionFileRef } from './collection-file-ref'
 import { listProjectDocumentPage, type DocumentListRow } from './repository'
 import { documentDisplayName } from './display-name'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
@@ -13,14 +11,14 @@ import { findOpenJobId } from '@/lib/jobs-queue/repository'
 import { emptyCounts, recordJobFailure, requesterOf, type JobCounts, type JobSliceResult, type ReindexProjectPayload } from '@/lib/jobs-queue/types'
 import { getAccessibleDocument } from './access'
 import { internalRead } from './document-reader'
-import { dispatchDocument } from './document-dispatch'
+import { declareDocuments } from '@/lib/files/declaration'
 
 export interface ReindexProjectResult {
   projectId: string
   jobId: string
 }
 
-export const REINDEX_SLICE_DOCUMENTS = 25
+export const REINDEX_SLICE_DOCUMENTS = 200
 
 export const REINDEX_CONCURRENCY = 4
 
@@ -63,28 +61,9 @@ export async function reindexProject(
   return { projectId, jobId }
 }
 
-async function redispatchForReindex(
-  session: AuthorizedSession,
-  row: DocumentListRow
-): Promise<'queued' | 'skipped'> {
+async function readAgainAllowed(session: AuthorizedSession, row: DocumentListRow): Promise<boolean> {
   const doc = await getAccessibleDocument(session, row.id, 'write')
-  if (!doc.storageKey || IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) || doc.status === 'quarantined') return 'skipped'
-
-  if (!collectionFileRef(doc)) return 'skipped'
-
-  const { status } = await dispatchDocument({
-    organizationId: session.organizationId,
-    projectId: doc.projectId,
-    documentId: doc.id,
-    filename: doc.filename,
-    storageKey: doc.storageKey,
-    storageBucket: doc.storageBucket,
-    collectionName: doc.collectionName,
-    folderPath: await resolveDocumentFolderPath(doc, session.organizationId),
-    priority: 'bulk',
-  })
-  if (status === 'failed') throw new Error('dispatch failed')
-  return 'queued'
+  return !IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) && doc.status !== 'quarantined'
 }
 
 export async function runReindexSlice(
@@ -107,22 +86,30 @@ export async function runReindexSlice(
   })
 
   const counts: JobCounts = { ...payload.counts, failedNames: [...payload.counts.failedNames] }
+  const allowed: DocumentListRow[] = []
   await forEachBounded(rows, REINDEX_CONCURRENCY, async (row) => {
     try {
-      const outcome = await redispatchForReindex(session, row)
-      counts[outcome] += 1
+      if (await readAgainAllowed(session, row)) allowed.push(row)
+      else counts.skipped += 1
     } catch (error) {
-      if (error instanceof NotFoundError || error instanceof ForbiddenError) {
-        counts.skipped += 1
-        return
-      }
-      recordJobFailure(counts, documentDisplayName(row))
+      if (error instanceof NotFoundError || error instanceof ForbiddenError) counts.skipped += 1
+      else recordJobFailure(counts, documentDisplayName(row))
     }
   })
+  if (allowed.length > 0) await declareAll(session.organizationId, allowed, counts)
 
   const next = { ...payload, cursor: nextCursor, counts }
   if (!nextCursor) logReindexSummary(next)
   return { done: !nextCursor, payload: next }
+}
+
+async function declareAll(organizationId: string, rows: readonly DocumentListRow[], counts: JobCounts): Promise<void> {
+  try {
+    const declared = new Set((await declareDocuments(organizationId, rows.map((row) => row.id), { readAgain: true, priority: 'bulk' })).map((document) => document.id))
+    for (const row of rows) counts[declared.has(row.id) ? 'queued' : 'skipped'] += 1
+  } catch {
+    for (const row of rows) recordJobFailure(counts, documentDisplayName(row))
+  }
 }
 
 function logReindexSummary(payload: ReindexProjectPayload): void {

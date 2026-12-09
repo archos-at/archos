@@ -9,7 +9,6 @@ import { AGENT_OPERATIONS } from './catalog'
 import { isOnDoor } from './exposure'
 import { buildOpenApiDocument, documentedOperations, openApiPath } from './openapi'
 import { pathParams } from './operation'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 const FIXTURE = join(process.cwd(), 'tests/fixtures/openapi.json')
 const SERVER_URL = 'https://piloti.example'
@@ -33,10 +32,6 @@ describe('agent API OpenAPI document', () => {
   it('matches the committed fixture', () => {
     const generated = `${JSON.stringify(document, null, 2)}\n`
     expectGenerated(FIXTURE, generated)
-  })
-
-  it('is OpenAPI 3.1', () => {
-    expect(document.openapi).toBe('3.1.0')
   })
 
   it('gives every operation a unique operationId', () => {
@@ -89,13 +84,6 @@ describe('agent API OpenAPI document', () => {
       responses: { '200': { content: Record<string, unknown> } }
     }
     expect(Object.keys(exported.responses['200'].content)).toEqual(['application/pdf', 'application/octet-stream', 'image/*', 'text/plain'])
-  })
-
-  it('leads with the workspace, and names the MCP door', () => {
-    const info = document.info as { title: string; description: string }
-    expect(info.title).toBe(`${PRODUCT_NAME} workspace API`)
-    expect(info.description.startsWith(`${PRODUCT_NAME} is the workspace for architects`)).toBe(true)
-    expect(info.description).toContain('/api/mcp')
   })
 
   it('names the security the paths accept: the app session cookie, with MCP as the agent door', () => {

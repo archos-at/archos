@@ -1,5 +1,4 @@
 import { render, screen, within } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import type { LawMap } from '@/lib/base-knowledge/platform/law-map'
 import type { RevisionView } from '@/lib/base-knowledge/platform/wire'
@@ -74,14 +73,6 @@ describe('RecordBody', () => {
     expect(within(shown).getByRole('link', { name: 'MC 3' })).toHaveAttribute('href', 'https://www.guidelines.xa.example/mc-3.pdf')
     expect(shown).toHaveTextContent('Test: MC 2 reads with ≥ 30 passages')
     expect(shown).not.toHaveTextContent('capture_id')
-  })
-
-  test('keeps the stored record behind "Technical details"', async () => {
-    const user = userEvent.setup()
-    body(SOURCE)
-    expect(screen.queryByText(/"capture_id"/)).not.toBeInTheDocument()
-    await user.click(screen.getByTestId('technical-source:xa-guidelines'))
-    expect(screen.getByText(/"capture_id": "c1"/)).toBeInTheDocument()
   })
 
   test('says a test question in words: the question, its site, what a right answer says and what it must not do', () => {

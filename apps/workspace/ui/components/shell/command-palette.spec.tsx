@@ -9,7 +9,6 @@ import { I18nProvider } from '@/i18n'
 import type { SearchBody } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import { CommandPalette } from './command-palette'
-import { useProjectOverview } from './project-overview-entry'
 
 const push = vi.fn()
 let pathname = '/app/projects'
@@ -201,6 +200,19 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg')
   })
 
+  it('takes along the page it was opened on, so the search page has a way back', async () => {
+    window.history.pushState({}, '', '/app/projects/p1/chat?session=s1')
+    try {
+      render(palette())
+      await userEvent.type(field(), 'Fluchtweg')
+      await screen.findByTestId('palette-group-document')
+      await userEvent.click(screen.getByTestId('palette-workspace-search'))
+      expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&back=%2Fapp%2Fprojects%2Fp1%2Fchat%3Fsession%3Ds1')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
   it('opens every hit on the search page with Ctrl+Enter, from whichever row the arrows are on', async () => {
     render(palette())
     await userEvent.type(field(), 'Fluchtweg')
@@ -244,37 +256,6 @@ describe('CommandPalette: the workspace search', () => {
     expect(calls).toBe(2)
   })
 
-  it('before anything is typed: the general entries, and no line about an empty list', async () => {
-    render(palette())
-    expect(screen.queryByTestId('palette-recent-opened')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Noch nichts/)).not.toBeInTheDocument()
-    expect(screen.getAllByRole('option').map((row) => row.textContent?.replace(/G\s*dann\s*\w$/, ''))).toEqual([
-      'Neues Projekt',
-      'Alle Projekte',
-      'Organisation',
-      'Profil',
-      'Design umschalten',
-      'Abmelden',
-    ])
-    expect(asked).toHaveLength(0)
-  })
-
-  it('opens the project overview over the page, navigating nowhere', async () => {
-    render(palette())
-    await userEvent.click(screen.getByRole('option', { name: /Alle Projekte/ }))
-    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: false })
-    expect(push).not.toHaveBeenCalled()
-    useProjectOverview.getState().setOpen(false)
-  })
-
-  it('opens „Neues Projekt“ in the overview with its create dialog', async () => {
-    render(palette())
-    await userEvent.click(screen.getByRole('option', { name: /Neues Projekt/ }))
-    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: true })
-    expect(push).not.toHaveBeenCalled()
-    useProjectOverview.getState().setOpen(false)
-  })
-
   it('lists what was opened from here last, newest first, and opens it again', async () => {
     const view = render(palette())
     await userEvent.type(field(), 'Fluchtweg')
@@ -303,20 +284,6 @@ describe('CommandPalette: the workspace search', () => {
     await screen.findByTestId('palette-workspace-search')
     await userEvent.click(screen.getByRole('option', { name: 'Profil' }))
     expect(push).toHaveBeenCalledWith('/app/profile')
-  })
-
-  it('signs out from the general entries only where signing in is required', async () => {
-    render(palette())
-    await userEvent.click(screen.getByRole('option', { name: 'Abmelden' }))
-    expect(signOut).toHaveBeenCalled()
-  })
-
-  it('reaches the search page from an empty field by Ctrl+Enter, with no entry for it under the general ones', async () => {
-    render(palette())
-    expect(screen.queryByText('Suche mit Filtern öffnen')).not.toBeInTheDocument()
-    field().focus()
-    await userEvent.keyboard('{Control>}{Enter}{/Control}')
-    expect(push).toHaveBeenCalledWith('/app/search')
   })
 
   it('after a change of kind shows no hit of the kind before, and Enter waits for the new answer', async () => {

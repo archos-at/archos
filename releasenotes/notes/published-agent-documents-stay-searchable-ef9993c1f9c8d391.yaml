@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-17
 fixes:
   - >
     A document the agent wrote and you published no longer drops out of search

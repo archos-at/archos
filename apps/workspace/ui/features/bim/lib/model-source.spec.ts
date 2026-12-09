@@ -2,9 +2,10 @@
  * @vitest-environment node
  */
 
+import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { createZip } from '@/lib/bim/zip'
-import { looksLikeArchive, unwrapModelSource } from './model-source'
+import { looksGzipped, looksLikeArchive, unwrapModelSource } from './model-source'
 
 const STEP = "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n"
 const step = (): Uint8Array => new TextEncoder().encode(STEP)
@@ -27,6 +28,20 @@ describe('unwrapModelSource', () => {
     const unwrapped = await unwrapModelSource(createZip([{ path: 'haus.ifc', content: STEP }]))
 
     expect(new TextDecoder().decode(unwrapped)).toBe(STEP)
+  })
+
+  it('unpacks the gzipped source a model keeps in the file service, which no response header announces', async () => {
+    const packed = new Uint8Array(gzipSync(step()))
+    expect(looksGzipped(packed)).toBe(true)
+    expect(looksGzipped(step())).toBe(false)
+
+    expect(new TextDecoder().decode(await unwrapModelSource(packed))).toBe(STEP)
+  })
+
+  it('hands back gzip bytes that do not unpack, rather than throwing', async () => {
+    const broken = new Uint8Array([0x1f, 0x8b, 0, 1, 2, 3])
+
+    await expect(unwrapModelSource(broken)).resolves.toBe(broken)
   })
 
   it('hands back the input when the archive cannot be opened, rather than throwing', async () => {

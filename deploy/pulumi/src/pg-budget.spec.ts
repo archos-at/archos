@@ -46,14 +46,12 @@ describe("pgConnectionBudget", () => {
     const { cfg, pgConnectionBudget } = await load({
       "grid-oib:pgPoolerInstances": "2",
       "grid-oib:pgPoolerPoolSize": "16",
-      "grid-oib:ingestWorkerMaxReplicas": "5",
-      "grid-oib:ingestWorkerConcurrency": "3",
     });
 
     const budget = pgConnectionBudget(cfg);
 
     expect(budget.pooled).toBe(98);
-    expect(part(budget, /advisory locks/)).toBe(15 + 1 + 4);
+    expect(part(budget, /advisory locks/)).toBe(2 + 1 + 4);
     expect(budget.total).toBe(budget.pooled + budget.reserveTotal);
     expect(budget.limit).toBe(200);
   });
@@ -95,8 +93,8 @@ describe("assertPgConnectionBudget", () => {
       [
         "pgPoolerInstances",
         "pgPoolerPoolSize",
-        "ingestWorkerMaxReplicas",
-        "ingestWorkerConcurrency",
+        "filesReplicas",
+        "filesAtOnce",
         "seaweedfsTopology",
         "seaweedfsFilerStore",
       ]
@@ -116,23 +114,20 @@ describe("assertPgConnectionBudget", () => {
     expect(() => assertPgConnectionBudget(cfg)).not.toThrow();
   });
 
-  it("holds production at 150 of 200: Langfuse and KEDA on, the ingest tier at its ceiling, the single topology", async () => {
+  it("holds production at 159 of 200: Langfuse and KEDA on, the single topology", async () => {
     const { cfg, pgConnectionBudget } = await load({
       ...langfuseStackConfig(),
       "grid-oib:observabilityEnabled": "true",
       "grid-oib:seaweedfsTopology": "single",
       "grid-oib:pgInstances": "3",
       "grid-oib:pgPoolerInstances": "2",
-      "grid-oib:ingestWorkerMaxReplicas": stackKnob("prod", "ingestWorkerMaxReplicas")!,
-      "grid-oib:ingestWorkerConcurrency": stackKnob("prod", "ingestWorkerConcurrency")!,
     });
     const budget = pgConnectionBudget(cfg);
 
     expect(cfg.langfuse.enabled).toBe(true);
-    expect(cfg.ingestWorker.maxReplicas).toBe(7);
     expect(budget.pooled).toBe(74);
-    expect(budget.reserveTotal).toBe(82);
-    expect(budget.total).toBe(156);
+    expect(budget.reserveTotal).toBe(85);
+    expect(budget.total).toBe(159);
   });
 
   it("passes a fresh stack with everything on, which is the defaults' worst case", async () => {
@@ -144,7 +139,7 @@ describe("assertPgConnectionBudget", () => {
     expect(cfg.seaweedfs.topology).toBe("split");
     expect(cfg.seaweedfs.filerStore).toBe("postgres");
     expect(() => assertPgConnectionBudget(cfg)).not.toThrow();
-    expect(pgConnectionBudget(cfg).total).toBe(197);
+    expect(pgConnectionBudget(cfg).total).toBe(199);
   });
 
   it("fails a pooler sized past the limit, naming every number and what to change", async () => {
@@ -158,14 +153,12 @@ describe("assertPgConnectionBudget", () => {
     expect(() => assertPgConnectionBudget(cfg)).toThrow(/Lower pgPoolerPoolSize or pgPoolerInstances/);
   });
 
-  it("fails an ingest tier that grows the session locks past what is left", async () => {
-    const { cfg, assertPgConnectionBudget } = await load({
-      "grid-oib:pgPoolerPoolSize": "20",
-      "grid-oib:ingestWorkerMaxReplicas": "20",
-      "grid-oib:ingestWorkerConcurrency": "4",
-    });
+  it("counts a session lock for each replica of the file service that may be pushing what it learned, one more while it rolls", async () => {
+    const two = await load();
+    const three = await load({ "grid-oib:filesReplicas": "3" });
 
-    expect(() => assertPgConnectionBudget(cfg)).toThrow(/session advisory locks \(ingest jobs in flight \+ background\) 85/);
+    expect(part(two.pgConnectionBudget(two.cfg), /advisory locks \(learned pushes in flight \+ background\)/)).toBe(2 + 1 + 4);
+    expect(part(three.pgConnectionBudget(three.cfg), /advisory locks \(learned pushes in flight \+ background\)/)).toBe(3 + 1 + 4);
   });
 
   it("is allowed to total the limit exactly, not a connection more", async () => {

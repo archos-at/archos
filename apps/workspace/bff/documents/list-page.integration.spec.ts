@@ -17,7 +17,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { memberReader, REVIEWER_READER } from '@/lib/documents/document-reader'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_listpage_${Date.now()}`
@@ -49,10 +48,10 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status,
+            (organization_id, created_by, filename, file_id, collection_name, status,
              scope, project_id, created_at)
           VALUES
-            (${ORG}, ${USER}, ${`${prefix}-${index}.pdf`}, ${`k/${prefix}/${index}`}, ${collection},
+            (${ORG}, ${USER}, ${`${prefix}-${index}.pdf`}, gen_random_uuid(), ${collection},
              'completed', ${scope}, ${scope === 'project' ? projectId : null}::uuid, ${createdAt}::timestamptz)
         `),
       )
@@ -140,9 +139,9 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       for (const [index, createdAt] of CREATED_AT.entries()) {
         await db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, created_at)
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, created_at)
           VALUES
-            (${ORG}, ${USER}, ${`failedwalk-${index}.pdf`}, ${`k/failedwalk/${index}`}, 'coll_listpage',
+            (${ORG}, ${USER}, ${`failedwalk-${index}.pdf`}, gen_random_uuid(), 'coll_listpage',
              ${statuses[index]}, 'project', ${projectId}::uuid, ${createdAt}::timestamptz)
         `)
       }
@@ -224,16 +223,16 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
         WHERE organization_id = ${ORG} AND filename = 'plan-5.pdf'`)
       await db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
         VALUES
-          (${ORG}, ${USER}, ${decomposed}, 'k/nfd', 'coll_listpage', 'completed', 'project', ${projectId}::uuid)
+          (${ORG}, ${USER}, ${decomposed}, gen_random_uuid(), 'coll_listpage', 'completed', 'project', ${projectId}::uuid)
       `)
       await db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
            authored_by, authored_by_ref, authored_by_ref_kind, authored_by_producer)
         VALUES
-          (${ORG}, ${USER}, 'plan-0.pdf', 'k/agent', 'coll_listpage', 'stored', 'project', ${projectId}::uuid,
+          (${ORG}, ${USER}, 'plan-0.pdf', gen_random_uuid(), 'coll_listpage', 'stored', 'project', ${projectId}::uuid,
            'agent', 'run-1', 'agent_run', 'report')
       `)
     })
@@ -257,16 +256,16 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
   describe('a folder level', () => {
     let folderId: string
     const LEVEL_ROWS: Array<{ name: string; display: string | null; size: number | null; at: string; status: string }> = [
-      { name: 'b.pdf', display: null, size: 300, at: '2026-04-01 10:00:00.000500+00', status: 'completed' },
+      { name: 'b.pdf', display: 'Plan 2.pdf', size: 300, at: '2026-04-01 10:00:00.000500+00', status: 'completed' },
       { name: 'A.pdf', display: null, size: 300, at: '2026-04-01 10:00:00.000500+00', status: 'completed' },
       { name: 'a-failed.pdf', display: 'level-a.pdf', size: null, at: '2026-04-01 10:00:00.000100+00', status: 'failed' },
       { name: 'z.pdf', display: 'Aa Umbenannt.pdf', size: 10, at: '2026-03-01 09:00:00+00', status: 'pending' },
-      { name: 'c.pdf', display: null, size: 5000, at: '2026-02-01 08:00:00.123456+00', status: 'completed' },
+      { name: 'c.pdf', display: 'Plan 10.pdf', size: 5000, at: '2026-02-01 08:00:00.123456+00', status: 'completed' },
       { name: 'held.pdf', display: null, size: 1, at: '2026-01-15 08:00:00+00', status: 'quarantined' },
     ]
     const ORDER_BY: Record<'added' | 'name' | 'size', string> = {
       added: 'created_at',
-      name: 'lower(coalesce(display_name, filename))',
+      name: 'coalesce(display_name, filename) COLLATE "natural_name"',
       size: 'coalesce(file_size, -1)',
     }
 
@@ -280,22 +279,22 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       )
       folderId = String(Array.from(folders)[0].id)
       await inTenant(async () => {
-        for (const [index, row] of LEVEL_ROWS.entries()) {
+        for (const row of LEVEL_ROWS) {
           await db.execute(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, display_name, file_size, storage_key, collection_name, status,
+              (organization_id, created_by, filename, display_name, file_size, file_id, collection_name, status,
                scope, project_id, folder_id, created_at)
             VALUES
-              (${ORG}, ${USER}, ${`level-${row.name}`}, ${row.display}, ${row.size}, ${`k/level/${index}`}, 'coll_listpage',
+              (${ORG}, ${USER}, ${`level-${row.name}`}, ${row.display}, ${row.size}, gen_random_uuid(), 'coll_listpage',
                ${row.status}, 'project', ${projectId}::uuid, ${folderId}::uuid, ${row.at}::timestamptz)
           `)
         }
         await db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id,
              lifecycle)
           VALUES
-            (${ORG}, ${USER}, 'level-archived.pdf', 'k/level/archived', 'coll_listpage', 'completed', 'project',
+            (${ORG}, ${USER}, 'level-archived.pdf', gen_random_uuid(), 'coll_listpage', 'completed', 'project',
              ${projectId}::uuid, ${folderId}::uuid, 'archived')
         `)
       })
@@ -351,6 +350,46 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       const root = await walk({ folderId: null, sort: 'added', dir: 'desc' })
       expect(root.length).toBeGreaterThan(0)
       expect(root.filter((id) => inFolder.has(id))).toEqual([])
+    })
+
+    it('reads a folder with its subfolders when asked, and leaves a same-named folder of another shelf out', async () => {
+      const [child] = Array.from(
+        await inTenant(() =>
+          db.execute<{ id: string }>(sql`
+            INSERT INTO project_folders (organization_id, project_id, parent_id, name, path)
+            VALUES (${ORG}, ${projectId}::uuid, ${folderId}::uuid, 'Unter', 'Ebene/Unter')
+            RETURNING id
+          `),
+        ),
+      )
+      await inTenant(() =>
+        db.execute(sql`
+          INSERT INTO documents
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES
+            (${ORG}, ${USER}, 'level-unter.pdf', gen_random_uuid(), 'coll_listpage', 'completed', 'project',
+             ${projectId}::uuid, ${String(child.id)}::uuid)
+        `),
+      )
+      const level = await walk({ folderId, sort: 'added', dir: 'desc' })
+      const subtree = await walk({ folderId, subtree: true, sort: 'added', dir: 'desc' })
+      expect(subtree).toHaveLength(level.length + 1)
+      expect(subtree).toEqual(expect.arrayContaining(level))
+      const named = await walk({ folderId, subtree: true, sort: 'name', dir: 'asc', q: 'unter' })
+      expect(named).toHaveLength(1)
+    })
+
+    it('orders names as people read them, „Plan 2“ before „Plan 10“, across pages', async () => {
+      const ids = await walk({ folderId, sort: 'name', dir: 'asc' })
+      const rows = await inTenant(async () =>
+        Array.from(await db.execute<{ id: string; filename: string }>(sql`SELECT id, filename FROM documents WHERE folder_id = ${folderId}::uuid`)),
+      )
+      const nameOf = new Map(rows.map((row) => [String(row.id), row.filename]))
+      const order = ids.map((id) => nameOf.get(id))
+      const plan2 = order.indexOf('level-b.pdf')
+      const plan10 = order.indexOf('level-c.pdf')
+      expect(plan2).toBeGreaterThanOrEqual(0)
+      expect(plan10).toBeGreaterThan(plan2)
     })
 
     it('shows a held row to its uploader and the reviewers only', async () => {

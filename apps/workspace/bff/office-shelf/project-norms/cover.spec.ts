@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/stored-copy', () => ({
   storedFileOf: vi.fn(async (_file: unknown, name: string) => new File([new Uint8Array([1])], name, { type: 'application/pdf' })),
 }))
@@ -23,7 +22,7 @@ function norm(documentId: string, fileName = 'OENORM_B_1600_2017.pdf'): Recogniz
 }
 
 function file(id: string, extra: Partial<CoverFile> = {}): CoverFile {
-  return { id, filename: 'OENORM_B_1600_2017.pdf', storageBucket: null, storageKey: `k/${id}`, contentType: 'application/pdf', contentHash: `hash-${run}-${id}`, fileSize: 1000, ...extra }
+  return { id, filename: 'OENORM_B_1600_2017.pdf', fileId: `file-${id}`, contentType: 'application/pdf', contentHash: `hash-${run}-${id}`, fileSize: 1000, ...extra }
 }
 
 const filesOf = (...files: CoverFile[]) => new Map(files.map((one) => [one.id, one]))

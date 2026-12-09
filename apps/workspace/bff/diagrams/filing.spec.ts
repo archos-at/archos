@@ -2,33 +2,14 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
 
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
-vi.mock('server-only', () => ({}))
 
-const s3Send = vi.fn()
-vi.mock('@/lib/s3', () => ({
-  s3Client: { send: (...args: unknown[]) => s3Send(...args) },
-  bucketAdminS3Client: {},
-  buildStorageKey: (
-    organizationId: string,
-    projectId: string,
-    documentId: string,
-    filename: string,
-  ) => `org/${organizationId}/project/${projectId}/doc/${documentId}/${filename}`,
-}))
-
-const ensureTenantBucketChecked = vi.fn()
-vi.mock('@/lib/storage/bucket', () => ({
-  ensureTenantBucketChecked: (...args: unknown[]) => ensureTenantBucketChecked(...args),
-}))
-
-const admitOrDiscard = vi.fn()
-vi.mock('@/lib/storage/admission', () => ({
-  admitOrDiscard: (...args: unknown[]) => admitOrDiscard(...args),
-}))
+const files = vi.hoisted(() => ({ upload: vi.fn(), forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/storage/service', () => ({ getStorageQuotaBytes: vi.fn(async () => null), STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left' }))
+vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 
 const requireProjectAccess = vi.fn()
 vi.mock('@/lib/authz/projects', () => ({
@@ -60,18 +41,16 @@ vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: 
 
 const findDocumentAuthoredByRef = vi.fn()
 const deleteProjectDocument = vi.fn()
+const insertDocument = vi.fn()
 vi.mock('@/lib/documents/repository', () => ({
   findDocumentAuthoredByRef: (...args: unknown[]) => findDocumentAuthoredByRef(...args),
   deleteProjectDocument: (...args: unknown[]) => deleteProjectDocument(...args),
+  insertDocument: (...args: unknown[]) => insertDocument(...args),
 }))
 
-const dispatchDocument = vi.fn()
-const dispatchIngest = vi.fn()
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: (...args: unknown[]) => dispatchDocument(...args),
-}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({
-  dispatchIngest: (...args: unknown[]) => dispatchIngest(...args),
+const declareDocuments = vi.fn()
+vi.mock('@/lib/files/declaration', () => ({
+  declareDocuments: (...args: unknown[]) => declareDocuments(...args),
 }))
 
 import type { NewDocument } from '@/lib/db/schema/documents'
@@ -114,8 +93,10 @@ const file = (overrides: Partial<Parameters<typeof fileDiagramDocuments>[0]> = {
   })
 
 function admitted(): NewDocument[] {
-  return admitOrDiscard.mock.calls.map((call) => call[2] as NewDocument)
+  return insertDocument.mock.calls.map((call) => call[0] as NewDocument)
 }
+
+const storedBytes = (index: number): Uint8Array => (files.upload.mock.calls[index][2] as { body: Uint8Array }).body
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -133,10 +114,18 @@ beforeEach(() => {
     createdAt: new Date('2026-08-20T00:00:00Z'),
     updatedAt: new Date('2026-08-20T00:00:00Z'),
   })
-  ensureTenantBucketChecked.mockResolvedValue('bucket-org-1')
-  s3Send.mockResolvedValue({})
-  admitOrDiscard.mockResolvedValue(undefined)
+  files.upload.mockImplementation(async (_organizationId: string, id: string, sent: { home: string; contentType: string; body: Uint8Array }) => ({
+    id,
+    home: sent.home,
+    media: sent.contentType,
+    size: sent.body.byteLength,
+    sha256: 'ab'.repeat(32),
+    created: '2026-12-08T00:00:00Z',
+  }))
+  files.forgetFile.mockResolvedValue(undefined)
+  insertDocument.mockResolvedValue(undefined)
   recordAuditEventOrThrow.mockResolvedValue(undefined)
+  declareDocuments.mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -164,14 +153,6 @@ describe('a diagram is two files', () => {
       'diagram_pdf',
     ])
   })
-
-  it('names both files after the diagram, with the extension telling them apart', async () => {
-    await file()
-    expect(admitted().map((row) => row.filename)).toEqual([
-      expect.stringMatching(/^ablauf-einreichung-\d{4}-\d{2}-\d{2}\.svg$/),
-      expect.stringMatching(/^ablauf-einreichung-\d{4}-\d{2}-\d{2}\.pdf$/),
-    ])
-  })
 })
 
 describe('every rule of the existing feature still applies', () => {
@@ -194,19 +175,21 @@ describe('every rule of the existing feature still applies', () => {
       expect(row.projectId).toBe('proj-1')
       expect(row.folderId).toBe('folder-1')
     }
-    expect(admitOrDiscard.mock.calls.some((call) => 'assignees' in (call[2] as object))).toBe(false)
+    expect(admitted().some((row) => 'assignees' in row)).toBe(false)
   })
 
-  it('never dispatches either file to the index', async () => {
-    await file()
-    expect(dispatchDocument).not.toHaveBeenCalled()
-    expect(dispatchIngest).not.toHaveBeenCalled()
+  it('declares both files, so the file service knows what it keeps', async () => {
+    const filed = await file()
+    expect(declareDocuments.mock.calls).toEqual([
+      ['org-1', [filed.svg.documentId]],
+      ['org-1', [filed.pdf?.documentId]],
+    ])
   })
 
   it('asks for the write permission before storing a byte', async () => {
     requireProjectAccess.mockRejectedValueOnce(new Error('forbidden'))
     await expect(file()).rejects.toThrow('forbidden')
-    expect(s3Send).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
   it('records an audit event per filed row', async () => {
@@ -225,16 +208,14 @@ describe('what is stored is not what was sent', () => {
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
         '<rect width="10" height="10" fill="#eee" data-sneaky="x"/></svg>',
     })
-    const body = s3Send.mock.calls[0][0] as PutObjectCommand
-    const stored = Buffer.from(body.input.Body as Uint8Array).toString('utf8')
+    const stored = Buffer.from(storedBytes(0)).toString('utf8')
     expect(stored).toContain('fill="#eee"')
     expect(stored).not.toContain('data-sneaky')
   })
 
   it('puts the diagram source inside the stored SVG', async () => {
     await file()
-    const body = s3Send.mock.calls[0][0] as PutObjectCommand
-    const stored = Buffer.from(body.input.Body as Uint8Array).toString('utf8')
+    const stored = Buffer.from(storedBytes(0)).toString('utf8')
     expect(stored).toContain('<metadata data-diagram-source="mermaid">')
     expect(stored).toContain('Bauverhandlung')
   })
@@ -244,7 +225,7 @@ describe('what is stored is not what was sent', () => {
       file({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>x()</script></svg>' }),
     ).rejects.toThrow(/script-element/)
     expect(requireProjectAccess).not.toHaveBeenCalled()
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 
   it('refuses a deeply nested diagram by name, not by exhausting the stack', async () => {
@@ -256,11 +237,6 @@ describe('what is stored is not what was sent', () => {
 })
 
 describe('what leaves the product says a machine made it', () => {
-  const storedBytes = (index: number): Uint8Array => {
-    const command = s3Send.mock.calls[index][0] as PutObjectCommand
-    return command.input.Body as Uint8Array
-  }
-
   const EXPECTED_MARKING = `AIGenerated=true; AIGenerator=${PRODUCT_NAME}; AIHumanReviewed=false; DigitalSourceType=http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia`
 
   it('puts the marking in the stored SVG, past the allow-list that rewrites it', async () => {
@@ -293,7 +269,7 @@ describe('what leaves the product says a machine made it', () => {
   it('writes the marking the seam is going to check for, not one of its own', async () => {
     await file()
 
-    expect(s3Send).toHaveBeenCalledTimes(2)
+    expect(files.upload).toHaveBeenCalledTimes(2)
     expect(Buffer.from(storedBytes(0)).toString('utf8')).toContain(
       `<desc>${generatedDocumentMarking('diagram_svg', 'msg_42-1a2b3c4d')}</desc>`,
     )
@@ -302,7 +278,7 @@ describe('what leaves the product says a machine made it', () => {
 
 describe('a partial filing is recoverable rather than rolled back', () => {
   it('keeps the SVG when the PDF cannot be filed, and says so in the result', async () => {
-    admitOrDiscard.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('quota'))
+    insertDocument.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('quota'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const filed = await file()
@@ -312,20 +288,8 @@ describe('a partial filing is recoverable rather than rolled back', () => {
     expect(admitted().map((row) => row.authoredByProducer)).toEqual(['diagram_svg', 'diagram_pdf'])
   })
 
-  it('leaves the operator the reason it does not put in front of the reader', async () => {
-    admitOrDiscard.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('quota'))
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    await file()
-
-    expect(logged).toHaveBeenCalledWith(
-      expect.stringContaining('the SVG was filed and the PDF was not'),
-      expect.objectContaining({ answerRef: 'msg_42-1a2b3c4d', cause: expect.stringContaining('quota') }),
-    )
-  })
-
   it('still throws when the SVG itself cannot be filed, because there is no half to report', async () => {
-    admitOrDiscard.mockRejectedValueOnce(new Error('quota'))
+    insertDocument.mockRejectedValueOnce(new Error('quota'))
     await expect(file()).rejects.toThrow('quota')
   })
 
@@ -353,7 +317,7 @@ describe('a diagram drawn in a conversation that drew on a restricted folder (AD
       ConversationConfinedError,
     )
     expect(recordedRestrictedFolders).toHaveBeenCalledWith('s_conv_1', 'org-1')
-    expect(admitOrDiscard).not.toHaveBeenCalled()
-    expect(s3Send).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 })

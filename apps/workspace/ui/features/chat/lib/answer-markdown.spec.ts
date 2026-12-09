@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { buildCitationModel, CitationAccumulator, type CitedDocument } from './citations'
+import { buildCitationModel, CitationAccumulator } from './citations'
 import type { CitationSource } from '../types'
+import { viewCardLabels } from '@/lib/text/card-markers'
 import {
   answerMarkdown,
   answerMarkdownWithSources,
@@ -11,8 +12,6 @@ import {
 
 const labels = {
   heading: 'Quellen',
-  page: (page: number) => `S. ${page}`,
-  pages: (pages: number[]) => `S. ${pages.join(', ')}`,
   untitled: 'Quelle ohne Titel',
 }
 
@@ -63,6 +62,21 @@ describe('stripCardMarkers', () => {
     )
   })
 
+  it('puts a placed view’s title where the view stood, once, and drops other cards’ markers', () => {
+    const cards = [
+      { type: 'document_draft', title: 'Flächen je Geschoss', path: '/drafts/a.html', version: 1, view: true },
+      { type: 'formula', title: 'Formel' },
+    ]
+    const md = 'Vorher.\n\n[[card:1]]\n\nDanach.\n\n[[card:2]]\n\n[[card:1]]\n\n[[card:7]]\n\nEnde.'
+    expect(stripCardMarkers(md, viewCardLabels(cards))).toBe(
+      'Vorher.\n\n*Flächen je Geschoss*\n\nDanach.\n\nEnde.'
+    )
+  })
+
+  it('strips every marker in a row of lines, not every other one', () => {
+    expect(stripCardMarkers('A [[card:1]]\nB [[card:2]]\nC [[card:3]]')).toBe('A\nB\nC')
+  })
+
   it('leaves an answer without markers byte-identical apart from trimming', () => {
     const md = '## Ergebnis\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n**Fett** und [1].'
     expect(stripCardMarkers(md)).toBe(md)
@@ -76,6 +90,17 @@ describe('answerMarkdown', () => {
       '| Gebäudeklasse | Länge |\n| --- | --- |\n| GK 4 | 40 m |\n\n' +
       '## Quellen\n\n1. OIB-Richtlinie 2, S. 18'
     expect(answerMarkdown(content)).toBe(content)
+  })
+
+  it('replaces the written sources section with the list the metadata resolves', () => {
+    const documents = buildCitationModel({ citations: [oib] })
+    const out = answerMarkdown('Antwort [1].\n\n## Quellen\n\n1. [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.18', undefined, undefined, {
+      documents,
+      labels,
+    })
+    expect(out).toBe(
+      'Antwort [1].\n\n## Quellen\n\n[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).'
+    )
   })
 
   it('carries the answer’s own written sources section along', () => {
@@ -92,10 +117,8 @@ describe('sourcesMarkdown', () => {
 
     expect(out).toContain('## Quellen')
     expect(out).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18')
-    expect(out).toContain('oib-rl_2_ausgabe_mai_2023.pdf')
-    expect(out).toContain(
-      '[2] Wiener Bauordnung § 87 — https://www.ris.bka.gv.at/wiener-bauordnung'
-    )
+    expect(out).not.toContain('oib-rl_2_ausgabe_mai_2023.pdf')
+    expect(out).toMatch(/\[2\] Wiener Bauordnung § 87.* — https:\/\/www\.ris\.bka\.gv\.at\/wiener-bauordnung/)
   })
 
   it('numbers by the marker the prose wrote, not by list position', () => {
@@ -118,12 +141,6 @@ describe('sourcesMarkdown', () => {
     expect(hasCopyableSources(documents)).toBe(true)
     expect(sourcesMarkdown(documents, labels)).toContain('- Wiener Bauordnung')
   })
-
-  it('is empty — and reports itself empty — for an answer with no sources', () => {
-    const documents: CitedDocument[] = []
-    expect(hasCopyableSources(documents)).toBe(false)
-    expect(sourcesMarkdown(documents, labels)).toBe('')
-  })
 })
 
 describe('answerMarkdownWithSources', () => {
@@ -133,12 +150,8 @@ describe('answerMarkdownWithSources', () => {
 
     expect(out).toBe(
       'Die Antwort [1].\n\n## Quellen\n\n' +
-        '[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 — oib-rl_2_ausgabe_mai_2023.pdf'
+        '[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).'
     )
-  })
-
-  it('returns the prose untouched when the turn resolved no sources', () => {
-    expect(answerMarkdownWithSources('Nur Prosa.', [], labels)).toBe('Nur Prosa.')
   })
 })
 

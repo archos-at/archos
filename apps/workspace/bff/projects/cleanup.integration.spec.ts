@@ -21,19 +21,11 @@ import { NotFoundError } from '@/lib/api/errors'
 import { restrictedCollectionName } from '@/lib/authz/folder-access-rule'
 import { projectShelf } from '@/lib/documents/shelf'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(async () => true),
-}))
 vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn(async (rows: unknown[]) => rows) }))
-vi.mock('@/lib/documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn(async () => null) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 vi.mock('@/lib/documents/document-edits', () => ({
   eraseShelfDocument: vi.fn(async () => true),
 }))
@@ -106,8 +98,8 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
   async function insertDocument(filename: string, folderId: string | null, collection: string): Promise<string> {
     const rows = await inOrg(() =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${filename}, ${`k/${STAMP}/${filename}`}, ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
         RETURNING id
       `)
     )
@@ -190,8 +182,8 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
     expect((await inOrg(() => access.getProjectFolderAccess(gf, projectId, COLLECTION))).isVisible(contract.folder_id)).toBe(true)
   })
 
-  it('undoes everything when the second folder cannot go to the bin (the index does not confirm)', async () => {
-    const { purgeIngestedChunks } = await import('@/lib/documents/collection-file-ref')
+  it('undoes everything when the second folder cannot go to the bin (the file service does not confirm)', async () => {
+    const { declareDocuments } = await import('@/lib/files/declaration')
     const plan = await insertDocument('Lageplan_alt.pdf', folder.plans, COLLECTION)
     const contract = await insertDocument('Nachtrag_Entwurf.pdf', folder.contracts, restrictedCollectionName(COLLECTION, folder.contracts))
     const folderCount = async () =>
@@ -199,11 +191,18 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
     const binCount = async () =>
       Number(one(await inOrg(() => db.execute<{ n: string }>(sql`SELECT count(*) AS n FROM deletion_queue WHERE organization_id = ${ORG} AND status = 'pending'`))).n)
     const [foldersBefore, binBefore] = [await folderCount(), await binCount()]
-    vi.mocked(purgeIngestedChunks).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    let declaredContract = 0
+    vi.mocked(declareDocuments).mockImplementation(async (_organizationId, documentIds) => {
+      if (documentIds.includes(contract) && ++declaredContract === 2) throw new Error('files: 503')
+      return []
+    })
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     await expect(
       inOrg(() => cleanup.confirmCleanup(gf, projectId, { documentIds: [plan, contract], proposedIds: [], aiUsed: true }))
     ).rejects.toMatchObject({ status: 502 })
+    quiet.mockRestore()
+    vi.mocked(declareDocuments).mockReset().mockResolvedValue([])
 
     expect(await documentRow(plan)).toMatchObject({ folder_id: folder.plans, collection_name: COLLECTION })
     expect(await documentRow(contract)).toMatchObject({

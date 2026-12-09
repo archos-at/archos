@@ -63,18 +63,12 @@ from .inventory import shelf_hint_from_query
 from .schema import AvailableDocument
 from .schema import Chunk
 from .schema import ContentType
-from .schema import FileProgress
-from .schema import IngestionJobStatus
-from .schema import JobState
 from .schema import RetrievalResult
 
 __all__ = [
     "AvailableDocument",
     "Chunk",
     "ContentType",
-    "FileProgress",
-    "IngestionJobStatus",
-    "JobState",
     "RetrievalResult",
     "BaseRetriever",
     "BaseIngestor",

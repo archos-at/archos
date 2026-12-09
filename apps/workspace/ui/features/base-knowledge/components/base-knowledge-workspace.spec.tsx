@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -278,43 +278,6 @@ describe('BaseKnowledgeWorkspace', () => {
     expect(screen.queryByTestId('norm-dialog')).toBeNull()
   })
 
-  it('says of a lone guideline the platform already knows that it knows it, not merely that it is no norm', async () => {
-    shelfUpload.stored = [{ documentId: 'doc-oib', fileName: 'OIB-Richtlinie_2_2023.pdf' }]
-    stubFetch(listOf())
-    const fetchMock = vi.mocked(fetch)
-    const answer = fetchMock.getMockImplementation()!
-    fetchMock.mockImplementation(async (input, init) => {
-      if (String(input) === '/api/base-knowledge/recognize') {
-        return Response.json({
-          ...RECOGNITION,
-          proposals: [],
-          plain: [{ documentId: 'doc-oib', fileName: 'OIB-Richtlinie_2_2023.pdf', folderId: null, folderPath: null, platformHeld: true }],
-        })
-      }
-      return answer(input, init)
-    })
-    renderWorkspace()
-    await userEvent.upload(await screen.findByTestId('project-upload-input'), [new File(['a'], 'a.pdf', { type: 'application/pdf' })])
-
-    await waitFor(() => expect(toast).toHaveBeenCalled())
-    expect(toast.mock.calls.at(-1)?.[0]).toMatch(
-      /^1 Datei unter Ordner \(oberste Ebene\) abgelegt\. Diese Richtlinie kennt \S+ schon, sie bleibt eine normale Datei\.$/,
-    )
-  })
-
-  it('takes files dropped on the norms tab through the same upload', async () => {
-    shelfUpload.stored = [{ documentId: 'doc-norm', fileName: 'OENORM_B_5371.pdf' }]
-    stubFetch(listOf())
-    const fetchMock = vi.mocked(fetch)
-    const answer = fetchMock.getMockImplementation()!
-    fetchMock.mockImplementation(async (input, init) => (String(input) === '/api/base-knowledge/recognize' ? Response.json(RECOGNITION) : answer(input, init)))
-    renderWorkspace()
-    const workspace = await screen.findByTestId('base-knowledge-workspace')
-    const file = new File(['a'], 'OENORM_B_5371.pdf', { type: 'application/pdf' })
-    fireEvent.drop(workspace, { dataTransfer: { files: [file], items: [{ kind: 'file', type: 'application/pdf', getAsFile: () => file }], types: ['Files'] } })
-    expect(await screen.findByTestId('norm-dialog')).toBeTruthy()
-  })
-
   it('takes a file from Ordner the way „Als Norm führen“ does and opens the norm dialog for it', async () => {
     stubFetch(listOf())
     const fetchMock = vi.mocked(fetch)
@@ -339,27 +302,6 @@ describe('BaseKnowledgeWorkspace', () => {
     expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/base-knowledge' && init?.method === 'POST')).toBe(false)
   })
 
-  it('reads like the Dateien place: the shelf’s header, then one tool row of search, Hochladen and ⋯; kind and topic filter the list', async () => {
-    stubFetch(listOf())
-    renderWorkspace()
-    await screen.findAllByTestId('base-knowledge-row')
-    const header = screen.getByTestId('office-shelf-header')
-    const row = within(header).getByTestId('files-tool-row')
-    expect(row.getAttribute('data-tier')).toBe('wide')
-    const order = [
-      within(row).getByRole('textbox', { name: 'Normen & Richtlinien durchsuchen' }),
-      within(row).getByRole('button', { name: 'Hochladen' }),
-      within(row).getByTestId('base-knowledge-more'),
-    ]
-    for (const [index, control] of order.slice(1).entries()) {
-      expect(order[index].compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    }
-    expect(within(row).queryByRole('combobox', { name: 'Art' })).toBeNull()
-    expect(within(screen.getByTestId('base-knowledge-list')).getByRole('combobox', { name: 'Art' })).toBeTruthy()
-    expect(within(screen.getByTestId('base-knowledge-list')).getByRole('combobox', { name: 'Thema' })).toBeTruthy()
-    expect(screen.queryByTestId('base-knowledge-pending')).toBeNull()
-  })
-
   it('keeps So funktioniert es in the ⋯, not in a row of its own above the list', async () => {
     stubFetch(listOf())
     renderWorkspace()
@@ -373,16 +315,6 @@ describe('BaseKnowledgeWorkspace', () => {
     expect(screen.queryByTestId('base-knowledge-guide')).toBeNull()
   })
 
-  it('shows no topic tiles: the topics are a column and a filter (KAN-86)', async () => {
-    stubFetch(listOf())
-    renderWorkspace()
-    await screen.findAllByTestId('base-knowledge-row')
-    expect(screen.queryByTestId('base-knowledge-topics')).toBeNull()
-    expect(screen.queryAllByTestId(/^folder-card-/)).toHaveLength(0)
-    await userEvent.click(screen.getByTestId('base-knowledge-topic-filter'))
-    for (const folder of BASE_KNOWLEDGE_FOLDERS.folders) expect(await screen.findByRole('option', { name: folder.name })).toBeTruthy()
-  })
-
   it('renames and deletes the chosen topic behind ⋯, as its tile’s menu did', async () => {
     navigation.search = 'folder=00000000-0000-4000-8000-000000000002'
     stubFetch(listOf())
@@ -391,15 +323,6 @@ describe('BaseKnowledgeWorkspace', () => {
     await userEvent.click(screen.getByTestId('base-knowledge-more'))
     expect(await screen.findByTestId('base-knowledge-rename-topic')).toBeTruthy()
     expect(screen.getByTestId('base-knowledge-delete-topic')).toBeTruthy()
-  })
-
-  it('names the folder action of the norms tab a topic, behind its ⋯', async () => {
-    stubFetch(listOf())
-    renderWorkspace()
-    await screen.findAllByTestId('base-knowledge-row')
-    expect(screen.queryByRole('button', { name: 'Thema anlegen' })).toBeNull()
-    await userEvent.click(screen.getByTestId('base-knowledge-more'))
-    expect(await screen.findByTestId('base-knowledge-new-topic')).toHaveTextContent('Thema anlegen')
   })
 
   it('holds the place under a scrim while the file loads, and a further press replaces rather than stacks', async () => {

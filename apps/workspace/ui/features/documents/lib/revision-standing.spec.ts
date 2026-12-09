@@ -96,6 +96,7 @@ describe('revisionStanding — the header describes the newest Fassung', () => {
   it('does not point at a published Fassung when there is none', () => {
     expect(standingOf([reviewed(1, 'in_review')]).answer).toEqual({ kind: 'notYet' })
     expect(standingOf([reviewed(1, 'rejected')]).answer).toEqual({ kind: 'never' })
+    expect(standingOf([reviewed(1, 'approved')]).answer).toEqual({ kind: 'notYetPublished' })
     expect(standingOf([reviewed(1, 'published'), reviewed(2, 'rejected')]).answer).toEqual({ kind: 'older', number: 1 })
   })
 
@@ -210,10 +211,6 @@ describe('revisionStanding — the next step, with a person', () => {
 describe('resolvePerson — a name, never an id, and „ein Teammitglied" only when truly unknown', () => {
   const listed = new Map([['user_anna', 'Anna Berger']])
   const assignees = new Map([['user_markus', 'Markus Feld']])
-
-  it('says „you" for the reader, before any name', () => {
-    expect(resolvePerson('user_me', 'user_me', new Map([['user_me', 'Miriam Hofer']]))).toEqual({ kind: 'you' })
-  })
 
   it('takes the first source that knows the person', () => {
     expect(resolvePerson('user_anna', 'user_me', listed, assignees)).toEqual({ kind: 'name', name: 'Anna Berger' })

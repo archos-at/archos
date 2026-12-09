@@ -35,5 +35,5 @@ export function sortedFolderDestinations(folders: readonly PathFolder[]): Folder
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
   return folders
     .map((folder) => ({ folder, label: folderPathLabel(folder, byId) }))
-    .sort((a, b) => a.label.localeCompare(b.label))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }))
 }

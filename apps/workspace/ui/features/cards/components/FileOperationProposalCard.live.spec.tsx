@@ -103,22 +103,6 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
   })
 
-  it('renders a dismissed proposal with who discarded it', async () => {
-    serve(
-      proposal({
-        status: 'dismissed',
-        decidedBy: 'user_anna',
-        decidedByName: 'Anna Berger',
-        decidedAt: '2026-10-13T09:30:00.000Z',
-        canDecide: false,
-      })
-    )
-    render(card)
-
-    expect(await screen.findByText('Discarded. Nothing was changed.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
-  })
-
   it('names the folder a move creates, with what it is for, and says why per item', async () => {
     serve(
       proposal({

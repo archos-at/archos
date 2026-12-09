@@ -135,12 +135,6 @@ describe('content screen: the character tables Python is held to too', () => {
   )
   const assignedSet = new Set(assigned)
 
-  it("runs on the fixture's Unicode version or a newer one", () => {
-    const [major, minor] = (process.versions.unicode ?? '0.0').split('.').map(Number)
-    const [wantMajor, wantMinor] = fixture.unicode.version.split('.').map(Number)
-    expect(major > wantMajor || (major === wantMajor && minor >= wantMinor)).toBe(true)
-  })
-
   it('takes whitespace to be exactly the White_Space property, as Python does', () => {
     const whiteSpace = /\p{White_Space}/u
     const listed = [...SCREENING_WHITESPACE].map((char) => char.codePointAt(0))

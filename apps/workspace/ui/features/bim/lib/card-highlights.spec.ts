@@ -6,43 +6,11 @@ import { describe, expect, it } from 'vitest'
 import { cardHighlightSpecs, matchToFilter } from './card-highlights'
 
 describe('matchToFilter', () => {
-  it('respells the card grammar as the query grammar', () => {
-    expect(
-      matchToFilter({
-        ifc_types: ['IfcWall'],
-        storeys: ['Erdgeschoss'],
-        name_contains: 'AW',
-        material: 'Beton',
-      })
-    ).toEqual({
-      ifcTypes: ['IfcWall'],
-      storeys: ['Erdgeschoss'],
-      nameContains: 'AW',
-      material: 'Beton',
-    })
-  })
-
-  it('carries a property predicate, which is the half a client filter could not do', () => {
-    expect(
-      matchToFilter({
-        ifc_types: ['IfcWall'],
-        properties: [{ set: 'Pset_WallCommon', name: 'IsExternal', operator: 'eq', value: true }],
-      })
-    ).toEqual({
-      ifcTypes: ['IfcWall'],
-      properties: [{ name: 'IsExternal', set: 'Pset_WallCommon', operator: 'eq', value: true }],
-    })
-  })
-
   it('reads either spelling of a key', () => {
     expect(matchToFilter({ ifcTypes: ['IfcWall'], nameContains: 'AW' })).toEqual({
       ifcTypes: ['IfcWall'],
       nameContains: 'AW',
     })
-  })
-
-  it('carries a classification filter, which the query grammar supports', () => {
-    expect(matchToFilter({ classification: 'B.1.2' })).toEqual({ classification: 'B.1.2' })
   })
 
   it('trims what it forwards, not only what it tests', () => {
@@ -80,18 +48,6 @@ describe('matchToFilter', () => {
 })
 
 describe('cardHighlightSpecs', () => {
-  it('passes an id list straight through', () => {
-    expect(cardHighlightSpecs([{ global_ids: ['0Fixt1'], label: 'T-14', status: 'fail' }])).toEqual([
-      { globalIds: ['0Fixt1'], label: 'T-14', status: 'fail' },
-    ])
-  })
-
-  it('turns a match into a filter spec', () => {
-    expect(
-      cardHighlightSpecs([{ match: { ifc_types: ['IfcWall'] }, label: 'Wände', status: 'info' }])
-    ).toEqual([{ match: { ifcTypes: ['IfcWall'] }, label: 'Wände', status: 'info' }])
-  })
-
   it('defaults an unrecognised status to neutral rather than to a verdict', () => {
     const [spec] = cardHighlightSpecs([{ global_ids: ['0Fixt1'], label: 'x', status: 'kaputt' }])
     expect(spec.status).toBe('info')

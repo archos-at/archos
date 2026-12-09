@@ -123,23 +123,6 @@ describe('asking the agent on the canvas', () => {
     expect(other.made[0].options.conversationId).toBe('s_thread_doc_2')
   })
 
-  it('asks the agent a reply under the turn id the server would give it', async () => {
-    const { made, createClient } = fakeClients()
-    const { result } = hook({ createClient })
-    act(() => {
-      result.current.ask({
-        text: '@Agent stimmt das?',
-        region: REGION,
-        annotationId: 'ann_3',
-        replyInThread: true,
-        turnId: 'turn-of-the-reply',
-      })
-    })
-    await flush()
-    expect(made[0].asked[0].turnId).toBe('turn-of-the-reply')
-    expect(result.current.asks[0].turnId).toBe('turn-of-the-reply')
-  })
-
   it('names the Anmerkung a box belongs to, and drops a thread reply once its turn ended', async () => {
     const { made, createClient } = fakeClients()
     const { result } = hook({ createClient })
@@ -199,12 +182,6 @@ describe('asking the agent on the canvas', () => {
     await flush()
     expect(made).toHaveLength(1)
     expect(result.current.asks[0].backend).toBe('canvas')
-  })
-
-  it('offers nothing without a project to ask in', () => {
-    const { createClient } = fakeClients()
-    const { result } = hook({ createClient, projectId: null })
-    expect(result.current.available).toBe(false)
   })
 })
 

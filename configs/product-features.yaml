@@ -96,6 +96,11 @@ features:
       - event: report_exported
         where: {kind: [answer]}
     clicks: [chat-download-docx, chat-copy-with-sources, chat-copy-answer, answer-share, search-export]
+  - id: chat.views
+    capability: Chat and answers
+    label: HTML-Ansichten ansehen
+    agent_tools: [show_view, view_guide]
+    clicks: [html-view-fullscreen, html-view-expand, html-view-link-cancel, html-view-zoom-in, html-view-zoom-out, html-view-zoom-reset, html-view-download, html-view-link-open, html-view-mode-view, html-view-mode-source, html-code-fence-view, html-code-fence-source]
   - id: chat.attachments
     capability: Chat and answers
     label: Dateien in den Chat legen
@@ -136,7 +141,7 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
-    clicks: [files-select, project-upload-trigger, folder-upload-confirm]
+    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand, files-toggle-expanded, uploads-cancel-all, uploads-retry-all, uploads-dismiss-all, uploads-row-retry, uploads-row-stop, uploads-row-cancel, uploads-row-dismiss, uploads-row-open]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek
@@ -170,7 +175,17 @@ features:
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
-    clicks: [inline-annotate]
+    clicks: [inline-annotate, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
+  - id: docs.review_meetings
+    capability: Documents and the Ablage
+    label: Review meetings and minutes
+    visits: ['/app/minutes/[documentId]']
+    clicks: [meeting-step-previous, meeting-step-next, meeting-next-sheet, meeting-create-minutes, meeting-people-open, meeting-person-present, meeting-end, meeting-record-assignee, meeting-record-assignee-pick, meeting-record-due, meeting-record-close, meeting-record-submit, start-meeting-sheet, start-meeting-present, start-meeting-cancel, start-meeting-submit, minutes-back, minutes-bcf-download, minutes-print, minutes-print-view, minutes-copy-office, minutes-copy-external, minutes-contents-toggle, minutes-output-pick, minutes-distribution-person, minutes-send, minutes-save]
+  - id: docs.plan_checks
+    capability: Documents and the Ablage
+    label: Plan checks
+    visits: ['/app/projects/[id]/checks/[checkId]']
+    clicks: [files-selection-compare, review-plan-check, plan-check-review, plan-check-start, plan-check-edit, plan-check-save, plan-check-discard, plan-check-open, plan-check-card-open, plan-check-finding-open, plan-check-finding-take, plan-check-finding-set-aside, plan-check-finding-set-aside-intended, plan-check-finding-set-aside-agreed_with_client, plan-check-finding-set-aside-not_relevant, plan-check-finding-set-aside-undo, not-raised-earlier-show, plan-check-cover-sheet, plan-check-cancel]
   - id: docs.measure
     capability: Documents and the Ablage
     label: Pläne kalibrieren und messen
@@ -178,13 +193,14 @@ features:
       - event: drawing_calibration_set
       - event: drawing_calibration_withdrawn
     agent_tools: [drawing_measure]
+    clicks: [drawing-measure-open, drawing-room-open, drawing-count-open, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure]
   - id: docs.versions
     capability: Documents and the Ablage
     label: Fassungen vergleichen und freigeben
     uses:
       - event: document_release_changed
       - event: revision_compared
-    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send]
+    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-compare-other, review-compare-list, review-carried-toggle, review-carried-retry]
   - id: docs.search
     capability: Documents and the Ablage
     label: Suchen
@@ -199,7 +215,7 @@ features:
         where: {kind: [plan_list]}
     visits: [/app/search]
     agent_tools: [knowledge_search, workspace__search]
-    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add]
+    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder, files-search-clear]
   - id: docs.filing
     capability: Documents and the Ablage
     label: Ablagevorschläge
@@ -211,14 +227,14 @@ features:
     capability: Documents and the Ablage
     label: Papierkorb
     visits: ['/app/projects/[id]/files/bin']
-    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm]
+    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm, bin-entry-select, bin-entries-select-all, bin-entries-restore, bin-entries-empty]
   - id: docs.download
     capability: Documents and the Ablage
     label: Herunterladen
     uses:
       - event: document_downloaded
         where: {access: [download]}
-    clicks: [document-download, document-download-pdf, document-version-download]
+    clicks: [document-download, document-download-pdf, document-version-download, document-zip-download, folder-zip-download]
   - id: docs.agent_authored
     capability: Documents and the Ablage
     label: Entwürfe des Agenten
@@ -279,6 +295,13 @@ features:
       - event: model_check_run
       - event: model_check_exported
     clicks: [model-check-run, model-check-export-bcf, bim-confirm-save]
+  - id: model.marks
+    capability: The building model
+    label: Annotations on the model
+    uses:
+      - event: annotations_bcf_exported
+      - event: annotations_bcf_imported
+    clicks: [model-mark-start, model-mark-jump, model-marks-bcf-export, model-marks-bcf-import, bcf-file-import, bcf-file-download]
   - id: model.in_chat
     capability: The building model
     label: Modell im Chat
@@ -460,6 +483,7 @@ not_a_use:
     - {event: document_uploaded, reason: source web_batch is the browser's copy of the server's upload event}
     - {event: agent_operation_called, reason: every door but mcp and a2a is the in-product agent's own plumbing}
     - {event: answer_finished, reason: door event or none is a turn nobody asked for (wakes, schedules)}
+    - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
   tools:
     - {tool: workspace__describe, reason: reads an operation's input before workspace__call runs it}
     - {tool: workspace__call, reason: the agent's door to every workspace operation; the operation is in its input}

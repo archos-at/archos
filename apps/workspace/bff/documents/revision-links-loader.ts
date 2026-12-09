@@ -15,7 +15,7 @@ import {
 } from './revision-links'
 import { isUuid } from '@/lib/ids'
 import { documentNameKey, revisionCounterpartOf } from './name-match'
-import { readRevisionLinkNames, refreshCollectionFiles } from './reconcile-status'
+import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import { findRevisionCounterparts, type RevisionCounterpartRow } from './repository'
 
 export interface RevisionLinksSubject extends AuthoredDocumentRow {
@@ -112,7 +112,7 @@ export async function loadRevisionLinks(
   if (fresh) {
     const collections = new Set<string>()
     for (const subject of subjects) if (collectionFileRef(subject)) collections.add(subject.collectionName)
-    await Promise.all([...collections].map((collection) => refreshCollectionFiles(collection)))
+    await Promise.all([...collections].map((collection) => refreshRevisionLinkNames(collection)))
   }
 
   const named: Array<{ subject: RevisionLinksSubject; names: RevisionLinkNames }> = []

@@ -632,6 +632,37 @@
           "minLength": 1,
           "title": "Name",
           "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The document's project, on the project shelf",
+          "title": "Project Id"
+        },
+        "shelf": {
+          "anyOf": [
+            {
+              "enum": [
+                "project",
+                "office",
+                "session"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the document is filed: a project, the office's Archiv, or the chat it was attached to. Absent on a card stored before the BFF named it",
+          "title": "Shelf"
         }
       },
       "required": [
@@ -1267,7 +1298,7 @@
       "type": "object"
     },
     "DocumentDraftCard": {
-      "description": "A document the agent wrote into this conversation's working directory.\n\nSystem-emitted by ``present_draft``, when the agent shows the person a file it\nmade, and by ``file_draft`` once the draft has become a project document. Until\nthen a file in the working directory has no card. Once shown, every later\n``write_file`` / ``edit_file`` or run that changes it updates this card.\n\n**The card has two states, and the difference is three fields.** Unfiled, it\nreports a file that exists in this conversation and nowhere else: not filed,\nnot indexed, not citable, not in the Files pane. Filed, it names a\n``documents`` row \u2014 and then it can offer the two things a reader wants,\nopening it and sending it for review, both through the routes the Files pane\nitself uses.\n\nThe three fields travel together or not at all: a card carrying a\n``document_id`` and no ``version_state`` could not say whether the draft is\nstill submittable, and one carrying a state with no ``version_id`` could not\nsubmit it. ``_require_filed_together`` is what refuses the half-filled shape,\nbecause the alternative is a card that renders a live-looking control over\nnothing.",
+      "description": "A document the agent wrote into this conversation's working directory.\n\nSystem-emitted by ``present_draft``, when the agent shows the person a file it\nmade, by ``show_view``, whose page the card shows as a live view (``view``), and\nby ``file_draft`` once the draft has become a project document. Until\nthen a file in the working directory has no card. Once shown, every later\n``write_file`` / ``edit_file`` or run that changes it updates this card.\n\n**The card has two states, and the difference is three fields.** Unfiled, it\nreports a file that exists in this conversation and nowhere else: not filed,\nnot indexed, not citable, not in the Files pane. Filed, it names a\n``documents`` row \u2014 and then it can offer the two things a reader wants,\nopening it and sending it for review, both through the routes the Files pane\nitself uses.\n\nThe three fields travel together or not at all: a card carrying a\n``document_id`` and no ``version_state`` could not say whether the draft is\nstill submittable, and one carrying a state with no ``version_id`` could not\nsubmit it. ``_require_filed_together`` is what refuses the half-filled shape,\nbecause the alternative is a card that renders a live-looking control over\nnothing.",
       "properties": {
         "bytes": {
           "description": "Size in bytes: UTF-8 for text, the file's own size for a binary file",
@@ -1412,6 +1443,19 @@
           "default": null,
           "description": "That version's editorial state, as the lifecycle API last reported it",
           "title": "Version State"
+        },
+        "view": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True when ``show_view`` made this page: the card is the live view itself, not a file",
+          "title": "View"
         }
       },
       "required": [
@@ -3214,6 +3258,44 @@
       "title": "OperationProposalCard",
       "type": "object"
     },
+    "PlanCheckCard": {
+      "description": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start,\nChange and Discard while it is planned, its progress while it runs, its counts once done.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``plan-check-create`` result; the model\ncannot emit it (``SYSTEM_CARD_TYPES``). The card carries ids only and reads the check live.",
+      "properties": {
+        "plan_check_id": {
+          "description": "The plan check's id",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "title": "Plan Check Id",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "The project the check belongs to",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "title": {
+          "description": "The check's title when it was drawn up; the live check's title wins",
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
+          "title": "Title",
+          "type": "string"
+        },
+        "type": {
+          "const": "plan_check",
+          "default": "plan_check",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan_check_id",
+        "project_id",
+        "title"
+      ],
+      "title": "PlanCheckCard",
+      "type": "object"
+    },
     "ProjectProfilePatchCard": {
       "description": "Propose an update to the project brief (hard project facts) \u2014 applied only if the user accepts.",
       "properties": {
@@ -3328,6 +3410,24 @@
     "RevisionCompareCard": {
       "description": "The same page of an older and a newer Fassung, side by side, with the changes boxed on each.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``document-revision-compare``\nresult; the model cannot emit it (``SYSTEM_CARD_TYPES``). The boxes were found\non the newer page and are drawn at the same place on the older one.",
       "properties": {
+        "alignment": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "[a, b, c, d, e, f] when both Fassungen were read as drawings: a point (x, y) in shares of the older page lies at (a\u00b7x + c\u00b7y + e, b\u00b7x + d\u00b7y + f) on the newer, so the older side's boxes are drawn there",
+          "title": "Alignment"
+        },
         "changes": {
           "description": "The boxed changes; empty when none",
           "items": {
@@ -3438,6 +3538,18 @@
           "minItems": 4,
           "title": "Region",
           "type": "array"
+        },
+        "triage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionCompareTriage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The triage of the change; absent when the decision model did not answer"
         }
       },
       "required": [
@@ -3445,6 +3557,46 @@
         "label"
       ],
       "title": "RevisionCompareChange",
+      "type": "object"
+    },
+    "RevisionCompareTriage": {
+      "description": "What the decision model saw at a change: its kind and whether it matters.",
+      "properties": {
+        "kind": {
+          "description": "Which kind of change it is",
+          "enum": [
+            "dimension",
+            "layout",
+            "opening",
+            "label",
+            "equipment",
+            "sheet",
+            "graphics"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "matters": {
+          "description": "How likely an architect checking the revision needs to look here; under 0.5 the card folds it",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Matters",
+          "type": "number"
+        },
+        "sure": {
+          "description": "How sure the decision model is of the kind",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Sure",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "sure",
+        "matters"
+      ],
+      "title": "RevisionCompareTriage",
       "type": "object"
     },
     "SectionMarker": {
@@ -4220,6 +4372,7 @@
       "look": "#/$defs/LookCard",
       "memory_proposal": "#/$defs/MemoryProposalCard",
       "operation_proposal": "#/$defs/OperationProposalCard",
+      "plan_check": "#/$defs/PlanCheckCard",
       "project_profile_patch": "#/$defs/ProjectProfilePatchCard",
       "revision_compare": "#/$defs/RevisionCompareCard",
       "setback_plan": "#/$defs/SetbackPlanCard",
@@ -4289,6 +4442,9 @@
     },
     {
       "$ref": "#/$defs/RevisionCompareCard"
+    },
+    {
+      "$ref": "#/$defs/PlanCheckCard"
     },
     {
       "$ref": "#/$defs/IfcViewerCard"

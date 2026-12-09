@@ -8,6 +8,7 @@ export const capture = {
     chooseFile: 'Choose file',
     chooseFileHint: 'PDF, Office and more',
     destinationChat: 'Lands in this chat only. For the project files, upload under “Documents”.',
+    destinationPersonalChat: 'Lands in this chat only. To keep it, upload it under “My files”.',
   },
   photos: {
     fileNamePrefix: 'Photo',
@@ -22,7 +23,7 @@ export const capture = {
     recording: 'Recording',
     tapToInsert: 'Tap to insert',
     elapsedOfLimit: '{elapsed} of {limit}',
-    transcribing: 'Turning speech into text …',
+    transcribing: 'Writing it up …',
     dismiss: 'Dismiss',
   },
 }

@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from fastapi import UploadFile
 from fastapi import status
 
-MAX_OIB_UPLOAD_BYTES = 100 * 1024 * 1024
+MAX_CORPUS_UPLOAD_BYTES = 100 * 1024 * 1024
 
 ZIP_MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 
@@ -101,11 +101,11 @@ def extract_zip_pdfs(content: bytes) -> tuple[list[tuple[str, bytes]], list[tupl
         if member.file_size == 0:
             rejected.append((base_name, "empty file"))
             continue
-        if member.file_size > MAX_OIB_UPLOAD_BYTES:
-            rejected.append((base_name, f"exceeds {MAX_OIB_UPLOAD_BYTES // (1024 * 1024)} MB per-file limit"))
+        if member.file_size > MAX_CORPUS_UPLOAD_BYTES:
+            rejected.append((base_name, f"exceeds {MAX_CORPUS_UPLOAD_BYTES // (1024 * 1024)} MB per-file limit"))
             continue
-        if total_bytes + member.file_size > MAX_OIB_UPLOAD_BYTES:
-            rejected.append((base_name, f"total extracted size exceeds {MAX_OIB_UPLOAD_BYTES // (1024 * 1024)} MB"))
+        if total_bytes + member.file_size > MAX_CORPUS_UPLOAD_BYTES:
+            rejected.append((base_name, f"total extracted size exceeds {MAX_CORPUS_UPLOAD_BYTES // (1024 * 1024)} MB"))
             continue
         try:
             data = archive.read(member)

@@ -26,6 +26,9 @@ KEY_RETRIEVAL_CLAUSE = "status.retrieval.clause"
 KEY_RETRIEVAL_PAGE = "status.retrieval.page"
 
 
+KEY_RETRIEVAL_READ = "status.retrieval.read"
+
+
 KEY_RETRIEVAL_REQUERY = "status.retrieval.requery"
 
 
@@ -81,6 +84,7 @@ _TURN_STATUS_KEYS: tuple[str, ...] = (
     "status.retrieval.plain",
     "status.retrieval.clause",
     "status.retrieval.page",
+    "status.retrieval.read",
     "status.retrieval.requery",
     "status.action.card",
     "status.action.fileMake",

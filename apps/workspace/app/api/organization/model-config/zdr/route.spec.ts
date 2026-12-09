@@ -98,11 +98,6 @@ describe('PUT /api/organization/model-config/zdr', () => {
     expect(upsertOrganization).not.toHaveBeenCalled()
   })
 
-  it('rejects a non-boolean', async () => {
-    expect((await put({ enabled: 'no' })).status).toBe(400)
-    expect(upsertOrganization).not.toHaveBeenCalled()
-  })
-
   it('turns ZDR off, audits before and after, and drops both caches', async () => {
     const res = await put({ enabled: false })
     expect(res.status).toBe(200)

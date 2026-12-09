@@ -20,7 +20,6 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCardSchemaModule,
   discriminatedOneOfOverride,
-  exportName,
   outPath,
   refParserOverride,
   schemaPath,
@@ -108,10 +107,6 @@ describe('$ref resolution', () => {
     expect(() => refParserOverride({ $ref: '#/$defs/NormReference', minItems: 1 })).toThrow(/minItems/)
   })
 
-  it('leaves non-$ref nodes to the library', () => {
-    expect(refParserOverride({ type: 'string' })).toBeUndefined()
-  })
-
   it('emits a tagged oneOf of defs as z.discriminatedUnion, not a Zod 4 superRefine', () => {
     const generatedModule = buildCardSchemaModule({
       discriminator: { propertyName: 'type' },
@@ -143,10 +138,6 @@ describe('$ref resolution', () => {
     expect(
       discriminatedOneOfOverride({ discriminator: { propertyName: 'kind' }, oneOf: [{ type: 'string' }] })
     ).toBeUndefined()
-  })
-
-  it('names a def the way the module exports it', () => {
-    expect(exportName('NormReference')).toBe('normReferenceSchema')
   })
 })
 

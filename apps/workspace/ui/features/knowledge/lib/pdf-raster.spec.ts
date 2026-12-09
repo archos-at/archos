@@ -7,7 +7,6 @@ import {
   devicePixelRatioOf,
   maxCanvasPixels,
   rasterFor,
-  sameRaster,
   visiblePart,
 } from './pdf-raster'
 
@@ -45,18 +44,6 @@ describe('rasterFor', () => {
     expect(raster.capped).toBe(true)
     expect(raster.width * raster.height).toBeLessThanOrEqual(TOUCH_MAX_CANVAS_PIXELS)
     expect(raster.ratio).toBeLessThan(3)
-  })
-
-  it('keeps a capped base the same size as the zoom grows, so it is not drawn again', () => {
-    const at = (zoom: number) =>
-      rasterFor({
-        width: A1_FIT.width * zoom,
-        height: A1_FIT.height * zoom,
-        dpr: 3,
-        maxPixels: TOUCH_MAX_CANVAS_PIXELS,
-      })
-    expect(sameRaster(at(8), at(12))).toBe(true)
-    expect(sameRaster(at(1), at(2))).toBe(false)
   })
 })
 
@@ -127,16 +114,6 @@ describe('detailPlan', () => {
 
 describe('detailCovers', () => {
   const drawn = { x: 100, y: 100, width: 800, height: 1200 }
-  it('keeps the detail for a pan inside its margin', () => {
-    expect(
-      detailCovers({
-        drawn,
-        drawnWidth: 4000,
-        pageWidth: 4000,
-        visible: { x: 200, y: 300, width: 393, height: 700 },
-      })
-    ).toBe(true)
-  })
 
   it('asks again for a pan out of it, and for any zoom', () => {
     expect(

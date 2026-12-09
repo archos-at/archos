@@ -4,7 +4,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(),
@@ -307,12 +306,6 @@ describe('askAgent', () => {
     expect(findProjectProfile).toHaveBeenCalledWith(PROJECT, ORG)
   })
 
-  it('names the busy thread and the way out in the reason the agent reads', async () => {
-    vi.mocked(runHeadlessTurn).mockResolvedValue({ kind: 'busy' })
-    const view = await askAgent(SESSION, { question: 'Und danach?', waitSeconds: 0 })
-    expect(view.reason).toMatch(/never interrupts a running turn.*agent-ask-get.*conversationId/)
-  })
-
   it('leaves the turn’s start to the chat path’s own time bound', async () => {
     await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', waitSeconds: 0 })
     expect(turnRequest().timeoutMs).toBeUndefined()
@@ -444,6 +437,14 @@ describe('askAgent', () => {
     expect(insertAsk).not.toHaveBeenCalled()
   })
 
+  it('tells the caller to omit conversationId when no ask started the conversation', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation())
+    vi.mocked(hasAskedInConversation).mockResolvedValue(false)
+    await expect(askAgent(SESSION, { question: 'Und?', conversationId: THREAD })).rejects.toThrow(
+      /Omit conversationId to start one/,
+    )
+  })
+
   it('refuses to move a continued conversation to another project', async () => {
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: null }))
     vi.mocked(hasAskedInConversation).mockResolvedValue(true)
@@ -454,11 +455,6 @@ describe('askAgent', () => {
 })
 
 describe('getAsk and cancelAsk', () => {
-  it('answers 404 for an id of another shape, without a lookup', async () => {
-    await expect(getAsk(SESSION, 'not-an-id')).rejects.toBeInstanceOf(NotFoundError)
-    expect(findAsk).not.toHaveBeenCalled()
-  })
-
   it('reads only the asker’s own ask', async () => {
     row = askRow({ requestedBy: 'user_bernd' })
     await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)

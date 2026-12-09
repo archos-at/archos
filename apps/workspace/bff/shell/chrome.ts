@@ -22,6 +22,8 @@ import { NO_TOURS, type TourEligibility } from '@/lib/onboarding/product-tour'
 import { resolveWhatsNewNotice } from '@/lib/release-notes/summary-notice'
 import type { WhatsNewNoticeState } from '@/lib/release-notes/release-notes-wire'
 import type { SidebarUser } from '@/components/shell/sidebar-user-menu'
+import { officeInks } from '@/lib/person-inks/repository'
+import type { PersonInks } from '@/lib/person-inks/wire'
 
 export interface ShellChrome {
   projects: OverviewProject[]
@@ -37,6 +39,7 @@ export interface ShellChrome {
   authRequired: boolean
   tours: TourEligibility
   whatsNew: WhatsNewNoticeState | null
+  personInks: PersonInks
 }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
@@ -64,6 +67,7 @@ function emptyChrome(): ShellChrome {
     authRequired: isAuthRequired(),
     tours: NO_TOURS,
     whatsNew: null,
+    personInks: {},
   }
 }
 
@@ -102,6 +106,9 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
   const switchable = authRequired
     ? switchableOrganizations(session.organizationId, session.userId)
     : Promise.resolve([])
+
+  const { organizationId, userId } = session
+  const personInks = organizationId ? bestEffort('person inks', () => officeInks(organizationId, userId)) : Promise.resolve(null)
 
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
@@ -144,5 +151,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     authRequired,
     tours,
     whatsNew,
+    personInks: (await personInks) ?? {},
   }
 }

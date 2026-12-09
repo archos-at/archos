@@ -20,7 +20,7 @@ const MODE_LABEL_KEYS = {
   swipe: 'compare.modeSwipe',
 } as const
 
-function Hinted({ hint, keys, children }: { hint: string; keys?: string; children: ReactNode }): JSX.Element {
+export function Hinted({ hint, keys, children }: { hint: string; keys?: string; children: ReactNode }): JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -49,15 +49,16 @@ export function ModeSwitch({ mode, onMode }: { mode: CompareMode; onMode: (mode:
       {COMPARE_MODES.map((entry, index) => {
         const Icon = MODE_ICONS[entry]
         return (
-          <ToggleGroupItem key={entry} value={entry} data-testid={`mode-${entry}`} data-attr={`revision-compare-mode-${entry}`} aria-keyshortcuts={String(index + 1)}>
-            {/* Words on a phone, on its side too, where the three icons cost
-                the toolbar its single row. */}
-            <Icon aria-hidden className="max-sm:hidden phone:hidden" />
-            <span className="max-sm:text-xs">{t(MODE_LABEL_KEYS[entry])}</span>
-            <Kbd className="max-xl:hidden pointer-coarse:hidden" aria-hidden>
-              {index + 1}
-            </Kbd>
-          </ToggleGroupItem>
+          <Hinted key={entry} hint={t(MODE_LABEL_KEYS[entry])} keys={String(index + 1)}>
+            <span className="inline-flex">
+              <ToggleGroupItem value={entry} data-testid={`mode-${entry}`} data-attr={`revision-compare-mode-${entry}`} aria-keyshortcuts={String(index + 1)}>
+                {/* Words on a phone, on its side too, where the three icons cost
+                    the toolbar its single row. */}
+                <Icon aria-hidden className="max-sm:hidden phone:hidden" />
+                <span className="max-sm:text-xs">{t(MODE_LABEL_KEYS[entry])}</span>
+              </ToggleGroupItem>
+            </span>
+          </Hinted>
         )
       })}
     </ToggleGroup>

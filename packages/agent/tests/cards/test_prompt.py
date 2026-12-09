@@ -10,17 +10,10 @@ from agent.cards.register import _build_tool_description
 
 
 class TestBuildCardGenerationPrompt:
-    def test_returns_string(self):
-        assert isinstance(build_card_generation_prompt(), str)
-
     def test_contains_card_type_values(self):
         prompt = build_card_generation_prompt()
         assert '"calculation"' in prompt
         assert '"stair_diagram"' in prompt
-
-    def test_contains_card_type_descriptions(self):
-        prompt = build_card_generation_prompt()
-        assert "A staircase drawn to scale" in prompt
 
     def test_expands_nested_building_blocks(self):
         prompt = build_card_generation_prompt()

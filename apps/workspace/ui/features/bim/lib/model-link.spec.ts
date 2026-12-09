@@ -2,17 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { buildModelHref, buildModelQuery, parseModelView, withModelView } from './model-link'
 
 describe('buildModelQuery', () => {
-  it('is empty for an empty view, so a bare link stays bare', () => {
-    expect(buildModelQuery({})).toBe('')
-    expect(buildModelHref('p1')).toBe('/app/projects/p1/files')
-  })
-
   it('encodes the view a card or an answer points at', () => {
     const href = buildModelHref('p1', {
       model: 'haus-a.ifc',
       storey: 'Erdgeschoss',
       element: '1kTvXnbbzCWw8lcMd1dR4o',
-      highlights: [{ status: 'fail', globalIds: ['1kTvXnbbzCWw8lcMd1dR4o', '0RSwXnbbzCWw8lcMd1dR9z'] }],
+      highlights: [
+        { status: 'fail', globalIds: ['1kTvXnbbzCWw8lcMd1dR4o', '0RSwXnbbzCWw8lcMd1dR9z'] },
+      ],
       xray: true,
     })
     expect(href).toContain('model=haus-a.ifc')
@@ -57,7 +54,9 @@ describe('buildModelQuery', () => {
 
   it('leaves a short, unlabelled group in the older two-part form', () => {
     expect([
-      ...new URLSearchParams(buildModelQuery({ highlights: [{ status: 'pass', globalIds: ['a'] }] })).getAll('hl'),
+      ...new URLSearchParams(
+        buildModelQuery({ highlights: [{ status: 'pass', globalIds: ['a'] }] })
+      ).getAll('hl'),
     ]).toEqual(['pass:a'])
   })
 })
@@ -78,7 +77,9 @@ describe('the label a highlight travels with', () => {
 
   it('survives a label containing the separators', () => {
     const label = 'Geschoß 1: Wände, Decken +2,60 m'
-    const query = buildModelQuery({ highlights: [{ status: 'warning', label, globalIds: ['a', 'b'] }] })
+    const query = buildModelQuery({
+      highlights: [{ status: 'warning', label, globalIds: ['a', 'b'] }],
+    })
     expect(parseModelView(query).highlights).toEqual([
       { status: 'warning', label, globalIds: ['a', 'b'] },
     ])
@@ -87,8 +88,9 @@ describe('the label a highlight travels with', () => {
   it('keeps a label and a count apart', () => {
     const label = 'Aussenwände +Dach'
     const globalIds = Array.from({ length: 90 }, (_, index) => `id${index}`)
-    const [group] = parseModelView(buildModelQuery({ highlights: [{ status: 'fail', label, globalIds }] }))
-      .highlights ?? []
+    const [group] =
+      parseModelView(buildModelQuery({ highlights: [{ status: 'fail', label, globalIds }] }))
+        .highlights ?? []
     expect(group).toMatchObject({ label, total: 90 })
     expect(group.globalIds).toHaveLength(60)
   })
@@ -130,11 +132,6 @@ describe('parseModelView', () => {
   it('ignores an unknown status', () => {
     expect(parseModelView('?hl=catastrophe:abc').highlights).toBeUndefined()
   })
-
-  it('treats any xray value other than 1 as off', () => {
-    expect(parseModelView('?xray=1').xray).toBe(true)
-    expect(parseModelView('?xray=true').xray).toBeUndefined()
-  })
 })
 
 describe('withModelView', () => {
@@ -155,5 +152,13 @@ describe('withModelView', () => {
 
   it('treats false as "remove", so turning x-ray off clears the parameter', () => {
     expect(withModelView({ xray: true }, { xray: false })).toEqual({})
+  })
+})
+
+describe('a link to an annotation on the model', () => {
+  it('carries the annotation beside the model', () => {
+    const query = buildModelQuery({ model: 'haus.ifc', mark: 'ann-7' })
+    expect(query).toBe('?model=haus.ifc&mark=ann-7')
+    expect(parseModelView(query)).toEqual({ model: 'haus.ifc', mark: 'ann-7' })
   })
 })

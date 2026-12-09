@@ -7,7 +7,6 @@ import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { Document } from '@/lib/db/schema/documents'
 import type { RevisionLinks } from './revision-links'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
@@ -15,6 +14,12 @@ vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn() }))
 vi.mock('./revision-notify', () => ({ announceNewRevision: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn() }))
 vi.mock('@/lib/search/refresh-rows', () => ({ refreshSearchRows: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('./declare-changed', () => ({ declareOrLeaveToReconcile: vi.fn().mockResolvedValue(true) }))
+vi.mock('./repository/lookup', () => ({ findDocumentInOrg: vi.fn() }))
+vi.mock('./repository/person-facts', () => ({
+  setSupersededBy: vi.fn().mockResolvedValue(undefined),
+  forgetChosenRevision: vi.fn().mockResolvedValue(undefined),
+}))
 
 import { recordAuditEvent } from '@/lib/audit/service'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
@@ -22,7 +27,10 @@ import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { getAccessibleDocument } from './access'
 import { loadRevisionLinks } from './revision-links-loader'
 import { announceNewRevision } from './revision-notify'
-import { setRevisionLink } from './revision-service'
+import { linkChosenRevision, setRevisionLink } from './revision-service'
+import { declareOrLeaveToReconcile } from './declare-changed'
+import { findDocumentInOrg } from './repository/lookup'
+import { forgetChosenRevision, setSupersededBy } from './repository/person-facts'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession
 const request = new Request('https://grid.test/api/documents/x/revision', { method: 'PUT' })
@@ -320,5 +328,96 @@ describe('setRevisionLink', () => {
     mockFetch.mockRejectedValue(new Error('connect ECONNREFUSED'))
 
     await expect(setRevisionLink(session, 'doc-b', 'doc-a', true, request)).rejects.toMatchObject({ status: 502 })
+  })
+})
+
+describe('the older Fassung in the index', () => {
+  beforeEach(() => {
+    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
+    vi.stubGlobal('fetch', mockFetch)
+    mockFetch.mockReset()
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }))
+    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map())
+    vi.mocked(shelfReaderFor).mockResolvedValue({ kind: 'member', userId: 'user-1' })
+    vi.mocked(setSupersededBy).mockClear()
+    vi.mocked(declareOrLeaveToReconcile).mockClear()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('is marked replaced by the newer one and declared again when a person links them', async () => {
+    documentsById(NEWER, OLDER)
+
+    await setRevisionLink(session, 'doc-b', 'doc-a', true, request)
+
+    expect(setSupersededBy).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-b')
+    expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['doc-a'], 'Fassung link')
+  })
+
+  it('answers again once a person lifts the link it was replaced by', async () => {
+    documentsById(NEWER, doc({ id: 'doc-a', filename: 'Grundriss_A.pdf', metadata: { supersededBy: 'doc-b' } }))
+
+    await setRevisionLink(session, 'doc-b', 'doc-a', false, request)
+
+    expect(setSupersededBy).toHaveBeenCalledWith('org-1', 'doc-a', null)
+    expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['doc-a'], 'Fassung link')
+  })
+
+  it('stays replaced by another document when a person refuses a link to this one', async () => {
+    documentsById(NEWER, doc({ id: 'doc-a', filename: 'Grundriss_A.pdf', metadata: { supersededBy: 'doc-x' } }))
+
+    await setRevisionLink(session, 'doc-b', 'doc-a', false, request)
+
+    expect(setSupersededBy).not.toHaveBeenCalled()
+  })
+})
+
+describe('the Fassung chosen at the upload', () => {
+  const chosen = (revisionOfId: string): Document =>
+    doc({ id: 'doc-b', contentHash: 'h', metadata: { ingestContentHash: 'h', filingChoice: { revisionOfId } } })
+  const OLDER_ID = '00000000-0000-4000-8000-00000000000a'
+
+  beforeEach(() => {
+    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
+    vi.stubGlobal('fetch', mockFetch)
+    mockFetch.mockReset()
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }))
+    vi.mocked(setSupersededBy).mockClear()
+    vi.mocked(forgetChosenRevision).mockClear()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('is linked once the newer document is read, by its uploader, and the choice is spent', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(doc({ id: OLDER_ID, filename: 'Grundriss_A.pdf' }))
+
+    await expect(linkChosenRevision('org-1', chosen(OLDER_ID))).resolves.toBe(true)
+
+    const [url, init] = mockFetch.mock.calls[0]
+    expect(url).toBe('http://backend:8000/v1/collections/proj_abc/revision')
+    expect(JSON.parse(String(init.body))).toMatchObject({ newer_id: 'doc-b', older_id: OLDER_ID, linked: true })
+    expect((init.headers as Record<string, string>)['x-user-id']).toBe('user-1')
+    expect(forgetChosenRevision).toHaveBeenCalledWith('org-1', 'doc-b')
+    expect(setSupersededBy).toHaveBeenCalledWith('org-1', OLDER_ID, 'doc-b')
+  })
+
+  it('is dropped when the older document left the collection or was archived since', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(doc({ id: OLDER_ID, lifecycle: 'archived' }))
+
+    await expect(linkChosenRevision('org-1', chosen(OLDER_ID))).resolves.toBe(false)
+
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(forgetChosenRevision).toHaveBeenCalledWith('org-1', 'doc-b')
+  })
+
+  it('asks nothing for a document read without a choice', async () => {
+    await expect(linkChosenRevision('org-1', doc({ id: 'doc-b' }))).resolves.toBe(false)
+    expect(forgetChosenRevision).not.toHaveBeenCalled()
   })
 })

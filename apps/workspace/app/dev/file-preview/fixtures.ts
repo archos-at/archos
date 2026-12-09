@@ -6,8 +6,8 @@ export const FIXTURE: FileItem = {
   filename: 'Brandschutzkonzept_Wohnbau-Nord_Gebaeudeklasse-4.pdf',
   displayName: null,
   fileSize: 4_820_000,
-  contentType: 'image/png',
-  status: 'ready',
+  contentType: 'application/pdf',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-14T09:00:00Z',
   errorMessage: null,
@@ -37,6 +37,13 @@ export const FIXTURE: FileItem = {
   assignees: [
     { userId: 'u-1', name: 'Miriam Hofer', email: 'm.hofer@example.at', profilePictureUrl: null },
   ],
+}
+
+export const FINDABLE_FIXTURE: FileItem = {
+  ...FIXTURE,
+  status: 'processing',
+  inFlight: { stage: 'reading', findable: true },
+  summary: null,
 }
 
 export const GENERATED_FIXTURE: FileItem = {
@@ -71,7 +78,7 @@ export const officeFixture = (variant: OfficeVariant): FileItem => ({
   displayName: null,
   fileSize: 184_000,
   contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-14T09:00:00Z',
   errorMessage: null,

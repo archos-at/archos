@@ -39,6 +39,12 @@ LOCAL_STACK_MIN_FREE_MB="${LOCAL_STACK_MIN_FREE_MB:-2048}"
 # (`.next/dev/lock`), so a second stack beside a running one needs a copy:
 # `local-stack.sh copy-ui <dir>`.
 LOCAL_STACK_UI_DIR="${LOCAL_STACK_UI_DIR:-$REPO_ROOT/apps/workspace}"
+
+# `dev`: `next dev` behind the gateway, compiling each page on its first visit.
+# `production`: `bun run build` (about 2.5 min on four cores), then the gateway
+# serves the build itself, with no HMR to reload a page under a test.
+# `explore` refuses `dev`.
+LOCAL_STACK_UI_MODE="${LOCAL_STACK_UI_MODE:-dev}"
 LOCAL_STACK_BACKEND_CONFIG="${LOCAL_STACK_BACKEND_CONFIG:-configs/config_oib_openrouter.yml}"
 
 # PostgreSQL server binaries: the newest under /usr/lib/postgresql, as
@@ -50,3 +56,9 @@ LOCAL_STACK_DB_PASSWORD="local-stack-runtime" # pragma: allowlist secret
 LOCAL_STACK_COOKIE_PASSWORD="local-stack-cookie-password-0123456789" # pragma: allowlist secret
 LOCAL_STACK_INTERNAL_TOKEN="local-stack-internal-token" # pragma: allowlist secret
 LOCAL_STACK_CLIENT_ID="client_local_stack"
+
+# The backend builds its model clients as it boots, and an empty key stops it
+# there (`Missing credentials. Please pass an api_key`). Without a key of your
+# own it starts on a placeholder that is never accepted: pages work, and a chat
+# turn is refused by the provider (`Error code: 401` in logs/chat.log).
+LOCAL_STACK_BACKEND_LLM_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-local-stack-no-llm-key}}" # pragma: allowlist secret

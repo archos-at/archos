@@ -49,7 +49,7 @@ def test_a_ui_change_runs_the_ui_tier_on_the_specs_it_reaches(verify_plan, filte
 
 
 def test_a_change_every_spec_loads_runs_the_whole_ui_suite(verify_plan, filters) -> None:
-    decided = verify_plan.plan(["apps/workspace/vitest.config.ts"], filters, READERS)
+    decided = verify_plan.plan(["apps/workspace/bunfig.toml"], filters, READERS)
     assert "workspace:test" in decided.tasks
     assert decided.ui_files == ()
 
@@ -126,3 +126,45 @@ def test_all_runs_what_be_test_and_the_harness_list_cover(verify_plan) -> None:
     fast = backend.split("  be:verify:fast:\n", 1)[1].split("\n\n", 1)[0]
     assert "- task: be:test\n" in fast
     assert "be:test:harness" not in verify_plan.full_plan("x").tasks
+
+
+def test_python_and_ui_runners_in_parallel_share_the_cores(verify_plan) -> None:
+    both = ("be:verify:fast", "workspace:lint", "workspace:test:related")
+    assert verify_plan.worker_env(both, 4, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "2"
+    assert verify_plan.worker_env(both, 1, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "1"
+    assert "PYTEST_XDIST_AUTO_NUM_WORKERS" not in verify_plan.worker_env(("be:verify:fast",), 4, {})
+    assert (
+        verify_plan.worker_env(both, 4, {"PYTEST_XDIST_AUTO_NUM_WORKERS": "3"})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "3"
+    )
+
+
+def test_a_dry_run_prints_the_plan_and_runs_nothing(verify_plan, monkeypatch) -> None:
+    ran: list[list[str]] = []
+    monkeypatch.setattr(verify_plan, "changed_paths", lambda base: ["docs/README.md"])
+    monkeypatch.setattr(verify_plan.subprocess, "run", lambda argv, **kwargs: ran.append(argv))
+    assert verify_plan.main(["verify_plan.py", "--dry-run"]) == 0
+    assert ran == []
+
+
+def test_a_run_builds_the_release_note_artifacts_before_the_gate(verify_plan, monkeypatch) -> None:
+    ran: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+
+    def record(argv, **kwargs):
+        ran.append(argv)
+        return Done()
+
+    monkeypatch.setattr(verify_plan, "changed_paths", lambda base: ["docs/README.md"])
+    monkeypatch.setattr(verify_plan.subprocess, "run", record)
+    assert verify_plan.main(["verify_plan.py"]) == 0
+    assert ran[0] == ["task", verify_plan.PREPARE]
+    assert ran[1][:2] == ["task", "--parallel"]
+    assert f"\n  {verify_plan.PREPARE}:\n" in (ROOT / "taskfiles" / "repo.yml").read_text(encoding="utf-8")
+
+
+def test_every_runner_it_shares_cores_between_is_a_task_it_plans(verify_plan) -> None:
+    planned = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
+    planned |= {"be:verify:affected", "be:test:harness", "workspace:test", "workspace:test:related"}
+    assert verify_plan.PYTHON_RUNNERS | verify_plan.UI_RUNNERS <= planned

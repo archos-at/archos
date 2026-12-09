@@ -2,7 +2,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
 import { APP_DEFAULTS, LANGFUSE, PORT, QDRANT } from "../constants";
-import { APP_DB, CHECKPOINTS_DB, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
+import { APP_DB, CHECKPOINTS_DB, FILES_DB, FILES_ROLE, FILES_RUNTIME_ROLE, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
 import { FRONTEND_DRAIN_SECONDS, secretChecksum } from "../platform/rollout";
 import { frontendLangfuseEnv, LANGFUSE_SECRETS_NAME, LANGFUSE_SECRET_KEYS } from "../platform/langfuse";
 import { logicalName, objectName } from "../names";
@@ -12,9 +12,9 @@ import { posthogDeploymentEnv, posthogEnv } from "./posthog-env";
 import { hatchetEnv } from "./hatchet-env";
 import { publicSourceFetcherEnv } from "./public-source-fetcher";
 import { codeRunnerEnv } from "./code-runner";
+import { filesUrlEnv } from "./files-address";
 import { openrouterKeyEnv, openrouterSecretValues } from "./model-keys";
 import type { ModelWorkload } from "../config/app-services";
-import { heavyFileBytesEnv } from "../config/workers";
 
 export const BFF_SERVICE_NAME = "grid-ui";
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -85,6 +85,10 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     INTERNAL_API_TOKEN: cfg.internal.apiToken,
     ADMIN_TOKEN: cfg.internal.adminToken,
     CORPUS_EXPORT_TOKEN: cfg.internal.corpusExportToken,
+    FILES_WEB_TOKEN: cfg.internal.filesWebToken,
+    FILES_AGENT_TOKEN: cfg.internal.filesAgentToken,
+    FILES_SIGNING_KEY: cfg.internal.filesCallerKeys.privateKey,
+    FILES_GRANT_TOKEN: cfg.internal.filesGrantToken,
     INBOUND_MAIL_SIGNING_KEYS: cfg.inboundMail.signingKeys,
     JOB_PAYLOAD_KEK: cfg.internal.jobPayloadKek,
     WEB_PUSH_VAPID_PRIVATE_KEY: cfg.webPush.privateKey,
@@ -93,8 +97,6 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     WORKOS_COOKIE_PASSWORD: cfg.auth.workosCookiePassword,
     BYOK_LOCAL_KEK: cfg.auth.byokLocalKek,
     SEAWEED_SECRET_KEY: cfg.seaweedfs.secretKey,
-    SEAWEED_BACKEND_READ_SECRET_KEY: cfg.seaweedfs.backendReadSecretKey,
-    SEAWEED_TENANT_ADMIN_SECRET_KEY: cfg.seaweedfs.tenantAdminSecretKey,
     REDIS_URL: w.redisUrl,
     NAT_JOB_STORE_DB_URL: w.dsn({ db: JOBS_DB, via: "pooler", driver: "postgresql+asyncpg" }),
     CHECKPOINT_DB: w.dsn({ db: CHECKPOINTS_DB, via: "pooler" }),
@@ -107,6 +109,12 @@ export function buildSecrets(w: AppWiring): AppSecrets {
       as: { user: RUNTIME_ROLE, password: cfg.postgres.runtimePassword },
     }),
     APP_MIGRATION_DATABASE_URL: w.dsn({ db: APP_DB, via: "direct" }),
+    FILES_DATABASE_URL: w.dsn({
+      db: FILES_DB,
+      via: "direct",
+      as: { user: FILES_RUNTIME_ROLE, password: cfg.postgres.filesRuntimePassword },
+    }),
+    FILES_MIGRATION_DATABASE_URL: w.dsn({ db: FILES_DB, via: "direct", as: { user: FILES_ROLE, password: cfg.postgres.filesPassword } }),
     QDRANT_API_KEY: cfg.qdrant.apiKey,
   };
 
@@ -126,13 +134,23 @@ export function sref(key: string): EnvVar {
   return { name: key, valueFrom: { secretKeyRef: { name: SECRET_NAME, key } } };
 }
 
-function srefAs(name: string, key: string): EnvVar {
+export function srefAs(name: string, key: string): EnvVar {
   return { name, valueFrom: { secretKeyRef: { name: SECRET_NAME, key } } };
 }
 
 export const BACKEND_URL = `http://${API_TIER}:${PORT.backend}`;
 
 export const BACKEND_CHAT_URL = `http://${CHAT_TIER}:${PORT.backend}`;
+
+export type FilesCaller = "web" | "agent" | "maintenance";
+
+export function filesCallerEnv(caller: FilesCaller): EnvVar[] {
+  const retiring = srefAs("FILES_TOKEN", caller === "agent" ? "FILES_AGENT_TOKEN" : "FILES_WEB_TOKEN");
+  const grant = sref("FILES_GRANT_TOKEN");
+  if (caller === "web") return [...filesUrlEnv(), retiring, sref("FILES_SIGNING_KEY"), grant];
+  if (caller === "maintenance") return [...filesUrlEnv(), retiring, grant, { name: "FILES_ACTOR", value: "maintenance" }];
+  return [...filesUrlEnv(), retiring, grant];
+}
 
 export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workload: ModelWorkload = "chat"): EnvVar[] {
   const { cfg } = w;
@@ -173,24 +191,16 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     ...langfuseApiEnv(cfg),
     { name: "MAX_ACTIVE_JOBS_PER_ORG", value: String(cfg.backend.maxActiveJobsPerOrg) },
     { name: "MAX_QUEUED_JOBS_PER_ORG", value: String(cfg.backend.maxQueuedJobsPerOrg) },
-    { name: "INGEST_MAX_WORKERS", value: String(cfg.backend.ingestMaxWorkers) },
-    { name: "INGEST_MAX_PER_ORG", value: String(cfg.ingestWorker.maxPerOrg) },
-    { name: "INGEST_HEAVY_FILE_BYTES", value: String(heavyFileBytesEnv(cfg.ingestWorker)) },
     ...openrouterKeyEnv(workload, SECRET_NAME),
     sref("TAVILY_API_KEY"),
     { name: "EMBED_MODEL", value: cfg.llm.embedModel },
     { name: "EMBED_BASE_URL", value: cfg.llm.embedBaseUrl },
     { name: "VLM_MODEL", value: cfg.llm.vlmModel },
     { name: "VLM_BASE_URL", value: cfg.llm.vlmBaseUrl },
-    { name: "VLM_FLEET_CONCURRENCY", value: String(cfg.providerLimits.vlmFleetConcurrency) },
-    { name: "INGEST_PAGE_READ_PARALLELISM", value: String(cfg.providerLimits.pageReadParallelism) },
     { name: "PROVIDER_LIMIT_CEILING", value: String(cfg.providerLimits.limitCeiling) },
     { name: "PROVIDER_MODEL_LIMIT_CEILING", value: String(cfg.providerLimits.modelLimitCeiling) },
     { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },
     { name: "SEAWEED_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
-    { name: "SEAWEED_ACCESS_KEY", value: cfg.seaweedfs.backendReadAccessKey },
-    srefAs("SEAWEED_SECRET_KEY", "SEAWEED_BACKEND_READ_SECRET_KEY"),
-    { name: "SEAWEED_BUCKET", value: cfg.seaweedfs.bucket },
   ];
   env.push(...backendQdrantEnv(w));
   return env;
@@ -212,12 +222,18 @@ export function backendQdrantEnv(w: AppWiring): EnvVar[] {
 const CHAT_ONLY_ENV = new Set(["CHAT_DRAIN_SECONDS", "CHAT_AFFINITY", "CONVERSATION_BUS"]);
 
 export function chatEnv(w: AppWiring): EnvVar[] {
-  return [...backendEnv(w), ...codeRunnerEnv(w.codeRunnerUrl), { name: "PROCESS_ROLE", value: "chat" }];
+  return [
+    ...backendEnv(w),
+    ...codeRunnerEnv(w.codeRunnerUrl),
+    ...filesCallerEnv("agent"),
+    { name: "PROCESS_ROLE", value: "chat" },
+  ];
 }
 
 export function apiEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "backend-api").filter((e) => !(typeof e.name === "string" && CHAT_ONLY_ENV.has(e.name))),
+    ...filesCallerEnv("agent"),
     { name: "PROCESS_ROLE", value: "api" },
   ];
 }
@@ -226,21 +242,21 @@ export function workerEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "grid-agent-worker", "research"),
     ...codeRunnerEnv(w.codeRunnerUrl),
+    ...filesCallerEnv("agent"),
     { name: "PROCESS_ROLE", value: "worker" },
     { name: "RESEARCH_WORKERS", value: String(w.cfg.agentWorker.concurrency) },
   ];
 }
 
-const INGEST_WITHHELD_ENV = new Set(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
+const SCORE_KEYS_ENV = new Set(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
 
-export function ingestWorkerEnv(w: AppWiring, livenessFile: string): EnvVar[] {
+export function folderCardsWorkerEnv(w: AppWiring, livenessFile: string): EnvVar[] {
   return [
-    ...backendEnv(w, "grid-ingest-worker", "ingest").filter(
-      (e) => !(typeof e.name === "string" && (e.name === "INGEST_MAX_WORKERS" || INGEST_WITHHELD_ENV.has(e.name))),
+    ...backendEnv(w, "grid-folder-cards-worker", "ingest").filter(
+      (e) => !(typeof e.name === "string" && SCORE_KEYS_ENV.has(e.name)),
     ),
-    { name: "PROCESS_ROLE", value: "ingest-worker" },
-    { name: "INGEST_MAX_WORKERS", value: String(w.cfg.ingestWorker.concurrency) },
-    { name: "MAX_IMAGE_PIXELS", value: String(w.cfg.ingestWorker.maxImagePixels) },
+    { name: "PROCESS_ROLE", value: "folder-cards-worker" },
+    { name: "FOLDER_CARDS_WORKER_SLOTS", value: String(w.cfg.folderCardsWorker.concurrency) },
     { name: "WORKER_LIVENESS_FILE", value: livenessFile },
   ];
 }
@@ -261,6 +277,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "FRONTEND_REPLICAS", value: String(cfg.frontend.minReplicas) },
     sref("APP_DATABASE_URL"),
     sref("INTERNAL_API_TOKEN"),
+    ...filesCallerEnv("web"),
     sref("ADMIN_TOKEN"),
     sref("CORPUS_EXPORT_TOKEN"),
     sref("INBOUND_MAIL_SIGNING_KEYS"),
@@ -286,16 +303,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "BYOK_SECRET_BACKEND", value: cfg.auth.byokSecretBackend },
     sref("BYOK_LOCAL_KEK"),
     { name: "BYOK_ALLOW_PRIVATE_BASE_URLS", value: "false" },
-    { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },
-    { name: "SEAWEED_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
-    { name: "SEAWEED_ACCESS_KEY", value: cfg.seaweedfs.accessKey },
-    sref("SEAWEED_SECRET_KEY"),
-    { name: "SEAWEED_BUCKET", value: cfg.seaweedfs.bucket },
-    { name: "SEAWEED_PER_ORG_BUCKETS", value: String(cfg.seaweedfs.perOrgBuckets) },
-    { name: "SEAWEED_TENANT_BUCKET_PREFIX", value: cfg.seaweedfs.tenantBucketPrefix },
-    { name: "SEAWEED_TENANT_ADMIN_ACCESS_KEY", value: cfg.seaweedfs.tenantAdminAccessKey },
-    sref("SEAWEED_TENANT_ADMIN_SECRET_KEY"),
-    { name: "SEAWEED_PRESIGNED_URL_TTL_SECONDS", value: String(APP_DEFAULTS.presignedUrlTtlSeconds) },
+    { name: "DOCUMENT_LINK_TTL_SECONDS", value: String(APP_DEFAULTS.documentLinkTtlSeconds) },
     { name: "PROJECT_PURGE_GRACE_DAYS", value: String(APP_DEFAULTS.projectPurgeGraceDays) },
     { name: "FOLDER_PURGE_GRACE_DAYS", value: String(APP_DEFAULTS.folderPurgeGraceDays) },
     sref("OPENROUTER_API_KEY"),
@@ -312,7 +320,6 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
       name: "STORAGE_ALERT_THRESHOLD_PERCENT",
       value: String(cfg.storageAlerts.thresholdPercent),
     },
-    ...(w.gotenbergUrl ? [{ name: "GOTENBERG_URL", value: w.gotenbergUrl }] : []),
     ...(cfg.geocoderUrl ? [{ name: "GEOCODER_URL", value: cfg.geocoderUrl }] : []),
     ...(w.malwareScanUrl ? [{ name: "MALWARE_SCAN_URL", value: w.malwareScanUrl }] : []),
     ...(cfg.observability.enabled
@@ -338,6 +345,8 @@ export function langfuseApiEnv(cfg: DeployConfig): EnvVar[] {
   ];
 }
 
+export const PURGER_LIVENESS_FILE = "/tmp/purger.alive";
+
 export function purgerEnv(w: AppWiring): EnvVar[] {
   const { cfg } = w;
   return [
@@ -345,13 +354,11 @@ export function purgerEnv(w: AppWiring): EnvVar[] {
     { name: "BACKEND_URL", value: BACKEND_URL },
     { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
     sref("INTERNAL_API_TOKEN"),
-    { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },
-    { name: "SEAWEED_ACCESS_KEY", value: cfg.seaweedfs.accessKey },
-    sref("SEAWEED_SECRET_KEY"),
-    { name: "SEAWEED_BUCKET", value: cfg.seaweedfs.bucket },
+    ...filesCallerEnv("web"),
     sref("WORKOS_API_KEY"),
     ...langfuseApiEnv(cfg),
     { name: "PURGER_POLL_INTERVAL_MS", value: String(APP_DEFAULTS.purgerPollMs) },
+    { name: "WORKER_LIVENESS_FILE", value: PURGER_LIVENESS_FILE },
     ...(cfg.observability.enabled
       ? [
           { name: "OTEL_SERVICE_NAME", value: "grid-purger" },

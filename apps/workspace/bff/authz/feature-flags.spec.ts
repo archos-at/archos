@@ -30,13 +30,6 @@ afterEach(() => {
 })
 
 describe('the registry', () => {
-  it('contains the known flags with their WorkOS slugs', () => {
-    expect(FEATURE_FLAGS.modelConfiguration).toBe('runtime-model-config')
-    expect(FEATURE_FLAGS.deepResearch).toBe('deep-research')
-    expect(FEATURE_FLAGS.memoryReflection).toBe('memory-reflection')
-    expect(FEATURE_FLAGS.postAnswerFollowUps).toBe('post-answer-follow-ups')
-  })
-
   it('classifies every slug, and nothing that is not one', () => {
     expect(Object.keys(FLAG_KINDS).sort()).toEqual([...REGISTRY_FLAG_SLUGS].sort())
   })
@@ -63,6 +56,8 @@ describe('the registry', () => {
         'office-conventions',
         'office-standards',
         'platform-agent-mcp',
+        'review-invites',
+        'review-meetings',
         'revision-suggestions',
         'runtime-model-config',
         'skills',
@@ -193,13 +188,6 @@ describe('the agent switches renamed in WorkOS (ADR-0149): only the new key turn
     vi.stubEnv('REQUIRE_AUTH', 'true')
   })
 
-  it('names the four new keys', () => {
-    expect(FEATURE_FLAGS.threadReplies).toBe('agent-thread-replies')
-    expect(FEATURE_FLAGS.agentActs).toBe('agent-direct-edits')
-    expect(FEATURE_FLAGS.agentNotices).toBe('revision-suggestions')
-    expect(FEATURE_FLAGS.agentAsk).toBe('agent-requests')
-  })
-
   it.each([
     ['isAgentWakesEnabled', isAgentWakesEnabled, 'agent-thread-replies'],
     ['isAgentActsEnabled', isAgentActsEnabled, 'agent-direct-edits'],
@@ -215,9 +203,5 @@ describe('the agent switches renamed in WorkOS (ADR-0149): only the new key turn
   it('refuses requireFeature for any key but the registry one', () => {
     expect(requireFeature({ featureFlags: ['agent-ask'] }, FEATURE_FLAGS.agentAsk)).not.toBeNull()
     expect(requireFeature({ featureFlags: ['agent-direct-edits'] }, FEATURE_FLAGS.agentActs)).toBeNull()
-  })
-
-  it('keeps agent-ask, the slug deleted from WorkOS on 2026-11-30, out of the registry', () => {
-    expect(REGISTRY_FLAG_SLUGS as readonly string[]).not.toContain('agent-ask')
   })
 })

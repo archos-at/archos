@@ -199,7 +199,12 @@ class EstateBackend(BackendProtocol):
         if file is None:
             miss = ToolOutput(resolution.miss(parsed.path), status="error")
             return miss, ReadRowFacts(target=asked_document(parsed.path), missing=True)
-        facts = ReadRowFacts(target=file.row.file_name if may_name(file.row.collection) else None, shelf=file.row.shelf)
+        nameable = may_name(file.row.collection)
+        facts = ReadRowFacts(
+            target=file.row.file_name if nameable else None,
+            title=file.row.display_title if nameable and file.row.display_title != file.row.file_name else None,
+            shelf=file.row.shelf,
+        )
         if file.row.file_name.lower().endswith(MODEL_EXTENSIONS):
             return ToolOutput(_model_message(file)), facts
         clause_text = str(clause).strip().strip(".") if clause is not None else ""
@@ -212,16 +217,19 @@ class EstateBackend(BackendProtocol):
         output = await self._read_pages(file, wanted, offset, limit, resolution.note)
         return output, facts
 
-    async def _page_text(self, file: EstateFile, wanted: set[int] | None) -> stored_pages.PageText | None:
+    async def _page_text(
+        self, file: EstateFile, wanted: set[int] | None, *, opening: bool = False
+    ) -> stored_pages.PageText | None:
         return await self._page_reader(
-            file.row.collection, file.row.file_name, wanted=wanted, document_id=file.row.document_id
+            file.row.collection, file.row.file_name, wanted=wanted, document_id=file.row.document_id, opening=opening
         )
 
     async def _read_pages(
         self, file: EstateFile, wanted: list[int] | None, offset: int, limit: int, note: str
     ) -> ToolOutput:
+        opening = not wanted and file.paged and offset <= 0 and limit == DEFAULT_LINE_LIMIT
         try:
-            text = await self._page_text(file, set(wanted) if wanted else None)
+            text = await self._page_text(file, set(wanted) if wanted else None, opening=opening)
         except Exception:  # noqa: BLE001 - an outage is said as one, never as an empty document
             logger.warning("estate read: the store could not be read for a document", exc_info=True)
             return ToolOutput(_store_down(file), status="error")

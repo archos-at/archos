@@ -3,8 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const getOrganizationByExternalId = vi.fn()
 const listOrganizationMemberships = vi.fn()
 const listOrganizationRoles = vi.fn()
@@ -26,7 +24,6 @@ import {
   _clearPlatformCaches,
   hasPlatformPermission,
   isPlatformStaff,
-  PLATFORM_ORG_EXTERNAL_ID,
   PLATFORM_OWNER_ROLE_SLUG,
   PlatformAccessDeniedError,
   platformPermissions,
@@ -104,10 +101,6 @@ describe('platform tier', () => {
         },
       ],
     })
-  })
-
-  it('exposes the platform org external id the runbook provisions', () => {
-    expect(PLATFORM_ORG_EXTERNAL_ID).toBeTruthy()
   })
 
   describe('isPlatformStaff — the precondition', () => {

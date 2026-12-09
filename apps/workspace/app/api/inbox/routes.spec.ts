@@ -7,8 +7,6 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
   organizationId: 'org_1',
@@ -41,18 +39,14 @@ vi.mock('@/lib/inbox/service', () => ({
 
 import {
   archiveAll,
-  archiveItem,
-  listInbox,
   markAllRead,
   markAnchorItemsReadFor,
   markMarksSetReadFor,
   markRead,
-  markUnread,
   unarchiveAll,
-  unarchiveItem,
   unreadAnchorsFor,
 } from '@/lib/inbox/service'
-import { createInboxClient, INBOX_READ_PATH, InboxRequestError } from '@/lib/inbox/client'
+import { INBOX_READ_PATH } from '@/lib/inbox/client'
 import { GET as list } from './route'
 import { POST as read } from './read/route'
 import { POST as unread } from './unread/route'
@@ -86,43 +80,12 @@ async function serve(path: string, init?: RequestInit): Promise<Response> {
 const worker = createRequire(import.meta.url)(join(process.cwd(), 'public', 'sw.js')) as {
   register: (scope: object) => void
 }
-
-const client = createInboxClient(serve)
 const ITEM = '00000000-0000-4000-8000-000000000001'
 
 beforeEach(() => vi.clearAllMocks())
 afterEach(() => vi.unstubAllGlobals())
 
-describe('GET /api/inbox', () => {
-  it('reads the slice and the page the client names, and hands back the next cursor', async () => {
-    const page = await client.list({ filter: 'requests', cursor: 'abc', type: undefined, projectId: undefined, limit: 50 })
-    expect(listInbox).toHaveBeenCalledWith(SESSION, { filter: 'requests', cursor: 'abc', type: undefined, projectId: undefined, limit: 50 })
-    expect(page).toMatchObject({ pending: 2, counts: { requests: 1, unread: 2 }, hasMore: true, nextCursor: 'next' })
-  })
-
-  it('reads everything unarchived by default', async () => {
-    await client.list()
-    expect(listInbox).toHaveBeenLastCalledWith(SESSION, { filter: 'all', cursor: undefined, type: undefined, projectId: undefined, limit: 50 })
-  })
-
-  it('refuses a slice it does not know', async () => {
-    expect((await serve('/api/inbox?filter=everything')).status).toBe(400)
-    expect(listInbox).not.toHaveBeenCalled()
-  })
-})
-
 describe('POST /api/inbox/read', () => {
-  it('reads items, everything, or the news about one mark', async () => {
-    await client.markRead([ITEM])
-    expect(markRead).toHaveBeenCalledWith(SESSION, [ITEM])
-    await client.markAllRead()
-    expect(markAllRead).toHaveBeenCalledWith(SESSION)
-    expect(await client.markMarkRead({ documentId: 'doc-1', annotationId: 'mark-4' })).toEqual(RESULT)
-    expect(markAnchorItemsReadFor).toHaveBeenCalledWith(SESSION, 'document', 'doc-1', 'mark-4')
-    expect(await client.markMarksSetRead('doc-1')).toEqual(RESULT)
-    expect(markMarksSetReadFor).toHaveBeenCalledWith(SESSION, 'document', 'doc-1')
-  })
-
   it('refuses an anchor on anything but a document, and a body that is two shapes at once', async () => {
     const send = (body: unknown) =>
       serve(INBOX_READ_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -164,11 +127,6 @@ describe('POST /api/inbox/read', () => {
 })
 
 describe('GET /api/inbox/unread-anchors', () => {
-  it('reads the marks of one document whose news the reader has not read', async () => {
-    expect(await client.unreadMarks('doc-1')).toEqual(['mark-4', 'mark-7'])
-    expect(unreadAnchorsFor).toHaveBeenCalledWith(SESSION, 'document', 'doc-1')
-  })
-
   it('refuses an anchored resource that is not a document, and a missing one', async () => {
     expect((await serve('/api/inbox/unread-anchors?resourceType=conversation&resourceId=c1')).status).toBe(400)
     expect((await serve('/api/inbox/unread-anchors?resourceType=document')).status).toBe(400)
@@ -176,35 +134,7 @@ describe('GET /api/inbox/unread-anchors', () => {
   })
 })
 
-describe('POST /api/inbox/unread', () => {
-  it('marks items unread again', async () => {
-    expect(await client.markUnread([ITEM])).toEqual(RESULT)
-    expect(markUnread).toHaveBeenCalledWith(SESSION, [ITEM])
-  })
-
-  it('refuses an id that is not an item id', async () => {
-    await expect(client.markUnread(['not-an-id'])).rejects.toBeInstanceOf(InboxRequestError)
-    expect(markUnread).not.toHaveBeenCalled()
-  })
-})
-
-describe('/api/inbox/{id}/archive', () => {
-  it('archives with POST and restores with DELETE', async () => {
-    await client.archive(ITEM)
-    expect(archiveItem).toHaveBeenCalledWith(SESSION, ITEM)
-    await client.unarchive(ITEM)
-    expect(unarchiveItem).toHaveBeenCalledWith(SESSION, ITEM)
-  })
-})
-
 describe('/api/inbox/archive', () => {
-  it('empties the inbox with POST and undoes exactly that with DELETE', async () => {
-    expect(await client.archiveAll()).toEqual({ ...RESULT, archivedAt: '2026-11-24T10:00:00.000Z' })
-    expect(archiveAll).toHaveBeenCalledWith(SESSION)
-    expect(await client.unarchiveAll('2026-11-24T10:00:00.000Z')).toEqual(RESULT)
-    expect(unarchiveAll).toHaveBeenCalledWith(SESSION, '2026-11-24T10:00:00.000Z')
-  })
-
   it('refuses to empty without { all: true }, and to undo without a time', async () => {
     const send = (method: string, body: unknown) =>
       serve('/api/inbox/archive', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })

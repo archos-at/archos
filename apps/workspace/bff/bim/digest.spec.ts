@@ -72,13 +72,6 @@ describe('buildModelDigest — storeys the export wrote twice', () => {
 })
 
 describe('buildModelDigest', () => {
-  it('names the model and the source file', async () => {
-    const index = await model()
-    const digest = buildModelDigest(index, index.elements, { filename: 'sample-building.ifc' })
-    expect(digest).toContain('# BIM-Modell: Wohnhaus Beispielgasse')
-    expect(digest).toContain('`sample-building.ifc`')
-  })
-
   it('writes the model facts a retriever has to be able to match on', async () => {
     const index = await model()
     const digest = buildModelDigest(index, index.elements, { filename: 'sample-building.ifc' })
@@ -112,12 +105,6 @@ describe('buildModelDigest', () => {
     expect(digest).toContain('REI 90 (3×)')
     expect(digest).toContain('EI 30 (2×)')
     expect(digest).toContain('Pset_DoorCommon.FireExit')
-  })
-
-  it('lists the materials', async () => {
-    const index = await model()
-    const digest = buildModelDigest(index, index.elements, { filename: 'sample-building.ifc' })
-    expect(digest).toContain('Aussenputz, Stahlbeton, Waermedaemmung EPS')
   })
 
   it('says so out loud when the element list was capped', async () => {

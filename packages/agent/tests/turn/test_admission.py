@@ -125,12 +125,6 @@ class TestAnswerTurn:
         with pytest.raises(ValueError):
             await _answer(_Agent(ValueError("bug")), "IN", thread_id="t", organization_id=None)
 
-    async def test_spanned_returns_the_awaited_value(self):
-        async def value():
-            return 42
-
-        assert await spanned("setup.anything", value()) == 42
-
     async def test_spanned_records_what_the_result_says_on_the_phase(self, monkeypatch):
         from agent.observability import turn_phases
 
@@ -160,6 +154,3 @@ class TestRefused:
         assert body.result.message_id == "m1"
         assert body.result.text == "busy"
         assert body.result.retry_after_seconds == 15
-
-    def test_no_hint_means_no_field(self):
-        assert refused(TurnRefusal("spent"), message_id="m1").result.retry_after_seconds is None

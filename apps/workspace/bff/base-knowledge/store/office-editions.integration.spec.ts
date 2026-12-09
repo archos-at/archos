@@ -18,7 +18,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_bke_${Date.now()}`
@@ -58,8 +57,8 @@ describe.skipIf(!url)('a newer edition of an office standard against Postgres', 
   async function newDocument(): Promise<string> {
     const [row] = await withTenant({ organizationId: ORG, userId: null }, () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope)
-        VALUES (${ORG}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, ${`k/${randomUUID()}`}, ${`archiv_${ORG}`}, 'completed', 'office_shelf')
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope)
+        VALUES (${ORG}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, gen_random_uuid(), ${`archiv_${ORG}`}, 'completed', 'office_shelf')
         RETURNING id`),
     )
     return String(row.id)

@@ -15,12 +15,12 @@
  *
  *   bash scripts/rls-test-db.sh --only bff/bim/extraction-repository.integration.spec.ts
  */
+import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { BimModelRun } from './extraction-repository'
 import type { BimElement, BimModelSummary } from './types'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_bim_run_${Date.now()}`
@@ -67,8 +67,8 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
   const seedDocument = async (filename: string): Promise<string> => {
     const rows = await withPlatformAccess('seed a BIM fixture document', () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status)
-        VALUES (${ORG}, 'seed', ${filename}, ${`seed/${filename}`}, 'seed', 'processing')
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status)
+        VALUES (${ORG}, 'seed', ${filename}, gen_random_uuid(), 'seed', 'processing')
         RETURNING id
       `)
     )
@@ -93,8 +93,7 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
       organizationId: ORG,
       summary,
       elements: [element(globalId)],
-      indexStorageKey: null,
-      indexStorageBucket: null,
+      files: { indexFileId: null, sourceFileId: null, digestFileId: null },
     })
 
   beforeAll(async () => {
@@ -120,6 +119,25 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
 
     expect(second.modelId).toBe(first.modelId)
     expect(second.runId).not.toBe(first.runId)
+  })
+
+  it('names the files of a finished run on the model, and hands them to the run that replaces it', async () => {
+    const { blobsKeptWithDocument } = await import('@/lib/files/kept-with-document')
+    const documentId = await seedDocument('files.ifc')
+    const kept = { indexFileId: randomUUID(), sourceFileId: randomUUID(), digestFileId: randomUUID() }
+    const first = await start(documentId)
+    expect(first.replacedFiles).toEqual([])
+
+    await extraction.completeBimModel({ run: first, organizationId: ORG, summary, elements: [element('files-a')], files: kept })
+
+    expect(await extraction.modelSourceFile(ORG, first.modelId)).toBe(kept.sourceFileId)
+    expect((await blobsKeptWithDocument(ORG, documentId)).sort()).toEqual(Object.values(kept).sort())
+
+    const second = await start(documentId)
+
+    expect(second.replacedFiles.sort()).toEqual(Object.values(kept).sort())
+    expect(await blobsKeptWithDocument(ORG, documentId)).toEqual([])
+    expect(await extraction.modelSourceFile(ORG, first.modelId)).toBeNull()
   })
 
   it('keeps the newer run’s elements when the older run finishes after it', async () => {

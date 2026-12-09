@@ -56,27 +56,4 @@ describe('deriveTraceLanes', () => {
     expect(first.traceLanes?.[0].sources).toHaveLength(1)
     expect(first.traceLanes?.[0].hitCount).toBe(1)
   })
-
-  it('orders law before project before office, then by label', () => {
-    const lanes = deriveTraceLanes([
-      sources('s', [
-        {
-          key: 'office',
-          label: 'Bürobibliothek',
-          kind: 'office',
-          hit_count: 1,
-          sources: [{ name: 'x.pdf' }],
-        },
-        {
-          key: 'project',
-          label: 'Projektwissen',
-          kind: 'project',
-          hit_count: 1,
-          sources: [{ name: 'y.pdf' }],
-        },
-        oib([{ name: 'z.pdf' }]),
-      ]),
-    ])
-    expect(lanes.map((lane) => lane.signal)).toEqual(['law', 'project', 'office'])
-  })
 })

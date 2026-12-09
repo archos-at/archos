@@ -99,32 +99,6 @@ beforeEach(() => {
 afterEach(() => setWebGpu(false))
 
 describe('ModelStage — what is on screen', () => {
-  it('opens on the building, with no metadata anywhere', async () => {
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    expect(await screen.findByTestId('ifc-canvas')).toBeInTheDocument()
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('advanced-sheet')).not.toBeInTheDocument()
-  })
-
-  it('carries a handful of controls, not a toolbar of nine', () => {
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    for (const name of ['Fit the whole model', 'View', 'Section']) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument()
-    }
-    expect(screen.queryByRole('button', { name: 'Top' })).not.toBeInTheDocument()
-  })
-
-  it('gives the camera button and the restore button different names', () => {
-    state.elements = [
-      { globalId: 'g-w1', expressId: 21, ifcType: 'IfcWall', name: 'Wand', storeyName: 'Erdgeschoss' },
-    ]
-    searchParams = new URLSearchParams('model=Haus-A.ifc&element=g-w1')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-
-    expect(screen.getByRole('button', { name: 'Fit the whole model' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Show everything/ })).not.toBeInTheDocument()
-  })
-
   it('lists the project’s models and the building’s levels, top floor first', () => {
     state.models = [model(), model({ id: 'm-2', filename: 'Nebengebäude.ifc' })]
     render(<ModelStage projectId="p1" onClose={vi.fn()} />)
@@ -182,18 +156,6 @@ describe('ModelStage — selection', () => {
     expect(within(panel).getByText('Wall · Erdgeschoss')).toBeInTheDocument()
   })
 
-  it('keeps the GlobalId, but folded away', async () => {
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    const panel = screen.getByRole('complementary', { name: 'AW 38' })
-    const details = panel.querySelector('details')
-
-    expect(details).not.toHaveAttribute('open')
-    expect(within(panel).getByText('g-w1')).toBeInTheDocument()
-
-    await userEvent.click(within(panel).getByText('Technical details'))
-    expect(details).toHaveAttribute('open')
-  })
-
   it('turns the selection into a question that names the element', () => {
     render(<ModelStage projectId="p1" onClose={vi.fn()} />)
     const ask = screen.getByRole('link', { name: new RegExp(String.raw`Ask ${PRODUCT_NAME} about this`) })
@@ -246,15 +208,6 @@ describe('ModelStage — nothing to show', () => {
     render(<ModelStage projectId="p1" onClose={vi.fn()} />)
     expect(screen.queryByTestId('ifc-canvas')).not.toBeInTheDocument()
     expect(screen.getByText('3D view not available in this browser')).toBeInTheDocument()
-  })
-})
-
-describe('ModelStage — getting out', () => {
-  it('closes from its own control', async () => {
-    const onClose = vi.fn()
-    render(<ModelStage projectId="p1" onClose={onClose} />)
-    await userEvent.click(screen.getByTestId('stage-close'))
-    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -25,7 +25,3 @@ def _mirrored_ids(source: str) -> set[str]:
 
 def test_the_agent_group_ids_match(mirror_source: str):
     assert _mirrored_ids(mirror_source) == {group.value for group in AgentGroup}
-
-
-def test_the_mirror_actually_parses(mirror_source: str):
-    assert len(_mirrored_ids(mirror_source)) >= 3

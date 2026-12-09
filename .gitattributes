@@ -10,7 +10,6 @@
 # Code and data written by the repo's generators
 *.generated.ts linguist-generated=true
 *.generated.json linguist-generated=true
-apps/website/src/data/changelog.json linguist-generated=true
 apps/workspace/tests/fixtures/exposure.json linguist-generated=true
 apps/workspace/tests/fixtures/openapi.json linguist-generated=true
 

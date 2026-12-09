@@ -332,6 +332,19 @@ SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
         "states no such value.",
     ),
     ScoreDefinition(
+        "citation-form",
+        "CATEGORICAL",
+        "How the answer cited: by the passage ids its tool results printed (passage_id), or by a sources list "
+        "it wrote itself (written_list). The share written_list is the model drifting from the prompt.",
+        categories=("passage_id", "written_list"),
+    ),
+    ScoreDefinition(
+        "citation-ids-unknown",
+        "NUMERIC",
+        "On an answer that cited by passage id: the ids no passage carries, dropped. The comment names them.",
+        min_value=0,
+    ),
+    ScoreDefinition(
         "citations-dropped-labelled",
         "NUMERIC",
         "Citations the answer wrote that did not resolve, removed from the text (named before ADR-0125's amendment).",

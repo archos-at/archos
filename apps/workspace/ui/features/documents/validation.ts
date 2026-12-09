@@ -16,7 +16,7 @@ export type FileValidationErrorCode = 'FILE_TOO_LARGE' | 'INVALID_TYPE' | 'DUPLI
 
 export type BatchValidationErrorCode = 'TOTAL_SIZE_EXCEEDED' | 'MAX_FILES_EXCEEDED'
 
-export type FileValidationReason = 'image-vlm-unavailable' | 'duplicate-in-batch' | 'duplicate-existing'
+export type FileValidationReason = 'image-vlm-unavailable' | 'duplicate-in-batch'
 
 export type ValidationMessageParams = Record<string, string>
 
@@ -46,7 +46,7 @@ export interface BatchValidationResult {
 export interface ValidationContext {
   existingTotalSize: number
   existingFileCount: number
-  existingFileNames: Set<string>
+  existingFileSizes: ReadonlyMap<string, number>
   durableCorpus?: boolean
 }
 
@@ -88,11 +88,28 @@ export function isValidMimeType(
   return config.acceptedMimeTypes.some((m) => m.toLowerCase() === normalized)
 }
 
+export type UploadRefusal =
+  | { code: 'INVALID_TYPE'; reason?: 'image-vlm-unavailable' }
+  | { code: 'FILE_TOO_LARGE'; limit: number }
+
+export function uploadRefusal(
+  file: Pick<File, 'name' | 'size'>,
+  config: FileUploadConfig = DEFAULT_CONFIG
+): UploadRefusal | null {
+  if (!isValidFileExtension(file.name, config)) {
+    return config.imageUploadBlockedReason === 'vlm-unavailable' && isImageFileName(file.name)
+      ? { code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' }
+      : { code: 'INVALID_TYPE' }
+  }
+  const limit = isIfcFilename(file.name) && config.maxIfcFileSize > 0 ? config.maxIfcFileSize : config.maxFileSize
+  return file.size > limit ? { code: 'FILE_TOO_LARGE', limit } : null
+}
+
 export function createEmptyValidationContext(): ValidationContext {
   return {
     existingTotalSize: 0,
     existingFileCount: 0,
-    existingFileNames: new Set(),
+    existingFileSizes: new Map(),
   }
 }
 
@@ -106,7 +123,8 @@ export function validateFileUpload(
   const batchErrors: BatchValidationError[] = []
   const potentiallyValidFiles: File[] = []
 
-  let newFilesTotalSize = 0
+  let addedSize = 0
+  let replacingCount = 0
   const newFileNames = new Set<string>()
 
   for (const file of files) {
@@ -121,61 +139,48 @@ export function validateFileUpload(
       continue
     }
 
-    if (!context.durableCorpus && context.existingFileNames.has(file.name)) {
-      fileErrors.push({
-        file,
-        code: 'DUPLICATE_FILE',
-        reason: 'duplicate-existing',
-        message: `"${file.name}" already exists in this session`,
-        params: { name: file.name },
-      })
-      continue
-    }
-
-    if (!isValidFileExtension(file.name, config)) {
-      const isImageBlockedByVlm =
-        config.imageUploadBlockedReason === 'vlm-unavailable' && isImageFileName(file.name)
+    const refusal = uploadRefusal(file, config)
+    if (refusal?.code === 'INVALID_TYPE') {
+      const isImageBlockedByVlm = refusal.reason === 'image-vlm-unavailable'
       fileErrors.push({
         file,
         code: 'INVALID_TYPE',
         message: isImageBlockedByVlm
           ? `"${file.name}" needs a configured vision model (VLM) to upload.`
           : `"${file.name}" is not a supported file type. Accepted: ${config.acceptedTypes}`,
-        ...(isImageBlockedByVlm ? { reason: 'image-vlm-unavailable' as const } : {}),
+        ...(refusal.reason ? { reason: refusal.reason } : {}),
         params: { name: file.name, accepted: config.acceptedTypes },
       })
       continue
     }
 
-    const sizeCeiling =
-      isIfcFilename(file.name) && config.maxIfcFileSize > 0
-        ? config.maxIfcFileSize
-        : config.maxFileSize
-    if (file.size > sizeCeiling) {
+    if (refusal?.code === 'FILE_TOO_LARGE') {
       fileErrors.push({
         file,
         code: 'FILE_TOO_LARGE',
-        message: `"${file.name}" is ${formatBytes(file.size, locale)}, exceeds ${formatBytes(sizeCeiling, locale)} limit`,
+        message: `"${file.name}" is ${formatBytes(file.size, locale)}, exceeds ${formatBytes(refusal.limit, locale)} limit`,
         params: {
           name: file.name,
           size: formatBytes(file.size, locale),
-          limit: formatBytes(sizeCeiling, locale),
+          limit: formatBytes(refusal.limit, locale),
         },
       })
       continue
     }
 
     potentiallyValidFiles.push(file)
-    newFilesTotalSize += file.size
     newFileNames.add(file.name)
+    const replaced = context.durableCorpus ? undefined : context.existingFileSizes.get(file.name)
+    if (replaced !== undefined) replacingCount += 1
+    addedSize += file.size - (replaced ?? 0)
   }
 
-  const totalSize = context.existingTotalSize + newFilesTotalSize
-  const totalCount = context.existingFileCount + potentiallyValidFiles.length
+  const totalSize = context.existingTotalSize + addedSize
+  const totalCount = context.existingFileCount + potentiallyValidFiles.length - replacingCount
 
   const carriesIfc =
     potentiallyValidFiles.some((file) => isIfcFilename(file.name)) ||
-    [...context.existingFileNames].some((name) => isIfcFilename(name))
+    [...context.existingFileSizes.keys()].some((name) => isIfcFilename(name))
   const totalCeiling =
     carriesIfc && config.maxIfcFileSize > config.maxTotalSize
       ? config.maxIfcFileSize

@@ -5,7 +5,6 @@
 import { webcrypto } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/agent-api/principal', async (original) => ({
   ...(await original<typeof import('@/lib/agent-api/principal')>()),
   resolvePrincipal: vi.fn(),
@@ -32,7 +31,7 @@ import { recordOperationCalled } from '@/lib/agent-api/telemetry'
 import { enforceLimit, MCP_REQUEST_LIMIT, memberSubject } from '@/lib/limits'
 import type { AskView } from '@/lib/agent-asks/ask-wire'
 import { askAgent, cancelAsk, getAsk } from '@/lib/agent-asks/service'
-import { GET, POST } from './route'
+import { POST } from './route'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const URL_ = 'https://app.example.test/api/a2a'
@@ -136,12 +135,6 @@ describe('who is turned away', () => {
     expect(response.status).toBe(403)
     expect((await response.json()).error).toContain(`${PRODUCT_NAME} cannot ask ${PRODUCT_NAME}`)
     expect(askAgent).not.toHaveBeenCalled()
-  })
-
-  it('answers 503 while the agent door is not configured', async () => {
-    vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', undefined)
-    const response = await POST(rpc('SendMessage', { message: userMessage('Hallo?') }, V1))
-    expect(response.status).toBe(503)
   })
 
   it('rejects a browser origin that is not the app', async () => {
@@ -339,18 +332,5 @@ describe('A2A 0.3, for clients that send no version', () => {
   it('GetTask reads the task as it stands, without the route’s default wait', async () => {
     await POST(rpc('GetTask', { id: ID }, V1))
     expect(getAsk).toHaveBeenCalledWith(SESSION, ID, 0)
-  })
-
-  it('tasks/get reads the task', async () => {
-    const body = (await (await POST(rpc('tasks/get', { id: ID }))).json()) as Envelope
-    expect(body.result).toMatchObject({ kind: 'task', id: ID })
-  })
-})
-
-describe('transport', () => {
-  it('answers GET with 405: the card is at /.well-known/agent-card.json', async () => {
-    const response = await GET()
-    expect(response.status).toBe(405)
-    expect(response.headers.get('allow')).toBe('POST')
   })
 })

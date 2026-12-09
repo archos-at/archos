@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-10
 fixes:
   - >
     Piloti can open a draft it wrote earlier in the conversation again. Asking

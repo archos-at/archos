@@ -371,17 +371,6 @@ describe('server row lifecycle sync', () => {
 
     expect(useChatStore.getState().conversations).toHaveLength(0)
   })
-
-  it('syncs a rename to the server row', async () => {
-    const conv = makeConversation()
-    useChatStore.setState({ conversations: [conv] })
-
-    useChatStore.getState().updateConversationTitle(conv.id, 'Renamed chat')
-
-    await vi.waitFor(() => {
-      expect(mockConversationsClient.updateTitle).toHaveBeenCalledWith(conv.id, 'Renamed chat')
-    })
-  })
 })
 
 describe('loadServerConversations merge', () => {

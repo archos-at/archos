@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
+import type { CanvasQuestion } from '../lib/canvas-turn-client'
 import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
@@ -74,6 +75,7 @@ export interface FilePreviewContext {
   projectName?: string
   canManage?: boolean
   scope?: DocumentScope
+  shelf?: CanvasQuestion['shelf']
   canCollaborate?: boolean
   showModels?: boolean
   lifecyclePermissions?: readonly DocumentLifecyclePermission[]

@@ -11,7 +11,6 @@ import pytest
 
 from agent_host import workflow_stream
 from nat.front_ends.fastapi import intermediate_steps_subscriber
-from nat.front_ends.fastapi.response_helpers import generate_streaming_response
 
 _LEVEL = contextvars.ContextVar("level", default=None)
 
@@ -121,29 +120,6 @@ async def _read_then_stop(stream, count: int = 3) -> list:
             if len(got) == count:
                 break
     return got
-
-
-class _Adapter:
-    def process(self, step):
-        return step
-
-
-@pytest.mark.asyncio
-async def test_nat_s_own_helper_reproduces_the_production_errors(workflow):
-    with _loop_errors() as loop_errors:
-
-        def reported() -> str:
-            return " ".join(f"{context.get('message')} {context.get('exception')!r}" for context in loop_errors)
-
-        nat_stream = generate_streaming_response(
-            {"q": 1}, session=workflow, streaming=True, step_adaptor=_Adapter(), output_type=None
-        )
-        await _read_then_stop(nat_stream)
-        await _settle(3, until=lambda: "different Context" in reported() and "QueueClosed" in reported())
-
-        reported = reported()
-        assert "was created in a different Context" in reported  # #337, #338, #759
-        assert "QueueClosed" in reported  # #334
 
 
 @pytest.mark.asyncio

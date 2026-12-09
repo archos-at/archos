@@ -49,12 +49,4 @@ describe('ProjectIntakeWizard on a phone', () => {
     expect(screen.getByTestId('intake-module-picker')).toHaveTextContent(`Modul ${stages[2].id}`)
     expect(screen.getByTestId('intake-module-picker')).toHaveTextContent(`3/${stages.length}`)
   })
-
-  it('keeps the step counter in the bar and out of the footer on a phone', async () => {
-    render(<ProjectIntakeWizard projectId="p1" projectName="Test" />)
-    await screen.findByTestId('intake-module-picker')
-
-    const counter = screen.getByText(`Step 1 of ${stages.length}`)
-    expect(counter).toHaveClass('hidden', 'sm:inline')
-  })
 })

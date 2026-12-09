@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-10-20
 upgrade:
   - >
     The built-in skills have English names: /submission-check, /fire-safety,

@@ -22,6 +22,7 @@ import { IngestFailureNotice } from './ingest-failure-notice'
 import { AssignmentFaces } from './assignment-faces'
 import { AuthorshipLine } from './authorship-line'
 import { DocumentRevisions } from './document-revisions'
+import { SitePhotoFindings } from './site-photo-findings'
 
 import { AssignPopover } from './assign-popover'
 
@@ -35,10 +36,11 @@ import { AskColleagueButton, HeldReview, ReaderDetails } from './file-preview-re
 import { IfcFileFacts } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 import { MailThreadTab, ThreadRailViews } from './mail-thread'
+import { isFindable } from '../lib/in-flight-wording'
 
 export function FilePreviewDetailsPanel({ controller, detailsLead }: { controller: FilePreviewController; detailsLead?: ReactNode }) {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = controller
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, detailsOpen, discussHint, file, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, inChat, indexedReady, isFailed, isHeld, isModel, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, openReview, pdfInWell, peekView, peeking, projectId, reader, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, revisionsShown, scope, setDetailsOpen, setShownFinding, setShownPage, showIndexedHeading, showInlinePdf, showMetadataPanel, showPage, shownFinding, shownType, t } = controller
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, detailsOpen, discussHint, file, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, inChat, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, openReview, pdfInWell, peekView, peeking, projectId, reader, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, revisionsShown, scope, setDetailsOpen, setShownFinding, setShownPage, showIndexedHeading, showInlinePdf, showMetadataPanel, showPage, shownFinding, shownType, t } = controller
   return (
     <>
           {/* Right: indexed-metadata panel (FB-8; off only in the peek).
@@ -218,7 +220,7 @@ export function FilePreviewDetailsPanel({ controller, detailsLead }: { controlle
                       </>
                     ) : (
                       <p className="text-muted-foreground p-3 text-xs leading-relaxed">
-                        {t('preview.indexed.pending')}
+                        {isFindable(file.inFlight) ? t('preview.indexed.findable') : t('preview.indexed.pending')}
                       </p>
                     )}
                   </InspectorGroup>
@@ -274,6 +276,15 @@ export function FilePreviewDetailsPanel({ controller, detailsLead }: { controlle
                   review={review}
                   onOpenReview={openReview}
                   className={cn((showIndexedHeading || revisionsShown) && 'mt-5')}
+                />
+              )}
+
+              {isPhoto && projectId && !isHeld && (
+                <SitePhotoFindings
+                  key={file.id}
+                  photoId={file.id}
+                  projectId={projectId}
+                  className={cn((showIndexedHeading || revisionsShown || reviewEnabled) && 'mt-5')}
                 />
               )}
 

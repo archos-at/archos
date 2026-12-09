@@ -7,13 +7,14 @@ import { restrictedCollectionBase } from '@/lib/authz/folder-access-rule'
 import { drawableRestrictedCollections } from '@/lib/conversations/restricted-use'
 import { decisionFromRequest, withTurnShelves } from '@/lib/conversation-context'
 import type { ConversationDecision } from '@/lib/conversation-context/wire'
+import { AmbiguousDocumentNameError } from '@/lib/documents/ambiguous-name'
 import {
-  findDocumentImageStorageKey,
-  findDocumentImageStorageKeyById,
-  findDocumentStorageKey,
-  findDocumentStorageKeyById,
-} from '@/lib/documents/document-storage-keys'
+  findReadableStoredFileById,
+  findStoredFilesByCollectionAndFilename,
+  type StoredDocumentFile,
+} from '@/lib/documents/repository'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
+import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { type VerifiedRequestContext } from '@/lib/request-context'
 import { hasHeader } from '@/lib/http/legacy-header-names'
 import { isPersonalShelfCollectionName } from '@/lib/personal-shelf/collection'
@@ -27,7 +28,6 @@ const querySchema = z
     documentId: z.guid().optional(),
     filename: z.string().min(1).optional(),
     organizationId: z.string().min(1).optional(),
-    imageIndex: z.coerce.number().int().min(0).optional(),
     calibrationsPage: z.coerce.number().int().min(1).optional(),
   })
   .transform(({ documentId, filename, ...rest }, ctx) => {
@@ -93,30 +93,25 @@ async function requireReadable(
   if (!drawable.includes(collection)) throw new NotFoundError('Document not found')
 }
 
-function imageOf({ collection, target }: DocumentFileQuery, imageIndex: number, organizationId: string | undefined) {
-  return 'documentId' in target
-    ? findDocumentImageStorageKeyById(collection, target.documentId, imageIndex, organizationId)
-    : findDocumentImageStorageKey(collection, target.filename, imageIndex, organizationId)
+async function onlyDocumentNamed(
+  collection: string,
+  filename: string,
+  organizationId: string | undefined
+): Promise<StoredDocumentFile | null> {
+  const rows = await findStoredFilesByCollectionAndFilename(collection, filename, organizationId)
+  if (rows.length > 1) throw new AmbiguousDocumentNameError()
+  return rows[0] ?? null
 }
 
-function documentOf({ collection, target }: DocumentFileQuery, organizationId: string | undefined) {
-  return 'documentId' in target
-    ? findDocumentStorageKeyById(collection, target.documentId, organizationId)
-    : findDocumentStorageKey(collection, target.filename, organizationId)
-}
-
-async function lookUp(query: DocumentFileQuery, organizationId: string | undefined) {
-  if (query.imageIndex !== undefined) {
-    const image = await imageOf(query, query.imageIndex, organizationId)
-    if (!image) throw new NotFoundError('Document image not found')
-    return { storageKey: image.storageKey, storageBucket: image.storageBucket, contentType: image.contentType }
-  }
-  const document = await documentOf(query, organizationId)
+async function lookUp({ collection, target }: DocumentFileQuery, organizationId: string | undefined) {
+  const document =
+    'documentId' in target
+      ? await findReadableStoredFileById(target.documentId, collection, organizationId)
+      : await onlyDocumentNamed(collection, target.filename, organizationId)
   if (!document) throw new NotFoundError('Document not found')
   return {
     documentId: document.id,
-    storageKey: document.storageKey,
-    storageBucket: document.storageBucket,
+    fileId: document.fileId,
     contentType: document.contentType,
     versionId: document.versionId,
   }
@@ -126,13 +121,13 @@ type Found = Awaited<ReturnType<typeof lookUp>>
 
 async function withCalibrations(found: Found, page: number | undefined, context: VerifiedRequestContext | null) {
   if (page === undefined) return found
-  if (!context || !('documentId' in found) || !found.versionId) return { ...found, calibrations: [] }
-  const calibrations = await activeCalibrationsOfPage(context.organizationId, {
-    documentId: found.documentId,
-    versionId: found.versionId,
-    page,
-  })
-  return { ...found, calibrations }
+  if (!context || !found.versionId) return { ...found, calibrations: [], symbolSorting: null }
+  const target = { documentId: found.documentId, versionId: found.versionId, page }
+  const [calibrations, symbolSorting] = await Promise.all([
+    activeCalibrationsOfPage(context.organizationId, target),
+    symbolSortingOfPage(context.organizationId, target),
+  ])
+  return { ...found, calibrations, symbolSorting }
 }
 
 export const GET = internalApiRoute(

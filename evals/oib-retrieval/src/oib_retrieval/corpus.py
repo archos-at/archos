@@ -74,7 +74,7 @@ def extract_pages(pdf_path: Path, cache_dir: Path | None = None) -> list[dict[st
         with open(cache_path, encoding="utf-8") as handle:
             return _pages_from_json(json.load(handle))
 
-    from knowledge_layer.ingest import _extract_text_from_pdf
+    from oib_retrieval.chunking.pdf_text import _extract_text_from_pdf
 
     pages = _extract_text_from_pdf(str(pdf_path))
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -93,7 +93,7 @@ def _pages_to_json(pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _pages_from_json(pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    from knowledge_layer.ingest import PageTable
+    from oib_retrieval.chunking.captioned_tables import PageTable
 
     return [
         {
@@ -112,8 +112,9 @@ def _splitter():
 
 
 def page_documents(pages: list[dict[str, Any]], file_name: str, file_size: int) -> list[Any]:
-    from knowledge_layer.ingest import page_text_with_tables
     from llama_index.core import Document
+
+    from oib_retrieval.chunking.captioned_tables import page_text_with_tables
 
     return [
         Document(
@@ -130,7 +131,7 @@ def page_documents(pages: list[dict[str, Any]], file_name: str, file_size: int) 
 
 
 def clause_or_page_documents(pages: list[dict[str, Any]], file_name: str, file_size: int) -> list[Any]:
-    from knowledge_layer.ingest import clause_documents
+    from oib_retrieval.chunking.clause_chunking import clause_documents
 
     documents = clause_documents(pages, file_name, file_size)
     if documents is None:

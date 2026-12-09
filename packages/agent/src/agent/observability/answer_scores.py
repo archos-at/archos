@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from collections.abc import Sequence
 from typing import Any
 
 from .langfuse_scores import RuntimeScore
@@ -37,3 +38,13 @@ def steer_scores(inbox: Any) -> list[RuntimeScore]:
         return []
     applied = len(getattr(inbox, "applied", None) or [])
     return [RuntimeScore("steer-count", float(received), comment=f"applied {applied}")]
+
+
+def passage_id_scores(cited_by_id: bool, cited: int, unknown: Sequence[str]) -> list[RuntimeScore]:
+    if not cited_by_id and not unknown:
+        return [RuntimeScore("citation-form", "written_list")] if cited else []
+    comment = ", ".join(dict.fromkeys(unknown)) or None
+    return [
+        RuntimeScore("citation-form", "passage_id"),
+        RuntimeScore("citation-ids-unknown", float(len(unknown)), comment=comment),
+    ]

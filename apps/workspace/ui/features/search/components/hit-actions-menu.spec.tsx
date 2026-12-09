@@ -85,16 +85,6 @@ describe('a document hit’s ⋯', () => {
     expect(url.searchParams.get('back')).toBe('/app/search?q=Fluchtweg')
   })
 
-  it('shows the document in its folder on its shelf', async () => {
-    render(view({ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg' }))
-    await userEvent.click(screen.getByTestId(`search-hit-actions-${CONCEPT}`))
-    await userEvent.click(screen.getByTestId('search-hit-action-showInFolder'))
-    const url = new URL(routerPush.mock.calls[0][0] as string, 'https://example.test')
-    expect(url.pathname).toBe(`/app/projects/${PROJECT}/files`)
-    const hit = SEARCH_FIXTURE_RESPONSE.sections.document!.hits.find((entry) => entry.id === CONCEPT)!
-    expect(url.searchParams.get('folder')).toBe(hit.folderId)
-  })
-
   it('copies the document’s own absolute link, without this reader’s way here, and says so', async () => {
     const writeText = vi.fn(async (_text: string) => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })

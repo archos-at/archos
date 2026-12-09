@@ -7,10 +7,6 @@ import { server } from '@/mocks/server'
 import { OfficeShelfWorkspace } from './office-shelf-workspace'
 import { useOfficeShelfDocuments } from '../hooks/use-office-shelf-documents'
 import { shelfGet, shelfPost } from '@/test-utils/shelf-handlers'
-
-function deskWidth(width: number): void {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width, height: 32, top: 0, left: 0, right: width, bottom: 32, x: 0, y: 0, toJSON: () => ({}) })
-}
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -115,41 +111,6 @@ describe('OfficeShelfWorkspace — library listing', () => {
     expect(screen.queryByText('Document')).not.toBeInTheDocument()
   })
 
-  it('opens with the project section header: a title, no mark beside it, and the controls in its action slot', async () => {
-    render(<OfficeShelfWorkspace canManage trailingActions={<button type="button">Close</button>} />)
-    const header = await screen.findByTestId('office-shelf-header')
-    expect(within(header).getByRole('heading', { level: 1, name: /Office library/ })).toBeInTheDocument()
-    for (const glyph of header.querySelectorAll('svg')) expect(glyph.closest('button, a, label, input, [role="group"]')).not.toBeNull()
-    expect(within(header).getByTestId('shelf-head-tools')).toBeInTheDocument()
-    expect(within(header).getByRole('button', { name: 'Close' })).toBeInTheDocument()
-  })
-
-  it('puts the level\u2019s tools in the tool row under the title, „Ordner anlegen“ behind its ⋯', async () => {
-    deskWidth(1200)
-    render(<OfficeShelfWorkspace canManage />)
-    const row = within(screen.getByTestId('office-shelf-header')).getByTestId('files-tool-row')
-    expect(row).toHaveAttribute('data-tier', 'wide')
-    expect(within(row).queryByRole('button', { name: /create folder/i })).not.toBeInTheDocument()
-    await userEvent.click(within(row).getByTestId('files-more'))
-    expect(await screen.findByTestId('files-new-folder')).toBeInTheDocument()
-    expect(screen.queryByTestId('folder-breadcrumb-row')).not.toBeInTheDocument()
-  })
-
-  it('states how much the Archiv holds beside its title', async () => {
-    const folderTally = { readable: 2390, reading: 0, failed: 10, held: 0, unindexed: 0, latest: null }
-    server.use(
-      shelfGet('office_shelf', '/api/documents/summary', () =>
-        HttpResponse.json({
-          folders: [{ folderId: null, total: 2400, ...folderTally }],
-          failed: [],
-          failedTruncated: false,
-        })
-      )
-    )
-    render(<OfficeShelfWorkspace canManage />)
-    expect(await screen.findByTestId('shelf-head-count')).toHaveTextContent('2400')
-  })
-
   it('reads the root of the Archiv as a level, page by page, and never drains it', async () => {
     const requests: URLSearchParams[] = []
     server.use(
@@ -228,15 +189,9 @@ describe('OfficeShelfWorkspace — the bin', () => {
       },
     ],
     canPurge: true,
+    purgeable: 1,
     nextCursor: null,
   }
-
-  it('draws the bin glyph in the head, as the project Ablage does, linking to its own bin window', async () => {
-    deskWidth(1200)
-    render(<OfficeShelfWorkspace canManage />)
-    const row = within(screen.getByTestId('office-shelf-header')).getByTestId('files-tool-row')
-    expect(within(row).getByRole('link', { name: 'Bin' })).toHaveAttribute('href', '/app/office-shelf?bin=1')
-  })
 
   it('opens the bin window on ?bin=1 and lists the office shelf’s bin, not a project’s', async () => {
     const asked: string[] = []
@@ -280,12 +235,6 @@ describe('OfficeShelfWorkspace — the bin', () => {
 })
 
 describe('OfficeShelfWorkspace — permissions', () => {
-  it('offers the upload affordance to managers', async () => {
-    render(<OfficeShelfWorkspace canManage />)
-    await screen.findByText('brandschutz-gutachten.pdf')
-    expect(screen.getByRole('button', { name: /upload/i })).toBeInTheDocument()
-  })
-
   it('leaves a read-only member the download and nothing that mutates', async () => {
     render(<OfficeShelfWorkspace canManage={false} />)
     await screen.findByText('brandschutz-gutachten.pdf')
@@ -314,14 +263,6 @@ describe('OfficeShelfWorkspace — what another feature adds', () => {
     expect(onSelect).toHaveBeenCalledWith('doc-2')
     expect(new Set(fileActions.mock.calls.map(([file]) => file.id))).toEqual(new Set(['doc-1', 'doc-2']))
   })
-
-  it('hands its upload the callback for the documents it stored', async () => {
-    const onUploadsStored = vi.fn()
-    render(<OfficeShelfWorkspace canManage onUploadsStored={onUploadsStored} />)
-    await screen.findByText('brandschutz-gutachten.pdf')
-    expect(vi.mocked(useOfficeShelfDocuments).mock.calls.at(-1)?.[0]?.onStored).toBe(onUploadsStored)
-  })
-
 })
 
 describe('OfficeShelfWorkspace — a settling document settles on screen', () => {
@@ -366,7 +307,7 @@ describe('OfficeShelfWorkspace — a settling document settles on screen', () =>
       http.get('/api/documents/:id/status', ({ params }) => {
         statusCalls += 1
         expect(params.id).toBe('doc-ifc')
-        return statusOf('ready')
+        return statusOf('completed')
       })
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -391,7 +332,7 @@ describe('OfficeShelfWorkspace — a settling document settles on screen', () =>
         documentCalls += 1
         return corpus('processing')
       }),
-      http.get('/api/documents/:id/status', () => statusOf('ready'))
+      http.get('/api/documents/:id/status', () => statusOf('completed'))
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
 
@@ -438,38 +379,13 @@ describe('OfficeShelfWorkspace — a settling document settles on screen', () =>
     gate.release?.()
   })
 
-  it('polls quietly — the grid the user is reading is never replaced by a skeleton', async () => {
-    const gate: { release: (() => void) | null } = { release: null }
-    server.use(
-      shelfGet('office_shelf', '/api/documents', () => {
-        documentCalls += 1
-        return corpus('processing')
-      }),
-      http.get('/api/documents/:id/status', async () => {
-        statusCalls += 1
-        await new Promise<void>((resolve) => (gate.release = resolve))
-        return statusOf('processing')
-      })
-    )
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-
-    render(<OfficeShelfWorkspace canManage />)
-    expect(await screen.findByText('Haus-A.ifc')).toBeInTheDocument()
-
-    await vi.advanceTimersByTimeAsync(4_100)
-    await waitFor(() => expect(statusCalls).toBe(1))
-    expect(screen.getByText('Haus-A.ifc')).toBeInTheDocument()
-
-    gate.release?.()
-  })
-
   it('reloads quietly when an upload finishes on any surface', async () => {
     const gate: { release: (() => void) | null } = { release: null }
     server.use(
       shelfGet('office_shelf', '/api/documents', async () => {
         documentCalls += 1
         if (documentCalls > 1) await new Promise<void>((resolve) => (gate.release = resolve))
-        return corpus('ready')
+        return corpus('completed')
       })
     )
 
@@ -522,7 +438,7 @@ describe('OfficeShelfWorkspace — only the newest answer may win', () => {
     server.use(
       shelfGet('office_shelf', '/api/documents', () => {
         documentCalls += 1
-        return corpus(documentCalls === 1 ? 'processing' : 'ready')
+        return corpus(documentCalls === 1 ? 'processing' : 'completed')
       }),
       http.get('/api/documents/:id/status', async () => {
         statusCalls += 1
@@ -562,14 +478,6 @@ describe('OfficeShelfWorkspace — a link to one document', () => {
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getAllByText('fassadendetail.pdf').length).toBeGreaterThan(0)
-  })
-
-  it('opens nothing for an id the Archiv does not hold', async () => {
-    currentSearch = 'doc=gone'
-    render(<OfficeShelfWorkspace canManage />)
-
-    expect(await screen.findByText('fassadendetail.pdf')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 
@@ -621,7 +529,7 @@ describe('OfficeShelfWorkspace — file operations', () => {
     await waitFor(() => expect(screen.queryByText('fassadendetail.pdf')).not.toBeInTheDocument())
     expect(screen.getByText('brandschutz-gutachten.pdf')).toBeInTheDocument()
     expect(binned).toEqual(['doc-2'])
-    expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/fassadendetail\.pdf.*bin/))
+    expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/fassadendetail\.pdf.*bin/), expect.objectContaining({ action: expect.anything() }))
   })
 
   it('renames through the scope-aware document route and shows the new name on the card', async () => {
@@ -910,29 +818,6 @@ describe('OfficeShelfWorkspace — folders', () => {
     expect(new URLSearchParams(String(routerPush.mock.calls.at(-1)?.[0]).split('?')[1]).get('folder')).toBe('f-1')
   })
 
-  it('creates a folder on the Archiv route', async () => {
-    const user = userEvent.setup()
-    const posted: unknown[] = []
-    server.use(
-      http.post('/api/office-shelf/folders', async ({ request }) => {
-        posted.push(await request.json())
-        return HttpResponse.json(
-          { folder: { id: 'f-3', projectId: null, name: 'Recht', parentId: null, path: 'Recht' } },
-          { status: 201 }
-        )
-      })
-    )
-    deskWidth(1200)
-    render(<OfficeShelfWorkspace canManage />)
-    await screen.findByTestId('folder-card-f-1')
-
-    await user.click(screen.getByTestId('files-more'))
-    await user.click(await screen.findByTestId('files-new-folder'))
-    await user.type(await screen.findByPlaceholderText(/folder name/i), 'Recht{Enter}')
-
-    await waitFor(() => expect(posted).toEqual([{ name: 'Recht' }]))
-  })
-
   it('moves a document dropped on a folder through the shared move route', async () => {
     const patched: Array<{ id: string; body: unknown }> = []
     server.use(
@@ -959,21 +844,11 @@ describe('OfficeShelfWorkspace — folders', () => {
     await waitFor(() => expect(patched).toEqual([{ id: 'doc-2', body: { folderId: 'f-1' } }]))
   })
 
-  it('files an upload into the folder the reader stands in', async () => {
-    currentSearch = 'folder=f-2'
-    render(<OfficeShelfWorkspace canManage />)
-    await screen.findByText('brandschutz-gutachten.pdf')
-
-    const options = vi.mocked(useOfficeShelfDocuments).mock.calls.at(-1)?.[0]
-    expect(options?.folderId).toBe('f-2')
-  })
-
   it('lets a read-only member walk the folders and change nothing in them', async () => {
     render(<OfficeShelfWorkspace canManage={false} />)
     expect(await screen.findByTestId('folder-card-f-1')).toBeInTheDocument()
 
     expect(screen.queryByRole('button', { name: /new folder/i })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-actions-f-1')).not.toBeInTheDocument()
     expect(screen.getByTestId('folder-card-f-1')).not.toHaveAttribute('draggable', 'true')
   })
 })

@@ -37,7 +37,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -80,9 +79,9 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     return first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${filename}`},
+          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_ann_${projectId}`}, ${USER}, 'completed', 'clean') returning id`)
       )
     )
@@ -92,9 +91,9 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     return first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into document_versions (organization_id, document_id, project_id, version_number, state, storage_key,
+          insert into document_versions (organization_id, document_id, project_id, version_number, state, file_id,
                                          content_hash, created_by, approved_by, approved_at)
-          values (${ORG}, ${documentId}::uuid, ${ids.project}::uuid, ${number}, ${state}, ${`k/${STAMP}/v${number}`},
+          values (${ORG}, ${documentId}::uuid, ${ids.project}::uuid, ${number}, ${state}, gen_random_uuid(),
                   ${`sha256:${STAMP}${number}`}, ${USER}, ${USER}, now()) returning id`)
       )
     )
@@ -256,6 +255,50 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     await refused({ shape: 'line', points: two, reading: { value: 4, unit: 'm' } as never })
     const [bare] = await insert(doc, [mark({ shape: 'path', x: 0.1, y: 0.2, points: three })])
     expect(bare).toMatchObject({ shape: 'path', reading: null })
+  })
+
+  it('refuses a finding the CHECKs of 0286 do not allow', async () => {
+    const doc = ids.second
+    const group = '7d1b2c3e-0000-4000-8000-00000000a286'
+    const refused = (extra: Parameters<typeof mark>[0]) => expect(insert(doc, [mark(extra)])).rejects.toThrow()
+    await refused({ finding: 'broken' as never, findingGroupId: group })
+    await refused({ finding: 'deviation', findingGroupId: null })
+    await refused({ findingGroupId: group })
+    await refused({ finding: 'not_read', findingGroupId: group })
+    await refused({ shape: 'line', points: [[0.1, 0.2], [0.4, 0.2]], finding: 'deviation', findingGroupId: group })
+    const [area] = await insert(doc, [
+      mark({ shape: 'region', x: 0.1, y: 0.1, w: 0.2, h: 0.2, finding: 'not_read', findingGroupId: group }),
+    ])
+    expect(area).toMatchObject({ finding: 'not_read', findingGroupId: group })
+  })
+
+  it('finds the other marks of a finding’s group across documents, and not those a carry replaced (0286)', async () => {
+    const group = '7d1b2c3e-0000-4000-8000-00000000b286'
+    const plan = await document(ids.project, `FloorPlan_${STAMP}.pdf`)
+    const elevation = await document(ids.project, `Elevation_${STAMP}.pdf`)
+    const [onPlan] = await insert(plan, [mark({ finding: 'deviation', findingGroupId: group, basis: 'required 1.20 m' })])
+    const [onElevation] = await insert(elevation, [mark({ finding: 'deviation', findingGroupId: group })])
+    await insert(elevation, [mark({ body: 'no finding' })])
+
+    const siblings = await inOrg(ORG, () => repo.listFindingSiblings(ORG, [group]))
+    expect(siblings.map((entry) => [entry.documentId, entry.annotationId, entry.number, entry.page])).toEqual([
+      [plan, onPlan.id, onPlan.number, 1],
+      [elevation, onElevation.id, onElevation.number, 1],
+    ])
+    expect(await inOrg(OTHER_ORG, () => repo.listFindingSiblings(OTHER_ORG, [group]))).toEqual([])
+
+    const carried = await inOrg(ORG, () =>
+      repo.carryAnnotationToDocument({
+        organizationId: ORG,
+        source: onElevation,
+        target: { documentId: elevation, versionId: null },
+        values: { mentions: [], assigneeUserId: null },
+        closedBy: USER,
+      })
+    )
+    expect(carried).toMatchObject({ finding: 'deviation', findingGroupId: group })
+    const after = await inOrg(ORG, () => repo.listFindingSiblings(ORG, [group]))
+    expect(after.map((entry) => entry.annotationId)).toEqual([onPlan.id, carried?.id])
   })
 
   it('sets a mark the asker asked the agent for open, with the asker behind it, and closes it in their name', async () => {
@@ -560,9 +603,9 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const held = first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${ORG}, ${ids.project}::uuid, 'project', 'Tally_gehalten.pdf', ${`k/${STAMP}/held`},
+          values (${ORG}, ${ids.project}::uuid, 'project', 'Tally_gehalten.pdf', gen_random_uuid(),
                   ${`proj_ann_${ids.project}`}, ${UPLOADER}, 'quarantined', 'quarantined') returning id`)
       )
     )

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +96,15 @@ async def test_mark_validates_for_a_region_and_a_point(annotations, monkeypatch,
     assert "w" not in payload["proposals"][1] and "basis" not in payload["proposals"][1]
 
 
+async def test_a_mark_on_a_models_elements_validates(annotations, monkeypatch, calls, registry) -> None:
+    on_model = {"elements": ["2O2Fr$t4X7Zf8NOew3FLOH"], "kind": "question", "body": "Opening missing?"}
+    answering(monkeypatch, calls, PROPOSE_BODY)
+    await run_mark([on_model])
+
+    _validator(annotations, "InternalAnnotationRequest").validate(calls[0][0])
+    assert calls[0][0]["proposals"][0]["viewpoint"]["components"]["selection"] == ["2O2Fr$t4X7Zf8NOew3FLOH"]
+
+
 async def test_an_open_mark_validates(annotations, monkeypatch, calls, registry) -> None:
     answering(monkeypatch, calls, CREATE_BODY)
     await run_mark([PROPOSAL], open=True)
@@ -148,13 +156,6 @@ async def test_a_named_document_validates_on_every_annotation_op(annotations, mo
 
     _validator(annotations, "InternalAnnotationRequest").validate(calls[0][0])
     assert "documentId" in calls[0][0]
-
-
-async def test_every_annotation_body_names_the_answer_this_turn_writes_as_a_uuid(monkeypatch, calls) -> None:
-    answering(monkeypatch, calls, LIST_BODY)
-    await run_marks()
-
-    uuid.UUID(calls[0][0]["answerMessageId"])
 
 
 async def test_every_room_op_validates(annotations, monkeypatch, calls) -> None:

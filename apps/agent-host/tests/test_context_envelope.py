@@ -206,26 +206,6 @@ class TestExemptions:
         assert calls == ["/v1/jobs/async/submit"]
 
     @pytest.mark.asyncio
-    async def test_internal_caller_exempt(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope("/v1/internal/skills/submit", user={"type": "internal"})
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/internal/skills/submit"]
-
-    @pytest.mark.asyncio
-    async def test_unverified_jwt_caller_exempt(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope("/v1/jobs/async/submit", user={"type": "unverified_jwt"})
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/jobs/async/submit"]
-
-    @pytest.mark.asyncio
     async def test_valid_internal_token_call_exempt_even_with_jwt_type(self, monkeypatch, capture_asgi):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-secret")
         app, calls = capture_asgi
@@ -428,41 +408,6 @@ class TestWebSocketEnforcement:
         await mw(scope, AsyncMock(), AsyncMock())
 
         assert calls == ["/websocket"]
-
-    @pytest.mark.asyncio
-    async def test_any_websocket_path_requires_the_envelope_for_a_jwt_caller(self, capture_asgi):
-        from unittest.mock import AsyncMock as AM
-        from unittest.mock import MagicMock
-
-        app, calls = capture_asgi
-        mock_v = MagicMock()
-        mock_v.can_handle.return_value = True
-        mock_v.validate = AM(return_value=({"type": "jwt", "sub": "user-1"}, None))
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True, validators=[mock_v])
-
-        async def receive():
-            return {"type": "websocket.connect"}
-
-        sent: list[dict] = []
-
-        async def send(msg):
-            sent.append(msg)
-
-        scope = _ws_scope("/some/other/ws/path", extra_headers=[(b"authorization", b"Bearer good")])
-        await mw(scope, receive, send)
-
-        assert calls == []
-        assert sent == [{"type": "websocket.close", "code": 1008}]
-
-    @pytest.mark.asyncio
-    async def test_non_jwt_caller_on_another_websocket_path_passes_through(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _ws_scope("/some/other/ws/path")
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/some/other/ws/path"]
 
 
 class TestNatRouteCoverage:

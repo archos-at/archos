@@ -39,6 +39,7 @@ def evaluate(expression: str, **context) -> object:
     text = re.sub(r"!(?!=)", " not ", text)
     text = re.sub(r"\.(\w+(?:-\w+)+)", r"['\1']", text)
     text = text.replace("needs.*.result", "[job.result for job in needs.values()]")
+    text = re.sub(r"fromJSON\(([\w.]+)\)\.\*\.(\w+)", r"[item['\2'] for item in fromJSON(\1)]", text)
     names = {key: Ctx(value) if isinstance(value, dict) else value for key, value in context.items()}
     names["vars"] = Vars(context.get("vars", {}))
     names |= {
@@ -46,6 +47,7 @@ def evaluate(expression: str, **context) -> object:
         "cancelled": lambda: False,
         "success": lambda: True,
         "contains": lambda haystack, needle: needle in haystack,
+        "fromJSON": json.loads,
     }
     return eval(text, {"__builtins__": {}}, names)  # noqa: S307 - our own workflow files
 
@@ -54,7 +56,7 @@ CI = load("ci.yml")
 JOBS = CI["jobs"]
 PLAN = JOBS["changes"]
 STEPS = {step["id"]: step for step in PLAN["steps"] if "id" in step}
-TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "sast", "hatchet", "skills", "runner_e2e"]
+TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "files", "sast", "skills", "runner_e2e"]
 BUILD = json.dumps([{"name": "backend"}])
 
 
@@ -96,9 +98,10 @@ def runs(job: str, *, event: str, outputs: dict) -> bool:
 
 
 PULL_REQUEST_ONLY = ("infra-preview",)
-CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", "publish", "image", "image-push", *PULL_REQUEST_ONLY)]
+PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
+CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
-FULL_ONLY = [*FULL_PY, "workspace-test", "hatchet", "image"]
+FULL_ONLY = [*FULL_PY, "workspace-test", "image"]
 
 
 def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
@@ -120,7 +123,7 @@ def test_a_light_run_keeps_the_cheap_checks():
 def test_a_push_runs_the_full_suite_the_deploy_waits_for():
     push = plan(event="push", depth="full")
 
-    for job in [*FULL_PY, "workspace-test", "hatchet", "image-push"]:
+    for job in [*FULL_PY, "workspace-test", "image-push"]:
         assert runs(job, event="push", outputs=push), job
 
 
@@ -385,9 +388,12 @@ def test_the_engine_suites_run_on_the_engine_production_runs():
     assert pins == dict.fromkeys(pins, [production[1]])
 
 
-def test_the_engine_job_runs_on_its_own_tier():
-    assert JOBS["hatchet"]["if"] == "needs.changes.outputs.depth == 'full' && needs.changes.outputs.hatchet == 'true'"
-    assert not runs("hatchet", event="pull_request", outputs=plan(event="pull_request") | {"hatchet": "false"})
+def test_the_engine_suites_run_by_hand_outside_ci():
+    engine = load("hatchet-engine.yml")
+
+    assert "hatchet" not in JOBS
+    assert set(engine["on"]) == {"workflow_dispatch"}
+    assert engine["jobs"]["hatchet"]["runs-on"] == "ubuntu-latest"
 
 
 def test_a_report_with_a_skipped_test_fails_and_an_expected_failure_does_not(tmp_path):
@@ -458,15 +464,46 @@ def test_the_agent_engine_job_runs_when_the_script_it_calls_changes():
     assert "ci/hatchet_engine.sh" in filters["packages"]
 
 
+def test_the_files_job_holds_no_secret_so_no_test_can_reach_a_paid_provider():
+    job = json.dumps(JOBS["files"])
+
+    assert "secrets." not in job
+    assert "_API_KEY" not in job
+    assert JOBS["files"]["permissions"] == {"contents": "read"}
+
+
+def test_the_files_job_runs_the_tasks_a_contributor_runs():
+    runs_tasks = [task for step in JOBS["files"]["steps"] for task in TASK.findall(step.get("run", ""))]
+
+    assert runs_tasks == [
+        "files:install",
+        "files:deny",
+        "files:lint",
+        "files:test",
+        "files:stores:up",
+        "files:test:index",
+        "files:test:contract",
+    ]
+
+
+def test_the_files_job_saves_its_crates_only_after_a_miss_on_a_push():
+    steps = JOBS["files"]["steps"]
+    restore = next(step for step in steps if step.get("id") == "crates")
+    save = next(step for step in steps if "actions/cache/save" in step.get("uses", ""))
+
+    assert save["if"] == "github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'"
+    assert save["with"]["path"] == restore["with"]["path"]
+    assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
+    assert "Cargo.lock" not in restore["with"]["restore-keys"]
+
+
 def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
     steps = JOBS["release-notes"]["steps"]
     lint = next(step for step in steps if step.get("name") == "Release notes (lint)")
     require = next(step for step in steps if "require_release_note.py" in step.get("run", ""))
 
     assert "if" not in lint
-    assert "task release:lint:house" in lint["run"]
-    assert "task release:lint\n" in lint["run"]
-    assert "releasenotes/ Taskfile.yml taskfiles/repo.yml" in lint["run"]
+    assert lint["run"] == "task release:lint"
     assert evaluate(require["if"], github={"event_name": "pull_request"})
     assert not evaluate(require["if"], github={"event_name": "push"})
     assert "labels.*.name" not in require["if"]
@@ -668,6 +705,33 @@ def test_a_pull_request_must_not_take_away_what_a_rollback_reads():
     assert "migration:contract" in {label["name"] for label in labels}
 
 
+def test_the_pr_workflow_starts_on_pull_request_with_no_third_party_action():
+    workflow = load("pr.yml")
+    assert set(workflow["on"]) == {"pull_request"}
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            assert step.get("uses", "actions/").startswith("actions/"), step["uses"]
+
+
+def test_the_pr_title_must_be_a_conventional_commit():
+    code = load("pr.yml")["jobs"]["title"]["steps"][0]["run"]
+
+    def verdict(title: str) -> bool:
+        import os
+
+        os.environ["TITLE"] = title
+        try:
+            exec(code, {})  # noqa: S102 - our own workflow's script
+        except SystemExit:
+            return False
+        return True
+
+    for good in ("feat: a thing", "fix(ui): a thing", "refactor(be)!: drop x", "ci: a [bracket] in it"):
+        assert verdict(good), good
+    for bad in ("Feat: a thing", "feature: x", "fix:x", "fix: ", "fix(): x", "fix(a b): x", "update stuff", ""):
+        assert not verdict(bad), bad
+
+
 def test_no_pull_request_can_skip_ci_on_its_merge_commit():
     code = load("pr.yml")["jobs"]["skip-markers"]["steps"][0]["run"]
 
@@ -781,7 +845,8 @@ def test_no_job_posts_a_coverage_comment_or_instruments_the_ui_shards():
     text = (WORKFLOWS / "ci.yml").read_text()
     assert "pytest-coverage-comment" not in text and "vitest-coverage-report" not in text
     shard = next(s for s in JOBS["workspace-test"]["steps"] if s.get("name", "").startswith("All specs"))
-    assert "COVERAGE=false" in shard["run"]
+    assert "task workspace:test:shard" in shard["run"]
+    assert not any("--coverage" in str(cmd) for cmd in TASKS["workspace:test:shard"])
 
 
 def test_claude_runs_only_where_a_mention_can_start_it_and_one_ai_review_remains():
@@ -956,7 +1021,16 @@ def test_the_cluster_path_swaps_each_container_for_the_runner_images_binary():
 def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {"packages", "hatchet", "image", "image-push", "publish", "infra-preview", *GATE_JOBS}
+    assert hosted == {
+        "packages",
+        "files",
+        "image",
+        "image-push",
+        "publish",
+        "release-notes-publish",
+        "infra-preview",
+        *GATE_JOBS,
+    }
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 
@@ -1003,6 +1077,38 @@ def test_the_trivy_scan_runs_the_binary_on_a_runner_without_docker(tmp_path):
     log = calls.read_text(encoding="utf-8").splitlines()
     assert log and all(line.startswith("trivy ") for line in log)
     assert f"--ignorefile {tmp_path}/.trivyignore.yaml" in log[-1]
+
+
+def test_the_trivy_scan_reads_a_built_image_from_its_archive(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in ("trivy", "docker"):
+        (bin_dir / tool).write_text(f'#!/bin/sh\necho "{tool} $*" >> "$CALLS"\n', encoding="utf-8")
+        (bin_dir / tool).chmod(0o755)
+    (tmp_path / "files-image.tar").write_bytes(b"layers")
+    calls = tmp_path / "calls.log"
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "TRIVY_VERSION": "0.0.0", "CALLS": str(calls)}
+
+    subprocess.run(
+        ["bash", str(ROOT / "ci" / "trivy_scan.sh"), "--archive", "files-image.tar"], cwd=tmp_path, env=env, check=True
+    )
+
+    scan = calls.read_text(encoding="utf-8").splitlines()[-1]
+    assert scan.startswith("docker run ") and f"-v {tmp_path}:/work:ro" in scan
+    assert scan.endswith("--exit-code 1 --input /work/files-image.tar")
+
+
+def test_the_file_service_image_a_pull_request_builds_is_scanned_and_its_crates_are_checked():
+    build = next(s for s in JOBS["image"]["steps"] if s.get("uses") == "./.github/actions/build-image")
+    scan = next(s for s in JOBS["image"]["steps"] if "trivy_scan.sh --archive" in s.get("run", ""))
+    assert build["with"]["load"] == "${{ matrix.name == 'files' }}"
+    assert scan["if"] == "matrix.name == 'files'"
+    assert 'docker save "$IMAGE"' in scan["run"]
+    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
+    built = next(s for s in action["runs"]["steps"] if s.get("uses", "").startswith("docker/build-push-action"))
+    assert built["with"]["load"] == "${{ inputs.load == 'true' }}"
+    files = [s.get("run", "") for s in JOBS["files"]["steps"]]
+    assert files.index("task files:deny") < files.index("task files:lint")
 
 
 def test_one_commit_publishes_its_sha_tag_once_across_branches():

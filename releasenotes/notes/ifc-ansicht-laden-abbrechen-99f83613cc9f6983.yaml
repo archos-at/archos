@@ -1,5 +1,6 @@
 ---
 # area: bim
+# date: 2026-11-25
 improvements:
   - >
     A large model in an answer now waits for „3D-Ansicht laden“ instead of

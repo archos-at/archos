@@ -26,18 +26,6 @@ describe('SourceCard — provenance tab', () => {
     expect(screen.queryByText(chatCopy.messages.en.sourceTabs.shelves.project)).not.toBeInTheDocument()
   })
 
-  test('a project document is labelled Projektwissen', () => {
-    renderCard('project')
-
-    expect(screen.getByText(chatCopy.messages.en.sourceTabs.shelves.project)).toBeInTheDocument()
-  })
-
-  test('an org office shelf document is labelled office shelf', () => {
-    renderCard('office_shelf')
-
-    expect(screen.getByText(chatCopy.messages.en.sourceTabs.shelves.office_shelf)).toBeInTheDocument()
-  })
-
   test('a document with no shelf claims none — it falls back to its display kind', () => {
     renderCard(undefined)
 

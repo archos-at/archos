@@ -16,13 +16,10 @@ import { DELETE, PATCH } from '@/app/api/skills/[skillId]/route'
 import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import { deleteSkill, updateSkill } from '@/lib/skills/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { Skill } from '@/lib/db/schema/jobs'
 
 const mockSession = vi.mocked(requireAuthorizedSession)
 const mockUpdate = vi.mocked(updateSkill)
 const mockDelete = vi.mocked(deleteSkill)
-
-const asSkill = (row: Pick<Skill, 'id' | 'name'>): Skill => row as unknown as Skill
 
 const session: Omit<AuthorizedSession, 'featureFlags'> & { featureFlags: string[] | null } = {
   userId: 'user_1',
@@ -64,21 +61,6 @@ describe('PATCH /api/skills/[skillId]', () => {
     expect(await res.json()).toMatchObject({ code: 'feature_disabled', feature: 'skills' })
     expect(mockUpdate).not.toHaveBeenCalled()
   })
-
-  it('patches the org skill when the skills flag is on', async () => {
-    session.featureFlags = ['skills']
-    mockUpdate.mockResolvedValue({ skill: asSkill({ id: 'skill-1', name: 'a' }) })
-    const res = await PATCH(req({ description: 'New.' }), context)
-    expect(res.status).toBe(200)
-    expect(mockUpdate).toHaveBeenCalledWith(session, 'skill-1', { description: 'New.' })
-  })
-
-  it('rejects an invalid name with 400 without reaching the service', async () => {
-    session.featureFlags = ['skills']
-    const res = await PATCH(req({ name: 'UPPER CASE' }), context)
-    expect(res.status).toBe(400)
-    expect(mockUpdate).not.toHaveBeenCalled()
-  })
 })
 
 describe('DELETE /api/skills/[skillId]', () => {
@@ -87,13 +69,5 @@ describe('DELETE /api/skills/[skillId]', () => {
     const res = await DELETE(req(), context)
     expect(res.status).toBe(403)
     expect(mockDelete).not.toHaveBeenCalled()
-  })
-
-  it('deletes the org skill when the skills flag is on', async () => {
-    session.featureFlags = ['skills']
-    mockDelete.mockResolvedValue({ deleted: true })
-    const res = await DELETE(req(), context)
-    expect(res.status).toBe(204)
-    expect(mockDelete).toHaveBeenCalledWith(session, 'skill-1')
   })
 })

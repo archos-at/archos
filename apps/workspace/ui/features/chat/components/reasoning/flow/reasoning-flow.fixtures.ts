@@ -64,9 +64,6 @@ export const PHONE_W = 340
 export const framingHandles = (g: ReturnType<typeof buildGraph>): string[] =>
   ((g.nodes.find((n) => n.id === 'framing')!.data as { sources: Array<{ id: string }> }).sources).map((h) => h.id)
 
-export const targetHandles = (g: ReturnType<typeof buildGraph>, id: string): string[] =>
-  ((g.nodes.find((n) => n.id === id)!.data as { targets: Array<{ id: string }> }).targets).map((h) => h.id)
-
 const isColumnId = (id: string) => /(^|-)col-\d+$/.test(id)
 export const columnToColumnEdges = (g: ReturnType<typeof buildGraph>) =>
   g.edges.filter((e) => isColumnId(e.source) && isColumnId(e.target))

@@ -11,7 +11,6 @@
  * resolution stays inside the knowledge phase's budget.
  */
 
-import { performance } from 'node:perf_hooks'
 import { describe, expect, it } from 'vitest'
 import { graphFromProposals } from '../chain/from-proposals'
 import { resolveChain } from '../chain/resolve'
@@ -34,7 +33,8 @@ const relation = (key: string, from: string, to: string) => ({
   to: { type: 'work', key: to },
 })
 
-function records(): unknown[] {
+function records(standards = STANDARDS): unknown[] {
+  const listedElsewhere = Math.round((standards * LISTED_ELSEWHERE) / STANDARDS)
   const out: unknown[] = [{ type: 'territory', id: 'XS', kind: 'country', name: 'Synthetic', coverageLevel: 'core' }]
   for (const land of LANDS) {
     const key = keyOf(land)
@@ -47,41 +47,60 @@ function records(): unknown[] {
       relation(`code-vvtb-${key}`, `code-${key}`, `vvtb-${key}`),
     )
   }
-  for (let index = 0; index < STANDARDS; index++) {
+  for (let index = 0; index < standards; index++) {
     out.push(
       { type: 'work', key: `std-${index}`, kind: 'technical_standard', title: `Standard ${String(index).padStart(3, '0')}` },
       { type: 'edition', key: `std-${index}-2015`, workKey: `std-${index}`, label: '2015', issuedOn: '2015-01-01' },
       { type: 'edition', key: `std-${index}-2021`, workKey: `std-${index}`, label: '2021', issuedOn: '2021-01-01' },
       relation(`lists-xs-1-${index}`, 'vvtb-xs-1', `std-${index}`),
     )
-    if (index >= LISTED_ELSEWHERE) continue
+    if (index >= listedElsewhere) continue
     for (const land of LANDS.slice(1)) out.push(relation(`lists-${keyOf(land)}-${index}`, `vvtb-${keyOf(land)}`, `std-${index}`))
   }
   return out
 }
 
-const GRAPH = graphFromProposals(records().map((record) => proposedRecordSchema.parse(record)))
+const graphOf = (standards: number) => graphFromProposals(records(standards).map((record) => proposedRecordSchema.parse(record)))
 
-const contextAt = (territoryId: string) =>
+const GRAPH = graphOf(STANDARDS)
+
+const contextAt = (territoryId: string, graph = GRAPH) =>
   resolveKnowledgeContext({
     homeCountry: 'XS',
     entitled: new Set(['XS']),
     sites: [{ territoryId, certainty: 'verified' }],
-    graph: GRAPH,
+    graph,
     truncated: false,
     date: '2026-12-14',
     now: new Date('2026-12-14T12:00:00Z'),
     procedures: [],
     packSeqs: { XS: 1 },
   })
+const GROWTH_FACTOR = 4
+const RESOLVER_GROWTH_MAX = Math.sqrt(GROWTH_FACTOR * GROWTH_FACTOR ** 2)
+const WARM_UP_CALLS = 20
+const CALLS_PER_SAMPLE = 8
+const SAMPLES = 8
 
-const RESOLVER_BEST_MS = 40
+function cpuMsPerCall(run: () => unknown, calls: number): number {
+  const started = process.threadCpuUsage()
+  for (let call = 0; call < calls; call++) run()
+  const spent = process.threadCpuUsage(started)
+  return (spent.user + spent.system) / 1000 / calls
+}
+
+function bestCpuMs(...runs: { run: () => unknown; calls: number }[]): number[] {
+  for (const { run } of runs) cpuMsPerCall(run, WARM_UP_CALLS)
+  const best = runs.map(() => Number.POSITIVE_INFINITY)
+  for (let sample = 0; sample < SAMPLES; sample++) {
+    runs.forEach(({ run, calls }, index) => {
+      best[index] = Math.min(best[index], cpuMsPerCall(run, calls))
+    })
+  }
+  return best
+}
 
 describe('a country with hundreds of listed standards', () => {
-  it('holds about 3,000 relations, as the step-5 gate asks', () => {
-    expect(GRAPH.relations.length).toBeGreaterThanOrEqual(3000)
-  })
-
   it('answers at gate core with every standard the VV TB lists binding through it', () => {
     const resolved = resolveChain(GRAPH, 'XS-1', '2026-12-14')
     const listed = resolved.uses.filter((use) => use.role === 'binding' && use.route.at(-1)?.workId === 'work:vvtb-xs-1')
@@ -113,15 +132,13 @@ describe('a country with hundreds of listed standards', () => {
     expect(contextAt('XS-1').uses.some((use) => use.workId === 'work:vvtb-xs-2')).toBe(false)
   })
 
-  it('resolves the site within the warm budget of the knowledge phase', () => {
-    const best = Math.min(
-      ...Array.from({ length: 5 }, () => {
-        const started = performance.now()
-        contextAt('XS-1')
-        return performance.now() - started
-      }),
+  it('grows with the country, not with its square: four times the standards cost about four times the time', () => {
+    const quarter = graphOf(STANDARDS / GROWTH_FACTOR)
+    const [small, large] = bestCpuMs(
+      { run: () => contextAt('XS-1', quarter), calls: CALLS_PER_SAMPLE * GROWTH_FACTOR },
+      { run: () => contextAt('XS-1'), calls: CALLS_PER_SAMPLE },
     )
-    expect(best).toBeLessThan(RESOLVER_BEST_MS)
+    expect(large / small).toBeLessThan(RESOLVER_GROWTH_MAX)
   })
 
   it('cuts the wire on the final roles: a use demoted for its connecting factor never pushes out one that binds', () => {

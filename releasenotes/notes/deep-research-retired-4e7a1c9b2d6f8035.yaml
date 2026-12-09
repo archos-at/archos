@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-12-01
 deprecations:
   - >
     Deep research is gone: the chat no longer starts research runs, and the

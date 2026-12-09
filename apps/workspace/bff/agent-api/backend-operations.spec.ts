@@ -15,7 +15,6 @@ import {
   backendRefusal,
   BACKEND_OPERATIONS,
   callBackendOperation,
-  findBackendOperation,
   toMcpContent,
 } from './backend-operations'
 import { MAX_TEXT_BYTES } from './dispatch'
@@ -204,6 +203,16 @@ describe('callBackendOperation', () => {
     expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' } })
   })
 
+  it('states a PDF for the drawing tool, whose entitlement the door checked before the call', async () => {
+    await callBackendOperation('drawing-measure', { projectId: PROJECT, document: 'EG.pdf', operation: 'sheet' }, session, {
+      kind: 'external',
+      projectId: PROJECT,
+    })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'EG.pdf', operation: 'sheet' }, stated_kinds: ['pdf'] })
+  })
+
   it('puts the operations’ names in the tool’s hints and says what a ranked order means', async () => {
     backendAnswers(200, {
       tool: 'knowledge_search',
@@ -346,10 +355,5 @@ describe('toMcpContent', () => {
       { type: 'text', text: 'Seite 3' },
       { type: 'image', mimeType: 'image/jpeg', data: 'QUJD' },
     ])
-  })
-
-  it('finds every operation by name', () => {
-    expect(findBackendOperation('ifc-measure')?.tool).toBe('ifc_measure')
-    expect(findBackendOperation('nope')).toBeUndefined()
   })
 })

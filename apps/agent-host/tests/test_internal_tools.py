@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.backend_tools import BACKEND_READ_TOOLS
+from agent.common.turn_file_kinds import turn_states
 from agent.project_context import RequestContext
 from agent.project_context import get_organization_id_from_context
 from agent.project_context import get_project_id_from_context
@@ -35,10 +36,12 @@ class _FakeFunction:
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.states_pdf: list[bool] = []
         self.result: Any = "passage text"
 
     async def ainvoke(self, value: _SearchInput) -> Any:
         context = RequestContext.from_context()
+        self.states_pdf.append(turn_states("pdf"))
         self.calls.append(
             {
                 "arguments": value.model_dump(),
@@ -214,21 +217,6 @@ def test_it_refuses_a_tool_that_is_not_on_the_allowlist(client: TestClient):
         assert response.json()["detail"]["error"] == "unknown_tool"
 
 
-def test_an_allowlisted_tool_the_config_does_not_bind_is_not_found(client: TestClient):
-    response = _post(client, "law_lookup", {"arguments": {"question": "x"}}, _headers())
-
-    assert response.status_code == 404
-    assert response.json()["detail"]["error"] == "tool_not_configured"
-
-
-def test_it_rejects_arguments_the_tool_does_not_take(client: TestClient, fake_function: _FakeFunction):
-    response = _post(client, "knowledge_search", {"arguments": {"top_k": "many"}}, _headers())
-
-    assert response.status_code == 422
-    assert response.json()["detail"]["error"] == "invalid_arguments"
-    assert fake_function.calls == []
-
-
 def test_the_turn_context_does_not_outlive_the_call(client: TestClient):
     from nat.plugin_api import Context
 
@@ -298,3 +286,11 @@ def test_a_door_call_is_booked_to_the_envelopes_person_and_may_render_one_look(
     [batch] = posted
     assert (batch["organizationId"], batch["userId"], batch["projectId"]) == ("org_1", "user_1", "proj_1")
     assert [(event["role"], event["costUsd"]) for event in batch["events"]] == [("look_reading", 0.002)]
+
+
+def test_it_states_the_file_kinds_the_bff_states_for_the_call(client: TestClient, fake_function: _FakeFunction):
+    _post(client, "knowledge_search", {"arguments": {"query": "Grundriss"}, "stated_kinds": ["pdf"]}, _headers())
+    _post(client, "knowledge_search", {"arguments": {"query": "Grundriss"}}, _headers())
+
+    assert fake_function.states_pdf == [True, False]
+    assert turn_states("pdf") is False

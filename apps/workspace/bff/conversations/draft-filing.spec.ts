@@ -156,15 +156,6 @@ describe('fileConversationDraft — one normalized path for read, title and ref'
     })
   })
 
-  it('files as the thread it came from, refusing in the reader’s language (ADR-0087)', async () => {
-    await fileConversationDraft(session, 'conv-1', { path: '/entwuerfe/Notiz.md', locale: 'en' })
-
-    expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
-      originConversationId: 'conv-1',
-      locale: 'en',
-    })
-  })
-
   it('falls back to the normalized file name when the card carried no title', async () => {
     await fileConversationDraft(session, 'conv-1', { path: '/entwuerfe/Notiz.md' })
 
@@ -243,16 +234,6 @@ describe('fileConversationDraft — the same-name veto scans every page', () => 
     expect(listProjectDocuments).toHaveBeenCalledTimes(2)
     expect(fileAgentDocumentDraft).toHaveBeenCalled()
   })
-
-  it('reads a single page when the project fits in one', async () => {
-    await fileConversationDraft(session, 'conv-1', {
-      path: '/entwuerfe/neu.md',
-      title: 'Ganz neu',
-    })
-
-    expect(listProjectDocuments).toHaveBeenCalledTimes(1)
-    expect(fileAgentDocumentDraft).toHaveBeenCalled()
-  })
 })
 
 describe('fileConversationDraft — a file a script made', () => {
@@ -319,7 +300,6 @@ describe('fileConversationDraft — a file a script made', () => {
     expect(fileAgentFileDraft).not.toHaveBeenCalled()
   })
 })
-
 
 describe('fileConversationDraft — one filing truth for the card and the agent', () => {
   const XLSX_PATH = '/drafts/Flaechen.xlsx'

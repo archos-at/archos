@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     A file opened beside the chat now slides in and out smoothly, the page

@@ -11,18 +11,38 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { documentDisplayName } from '@/lib/documents/display-name'
 
 import { storeyKey, supportsWebGpu, type BimViewerElement } from '../lib/model-index'
-import { buildModelQuery, parseModelView, withModelView, type BimModelView } from '../lib/model-link'
-import { formatLevelElevation, levelElevation, pickStageModel, stageLevels, stageModelLabel, stageModelMatched } from '../lib/stage-model'
+import {
+  buildModelQuery,
+  parseModelView,
+  withModelView,
+  type BimModelView,
+} from '../lib/model-link'
+import {
+  formatLevelElevation,
+  levelElevation,
+  pickStageModel,
+  stageLevels,
+  stageModelLabel,
+  stageModelMatched,
+} from '../lib/stage-model'
 
 import { useAdvancedSheet } from '../hooks/use-advanced-sheet'
-import { useBimElementDetail, useBimElements, useBimModelSource, useDocumentBimModel, useProjectBimModels } from '../hooks/use-bim-model'
+import {
+  useBimElementDetail,
+  useBimElements,
+  useBimModelSource,
+  useDocumentBimModel,
+  useProjectBimModels,
+} from '../hooks/use-bim-model'
 import { useCopyLink } from '../hooks/use-copy-link'
 import { useModelViewport } from '../hooks/use-model-viewport'
 import { useStageCapture } from '../hooks/use-stage-capture'
 import { useStageHistory } from '../hooks/use-stage-history'
 import { useStageLayout } from '../hooks/use-stage-layout'
 
+import { useModelMarks } from '../hooks/use-model-marks'
 import { ModelInspector } from './model-inspector'
+import { ModelMarksPanel } from './model-marks-panel'
 
 import { PhoneMoreRows, type PhoneSheet } from './stage-phone-chrome'
 
@@ -40,12 +60,12 @@ export interface ModelStageProps {
 
 export function useModelStageController(props: ModelStageProps) {
   const {
-  projectId,
-  documentId,
-  onClose,
-  onModelRenamed,
-  onModelDeleted,
-  canCollaborate = false,
+    projectId,
+    documentId,
+    onClose,
+    onModelRenamed,
+    onModelDeleted,
+    canCollaborate = false,
   } = props
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
@@ -87,7 +107,12 @@ export function useModelStageController(props: ModelStageProps) {
   } = useMemo(() => {
     if (projectId) return projectModels
     return {
-      data: officeShelfModel.data === null ? (officeShelfModel.isLoading ? null : []) : [officeShelfModel.data],
+      data:
+        officeShelfModel.data === null
+          ? officeShelfModel.isLoading
+            ? null
+            : []
+          : [officeShelfModel.data],
       isLoading: officeShelfModel.isLoading,
       error: officeShelfModel.error,
       reload: officeShelfModel.reload,
@@ -120,7 +145,9 @@ export function useModelStageController(props: ModelStageProps) {
 
   const levels = useMemo(() => stageLevels(model?.summary), [model?.summary])
 
-  const { captureFailed, setCaptureFailed, handleCapture, modelFilenameRef } = useStageCapture(model?.filename ?? null)
+  const { captureFailed, setCaptureFailed, handleCapture, modelFilenameRef } = useStageCapture(
+    model?.filename ?? null
+  )
 
   const stageRef = useRef<HTMLDivElement>(null)
   const focusViewport = useCallback(() => {
@@ -174,6 +201,17 @@ export function useModelStageController(props: ModelStageProps) {
     compact: false,
     onCapture: handleCapture,
     onVisibilityEdit: (previous) => pushStep({ view: null, visibility: previous }),
+  })
+
+  const marks = useModelMarks({
+    model,
+    modelId,
+    elementList,
+    elementsLoading,
+    view,
+    setView,
+    canCollaborate,
+    viewport,
   })
 
   const goBack = useCallback(() => {
@@ -297,8 +335,7 @@ export function useModelStageController(props: ModelStageProps) {
     t,
   ])
 
-  const xrayNeedsTarget =
-    viewport.highlights.length === 0 && viewport.selectedExpressId === null
+  const xrayNeedsTarget = viewport.highlights.length === 0 && viewport.selectedExpressId === null
 
   const section = viewport.section
   const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
@@ -317,28 +354,28 @@ export function useModelStageController(props: ModelStageProps) {
         already the dialog's title.
       */}
       {(models ?? []).length > 1 && (
-      <ViewerRailSection label={t('stage.models')}>
-        {(models ?? []).map((candidate) => (
-          <ViewerRailItem
-            key={candidate.id}
-            label={stageModelLabel(documentDisplayName(candidate))}
-            icon={<Boxes aria-hidden="true" />}
-            meta={candidate.status === 'ready' ? undefined : t(`status.${candidate.status}`)}
-            selected={candidate.id === model?.id}
-            disabled={candidate.status !== 'ready'}
-            onClick={() => {
-              setPhoneSheet(null)
-              setView({
-                model: candidate.filename,
-                storey: undefined,
-                element: undefined,
-                highlights: undefined,
-                xray: undefined,
-              })
-            }}
-          />
-        ))}
-      </ViewerRailSection>
+        <ViewerRailSection label={t('stage.models')}>
+          {(models ?? []).map((candidate) => (
+            <ViewerRailItem
+              key={candidate.id}
+              label={stageModelLabel(documentDisplayName(candidate))}
+              icon={<Boxes aria-hidden="true" />}
+              meta={candidate.status === 'ready' ? undefined : t(`status.${candidate.status}`)}
+              selected={candidate.id === model?.id}
+              disabled={candidate.status !== 'ready'}
+              onClick={() => {
+                setPhoneSheet(null)
+                setView({
+                  model: candidate.filename,
+                  storey: undefined,
+                  element: undefined,
+                  highlights: undefined,
+                  xray: undefined,
+                })
+              }}
+            />
+          ))}
+        </ViewerRailSection>
       )}
 
       {levels.length > 0 && (
@@ -365,8 +402,7 @@ export function useModelStageController(props: ModelStageProps) {
               onClick={() => {
                 setPhoneSheet(null)
                 setView({
-                  storey:
-                    storeyKey(storey) === storeyKey(level.name) ? undefined : level.name,
+                  storey: storeyKey(storey) === storeyKey(level.name) ? undefined : level.name,
                 })
               }}
             />
@@ -409,67 +445,80 @@ export function useModelStageController(props: ModelStageProps) {
         setView({ element: undefined })
         focusViewport()
       }}
-      {...visibilityActions(viewport, () => setView({ element: undefined }), focusViewport, asOneStep)}
+      {...visibilityActions(
+        viewport,
+        () => setView({ element: undefined }),
+        focusViewport,
+        asOneStep
+      )}
     />
   )
 
   const sheetPlacement = layout === 'phone-landscape' ? 'side' : 'bottom'
-  const compactSheet: JSX.Element | null = !compact || advancedOpen
-    ? null
-    : phoneSheet === 'levels'
-      ? (
-          <ViewerSheet
-            placement={sheetPlacement}
-            title={levels.length > 0 ? t('stage.levels') : t('stage.models')}
-            closeLabel={t('stage.selection.close')}
-            onClose={() => setPhoneSheet(null)}
-            bodyClassName="p-0"
-          >
-            {railSections}
-          </ViewerSheet>
-        )
-      : phoneSheet === 'more'
-        ? (
-            <ViewerSheet
-              placement={sheetPlacement}
-              title={t('stage.more')}
-              closeLabel={t('stage.selection.close')}
-              onClose={() => setPhoneSheet(null)}
-              bodyClassName="p-0"
-            >
-              <PhoneMoreRows
-                ready={viewport.status.phase === 'ready'}
-                canUndo={history.length > 0}
-                onUndo={() => {
-                  goBack()
-                  setPhoneSheet(null)
-                }}
-                onCapture={() => {
-                  viewport.capture()
-                  setPhoneSheet(null)
-                }}
-                captureFailed={captureFailed}
-                xray={view.xray ?? false}
-                xrayHint={t('viewer.xrayHint')}
-                xrayDisabled={xrayNeedsTarget}
-                onToggleXray={() => setView({ xray: !(view.xray ?? false) })}
-                edited={viewport.visibility.edited}
-                onShowEverything={() => {
-                  viewport.visibility.showEverything()
-                  setPhoneSheet(null)
-                  focusViewport()
-                }}
-                advancedDisabled={!modelId}
-                onOpenAdvanced={() => {
-                  setPhoneSheet(null)
-                  setAdvancedOpen(true)
-                }}
-              />
-            </ViewerSheet>
-          )
-        : selectedGlobalId
-          ? renderInspector(sheetPlacement)
-          : null
+  const compactSheet: JSX.Element | null =
+    !compact || advancedOpen ? null : marks.open ? (
+      <ModelMarksPanel marks={marks} placement={sheetPlacement} />
+    ) : phoneSheet === 'levels' ? (
+      <ViewerSheet
+        placement={sheetPlacement}
+        title={levels.length > 0 ? t('stage.levels') : t('stage.models')}
+        closeLabel={t('stage.selection.close')}
+        onClose={() => setPhoneSheet(null)}
+        bodyClassName="p-0"
+      >
+        {railSections}
+      </ViewerSheet>
+    ) : phoneSheet === 'more' ? (
+      <ViewerSheet
+        placement={sheetPlacement}
+        title={t('stage.more')}
+        closeLabel={t('stage.selection.close')}
+        onClose={() => setPhoneSheet(null)}
+        bodyClassName="p-0"
+      >
+        <PhoneMoreRows
+          ready={viewport.status.phase === 'ready'}
+          canUndo={history.length > 0}
+          onUndo={() => {
+            goBack()
+            setPhoneSheet(null)
+          }}
+          onCapture={() => {
+            viewport.capture()
+            setPhoneSheet(null)
+          }}
+          captureFailed={captureFailed}
+          xray={view.xray ?? false}
+          xrayHint={t('viewer.xrayHint')}
+          xrayDisabled={xrayNeedsTarget}
+          onToggleXray={() => setView({ xray: !(view.xray ?? false) })}
+          edited={viewport.visibility.edited}
+          onShowEverything={() => {
+            viewport.visibility.showEverything()
+            setPhoneSheet(null)
+            focusViewport()
+          }}
+          advancedDisabled={!modelId}
+          onOpenAdvanced={() => {
+            setPhoneSheet(null)
+            setAdvancedOpen(true)
+          }}
+          marks={
+            marks.available
+              ? {
+                  count: marks.counts.open,
+                  onOpen: () => {
+                    setPhoneSheet(null)
+                    marks.setOpen(true)
+                  },
+                }
+              : null
+          }
+        />
+      </ViewerSheet>
+    ) : selectedGlobalId ? (
+      renderInspector(sheetPlacement)
+    ) : null
 
   return {
     advancedOpen,
@@ -508,6 +557,7 @@ export function useModelStageController(props: ModelStageProps) {
     levels,
     linkedOpen,
     locale,
+    marks,
     measureLabels,
     model,
     modelFilenameRef,

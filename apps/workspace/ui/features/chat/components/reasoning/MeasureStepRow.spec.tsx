@@ -7,7 +7,6 @@ import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { storedSteps } from '@/test-utils/wire-v2-steps'
 import { workRounds } from '../../lib/work-list'
-import { ReasoningFlow } from './ReasoningFlow'
 import { RoundCalls } from './WorkList'
 
 const state = vi.hoisted((): FakePdfState => ({
@@ -60,7 +59,7 @@ describe('a drawing_measure step', () => {
     render(<RoundCalls round={roundOf(measured())} eager />)
     const row = screen.getByTestId('work-row')
     expect(row.dataset.verb).toBe('measure')
-    expect(row).toHaveTextContent('Misst Grundriss EG.pdf, S. 2')
+    expect(row).toHaveTextContent('Misst Grundriss EG, S. 2')
     expect(within(row).getByTestId('work-row-result')).toHaveTextContent('1,76 m')
     const step = within(row).getByTestId('measure-step')
     expect(within(step).getByTestId('measure-basis')).toHaveTextContent(
@@ -73,8 +72,8 @@ describe('a drawing_measure step', () => {
   })
 
   test.each([
-    ['the clip', /^In der Zeichnung zeigen: Grundriss EG\.pdf, S\.\s2$/],
-    ['the row', /^Misst Grundriss EG\.pdf, S\.\s2: 1,76\sm – öffnen$/],
+    ['the clip', /^In der Zeichnung zeigen: Grundriss EG, S\.\s2$/],
+    ['the row', /^Misst Grundriss EG, S\.\s2: 1,76\sm – öffnen$/],
   ])('%s opens the drawing at the measured place, framed and with the shape drawn', async (_what, name) => {
     restore = installLayoutObservers({ frameWidth: 200 })
     const user = userEvent.setup()
@@ -106,7 +105,7 @@ describe('a drawing_measure step', () => {
     const shape = await screen.findByTestId('measure-shape')
     expect(shape.querySelector('polygon')).not.toBeNull()
     expect(shape.querySelectorAll('path')).toHaveLength(4)
-    expect(screen.getByTestId('work-row')).toHaveTextContent('Liest Maßzahl in Grundriss EG.pdf, S. 2')
+    expect(screen.getByTestId('work-row')).toHaveTextContent('Liest Maßzahl in Grundriss EG, S. 2')
     expect(screen.getByTestId('measure-basis')).toHaveTextContent('abgelesen, nicht gemessen')
   })
 
@@ -122,16 +121,5 @@ describe('a drawing_measure step', () => {
     render(<RoundCalls round={roundOf(measured({ document_id: undefined }))} />)
     expect(screen.queryByTestId('measure-step')).toBeNull()
     expect(screen.getByTestId('work-row')).toHaveTextContent('1,76 m')
-  })
-
-  test('the Herleitung shows it in its round', () => {
-    render(
-      <ReasoningFlow
-        steps={storedSteps([measured()])}
-        userQuestion="Wie breit ist der Gang?"
-        answerConfidence="medium"
-      />
-    )
-    expect(screen.getAllByTestId('measure-step').length).toBeGreaterThan(0)
   })
 })

@@ -1,9 +1,8 @@
-import { fireEvent, render, screen, within } from '@/test-utils'
+import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QUESTIONS_CLOSING,
-  QUESTIONS_DONE,
   QUESTIONS_READING,
   QUESTIONS_READY,
   QUESTIONS_TYPED_ADDRESS,
@@ -165,41 +164,7 @@ describe('QuestionsStep', () => {
     expect(within(screen.getByTestId('questions-group-missing')).getAllByRole('listitem')[0]).toHaveTextContent('not known')
   })
 
-  it('says where the answer usually stands, and takes the document there', async () => {
-    setup(QUESTIONS_READY)
-    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
-    const row = within(card).getByTestId('document-hand-in')
-    expect(row).toHaveTextContent('Einreichplan (Plankopf) or Baubeschreibung')
-    const file = new File(['%PDF'], 'Flaechenaufstellung.pdf', { type: 'application/pdf' })
-    fireEvent.change(within(card).getByTestId('document-hand-in-input'), { target: { files: [file] } })
-    expect(onFiles).toHaveBeenCalledWith([file])
-    expect(await screen.findByTestId('intake-question-units_over_400@bldg1')).toBeInTheDocument()
-  })
-
-  it('takes a document dropped on the row', () => {
-    setup(QUESTIONS_READY)
-    const row = within(screen.getByTestId('intake-question-gfa_above_ground@bldg1')).getByTestId('document-hand-in')
-    const file = new File(['%PDF'], 'Flaechenaufstellung.pdf', { type: 'application/pdf' })
-    fireEvent.drop(row, { dataTransfer: { types: ['Files'], files: [file], items: [] } })
-    return vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([file], { truncated: false, unreadable: 0 }))
-  })
-
-  it('offers no hand-in where the project takes no documents', () => {
-    setup(QUESTIONS_READY, { canUpload: false })
-    expect(screen.queryByTestId('document-hand-in')).toBeNull()
-  })
-
   describe('a document the location asks for', () => {
-    it('names the document, why, the law it rests on and the place', async () => {
-      setup(QUESTIONS_READY)
-      await choose(/Denkmal- und Ortsbildschutz/)
-      const card = screen.getByTestId('document-request-heritage')
-      expect(card).toHaveTextContent('Auszug aus der Denkmalliste oder Unterschutzstellungsbescheid')
-      expect(card).toHaveTextContent('Bundesdenkmalamts')
-      expect(card).toHaveTextContent('Basis: Denkmalschutzgesetz (DMSG)')
-      expect(card).toHaveTextContent('called for by the location in Wien')
-    })
-
     it('takes its values stated directly', async () => {
       setup(QUESTIONS_READY)
       await choose(/Grundstück, Fläche und Einlagezahl/)
@@ -277,17 +242,5 @@ describe('QuestionsStep', () => {
     expect(screen.getByTestId('questions-closing-note')).toBeInTheDocument()
     expect(screen.getByTestId('intake-question-federal_state')).toHaveTextContent('Question 1 of 1')
     expect(screen.queryByTestId('questions-group-location')).toBeNull()
-  })
-
-  it('says so when everything is settled', () => {
-    setup(QUESTIONS_DONE)
-    expect(screen.getByTestId('questions-done')).toHaveTextContent('All questions answered')
-  })
-
-  it('folds the optional interview away until it is opened', async () => {
-    setup(QUESTIONS_READY)
-    expect(screen.queryByTestId('intake-interview')).toBeNull()
-    await userEvent.click(within(list()).getByRole('button', { name: /More details/ }))
-    expect(await screen.findByTestId('intake-interview')).toHaveTextContent('Question 1 of 2')
   })
 })

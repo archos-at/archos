@@ -3,40 +3,43 @@ repos:
     rev: v0.17.0
     hooks:
       - id: ruff-check
+        priority: 0
         args: [ --fix ]
       - id: ruff-format
+        priority: 1
 
   - repo: https://github.com/astral-sh/uv-pre-commit
     rev: 0.6.2
     hooks:
       - id: uv-lock
+        priority: 2
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
       - id: check-merge-conflict
+        priority: 20
       - id: check-added-large-files
+        priority: 20
         args: [--maxkb=1024]
         exclude: ^apps/workspace/config/knowledge-releases/[a-z]{2}-\d+\.json\.gz$
       - id: check-added-large-files
+        priority: 20
         name: check for added large files (carried knowledge releases, 2 MiB)
         args: [--maxkb=2048]
         files: ^apps/workspace/config/knowledge-releases/[a-z]{2}-\d+\.json\.gz$
       - id: check-yaml
+        priority: 20
       - id: end-of-file-fixer
+        priority: 3
       - id: trailing-whitespace
+        priority: 4
         exclude: ^apps/workspace/bff/inbound-mail/__fixtures__/forwards/
 
   - repo: local
     hooks:
       - id: country-tokens
-        name: the skill validator's country tokens are generated from ci/country_tokens.json
-        entry: node apps/workspace/scripts/generate-country-tokens.mjs
-        language: system
-        pass_filenames: false
-        files: ^(ci/country_tokens\.json|apps/workspace/scripts/generate-country-tokens\.mjs|apps/workspace/bff/skills/country-tokens\.generated\.ts)$
-
-      - id: country-tokens
+        priority: 10
         name: the skill validator's country tokens are generated from ci/country_tokens.json
         entry: node apps/workspace/scripts/generate-country-tokens.mjs
         language: system
@@ -44,6 +47,7 @@ repos:
         files: ^(ci/country_tokens\.json|apps/workspace/scripts/generate-country-tokens\.mjs|apps/workspace/bff/skills/country-tokens\.generated\.ts)$
 
       - id: card-schemas
+        priority: 10
         name: the card schemas are generated from the card models (cards/models.py and its card modules)
         entry: >-
           bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_card_schema.py
@@ -56,6 +60,7 @@ repos:
         files: ^(packages/agent/src/agent/cards/(models|card_model|proposal_cards|schematic_cards|calculation_card|formula_card|workspace_cards|file_operation_card|canvas_activity_card|look_card|revision_compare_card|ifc_cards|surface_card)\.py|contracts/cards/schemas\.json|scripts/generate_card_schema\.py|apps/workspace/scripts/generate-card-schemas\.mjs|apps/workspace/shared/cards/generated\.ts)$
 
       - id: wire-schemas
+        priority: 10
         name: the chat wire v2 schemas are generated from common/wire_v2.py
         entry: >-
           bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_wire_schema.py
@@ -67,6 +72,7 @@ repos:
         files: ^(packages/agent/src/agent/common/wire_(v2|v2_schema|model)\.py|contracts/wire/v2\.schema\.json|scripts/generate_wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
 
       - id: vocabularies
+        priority: 10
         name: the UI's shared vocabularies are generated from their Python sources
         entry: bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_vocabularies.py'
         language: system
@@ -74,13 +80,23 @@ repos:
         files: ^(packages/agent/src/agent/cards/workspace_cards\.py|packages/agent/src/agent/common/source_kinds\.py|packages/agent/src/agent/knowledge/(doc_class_vocabulary|document_classification)\.py|packages/agent/src/agent/skills/legacy_(brand_)?names\.py|packages/agent/src/agent/observability/(score_definition|[a-z_]+_scores)\.py|packages/public-sources/src/public_sources/(access|engines)/[^/]+\.py|scripts/generate_vocabularies\.py|apps/workspace/shared/vocabularies\.generated\.ts|apps/workspace/bff/skills/legacy-brand-names\.generated\.ts)$
 
       - id: agent-host-contract
-        name: the agent host limits and request shapes the BFF relies on are generated from their Python sources
+        priority: 10
+        name: the agent host limits the BFF relies on are generated from their Python sources
         entry: bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_agent_host_contract.py'
         language: system
         pass_filenames: false
-        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record|models/[^/]+|routes/documents_jobs)\.py|scripts/generate_agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
+        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record)\.py|scripts/generate_agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
+
+      - id: files-contract
+        priority: 10
+        name: the agent's models and the web app's schemas of the file service are generated from its contract
+        entry: .venv/bin/python scripts/generate_files_contract.py
+        language: system
+        pass_filenames: false
+        files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate_files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
 
       - id: tool-declarations
+        priority: 10
         name: the tool declaration index and the UI's step kinds are generated from each tool's declaration
         entry: bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_tool_declarations.py'
         language: system
@@ -88,13 +104,15 @@ repos:
         files: ^(packages/.+\.py|scripts/generate_tool_declarations\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
 
       - id: provider-limits
+        priority: 10
         name: the provider limits the stack states are generated from the Python modules that read them
         entry: bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_provider_limits.py'
         language: system
         pass_filenames: false
-        files: ^(packages/knowledge-layer/src/knowledge_layer/(env|ingest/(__init__|vision_calls|page_reads))\.py|packages/agent/src/agent/common/provider_limiter\.py|scripts/generate_provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/provider_limiter\.py|scripts/generate_provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
 
       - id: data-flow-register
+        priority: 10
         name: every outbound flow has a row in the data-flow register, and the pages generated from it are current
         entry: bash -c '.venv/bin/python scripts/check_data_flow_register.py && .venv/bin/python scripts/generate_subprocessor_pages.py'
         language: system
@@ -102,13 +120,22 @@ repos:
         files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/deployment/environment-variables\.md$|docs/compliance/dpa-subprocessor-annex\.md$|scripts/(check_data_flow_register|generate_subprocessor_pages)\.py$)
 
       - id: agent-docs
+        priority: 20
         name: every AGENTS.md is reachable by the agents that need it
         entry: python3 scripts/check_agent_docs.py
         language: system
         pass_filenames: false
         files: \.md$|^scripts/check_agent_docs\.py$
 
+      - id: domain-language
+        name: the domain language names concepts in English, for any country, and says where each comes from
+        entry: python3 scripts/check_domain_language.py
+        language: system
+        pass_filenames: false
+        files: ^(VISION|CONTEXT|AGENTS)\.md$|^scripts/check_domain_language\.py$|^ci/(domain_language_baseline|german_stems|country_tokens)\.json$
+
       - id: adr-check
+        priority: 20
         name: the ADR directory and its index tell the same story
         entry: python3 scripts/check_adrs.py
         language: system
@@ -116,12 +143,14 @@ repos:
         files: ^docs/adr/.*\.md$|^scripts/check_adrs\.py$
 
       - id: hidden-unicode
+        priority: 20
         name: no invisible or bidi-control characters in committed text
         entry: python3 scripts/check_hidden_unicode.py
         language: system
         types: [text]
 
       - id: doc-paths
+        priority: 20
         name: paths in the concept index, the AGENTS.md guides and the docs exist, and every task they name
         entry: .venv/bin/python scripts/check_doc_paths.py
         language: system
@@ -129,6 +158,7 @@ repos:
         always_run: true
 
       - id: english-names
+        priority: 20
         name: no Python file gains a German identifier
         entry: .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_english_names.py
         language: system
@@ -136,6 +166,7 @@ repos:
         files: \.py$|^ci/(german_stems|english_names_baseline_py)\.json$
 
       - id: import-contracts
+        priority: 20
         name: the Python packages keep their seams (import-linter)
         entry: .venv/bin/lint-imports --no-cache
         language: system
@@ -143,47 +174,54 @@ repos:
         files: ^(packages/agent/src/agent|apps/agent-host/src|packages/knowledge-layer/src)/.*\.py$|^pyproject\.toml$
 
       - id: file-size
+        priority: 20
         name: no source file passes 600 lines, no Python function 60, and no giant grows
         entry: .venv/bin/python scripts/check_file_size.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^scripts/check_file_size\.py$
 
       - id: spec-source-reads
+        priority: 20
         name: no spec reads source text, outside the AST guards in ci/ast_guard_specs.txt
         entry: .venv/bin/python scripts/check_spec_source_reads.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/ast_guard_specs\.txt$|^scripts/check_spec_source_reads\.py$
 
       - id: spec-env-writes
+        priority: 20
         name: no spec writes process.env, which leaks into later spec files; vi.stubEnv does
         entry: .venv/bin/python scripts/check_spec_env_writes.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^scripts/check_spec_(env_writes|source_reads)\.py$
 
       - id: comments
+        priority: 20
         name: no source or config file gains a comment line past its baseline (three are free)
         entry: .venv/bin/python scripts/check_comments.py
         language: system
         types_or: [python, ts, tsx, javascript, jsx, yaml, toml]
 
       - id: nesting
+        priority: 20
         name: no Python source function gains a third level of nesting
         entry: .venv/bin/python scripts/check_nesting.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^scripts/check_nesting\.py$
 
       - id: brand-names
+        priority: 20
         name: no new product name in a code or infrastructure name
         entry: .venv/bin/python scripts/check_brand_names.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: \.(py|tsx?|jsx?|mjs|cjs|astro|css|html|hog|ya?ml|json|toml|sh|sql|example)$|Dockerfile|pre-commit|(^|/)\.env|^scripts/check_brand_names\.py$
 
       - id: brand-prose
+        priority: 20
         name: no retired product name in text, and the current one only as copy
         entry: .venv/bin/python scripts/check_brand_prose.py
         language: system
@@ -191,13 +229,15 @@ repos:
         always_run: true
 
       - id: country-in-code
+        priority: 20
         name: no new country-specific name, host or literal in source code or a prompt
         entry: .venv/bin/python scripts/check_country_in_code.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^scripts/check_country_in_code\.py$
 
       - id: coverage-copy
+        priority: 20
         name: the website claims a country's law only as far as its pack's coverage goes
         entry: .venv/bin/python scripts/check_coverage_copy.py
         language: system
@@ -205,13 +245,15 @@ repos:
         files: ^(configs/knowledge-packs/|apps/website/src/i18n/pages/(building-law|coverage\.generated)\.ts$|scripts/check_coverage_copy\.py$)
 
       - id: package-surfaces
+        priority: 20
         name: code outside a package imports its surface, not its submodules
         entry: .venv/bin/python scripts/check_package_surfaces.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: \.py$
 
       - id: legacy-expiry
+        priority: 20
         name: a legacy name past its release is deleted
         entry: .venv/bin/python scripts/check_legacy_expiry.py
         language: system
@@ -219,6 +261,7 @@ repos:
         always_run: true
 
       - id: env-docs
+        priority: 20
         name: the queue workers' environment variables have a row in the env reference
         entry: python3 scripts/check_env_docs.py
         language: system
@@ -226,6 +269,7 @@ repos:
         files: ^docs/deployment/environment-variables\.md$|^scripts/check_env_docs\.py$|^apps/agent-host/src/agent_host/jobs/.*\.py$|^packages/agent/src/agent/knowledge/ingest_.*\.py$|^apps/workspace/(workers|purger|scheduler)/.*\.js$|^apps/workspace/bff/(jobs-queue|mail-import)/.*\.ts$
 
       - id: validate-skills
+        priority: 20
         name: skill bundles are well-formed
         entry: .venv/bin/python scripts/validate_skills.py
         language: system
@@ -233,23 +277,18 @@ repos:
         files: ^skills/.*$|^scripts/validate_skills\.py$
 
       - id: release-notes
+        priority: 20
         name: release notes keep to the house rules
         entry: .venv/bin/python scripts/release_notes.py lint
         language: system
         pass_filenames: false
         files: ^releasenotes/.*\.yaml$|^scripts/release_notes.*\.py$
 
-      - id: merge-release-notes
-        name: a merge commit writes no release note
-        entry: .venv/bin/python scripts/check_merge_release_notes.py
-        language: system
-        pass_filenames: false
-        always_run: true
-
   - repo: https://github.com/tcort/markdown-link-check
     rev: v3.11.2
     hooks:
       - id: markdown-link-check
+        priority: 20
         args: ["-q", "--config", "ci/markdown-link-check-config.json"]
         exclude: ^apps/agent-host/src/agent_host/routes/prompts/skill-check\.md$
 

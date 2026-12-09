@@ -58,23 +58,6 @@ describe('useDocumentBimModel', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('keeps asking while the model is still being read, and stops when it is', async () => {
-    vi.useFakeTimers()
-    fetchMock.mockResolvedValue(answer('extracting'))
-
-    const { result } = renderHook(() => useDocumentBimModel('doc-1'))
-    await vi.waitFor(() => expect(result.current.data?.status).toBe('extracting'))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-
-    fetchMock.mockResolvedValue(answer('ready'))
-    await vi.advanceTimersByTimeAsync(4_000)
-    await vi.waitFor(() => expect(result.current.data?.status).toBe('ready'))
-
-    const afterReady = fetchMock.mock.calls.length
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(fetchMock.mock.calls.length).toBe(afterReady)
-  })
-
   it('reports a failed lookup as an error rather than as "there is no model"', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
 

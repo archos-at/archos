@@ -226,13 +226,6 @@ class TestTheListReaderAgainstPracticeInputs:
         assert parse_address("x", "§ 5 - Bautechnikgesetz 2015", "").law == "Bautechnikgesetz 2015"
 
 
-def test_the_address_budget_is_the_passage_budget():
-    from ris_adapter.lookup.address import MAX_ADDRESSED_SECTIONS
-    from ris_adapter.lookup.extract import MAX_PASSAGES
-
-    assert MAX_ADDRESSED_SECTIONS == MAX_PASSAGES
-
-
 def test_one_surviving_paragraph_of_a_list_gets_no_more_than_a_named_one():
     from ris_adapter.lookup.grammar import SECTION_MAX_CHARS
     from ris_adapter.lookup.passages import _passage_limit

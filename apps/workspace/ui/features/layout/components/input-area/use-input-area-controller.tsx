@@ -51,7 +51,13 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { createDictationChannel, insertTranscript, type ComposerCaret } from '@/features/dictation'
+import {
+  createDictationChannel,
+  createDictationShortcut,
+  insertTranscript,
+  textBeforeDictation,
+  type ComposerCaret,
+} from '@/features/dictation'
 import { useFileUpload } from '@/features/documents'
 import type { TrackedFile } from '@/features/documents/types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -171,7 +177,7 @@ export function useInputAreaController({
 
   const setChatSendFn = useChatStore((state) => state.setChatSendFn)
   useEffect(() => {
-    setChatSendFn(sendMessage)
+    setChatSendFn((content, options) => void sendMessage(content, options))
     return () => setChatSendFn(null)
   }, [sendMessage, setChatSendFn])
 
@@ -261,7 +267,7 @@ export function useInputAreaController({
     if (composerPrefill === null || isDisabledByAuth) return
     const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
     const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
-    if (composerHasText) {
+    if (composerHasText && !composerPrefill.replace) {
       consumeComposerPrefill()
       return
     }
@@ -269,6 +275,7 @@ export function useInputAreaController({
     if (prefill === null) return
     setMessage(prefill.text)
     if (prefill.mentions && prefill.mentions.length > 0) setMentions(prefill.mentions)
+    else if (prefill.replace) setMentions([])
     if (currentSessionId) setComposerDraft(currentSessionId, prefill.text)
     requestAnimationFrame(() => {
       const el = textareaRef.current
@@ -406,7 +413,20 @@ export function useInputAreaController({
     [message, replaceComposerText]
   )
 
+  const draftRef = useRef(message)
+  useEffect(() => {
+    draftRef.current = message
+  }, [message])
+  const readDictationContext = useCallback(
+    () => screenChat(textBeforeDictation(draftRef.current, dictationCaretRef.current)).text,
+    [screenChat]
+  )
+
   const dictationChannel = useMemo(() => createDictationChannel(), [])
+  const dictationShortcut = useMemo(
+    () => createDictationShortcut(() => dictationChannel.get()),
+    [dictationChannel]
+  )
   const reportDictationError = useCallback(
     (text: string) => setComposerNote({ text, tone: 'error' }),
     []
@@ -534,6 +554,7 @@ export function useInputAreaController({
   return {
     canCollaborate,
     canMention,
+    chatHasProject,
     t,
     tChat,
     locale,
@@ -599,7 +620,9 @@ export function useInputAreaController({
     slash,
     reference,
     handleTranscript,
+    readDictationContext,
     dictationChannel,
+    dictationShortcut,
     reportDictationError,
     explainDictation,
     threadAwaitsHuman,

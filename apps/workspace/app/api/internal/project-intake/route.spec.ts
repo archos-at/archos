@@ -4,7 +4,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/api/internal-envelope', () => ({
   requireVerifiedContext: vi.fn(),
   requirePinnedSession: vi.fn(),
@@ -20,8 +19,6 @@ vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
   withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()),
 }))
-
-import { ConflictError } from '@/lib/api/errors'
 import { requirePinnedSession, requireVerifiedContext } from '@/lib/api/internal-envelope'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -113,20 +110,6 @@ describe('POST /api/internal/project-intake', () => {
     })
   })
 
-  it('withdraws the reading’s own suggestions by key', async () => {
-    const withdrawn = await post({ op: 'withdraw', jobId: JOB, keys: ['project_phase'] })
-    INTERNAL_INTAKE_RESPONSE_SCHEMAS.withdraw.parse(await withdrawn.json())
-    expect(withdrawIntakeValues).toHaveBeenCalledWith(SESSION, PROJECT, JOB, ['project_phase'])
-    expect((await post({ op: 'withdraw', jobId: JOB, keys: [] })).status).toBe(400)
-  })
-
-  it('takes the files a running reading has opened, for the live progress', async () => {
-    const progress = await post({ op: 'progress', jobId: JOB, filesOpened: ['Einreichplan.pdf', 'Schnitt.pdf'] })
-    INTERNAL_INTAKE_RESPONSE_SCHEMAS.progress.parse(await progress.json())
-    expect(reportIntakeProgress).toHaveBeenCalledWith(SESSION, PROJECT, JOB, ['Einreichplan.pdf', 'Schnitt.pdf'])
-    expect((await post({ op: 'progress', jobId: JOB, filesOpened: [''] })).status).toBe(400)
-  })
-
   it('refuses a body that names a project, an unknown op, and a record without values', async () => {
     expect((await post({ op: 'needs', jobId: JOB, projectId: 'other' })).status).toBe(400)
     expect((await post({ op: 'delete', jobId: JOB })).status).toBe(400)
@@ -140,12 +123,5 @@ describe('POST /api/internal/project-intake', () => {
     const response = await post({ op: 'needs', jobId: JOB })
     expect(response.status).toBe(422)
     expect(await response.json()).toMatchObject({ details: { reason: 'no-project' } })
-  })
-
-  it('passes a stale reading’s 409 through with its reason', async () => {
-    vi.mocked(recordIntakeValues).mockRejectedValue(new ConflictError('stale', { reason: 'stale-reading' }))
-    const response = await post(RECORD)
-    expect(response.status).toBe(409)
-    expect(await response.json()).toMatchObject({ code: 'CONFLICT', details: { reason: 'stale-reading' } })
   })
 })

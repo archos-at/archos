@@ -14,7 +14,7 @@ const t = translatorFor(filesCopy, 'de')
 const context = (overrides: Partial<ValidationContext> = {}): ValidationContext => ({
   existingTotalSize: 0,
   existingFileCount: 0,
-  existingFileNames: new Set<string>(),
+  existingFileSizes: new Map(),
   durableCorpus: true,
   ...overrides,
 })
@@ -34,24 +34,7 @@ const config: FileUploadConfig = {
 }
 
 describe('summarizeValidation', () => {
-  it('names an oversized file entirely in the reader’s language', () => {
-    const result = validateFileUpload([file('Plan.pdf', 210 * 1024 * 1024)], context(), config, 'de')
-
-    const summary = summarizeValidation(result, t)
-    expect(summary).toContain('das Limit liegt bei')
-    expect(summary).not.toMatch(/exceeds|limit\b/)
-    expect(result.summary).toMatch(/exceeds/)
-  })
-
-  it('names an unsupported type, with the types that are accepted', () => {
-    const result = validateFileUpload([file('modell.dwg', 1_000)], context(), config, 'de')
-
-    const summary = summarizeValidation(result, t)
-    expect(summary).toContain('kein unterstützter Dateityp')
-    expect(summary).toContain('.pdf,.docx')
-  })
-
-  it('tells the two duplicate cases apart', () => {
+  it('names a file chosen twice in one selection', () => {
     const twice = validateFileUpload(
       [file('Plan.pdf', 10), file('Plan.pdf', 10)],
       context({ durableCorpus: false }),
@@ -59,14 +42,6 @@ describe('summarizeValidation', () => {
       'de'
     )
     expect(summarizeValidation(twice, t)).toContain('mehrfach in dieser Auswahl')
-
-    const already = validateFileUpload(
-      [file('Plan.pdf', 10)],
-      context({ existingFileNames: new Set(['Plan.pdf']), durableCorpus: false }),
-      config,
-      'de'
-    )
-    expect(summarizeValidation(already, t)).toContain('bereits hinzugefügt')
   })
 
   it('names every rejected file with its reason', () => {

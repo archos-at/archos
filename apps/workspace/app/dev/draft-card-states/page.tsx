@@ -105,7 +105,7 @@ export default function DraftCardStatesPreview() {
             derivedFromDocumentId="00000000-0000-4000-8000-000000000003"
             derivedFromName="Raumbuch.xlsx"
             cardKey="state-derived"
-            urls={{ rendition: '/dev/no-such-rendition.pdf', download: '/dev/no-such-file' }}
+            urls={{ rendition: '/dev/no-such-rendition.pdf', download: '/dev/no-such-file', view: '/dev/html-views/frame' }}
           />
         </Panel>
 

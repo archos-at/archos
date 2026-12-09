@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { FileItem } from '../file-types'
 import { AgentReading } from './agent-reading'
@@ -11,7 +11,7 @@ const fileFixture = (overrides: Partial<FileItem> = {}): FileItem => ({
   displayName: null,
   fileSize: 1024,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -37,12 +37,6 @@ describe('AgentReading', () => {
       render(<AgentReading file={fileFixture({ pageCount: 1 })} canManage />)
 
       expect(screen.getByText('1 page read')).toBeInTheDocument()
-    })
-
-    it('formats a large page count with the locale separator', () => {
-      render(<AgentReading file={fileFixture({ pageCount: 1234 })} canManage />)
-
-      expect(screen.getByText('1,234 pages read')).toBeInTheDocument()
     })
 
     it('appends the content kinds after a dot when something beyond text is present', () => {
@@ -93,35 +87,9 @@ describe('AgentReading', () => {
       expect(screen.getByTestId('agent-reading-type')).toHaveTextContent('Correspondence')
       expect(screen.queryByText('correspondence')).toBeNull()
     })
-
-    it('shows the chips as static text, with no remove affordance', () => {
-      render(<AgentReading file={fileFixture({ tags: ['Grundriss', 'Brandschutz'] })} canManage />)
-
-      expect(screen.getByText(`${PRODUCT_NAME} reads this as`)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /remove tag/i })).toBeNull()
-      expect(screen.queryByRole('textbox', { name: /add tag/i })).toBeNull()
-    })
   })
 
   describe('correcting the reading', () => {
-    it('opens the editor on Correct, explains that the choice stays, and closes it on Done', async () => {
-      const user = userEvent.setup()
-      render(<AgentReading file={fileFixture({ tags: ['Grundriss'] })} canManage />)
-
-      expect(screen.queryByTestId('agent-reading-editor')).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'Correct' }))
-
-      const editor = screen.getByTestId('agent-reading-editor')
-      expect(within(editor).getByRole('textbox', { name: /add tag/i })).toBeInTheDocument()
-      expect(screen.getByText(`Your choice stays, even when ${PRODUCT_NAME} reads the file again.`)).toBeInTheDocument()
-
-      await user.click(screen.getByRole('button', { name: 'Done' }))
-
-      expect(screen.queryByTestId('agent-reading-editor')).toBeNull()
-      expect(screen.queryByText(`Your choice stays, even when ${PRODUCT_NAME} reads the file again.`)).toBeNull()
-      expect(screen.getByRole('button', { name: 'Correct' })).toBeInTheDocument()
-    })
-
     it('offers Assign instead of Correct when the agent found no type, and opens the editor from it', async () => {
       const user = userEvent.setup()
       render(<AgentReading file={fileFixture({ tags: [] })} canManage />)

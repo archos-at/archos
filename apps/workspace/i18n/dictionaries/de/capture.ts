@@ -10,6 +10,7 @@ export const capture: typeof en.capture = {
     chooseFile: 'Datei auswählen',
     chooseFileHint: 'PDF, Office und weitere',
     destinationChat: 'Landet nur in diesem Chat. Für das Projekt in der Ablage hochladen.',
+    destinationPersonalChat: 'Landet nur in diesem Chat. Zum Aufbewahren in Meine Ablage hochladen.',
   },
   photos: {
     fileNamePrefix: 'Foto',
@@ -24,7 +25,7 @@ export const capture: typeof en.capture = {
     recording: 'Aufnahme läuft',
     tapToInsert: 'Tippen zum Einfügen',
     elapsedOfLimit: '{elapsed} von {limit}',
-    transcribing: 'Wird verschriftlicht …',
+    transcribing: 'Wird ausformuliert …',
     dismiss: 'Ausblenden',
   },
 }

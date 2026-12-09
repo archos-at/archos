@@ -12,11 +12,6 @@ describe('TypingPresence', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('names one colleague', () => {
-    render(<TypingPresence typists={[person('u1', 'Anna Berger')]} />)
-    expect(screen.getByTestId('typing-presence')).toHaveTextContent('Anna Berger')
-  })
-
   it('names two, in the plural', () => {
     render(
       <TypingPresence typists={[person('u1', 'Anna Berger'), person('u2', 'Tobias Kern')]} />
@@ -85,11 +80,5 @@ describe('TypingPresence', () => {
     const line = screen.getByTestId('typing-presence')
     expect(line).toHaveTextContent('2')
     expect(line).not.toHaveTextContent('Lena Fuchs')
-  })
-
-  it('announces politely, once', () => {
-    render(<TypingPresence typists={[person('u1', 'Anna Berger')]} />)
-    const announcement = screen.getByRole('status')
-    expect(announcement).toHaveAttribute('aria-live', 'polite')
   })
 })

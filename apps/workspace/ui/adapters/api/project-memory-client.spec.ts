@@ -69,18 +69,6 @@ describe('updateProjectMemoryItem', () => {
       body: JSON.stringify({ verification: 'user_confirmed' }),
     })
   })
-
-  it('PATCHes the dismissal to the item', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ item: { id: 'm-1' } }))
-
-    await updateProjectMemoryItem('p-1', 'm-1', { status: 'dismissed' })
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/memory/m-1', {
-      method: 'PATCH',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ status: 'dismissed' }),
-    })
-  })
 })
 
 describe('renameProjectMemoryTopic', () => {

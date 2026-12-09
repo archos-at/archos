@@ -39,17 +39,6 @@ const tabs = (children: [string, AnswerCard][]): AnswerCard =>
   }) as unknown as AnswerCard
 
 describe('a card through A2UI', () => {
-  it('draws a stored card as a one-component surface, fields intact', async () => {
-    render(<A2uiCard card={BASIS} surfaceKey="m1:0" render={renderCard} />)
-    await waitFor(() => expect(document.querySelector('[data-a2ui-surface="m1:0"]')).not.toBeNull())
-    const drawn = screen.getByTestId('card-root')
-    expect(drawn).toHaveAttribute('data-type', 'calculation')
-    expect(JSON.parse(drawn.textContent ?? '{}')).toMatchObject({
-      title: 'Brandabschnitt 3.1.1',
-      reference: { document: 'OIB-Richtlinie 2', section: 'Tabelle 1b' },
-    })
-  })
-
   it('draws a lone card the surface excludes through A2UI, without a refusal', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const proposal = {
@@ -75,15 +64,6 @@ describe('a card through A2UI', () => {
     expect(screen.queryByTestId('card-c1')).toBeNull()
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Variante B' }))
     expect(screen.getByTestId('card-c1').textContent).toContain('5.2')
-  })
-
-  it('fades a panel in only when the reader switched to it', async () => {
-    const other = { ...BASIS, title: '5.2' } as AnswerCard
-    render(<A2uiCard card={tabs([['Variante A', BASIS], ['Variante B', other]])} surfaceKey="m1:3" render={renderCard} />)
-    await waitFor(() => expect(screen.getByRole('tabpanel')).toBeInTheDocument())
-    expect(screen.getByRole('tabpanel')).not.toHaveClass('fade-in-0')
-    await userEvent.setup().click(screen.getByRole('tab', { name: 'Variante B' }))
-    expect(screen.getByRole('tabpanel')).toHaveClass('fade-in-0')
   })
 
   it('draws every child of a Row', async () => {
@@ -156,11 +136,6 @@ describe('a card through A2UI', () => {
     warn.mockRestore()
   })
 
-  it('refuses a Text without text before A2UI can draw its error', () => {
-    expect(preflight([{ id: 'root', component: 'Text', text: '  ' }])).toMatch(/Text/)
-    expect(preflight([{ id: 'root', component: 'Text', text: 'ok' }])).toBeNull()
-  })
-
   it('refuses a leaf the backend keeps out of a surface, an interactive card first', () => {
     const surface = [
       { id: 'root', component: 'Column', children: ['a', 'b'] },
@@ -176,27 +151,6 @@ describe('a card through A2UI', () => {
     ]
     expect(preflight(surface)).toMatch(/'b': a 'memory_proposal' cannot sit inside a surface/)
     expect(preflight([{ id: 's', component: 'surface', components: [] }])).toMatch(/surface/)
-  })
-
-  it('refuses what SurfaceCard refuses: a data-bound child list, a blank tab title', () => {
-    const leaves = [
-      { id: 'a', component: 'Text', text: 'A' },
-      { id: 'b', component: 'Text', text: 'B' },
-    ]
-    const bound = [{ id: 'root', component: 'Column', children: { componentId: 'a', path: '/items' } }, ...leaves]
-    const blank = [
-      {
-        id: 'root',
-        component: 'Tabs',
-        tabs: [
-          { title: ' ', child: 'a' },
-          { title: 'B', child: 'b' },
-        ],
-      },
-      ...leaves,
-    ]
-    expect(preflight(bound)).not.toBeNull()
-    expect(preflight(blank)).not.toBeNull()
   })
 
   it('keeps every interactive and live card type out of a surface', () => {

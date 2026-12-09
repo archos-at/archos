@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-10-21
 features:
   - >
     The assistant you connected to Piloti, such as Claude or Cursor, can now

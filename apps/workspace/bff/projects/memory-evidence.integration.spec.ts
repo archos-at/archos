@@ -22,7 +22,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/knowledge/embeddings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/knowledge/embeddings')>()),
   embedNote: async () => null,
@@ -64,9 +63,9 @@ describe.skipIf(!url)('memory evidence names against live Postgres', () => {
     keys += 1
     return idOf(
       await inserted(sql`
-        insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+        insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                status, screening_outcome)
-        values (${ORG}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${keys}`}, ${collection},
+        values (${ORG}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(), ${collection},
                 ${extra.createdBy ?? USER}, ${extra.status ?? 'completed'}, ${extra.outcome ?? 'clean'}) returning id`)
     )
   }

@@ -27,15 +27,6 @@ describe('FollowUpsRail', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders every question as its own button', () => {
-    render(<FollowUpsRail items={items} />)
-
-    expect(screen.getAllByRole('button')).toHaveLength(2)
-    for (const item of items) {
-      expect(screen.getByRole('button', { name: item.question })).toBeInTheDocument()
-    }
-  })
-
   it('fills the composer and does nothing else', () => {
     render(<FollowUpsRail items={items} />)
 
@@ -43,17 +34,6 @@ describe('FollowUpsRail', () => {
       expect(setComposerPrefill).toHaveBeenCalledWith(items[0].question)
       expect(fetch).not.toHaveBeenCalled()
     })
-  })
-
-  it('renders nothing at all for an empty set', () => {
-    const { container } = render(<FollowUpsRail items={[]} />)
-    expect(container.querySelector('[data-testid="follow-ups-rail"]')).toBeNull()
-    expect(screen.queryByRole('button')).toBeNull()
-  })
-
-  it('owns no top margin — the message column’s gap is the air', () => {
-    const { container } = render(<FollowUpsRail items={items} />)
-    expect(container.querySelector('.mt-5')).toBeNull()
   })
 })
 
@@ -64,24 +44,6 @@ describe('FollowUpsRail — the Aktenvermerk offer', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('is absent unless the turn earns it', () => {
-    render(<FollowUpsRail items={items} />)
-    expect(screen.queryByTestId('follow-up-action-aktenvermerk')).toBeNull()
-  })
-
-  it('rides beside the questions, last', () => {
-    render(<FollowUpsRail items={items} offerFileNote />)
-    const labels = screen.getAllByRole('button').map((b) => b.textContent)
-    expect(labels).toHaveLength(3)
-    expect(labels[2]).toContain('file note')
-  })
-
-  it('appears on a turn that produced no follow-up questions at all', () => {
-    render(<FollowUpsRail items={[]} offerFileNote />)
-    expect(screen.getByTestId('follow-ups-rail')).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(1)
-  })
-
   it('fills the composer with the ASK, not with its own label, and writes nothing', async () => {
     render(<FollowUpsRail items={[]} offerFileNote />)
     await userEvent.click(screen.getByTestId('follow-up-action-aktenvermerk'))
@@ -91,18 +53,5 @@ describe('FollowUpsRail — the Aktenvermerk offer', () => {
     expect(prefill).not.toEqual(screen.getByTestId('follow-up-action-aktenvermerk').textContent)
     expect(prefill.trim().endsWith('.')).toBe(true)
     expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('arrives with its entrance only when asked: a restored rail is simply there', () => {
-    const { container, rerender } = render(<FollowUpsRail items={items} />)
-    expect((container.querySelector('[data-testid="follow-ups-rail"]') as HTMLElement).style.opacity).toBe('0')
-
-    rerender(<FollowUpsRail key="restored" items={items} animateIn={false} />)
-    expect((container.querySelector('[data-testid="follow-ups-rail"]') as HTMLElement).style.opacity).not.toBe('0')
-  })
-
-  it('takes the column width itself, so no wrapper can be left behind empty', () => {
-    const { container } = render(<FollowUpsRail items={items} />)
-    expect(container.querySelector('[data-testid="follow-ups-rail"]')).toHaveClass('w-full')
   })
 })

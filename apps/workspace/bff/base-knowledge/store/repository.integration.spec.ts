@@ -19,7 +19,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_bk_${Date.now()}`
@@ -58,8 +57,8 @@ describe.skipIf(!url)('base knowledge records against Postgres', () => {
   async function newDocument(organizationId: string): Promise<string> {
     const [row] = await as(organizationId, () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope)
-        VALUES (${organizationId}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, ${`k/${randomUUID()}`},
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope)
+        VALUES (${organizationId}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, gen_random_uuid(),
                 ${`archiv_${organizationId}`}, 'completed', 'office_shelf')
         RETURNING id`)
     )

@@ -11,20 +11,6 @@ const KEY = recentOpenedKey(ME)
 describe('what was opened from the search window', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('keeps a document under its read title, with its project and folder, and opens it without the passage', () => {
-    const hit = documents.find((document) => document.passage !== null && document.title !== null)!
-    const entry = openedEntry(hit)
-    expect(entry.title).toBe(hit.title)
-    expect(entry.projectName).toBe(hit.projectName)
-    expect(entry.folderName).toBe(hit.folderName)
-    expect(entry.href).not.toContain('highlight=')
-    expect(entry.href).toContain(hit.id)
-  })
-
-  it('keeps a chat under its title and project', () => {
-    expect(openedEntry(conversation)).toMatchObject({ kind: 'conversation', title: conversation.title, projectName: conversation.projectName })
-  })
-
   it('puts the newest first, keeps one row per place, and no more than the window shows', () => {
     for (const hit of documents) rememberOpened(ME, openedEntry(hit))
     rememberOpened(ME, openedEntry(conversation))

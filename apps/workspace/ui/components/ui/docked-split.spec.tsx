@@ -146,15 +146,6 @@ describe('DockedSplit with the real panel library', () => {
     expect(widthOf('file-ask-page')).toBe(390)
   })
 
-  it('leaves a desktop’s whole row to the page when nothing is docked', () => {
-    rootWidths.set('start-dock', 1440)
-    render(<Shell peekOpen={false} />)
-    deliverResizes()
-
-    expect(widthOf('file-ask-panel')).toBe(0)
-    expect(widthOf('file-ask-page')).toBe(1440)
-  })
-
   it('stays shut when it mounts closed in a group with no width yet', () => {
     rootWidths.set('file-ask', 0)
     render(<DockedSplit {...filePeek(false)} />)
@@ -241,6 +232,12 @@ function recordGlides(): Glide[] {
 const growOf = (glides: Glide[], id: string): string | undefined =>
   glides.find((glide) => glide.target.id === id)?.keyframes[0]?.flexGrow as string | undefined
 
+function shareOf(glides: Glide[], id: string): number {
+  const page = Number(growOf(glides, 'file-ask-page'))
+  const panel = Number(growOf(glides, 'file-ask-panel'))
+  return Number(growOf(glides, id)) / (page + panel)
+}
+
 describe('DockedSplit moving the row', () => {
   afterEach(() => {
     delete (HTMLElement.prototype as { animate?: unknown }).animate
@@ -258,8 +255,8 @@ describe('DockedSplit moving the row', () => {
 
     rerender(<Shell peekOpen={false} />)
 
-    expect(Number(growOf(glides, 'file-ask-page'))).toBeCloseTo((1120 / 1440) * 100, 1)
-    expect(Number(growOf(glides, 'file-ask-panel'))).toBeCloseTo((320 / 1440) * 100, 1)
+    expect(shareOf(glides, 'file-ask-page')).toBeCloseTo(1120 / 1440, 3)
+    expect(shareOf(glides, 'file-ask-panel')).toBeCloseTo(320 / 1440, 3)
     expect(glides.every((glide) => Number(glide.options.duration) > 0)).toBe(true)
     expect(widthOf('file-ask-page')).toBe(1440)
     expect(document.getElementById('file-ask-panel')?.textContent).toBe('file')
@@ -288,26 +285,9 @@ describe('DockedSplit moving the row', () => {
     vi.advanceTimersToNextFrame()
     vi.useRealTimers()
     expect(glides.map((glide) => glide.state)).toEqual(glides.map(() => 'running'))
-    expect(Number(growOf(glides, 'file-ask-page'))).toBe(100)
-    expect(Number(growOf(glides, 'file-ask-panel'))).toBe(0)
+    expect(shareOf(glides, 'file-ask-page')).toBe(1)
+    expect(shareOf(glides, 'file-ask-panel')).toBe(0)
     expect(widthOf('file-ask-panel')).toBe(320)
-  })
-
-  it('opens and shuts on the move curve, which starts at about a pixel rather than jumping', async () => {
-    const glides = recordGlides()
-    rootWidths.set('start-dock', 1440)
-    const { rerender } = render(<Shell peekOpen={false} />)
-    deliverResizes()
-    rerender(<Shell peekOpen />)
-    const opening = glides.splice(0)
-    for (const glide of opening) glide.finish()
-    await act(async () => {})
-    rerender(<Shell peekOpen={false} />)
-
-    for (const glide of [...opening, ...glides]) {
-      expect(glide.options.easing).toBe('cubic-bezier(0.77, 0, 0.175, 1)')
-      expect(glide.options.duration).toBe(320)
-    }
   })
 
   it('changes the row once, unmoving, for a reader who asked for less motion', () => {

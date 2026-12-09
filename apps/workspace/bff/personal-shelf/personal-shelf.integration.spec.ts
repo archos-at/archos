@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 
@@ -56,14 +55,14 @@ describe.skipIf(!url)('a personal shelf against live Postgres (ADR-0193 rule 1, 
         insert into project_folders (id, organization_id, scope, owner_user_id, name, path)
         values (${FOLDER}, ${ORG}, 'personal', ${OWNER}, 'Wettbewerbe', 'Wettbewerbe')`)
       await db.execute(sql`
-        insert into documents (id, organization_id, scope, owner_user_id, created_by, filename, storage_key, collection_name, folder_id)
-        values (${DOCUMENT}, ${ORG}, 'personal', ${OWNER}, ${OWNER}, 'Anfrage Huber.pdf', 'k/1', 'personal_x', ${FOLDER})`)
+        insert into documents (id, organization_id, scope, owner_user_id, created_by, filename, file_id, collection_name, folder_id)
+        values (${DOCUMENT}, ${ORG}, 'personal', ${OWNER}, ${OWNER}, 'Anfrage Huber.pdf', gen_random_uuid(), 'personal_x', ${FOLDER})`)
       await db.execute(sql`
-        insert into documents (id, organization_id, scope, created_by, filename, storage_key, collection_name)
-        values (${OFFICE_DOCUMENT}, ${ORG}, 'office_shelf', ${OWNER}, 'Vorlage.pdf', 'k/2', 'office_shelf_x')`)
+        insert into documents (id, organization_id, scope, created_by, filename, file_id, collection_name)
+        values (${OFFICE_DOCUMENT}, ${ORG}, 'office_shelf', ${OWNER}, 'Vorlage.pdf', gen_random_uuid(), 'office_shelf_x')`)
       await db.execute(sql`
-        insert into document_versions (id, organization_id, document_id, version_number, storage_key, created_by)
-        values (${VERSION}, ${ORG}, ${DOCUMENT}, 1, 'k/1', ${OWNER})`)
+        insert into document_versions (id, organization_id, document_id, version_number, file_id, created_by)
+        values (${VERSION}, ${ORG}, ${DOCUMENT}, 1, gen_random_uuid(), ${OWNER})`)
       await db.execute(sql`
         insert into document_search_facets (document_id, organization_id, title, fingerprint)
         values (${DOCUMENT}, ${ORG}, 'Anfrage Huber', 'f')`)
@@ -108,8 +107,8 @@ describe.skipIf(!url)('a personal shelf against live Postgres (ADR-0193 rule 1, 
     await expect(
       as(COLLEAGUE, () =>
         db.execute(sql`
-          insert into documents (organization_id, scope, owner_user_id, created_by, filename, storage_key, collection_name)
-          values (${ORG}, 'personal', ${OWNER}, ${COLLEAGUE}, 'planted.pdf', 'k/3', 'personal_x')`)
+          insert into documents (organization_id, scope, owner_user_id, created_by, filename, file_id, collection_name)
+          values (${ORG}, 'personal', ${OWNER}, ${COLLEAGUE}, 'planted.pdf', gen_random_uuid(), 'personal_x')`)
       )
     ).rejects.toThrow()
   })
@@ -129,34 +128,47 @@ describe.skipIf(!url)('a personal shelf against live Postgres (ADR-0193 rule 1, 
   })
 
   it('lets ingestion settle a personal document through the repository it shares with every shelf', async () => {
-    const { setDocumentReconciledStatus } = await import('@/lib/documents/repository/reconcile')
+    const { applyFilesState } = await import('@/lib/documents/repository/reconcile')
+    const { changeOf } = await import('@/lib/files/state-mapping')
+    const { filesDocument, searchable, FILE_ID } = await import('@/lib/files/files-document.fixtures')
     await as(OWNER, () =>
       db.execute(sql`
-        insert into documents (id, organization_id, scope, owner_user_id, created_by, filename, storage_key, collection_name, status, metadata)
-        values (${SETTLING}, ${ORG}, 'personal', ${OWNER}, ${OWNER}, 'Settling.pdf', 'k/5', 'personal_x', 'processing', '{"ingestJobId":"job-settle"}'::jsonb)`)
+        insert into documents (id, organization_id, scope, owner_user_id, created_by, filename, file_id, collection_name, status, metadata)
+        values (${SETTLING}, ${ORG}, 'personal', ${OWNER}, ${OWNER}, 'Settling.pdf', ${FILE_ID}::uuid, 'personal_x', 'processing', ${JSON.stringify({ filesFile: FILE_ID, filesRound: 0 })}::jsonb)`)
     )
-    const settle = () =>
-      setDocumentReconciledStatus(SETTLING, ORG, { status: 'completed', errorMessage: null }, { status: 'processing', jobId: 'job-settle' })
+    const settle = async (): Promise<boolean> =>
+      (await applyFilesState(ORG, SETTLING, 1, (row) => changeOf(row, filesDocument(SETTLING, searchable())))) !== null
     expect(await withTenant({ organizationId: ORG }, settle)).toBe(false)
     expect(await withSystemReader(ORG, 'ingestion', settle)).toBe(true)
     expect(await ids(OWNER, sql`select id from documents where id = ${SETTLING} and status = 'completed'`)).toEqual([SETTLING])
   })
 
   it('counts every personal shelf toward the office quota for anyone, as totals and never as rows', async () => {
-    const { sumStorageBytes, aggregateStorageUsage } = await import('@/lib/storage/repository')
-    await as(OWNER, () => db.execute(sql`update documents set file_size = 7000 where id = ${DOCUMENT}`))
-    await as(OWNER, () => db.execute(sql`update documents set file_size = 300 where id = ${OFFICE_DOCUMENT}`))
-    expect(await as(COLLEAGUE, () => sumStorageBytes(ORG))).toBeGreaterThanOrEqual(7300)
-    expect((await as(COLLEAGUE, () => aggregateStorageUsage(ORG))).personal.bytes).toBeGreaterThanOrEqual(7000)
+    const { files } = await import('@/lib/files/client')
+    const { aggregateStorageUsage } = await import('@/lib/storage/repository')
+    const usage = vi.spyOn(files, 'usage').mockResolvedValue({
+      bytes: 7300,
+      homes: [
+        { home: `personal.${OWNER}`, bytes: 7000, files: 1 },
+        { home: 'office', bytes: 300, files: 1 },
+      ],
+    })
+
+    const counted = await as(COLLEAGUE, () => aggregateStorageUsage(ORG))
+
+    expect(counted.personal.bytes).toBe(7000)
+    expect(counted.personal.documents).toBeGreaterThanOrEqual(1)
+    expect(counted.total.bytes).toBe(7300)
     expect(await ids(COLLEAGUE, sql`select id from documents where id = ${DOCUMENT}`)).toEqual([])
+    usage.mockRestore()
   })
 
   it('holds a personal row to its owner and keeps it out of every project', async () => {
     await expect(
       as(OWNER, () =>
         db.execute(sql`
-          insert into documents (organization_id, scope, created_by, filename, storage_key, collection_name)
-          values (${ORG}, 'personal', ${OWNER}, 'ownerless.pdf', 'k/4', 'personal_x')`)
+          insert into documents (organization_id, scope, created_by, filename, file_id, collection_name)
+          values (${ORG}, 'personal', ${OWNER}, 'ownerless.pdf', gen_random_uuid(), 'personal_x')`)
       )
     ).rejects.toThrow()
   })

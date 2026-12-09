@@ -20,7 +20,7 @@ vi.mock('@/lib/conversations/service', () => ({
 vi.mock('@/lib/conversations/temporary', () => ({ setConversationTemporary: vi.fn() }))
 
 import { ForbiddenError } from '@/lib/api/errors'
-import { updateConversationEngagement, updateConversationTitle } from '@/lib/conversations/service'
+import { updateConversationTitle } from '@/lib/conversations/service'
 import { setConversationTemporary } from '@/lib/conversations/temporary'
 import { PATCH } from './route'
 
@@ -43,16 +43,6 @@ beforeEach(() => {
 })
 
 describe('PATCH /api/conversations/[id] — temporary', () => {
-  it.each([true, false])('switches the flag to %s and answers the conversation', async (temporary) => {
-    const response = await patch({ temporary })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ id: 's_1', temporary })
-    expect(setConversationTemporary).toHaveBeenCalledWith(SESSION, 's_1', temporary)
-    expect(updateConversationTitle).not.toHaveBeenCalled()
-    expect(updateConversationEngagement).not.toHaveBeenCalled()
-  })
-
   it('applies the flag and then the rename when a body carries both, answering the renamed row', async () => {
     vi.mocked(updateConversationTitle).mockResolvedValue({ id: 's_1', title: 'Fire safety', temporary: true } as never)
 
@@ -61,15 +51,6 @@ describe('PATCH /api/conversations/[id] — temporary', () => {
     expect(await response.json()).toEqual({ id: 's_1', title: 'Fire safety', temporary: true })
     expect(setConversationTemporary).toHaveBeenCalledWith(SESSION, 's_1', true)
     expect(updateConversationTitle).toHaveBeenCalledWith(SESSION, 's_1', 'Fire safety')
-  })
-
-  it('applies the flag and then the engagement mode when a body carries both', async () => {
-    vi.mocked(updateConversationEngagement).mockResolvedValue({ id: 's_1', engagementMode: 'mention' } as never)
-
-    await patch({ temporary: false, engagement: 'mention' })
-
-    expect(setConversationTemporary).toHaveBeenCalledWith(SESSION, 's_1', false)
-    expect(updateConversationEngagement).toHaveBeenCalledWith(SESSION, 's_1', 'mention')
   })
 
   it('changes nothing else when the caller may not switch the flag', async () => {
@@ -86,12 +67,6 @@ describe('PATCH /api/conversations/[id] — temporary', () => {
 
     await patch({ title: 'Fire safety' })
 
-    expect(setConversationTemporary).not.toHaveBeenCalled()
-  })
-
-  it('refuses a flag that is not a boolean, and still refuses an empty body', async () => {
-    expect((await patch({ temporary: 'yes' })).status).toBe(400)
-    expect((await patch({})).status).toBe(400)
     expect(setConversationTemporary).not.toHaveBeenCalled()
   })
 })

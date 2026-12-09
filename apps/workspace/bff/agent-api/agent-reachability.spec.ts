@@ -29,6 +29,10 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
+    category: 'ui-state',
+    reason: 'the picture the model viewer renders in the person’s browser as they set a view on a mark; an agent sets no view in a browser, and a BCF file brings its pictures through model-marks-bcf-import',
+  },
   'POST /api/feedback/images': {
     category: 'other',
     reason: 'the image bytes the feedback editor uploads on paste or drop into the office bucket; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
@@ -40,6 +44,18 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'GET /api/feedback/images/[mediaId]': {
     category: 'other',
     reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
+  },
+  'POST /api/documents/zip': {
+    category: 'other',
+    reason: '„Als ZIP herunterladen“ packs files a person hands on into one archive for their browser to save; an agent reads each file through document-download and needs no archive',
+  },
+  'POST /api/documents/zip/download': {
+    category: 'other',
+    reason: 'the archive itself, streamed to the browser that asked through a form; an agent reads each file through document-download and needs no archive',
+  },
+  'GET /api/documents/copy-targets': {
+    category: 'other',
+    reason: 'the shelves the „Kopieren nach …“ picker offers a person; an agent names the shelf in document-copy-run-start’s `target`, finds projects through project-list, and the run checks the write itself',
   },
   'POST /api/proposals/apply-many': {
     category: 'other',
@@ -64,6 +80,18 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'POST /api/personal-shelf/folders/ensure': {
     category: 'other',
     reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
+  },
+  'GET /api/personal-shelf/bin': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+  },
+  'POST /api/personal-shelf/bin/[folderId]/restore': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+  },
+  'DELETE /api/personal-shelf/bin/[folderId]': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
   },
   'GET /api/ris/document': {
     category: 'external-service',
@@ -112,6 +140,18 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/conversations/[id]/messages/[messageId]/stopped': {
     category: 'ui-state',
     reason: 'cuts an answer to the text the Stop button had on screen; only the browser knows what it showed',
+  },
+  'GET /api/documents/[id]/view': {
+    category: 'ui-state',
+    reason: 'an uploaded HTML document rendered as a page, served only into the viewer’s sandboxed frame; an agent reads its bytes through document-file-get or hands on document-download',
+  },
+  'GET /api/conversations/[id]/draft/view': {
+    category: 'ui-state',
+    reason: 'an HTML draft rendered as a live page, served only into the chat’s sandboxed frame; an agent reads the draft through conversation-draft-get',
+  },
+  'POST /api/documents/[id]/review/visit': {
+    category: 'ui-state',
+    reason: 'marks when the person last opened the sheet, so the panel shows what came since; an agent reading it is no visit',
   },
   'GET /api/documents/[id]/snap-targets': {
     category: 'ui-state',
@@ -174,6 +214,8 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'DELETE /api/organization/roles/[slug]': 'access',
   'POST /api/projects/[id]/members': 'access',
   'DELETE /api/projects/[id]/members/[assignmentId]': 'access',
+  'POST /api/documents/[id]/review/guests': 'access',
+  'DELETE /api/documents/[id]/review/guests/[linkId]': 'access',
   'GET /api/organization/llm-credentials': 'secret',
   'POST /api/organization/llm-credentials': 'secret',
   'DELETE /api/organization/llm-credentials/[id]': 'secret',
@@ -243,7 +285,7 @@ interface Handler {
   readonly wrapper: string | undefined
 }
 
-const NOT_PERSON_FACING_WRAPPERS: readonly string[] = ['internalApiRoute', 'publicApiRoute']
+const NOT_PERSON_FACING_WRAPPERS: readonly string[] = ['internalApiRoute', 'publicApiRoute', 'guestApiRoute']
 
 const isMethod = (name: string): boolean => METHODS.some((method) => method === name)
 

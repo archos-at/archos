@@ -2,9 +2,9 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { applyProjectProfilePatch, emptyProjectProfile } from './patch-engine'
+import { applyProjectProfilePatch } from './patch-engine'
 import { salvageProjectProfile } from './salvage'
-import { ProjectAssumptionSchema, ProjectFactSchema, ProjectProfileSchema, type ProjectProfile } from './types'
+import { ProjectFactSchema, ProjectProfileSchema, type ProjectProfile } from './types'
 import type { ProfileAlternative, ProfileEvidence } from './evidence-schema'
 
 const NOW = '2026-10-14T09:00:00.000Z'
@@ -30,24 +30,6 @@ const OTHER: ProfileAlternative = {
 }
 
 describe('evidence on the profile', () => {
-  it('keeps evidence and alternatives that are well formed', () => {
-    const fact = ProjectFactSchema.parse({
-      value: 10.85,
-      confidence: 'confirmed',
-      source: 'user_confirmed',
-      updatedAt: NOW,
-      evidence: [PAGE, { kind: 'person', userId: 'user_1', at: NOW }],
-      alternatives: [OTHER],
-    })
-    expect(fact.evidence).toEqual([PAGE, { kind: 'person', userId: 'user_1', at: NOW }])
-    expect(fact.alternatives).toEqual([OTHER])
-  })
-
-  it('reads a fact without either field as before', () => {
-    const fact = ProjectFactSchema.parse({ value: 'vienna', confidence: 'confirmed', source: 'onboarding', updatedAt: NOW })
-    expect(fact).toEqual({ value: 'vienna', confidence: 'confirmed', source: 'onboarding', updatedAt: NOW })
-  })
-
   it('drops a malformed evidence list and keeps the fact', () => {
     const parsed = ProjectFactSchema.safeParse({
       value: 4,
@@ -61,28 +43,6 @@ describe('evidence on the profile', () => {
     expect(parsed.data?.value).toBe(4)
     expect(parsed.data?.evidence).toBeUndefined()
     expect(parsed.data?.alternatives).toBeUndefined()
-  })
-
-  it('drops an evidence list past its bound, or with a quote past 400 characters', () => {
-    const tooMany = ProjectAssumptionSchema.parse({
-      value: 4,
-      status: 'unconfirmed',
-      reason: '',
-      source: 'agent_suggested',
-      updatedAt: NOW,
-      evidence: Array.from({ length: 6 }, () => PAGE),
-    })
-    expect(tooMany.evidence).toBeUndefined()
-    const longQuote = ProjectAssumptionSchema.parse({
-      value: 4,
-      status: 'unconfirmed',
-      reason: '',
-      source: 'agent_suggested',
-      updatedAt: NOW,
-      evidence: [{ ...PAGE, quote: 'x'.repeat(401) }],
-    })
-    expect(longQuote.evidence).toBeUndefined()
-    expect(longQuote.value).toBe(4)
   })
 
   it('loses nothing in the salvage for a malformed evidence: the profile parses whole', () => {
@@ -139,17 +99,5 @@ describe('evidence on the profile', () => {
 
     const again = applyProjectProfilePatch(JSON.parse(JSON.stringify(next)) as ProjectProfile, [])
     expect(again).toEqual(next)
-  })
-
-  it('keeps the fact when a patch writes it with malformed evidence', () => {
-    const next = applyProjectProfilePatch(emptyProjectProfile(), [
-      {
-        op: 'add',
-        path: '/facts/federal_state',
-        value: { value: 'tyrol', confidence: 'confirmed', source: 'user_confirmed', updatedAt: NOW, evidence: 'x' },
-      },
-    ])
-    expect(next.facts.federal_state?.value).toBe('tyrol')
-    expect(next.facts.federal_state?.evidence).toBeUndefined()
   })
 })

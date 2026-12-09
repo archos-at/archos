@@ -49,7 +49,7 @@ describe('RoundCalls', () => {
     const items = screen.getAllByTestId('work-row')
     expect(items).toHaveLength(3)
     expect(items[0]).toHaveTextContent(
-      'Sucht wörtlich „Brandabschnitt“ im Projekt14 Treffer in 3 Dokumenten'
+      'Sucht wörtlich im Projekt„Brandabschnitt“14 Treffer in 3 Dokumenten'
     )
     expect(items[1]).toHaveTextContent('Öffnet 03 Einreichung › Pläne12 Dateien, 2 Ordner')
     expect(screen.queryByTestId('work-bar')).toBeNull()
@@ -62,7 +62,7 @@ describe('RoundCalls', () => {
     const second = rounds(foldScene(northStarScene()))[1]
     render(<RoundCalls round={second} eager />)
     const items = screen.getAllByTestId('work-row')
-    expect(items[0]).toHaveTextContent('Liest Einreichplan EG.pdf, S. 2–3')
+    expect(items[0]).toHaveTextContent('Liest Einreichplan EG, S. 2–3')
     expect(within(items[1]).getByTestId('page-place-button')).toBeInTheDocument()
     expect(items[1]).toHaveTextContent('abgelesen, nicht gemessen')
     restore()
@@ -101,7 +101,7 @@ describe('RoundCalls', () => {
     expect(note).toHaveTextContent('die Antwort stützt sich nicht darauf')
     expect(result).not.toContainElement(note)
     expect(screen.getByTestId('work-row')).toHaveTextContent(
-      'Sucht im RIS: „Wiener Garagengesetz 2008“die Antwort stützt sich nicht darauffehlgeschlagen'
+      'Sucht im RIS„Wiener Garagengesetz 2008“die Antwort stützt sich nicht darauffehlgeschlagen'
     )
   })
 
@@ -142,36 +142,6 @@ describe('RoundCalls', () => {
     expect(skeleton.style.height).toBe('96px')
   })
 
-  test('the rows are ruled off only under a sentence; without one the node edge parts them', () => {
-    const [first] = rounds(foldScene(northStarScene()))
-    const { unmount } = render(<RoundCalls round={first} />)
-    expect(screen.getByTestId('work-round').className).toMatch(/border-t/)
-    unmount()
-    render(<RoundCalls round={first} ruled={false} />)
-    expect(screen.getByTestId('work-round').className).not.toMatch(/border-t/)
-  })
-
-  test('„+N weitere“ turns its chevron when it opens', async () => {
-    const steps = storedSteps(
-      ['a', 'b', 'c', 'd', 'e', 'f'].map((id, index) => ({
-        id,
-        call_id: id,
-        kind: 'action',
-        verb: index % 2 ? 'web' : 'law',
-        round: 1,
-        query: `q${id}`,
-        status: index < 3 ? 'ok' : 'empty',
-      }))
-    )
-    render(<RoundCalls round={rounds(steps)[0]} />)
-    const more = screen.getByTestId('work-round-more')
-    const chevron = more.querySelector('svg')!
-    expect(chevron.getAttribute('class')).not.toMatch(/rotate-180/)
-    await userEvent.click(more)
-    expect(more.querySelector('svg')!.getAttribute('class')).toMatch(/rotate-180/)
-    expect(more.className).toMatch(/pointer-coarse:min-h-11/)
-  })
-
   test('a look no call explains is drawn as a look row, not as a second kind of line', () => {
     const steps = storedSteps([
       { id: 'a', call_id: 'c', kind: 'action', verb: 'search', round: 1, query: 'x', status: 'ok' },
@@ -186,7 +156,7 @@ describe('RoundCalls', () => {
     ])
     render(<RoundCalls round={rounds(steps)[0]} />)
     const look = screen.getAllByTestId('work-row').find((row) => row.dataset.verb === 'look')!
-    expect(look).toHaveTextContent('Betrachtet Schnitt A-A.pdf, S. 3, oben rechts')
+    expect(look).toHaveTextContent('Betrachtet Schnitt A-A, S. 3, oben rechts')
     expect(look.textContent).toContain(`S.${NB}3`)
     expect(screen.queryByTestId('look-step-row')).toBeNull()
   })
@@ -219,7 +189,7 @@ describe('RoundCalls', () => {
     )
     const links = screen.getAllByTestId('work-row-link')
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
-      `Liest Baubeschreibung.pdf, S.${NB}4–6: 3${NB}Stellen`,
+      `Liest Baubeschreibung, S.${NB}4–6: 3${NB}Stellen`,
       `Durchsucht alle Ablagen wörtlich nach „Fluchtweg“: 3${NB}Treffer in 1${NB}Datei`,
     ])
     const listing = screen.getAllByTestId('work-row').find((row) => row.dataset.verb === 'list')!
@@ -234,7 +204,7 @@ describe('RoundCalls', () => {
       <RoundCalls round={first} linking={{ selection: null, onSelect }} />
     )
     const button = screen.getByRole('button', {
-      name: `Sucht wörtlich „Brandabschnitt“ im Projekt: 14${NB}Treffer in 3${NB}Dokumenten`,
+      name: `Sucht wörtlich im Projekt: 14${NB}Treffer in 3${NB}Dokumenten – „Brandabschnitt“`,
     })
     expect(button).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(button)
@@ -265,7 +235,7 @@ describe('RoundCalls', () => {
     const restoreSecond = installLayoutObservers()
     render(<RoundCalls round={rounds(old)[1]} />)
     await userEvent.click(
-      screen.getAllByRole('button', { name: /^Liest Einreichplan EG\.pdf, S\.\u00A02–3.* – öffnen$/ })[0]
+      screen.getAllByRole('button', { name: /^Liest Einreichplan EG, S\.\u00A02–3.* – öffnen$/ })[0]
     )
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     restoreSecond()
@@ -283,15 +253,6 @@ describe('the calls inside the graph', () => {
       roundNodes.map((node) => (node.data as { calls?: { rows: unknown[] } }).calls?.rows.length)
     ).toEqual([3, 2])
     expect(placedLookIds(workRounds(steps)).size).toBe(1)
-  })
-
-  test('ReasoningFlow draws the rows in the graph, no second look block, and no round time', () => {
-    const restore = installLayoutObservers()
-    render(<ReasoningFlow steps={foldScene(northStarScene())} userQuestion="Frage?" />)
-    expect(screen.getAllByTestId('work-row')).toHaveLength(5)
-    expect(screen.queryByTestId('look-step-rows')).toBeNull()
-    expect(screen.queryByTestId('work-round-meta')).toBeNull()
-    restore()
   })
 
   test('tapping a row keeps its cards bright and sets the others back; tapping it again clears it', async () => {

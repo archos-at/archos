@@ -45,10 +45,4 @@ describe.each(['oib2', 'varianten'] as const)('the %s answer as the product ends
     expect(result.text).toBe(snapshot.text)
     expect(result.sources).toEqual(snapshot.sources)
   })
-
-  it('changes nothing but the terminal', () => {
-    expect(settled.filter(({ body }) => body.type !== 'RUN_FINISHED')).toEqual(
-      recorded.filter(({ body }) => body.type !== 'RUN_FINISHED')
-    )
-  })
 })

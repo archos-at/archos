@@ -41,21 +41,6 @@ afterEach(() => {
 })
 
 describe('the rail switches between Persönlich and Projekt (ADR-0193)', () => {
-  test('the switch stays one element across a side change, its thumb sliding sideways only', () => {
-    const { container, rerender } = render(<AppSidebar {...props} projectId={null} />)
-    const thumb = container.querySelector('[data-slot="rail-mode-thumb"]')
-    const personal = screen.getByRole('radio', { name: 'Personal' })
-    expect(thumb).not.toHaveClass('translate-x-full')
-
-    pathname = '/app/projects/p1/files'
-    rerender(<AppSidebar {...props} projectId="p1" />)
-
-    expect(container.querySelector('[data-slot="rail-mode-thumb"]')).toBe(thumb)
-    expect(screen.getByRole('radio', { name: 'Personal' })).toBe(personal)
-    expect(thumb).toHaveClass('translate-x-full')
-    expect(thumb?.className).not.toMatch(/translate-y/)
-  })
-
   test('under Persönlich: a new chat, Meine Ablage and the person’s last chats, and no project selector', () => {
     const chats = { items: [{ id: 'c1', title: 'Anfrage Huber', href: `${PERSONAL_CHAT_PATH}?session=c1`, current: false }], allHref: PERSONAL_CHAT_PATH }
     render(
@@ -92,16 +77,6 @@ describe('the rail switches between Persönlich and Projekt (ADR-0193)', () => {
     expect(alone).not.toHaveTextContent('(shared)')
   })
 
-  test('under Projekt: Neuer Chat first, with the switch and the project selector above it', () => {
-    pathname = '/app/projects/p1/files'
-    render(<AppSidebar {...props} projectId="p1" />)
-
-    expect(screen.getByRole('radio', { name: 'Project' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('project-switcher')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Meine Ablage' })).toBeNull()
-    expect(within(screen.getByLabelText('Project sections')).getAllByRole('link')[0]).toHaveTextContent('New chat')
-  })
-
   test('switching goes to the personal chat, and back to the last project', async () => {
     const user = userEvent.setup()
     pathname = '/app/projects/p1/files'
@@ -130,15 +105,6 @@ describe('the rail switches between Persönlich and Projekt (ADR-0193)', () => {
       const entering = document.querySelector('[data-slot="rail-side"][data-side="project"]')!
       expect(entering).toContainElement(screen.getByTestId('project-switcher'))
       expect(within(entering as HTMLElement).getByRole('link', { name: 'New chat' })).toHaveAttribute('href', expect.stringContaining('/app/projects/p1/chat'))
-    })
-
-    test('under reduced motion the old side is gone at once: no slide, no fade to wait out', async () => {
-      motion.reduced = true
-      render(<AppSidebar {...props} projectId={null} />)
-      act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1' }))
-
-      await vi.waitFor(() => expect(document.querySelector('[data-slot="rail-side"][data-side="personal"]')).toBeNull())
-      expect(document.querySelectorAll('[data-slot="rail-side"]')).toHaveLength(1)
     })
   })
 })

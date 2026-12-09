@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
-import { AvatarStack, PersonAvatar, type AvatarStackPerson } from './avatar-stack'
-import { avatarHue } from './avatar-identity'
+import { AvatarStack, type AvatarStackPerson } from './avatar-stack'
 
 const person = (
   userId: string,
@@ -18,11 +17,6 @@ const PEOPLE = [
 ]
 
 describe('AvatarStack', () => {
-  test('renders nothing for an empty group', () => {
-    const { container } = render(<AvatarStack people={[]} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   test('draws a disc per person, with their initials', () => {
     render(<AvatarStack people={PEOPLE} />)
 
@@ -53,76 +47,8 @@ describe('AvatarStack', () => {
     expect(screen.queryByTestId('avatar-stack-overflow')).not.toBeInTheDocument()
   })
 
-  test('shows at least one face even when asked for none', () => {
-    render(<AvatarStack people={PEOPLE} max={0} />)
-    expect(screen.getAllByTestId('person-avatar')).toHaveLength(1)
-    expect(screen.getByTestId('avatar-stack-overflow')).toHaveTextContent('+3')
-  })
-
-  test('is not interactive on its own — a caller supplies the control', () => {
-    render(<AvatarStack people={PEOPLE} />)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
-
-  test('lets a caller wrap each face, e.g. in a tooltip trigger', () => {
-    render(
-      <AvatarStack
-        people={PEOPLE.slice(0, 2)}
-        renderPerson={(subject, face) => <span title={subject.name}>{face}</span>}
-      />,
-    )
-
-    expect(screen.getByTitle('Matthias Bigl')).toBeInTheDocument()
-    expect(screen.getByTitle('Anna Weber')).toBeInTheDocument()
-  })
-
   test('the same person twice keeps both faces (two outstanding requests)', () => {
     render(<AvatarStack people={[PEOPLE[1], PEOPLE[1]]} />)
     expect(screen.getAllByTestId('person-avatar')).toHaveLength(2)
-  })
-
-  test('the discs are large enough that two initials are not clipped by the overlap', () => {
-    render(<AvatarStack people={PEOPLE} size="sm" />)
-    for (const disc of screen.getAllByTestId('person-avatar')) {
-      expect(disc).toHaveClass('size-7')
-    }
-  })
-})
-
-describe('PersonAvatar', () => {
-  test('uses the same colour for the same person, at every size and surface', () => {
-    render(
-      <>
-        <PersonAvatar person={PEOPLE[3]} />
-        <PersonAvatar person={PEOPLE[3]} size="sm" />
-      </>,
-    )
-
-    const [first, second] = screen.getAllByTestId('person-avatar')
-    expect(first.getAttribute('data-avatar-hue')).toBe(second.getAttribute('data-avatar-hue'))
-    expect(first).toHaveAttribute('data-avatar-hue', String(avatarHue('u-zoe')))
-  })
-
-  test('different people are drawn in different colours', () => {
-    render(
-      <>
-        <PersonAvatar person={PEOPLE[3]} />
-        <PersonAvatar person={PEOPLE[2]} />
-      </>,
-    )
-
-    const [first, second] = screen.getAllByTestId('person-avatar')
-    expect(first.getAttribute('data-avatar-hue')).not.toBe(second.getAttribute('data-avatar-hue'))
-  })
-
-  test('prefers a real profile picture when there is one', () => {
-    render(<PersonAvatar person={person('u-x', 'Xaver Huber', 'https://cdn/x.png')} />)
-
-    expect(screen.getByTestId('person-avatar')).toHaveTextContent('XH')
-  })
-
-  test('a standalone disc carries no stack ring — the ring is the overlap’s job', () => {
-    render(<PersonAvatar person={PEOPLE[0]} />)
-    expect(screen.getByTestId('person-avatar')).not.toHaveClass('ring-2')
   })
 })

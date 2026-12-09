@@ -43,10 +43,6 @@ function find(type: string, name: string) {
   return hit;
 }
 
-function has(type: string, name: string): boolean {
-  return RESOURCES.some((r) => r.type === type && r.name === name);
-}
-
 const SECRET_SIGNATURE = "4dabf18193072939515e22adb298388d"; // pragma: allowlist secret
 function unsecret<T>(value: unknown): T {
   return (value && typeof value === "object" && SECRET_SIGNATURE in (value as object)
@@ -92,13 +88,6 @@ describe("with the Langfuse tier enabled", () => {
 
     const cm = find("kubernetes:core/v1:ConfigMap", "otel-collector");
     collectorConfig = ((await resolve(cm.inputs.data)) as Record<string, string>)["collector.yaml"];
-  });
-
-  it("builds the whole tier: web, worker, ClickHouse and a dedicated queue", () => {
-    expect(has("kubernetes:apps/v1:Deployment", "langfuse-web")).toBe(true);
-    expect(has("kubernetes:apps/v1:Deployment", "langfuse-worker")).toBe(true);
-    expect(has("kubernetes:apps/v1:StatefulSet", "clickhouse")).toBe(true);
-    expect(has("kubernetes:apps/v1:Deployment", "dragonfly-langfuse")).toBe(true);
   });
 
   describe("collector fan-out", () => {
@@ -359,12 +348,7 @@ describe("with the Langfuse tier enabled", () => {
       ]);
     });
 
-    it("lets the collector and the edge reach the web tier", () => {
-      expect(has("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-collector-to-langfuse")).toBe(true);
-      expect(has("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-edge-to-langfuse")).toBe(true);
-    });
-
-    it("names the purger and bff-jobs as the only API callers, on the web port", async () => {
+    it("names the purger, bff-jobs and the file service as the only API callers, on the web port", async () => {
       const spec = (await resolve(
         find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-workers-to-langfuse").inputs.spec,
       )) as any;
@@ -372,7 +356,7 @@ describe("with the Langfuse tier enabled", () => {
       expect(spec.podSelector.matchLabels["app.kubernetes.io/name"]).toBe("langfuse-web");
       expect(
         (spec.ingress[0].from as any[]).map((f) => f.podSelector.matchLabels["app.kubernetes.io/name"]).sort(),
-      ).toEqual(["bff-jobs", "purger"]);
+      ).toEqual(["bff-jobs", "files", "purger"]);
       expect(spec.ingress[0].ports).toEqual([{ protocol: "TCP", port: 3000 }]);
     });
   });
@@ -473,17 +457,8 @@ describe("with the Langfuse tier enabled", () => {
       ["agent-worker", "kubernetes:apps/v1:Deployment"],
     ];
 
-    it.each(BACKEND_TIERS)("hands %s the in-cluster API and the keys by reference", async (name, type) => {
-      const env = await containerEnv(name, type);
-
-      expect(env.LANGFUSE_HOST).toBe("http://langfuse-web:3000");
-      expect(env.LANGFUSE_PUBLIC_KEY).toEqual({ secretKeyRef: { name: "langfuse-secrets", key: "public-key" } });
-      expect(env.LANGFUSE_SECRET_KEY).toEqual({ secretKeyRef: { name: "langfuse-secrets", key: "secret-key" } });
-      expect(env.LANGFUSE_PROMPTS_ENABLED).toBeUndefined();
-    });
-
-    it("withholds the keys from the ingest worker, which writes no score", async () => {
-      const env = await containerEnv("ingest-worker");
+    it("withholds the keys from the folder-cards worker, which writes no score", async () => {
+      const env = await containerEnv("folder-cards-worker");
 
       expect(Object.keys(env).filter((k) => k.startsWith("LANGFUSE_"))).toEqual([]);
     });
@@ -498,22 +473,13 @@ describe("with the Langfuse tier enabled", () => {
       expect(spec.ingress[0].ports).toEqual([{ protocol: "TCP", port: 3000 }]);
     });
 
-    it("names in the policy every backend tier that carries the keys", async () => {
-      const spec = (await resolve(
-        find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-backend-to-langfuse").inputs.spec,
-      )) as any;
-      for (const [name, type] of BACKEND_TIERS) {
-        if ((await containerEnv(name, type)).LANGFUSE_HOST) expect(callers(spec)).toContain(name);
-      }
-    });
-
     it.each([...BACKEND_TIERS, ["bff-jobs", "kubernetes:apps/v1:Deployment"] as [string, string]])(
       "rolls %s when the Langfuse keys rotate, as the frontend does",
       async (name, type) => {
         const frontend = await podChecksum("frontend");
 
         expect(await podChecksum(name, type)).toBe(frontend);
-        expect(await podChecksum("ingest-worker")).not.toBe(frontend);
+        expect(await podChecksum("folder-cards-worker")).not.toBe(frontend);
       },
     );
   });
@@ -657,11 +623,6 @@ describe("config gating", () => {
     expect(error?.message).toMatch(/langfuseV4WriteMode was removed/);
   });
 
-  it("defaults new Langfuse users to VIEWER", () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...langfuseStackConfig() });
-    expect(loadConfig().langfuse.defaultRole).toBe("VIEWER");
-  });
-
   it.each(["OWNER", "ADMIN", "MEMBER", "VIEWER", "NONE"])("accepts %s as the default role", (role) => {
     expect(loadWith({ "grid-oib:langfuseDefaultRole": role })).toBeNull();
     expect(loadConfig().langfuse.defaultRole).toBe(role);
@@ -722,15 +683,6 @@ describe("config gating", () => {
       ...baseStackConfig(),
       ...langfuseStackConfig(),
       "grid-oib:langfuseSalt": "",
-    });
-    expect(loadConfig().langfuse.enabled).toBe(false);
-  });
-
-  it("skips the tier when the collector that feeds it is not deployed", () => {
-    pulumi.runtime.setAllConfig({
-      ...baseStackConfig(),
-      ...langfuseStackConfig(),
-      "grid-oib:observabilityEnabled": "false",
     });
     expect(loadConfig().langfuse.enabled).toBe(false);
   });

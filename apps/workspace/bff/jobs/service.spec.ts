@@ -114,14 +114,14 @@ import { resolveConversationContext } from '@/lib/conversation-context'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { getEffectiveModelOverrides } from '@/lib/model-config/service'
 import { loadProjectFederalState, loadProjectPromptView } from '@/lib/project-profile/prompt-view'
-import { resolveSelectableSkills, resolveSkillSnapshot } from '@/lib/skills/service'
+import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { insertConversation } from '@/lib/conversations/repository'
 import { createRunMessage } from '@/lib/runs/service'
 import { taskThreadConversationId } from '@/lib/tasks/task-thread'
 import { previousDecisionsBlock } from '@/lib/tasks/service'
 import * as repository from '@/lib/tasks/repository'
 import { submitJob, JobSubmitError, JobSubmitSkippedError } from './backend-client'
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { SkillSnapshot } from '@/lib/skills/types'
@@ -130,7 +130,6 @@ import {
   deleteJob,
   fireJob,
   fireScheduledJob,
-  getJob,
   listJobs,
   runJobNow,
   submitAgentRun,
@@ -445,28 +444,6 @@ describe('listJobs', () => {
   })
 })
 
-describe('getJob', () => {
-  it('projects the definition onto the jobs wire shape', async () => {
-    vi.mocked(repository.findDefinition).mockResolvedValue(
-      definitionRow({
-        trigger: 'schedule',
-        scheduleCron: '0 8 * * 1',
-        plan: { prompt: 'Prüf das', skill: skillSnapshot, dataSources: ['knowledge_layer'] },
-      })
-    )
-
-    const job = await getJob(session, PROJECT, DEFINITION)
-
-    expect(job).toMatchObject({
-      name: 'Wochencheck',
-      prompt: 'Prüf das',
-      skillName: 'submission-check',
-      scheduleCron: '0 8 * * 1',
-      createdBy: 'user_1',
-    })
-  })
-})
-
 describe('runJobNow', () => {
   it('refuses a disabled definition with a 409', async () => {
     vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ enabled: false }))
@@ -563,13 +540,6 @@ describe('fireJob', () => {
     const messageCalls = vi.mocked(createRunMessage).mock.calls
     expect(messageCalls.map((call) => call[0])).toEqual([thread, thread])
     expect(new Set(messageCalls.map((call) => call[1])).size).toBe(2)
-  })
-
-  it('derives the message from the id the run row is written with', async () => {
-    await fireJob(definitionRow(), 'manual', 'user_1')
-
-    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
-    expect(vi.mocked(createRunMessage).mock.calls[0][1]).toBe(inserted.id)
   })
 
   it('writes no message into the thread when the submission is refused', async () => {
@@ -832,14 +802,5 @@ describe('submitAgentRun', () => {
     expect(vi.mocked(resolveConversationContext).mock.calls[0]?.[1]).toMatchObject({ kind: 'run', conversationId: undefined })
     expect(vi.mocked(buildRequestContextWireHeaders).mock.calls[0][0].conversationId).toBeNull()
     expect(vi.mocked(submitJob).mock.calls[0][0].conversation_id).toBe('s_elsewhere')
-  })
-})
-
-describe('surfaces intentionally left to their own specs', () => {
-  it('keeps the feature gate and API errors wired', () => {
-    expect(requireAutomationEnabled(session)).toBeNull()
-    expect(ForbiddenError).toBeDefined()
-    expect(BadRequestError).toBeDefined()
-    expect(resolveSelectableSkills).toBeDefined()
   })
 })

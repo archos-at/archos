@@ -97,20 +97,19 @@ vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn().mockResolvedValue({ id: 'proj-1', collectionName: 'proj_abc' }),
 }))
 
-vi.mock('@/lib/backend-proxy', () => ({
-  getBackendUrl: vi.fn().mockReturnValue('http://backend:8000'),
+vi.mock('@/lib/documents/declare-changed', () => ({
+  declareOrLeaveToReconcile: vi.fn(async () => true),
+  declareUnderFolders: vi.fn(async () => true),
 }))
 
+import { declareUnderFolders } from '@/lib/documents/declare-changed'
 import { updateProjectFolder } from './folder-service'
 
 const SESSION = { organizationId: 'org-1', userId: 'user-1' } as never
 
-let fetchSpy: ReturnType<typeof vi.fn>
-
 describe('updateProjectFolder', () => {
   beforeEach(() => {
-    fetchSpy = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchSpy)
+    vi.mocked(declareUnderFolders).mockClear()
     db.calls = []
     db.folders = [
       {
@@ -128,19 +127,18 @@ describe('updateProjectFolder', () => {
     ]
   })
 
-  it('mirrors the renamed path onto the backend', async () => {
+  it('declares the documents under the renamed path again', async () => {
     await updateProjectFolder({ projectId: 'proj-1', folderId: 'folder-1', name: 'Feuer' }, SESSION)
 
-    const body = JSON.parse(fetchSpy.mock.calls[0][1].body as string) as Record<string, unknown>
-    expect(body).toEqual({ from_path: 'Brandschutz', to_path: 'Feuer' })
+    expect(declareUnderFolders).toHaveBeenCalledWith({ kind: 'project', projectId: 'proj-1' }, 'org-1', ['Feuer'], 'folder rename')
   })
 
-  it('does not touch the backend when nothing actually moved', async () => {
+  it('declares nothing when nothing actually moved', async () => {
     await updateProjectFolder(
       { projectId: 'proj-1', folderId: 'folder-1', name: 'Brandschutz' },
       SESSION
     )
 
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(declareUnderFolders).not.toHaveBeenCalled()
   })
 })

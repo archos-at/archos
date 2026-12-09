@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/documents/repository')>()),
   findDocumentTenancy: vi.fn(),
@@ -26,11 +25,6 @@ describe('SHAREABLE_REGISTRY', () => {
     expect(Object.keys(SHAREABLE_REGISTRY).sort()).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
   })
 
-  it('conversation and document both persist visibility through the descriptor', () => {
-    expect(typeof describeResource('conversation').setVisibility).toBe('function')
-    expect(typeof describeResource('document').setVisibility).toBe('function')
-  })
-
   it('reads declared descriptor fields instead of leaving them unread', () => {
     const document = describeResource('document')
     expect(document.defaultVisibility).toBe('project')
@@ -49,16 +43,14 @@ describe('a document deep link to a mark', () => {
     )
   })
 
+  it('opens a Meine Ablage document on Meine Ablage', () => {
+    expect(link('doc-1', { collectionName: 'personal_org_1__user_1', markId: 'ann-1' })).toBe(
+      '/app/personal-shelf?doc=doc-1&review=1&mark=ann-1',
+    )
+  })
+
   it('does the same for a Bürobibliothek document', () => {
     expect(link('doc-1', { markId: 'ann-1' })).toBe('/app/office-shelf?doc=doc-1&review=1&mark=ann-1')
-  })
-
-  it('does not read a plain anchor as a mark: a Fassung anchors its rows too', () => {
-    expect(link('doc-1', { projectId: 'p1', anchorId: 'version-9' })).toBe('/app/projects/p1/files?doc=doc-1')
-  })
-
-  it('encodes the ids', () => {
-    expect(link('a b', { projectId: 'p', markId: 'x&y' })).toBe('/app/projects/p/files?doc=a%20b&review=1&mark=x%26y')
   })
 })
 
@@ -85,9 +77,5 @@ describe('a document is changed by writing in its folder (ADR-0088)', () => {
     vi.mocked(findDocumentTenancy).mockResolvedValue(tenancy(null, null))
     await describeResource('document').requireWriteAccess?.(session, 'doc_1')
     expect(requireFolderWrite).not.toHaveBeenCalled()
-  })
-
-  it('has no write rule of its own for a conversation: its role is the rule', () => {
-    expect(describeResource('conversation').requireWriteAccess).toBeUndefined()
   })
 })

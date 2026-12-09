@@ -24,13 +24,14 @@ import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
   CALLOUT_SLOT_INDEX,
   hasPlacedCalloutMarker,
+  onceEachCardMarker,
   remarkCardMarkers,
   unplacedCardIndices,
 } from '@/features/cards/card-markers'
 
 import { useChatStore } from '../../store'
 import { registerShownText, useAnswerRevealStore } from '../../stores/answer-reveal-store'
-import { answerRoundMachine, roundIsQuiet, roundIsReturning, roundReopened } from '../../lib/answer-round-machine'
+import { answerRoundMachine, roundIsQuiet, roundReopened } from '../../lib/answer-round-machine'
 import { useAnswerFileReferences } from '../../hooks/use-answer-file-references'
 
 import { usePacedText } from '../../hooks/use-paced-text'
@@ -184,7 +185,6 @@ export function useAgentResponseController({
     sendRound({ type: retracted ? 'retract' : 'resume' })
   }, [retracted, sendRound])
   const retractionFaded = retracted && roundIsQuiet(round)
-  const returning = roundIsReturning(round)
   const drawnContent = retracted ? (retractionFaded ? '' : lastWords.current) : shownContent
   const finishing = live && !isStreaming
   const beginReveal = useAnswerRevealStore((s) => s.begin)
@@ -198,7 +198,7 @@ export function useAgentResponseController({
     body,
     entries: sourceEntries,
     numbers: splitNumbers,
-  } = useMemo(() => splitAnswerBody(drawnContent), [drawnContent])
+  } = useMemo(() => splitAnswerBody(onceEachCardMarker(drawnContent)), [drawnContent])
   const citationNumbersKey = [...new Set([...splitNumbers, ...wireCitationNumbers(citations)])]
     .sort((a, b) => a - b)
     .join(',')
@@ -349,6 +349,7 @@ export function useAgentResponseController({
           content={actionsContent}
           body={actionsBody}
           documents={actionsDocuments}
+          cards={cards}
           conversationId={conversationId}
           messageId={messageId}
           pending={inert}
@@ -359,6 +360,7 @@ export function useAgentResponseController({
       actionsContent,
       actionsBody,
       actionsDocuments,
+      cards,
       conversationId,
       messageId,
       inert,
@@ -433,19 +435,11 @@ export function useAgentResponseController({
     const prose = proseRef.current
     if (!retracted || !frame || !prose) return
     if (frameHeight.current !== null) frame.style.minHeight = `${frameHeight.current}px`
-    if (retractionFaded) return
-    const controls = animate(prose, { opacity: [1, 0] }, retractionFade)
+    animate(prose, { opacity: [1, 0] }, retractionFade)
     return () => {
-      controls.stop()
-      prose.style.opacity = ''
+      if (prose.isConnected) animate(prose, { opacity: 1 }, bodyFade)
     }
-  }, [retracted, retractionFaded, retractionFade])
-  useLayoutEffect(() => {
-    const prose = proseRef.current
-    if (!returning || !prose) return
-    const controls = animate(prose, { opacity: [0, 1] }, bodyFade)
-    return () => controls.complete()
-  }, [returning, bodyFade])
+  }, [retracted, retractionFade, bodyFade])
   useLayoutEffect(() => {
     const frame = frameRef.current
     if (retracted || !frame || !frame.style.minHeight) return

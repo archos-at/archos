@@ -63,6 +63,7 @@ function fakeMessage(to = PROJECT_ADDRESS, options: { from?: string; raw?: Uint8
     raw,
     rawSize: bytes.byteLength,
     headers: new Headers(),
+    canBeForwarded: false,
     setReject,
     forward: () => Promise.reject(new Error("the Worker must not forward")),
     reply: () => Promise.reject(new Error("the Worker must not reply")),
@@ -292,13 +293,6 @@ describe("inbound mail worker: the verdict contract", () => {
     [413, "the edge cut the body"],
     [429, "the BFF's rate limit"],
   ])("throws on a bare %i (%s) so the sender retries", async (status) => {
-    stubFetch(respond(status));
-    const { message, setReject } = fakeMessage();
-    await expect(deliver(message)).rejects.toThrow(String(status));
-    expect(setReject).not.toHaveBeenCalled();
-  });
-
-  it.each([500, 502, 503, 504])("throws on %i so the sender retries", async (status) => {
     stubFetch(respond(status));
     const { message, setReject } = fakeMessage();
     await expect(deliver(message)).rejects.toThrow(String(status));

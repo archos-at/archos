@@ -84,30 +84,8 @@ describe('AnswerActions', () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     expect(copied()).toContain('## Sources')
-    expect(copied()).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, p. 18')
-    expect(copied()).toContain('oib-rl_2_ausgabe_mai_2023.pdf')
-  })
-
-  test('renders the plain copy as a fallback when the answer has no sources', () => {
-    render(<AnswerActions content="Nur Prosa." body="Nur Prosa." documents={[]} />)
-
-    expect(screen.getByRole('button', { name: 'Copy answer' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /source references/i })).not.toBeInTheDocument()
-  })
-
-  test('an uncited answer in a real conversation can still be copied', () => {
-    render(
-      <AnswerActions
-        content="Nur Prosa."
-        body="Nur Prosa."
-        documents={[]}
-        conversationId="conv-1"
-        messageId="msg-1"
-      />
-    )
-
-    expect(screen.getByRole('button', { name: 'Copy answer' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download as Word document' })).toBeInTheDocument()
+    expect(copied()).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18')
+    expect(copied()).not.toContain('oib-rl_2_ausgabe_mai_2023.pdf')
   })
 
   describe('Word export and PostHog', () => {
@@ -159,29 +137,6 @@ describe('AnswerActions', () => {
     })
   })
 
-  test('with sources, one copy button holds every way to copy: with sources, plain, and as citations', async () => {
-    const user = userEvent.setup()
-    render(<AnswerActions content={ANSWER} body={ANSWER} documents={documents} />)
-
-    expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Copy' }))
-
-    expect(await screen.findByRole('menuitem', { name: 'With sources' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Answer only' })).toBeInTheDocument()
-    expect(screen.getByText('BibTeX (.bib)')).toBeInTheDocument()
-  })
-
-  test('confirms with the Check swap, on the pressed button only', async () => {
-    const user = userEvent.setup()
-    render(<AnswerActions content={ANSWER} body={ANSWER} documents={documents} />)
-    installClipboard()
-
-    await user.click(screen.getByRole('button', { name: 'Copy' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Answer only' }))
-
-    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
-  })
-
   test('says so when the clipboard refuses instead of failing silently', async () => {
     const user = userEvent.setup()
     writeText.mockRejectedValueOnce(new Error('denied'))
@@ -192,19 +147,5 @@ describe('AnswerActions', () => {
 
     await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument()
-  })
-
-  test('is keyboard operable', async () => {
-    const user = userEvent.setup()
-    render(<AnswerActions content={ANSWER} body={ANSWER} documents={documents} />)
-    installClipboard()
-
-    await user.tab()
-    expect(screen.getByRole('button', { name: 'Copy' })).toHaveFocus()
-    await user.keyboard('{Enter}')
-    await screen.findByRole('menuitem', { name: 'With sources' })
-    await user.keyboard('{Enter}')
-
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
   })
 })

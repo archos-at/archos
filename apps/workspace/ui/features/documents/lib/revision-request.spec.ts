@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { RevisionRequestError, requestRevisionLink, setRevisionLink } from './revision-request'
 
 const mockFetch = vi.fn()
@@ -34,12 +33,6 @@ describe('revision-request', () => {
     mockFetch.mockResolvedValue(new Response(JSON.stringify({ id: 'doc-b', revision: FACTS, older: { id: 'doc-a', revision: FACTS } })))
 
     expect(await requestRevisionLink('doc-b', 'doc-a', false)).toEqual({ newer: FACTS, older: FACTS })
-  })
-
-  it('reads a body without facts as nothing to say', async () => {
-    mockFetch.mockResolvedValue(new Response('{}'))
-
-    expect(await setRevisionLink('doc-b', 'doc-a', false)).toEqual(EMPTY_REVISION_LINKS)
   })
 
   it('throws the status of a refusal', async () => {

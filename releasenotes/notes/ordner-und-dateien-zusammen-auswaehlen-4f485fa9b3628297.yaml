@@ -1,0 +1,17 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    In Dateien you can now select folders together with files, as in Finder:
+    Ctrl or Cmd + click, Shift + click, drawing a box and Ctrl + A take folders
+    too, and Ctrl + click on a folder selects it instead of opening it.
+  - >
+    "Verschieben", the selection's right-click menu or dragging a selected item
+    onto a folder moves files and folders together in one step, and a taken name
+    is asked about once, as before. One message counts what moved, and
+    "Rückgängig" moves all of it back.
+  - >
+    "Löschen" on a selection takes the selected folders to the Papierkorb with
+    everything in them. "Als ZIP herunterladen" packs them whole, beside the
+    selected files.

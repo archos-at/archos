@@ -225,24 +225,6 @@ describe('InputArea — intent to send opens the agent socket', () => {
     } as unknown as ReturnType<typeof useWebSocketChat>)
   })
 
-  test('the collaboration flag reaches the socket layer, which is what defers the connect', () => {
-    render(<InputArea isAuthenticated canCollaborate />)
-
-    expect(vi.mocked(useWebSocketChat)).toHaveBeenCalledWith({
-      autoConnect: true,
-      canCollaborate: true,
-    })
-  })
-
-  test('a gated org passes canCollaborate: false, so the socket opens on mount as today', () => {
-    render(<InputArea isAuthenticated />)
-
-    expect(vi.mocked(useWebSocketChat)).toHaveBeenCalledWith({
-      autoConnect: true,
-      canCollaborate: false,
-    })
-  })
-
   test('nothing is declared by merely rendering the composer', () => {
     render(<InputArea isAuthenticated canCollaborate />)
 

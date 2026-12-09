@@ -92,7 +92,10 @@ async function threadFor(
       conversation.createdBy === session.userId &&
       !conversation.deletedAt &&
       (await hasAskedInConversation(session.organizationId, conversation.id, session.userId))
-    if (!conversation || !continues) throw new NotFoundError('No ask of yours started that conversation.')
+    if (!conversation || !continues) throw new NotFoundError(
+        'No ask of yours started that conversation: an ask continues only a conversation an earlier ask started. ' +
+          'Omit conversationId to start one.',
+      )
     if (input.projectId && input.projectId !== conversation.projectId) {
       throw new ConflictError('That conversation belongs to another project. Omit projectId to continue it.', {
         reason: 'piloti-ask-project-mismatch',
@@ -249,14 +252,21 @@ async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<Ask
     const messageId = askAnswerMessageId(row.conversationId, row.id)
     const message = await findMessageInConversation(row.conversationId, messageId)
     if (message) {
+      const styles = (await citationStylesFor(row.organizationId)) ?? undefined
       const evidence = answerEvidence(message, {
         conversationId: row.conversationId,
         projectId: conversation?.projectId ?? null,
         origin: configuredAppOrigin(),
-        styles: (await citationStylesFor(row.organizationId)) ?? undefined,
+        styles,
       })
       const projectValue = await projectValuesFor(message.content, conversation?.projectId ?? null, row.organizationId)
-      answer = { messageId, text: answerTextForAgent(message.content, { projectValue }), ...evidence }
+      answer = { messageId, text: answerTextForAgent(message.content, {
+          projectValue,
+          cards: cardsOf(message.metadata),
+          citations: citationsOf(message.metadata),
+          answeredAt: message.createdAt,
+          styles,
+        }), ...evidence }
     }
   }
   return {
@@ -410,3 +420,9 @@ export async function recordAskOutcome(request: TurnOutcomeRequest): Promise<boo
   const ended = await withSystemReader(ask.organizationId, 'agent-host', () => endAsk(ask.organizationId, ask.id, askEndOf(request)))
   return ended !== null
 }
+
+const cardsOf = (metadata: unknown): unknown =>
+  typeof metadata === 'object' && metadata !== null ? (metadata as { cards?: unknown }).cards : undefined
+
+const citationsOf = (metadata: unknown): unknown =>
+  typeof metadata === 'object' && metadata !== null ? (metadata as { citations?: unknown }).citations : undefined

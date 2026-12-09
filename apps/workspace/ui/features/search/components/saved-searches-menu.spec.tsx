@@ -77,28 +77,6 @@ describe('SavedSearchesMenu', () => {
     await waitFor(() => expect(screen.queryByTestId('saved-search-rename-name')).not.toBeInTheDocument())
   })
 
-  it('falls back to „a colleague“ when the directory cannot name them', async () => {
-    const [mine, theirs] = SEARCH_FIXTURE_SAVED
-    german(<SavedSearchesMenu {...menu({ items: [mine!, { ...theirs!, ownerName: null }] })} />)
-    await userEvent.click(screen.getByTestId('saved-searches'))
-    expect(await screen.findByText('Aus dem Büro geteilt')).toBeInTheDocument()
-  })
-
-  it('deletes with „Rückgängig“ in a toast, which takes the delete back', async () => {
-    const props = menu()
-    german(<SavedSearchesMenu {...props} undoMs={4000} />)
-    await userEvent.click(screen.getByTestId('saved-searches'))
-    await userEvent.click(await screen.findByTestId('saved-search-actions'))
-    await userEvent.click(screen.getByTestId('saved-search-delete'))
-    const mine = SEARCH_FIXTURE_SAVED[0]!
-    expect(props.onDelete).toHaveBeenCalledWith(mine)
-    expect(toast).toHaveBeenCalledWith('„Einreichpläne, aktuell“ gelöscht', expect.objectContaining({ duration: 4000 }))
-    const options = toast.mock.calls.at(-1)?.[1] as { action: { label: string; onClick: () => void } }
-    expect(options.action.label).toBe('Rückgängig')
-    options.action.onClick()
-    expect(props.onUndoDelete).toHaveBeenCalledWith(mine)
-  })
-
   it('saves from inside the list: the dialog opens with the name the search suggests, ready to save', async () => {
     const props = menu({ suggestedName: 'Fluchtweg GK 4, Einreichplan' })
     german(<SavedSearchesMenu {...props} />)

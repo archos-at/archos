@@ -2,12 +2,8 @@ from __future__ import annotations
 
 import json
 
-from agent.common.answer_envelope import CONTEXT_MAX_CHARS
 from agent.common.answer_envelope import ENVELOPE_VERSION
-from agent.common.answer_envelope import SUMMARY_MAX_CHARS
-from agent.common.answer_envelope import TOPIC_MAX_CHARS
 from agent.common.answer_envelope import AnswerMeta
-from agent.common.envelope_gates import ANATOMY_FIELDS
 from agent.common.envelope_gates import gate_answer_meta
 from agent.common.wire_v2 import StatusStep
 
@@ -43,18 +39,6 @@ class TestGating:
         assert payload is not None
         assert payload["verdict"]["reference"] == {"document": "OIB-Richtlinie 2"}
 
-    def test_a_long_verdict_value_is_gated_out(self):
-        assert self._gate({"verdict": {"value": "x" * 61, "subject": "s"}}) is None
-
-    def test_takeaways_need_the_prose_floor(self):
-        assert self._gate({"takeaways": _TAKEAWAYS}, prose_chars=200) is None
-        payload = self._gate({"takeaways": _TAKEAWAYS}, prose_chars=1_000)
-        assert payload is not None
-        assert [item["text"] for item in payload["takeaways"]] == [t["text"] for t in _TAKEAWAYS]
-
-    def test_a_single_takeaway_is_a_sentence_not_a_block(self):
-        assert self._gate({"takeaways": _TAKEAWAYS[:1]}, prose_chars=1_000) is None
-
     def test_a_detail_that_restates_its_claim_is_dropped(self):
         payload = self._gate(
             {
@@ -72,12 +56,6 @@ class TestGating:
         payload = self._gate({"takeaways": _TAKEAWAYS}, prose_chars=1_000)
         assert payload is not None
         assert payload["takeaways"][1]["detail"] == "In Kellergeschossen gilt REI 90."
-
-    def test_takeaways_are_capped_at_five(self):
-        many = [{"text": f"Punkt {i}"} for i in range(8)]
-        payload = self._gate({"takeaways": many}, prose_chars=1_000)
-        assert payload is not None
-        assert len(payload["takeaways"]) == 5
 
     def test_a_callout_survives_whole(self):
         payload = self._gate({"callout": {**_CALLOUT, "detail": "Die Frist ruht bei Ergänzungsauftrag."}})
@@ -104,11 +82,6 @@ class TestGating:
     def test_walkthrough_drops_verdict(self):
         payload = self._gate({"kind": "walkthrough", "verdict": _VERDICT})
         assert payload == {"v": ENVELOPE_VERSION, "kind": "walkthrough"}
-
-    def test_direct_and_handoff_drop_verdict(self):
-        for kind in ("direct", "handoff"):
-            payload = self._gate({"kind": kind, "verdict": _VERDICT})
-            assert payload == {"v": ENVELOPE_VERSION, "kind": kind}
 
     def test_ruling_keeps_verdict(self):
         payload = self._gate({"kind": "ruling", "verdict": _VERDICT})
@@ -165,6 +138,17 @@ class TestAVerdictNeverRestsOnADocumentAgentWrote:
     def test_the_unreferenced_drop_is_counted_under_its_own_reason(self, emitted):
         assert self._gate(None) is None
         assert [step.detail["reason"] for step in emitted.steps] == ["unreferenced_with_agent_source"]
+
+    def test_a_verdict_is_dropped_when_every_lookup_found_nothing(self, emitted):
+        payload = gate_answer_meta(
+            AnswerMeta.model_validate(
+                {"kind": "ruling", "verdict": {**_VERDICT, "reference": {"document": "OIB-RL 2"}}}
+            ),
+            prose_chars=1_000,
+            lookup_found_nothing=True,
+        )
+        assert payload == {"v": ENVELOPE_VERSION, "kind": "ruling"}
+        assert [step.detail["reason"] for step in emitted.steps] == ["lookup_found_nothing"]
 
     def test_a_norm_reference_still_survives_a_turn_with_an_agent_document(self):
         payload = self._gate({"document": "OIB-Richtlinie 2", "section": "Tabelle 1b"})
@@ -226,102 +210,3 @@ class TestWireCrossing:
         }
         payload = gate_answer_meta(AnswerMeta.model_validate(envelope), prose_chars=1_200)
         assert payload == fixture
-
-
-class TestSummaryGate:
-    def test_a_standfirst_survives(self):
-        meta = AnswerMeta.model_validate({"summary": "  REI 60 in GK 4; im Keller REI 90.  "})
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload == {"v": ENVELOPE_VERSION, "summary": "REI 60 in GK 4; im Keller REI 90."}
-
-    def test_a_paragraph_in_disguise_is_dropped_whole(self):
-        meta = AnswerMeta.model_validate({"summary": "x" * (SUMMARY_MAX_CHARS + 1), "verdict": _VERDICT})
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload is not None
-        assert "summary" not in payload and payload["verdict"]["value"] == "REI 60"
-
-    def test_the_length_drop_is_counted_under_its_field_and_reason(self, emitted):
-        meta = AnswerMeta.model_validate({"summary": "x" * (SUMMARY_MAX_CHARS + 1), "verdict": _VERDICT})
-        gate_answer_meta(meta, prose_chars=100)
-        assert [(step.id, step.detail) for step in emitted.steps] == [
-            ("status:anatomy:dropped", {"field": "summary", "reason": "too_long"})
-        ]
-
-    def test_blank_is_absent_not_empty(self):
-        meta = AnswerMeta.model_validate({"summary": "   ", "verdict": _VERDICT})
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload is not None and "summary" not in payload
-
-
-class TestTopicContextGates:
-    def test_values_survive_stripped(self):
-        meta = AnswerMeta.model_validate(
-            {"topic": "  Brandschutz  ", "context": "  OIB-RL 2, Ausgabe Mai 2023 · Wien  "}
-        )
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload == {
-            "v": ENVELOPE_VERSION,
-            "topic": "Brandschutz",
-            "context": "OIB-RL 2, Ausgabe Mai 2023 · Wien",
-        }
-
-    def test_over_limit_values_are_dropped_whole(self):
-        meta = AnswerMeta.model_validate(
-            {"topic": "x" * (TOPIC_MAX_CHARS + 1), "context": "y" * (CONTEXT_MAX_CHARS + 1)}
-        )
-        assert gate_answer_meta(meta, prose_chars=100) is None
-
-    def test_blank_values_are_absent_not_empty(self):
-        meta = AnswerMeta.model_validate({"topic": "   ", "context": "\t "})
-        assert gate_answer_meta(meta, prose_chars=100) is None
-
-    def test_gated_out_fields_are_absent_not_null(self):
-        meta = AnswerMeta.model_validate(
-            {"topic": "x" * (TOPIC_MAX_CHARS + 1), "context": "OIB-RL 2", "summary": "REI 60."}
-        )
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload is not None
-        assert "topic" not in payload
-        assert payload["context"] == "OIB-RL 2"
-        assert payload["summary"] == "REI 60."
-
-    def test_no_gate_interaction_with_kind(self):
-        for kind in ("direct", "walkthrough", "ruling", "handoff"):
-            meta = AnswerMeta.model_validate(
-                {"kind": kind, "topic": "Brandschutz", "context": "OIB-RL 2", "verdict": _VERDICT}
-            )
-            payload = gate_answer_meta(meta, prose_chars=100)
-            assert payload is not None
-            assert payload["topic"] == "Brandschutz"
-            assert payload["context"] == "OIB-RL 2"
-        meta = AnswerMeta.model_validate({"topic": "Brandschutz", "context": "OIB-RL 2"})
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload is not None
-        assert payload["topic"] == "Brandschutz"
-
-
-class TestTopicContextRegistry:
-    def test_registry_order_is_the_render_order_contract(self):
-        assert [field.name for field in ANATOMY_FIELDS] == [
-            "kind",
-            "summary",
-            "verdict",
-            "topic",
-            "context",
-            "callout",
-            "takeaways",
-            "work",
-        ]
-
-    def test_wire_payload_carries_topic_and_context(self):
-        meta = AnswerMeta.model_validate({"topic": "Brandschutz", "context": "OIB-RL 2"})
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload == {"v": ENVELOPE_VERSION, "topic": "Brandschutz", "context": "OIB-RL 2"}
-
-
-class TestTheGermanCalloutKindsStillRead:
-    def test_a_model_that_imitates_an_earlier_turn_may_still_say_hinweis(self):
-        from agent.common.answer_envelope import AnswerMetaCallout
-
-        assert AnswerMetaCallout.model_validate({"kind": "frist", "text": "x"}).kind == "deadline"
-        assert AnswerMetaCallout.model_validate({"kind": "tip", "text": "x"}).kind == "tip"

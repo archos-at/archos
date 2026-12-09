@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-25
 improvements:
   - >
     The line above an answer no longer warns about „Aussagen ohne Beleg“; it warns only when a source the answer cites says something else.

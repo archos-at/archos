@@ -3,7 +3,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({}))
 vi.mock('@/lib/authz/folder-access', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({}))
@@ -35,21 +34,6 @@ describe('an entry’s attachments for the reader', () => {
     ).toEqual([
       { position: 1, filename: 'S-101_C.pdf', disposition: 'filed', documentId: 'doc-1', folderPath: '', visible: true },
       { position: 2, filename: null, disposition: 'not_filed', notFiledReason: 'type_not_accepted', visible: true },
-    ])
-  })
-
-  it('says the folder a filed attachment lies in now, for one the reader may open', () => {
-    expect(
-      attachmentViews(
-        [
-          attachment({ document: { folderId: 'f-statik', folderPath: 'Tragwerk/Statik' } }),
-          attachment({ position: 2, disposition: 'already_present', document: { folderId: 'f-plaene', folderPath: 'Pläne' } }),
-        ],
-        new Set(),
-      ),
-    ).toEqual([
-      expect.objectContaining({ position: 1, folderPath: 'Tragwerk/Statik' }),
-      expect.objectContaining({ position: 2, folderPath: 'Pläne' }),
     ])
   })
 

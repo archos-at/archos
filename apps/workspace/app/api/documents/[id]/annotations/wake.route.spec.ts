@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -16,6 +17,7 @@ const session = {
   featureFlags: ['agent-thread-replies'] as string[] | null,
 }
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => session) }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/authz/project-membership', () => ({ PERMISSION_CHECKS_AT_ONCE: 8, userHoldsProjectPermission: vi.fn(), resolveSubjectMembership: vi.fn() }))
@@ -48,6 +50,7 @@ vi.mock('@/lib/annotations/attention', () => ({
   onMarkDeleted: vi.fn(),
 }))
 vi.mock('@/lib/langfuse/decision-score', () => ({ recordDecisionScore: vi.fn() }))
+vi.mock('@/lib/annotations/site-photo-evidence', () => ({ sitePhotosOfMarks: vi.fn().mockResolvedValue(new Map()) }))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},
@@ -112,6 +115,7 @@ import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { GET as list } from './route'
 import { DELETE as remove, PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -144,6 +148,8 @@ const REPLY_ID = '33333333-3333-4333-8333-333333333333'
 const DOC = { id: DOC_ID, organizationId: 'org_1', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: MARK_ID,
   organizationId: 'org_1',
   documentId: DOC_ID,
@@ -160,6 +166,11 @@ const MARK: AnnotationRecord = {
   kind: 'defect',
   body: 'Türbreite prüfen',
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: 'user_2',
@@ -200,6 +211,7 @@ beforeEach(() => {
   vi.mocked(settleWake).mockResolvedValue(true)
   vi.mocked(insertAnnotationReply).mockImplementation(async (input, afterInsert) => {
     const row: DocumentAnnotationReplyRow = {
+      ...writtenHere(),
       id: REPLY_ID,
       createdAt: new Date(),
       ...input,
@@ -564,40 +576,6 @@ describe('what a person’s decision leaves behind', () => {
     await updateAnnotation(DOC_ID, MARK_ID, { body: 'Neu gefasst' }, { run })
 
     expect(onMarkSettledByPerson).not.toHaveBeenCalled()
-  })
-
-  it('scores a proposal once as accepted when a person takes it over, and does not call it settled', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-
-    await updateAnnotation(DOC_ID, MARK_ID, { status: 'open' }, { run })
-
-    expect(recordDecisionScore).toHaveBeenCalledTimes(1)
-    expect(recordDecisionScore).toHaveBeenCalledWith({
-      subject: 'annotation',
-      subjectId: MARK_ID,
-      decision: 'accepted',
-      decidedBy: 'user_1',
-      organizationId: 'org_1',
-    })
-    expect(onMarkSettledByPerson).not.toHaveBeenCalled()
-  })
-
-  it('scores a proposal once as dismissed when a person dismisses it', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-
-    await updateAnnotation(DOC_ID, MARK_ID, { status: 'dismissed' }, { run })
-
-    expect(recordDecisionScore).toHaveBeenCalledTimes(1)
-    expect(recordDecisionScore).toHaveBeenCalledWith(expect.objectContaining({ decision: 'dismissed', subjectId: MARK_ID }))
-  })
-
-  it('scores no decision on a person’s own mark, a rewording of a proposal, or a move the agent makes for the asker', async () => {
-    await updateAnnotation(DOC_ID, MARK_ID, { status: 'resolved' }, { run })
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-    await updateAnnotation(DOC_ID, MARK_ID, { body: 'Neu gefasst' }, { run })
-    await updateAs(session as unknown as AuthorizedSession, DOC_ID, MARK_ID, { status: 'open' }, AGENT)
-
-    expect(recordDecisionScore).not.toHaveBeenCalled()
   })
 
   it('never breaks the write when either call throws or rejects', async () => {

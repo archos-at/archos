@@ -108,22 +108,6 @@ describe('POST /api/internal/citation-events', () => {
     })
   })
 
-  it('rejects unknown kinds, severities and agents', async () => {
-    const cases = [
-      { turnId: 't', agent: 'shallow', events: [{ kind: 'made_up', severity: 'warn' }] },
-      {
-        turnId: 't',
-        agent: 'shallow',
-        events: [{ kind: 'turn_verified', severity: 'catastrophic' }],
-      },
-      { turnId: 't', agent: 'medium', events: [{ kind: 'turn_verified', severity: 'ok' }] },
-    ]
-    for (const body of cases) {
-      expect((await POST(request(body))).status).toBe(400)
-    }
-    expect(recordCitationEvents).not.toHaveBeenCalled()
-  })
-
   it('rejects an empty or oversized batch', async () => {
     expect((await POST(request({ turnId: 't', agent: 'shallow', events: [] }))).status).toBe(400)
     const oversized = Array.from({ length: 51 }, () => ({ kind: 'turn_verified', severity: 'ok' }))

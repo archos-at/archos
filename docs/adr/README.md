@@ -276,6 +276,17 @@ Consequences, where a reader looks for them.
 | [0204](0204-what-the-chat-agent-is-told-is-placed-by-owner-and-by-how-often-it-changes.md) | What the chat agent is told is placed by its owner and by how often it changes | Accepted |
 | [0205](0205-a-tool-declares-what-the-registries-know-about-it-beside-its-code.md) | A tool declares what the registries know about it, beside its code | Accepted |
 | [0206](0206-every-skill-is-a-folder-in-the-database.md) | Every skill is a folder in the database, served whole and run in execute | Accepted |
+| [0207](0207-the-agent-shows-html-views-in-a-sandboxed-frame.md) | The agent shows HTML views in a sandboxed frame | Proposed |
+| [0208](0208-the-model-cites-a-passage-by-the-id-its-tool-result-printed.md) | The model cites a passage by the id its tool result printed | Accepted |
+| [0209](0209-tsrs-type-checks-the-javascript-projects.md) | tsrs type checks the JavaScript projects, and oxlint's type-aware rules run on it | Accepted |
+| [0210](0210-a-drawing-review-is-a-round-with-people-and-every-item-waits-on-one-of-them.md) | A drawing review is a round with people, and every item on the sheet waits on one of them | Accepted |
+| [0211](0211-a-persons-ink-is-stored-not-hashed.md) | A person's ink is stored, not hashed | Accepted |
+| [0212](0212-a-review-meeting-walks-a-sheet-set-and-its-minutes-are-a-snapshot.md) | A review meeting walks a sheet set, hides what is office only while outsiders are in the room, and its minutes are a snapshot | Accepted |
+| [0213](0213-a-photo-on-an-annotation-belongs-to-its-message.md) | A photo on an annotation or a reply belongs to its message, and is seen by whoever sees the annotation | Accepted |
+| [0214](0214-a-guest-comes-into-one-sheets-review-by-a-link-whose-token-is-stored-only-as-a-hash.md) | A guest comes into one sheet's review by a link whose token is stored only as a hash | Accepted |
+| [0215](0215-a-revisions-unasked-differences-are-items.md) | A new revision's unasked differences are numbered items, found by geometry and kept per page | Accepted |
+| [0216](0216-a-revision-keeps-its-title-block-and-an-older-upload-waits-for-a-yes.md) | A revision keeps its title block, and an older upload waits for a yes | Accepted |
+| [0217](0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md) | Callers of the file service prove their office by a token the BFF signs | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

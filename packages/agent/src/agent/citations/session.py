@@ -37,50 +37,63 @@ _REGISTRY_CACHE_PREFIX = "citations:"
 _REGISTRY_CACHE_TTL_SECONDS = int(os.environ.get("CITATION_REGISTRY_TTL_SECONDS", "86400"))
 
 
+_PASSAGES_KEY = "passages"
+
+
+def _entry_from_cached(item: dict[str, Any]) -> SourceEntry:
+    return SourceEntry(
+        url=item.get("url"),
+        title=item.get("title"),
+        citation_key=item.get("citation_key"),
+        source_type=item.get("source_type", ""),
+        tool_name=item.get("tool_name", ""),
+        collection=item.get("collection"),
+        shelf=item.get("shelf"),
+        document_id=item.get("document_id"),
+        folder_path=item.get("folder_path"),
+        doc_class=item.get("doc_class"),
+        authored_by=item.get("authored_by"),
+        source_format=item.get("source_format"),
+        chunk_text=item.get("chunk_text"),
+        clause=item.get("clause", item.get("punkt")),
+        score=item.get("score"),
+        regions=[region for region in map(SourceRegion.from_cached, item.get("regions") or []) if region is not None],
+        read=item.get("read"),
+        page_end=item.get("page_end"),
+        project_id=item.get("project_id"),
+        project_name=item.get("project_name"),
+        project_status=item.get("project_status"),
+        project_federal_state_note=item.get("project_federal_state_note"),
+        work_id=item.get("work_id"),
+        edition_id=item.get("edition_id"),
+        public_url=item.get("public_url"),
+        retrieved_at=item.get("retrieved_at"),
+        revision_index=item.get("revision_index"),
+        revision_date=item.get("revision_date"),
+    )
+
+
 def _registry_from_cached_entries(entries: Any) -> SourceRegistry:
     registry = SourceRegistry()
-    if isinstance(entries, list):
-        for item in entries:
-            if isinstance(item, dict):
-                try:
-                    registry.add(
-                        SourceEntry(
-                            url=item.get("url"),
-                            title=item.get("title"),
-                            citation_key=item.get("citation_key"),
-                            source_type=item.get("source_type", ""),
-                            tool_name=item.get("tool_name", ""),
-                            collection=item.get("collection"),
-                            shelf=item.get("shelf"),
-                            document_id=item.get("document_id"),
-                            folder_path=item.get("folder_path"),
-                            doc_class=item.get("doc_class"),
-                            authored_by=item.get("authored_by"),
-                            source_format=item.get("source_format"),
-                            chunk_text=item.get("chunk_text"),
-                            clause=item.get("clause", item.get("punkt")),
-                            score=item.get("score"),
-                            regions=[
-                                region
-                                for region in map(SourceRegion.from_cached, item.get("regions") or [])
-                                if region is not None
-                            ],
-                            read=item.get("read"),
-                            page_end=item.get("page_end"),
-                            project_id=item.get("project_id"),
-                            project_name=item.get("project_name"),
-                            project_status=item.get("project_status"),
-                            project_federal_state_note=item.get("project_federal_state_note"),
-                            work_id=item.get("work_id"),
-                            edition_id=item.get("edition_id"),
-                            public_url=item.get("public_url"),
-                            retrieved_at=item.get("retrieved_at"),
-                            revision_index=item.get("revision_index"),
-                            revision_date=item.get("revision_date"),
-                        )
-                    )
-                except Exception:
-                    logger.debug("Skipping malformed cached source entry", exc_info=True)
+    if not isinstance(entries, list):
+        return registry
+    passages: list[Any] = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        if _PASSAGES_KEY in item:
+            passages = item[_PASSAGES_KEY] if isinstance(item[_PASSAGES_KEY], list) else []
+            continue
+        try:
+            registry.add(_entry_from_cached(item))
+        except Exception:
+            logger.debug("Skipping malformed cached source entry", exc_info=True)
+    for item in passages:
+        if isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("entry"), dict):
+            try:
+                registry.restore_passage(item["id"], _entry_from_cached(item["entry"]))
+            except Exception:
+                logger.debug("Skipping malformed cached passage", exc_info=True)
     return registry
 
 
@@ -93,9 +106,10 @@ def persist_session_registry(session_id: str | None) -> None:
         return
     from agent.common import cache
 
+    passages = [{"id": passage.id, "entry": dataclasses.asdict(passage.entry)} for passage in registry.passages()]
     cache.set_json(
         f"{_REGISTRY_CACHE_PREFIX}{session_id}",
-        [dataclasses.asdict(entry) for entry in registry._all],
+        [*(dataclasses.asdict(entry) for entry in registry._all), {_PASSAGES_KEY: passages}],
         _REGISTRY_CACHE_TTL_SECONDS,
     )
 

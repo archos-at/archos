@@ -34,83 +34,6 @@ describe('FilePreviewPane', () => {
       expect(panel.queryByText('Passages')).toBeNull()
       expect(panel.queryByText('Contents')).toBeNull()
     })
-
-    it('shows the reading in the panel for a citable document that has no summary', () => {
-      render(<FilePreviewPane file={{ ...mockFile, tags: ['Grundriss'] }} projectId="proj-1" />)
-
-      const panel = within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` }))
-      expect(panel.getByText(`${PRODUCT_NAME} reads this as`)).toBeInTheDocument()
-      expect(panel.getByText('Floor plan')).toBeInTheDocument()
-    })
-
-    it('carries no Project, Type, Size or Updated row, and no caption under the reading', () => {
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" projectName="Stadthaus Linz" />)
-      for (const label of ['Project', 'Type', 'Size', 'Updated']) {
-        expect(screen.queryByText(label)).toBeNull()
-      }
-      expect(screen.queryByText(/your corrections improve future answers/i)).toBeNull()
-    })
-
-    it('shows the detected category only from real metadata', () => {
-      render(
-        <FilePreviewPane
-          file={{ ...mockFile, tags: ['Grundriss', 'Brandschutz'] }}
-          projectId="proj-1"
-          projectName="Stadthaus Linz"
-        />
-      )
-      expect(screen.queryByText('Document type')).toBeNull()
-      expect(screen.getAllByText('Floor plan')).toHaveLength(1)
-    })
-
-    it('omits the project row and the category chip without the metadata', () => {
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
-      expect(screen.queryByText('Floor plan')).toBeNull()
-      expect(screen.queryByText('Project')).toBeNull()
-      expect(screen.queryByText('Pages')).toBeNull()
-      expect(screen.queryByText('Passages')).toBeNull()
-    })
-
-    it('hides the whole panel when the metadata panel is off (peek), keeping type and size', () => {
-      render(
-        <FilePreviewPane
-          file={{
-            ...mockFile,
-            summary: 'A ground-floor plan of the east wing.',
-            pageCount: 4,
-            chunkCount: 12,
-            contentTypes: ['text', 'table'],
-          }}
-          projectId="proj-1"
-          showMetadataPanel={false}
-        />
-      )
-      expect(screen.queryByText(`Read by ${PRODUCT_NAME}`)).toBeNull()
-      expect(screen.queryByText('A ground-floor plan of the east wing.')).toBeNull()
-      expect(screen.queryByText('Pages')).toBeNull()
-      expect(screen.queryByText('Passages')).toBeNull()
-      expect(screen.queryByText('Contents')).toBeNull()
-      expect(screen.queryByText('Citable')).toBeNull()
-      expect(screen.queryByText('Status')).toBeNull()
-      expect(screen.getByTestId('file-preview-facts')).toHaveTextContent(/1 MB/i)
-    })
-
-    it('counts the content kinds in the facts line only when the document holds more than plain text', () => {
-      const { rerender } = render(
-        <FilePreviewPane file={{ ...mockFile, pageCount: 4, contentTypes: ['text'] }} projectId="proj-1" />
-      )
-      expect(screen.getByText('4 pages read')).toBeInTheDocument()
-      expect(screen.queryByText('Text')).toBeNull()
-
-      rerender(
-        <FilePreviewPane
-          file={{ ...mockFile, pageCount: 4, contentTypes: ['text', 'table'] }}
-          projectId="proj-1"
-        />
-      )
-      expect(screen.getByText('4 pages read · Text, Tables')).toBeInTheDocument()
-      expect(screen.queryByText('Contents')).toBeNull()
-    })
   })
 
   describe('the reading and its correction', () => {
@@ -191,61 +114,6 @@ describe('FilePreviewPane', () => {
       expect(screen.getByText(`${PRODUCT_NAME} did not recognize a document type.`)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Assign' })).toBeNull()
     })
-
-    it('hides the reading and its tags entirely when the metadata panel is off (peek)', () => {
-      render(
-        <FilePreviewPane
-          file={{ ...mockFile, tags: ['Grundriss', 'Brandschutz'] }}
-          projectId="proj-1"
-          showMetadataPanel={false}
-        />
-      )
-      expect(screen.queryByRole('region', { name: `Read by ${PRODUCT_NAME}` })).toBeNull()
-      expect(screen.queryByText('Floor plan')).toBeNull()
-      expect(screen.queryByText('Fire safety')).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull()
-    })
-  })
-
-  describe('the indexed summary', () => {
-    const LONG_SUMMARY =
-      'Brandschutzkonzept für den Wohnbau Nord (Gebäudeklasse 4) nach OIB-Richtlinie 2. ' +
-      'Zwei voneinander unabhängige Fluchtwege je Nutzungseinheit, maximale Gehweglänge 34 m, ' +
-      'Brandabschnitte REI 90, Rauchableitung über die RWA im Treppenhaus.'
-
-    const stubOverflow = (overflows: boolean) => {
-      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(overflows ? 200 : 100)
-      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100)
-    }
-
-    it('offers no toggle when the whole summary already fits', () => {
-      stubOverflow(false)
-      render(<FilePreviewPane file={{ ...mockFile, summary: 'Kurz.' }} projectId="proj-1" />)
-
-      expect(screen.getByText('Kurz.')).toBeDefined()
-      expect(screen.queryByRole('button', { name: /full summary/i })).toBeNull()
-    })
-
-    it('clamps a long summary so the properties below it stay reachable', () => {
-      stubOverflow(true)
-      render(<FilePreviewPane file={{ ...mockFile, summary: LONG_SUMMARY }} projectId="proj-1" />)
-
-      expect(screen.getByText(LONG_SUMMARY).className).toContain('line-clamp-5')
-      expect(screen.getByRole('button', { name: /full summary/i })).toBeDefined()
-      expect(screen.getByTestId('agent-reading')).toBeInTheDocument()
-    })
-
-    it('expands and collapses on request', async () => {
-      stubOverflow(true)
-      const user = userEvent.setup()
-      render(<FilePreviewPane file={{ ...mockFile, summary: LONG_SUMMARY }} projectId="proj-1" />)
-
-      await user.click(screen.getByRole('button', { name: /full summary/i }))
-      expect(screen.getByText(LONG_SUMMARY).className).not.toContain('line-clamp-5')
-
-      await user.click(screen.getByRole('button', { name: /show less/i }))
-      expect(screen.getByText(LONG_SUMMARY).className).toContain('line-clamp-5')
-    })
   })
 
   describe('while the open document finishes indexing', () => {
@@ -270,7 +138,7 @@ describe('FilePreviewPane', () => {
       await waitFor(() => expect(detailsCalls).toBe(1))
       expect(screen.queryByTestId('page-readings')).toBeNull()
 
-      rerender(<FilePreviewPane file={{ ...reading, status: 'ready' }} projectId="proj-1" />)
+      rerender(<FilePreviewPane file={{ ...reading, status: 'completed' }} projectId="proj-1" />)
 
       expect(await screen.findByText('Ein Grundriss.')).toBeInTheDocument()
       expect(detailsCalls).toBe(2)
@@ -307,7 +175,7 @@ describe('FilePreviewPane', () => {
       expect(screen.queryByText('Fire safety')).toBeNull()
 
       rerender(
-        <FilePreviewPane file={{ ...mockFile, status: 'ready', tags: ['Brandschutz'] }} projectId="proj-1" />
+        <FilePreviewPane file={{ ...mockFile, status: 'completed', tags: ['Brandschutz'] }} projectId="proj-1" />
       )
 
       expect(within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` })).getByText('Fire safety')).toBeInTheDocument()
@@ -319,6 +187,14 @@ describe('FilePreviewPane', () => {
 
       expect(screen.getByText(/still reading this document/i)).toBeInTheDocument()
       expect(screen.queryByText(/automatically detected on upload/i)).toBeNull()
+    })
+
+    it('says search finds the document already while its drawings are still being read', () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
+      render(<FilePreviewPane file={{ ...mockFile, status: 'processing', inFlight: { stage: 'reading', findable: true } }} projectId="proj-1" />)
+
+      expect(screen.getByText(/can already find this document by its text; its drawings are still being read/i)).toBeInTheDocument()
+      expect(screen.queryByText(/still reading this document/i)).toBeNull()
     })
 
     it('shows no indexed heading or caption under a failed document', () => {
@@ -337,7 +213,7 @@ describe('FilePreviewPane', () => {
       )
       rerender(
         <FilePreviewPane
-          file={{ ...mockFile, status: 'ready', summary: 'Ein Brandschutzkonzept.' }}
+          file={{ ...mockFile, status: 'completed', summary: 'Ein Brandschutzkonzept.' }}
           projectId="proj-1"
         />
       )

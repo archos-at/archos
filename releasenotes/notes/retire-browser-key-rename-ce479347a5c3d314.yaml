@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-17
 operators:
   - >
     The workspace no longer moves browser settings off their names from before

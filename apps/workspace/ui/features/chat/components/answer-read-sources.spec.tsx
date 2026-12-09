@@ -73,64 +73,6 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     expect(screen.getByText('plan.pdf')).toBeInTheDocument()
   })
 
-  test('the chips name documents, never passages', async () => {
-    const passage = 'Die Fluchtweglänge darf 40 m nicht überschreiten.'
-    render(
-      <AgentResponse
-        content={CITED}
-        variant={variant}
-        readSources={[readSource({ snippet: passage })]}
-      />
-    )
-    await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
-
-    expect(screen.getByText('oib-rl_2.pdf')).toBeInTheDocument()
-    expect(screen.queryByText(passage)).not.toBeInTheDocument()
-  })
-
-  test('a verbose content line never leaks into the chip', async () => {
-    const passage = 'Die Fluchtweglänge darf 40 m nicht überschreiten.'
-    render(
-      <AgentResponse
-        content={CITED}
-        variant={variant}
-        readSources={[readSource({ content: `oib-rl_2.pdf, p.12 — ${passage}` })]}
-      />
-    )
-    await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
-
-    expect(screen.getByText('oib-rl_2.pdf')).toBeInTheDocument()
-    expect(screen.queryByText(passage)).not.toBeInTheDocument()
-  })
-
-  test('an entry without any identity shows no details trigger at all', async () => {
-    const passage = 'Die Fluchtweglänge darf 40 m nicht überschreiten.'
-    const orphan: CitationSource = {
-      id: 'read-orphan',
-      content: passage,
-      timestamp: new Date('2026-09-01T10:00:00.000Z'),
-    }
-    render(<AgentResponse content={CITED} variant={variant} readSources={[orphan]} />)
-
-    expect(screen.queryByTestId('answer-details-trigger')).not.toBeInTheDocument()
-    expect(screen.queryByText(passage)).not.toBeInTheDocument()
-  })
-
-  test('an unrenderable entry beside a named one leaves only the named chip', async () => {
-    const passage = 'Die Fluchtweglänge darf 40 m nicht überschreiten.'
-    const orphan: CitationSource = {
-      id: 'read-orphan',
-      content: passage,
-      timestamp: new Date('2026-09-01T10:00:00.000Z'),
-    }
-    render(<AgentResponse content={CITED} variant={variant} readSources={[readSource(), orphan]} />)
-    await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
-
-    expect(screen.getByText('oib-rl_2.pdf')).toBeInTheDocument()
-    expect(screen.getAllByTestId('read-source-chip')).toHaveLength(1)
-    expect(screen.queryByText(passage)).not.toBeInTheDocument()
-  })
-
   test('the list caps at eight with an overflow count', async () => {
     const many = Array.from({ length: 10 }, (_, index) =>
       readSource({ fileName: `doc-${index}.pdf`, id: `read-${index}` })

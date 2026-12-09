@@ -1,17 +1,20 @@
 'use client'
 
 import { type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react'
-import { ExternalLink, Link2, MessagesSquare, X } from 'lucide-react'
+import { ExternalLink, Link2, MoreHorizontal, PanelRight, ScanSearch, TableProperties, UserPlus, X } from 'lucide-react'
+import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import { hasLiveMarks, openMarksLabel, openMarksShortLabel } from '../../open-marks-chip'
 import type { useReviewList } from '../review-list'
 import { AgentReview } from './agent-review'
 import { Presence } from './presence'
+import { GuestAccessBadge } from '../guests/guest-access'
 
 export function ReviewHeader({
   review,
@@ -25,8 +28,16 @@ export function ReviewHeader({
   copyText,
   list,
   exportMenu,
+  planCheckAction = null,
   walkProposals,
   agentOffered,
+  onRoomSchedule,
+  onInvite,
+  revisionMenu = null,
+  changesControl = null,
+  meeting = null,
+  sheet = false,
+  sheetMore = null,
 }: {
   review: ReviewState
   documentName: string
@@ -39,13 +50,60 @@ export function ReviewHeader({
   copyText: (text: string) => void
   list: ReturnType<typeof useReviewList>
   exportMenu: ReactNode
+  planCheckAction?: ReactNode
   walkProposals: () => void
   agentOffered: boolean
+  onRoomSchedule?: () => void
+  /** Starts a review round, or invites into the open one. */
+  onInvite?: () => void
+  /** "Revision 4 ▾": the revisions of this sheet. */
+  revisionMenu?: ReactNode
+  /** "8 changes since Revision 3 · 7 to note": the lens on what the revision touched. */
+  changesControl?: ReactNode
+  meeting?: { status: ReactNode; people: ReactNode } | null
+  sheet?: boolean
+  sheetMore?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const schedule = useTranslations(roomScheduleCopy)
   const { locale } = useLocale()
   const { room } = review
   const { beside: listBeside } = list
+  const more: ActionMenuEntry[] = [
+    ...(popoutHref && !sheet
+      ? [
+          { type: 'item' as const, id: 'popout', label: t('review.popout'), icon: ExternalLink, testId: 'review-popout', attr: 'review-popout', onSelect: popout },
+          {
+            type: 'item' as const,
+            id: 'link',
+            label: t('review.copyReviewLink'),
+            icon: Link2,
+            testId: 'review-copy-link',
+            attr: 'review-copy-link',
+            onSelect: () => copyText(new URL(popoutHref, window.location.href).toString()),
+          },
+        ]
+      : []),
+    ...(review.rooms.available && !sheet
+      ? [
+          {
+            type: 'item' as const,
+            id: 'rooms',
+            label: t('review.measure.rooms.detect'),
+            icon: ScanSearch,
+            testId: 'review-detect-rooms',
+            attr: 'review-detect-rooms',
+            onSelect: () => {
+              review.setTool('measure')
+              review.rooms.request()
+            },
+          },
+        ]
+      : []),
+    ...(onRoomSchedule
+      ? [{ type: 'item' as const, id: 'schedule', label: schedule('action'), icon: TableProperties, testId: 'review-room-schedule', attr: 'review-room-schedule', onSelect: onRoomSchedule }]
+      : []),
+  ]
   return (
     <header className="flex min-h-13 shrink-0 items-center gap-3 border-b px-3 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-0">
       <Button
@@ -64,11 +122,14 @@ export function ReviewHeader({
           middle where even the row is short: the index at its end is what
           says which Fassung is under review. The line under it wraps there
           rather than lose the count. */}
-      <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full max-sm:pb-2">
-        <DialogTitle className="text-foreground flex text-sm font-medium">
+      <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:order-last max-sm:basis-full max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1 max-sm:pb-2">
+        <DialogTitle className="text-foreground flex min-w-0 text-lg leading-7 font-semibold">
           <MiddleTruncate text={documentName} tail={12} />
         </DialogTitle>
-        <DialogDescription className="text-muted-foreground text-xs sm:truncate">
+        {revisionMenu ?? (revisionLabel && <span className="text-foreground shrink-0 text-base">{revisionLabel}</span>)}
+        {changesControl}
+        {meeting?.status}
+        <DialogDescription className="sr-only">
           {[
             revisionLabel,
             review.revision?.replacedBy
@@ -93,40 +154,29 @@ export function ReviewHeader({
             {t('review.offline')}
           </span>
         )}
-        <Presence review={review} following={following} onFollow={setFollowing} />
-        {popoutHref && (
-          <span className="flex items-center max-sm:hidden">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              aria-label={t('review.popout')}
-              title={t('review.popout')}
-              data-testid="review-popout"
-              onClick={popout}
-            >
-              <ExternalLink className="size-3.5" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              aria-label={t('review.copyReviewLink')}
-              title={t('review.copyReviewLink')}
-              data-testid="review-copy-link"
-              onClick={() => copyText(new URL(popoutHref, window.location.href).toString())}
-            >
-              <Link2 className="size-3.5" aria-hidden />
-            </Button>
-          </span>
+        {meeting ? meeting.people : !sheet && <Presence review={review} following={following} onFollow={setFollowing} />}
+        {planCheckAction}
+        {listBeside && !sheet && exportMenu}
+        {agentOffered && <AgentReview review={review} onWalk={walkProposals} primary={sheet} />}
+        {onInvite && !meeting && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="gap-2"
+            data-attr="review-invite"
+            data-testid="review-invite"
+            onClick={onInvite}
+          >
+            <UserPlus className="size-4" aria-hidden />
+            <span className="max-md:hidden">{review.round.open ? t('review.start.invite') : t('review.start.open')}</span>
+          </Button>
         )}
+        <GuestAccessBadge />
         <Button
           type="button"
-          variant="secondary"
-          size="sm"
-          className="h-8 gap-1.5 pointer-coarse:h-11"
+          variant="ghost"
+          size="icon"
+          className="size-9 pointer-coarse:size-11"
           aria-haspopup={listBeside ? undefined : 'dialog'}
           aria-expanded={list.expanded}
           aria-label={t('review.listOpen', {
@@ -135,12 +185,20 @@ export function ReviewHeader({
           data-testid="review-list-open"
           onClick={list.toggle}
         >
-          <MessagesSquare className="size-3.5" aria-hidden />
-          {/* The open marks, as „offen“ counts them everywhere: the agent's proposals are not the office's yet. */}
-          <span className="font-mono tabular-nums">{review.counts.open}</span>
+          <PanelRight className="size-4.5" aria-hidden />
         </Button>
-        {listBeside && exportMenu}
-        {agentOffered && <AgentReview review={review} onWalk={walkProposals} />}
+        {sheet && sheetMore}
+        {!sheet && more.length > 0 && (
+          <ActionMenu
+            mode="dropdown"
+            entries={more}
+            trigger={
+              <Button type="button" variant="ghost" size="icon" className="size-9 pointer-coarse:size-11" aria-label={t('review.more')} data-testid="review-more">
+                <MoreHorizontal className="size-4.5" aria-hidden />
+              </Button>
+            }
+          />
+        )}
       </div>
     </header>
   )

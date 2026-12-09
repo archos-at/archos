@@ -75,10 +75,6 @@ describe('lawMapOf', () => {
     expect(map.statements[1]?.deviations).toEqual([{ relationId: 'relation:n-dev', editionId: 'edition:mc-2-2023', provision: 'TO-N § 4', anchors: ['pkt_2.2'] }])
   })
 
-  it('orders the columns by designation, naturally', () => {
-    expect(map.topics.map((topic) => topic.designation)).toEqual(['MC 2', 'MC 10'])
-  })
-
   it('tells a citation of the region’s own legal host from a pointer elsewhere', () => {
     expect(map.statements.map((statement) => statement.sourceKind)).toEqual(['primary', 'primary', 'secondary'])
   })

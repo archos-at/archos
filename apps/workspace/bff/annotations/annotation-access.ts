@@ -6,6 +6,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { mayWriteDocument } from '@/lib/documents/may-open'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { AnnotationRecord } from './repository'
+import { findReview } from '@/lib/drawing-reviews/repository'
 import type { AnnotationAuthor, AnnotationDeleteRefusal } from './types'
 import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 
@@ -32,6 +33,10 @@ export const annotatable = (doc: Document) =>
   doc.scope === 'project' || doc.scope === 'office_shelf' || doc.scope === 'session'
 
 export async function isAssignable(session: AuthorizedSession, doc: Document, userId: string): Promise<boolean> {
+  if (userId.startsWith('guest_')) {
+    const review = await findReview(session.organizationId, doc.id)
+    return Boolean(review && !review.closedAt && review.people.some((person) => person.external && person.personId === userId))
+  }
   return (await mayWriteDocument(session, doc, [userId])).has(userId)
 }
 

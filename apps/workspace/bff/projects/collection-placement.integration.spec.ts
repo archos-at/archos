@@ -7,35 +7,21 @@
  *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
  *     npx vitest run bff/projects/collection-placement.integration.spec.ts
  *
- * The backend is mocked; the rows and the job queue are not. What is proven:
- * the purge comes before the re-point, a failed purge leaves the row where it
- * is (and reports it), the re-point hands the re-read to ONE queued
- * `placement_reingest` job and the job dispatches it at bulk, a second
- * placement moves nothing, the sweep finds the project and finishes what an
- * outage left, lifting the restriction brings the document back, a row still
- * waiting for its re-read moves again while a row the job has taken waits.
- * Then completeness: a misplaced row behind a thousand placed ones is moved,
- * the moves per call are bounded and the rest reported pending, a row whose
- * ingest is still running waits, and the sweep reaches a project beyond its
- * first page.
+ * The file service is stubbed at its declaration seam; the rows are not. What
+ * is proven: the row is re-pointed before the document is declared, a
+ * declaration the service did not take puts the row back (and reports it), a
+ * second placement moves nothing, the sweep finds the project and finishes what
+ * an outage left, lifting the restriction brings the document back, and a
+ * document still being read or held in quarantine moves like any other and
+ * keeps its status. Then completeness: a misplaced row behind a thousand placed
+ * ones is moved, every misplaced row of a project moves in one call, and the
+ * sweep reaches a project beyond its first page.
  */
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn().mockResolvedValue({ jobId: 'job', status: 'pending' }),
-}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({
-  INGEST_DISPATCH_FAILED_MESSAGE: 'dispatch failed',
-}))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(),
-}))
-vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn(async (rows: unknown[]) => rows) }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_placement_${Date.now()}`
@@ -47,9 +33,7 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let placement: typeof import('./collection-placement')
   let sweep: typeof import('./placement-sweep')
-  let purge: typeof import('@/lib/documents/collection-file-ref').purgeIngestedChunks
-  let dispatch: typeof import('@/lib/documents/document-dispatch').dispatchDocument
-  let reconcile: typeof import('@/lib/documents/reconcile-status').reconcileDocumentStatuses
+  let declare: typeof import('@/lib/files/declaration').declareDocuments
   let restrictedCollectionName: typeof import('@/lib/authz/folder-access').restrictedCollectionName
   let projectId: string
   let folderId: string
@@ -76,34 +60,13 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       `)
     )
 
-  const handOffOf = async (id: string) =>
-    Array.from(
-      await inTenant(() =>
-        db.execute<{ status: string; marked: boolean; job: string | null }>(sql`
-          SELECT status, metadata ? 'placementReingest' AS marked, metadata ->> 'bffJobId' AS job
-          FROM documents WHERE id = ${id}::uuid
-        `)
-      )
-    )[0]
-  const waitingJobs = async (project: string): Promise<string[]> =>
-    Array.from(
-      await inTenant(() =>
-        db.execute<{ job_id: string }>(sql`
-          SELECT job_id FROM bff_job_queue
-          WHERE kind = 'placement_reingest' AND lane = ${ORG} AND status = 'queued' AND payload ->> 'projectId' = ${project}
-        `)
-      ),
-      (row) => String(row.job_id)
+  const statusOf = async (id: string): Promise<string> =>
+    String(
+      Array.from(
+        await inTenant(() => db.execute<{ s: string }>(sql`SELECT status AS s FROM documents WHERE id = ${id}::uuid`))
+      )[0]?.s
     )
-  const runReingestJob = async (project: string): Promise<void> => {
-    for (let i = 0; i < 100; i++) {
-      const { done } = await inTenant(() => placement.runPlacementReingestSlice(ORG, { projectId: project }))
-      if (done) break
-    }
-    await inTenant(() => db.execute(sql`DELETE FROM bff_job_queue WHERE kind = 'placement_reingest' AND lane = ${ORG}`))
-  }
-  const ingestSettled = (id: string) =>
-    inTenant(() => db.execute(sql`UPDATE documents SET status = 'completed', metadata = '{}'::jsonb WHERE id = ${id}::uuid`))
+  const declared = (): string[] => vi.mocked(declare).mock.calls.flatMap(([, ids]) => ids)
 
   const sweepUntil = async (done: () => Promise<boolean>): Promise<void> => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
@@ -128,9 +91,7 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
     db = (await import('@/lib/db')).getDb()
     placement = await import('./collection-placement')
     sweep = await import('./placement-sweep')
-    purge = (await import('@/lib/documents/collection-file-ref')).purgeIngestedChunks
-    dispatch = (await import('@/lib/documents/document-dispatch')).dispatchDocument
-    reconcile = (await import('@/lib/documents/reconcile-status')).reconcileDocumentStatuses
+    declare = (await import('@/lib/files/declaration')).declareDocuments
     restrictedCollectionName = (await import('@/lib/authz/folder-access')).restrictedCollectionName
 
     projectId = firstId(
@@ -153,8 +114,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${ORG}, ${USER}, 'Honorarnote.pdf', 'k/Honorarnote.pdf', ${COLLECTION}, 'completed', 'project',
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${ORG}, ${USER}, 'Honorarnote.pdf', gen_random_uuid(), ${COLLECTION}, 'completed', 'project',
                   ${projectId}::uuid, ${folderId}::uuid)
           RETURNING id
         `)
@@ -163,122 +124,71 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
   })
 
   beforeEach(() => {
-    vi.mocked(purge).mockReset()
-    vi.mocked(dispatch).mockClear()
-    vi.mocked(reconcile).mockClear()
+    vi.mocked(declare).mockReset().mockResolvedValue([])
   })
 
   afterAll(async () => {
-    await inTenant(() => db.execute(sql`DELETE FROM bff_job_queue WHERE lane = ${ORG}`))
     await inTenant(() => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG}`))
     await inTenant(() => db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`))
   })
 
-  it('leaves a document where it is when its old chunks could not be purged, and says so', async () => {
+  it('puts the row back when the file service did not take the declaration, and says so', async () => {
     await restrict({ everyoneReads: false })
-    vi.mocked(purge).mockResolvedValue(false)
+    vi.mocked(declare).mockRejectedValue(new Error('files: 503'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     const result = await placement.placeProjectDocuments(ORG, projectId)
 
-    expect(result).toEqual({ moved: 0, failed: [documentId], pending: 0 })
+    warn.mockRestore()
+    expect(result).toEqual({ moved: 0, failed: [documentId] })
     expect(await collectionOf(documentId)).toBe(COLLECTION)
-    expect(dispatch).not.toHaveBeenCalled()
   })
 
-  it('is finished by the sweep: purge first, then the row, then ONE bulk job re-reads it into the folder collection', async () => {
+  it('is finished by the sweep: the row first, then the declaration, and nothing is read again', async () => {
     const order: string[] = []
-    vi.mocked(purge).mockImplementation(async (_backend, ref) => {
-      if (ref.filename === 'Honorarnote.pdf') order.push(`purge while row in ${await collectionOf(documentId)}`)
-      return true
-    })
-    vi.mocked(dispatch).mockImplementation(async (input) => {
-      if (input.documentId === documentId) order.push(`dispatch into ${input.collectionName} at ${input.priority}`)
-      return { jobId: 'job', status: 'pending' } as Awaited<ReturnType<typeof dispatch>>
+    vi.mocked(declare).mockImplementation(async (_org, ids) => {
+      if (ids.includes(documentId)) order.push(`declared while row in ${await collectionOf(documentId)}`)
+      return []
     })
 
     const target = restrictedCollectionName(COLLECTION, folderId)
     await sweepUntil(async () => (await collectionOf(documentId)) === target)
 
     expect(await collectionOf(documentId)).toBe(target)
-    expect(order).toEqual([`purge while row in ${COLLECTION}`])
-    const [jobId] = await waitingJobs(projectId)
-    expect(await waitingJobs(projectId)).toEqual([jobId])
-    expect(await handOffOf(documentId)).toEqual({ status: 'processing', marked: true, job: jobId })
-
-    await runReingestJob(projectId)
-
-    expect(order).toEqual([`purge while row in ${COLLECTION}`, `dispatch into ${target} at bulk`])
-    expect((await handOffOf(documentId))?.marked).toBe(false)
-    const ours = vi.mocked(purge).mock.calls.find(([, ref]) => ref.filename === 'Honorarnote.pdf')
-    expect(ours?.[1]).toMatchObject({ collectionName: COLLECTION, filename: 'Honorarnote.pdf' })
-    await ingestSettled(documentId)
+    expect(order).toEqual([`declared while row in ${target}`])
+    expect(await statusOf(documentId)).toBe('completed')
   })
 
   it('moves nothing the second time', async () => {
-    vi.mocked(purge).mockResolvedValue(true)
-    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 0, failed: [], pending: 0 })
-    expect(purge).not.toHaveBeenCalled()
+    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 0, failed: [] })
+    expect(declare).not.toHaveBeenCalled()
   })
 
   it('brings the document back to the open collection when the restriction is lifted', async () => {
     await restrict(null)
-    vi.mocked(purge).mockResolvedValue(true)
 
-    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 1, failed: [], pending: 0 })
+    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 1, failed: [] })
     expect(await collectionOf(documentId)).toBe(COLLECTION)
-  })
-
-  it('moves a row still waiting for its re-read like a settled one, into one job, and dispatches it where it now belongs', async () => {
-    vi.mocked(purge).mockResolvedValue(true)
-    const target = restrictedCollectionName(COLLECTION, folderId)
-    await restrict({ everyoneReads: false })
-    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 1, failed: [], pending: 0 })
-    expect(await collectionOf(documentId)).toBe(target)
-    expect(await waitingJobs(projectId)).toHaveLength(1)
-
-    await restrict(null)
-    await runReingestJob(projectId)
-
-    expect(await collectionOf(documentId)).toBe(COLLECTION)
-    expect(vi.mocked(dispatch).mock.calls.map(([input]) => [input.collectionName, input.priority])).toEqual([[COLLECTION, 'bulk']])
-    await ingestSettled(documentId)
-  })
-
-  it('does not move a row the re-read job has already taken', async () => {
-    vi.mocked(purge).mockResolvedValue(true)
-    await restrict({ everyoneReads: false })
-    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 1, failed: [], pending: 0 })
-    await inTenant(() => db.execute(sql`UPDATE documents SET metadata = metadata - 'placementReingest' WHERE id = ${documentId}::uuid`))
-    await restrict(null)
-
-    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 0, failed: [], pending: 1 })
-    expect(await collectionOf(documentId)).toBe(restrictedCollectionName(COLLECTION, folderId))
-
-    await ingestSettled(documentId)
-    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 1, failed: [], pending: 0 })
-    await inTenant(() => db.execute(sql`DELETE FROM bff_job_queue WHERE kind = 'placement_reingest' AND lane = ${ORG}`))
-    await ingestSettled(documentId)
+    expect(declared()).toEqual([documentId])
   })
 
   it('moves nothing for a list that narrows only who writes: every member still reads, retrieval keys on read', async () => {
     await restrict({ everyoneReads: true })
-    vi.mocked(purge).mockResolvedValue(true)
 
-    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 0, failed: [], pending: 0 })
+    expect(await placement.placeProjectDocuments(ORG, projectId)).toEqual({ moved: 0, failed: [] })
     expect(await collectionOf(documentId)).toBe(COLLECTION)
-    expect(purge).not.toHaveBeenCalled()
+    expect(declare).not.toHaveBeenCalled()
     await restrict(null)
   })
 
-  it('moves a quarantined row without handing it to the re-read, and it stays quarantined', async () => {
-    vi.mocked(purge).mockResolvedValue(true)
+  it('moves a quarantined row like any other, and it stays quarantined', async () => {
     const held = firstId(
       await inTenant(() =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id,
              screening_outcome, content_hash, screened_hash)
-          VALUES (${ORG}, ${USER}, 'Lohnliste.pdf', 'k/Lohnliste.pdf', ${COLLECTION}, 'quarantined', 'project',
+          VALUES (${ORG}, ${USER}, 'Lohnliste.pdf', gen_random_uuid(), ${COLLECTION}, 'quarantined', 'project',
                   ${projectId}::uuid, ${folderId}::uuid, 'quarantined', 'sha256:lohn', 'sha256:lohn')
           RETURNING id
         `)
@@ -290,16 +200,11 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
 
     expect(result.failed).toEqual([])
     expect(await collectionOf(held)).toBe(restrictedCollectionName(COLLECTION, folderId))
-    const handOff = await handOffOf(held)
-    expect(handOff).toMatchObject({ status: 'quarantined', job: null })
-    expect(handOff?.marked).not.toBe(true)
-    await runReingestJob(projectId)
-    expect(vi.mocked(dispatch).mock.calls.map(([input]) => input.documentId)).not.toContain(held)
+    expect(await statusOf(held)).toBe('quarantined')
+    expect(declared()).toContain(held)
 
     await restrict(null)
     await placement.placeProjectDocuments(ORG, projectId)
-    await runReingestJob(projectId)
-    await ingestSettled(documentId)
     await inTenant(() => db.execute(sql`DELETE FROM documents WHERE id = ${held}::uuid`))
   })
 
@@ -314,8 +219,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
         await inTenant(() =>
           db.execute<{ id: string }>(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-            SELECT ${ORG}, ${USER}, ${prefix} || '-' || g || '.pdf', 'k/' || ${prefix} || '-' || g || '.pdf', ${BULK},
+              (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+            SELECT ${ORG}, ${USER}, ${prefix} || '-' || g || '.pdf', gen_random_uuid(), ${BULK},
                    ${status}, 'project', ${bulkProjectId}::uuid, ${bulkFolderId}::uuid
             FROM generate_series(1, ${count}::int) AS g
             RETURNING id
@@ -349,8 +254,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          SELECT ${ORG}, ${USER}, 'Angebot-' || g || '.pdf', 'k/Angebot-' || g || '.pdf', ${bulkTarget}, 'completed',
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          SELECT ${ORG}, ${USER}, 'Angebot-' || g || '.pdf', gen_random_uuid(), ${bulkTarget}, 'completed',
                  'project', ${bulkProjectId}::uuid, ${bulkFolderId}::uuid
           FROM generate_series(1, 1000) AS g
         `)
@@ -359,42 +264,33 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${lastId}::uuid, ${ORG}, ${USER}, 'Honorarangebot.pdf', 'k/Honorarangebot.pdf', ${BULK}, 'completed',
+            (id, organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${lastId}::uuid, ${ORG}, ${USER}, 'Honorarangebot.pdf', gen_random_uuid(), ${BULK}, 'completed',
                   'project', ${bulkProjectId}::uuid, ${bulkFolderId}::uuid)
         `)
       )
-      vi.mocked(purge).mockResolvedValue(true)
 
-      expect(await placement.placeProjectDocuments(ORG, bulkProjectId)).toEqual({ moved: 1, failed: [], pending: 0 })
+      expect(await placement.placeProjectDocuments(ORG, bulkProjectId)).toEqual({ moved: 1, failed: [] })
       expect(await collectionOf(lastId)).toBe(bulkTarget)
     })
 
-    it('attempts a bounded number of moves per call, reports the rest pending, and the next call finishes', async () => {
-      const ids = await insertMisplaced('Nachtrag', placement.PLACEMENT_MOVES + 1)
-      vi.mocked(purge).mockResolvedValue(true)
+    it('moves every misplaced document of a project in one call, declared a page at a time', async () => {
+      const count = placement.PLACEMENT_PAGE + 1
+      const ids = await insertMisplaced('Nachtrag', count)
 
-      const first = await placement.placeProjectDocuments(ORG, bulkProjectId)
-      expect(first).toEqual({ moved: placement.PLACEMENT_MOVES, failed: [], pending: 1 })
-      expect(purge).toHaveBeenCalledTimes(placement.PLACEMENT_MOVES)
-
-      expect(await placement.placeProjectDocuments(ORG, bulkProjectId)).toEqual({ moved: 1, failed: [], pending: 0 })
+      expect(await placement.placeProjectDocuments(ORG, bulkProjectId)).toEqual({ moved: count, failed: [] })
+      expect(new Set(declared())).toEqual(new Set(ids))
+      expect(vi.mocked(declare).mock.calls.every(([, page]) => page.length <= placement.PLACEMENT_PAGE)).toBe(true)
       const collections = await Promise.all(ids.map((id) => collectionOf(id)))
       expect(new Set(collections)).toEqual(new Set([bulkTarget]))
     })
 
-    it('does not move a document whose ingest is still running, and moves it once the job has settled', async () => {
+    it('moves a document that is still being read, and leaves its status alone', async () => {
       const [running] = await insertMisplaced('Laufend', 1, 'pending')
-      vi.mocked(purge).mockResolvedValue(true)
 
-      expect(await placement.placeProjectDocuments(ORG, bulkProjectId)).toEqual({ moved: 0, failed: [], pending: 1 })
-      expect(purge).not.toHaveBeenCalled()
-      expect(await collectionOf(String(running))).toBe(BULK)
-      expect(vi.mocked(reconcile).mock.calls[0]?.[0].map((row) => row.id)).toEqual([running])
-
-      vi.mocked(reconcile).mockImplementationOnce(async (rows) => rows.map((row) => ({ ...row, status: 'completed' })))
-      expect(await placement.placeProjectDocuments(ORG, bulkProjectId)).toEqual({ moved: 1, failed: [], pending: 0 })
+      expect(await placement.placeProjectDocuments(ORG, bulkProjectId)).toEqual({ moved: 1, failed: [] })
       expect(await collectionOf(String(running))).toBe(bulkTarget)
+      expect(await statusOf(String(running))).toBe('pending')
     })
 
     it('sweeps a project beyond the first page of restricting projects', async () => {
@@ -415,8 +311,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          SELECT ${ORG}, ${USER}, 'Vertrag.pdf', 'k/' || f.id || '/Vertrag.pdf', p.collection_name, 'completed', 'project',
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          SELECT ${ORG}, ${USER}, 'Vertrag.pdf', gen_random_uuid(), p.collection_name, 'completed', 'project',
                  p.id, f.id
           FROM project_folders f JOIN projects p ON p.id = f.project_id
           WHERE p.organization_id = ${ORG} AND p.name LIKE 'Sweep %'
@@ -434,7 +330,6 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
           )[0]?.n
         )
       expect(await stillOpen()).toBe(count)
-      vi.mocked(purge).mockResolvedValue(true)
 
       await sweepUntil(async () => (await stillOpen()) === 0)
 

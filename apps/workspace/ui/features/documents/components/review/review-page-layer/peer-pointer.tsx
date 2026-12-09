@@ -3,7 +3,7 @@
 import { memo, type JSX } from 'react'
 import { Crosshair, Sparkles, SquareDashed } from 'lucide-react'
 import { motion, springGlide, useMotionToken } from '@/components/motion'
-import { identityInk } from '@/components/ui/avatar-identity'
+import { paperInk } from '@/components/ui/avatar-identity'
 import { LiveCursor } from '@/components/ui/live-cursor'
 import { WorkingDots } from '@/components/ui/working-dots'
 import { useTranslations } from '@/i18n'
@@ -83,7 +83,7 @@ export const PeerPointer = memo(function PeerPointer({
         <AgentCursor state={state} idle={rested && !agentThinking && !state.activity} />
       ) : (
         <LiveCursor
-          color={identityInk(state.peer.userId)}
+          color={paperInk(state.peer.userId)}
           label={state.peer.name}
           tag={focused}
           chat={focused ? state.chat : null}

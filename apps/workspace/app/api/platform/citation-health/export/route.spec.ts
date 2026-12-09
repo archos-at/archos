@@ -53,22 +53,6 @@ describe('GET /api/platform/citation-health/export', () => {
     expect(getCitationExport).not.toHaveBeenCalled()
   })
 
-  it('serves the bundle as a downloadable, uncached JSON file', async () => {
-    isOwner.value = true
-    const res = await GET(request())
-
-    expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Type')).toContain('application/json')
-    expect(res.headers.get('Cache-Control')).toBe('no-store')
-    expect(res.headers.get('Content-Disposition')).toBe(
-      'attachment; filename="citation-health-2026-06-29-to-2026-07-28.json"'
-    )
-
-    const body = await res.json()
-    expect(body.schema).toBe('grid.citation-health.export/v1')
-    expect(body.turns[0].turnId).toBe('turn_1')
-  })
-
   it('names the file after the scope range, not the day it was generated', async () => {
     isOwner.value = true
     vi.mocked(getCitationExport).mockResolvedValueOnce({

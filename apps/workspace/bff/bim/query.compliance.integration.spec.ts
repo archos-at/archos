@@ -11,7 +11,6 @@ import { loadBimRuleInputs, saveBimRuleInputs } from './repository'
 import { platform, seedDocument, seedQueryFixture, type QueryFixture } from './query.fixtures'
 import { buildStoredRuleInputs } from './rule-inputs'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/base-knowledge/context/service', async () => {
   const { settledContext } = await import('./rule-basis.fixtures')
   return { contextForPage: vi.fn(async () => settledContext()) }
@@ -155,8 +154,7 @@ describe.skipIf(!url)('BIM compliance, profile and revision comparison against l
               }
             : element
         ),
-        indexStorageKey: null,
-        indexStorageBucket: null,
+        files: { indexFileId: null, sourceFileId: null, digestFileId: null },
       })
       return started.modelId
     }

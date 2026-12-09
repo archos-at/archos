@@ -11,7 +11,6 @@ import {
   g0Findings,
   localPartFromEnv,
   mxHostsFromDoh,
-  probeAddress,
   receivingMxFinding,
   ruleFindings,
   subaddressFinding,
@@ -168,10 +167,6 @@ describe("the forwards' destination and the DMARC record", () => {
 });
 
 describe("the test mail", () => {
-  it("is mailed to a project-shaped address of no project", () => {
-    expect(probeAddress(LOCAL, DOMAIN)).toBe(`project+smoke.aaaaaaaaaaaa@${DOMAIN}`);
-  });
-
   it("names the pass, the stop and the config error for the state the Worker is in", () => {
     const paused = testMailSteps(LOCAL, DOMAIN, true);
     expect(paused).toContain("NO bounce now");

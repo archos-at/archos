@@ -2,6 +2,7 @@ import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
+import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import {
@@ -16,8 +17,7 @@ import { getAccessibleDocument } from './access'
 import { hasPassedScreening, internalRead } from '@/lib/documents/document-reader'
 import { findDocumentInOrg } from './repository'
 import { DocumentDeletedError } from './unique-conflicts'
-import { discardObject } from '@/lib/storage/discard'
-import { resolveDocumentBucket } from '@/lib/storage/bucket'
+import { files } from '../files/client'
 import { renderVersionBytes, writeVersionContent, type RenderedVersionBytes } from './version-content'
 import type { Document } from '@/lib/db/schema/documents'
 import { DOCUMENT_VERSION_TRANSITIONS, findDocumentVersionTransition, type DocumentVersionOp } from './lifecycle-types'
@@ -204,8 +204,7 @@ export async function recordUploadedVersion(
     return await createDocumentVersion(session, {
       document,
       op: 'upload',
-      storageKey: bytes.storageKey,
-      storageBucket: bytes.storageBucket,
+      fileId: fileOf(bytes),
       contentType: bytes.contentType,
       fileSize: bytes.fileSize,
       contentHash: bytes.contentHash,
@@ -218,10 +217,10 @@ export async function recordUploadedVersion(
   }
 }
 
-type UploadedBytes = Pick<
-  DocumentVersion,
-  'storageKey' | 'storageBucket' | 'contentType' | 'fileSize' | 'contentHash'
-> & { originConversationId?: string | null }
+type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | 'contentHash'> & {
+  fileId: string
+  originConversationId?: string | null
+}
 
 export async function recordUploadedVersionOrDiscard(
   session: AuthorizedSession,
@@ -231,7 +230,7 @@ export async function recordUploadedVersionOrDiscard(
 ): Promise<DocumentVersion> {
   const version = await recordUploadedVersion(session, documentId, request, stored)
   if (version) return version
-  await discardObject(resolveDocumentBucket(stored.storageBucket), stored.storageKey)
+  await files.forgetFile(session.organizationId, stored.fileId)
   throw new DocumentDeletedError(documentId)
 }
 

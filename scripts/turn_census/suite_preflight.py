@@ -35,59 +35,32 @@ def _ingest_corpus(poll_seconds: float = 5.0, timeout_seconds: float = 3600.0) -
     from agent import corpus_store
     from agent import oib_sync
 
-    def run_corpus_job_here(prepared) -> bool:
-        oib_sync._get_oib_ingestor().run_prepared(prepared)
-        return True
-
-    print("ingesting the corpus:", oib_sync.sync(enqueue=run_corpus_job_here))
+    print("declaring the corpus to the file service:", oib_sync.sync())
     unfinished = (oib_sync.JobProgress.WAITING, oib_sync.JobProgress.RUNNING)
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
-        result = oib_sync.sync(enqueue=run_corpus_job_here)
+        result = oib_sync.sync()
         rows = corpus_store.list_files()
         waiting = [
             name
             for name, row in rows.items()
-            if row.needs_ingestion(oib_sync.CHUNK_FORMAT_VERSION) and oib_sync.progress_of(row) in unfinished
+            if row.needs_ingestion(oib_sync.CORPUS_ROUND) and oib_sync.progress_of(row) in unfinished
         ]
         if not waiting:
-            print("ingested the corpus:", result)
-            return f"{result.failed} file(s) could not be ingested" if result.failed else None
-        print(f"ingesting: {len(waiting)} file(s) left")
+            print("the file service read the corpus:", result)
+            return f"{result.failed} file(s) could not be read" if result.failed else None
+        print(f"reading: {len(waiting)} file(s) left")
         time.sleep(poll_seconds)
-    return f"the corpus was not ingested within {timeout_seconds:.0f} s"
+    return f"the corpus was not read within {timeout_seconds:.0f} s"
 
 
 def use_local_corpus(directory: Path) -> int:
-    import hashlib
-    import shutil
-
     from agent import corpus_store
+    from agent import oib_sync
 
-    prefix = "base-corpus/"
-
-    def request_upload_url(name: str) -> tuple[str, str]:
-        return name, prefix + name
-
-    def put_object(name: str, data: bytes) -> None:
-        stored = directory / name
-        if hashlib.sha256(stored.read_bytes()).hexdigest() != hashlib.sha256(data).hexdigest():
-            raise corpus_store.CorpusStoreError(f"{name} in {directory} is not the file being stored")
-
-    def delete_object(name: str) -> None:
-        raise corpus_store.CorpusStoreError(f"--corpus never deletes from {directory}")
-
-    def download_object(storage_key: str, out) -> None:
-        with (directory / storage_key.removeprefix(prefix)).open("rb") as source:
-            shutil.copyfileobj(source, out)
-
-    corpus_store._request_upload_url = request_upload_url
-    corpus_store._put_object = put_object
-    corpus_store._delete_object = delete_object
-    corpus_store._download_object = download_object
     pdfs = sorted(path for path in directory.glob("*.pdf") if corpus_store.is_valid_name(path.name))
     for pdf in pdfs:
-        corpus_store.put(pdf.name, pdf.read_bytes())
+        oib_sync.store_and_request(pdf.name, pdf.read_bytes())
     return len(pdfs)
 
 
@@ -167,8 +140,8 @@ def _preflight(out: Path, ingest: bool, corpus: Path | None = None, needs_corpus
             print(problem, file=sys.stderr)
     if not _corpus_ready():
         print(
-            "The OIB corpus is not ingested into the Qdrant at QDRANT_URL. Upload the PDFs "
-            "(scripts/upload_oib_corpus.py) and run with --ingest.",
+            "The OIB corpus is not in the Qdrant at QDRANT_URL. Upload the PDFs "
+            "(scripts/upload_oib_corpus.py) and run with --ingest, with the file service at FILES_URL.",
             file=sys.stderr,
         )
         return 2

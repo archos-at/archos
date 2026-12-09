@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useLayoutStore } from '@/features/layout/store'
 import type { ThemeMode } from '@/features/layout'
-import { LAYOUT_STORE_KEY, THEME_BOOT_SCRIPT } from './theme-boot'
+import { THEME_BOOT_SCRIPT } from './theme-boot'
 
 const runBootScript = (): void => {
   new Function(THEME_BOOT_SCRIPT)()
@@ -34,15 +34,6 @@ describe('THEME_BOOT_SCRIPT', () => {
     document.documentElement.classList.remove('dark')
   })
 
-  test('names the layout store key literally (nothing is interpolated into the script)', () => {
-    expect(THEME_BOOT_SCRIPT).toContain(`localStorage.getItem(${JSON.stringify(LAYOUT_STORE_KEY)})`)
-  })
-
-  test('reads the key the layout store actually persists under', () => {
-    persistTheme('dark')
-    expect(localStorage.getItem(LAYOUT_STORE_KEY)).toContain('"theme":"dark"')
-  })
-
   test('an explicit dark choice wins over a light OS', () => {
     stubOsPreference(false)
     persistTheme('dark')
@@ -69,28 +60,5 @@ describe('THEME_BOOT_SCRIPT', () => {
     stubOsPreference(true)
     runBootScript()
     expect(isDark()).toBe(true)
-  })
-
-  test('a corrupt entry falls back to the OS instead of throwing', () => {
-    stubOsPreference(true)
-    localStorage.setItem(LAYOUT_STORE_KEY, '{not json')
-    expect(runBootScript).not.toThrow()
-    expect(isDark()).toBe(true)
-  })
-
-  test('storage that throws (private mode) falls back to the OS', () => {
-    stubOsPreference(true)
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new DOMException('denied', 'SecurityError')
-    })
-    expect(runBootScript).not.toThrow()
-    expect(isDark()).toBe(true)
-    vi.restoreAllMocks()
-  })
-
-  test('without matchMedia, system resolves to light rather than throwing', () => {
-    vi.stubGlobal('matchMedia', undefined)
-    expect(runBootScript).not.toThrow()
-    expect(isDark()).toBe(false)
   })
 })

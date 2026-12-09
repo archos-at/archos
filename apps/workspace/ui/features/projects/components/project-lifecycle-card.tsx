@@ -76,13 +76,13 @@ export function ProjectLifecycleCard({
 
         <div className="flex flex-wrap gap-2">
           {status === 'active' && (
-            <Button variant="secondary" onClick={controls.pause} disabled={controls.pending}>
+            <Button variant="secondary" onClick={() => void controls.pause()} disabled={controls.pending}>
               <PauseCircle className="size-4" aria-hidden />
               {t('lifecycle.card.pause')}
             </Button>
           )}
           {status === 'paused' && (
-            <Button onClick={controls.resume} disabled={controls.pending}>
+            <Button onClick={() => void controls.resume()} disabled={controls.pending}>
               <PlayCircle className="size-4" aria-hidden />
               {t('lifecycle.card.resume')}
             </Button>

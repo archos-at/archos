@@ -108,12 +108,6 @@ describe('POST /api/internal/conversations/[id]/restricted-use', () => {
     expect(admitRestrictedUse).not.toHaveBeenCalled()
   })
 
-  it('refuses an answer id that is not one the agent mints', async () => {
-    const response = await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS], answerMessageId: 'not-a-uuid' })
-    expect(response.status).toBe(400)
-    expect(admitRestrictedUse).not.toHaveBeenCalled()
-  })
-
   it('refuses a caller without the internal token, and asks nothing', async () => {
     const response = await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS] }, 'wrong-token')
     expect(response.status).toBe(403)

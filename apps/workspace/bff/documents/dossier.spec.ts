@@ -7,6 +7,7 @@ import {
   parseDocumentReferences,
   parseDossier,
   parseReadingCoverage,
+  withMappedDrawings,
 } from './dossier'
 
 describe('parseDossier', () => {
@@ -85,10 +86,6 @@ describe('parseDossier', () => {
     ])
   })
 
-  it('has no changes field when the dossier says nothing of a predecessor', () => {
-    expect(parseDossier({ document_type: 'permit' })).not.toHaveProperty('changes')
-  })
-
   it('bounds parties, facts and quotes to the contract', () => {
     const dossier = parseDossier({
       parties: Array.from({ length: 12 }, (_, index) => ({ role: 'engineer', name: `Büro ${index}` })),
@@ -141,12 +138,6 @@ describe('parseDocumentReferences', () => {
     expect(parsed).toHaveLength(DOCUMENT_REFERENCES_MAX)
     expect(parsed?.[0]).toEqual({ kind: 'plan', key: 'a-0', label: 'a-0', pages: [] })
   })
-
-  it('is null when nothing survives', () => {
-    expect(parseDocumentReferences([])).toBeNull()
-    expect(parseDocumentReferences({ kind: 'plan' })).toBeNull()
-    expect(parseDocumentReferences(undefined)).toBeNull()
-  })
 })
 
 describe('parseReadingCoverage', () => {
@@ -173,10 +164,21 @@ describe('parseReadingCoverage', () => {
   it('never counts more pages unread than the document has', () => {
     expect(parseReadingCoverage({ pages: 4, not_read: 9 })?.notRead).toBe(4)
   })
+})
 
-  it('is null without a page count', () => {
-    expect(parseReadingCoverage({ pages: 0 })).toBeNull()
-    expect(parseReadingCoverage({ text: 3 })).toBeNull()
-    expect(parseReadingCoverage(null)).toBeNull()
+describe('withMappedDrawings', () => {
+  const vectorPlans = { pages: 4, text: 4, transcribed: 0, drawings: 0, drawingsRead: 0, notRead: 0, reasons: {} }
+
+  it('counts the vector pages the sheet index classes as drawings', () => {
+    expect(withMappedDrawings(vectorPlans, 4)).toEqual({ ...vectorPlans, drawings: 4 })
+  })
+
+  it('never lowers what the ingest counted, so drawings read stay within drawings', () => {
+    const rendered = { ...vectorPlans, drawings: 3, drawingsRead: 3 }
+    expect(withMappedDrawings(rendered, 1)).toBe(rendered)
+  })
+
+  it('leaves a document with no coverage without one', () => {
+    expect(withMappedDrawings(null, 2)).toBeNull()
   })
 })

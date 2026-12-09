@@ -9,6 +9,9 @@ export type BimQuantitySets = Record<string, Record<string, number>>
 
 export type BimContainerKind = 'storey' | 'space' | 'building' | 'site' | 'project'
 
+/** min x, y, z then max x, y, z, IFC world metres: what `bim_elements.bounds` holds. */
+export type ElementBounds = [number, number, number, number, number, number]
+
 export interface BimElement {
   globalId: string
   expressId: number
@@ -145,4 +148,11 @@ export const BIM_ELEMENT_OFFSET_LIMIT = 1_000_000
 export function isIfcFilename(filename: string): boolean {
   const lower = filename.trim().toLowerCase()
   return IFC_EXTENSIONS.some((ext) => lower.endsWith(ext))
+}
+
+export const BCF_EXTENSIONS = ['.bcfzip', '.bcf'] as const
+
+export function isBcfFilename(filename: string): boolean {
+  const lower = filename.trim().toLowerCase()
+  return BCF_EXTENSIONS.some((ext) => lower.endsWith(ext))
 }

@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-01
 fixes:
   - >
     Opening a chat no longer flashes the warning that no data sources are

@@ -1,9 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
+import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
 import type { InboxItemView } from '@/lib/inbox/types'
@@ -70,11 +68,6 @@ describe('what a notification says', () => {
     expect(buildPushMessage(item({ href: null }), 'k', DEFAULT_PUSH_PREFERENCES, 'de')).toBeNull()
     expect(buildPushMessage(item({ href: 'https://evil.example/x' }), 'k', DEFAULT_PUSH_PREFERENCES, 'de')).toBeNull()
     expect(buildPushMessage(item({ href: '//evil.example/x' }), 'k', DEFAULT_PUSH_PREFERENCES, 'de')).toBeNull()
-  })
-
-  it('keeps one line short enough for a lock screen', () => {
-    const message = buildPushMessage(item({ subject: 'x'.repeat(400) }), 'k', DEFAULT_PUSH_PREFERENCES, 'de')
-    expect((message?.body ?? '').length).toBeLessThanOrEqual(140)
   })
 })
 

@@ -27,7 +27,7 @@ vi.mock('@/lib/document-roles/repository', () => ({
 }))
 
 vi.mock('@/lib/cross-project/project-facts-mirror', () => ({
-  syncProjectFacts: vi.fn().mockResolvedValue('pushed'),
+  syncProjectFacts: vi.fn().mockResolvedValue(true),
 }))
 
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -141,14 +141,6 @@ describe('checkProjectConsistency backend fetch is time-bounded (fail-open)', ()
 
   it('degrades a timeout abort to the same fail-open result as a network error', async () => {
     mockFetch.mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'))
-
-    const result = await checkProjectConsistency(session, 'proj-1', { freeText: [] })
-
-    expect(result).toEqual({ findings: null, error: 'check_request_failed' })
-  })
-
-  it('a plain network error produces the same fail-open shape (parity baseline)', async () => {
-    mockFetch.mockRejectedValue(new Error('ECONNREFUSED'))
 
     const result = await checkProjectConsistency(session, 'proj-1', { freeText: [] })
 

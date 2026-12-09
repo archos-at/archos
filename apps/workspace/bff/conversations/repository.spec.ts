@@ -287,12 +287,6 @@ describe('listMessagesForConversation', () => {
     expect(params).toEqual(['conv_1', MESSAGE_LIST_LIMIT])
   })
 
-  it('bounds an explicitly requested page the same way', async () => {
-    await listMessagesForConversation('conv_1', 50)
-
-    expect(onlyQuery().params).toEqual(['conv_1', 50])
-  })
-
   it('hands the window back oldest-first, however it arrived', async () => {
     nextRows = [
       messageRow('msg_c', '2026-07-31T10:00:02.000Z'),

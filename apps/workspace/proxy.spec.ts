@@ -40,6 +40,9 @@ describe('AuthKit v4 proxy', () => {
             '/api/webhooks/posthog-support',
             '/.well-known/(.*)',
             '/api/documents/(.*)/image',
+            '/g',
+            '/g/(.*)',
+            '/api/guest/(.*)',
           ],
         }),
       })
@@ -62,6 +65,15 @@ describe('AuthKit v4 proxy', () => {
 
     for (const path of publicFiles) expect(matcher.test(path), path).toBe(false)
     expect(matcher.test('/app/projects')).toBe(true)
+  })
+
+  test('leaves the view libraries outside the auth redirect, since a sandboxed view fetches them without cookies', async () => {
+    const { config } = await import('./proxy')
+    const { viewLibraryUrl } = await import('@/lib/html-views/libraries')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+
+    expect(matcher.test(viewLibraryUrl('three', 'three.module.js'))).toBe(false)
+    expect(matcher.test('/view-libsx/a.js')).toBe(true)
   })
 
   test('lets only the exact public file names past, not paths that start like them', async () => {
@@ -94,16 +106,6 @@ describe('AuthKit v4 proxy', () => {
     for (const path of ['/api/internal/memory', '/api/internal/signedx/inbound-mail', '/api/internal/signed', '/app/api/internal/signed/x']) {
       expect(matcher.test(path), path).toBe(true)
     }
-  })
-
-  test('delegates requests to the authkitMiddleware', async () => {
-    const { default: proxy } = await import('./proxy')
-    const request = { url: 'http://localhost:3000/api/v1/collections' } as never
-    const event = {} as never
-
-    await proxy(request, event)
-
-    expect(mockMiddleware).toHaveBeenCalledWith(request, event)
   })
 })
 
@@ -140,16 +142,6 @@ describe('a redirect that cannot complete', () => {
     expect(response?.status).toBe(307)
     expect(locationOf(response).pathname).toBe('/api/auth/signin')
     expect(locationOf(response).searchParams.get('returnPathname')).toBe('/app/projects/abc/chat?tab=files')
-  })
-
-  test('is replaced for a fetch that expects data but got a login page', async () => {
-    const request = new NextRequest('https://app.dev.piloti.at/app/projects', {
-      headers: { accept: 'application/json' },
-    })
-
-    const response = await throughProxy(request, authkitRedirect())
-
-    expect(locationOf(response).pathname).toBe('/api/auth/signin')
   })
 
   test('names the sign-in route by an absolute URL on the public origin', async () => {

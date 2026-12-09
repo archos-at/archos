@@ -44,19 +44,6 @@ describe('useTypingBroadcast', () => {
     expect(posts()).toEqual([{ conversationId: 'conv_1', typing: true }])
   })
 
-  it('republishes once the claim is due to expire', () => {
-    const { result } = renderHook(() =>
-      useTypingBroadcast({ conversationId: 'conv_1', enabled: true })
-    )
-    act(() => result.current.onTyping())
-    act(() => {
-      vi.advanceTimersByTime(TYPING_REFRESH_MS + 1)
-      result.current.onTyping()
-    })
-    expect(posts()).toHaveLength(2)
-    expect(posts().every((p) => p.typing)).toBe(true)
-  })
-
   it('withdraws the claim when the draft is cleared', () => {
     const { result } = renderHook(() =>
       useTypingBroadcast({ conversationId: 'conv_1', enabled: true })

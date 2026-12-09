@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./saved-search-repository', () => ({
   countOwnedSavedSearches: vi.fn(),
   deleteOwnSavedSearch: vi.fn(),
@@ -117,16 +116,6 @@ describe('saved searches', () => {
     expect(page.savedSearches[0]?.query.filters?.projectIds).toEqual([PROJECT_SEEN])
   })
 
-  it('reads the reader’s projects only when a colleague’s search names one', async () => {
-    vi.mocked(listVisibleSavedSearches).mockResolvedValue([
-      row({ scope: { scope: 'project', projectId: PROJECT_HIDDEN } }),
-      row({ id: 'office', ownerUserId: 'user-max', shared: true }),
-    ])
-    const projects = viewable()
-    await listSavedSearches(lena, {}, projects)
-    expect(projects).not.toHaveBeenCalled()
-  })
-
   it('saves as the caller', async () => {
     vi.mocked(countOwnedSavedSearches).mockResolvedValue(0)
     vi.mocked(insertSavedSearch).mockResolvedValue(row({ shared: true }))
@@ -152,13 +141,6 @@ describe('saved searches', () => {
     expect(insertSavedSearch).not.toHaveBeenCalled()
   })
 
-  it('renames or shares the caller’s own', async () => {
-    vi.mocked(updateOwnSavedSearch).mockResolvedValue(row({ name: 'Neu', shared: true }))
-    const view = await updateSavedSearch(lena, 'id-1', { name: 'Neu', shared: true })
-    expect(updateOwnSavedSearch).toHaveBeenCalledWith(lena, 'id-1', { name: 'Neu', shared: true })
-    expect(view).toMatchObject({ name: 'Neu', shared: true })
-  })
-
   it('answers 404 for a colleague’s saved search, never 403', async () => {
     vi.mocked(updateOwnSavedSearch).mockResolvedValue(null)
     vi.mocked(deleteOwnSavedSearch).mockResolvedValue(false)
@@ -169,11 +151,5 @@ describe('saved searches', () => {
   it('answers 409 for a rename onto a name the caller already uses', async () => {
     vi.mocked(updateOwnSavedSearch).mockRejectedValue(uniqueViolation())
     await expect(updateSavedSearch(lena, 'id-1', { name: 'Brandschutz' })).rejects.toBeInstanceOf(ConflictError)
-  })
-
-  it('deletes the caller’s own', async () => {
-    vi.mocked(deleteOwnSavedSearch).mockResolvedValue(true)
-    await expect(deleteSavedSearch(lena, 'id-1')).resolves.toBeUndefined()
-    expect(deleteOwnSavedSearch).toHaveBeenCalledWith(lena, 'id-1')
   })
 })

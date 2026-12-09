@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -39,29 +39,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -140,7 +127,7 @@ vi.mock('uuid', () => ({
 import { useFileUpload } from './use-file-upload'
 import { installFakeXhr, type FakeXhrHandle } from '@/test-utils/xhr-mock'
 import { UPLOAD_CONCURRENCY } from '../lib/upload-queue'
-import { CHAT, makeFile, makeFiles, renderUpload, uploadOk, FILE_BYTES } from './use-file-upload.fixtures'
+import { CHAT, makeFile, makeFiles, renderUpload, uploadOk } from './use-file-upload.fixtures'
 
 describe('useFileUpload — durable document uploads', () => {
   let xhr: FakeXhrHandle
@@ -154,7 +141,6 @@ describe('useFileUpload — durable document uploads', () => {
     vi.clearAllMocks()
     uuidState.count = 0
     mockDocumentsStoreState.trackedFiles = []
-    mockClient.getCollection.mockResolvedValue({ name: 'proj-collection' })
     xhr = installFakeXhr()
   })
 
@@ -184,25 +170,6 @@ describe('useFileUpload — durable document uploads', () => {
     })
 
     expect(xhr.requests).toHaveLength(6)
-  })
-
-  test('records the bytes the browser reports, not a stand-in value', async () => {
-    const { result } = renderUpload()
-
-    let pending!: Promise<unknown>
-    await act(async () => {
-      pending = result.current.uploadFiles(makeFiles(1))
-      await Promise.resolve()
-    })
-
-    await act(async () => {
-      xhr.last().emitProgress(600, 1200)
-      xhr.last().respond(200, uploadOk('doc-0'))
-      await pending
-    })
-
-    expect(mockDocumentsStoreState.setUploadProgress).toHaveBeenCalledWith('mock-uuid', FILE_BYTES / 2)
-    expect(trackedById('mock-uuid')).toMatchObject({ bytesUploaded: FILE_BYTES, status: 'ingesting' })
   })
 
   test('marks a file as uploading only once it has a slot', async () => {

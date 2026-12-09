@@ -4,7 +4,7 @@ import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/er
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
-import { resolvePeople } from '@/lib/sharing/directory'
+import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
 import {
   contentKey,
   countUnreadDocuments,
@@ -37,6 +37,7 @@ import {
   searchShelfOf,
 } from './search-wire'
 import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
+import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
 
 const CONTENT_FILES_PER_COLLECTION = 20
@@ -58,6 +59,58 @@ const FACET_KEYS: Record<SearchFacetDimension, FacetKey> = {
   fileType: 'fileType',
   uploader: 'uploader',
   changedFact: 'changedFact',
+}
+
+const NO_MATCH_ID = '00000000-0000-0000-0000-000000000000'
+const NO_FILE_TYPE = 'none-of'
+
+function narrowList(given: readonly string[] | undefined, understood: readonly string[] | null, none: string): string[] | undefined {
+  if (!understood) return given ? [...given] : undefined
+  if (!given?.length) return [...understood]
+  const both = given.filter((value) => understood.includes(value))
+  return both.length > 0 ? both : [none]
+}
+
+export function withUnderstoodFilters(filters: DocumentFilters | undefined, resolved: ResolvedSearchText): DocumentFilters | undefined {
+  if (resolved.fileTypes.length === 0 && !resolved.projectIds && !resolved.uploaderIds) return filters
+  const fileTypes = narrowList(filters?.fileTypes, resolved.fileTypes.length > 0 ? resolved.fileTypes : null, NO_FILE_TYPE)
+  const projectIds = narrowList(filters?.projectIds, resolved.projectIds, NO_MATCH_ID)
+  const uploadedBy = narrowList(filters?.uploadedBy, resolved.uploaderIds, NO_MATCH_ID)
+  return {
+    ...filters,
+    ...(fileTypes ? { fileTypes } : {}),
+    ...(projectIds ? { projectIds } : {}),
+    ...(uploadedBy ? { uploadedBy } : {}),
+  }
+}
+
+export interface UnderstoodSearch {
+  body: SearchBody
+  resolved: ResolvedSearchText | null
+}
+
+export async function understandSearch(reach: SearchReach, body: SearchBody): Promise<UnderstoodSearch> {
+  const written = body.text?.trim()
+  if (!written) return { body, resolved: null }
+  const parsed = parseSearchText(written)
+  const people = needsDirectory(parsed)
+    ? [...(await loadOrganizationDirectory(reach.organizationId)).values()].map((person) => ({ userId: person.userId, name: person.name }))
+    : []
+  const resolved = resolveSearchText(parsed, {
+    people,
+    projects: reach.projects.map((reached) => ({ id: reached.project.id, name: reached.project.name })),
+  })
+  return {
+    body: { ...body, text: resolved.intent?.plain || undefined, filters: withUnderstoodFilters(body.filters, resolved) },
+    resolved,
+  }
+}
+
+const holds = (haystack: string, needle: string): boolean => nameKey(haystack).includes(nameKey(needle))
+
+export function keepsContent(hit: Pick<BackendSearchHit, 'snippet'>, intent: SearchTextIntent | null): boolean {
+  if (!intent) return true
+  return intent.phrases.every((phrase) => holds(hit.snippet, phrase)) && !intent.excluded.some((word) => holds(hit.snippet, word))
 }
 
 export function narrowedTo(reach: SearchReach, body: Pick<SearchBody, 'filters'>): SearchReach {
@@ -251,7 +304,8 @@ async function searchDocuments(
   body: SearchBody,
   documents: Omit<DocumentQuery, 'text'> | null,
   page: { limit: number; offset: number },
-  withFacets: boolean
+  withFacets: boolean,
+  resolved: ResolvedSearchText | null = null
 ): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; unread: number | null; contentPartial: boolean; contentMs: number }> {
   const unreadCount = withFacets ? countUnreadDocuments(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
   unreadCount.catch(() => undefined)
@@ -265,9 +319,15 @@ async function searchDocuments(
     }
   }
   const text = body.text?.trim() || null
-  const structured: DocumentQuery = { ...documents, text: null }
+  const intent = resolved?.intent ?? null
+  const leaveOut =
+    resolved && (resolved.excluded.length > 0 || resolved.excludedFileTypes.length > 0)
+      ? { words: resolved.excluded, fileTypes: resolved.excludedFileTypes }
+      : undefined
+  const structured: DocumentQuery = { ...documents, text: null, ...(leaveOut ? { leaveOut } : {}) }
   const content = text && text.length >= CONTENT_MIN_CHARS ? await rankedContent(reach, structured, text) : NO_CONTENT
-  const found = content.hits ?? []
+  const found = (content.hits ?? []).filter((hit) => keepsContent(hit, intent))
+  const similar = found.filter((hit) => hit.lexical === false)
   const passagesById = new Map(
     found.flatMap((hit) => {
       const id = hitDocumentId(hit)
@@ -284,6 +344,20 @@ async function searchDocuments(
           text,
           contentKeys: found.map((hit) => (hitDocumentId(hit) ? '' : contentKey(hit.collection, hit.file_name))),
           contentIds: found.map((hit) => hitDocumentId(hit) ?? ''),
+          ...(intent
+            ? {
+                query: intent.query,
+                nameTerms: intent.nameTerms,
+                phrases: intent.phrases,
+                patterns: intent.patterns,
+              }
+            : {}),
+          ...(similar.length > 0
+            ? {
+                similarIds: similar.flatMap((hit) => (hitDocumentId(hit) ? [hitDocumentId(hit) as string] : [])),
+                similarKeys: similar.flatMap((hit) => (hitDocumentId(hit) ? [] : [contentKey(hit.collection, hit.file_name)])),
+              }
+            : {}),
         }
       : null,
   }
@@ -309,6 +383,7 @@ async function searchDocuments(
       total: result.total,
       totalIsLowerBound: Boolean(text) && (content.partial || found.length >= CONTENT_CANDIDATES),
       nextCursor: nextOffset < result.total && nextOffset <= SEARCH_OFFSET_MAX ? encodeSearchCursor('document', nextOffset) : null,
+      ...(text ? { similar: result.similar ?? 0 } : {}),
     },
     facets: counts ? labelFacets(reach, counts, Object.keys(FACET_KEYS) as SearchFacetDimension[], people) : null,
     unread: await unreadCount,
@@ -344,11 +419,13 @@ export async function runSearch(session: AuthorizedSession, scopeQuery: SearchSc
 export async function runTimedSearch(
   session: AuthorizedSession,
   scopeQuery: SearchScopeQuery,
-  body: SearchBody
+  written: SearchBody
 ): Promise<{ response: SearchResponse; timing: SearchTiming }> {
   const started = performance.now()
   const scope = resolveScope(scopeQuery)
-  const reach = narrowedTo(await reachFor(session, scope), body)
+  const reached = await reachFor(session, scope)
+  const { body, resolved } = await understandSearch(reached, written)
+  const reach = narrowedTo(reached, body)
   const kinds = SEARCH_KINDS.filter((kind) => !body.kinds || body.kinds.includes(kind))
   const single = kinds.length === 1
   if (body.cursor && !single) throw new BadRequestError('A cursor pages one kind: ask with kinds set to that kind alone')
@@ -369,7 +446,7 @@ export async function runTimedSearch(
   await Promise.all(
     searched.map(async (kind) => {
       if (kind === 'document') {
-        const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0)
+        const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
         sections.document = found.section
         facets = found.facets
         unread = found.unread
@@ -386,13 +463,22 @@ export async function runTimedSearch(
       }
       if (!text) return
       if (kind === 'folder') sections.folder = sectionOf('folder', await searchFolders(reach, text, pageFor(kind)), offset)
-      if (kind === 'project') sections.project = sectionOf('project', await searchProjects(reach, text, pageFor(kind)), offset)
+      if (kind === 'project') sections.project = sectionOf('project', searchProjects(reach, text, pageFor(kind)), offset)
       if (kind === 'conversation') {
         sections.conversation = sectionOf('conversation', await searchConversations(session, reach, text, pageFor(kind)), offset)
       }
     })
   )
-  const response: SearchResponse = { scope, setAside, sections, facets, unread, building: (await freshness).building, contentPartial }
+  const response: SearchResponse = {
+    scope,
+    setAside,
+    sections,
+    facets,
+    unread,
+    building: (await freshness).building,
+    contentPartial,
+    ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),
+  }
   const totalMs = performance.now() - started
   return { response, timing: { totalMs, contentMs, sqlMs: Math.max(0, totalMs - contentMs) } }
 }
@@ -408,9 +494,18 @@ export async function listSearchDocumentsForExport(
   body: SearchBody,
   max: number
 ): Promise<{ scope: SearchReach['scope']; hits: DocumentHit[] }> {
-  const reach = narrowedTo(await reachFor(session, resolveScope(scopeQuery)), body)
-  const documents = await structuredQuery(reach, body.filters ?? {})
-  const { section } = await searchDocuments(reach, { ...body, cursor: undefined }, documents, { limit: max + 1, offset: 0 }, false)
+  const reached = await reachFor(session, resolveScope(scopeQuery))
+  const { body: understood, resolved } = await understandSearch(reached, body)
+  const reach = narrowedTo(reached, understood)
+  const documents = await structuredQuery(reach, understood.filters ?? {})
+  const { section } = await searchDocuments(
+    reach,
+    { ...understood, cursor: undefined },
+    documents,
+    { limit: max + 1, offset: 0 },
+    false,
+    resolved
+  )
   if (section.hits.length > max) {
     throw new UnprocessableError(`A plan list carries at most ${max} documents; narrow the search with a filter.`, {
       reason: 'too-many-documents',

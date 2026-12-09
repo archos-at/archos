@@ -11,7 +11,7 @@ import { TimeAgo } from '@/components/ui/time-ago'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentDragProps } from '../hooks/use-document-drag'
+import { useDocumentDragProps } from '../hooks/use-document-drag'
 import { sourceTint } from '@/lib/ui/source-tint'
 import { fileExtensionLabel, inferDocumentKind } from '../document-kind'
 import { DocumentKindThumbnail } from './document-kind-thumbnail'
@@ -28,10 +28,13 @@ import { useIngestFailureText } from './ingest-failure-notice'
 import { FileTileBody, FileTileFooter, FileTileMedia, TileShell } from './file-tile'
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { HIGHLIGHT_OUTLINE } from '@/components/ui/highlight'
-import { Check } from 'lucide-react'
+import { SelectionMark } from './selection-mark'
+import { documentKey } from '../lib/selection-key'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileName } from './file-name'
 import { OpenMarksChip } from './open-marks-chip'
+import { FolderPlace } from './folder-place'
+import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 import { MailThreadFileFacts, MailThreadThumbnail, listedFileName, useMailThreadKindLabel } from './mail-thread/mail-thread-file'
 
 const SOURCE_TINT: Record<'project' | 'office', CSSProperties> = {
@@ -54,7 +57,7 @@ export const resetThumbnailCache = (): void => {
   thumbnailCache.clear()
 }
 
-function loadThumbnail(fileId: string, provisional = false): Promise<string | null> {
+export function loadThumbnail(fileId: string, provisional = false): Promise<string | null> {
   const existing = thumbnailCache.get(fileId)
   if (existing && !(existing.expiresAtMs !== undefined && Date.now() >= existing.expiresAtMs - EXPIRY_MARGIN_MS)) {
     return existing.url
@@ -128,7 +131,7 @@ export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem
         className="object-cover"
         onError={() => {
           thumbnailCache.delete(file.id)
-          setState('error')
+          setState('none')
         }}
       />
     )
@@ -169,22 +172,7 @@ export interface FileCardProps {
   draggable?: boolean
   selection?: { checked: boolean }
   where?: string
-}
-
-function SelectionMark({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'pointer-events-none absolute right-3.5 top-3.5 z-[1] flex size-5 items-center justify-center rounded-inline border transition-colors duration-quick ease-out motion-reduce:transition-none',
-        checked ? 'border-primary bg-primary text-primary-foreground' : 'border-(--ds-line-strong) bg-background'
-      )}
-      data-testid="file-card-check"
-      data-checked={checked ? '' : undefined}
-    >
-      {checked && <Check className="size-3.5" strokeWidth={3} />}
-    </span>
-  )
+  onWhere?: () => void
 }
 
 export const FileCard = memo(function FileCard({
@@ -204,6 +192,7 @@ export const FileCard = memo(function FileCard({
   draggable = false,
   selection,
   where,
+  onWhere,
 }: FileCardProps) {
   const t = useTranslations(filesCopy)
   const name = listedFileName(file)
@@ -213,12 +202,15 @@ export const FileCard = memo(function FileCard({
   const hasSize = !thread && typeof file.fileSize === 'number'
   const isFailed = file.status === 'failed'
   const failureText = useIngestFailureText(isFailed ? file.errorMessage : null)
-  const failureReason = isFailed ? (failureText?.sentence ?? t('ingestFailure.unknown')) : undefined
+  const failureReason = isFailed ? (failureText ?? t('ingestFailure.unknown')) : undefined
   const showStatus = !!file.status && !isCitableStatus(file.status)
   const showSummary = !match && !isFailed && Boolean(hideFooter)
   const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status)
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
   const lit = useFilingHighlighted(file.id)
+  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
+  const roving = useRovingItem(rovingKey('file', file.id), name)
+  const innerTab = roving ? -1 : undefined
 
   return (
     <TileShell
@@ -229,8 +221,9 @@ export const FileCard = memo(function FileCard({
         isBusy && 'cursor-progress opacity-70',
         lit && HIGHLIGHT_OUTLINE
       )}
-      {...(draggable && !selection ? documentDragProps(file.id, file.folderId ?? null) : {})}
+      {...dragProps}
       data-file-id={file.id}
+      data-select-key={documentKey(file.id)}
     >
       {selection && <SelectionMark checked={selection.checked} />}
       {/* What is open on the pages, on the sheet beside what is in progress, as the list puts both after the name:
@@ -238,7 +231,7 @@ export const FileCard = memo(function FileCard({
           since it is a press of its own that opens the review. A line of its own under the summary left every other
           tile of its row a 50px hole. */}
       <div className={cn('absolute left-3.5 z-[1] max-w-[calc(100%-1.75rem)]', showStatus ? 'top-[78px]' : 'top-[102px]')}>
-        <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" />
+        <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" tabIndex={innerTab} />
       </div>
       {actions && !selection && (
         <div
@@ -258,6 +251,7 @@ export const FileCard = memo(function FileCard({
           screen. */}
       <button data-attr="files-select"
         type="button"
+        {...roving}
         onClick={onSelect}
         aria-current={isSelected && !selection ? 'true' : undefined}
         aria-pressed={selection ? selection.checked : undefined}
@@ -281,7 +275,7 @@ export const FileCard = memo(function FileCard({
             {showStatus && (
               <DocumentStatusBadge
                 status={file.status}
-                queueAhead={file.queueAhead}
+                inFlight={file.inFlight}
                         className="absolute bottom-2 left-2 h-5 max-w-[calc(100%-1rem)] border-transparent bg-background px-1.5 py-0 text-[11px] font-medium leading-none"
               />
             )}
@@ -354,7 +348,7 @@ export const FileCard = memo(function FileCard({
             ) : isFailed ? (
               <p
                 className="mt-1 line-clamp-1 text-xs leading-normal text-destructive"
-                title={failureText?.raw ?? failureReason}
+                title={failureReason}
                 data-testid="file-card-failure"
               >
                 {failureReason}
@@ -393,14 +387,14 @@ export const FileCard = memo(function FileCard({
         >
           {/* Left, under the name: one edge for everything on the tile. */}
           <span className="flex min-w-0 items-center gap-1.5 empty:hidden">
-            <FilingSuggestionSlot documentId={file.id} className="min-w-[4.5rem]" />
+            <FilingSuggestionSlot documentId={file.id} className="min-w-[4.5rem]" tabIndex={innerTab} />
             {/* A link of its own, so it sits here beside the card's button and never inside it. */}
-            <BaseKnowledgeChip file={file} />
+            <BaseKnowledgeChip file={file} tabIndex={innerTab} />
             {/* Who has it, then the facts, one line joined by the dot: „Unvergeben PNG“ read as one phrase. */}
             {footerLead}{footerLead && <FactDot />}
           </span>
           {/* Where it lies, a line of its own over the facts: on one line with them „Berichte“ was cut to „Beric…“. */}
-          {where && <span className="order-first min-w-0 basis-full truncate" title={where} data-testid="file-card-where">{where}</span>}
+          {where && <FolderPlace place={where} onOpen={onWhere} tabIndex={innerTab} className="order-first basis-full" testId="file-card-where" />}
           {/* On a 156px card the size and the age are about 125px, so the
               phone's card keeps 10px of padding (the title's too) and a tighter
               gap: the age used to run into the edge the title keeps clear. */}

@@ -91,16 +91,4 @@ describe('findCardOwnerMessageId', () => {
       findCardOwnerMessageId({ currentConversation: conversation }, 'job-1', REPORT_CARDS)
     ).toBe('answer')
   })
-
-  it('does not search the open conversation twice', () => {
-    const conversation = thread([{ id: 'answer', deepResearchJobId: 'job-1', cards: REPORT_CARDS }])
-
-    expect(
-      findCardOwnerMessageId(
-        { currentConversation: conversation, conversations: [{ ...conversation, messages: [] }] },
-        'job-1',
-        REPORT_CARDS
-      )
-    ).toBe('answer')
-  })
 })

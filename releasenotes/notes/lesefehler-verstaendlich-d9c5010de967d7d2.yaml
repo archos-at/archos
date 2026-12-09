@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-29
 improvements:
   - >
     When a document cannot be read, the file card, the preview, the upload

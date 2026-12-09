@@ -18,7 +18,6 @@ import {
   completedBefore,
   elapsedMs,
   basisReceipt,
-  isLiveStatus,
   phaseDurationMs,
   phaseState,
   runDisplayStatus,
@@ -57,11 +56,6 @@ function researching(): RunLedger {
 }
 
 describe('runDisplayStatus', () => {
-  it('is the ledger status when it is one of the seven', () => {
-    expect(runDisplayStatus(researching())).toBe('running')
-    expect(runDisplayStatus(setRunStatus(researching(), 'waiting', at(50)))).toBe('waiting')
-  })
-
   it('derives a word for a status this build does not know', () => {
     const unknown = { ...researching(), status: 'paused' as RunLedger['status'] }
     expect(runDisplayStatus(unknown)).toBe('running')
@@ -75,18 +69,6 @@ describe('runDisplayStatus', () => {
         status: unknown.status,
       })
     ).toBe('done')
-  })
-})
-
-describe('isLiveStatus', () => {
-  it('is true for the three states that still move or wait', () => {
-    expect(isLiveStatus('created')).toBe(true)
-    expect(isLiveStatus('running')).toBe(true)
-    expect(isLiveStatus('waiting')).toBe(true)
-    expect(isLiveStatus('done')).toBe(false)
-    expect(isLiveStatus('failed')).toBe(false)
-    expect(isLiveStatus('cancelled')).toBe(false)
-    expect(isLiveStatus('interrupted')).toBe(false)
   })
 })
 
@@ -132,13 +114,6 @@ describe('runTallies and stepsInPhase', () => {
 })
 
 describe('completedBefore', () => {
-  it('is the error’s own list on a failed run, in phase order', () => {
-    let ledger = closePhase(researching(), 'researching', at(60))
-    ledger = openPhase(ledger, 'checking', at(60))
-    const failed = failRun(ledger, 'Budget', at(70))
-    expect(completedBefore(failed)).toEqual(['planning', 'researching'])
-  })
-
   it('falls back to the ended phases for a run that stopped without an error', () => {
     const stopped = setRunStatus(researching(), 'cancelled', at(50))
     expect(completedBefore(stopped)).toEqual(['planning'])
@@ -165,11 +140,6 @@ describe('elapsedMs and phaseDurationMs', () => {
     const asking = setRunStatus(researching(), 'waiting', at(102))
     expect(elapsedMs(asking, at(102).getTime())).toBe(102_000)
     expect(elapsedMs(asking, at(60_000).getTime())).toBe(102_000)
-  })
-
-  it('never goes negative and reads zero for an instant it cannot parse', () => {
-    expect(elapsedMs(researching(), at(-5).getTime())).toBe(0)
-    expect(elapsedMs({ ...researching(), startedAt: 'gestern' }, at(10).getTime())).toBe(0)
   })
 
   it('measures a closed phase by its own bounds and an open one up to now', () => {

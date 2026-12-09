@@ -56,7 +56,7 @@ export type DossierFactKey = (typeof DOSSIER_FACT_KEYS)[number]
 export const DOCUMENT_REFERENCE_KINDS = ['norm', 'law', 'plan', 'document'] as const
 export type DocumentReferenceKind = (typeof DOCUMENT_REFERENCE_KINDS)[number]
 
-export const COVERAGE_REASONS = ['render_cap', 'vision_failed', 'transcription_failed', 'transcription_cap', 'no_vision'] as const
+export const COVERAGE_REASONS = ['unreadable', 'render_cap', 'vision_failed', 'transcription_failed', 'transcription_cap', 'no_vision'] as const
 export type CoverageReason = (typeof COVERAGE_REASONS)[number]
 
 export const DOSSIER_MAX_PARTIES = 8
@@ -295,4 +295,9 @@ export function parseReadingCoverage(raw: unknown): ReadingCoverage | null {
     notRead: Math.min(count(raw.not_read) ?? 0, pages),
     reasons,
   }
+}
+
+export function withMappedDrawings(coverage: ReadingCoverage | null, mappedDrawings: number): ReadingCoverage | null {
+  if (!coverage || mappedDrawings <= coverage.drawings) return coverage
+  return { ...coverage, drawings: Math.min(mappedDrawings, coverage.pages) }
 }

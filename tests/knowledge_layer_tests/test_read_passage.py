@@ -249,8 +249,8 @@ class TestTheFilterIsTheAnswer:
         assert [c.chunk_id for c in sorted(chunks, key=_clause_sort_key)] == ["z", "y", "x"]
 
     def test_a_long_tables_row_groups_come_back_in_order(self):
-        from knowledge_layer.ingest import PageTable
-        from knowledge_layer.ingest import clause_documents
+        from oib_retrieval.chunking.captioned_tables import PageTable
+        from oib_retrieval.chunking.clause_chunking import clause_documents
 
         body = "\n".join(f"{n} Punkt Nummer {n}\nText zu Punkt {n}, lang genug um zu zählen." for n in range(1, 8))
         rows = [[f"{n} Bauteil mit einer längeren Bezeichnung", "REI 60", "REI 90"] for n in range(120)]

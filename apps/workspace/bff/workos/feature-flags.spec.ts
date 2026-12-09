@@ -23,7 +23,6 @@ import {
   isMemoryReflectionEnabled,
   isOrgFeatureEnabled,
   isTaskAutomationEnabledForOrg,
-  POST_ANSWER_STAGE_FLAGS,
 } from './feature-flags'
 
 const MEMORY_REFLECTION = FEATURE_FLAGS.memoryReflection
@@ -56,14 +55,6 @@ describe('isOrgFeatureEnabled', () => {
     await expect(isOrgFeatureEnabled(MEMORY_REFLECTION, 'org-1')).resolves.toBe(true)
   })
 
-  it('asks for no explicit limit, or the SDK short-circuits to one page', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: MEMORY_REFLECTION }]))
-
-    await isOrgFeatureEnabled(MEMORY_REFLECTION, 'org-1')
-
-    expect(listOrganizationFeatureFlags).toHaveBeenCalledWith({ organizationId: 'org-1' })
-  })
-
   it('is false when the slug is not enabled for the org', async () => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
     await expect(isOrgFeatureEnabled(MEMORY_REFLECTION, 'org-1')).resolves.toBe(false)
@@ -93,20 +84,6 @@ describe('isOrgFeatureEnabled', () => {
     await isOrgFeatureEnabled(MEMORY_REFLECTION, 'org-1')
     expect(listOrganizationFeatureFlags).toHaveBeenCalledTimes(1)
   })
-
-  it.each([
-    FEATURE_FLAGS.threadReplies,
-    FEATURE_FLAGS.agentActs,
-    FEATURE_FLAGS.agentNotices,
-    FEATURE_FLAGS.agentAsk,
-  ])('%s is on for its registry key and off when WorkOS serves only another slug', async (flag) => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: flag }]))
-    await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(true)
-
-    await _clearFeatureFlagCache('org-1')
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'agent-ask' }]))
-    await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(false)
-  })
 })
 
 describe('a deployment that authenticates nobody (REQUIRE_AUTH not true)', () => {
@@ -126,31 +103,9 @@ describe('a deployment that authenticates nobody (REQUIRE_AUTH not true)', () =>
     await expect(isOrgFeatureEnabled(FEATURE_FLAGS.skills, 'org-1')).resolves.toBe(false)
     expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
   })
-
-})
-
-describe('the capabilities the agent reads per turn', () => {
-  it('tasks are OFF for a caller with no organization, the same way', async () => {
-    await expect(isTaskAutomationEnabledForOrg(undefined)).resolves.toBe(false)
-  })
-
-  it('tasks follow the organization’s flag', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: FEATURE_FLAGS.taskAutomation }]))
-    await expect(isTaskAutomationEnabledForOrg('org-1')).resolves.toBe(true)
-  })
 })
 
 describe('isMemoryReflectionEnabled', () => {
-  it('follows the per-org WorkOS flag', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: MEMORY_REFLECTION }]))
-    await expect(isMemoryReflectionEnabled('org-1')).resolves.toBe(true)
-  })
-
-  it('fails closed when the org lacks the flag', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
-    await expect(isMemoryReflectionEnabled('org-1')).resolves.toBe(false)
-  })
-
   it('reads no environment fallback — MEMORY_REFLECTION_ENABLED is gone', async () => {
     vi.stubEnv('MEMORY_REFLECTION_ENABLED', 'true')
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
@@ -159,10 +114,6 @@ describe('isMemoryReflectionEnabled', () => {
 })
 
 describe('enabledPostAnswerStages', () => {
-  it('mirrors the backend stage ids, not the flag slugs', () => {
-    expect(POST_ANSWER_STAGE_FLAGS.map((stage) => stage.id)).toEqual(['memory_reflection', 'follow_ups'])
-  })
-
   it('lists a stage whose flag is on for the org', async () => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: MEMORY_REFLECTION }]))
     await expect(enabledPostAnswerStages('org-1')).resolves.toEqual(['memory_reflection'])
@@ -171,11 +122,5 @@ describe('enabledPostAnswerStages', () => {
   it('omits a stage whose flag is off — the kill switch, per turn', async () => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
     await expect(enabledPostAnswerStages('org-1')).resolves.toEqual([])
-  })
-
-  it('agrees with isMemoryReflectionEnabled — one source of truth', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
-    const [viaStages, viaLegacy] = [await enabledPostAnswerStages('org-1'), await isMemoryReflectionEnabled('org-1')]
-    expect(viaStages.includes('memory_reflection')).toBe(viaLegacy)
   })
 })

@@ -6,7 +6,6 @@ import { type DocumentListCursor } from '../list-cursor'
 import { declaredStatusesIn } from '../document-status'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { heldAtRest } from '../visibility'
-import { CURRENT_INGEST_READER_VERSION } from '../retry-policy'
 import { cursorCreatedAtColumn } from './list'
 import { dispatchedHash } from './reconcile'
 
@@ -45,18 +44,10 @@ export function retryAllowedSql(): SQL {
     declaredStatusesIn('failed').map((status) => sql`${status}`),
     sql`, `,
   )
-  const version = documents.ingestReaderVersion
-  const readerIsNewer = sql`CASE
-      WHEN ${version} IS NULL THEN true
-      WHEN ${version} ~ '^[0-9]+([.][0-9]+)*$'
-        THEN string_to_array(${version}, '.')::int[] < string_to_array(${CURRENT_INGEST_READER_VERSION}::text, '.')::int[]
-      ELSE ${version} <> ${CURRENT_INGEST_READER_VERSION}::text
-    END`
   const bytesChanged = sql`(${dispatchedHash} IS NOT NULL AND ${documents.contentHash} IS NOT NULL AND ${documents.contentHash} <> ${dispatchedHash})`
   const refused = sql`(lower(${documents.status}) IN (${failedStatuses}) AND CASE
-      WHEN ${documents.ingestFailureCategory} = 'deterministic' THEN NOT (${bytesChanged} OR ${readerIsNewer})
-      WHEN ${documents.ingestFailureCategory} IS NULL THEN coalesce(${documents.ingestRetryable}, true) = false
-      ELSE ${documents.ingestFailureCategory} = 'quarantined'
+      WHEN ${documents.ingestFailureCategory} = 'quarantined' THEN true
+      ELSE coalesce(${documents.ingestRetryable}, true) = false AND NOT coalesce(${bytesChanged}, false)
     END)`
   return sql`NOT coalesce(${refused}, false)`
 }

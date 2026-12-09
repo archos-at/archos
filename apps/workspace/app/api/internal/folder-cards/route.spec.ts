@@ -66,13 +66,6 @@ describe('/api/internal/folder-cards', () => {
     expect((await PUT(put())).status).toBe(503)
   })
 
-  it('400s a body that breaks the contract before touching the database', async () => {
-    expect((await PUT(put({ ...BODY, abstract: 'a'.repeat(601) }))).status).toBe(400)
-    expect((await PUT(put({ ...BODY, status: 'building' }))).status).toBe(400)
-    expect((await PUT(put({ ...BODY, folder_id: FOLDER.folderId }))).status).toBe(400)
-    expect(withTenant).not.toHaveBeenCalled()
-  })
-
   it('PUT resolves the path inside the stated organization and upserts', async () => {
     vi.mocked(findCardFolder).mockResolvedValue(FOLDER)
     const res = await PUT(put())

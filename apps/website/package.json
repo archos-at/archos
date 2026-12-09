@@ -18,25 +18,25 @@
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/mdx": "^8.1.6",
-    "@astrojs/node": "^11.1.14",
-    "@astrojs/rss": "^4.0.19",
-    "@astrojs/sitemap": "^3.7.6",
-    "astro": "^7.4.13",
+    "@astrojs/node": "^11.1.15",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.7",
+    "astro": "^7.4.14",
     "d3-array": "3.2.5",
     "github-slugger": "2.0.0",
     "micromark": "4.0.3",
     "micromark-extension-gfm": "3.0.0",
-    "nodemailer": "10.6.1",
+    "nodemailer": "10.6.2",
     "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@astrojs/compiler-rs": "0.5.3",
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@types/d3-array": "3.2.2",
     "axe-core": "4",
-    "fontkit": "2.0.4",
-    "playwright": "1.65.1",
-    "sharp": "0.35.5"
+    "fontkit": "3.0.0",
+    "playwright": "1.65.2",
+    "sharp": "0.35.6"
   },
   "overrides": {
     "@astrojs/astro2tsx": "0.1.4"

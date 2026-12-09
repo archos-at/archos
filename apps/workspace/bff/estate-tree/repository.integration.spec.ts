@@ -21,7 +21,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -69,9 +68,9 @@ describe.skipIf(!url)('the estate tree against Postgres', () => {
     const [row] = Array.from(
       await as(org, () =>
         db.execute<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope,
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope,
                                  project_id, conversation_id, folder_id, lifecycle, screening_outcome, content_hash, screened_hash)
-          VALUES (${org}, ${fields.createdBy ?? USER}, ${fields.filename}, ${`k/${key}`}, ${fields.collection ?? COLLECTION},
+          VALUES (${org}, ${fields.createdBy ?? USER}, ${fields.filename}, gen_random_uuid(), ${fields.collection ?? COLLECTION},
                   ${fields.status ?? 'completed'}, ${scope}, ${scope === 'project' ? projectId : null}::uuid,
                   ${fields.conversation ?? null}, ${fields.folder ?? null}::uuid, ${fields.lifecycle ?? 'active'},
                   ${fields.status === 'quarantined' ? 'quarantined' : 'clean'}, 'h', 'h')
@@ -141,14 +140,14 @@ describe.skipIf(!url)('the estate tree against Postgres', () => {
     await as(ORG, async () => {
       const [version] = Array.from(
         await db.execute<{ id: string }>(sql`
-          INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key,
+          INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id,
                                          approved_by, approved_at, published_by, published_at, created_by)
-          VALUES (${ORG}, ${doc.plan}::uuid, ${projectId}::uuid, 2, 'published', 'k/plan-2', ${USER}, now(), ${USER}, now(), ${USER})
+          VALUES (${ORG}, ${doc.plan}::uuid, ${projectId}::uuid, 2, 'published', gen_random_uuid(), ${USER}, now(), ${USER}, now(), ${USER})
           RETURNING id`),
       )
       await db.execute(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by)
-        VALUES (${ORG}, ${doc.plan}::uuid, ${projectId}::uuid, 1, 'superseded', 'k/plan-1', ${USER})`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by)
+        VALUES (${ORG}, ${doc.plan}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER})`)
       await db.execute(sql`UPDATE documents SET published_version_id = ${version.id}::uuid WHERE id = ${doc.plan}::uuid`)
     })
 

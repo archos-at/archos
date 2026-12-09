@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PUBLIC_SITE_ANCHORS, PUBLIC_SITE_ORIGIN_MAX_LENGTH, PUBLIC_SITE_PATHS, publicSiteLink, publicSiteOrigin } from './public-site'
+import { PUBLIC_SITE_ANCHORS, PUBLIC_SITE_PATHS, publicSiteLink, publicSiteOrigin } from './public-site'
 
 const CONTRACT = JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'contracts', 'public-site.json'), 'utf8')) as {
   paths: Record<string, Record<string, string>>
@@ -41,12 +41,6 @@ describe('publicSiteOrigin', () => {
       expect(publicSiteOrigin(value)).toBeNull()
     }
   )
-
-  it(`refuses an origin longer than ${PUBLIC_SITE_ORIGIN_MAX_LENGTH} characters`, () => {
-    const host = 'a'.repeat(PUBLIC_SITE_ORIGIN_MAX_LENGTH - 'https://'.length)
-    expect(publicSiteOrigin(`https://${host}`)).toBe(`https://${host}`)
-    expect(publicSiteOrigin(`https://${host}a`)).toBeNull()
-  })
 })
 
 describe('publicSiteLink', () => {

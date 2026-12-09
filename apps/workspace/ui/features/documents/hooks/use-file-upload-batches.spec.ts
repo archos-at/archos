@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -39,29 +39,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -148,7 +135,6 @@ describe('useFileUpload — upload batches', () => {
     vi.clearAllMocks()
     uuidState.count = 0
     mockDocumentsStoreState.trackedFiles = []
-    mockClient.getCollection.mockResolvedValue({ name: 'proj-collection' })
     fetchMock.mockReset().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) })
     vi.stubGlobal('fetch', fetchMock)
     xhr = installFakeXhr()
@@ -173,8 +159,8 @@ describe('useFileUpload — upload batches', () => {
       for (let i = 0; i < 6; i += 1) await Promise.resolve()
     })
     await act(async () => {
-      xhr.requests[0]?.respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
-      xhr.requests[1]?.respond(200, JSON.stringify({ documentId: 'doc-2', jobId: null, status: 'uploaded', unchanged: true }))
+      xhr.requests[0]?.respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
+      xhr.requests[1]?.respond(200, JSON.stringify({ documentId: 'doc-2', status: 'uploaded', unchanged: true }))
       await pending
     })
 
@@ -204,7 +190,7 @@ describe('useFileUpload — upload batches', () => {
       for (let i = 0; i < 6; i += 1) await Promise.resolve()
     })
     await act(async () => {
-      xhr.requests[0]?.respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
+      xhr.requests[0]?.respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
       xhr.requests[1]?.respond(
         409,
         JSON.stringify({ error: 'waiting in quarantine', code: 'CONFLICT', details: { reason: 'quarantined', documentId: 'doc-held', ownUpload: false } })
@@ -225,7 +211,7 @@ describe('useFileUpload — upload batches', () => {
       for (let i = 0; i < 6; i += 1) await Promise.resolve()
     })
     await act(async () => {
-      xhr.requests[0]?.respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
+      xhr.requests[0]?.respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
       xhr.requests[1]?.respond(
         422,
         JSON.stringify({
@@ -264,7 +250,7 @@ describe('useFileUpload — upload batches', () => {
       for (let i = 0; i < 6; i += 1) await Promise.resolve()
     })
     await act(async () => {
-      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', jobId: 'job-1', status: 'pending' }))
+      xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
       await pending
     })
 

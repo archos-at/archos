@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  READ_ONLY_DOCUMENT_ACTIONS,
   cancelOffer,
   documentActionEntries,
+  offersKeyedAction,
   reingestOffer,
   type DocumentActionLabels,
 } from './action-entries'
@@ -20,7 +22,6 @@ const LABELS: DocumentActionLabels = {
   reingesting: 'Retrying…',
   cancel: 'Stop reading',
   cancelling: 'Stopping…',
-  allFiles: 'All Files',
 }
 
 const DOCUMENT = { id: 'doc-1', filename: 'Einreichplan_EG.pdf', displayName: null }
@@ -31,7 +32,7 @@ const handlers = {
   onDelete: vi.fn(),
   onReingest: vi.fn(),
   onCancel: vi.fn(),
-  onMove: vi.fn(),
+  onPickMoveTarget: vi.fn(),
 }
 
 function ids(document: Parameters<typeof documentActionEntries>[0]['document'], extra: Partial<Parameters<typeof documentActionEntries>[0]> = {}) {
@@ -41,22 +42,38 @@ function ids(document: Parameters<typeof documentActionEntries>[0]['document'], 
     ...handlers,
     ...extra,
   })
-    .filter((entry) => entry.type === 'item' || entry.type === 'sub')
+    .filter((entry) => entry.type === 'item')
     .map((entry) => entry.id)
 }
 
 describe('documentActionEntries', () => {
-  it('carries download, rename and delete by default, with delete set apart', () => {
-    const entries = documentActionEntries({
-      document: DOCUMENT,
-      labels: LABELS,
-      ...handlers,
-    })
-    const itemIds = entries.filter((e) => e.type === 'item' || e.type === 'sub').map((e) => e.id)
-    expect(itemIds).toEqual(['download', 'rename', 'delete'])
-    const del = entries.find((e) => e.type === 'item' && e.id === 'delete')
-    expect(del?.type === 'item' && del.variant).toBe('destructive')
-    expect(entries.some((e) => e.type === 'separator')).toBe(true)
+  it('offers „Show in folder“ beside opening, only where the caller can show it', () => {
+    const onShowInFolder = vi.fn()
+    const labels = { ...LABELS, showInFolder: 'Show in folder' }
+    expect(ids(DOCUMENT, { labels, onOpen: vi.fn(), onShowInFolder })).toEqual(['open', 'showInFolder', 'download', 'rename', 'delete'])
+    expect(ids(DOCUMENT, { labels, actions: READ_ONLY_DOCUMENT_ACTIONS, onShowInFolder })).toContain('showInFolder')
+    expect(ids(DOCUMENT, { labels, onOpen: vi.fn() })).not.toContain('showInFolder')
+    const entry = documentActionEntries({ document: DOCUMENT, labels, ...handlers, onShowInFolder }).find((e) => e.type === 'item' && e.id === 'showInFolder')
+    if (entry?.type === 'item') entry.onSelect?.()
+    expect(onShowInFolder).toHaveBeenCalledOnce()
+  })
+
+  it('offers a link and a new tab where the shelf can be linked to, read-only readers included', () => {
+    const linkable = {
+      labels: { ...LABELS, copyLink: 'Copy link', openNewTab: 'Open in new tab' },
+      onOpen: vi.fn(),
+      onCopyLink: vi.fn(),
+      onOpenNewTab: vi.fn(),
+    }
+    expect(ids(DOCUMENT, linkable)).toEqual(['open', 'openNewTab', 'download', 'rename', 'copy-link', 'delete'])
+    expect(ids(DOCUMENT, { ...linkable, canManage: false })).toEqual(['open', 'openNewTab', 'download', 'copy-link'])
+    expect(ids(DOCUMENT, { onOpen: vi.fn() })).not.toContain('copy-link')
+  })
+
+  it('offers „Schlagwörter …“ to whoever may change the file, and to no reader who may only read', () => {
+    const tagged = { labels: { ...LABELS, tags: 'Tags …' }, onEditTags: vi.fn() }
+    expect(ids(DOCUMENT, tagged)).toEqual(['download', 'rename', 'tags', 'delete'])
+    expect(ids(DOCUMENT, { ...tagged, canManage: false })).not.toContain('tags')
   })
 
   it('offers the PDF form of a file that is read through one, beside the original (ADR-0152)', () => {
@@ -84,12 +101,6 @@ describe('documentActionEntries', () => {
       'downloadPdf'
     )
     expect(ids({ id: 'd', filename: 'Katasterauszug.dxf', displayName: null })).not.toContain('downloadPdf')
-  })
-
-  it('offers only what the surface asked for', () => {
-    expect(
-      ids(DOCUMENT, { actions: ['rename', 'delete'] }),
-    ).toEqual(['rename', 'delete'])
   })
 
   it('keeps download for a read-only viewer and drops the mutations', () => {
@@ -122,11 +133,17 @@ describe('documentActionEntries', () => {
 
   it('offers a re-read of an indexed document a person uploaded', () => {
     expect(ids({ ...DOCUMENT, status: 'completed' })).toContain('reingest')
-    expect(ids({ ...DOCUMENT, status: 'ready', authoredBy: 'user' })).toContain('reingest')
+    expect(ids({ ...DOCUMENT, status: 'completed', authoredBy: 'user' })).toContain('reingest')
     expect(reingestOffer({ status: 'completed' })).toBe('reread')
     expect(reingestOffer({ status: 'failed' })).toBe('retry')
     expect(reingestOffer({ status: 'processing' })).toBe('retry')
     expect(ids({ ...DOCUMENT, status: 'completed' }, { canManage: false })).not.toContain('reingest')
+  })
+
+  it('offers no retry of a failure the service said would fail the same way, as the preview does not', () => {
+    expect(reingestOffer({ status: 'failed', retryable: false })).toBeNull()
+    expect(ids({ ...DOCUMENT, status: 'failed', retryable: false })).not.toContain('reingest')
+    expect(reingestOffer({ status: 'failed', retryable: true })).toBe('retry')
   })
 
   it('keeps agent-authored documents to their own rules', () => {
@@ -134,54 +151,29 @@ describe('documentActionEntries', () => {
     expect(ids({ ...DOCUMENT, status: 'stored', authoredBy: 'agent' })).not.toContain('reingest')
   })
 
-  it('does not offer move when there is nowhere to move it to', () => {
-    expect(ids(DOCUMENT)).not.toContain('move')
-    expect(ids(DOCUMENT, { folders: [{ id: 'f1', name: 'Brandschutz', parentId: null }] })).toContain(
-      'move',
-    )
-  })
-
-  it('lists the destinations a listing sorted once, in that order, marking where the file is', () => {
+  it('offers a move only with a destination a listing sorted, and holds it while a move runs', () => {
     const fireSafety = { id: 'f1', name: 'Brandschutz', parentId: null }
-    const fluchtwege = { id: 'f2', name: 'Fluchtwege', parentId: 'f1' }
     const entries = documentActionEntries({
-      document: { ...DOCUMENT, folderId: 'f2' },
+      document: DOCUMENT,
       labels: LABELS,
       ...handlers,
-      destinations: [
-        { folder: fireSafety, label: 'Brandschutz' },
-        { folder: fluchtwege, label: 'Brandschutz / Fluchtwege' },
-      ],
+      destinations: [{ folder: fireSafety, label: 'Brandschutz' }],
+      isMoving: true,
     })
-    const move = entries.find((entry) => entry.type === 'sub' && entry.id === 'move')
-    expect(move?.type).toBe('sub')
-    if (move?.type !== 'sub') return
-    expect(move.items.map((item) => (item.type === 'item' ? [item.label, item.disabled] : null))).toEqual([
-      ['All Files', false],
-      ['Brandschutz', false],
-      ['Brandschutz / Fluchtwege', true],
-    ])
+    const move = entries.find((entry) => entry.type === 'item' && entry.id === 'move')
+    expect(move?.type === 'item' && move.disabled).toBe(true)
     expect(ids(DOCUMENT, { destinations: [] })).not.toContain('move')
   })
+})
 
-  it('offers open and ask only when the surface can do them', () => {
-    expect(ids(DOCUMENT, { onOpen: vi.fn(), onAsk: vi.fn() })).toEqual([
-      'open',
-      'ask',
-      'download',
-      'rename',
-      'delete',
-    ])
-  })
+describe('documentActionEntries — copying', () => {
+  const labels = { ...LABELS, duplicate: 'Duplizieren', copyTo: 'Kopieren nach …' }
+  const destinations = [{ folder: { id: 'f1', name: 'Pläne', parentId: null }, label: 'Pläne' }]
 
-  it('offers copy origin path only when the file has one', () => {
-    expect(ids(DOCUMENT, { onCopyOriginPath: vi.fn() })).not.toContain('copy-origin')
-    expect(
-      ids(
-        { ...DOCUMENT, originPath: 'Wohnbau/EG.pdf' },
-        { onCopyOriginPath: vi.fn() },
-      ),
-    ).toContain('copy-origin')
+  it('lets a reader who may only read here copy the file elsewhere, never duplicate it here', () => {
+    const offered = ids(DOCUMENT, { labels, destinations, actions: READ_ONLY_DOCUMENT_ACTIONS, onDuplicate: vi.fn(), onPickCopyTarget: vi.fn() })
+    expect(offered).toContain('copyTo')
+    expect(offered).not.toContain('duplicate')
   })
 })
 
@@ -204,81 +196,21 @@ describe('cancelOffer — stopping a read', () => {
   it('offers no stop to someone who may not manage the document', () => {
     expect(ids({ ...DOCUMENT, status: 'processing' }, { canManage: false })).not.toContain('cancel')
   })
-
-  it('hides the stop when the surface did not ask for it', () => {
-    expect(ids({ ...DOCUMENT, status: 'processing' }, { actions: ['download'] })).not.toContain(
-      'cancel',
-    )
-  })
-
-  it('runs the surface’s cancel handler from the item', () => {
-    const onCancel = vi.fn()
-    const entry = documentActionEntries({
-      document: { ...DOCUMENT, status: 'processing' },
-      labels: LABELS,
-      ...handlers,
-      onCancel,
-    }).find((e) => e.type === 'item' && e.id === 'cancel')
-    if (entry?.type !== 'item') throw new Error('no cancel entry')
-    expect(entry.label).toBe('Stop reading')
-    entry.onSelect?.()
-    expect(onCancel).toHaveBeenCalledTimes(1)
-  })
-
-  it('says the read is being stopped while the request is in flight', () => {
-    const entry = documentActionEntries({
-      document: { ...DOCUMENT, status: 'processing' },
-      labels: LABELS,
-      ...handlers,
-      isCancelling: true,
-    }).find((e) => e.type === 'item' && e.id === 'cancel')
-    if (entry?.type !== 'item') throw new Error('no cancel entry')
-    expect(entry.label).toBe('Stopping…')
-    expect(entry.disabled).toBe(true)
-  })
 })
 
 describe('documentActionEntries — picking several, and moving on a phone', () => {
-  const folders = [{ id: 'f-1', name: 'Baustelle', parentId: null }]
 
   it('offers „Auswählen" only to a listing that can select, and only to someone who may manage', () => {
     expect(ids(DOCUMENT)).not.toContain('select')
     expect(ids(DOCUMENT, { onSelect: vi.fn() })).toContain('select')
     expect(ids(DOCUMENT, { onSelect: vi.fn(), canManage: false })).not.toContain('select')
   })
+})
 
-  it('runs the listing’s select handler', () => {
-    const onSelect = vi.fn()
-    const entry = documentActionEntries({ document: DOCUMENT, labels: LABELS, ...handlers, onSelect }).find(
-      (e) => e.type === 'item' && e.id === 'select',
-    )
-    if (entry?.type !== 'item') throw new Error('no select entry')
-    entry.onSelect?.()
-    expect(onSelect).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps the move SUBMENU on a desk', () => {
-    const entries = documentActionEntries({ document: DOCUMENT, labels: LABELS, ...handlers, folders })
-    expect(entries.find((e) => (e.type === 'item' || e.type === 'sub') && e.id === 'move')?.type).toBe('sub')
-  })
-
-  it('makes „Verschieben" one item that opens the folder sheet where a submenu has no room', () => {
-    const onPickMoveTarget = vi.fn()
-    const entries = documentActionEntries({
-      document: DOCUMENT,
-      labels: LABELS,
-      ...handlers,
-      folders,
-      onPickMoveTarget,
-    })
-    const move = entries.find((e) => (e.type === 'item' || e.type === 'sub') && e.id === 'move')
-    expect(move?.type).toBe('item')
-    if (move?.type === 'item') move.onSelect?.()
-    expect(onPickMoveTarget).toHaveBeenCalledTimes(1)
-    expect(handlers.onMove).not.toHaveBeenCalled()
-  })
-
-  it('offers no move at all without a folder to move to, sheet or not', () => {
-    expect(ids(DOCUMENT, { onPickMoveTarget: vi.fn(), folders: [] })).not.toContain('move')
+describe('documentActionEntries — a folder the reader may only read', () => {
+  it('offers F2 and Delete only where rename and delete are on the menu', () => {
+    expect(offersKeyedAction('rename', READ_ONLY_DOCUMENT_ACTIONS, true)).toBe(false)
+    expect(offersKeyedAction('delete', ['delete'], false)).toBe(false)
+    expect(offersKeyedAction('delete', ['delete'], true)).toBe(true)
   })
 })

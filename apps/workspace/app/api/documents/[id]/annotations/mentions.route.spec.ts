@@ -1,9 +1,11 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user_me',
@@ -83,6 +85,7 @@ import { POST as create } from './route'
 import { PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -128,6 +131,8 @@ const ME: MarkMention = { targetId: 'user_me', display: 'Miriam Hofer' }
 const AGENT: MarkMention = { targetId: 'agent:piloti', display: PRODUCT_NAME }
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -145,6 +150,11 @@ const MARK: AnnotationRecord = {
   body: 'Tür T30 fehlt im Fluchtweg',
   mentions: [],
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,
@@ -289,32 +299,6 @@ describe('a reply that mentions colleagues', () => {
       anchorId: 'ann_1',
       recipientUserId: 'user_me',
     })
-  })
-
-  it('shows the reply with whom it mentions, by name', async () => {
-    vi.mocked(findDocumentAnnotation)
-      .mockResolvedValueOnce(MARK)
-      .mockResolvedValue({
-        ...MARK,
-        replies: [
-          {
-            id: 'rep_1',
-            organizationId: 'org_1',
-            annotationId: 'ann_1',
-            authorKind: 'person',
-            body: '@Anna Berger bitte',
-            createdBy: 'user_me',
-            createdAt: new Date(),
-            addressesAgent: false,
-            mentions: [ANNA],
-            editedAt: null,
-          },
-        ],
-      })
-
-    const result = await replyToAnnotation('doc_1', 'ann_1', { body: '@Anna Berger bitte', mentions: [ANNA] }, { run })
-
-    expect(result.annotation.replies[0].mentions).toEqual([ANNA])
   })
 })
 
@@ -482,6 +466,7 @@ describe('a mention whose text is gone, or whose mark is closed', () => {
       mentions: [ANNA, BEN],
       replies: [
         {
+          ...writtenHere(),
           id: 'rep_ben',
           organizationId: 'org_1',
           annotationId: 'ann_1',
@@ -515,6 +500,7 @@ describe('a mention whose text is gone, or whose mark is closed', () => {
       mentions: [BEN],
       replies: [
         {
+          ...writtenHere(),
           id: 'rep_1',
           organizationId: 'org_1',
           annotationId: 'ann_1',

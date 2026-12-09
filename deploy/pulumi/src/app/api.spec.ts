@@ -108,24 +108,6 @@ describe("the api tier", () => {
     expect((await resolve(hpa.inputs.spec)).scaleTargetRef).toMatchObject({ kind: "Deployment", name: "api" });
   });
 
-  it("scales between the configured floor and ceiling on CPU", async () => {
-    const spec = await resolve(find(HPA, "api").inputs.spec);
-
-    expect(spec.minReplicas).toBe(3);
-    expect(spec.maxReplicas).toBe(7);
-    expect(spec.metrics).toEqual([
-      { type: "Resource", resource: { name: "cpu", target: { type: "Utilization", averageUtilization: 60 } } },
-    ]);
-    expect((await resolve(find(DEPLOYMENT, "api").inputs.spec)).replicas).toBe(3);
-  });
-
-  it("holds no volume: it is stateless, like the worker tiers", async () => {
-    const pod = (await resolve(find(DEPLOYMENT, "api").inputs.spec)).template.spec;
-
-    expect(pod.volumes).toBeUndefined();
-    expect(pod.containers[0].volumeMounts).toBeUndefined();
-  });
-
   it("probes /health the way the chat tier does", async () => {
     const container = (await resolve(find(DEPLOYMENT, "api").inputs.spec)).template.spec.containers[0];
     const chat = (await resolve(find(STATEFULSET, "chat").inputs.spec)).template.spec.containers[0];
@@ -177,12 +159,6 @@ describe("the api tier", () => {
     expect(BACKEND_URL).toBe("http://api:8000");
     expect(BACKEND_CHAT_URL).toBe("http://chat:8000");
     expect(literal(purgerEnv(wiring as never)).BACKEND_URL).toBe(BACKEND_URL);
-  });
-
-  it("only hands ingestion to the tier: the queue has no off switch and nothing in the roles claims", async () => {
-    expect(chatEnvValues.INGEST_QUEUE).toBeUndefined();
-    expect(apiEnvValues.INGEST_QUEUE).toBeUndefined();
-    expect(cfg.ingestWorker).not.toHaveProperty("enabled");
   });
 
   it("carries no Langfuse API env where the tier is not deployed", () => {

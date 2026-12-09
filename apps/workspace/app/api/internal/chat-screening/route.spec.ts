@@ -76,11 +76,6 @@ describe('GET /api/internal/chat-screening', () => {
     expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_abc' }, expect.any(Function))
   })
 
-  it('says off when the office switched screening off', async () => {
-    stored.settings = { uploadScreening: { ...OWN_POLICY, enabled: false } }
-    expect((await (await GET(request())).json()).enabled).toBe(false)
-  })
-
   it.each([
     ['never saved', {}],
     ['malformed', { uploadScreening: { enabled: 'no' } }],

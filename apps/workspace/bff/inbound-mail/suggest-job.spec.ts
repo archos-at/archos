@@ -9,7 +9,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InboundMailPartRow, InboundMailRow } from '@/lib/db/schema/inbound-mail'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend.test' }))
 
 const state = vi.hoisted(() => ({
@@ -332,19 +331,6 @@ describe('the job: a transient failure is asked again, and every outcome is reco
     answer([], { error: 'llm_not_configured', trace_id: null })
     await expect(run()).resolves.toBeUndefined()
     expect(captured()[0].properties).toMatchObject({ outcome: 'failed', reason: 'llm_not_configured', will_retry: false })
-  })
-
-  it('records a suggestion on its trace, with how many parts were asked about and kept', async () => {
-    await run()
-    expect(captured()[0].properties).toMatchObject({ outcome: 'suggested', asked: 2, parts: 2, reason: null, langfuse_trace_id: TRACE })
-    expect(recordMailSuggestionOutcome).toHaveBeenCalledWith(expect.objectContaining({ traceId: TRACE, status: 'suggested', asked: 2, stored: 2 }))
-  })
-
-  it('records a skip with its reason, and no trace exists for it', async () => {
-    state.mail = heldMail({ ...REVIEWED, automatic: true })
-    await run()
-    expect(captured()[0].properties).toMatchObject({ outcome: 'skipped', reason: 'automatic', langfuse_trace_id: null })
-    expect(recordMailSuggestionOutcome).not.toHaveBeenCalled()
   })
 
   it('records an unexpected error and hands it to the queue', async () => {

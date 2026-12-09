@@ -105,10 +105,12 @@ Pages, projects, memory and settings work without a model. A chat turn needs
 four more things:
 
 1. **A provider key with credit.** `OPENROUTER_API_KEY` (or `OPENROUTER_KEY`)
-   in the shell that runs `task local:up`. An account without credit answers
-   402, and the chat shows only the generic „Bei der Recherche zu Ihrer Frage
-   ist ein Fehler aufgetreten“; the reason is in `logs/chat.log`
-   (`Error code: 402`).
+   in the shell that runs `task local:up`. Without one the backend starts on a
+   placeholder key (`LOCAL_STACK_BACKEND_LLM_KEY`, `defaults.sh`), so pages
+   work, and the provider refuses every turn (`Error code: 401` in
+   `logs/chat.log`). An account without credit answers 402. Either way the chat
+   shows only the generic „Bei der Recherche zu Ihrer Frage ist ein Fehler
+   aufgetreten“; the reason is in `logs/chat.log`.
 2. **The model comes from the database, not from `DEFAULT_MODEL`.** On its
    first boot the UI fills `platform_model_defaults` with `openai/gpt-6-luna`
    for every agent group, once it can read the backend's config. An office's
@@ -127,6 +129,38 @@ four more things:
 
 A plain turn needs none of Qdrant, SeaweedFS, Hatchet, the public-source
 fetcher, ClamAV or Langfuse.
+
+## Exploring it with Bombadil
+
+[Bombadil](https://antithesishq.github.io/bombadil/browser/1-introduction.html)
+clicks, types, scrolls and navigates through the running stack at random, as
+anna, and checks a set of properties after every step. It needs the production
+UI:
+
+```bash
+LOCAL_STACK_UI_MODE=production task local:up           # builds first: about 2.5 min on four cores
+EXPLORE_MINUTES=10 task local:explore -- /app/memory   # start where your change is
+```
+
+In production mode `up` runs `bun run build` and the gateway serves the build
+itself; there is no `next` process. Change code, and `down` and `up` again to
+rebuild. Under `next dev` a page Bombadil loaded before it was compiled kept
+reloading in a loop (see the table below), so `explore` refuses that mode.
+
+The properties are the exports of
+[`scripts/local-stack/bombadil/spec.ts`](../../scripts/local-stack/bombadil/spec.ts):
+no uncaught exception, rejection, `console.error` or failed document, plus our
+own (still signed in, no error toast, loading settles, no lasting blank page,
+no raw translation key, no `undefined` on screen, no sideways page scroll).
+Sign-out and the other ways to end the session are made inert as they render;
+deletes are not, so explore a throwaway office.
+[`explore.sh`](../../scripts/local-stack/explore.sh) downloads the pinned
+binary once to `~/.cache/bombadil/` and checks its sha256, and writes the trace
+to the stack directory's explore folder. Each violation prints with the values
+that broke it, and the run ends with the commands to read the trace and step
+through it. Separating Bombadil's own artifacts from real bugs is in the
+`verify-locally` skill
+([`skills/verify-locally/SKILL.md`](../../skills/verify-locally/SKILL.md#explore)).
 
 ## What is deliberately missing
 
@@ -177,5 +211,6 @@ the first row below.
 | `migration failed` | A migration in the journal does not apply to the database you have, often after switching branches | `tail logs/migrate.log`. To start over: `local:down`, delete `LOCAL_STACK_DIR`, `local:up` |
 | The backend logs `Internal API health check could not reach http://127.0.0.1:3000` at boot | The backend starts before the UI, on purpose | Nothing; it is a warning |
 | A Playwright `goto` times out | `waitUntil: 'networkidle'` | `domcontentloaded`, then wait for a control |
+| Every page reloads every second or two; the title stays `Loading http://…`; Bombadil records no action | `next dev`'s HMR socket answers each new page with `"type":"restart"` for one client chunk, so the page reloads and reconnects into the same answer. Seen when Bombadil was the first browser to load a page `next dev` had not compiled (2026-12-02), and once after a Playwright load had compiled it; cause not traced. `explore` refuses `next dev` for this reason | `task local:down && task local:up`; the data stays |
 
 Anything else: [gotchas.md](gotchas.md), searched for the message you see.

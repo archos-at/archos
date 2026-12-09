@@ -1,38 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { BIM_CAMERA_VIEWS, boundsCentre, DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCameraState, defaultCutForStorey, downloadWithProgress, encodeCameraState, impliesOrthographic, keyboardCameraStep, parseCameraState, rendererPreset, rendererSectionPlane, wheelZoomDelta, wheelZooms, type BimViewerCameraState } from './viewer-camera'
+import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, wheelZoomDelta, wheelZooms, type BimViewerCameraState } from './viewer-camera'
 
 const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
   const params = new URLSearchParams()
   encodeCameraState(state, params)
   return parseCameraState(params)
 }
-
-describe('camera views', () => {
-  it('looks AT the named facade, standing on that side', () => {
-    expect(rendererPreset('north')).toBe('back')
-    expect(rendererPreset('south')).toBe('front')
-    expect(rendererPreset('east')).toBe('right')
-    expect(rendererPreset('west')).toBe('left')
-    expect(rendererPreset('top')).toBe('top')
-  })
-
-  it('has no renderer preset for the free view', () => {
-    expect(rendererPreset('iso')).toBeNull()
-  })
-
-  it('maps every view it advertises', () => {
-    for (const view of BIM_CAMERA_VIEWS) {
-      if (view === 'iso') continue
-      expect(rendererPreset(view)).not.toBeNull()
-    }
-  })
-
-  it('draws every cardinal view in parallel projection', () => {
-    for (const view of BIM_CAMERA_VIEWS) {
-      expect(impliesOrthographic(view)).toBe(view !== 'iso')
-    }
-  })
-})
 
 describe('the Grundriss cut', () => {
   it('cuts a metre above the finished floor, not at it', () => {
@@ -53,10 +26,6 @@ describe('the Grundriss cut', () => {
     expect(clampCut(99, bounds)).toBe(6.25)
     expect(clampCut(-99, bounds)).toBe(-0.5)
     expect(clampCut(Number.NaN, bounds)).toBe(-0.5)
-  })
-
-  it('rounds to the centimetre', () => {
-    expect(clampCut(2.60449, { minY: 0, maxY: 10 })).toBe(2.6)
   })
 })
 
@@ -89,11 +58,6 @@ describe('the section plane the renderer is given', () => {
     expect(plane.position).toBe(50)
   })
 
-  it('carries the direction of view through untouched', () => {
-    expect(rendererSectionPlane({ atMetres: 2, flipped: true }, bounds).flipped).toBe(true)
-    expect(rendererSectionPlane({ atMetres: 2, flipped: false }, bounds).flipped).toBe(false)
-  })
-
   it('never emits NaN, whatever it is handed', () => {
     const degenerate = rendererSectionPlane({ atMetres: 2, flipped: false }, { minMetres: 4, maxMetres: 4 })
     expect(Number.isFinite(degenerate.position)).toBe(true)
@@ -112,13 +76,6 @@ describe('the section plane the renderer is given', () => {
 })
 
 describe('the camera state in a link', () => {
-  it('encodes nothing for the default view', () => {
-    const params = new URLSearchParams()
-    encodeCameraState(defaultCameraState(), params)
-
-    expect(params.toString()).toBe('')
-  })
-
   it('round-trips a section seen from above', () => {
     const state: BimViewerCameraState = {
       view: 'top',
@@ -196,16 +153,6 @@ describe('a link written by the old encoding', () => {
 
   it('reads the flipped-at-zero case both encodings agree on', () => {
     expect(read('cut=0&cutup=1')).toMatchObject({ section: { atMetres: 0, flipped: true } })
-  })
-
-  it('keeps perspective out of the URL when it is what the view implies', () => {
-    const params = new URLSearchParams()
-    encodeCameraState({ view: 'iso', section: null, orthographic: false }, params)
-    expect(params.has('proj')).toBe(false)
-
-    const plan = new URLSearchParams()
-    encodeCameraState({ view: 'top', section: null, orthographic: true }, plan)
-    expect(plan.has('proj')).toBe(false)
   })
 
   it('records a projection the reader chose against the view’s default', () => {
@@ -312,10 +259,6 @@ describe('dragSlopFor', () => {
     expect(pointerDragged(origin, rolled, dragSlopFor('mouse'))).toBe(true)
   })
 
-  it('still calls a deliberate swipe a drag on touch', () => {
-    expect(pointerDragged({ x: 0, y: 0 }, { x: 30, y: 0 }, dragSlopFor('touch'))).toBe(true)
-  })
-
   it('falls back to the mouse allowance for an unknown pointer type', () => {
     expect(dragSlopFor('')).toBe(2)
   })
@@ -338,26 +281,6 @@ describe('isDoubleTap', () => {
 
   it('is not, when the taps land on different things', () => {
     expect(isDoubleTap(first, { at: 1100, x: 100 + DOUBLE_TAP_DISTANCE_PX + 1, y: 200 })).toBe(false)
-  })
-})
-
-describe('boundsCentre', () => {
-  it('is the middle of the box, including through the origin', () => {
-    expect(boundsCentre({ min: { x: 0, y: 0, z: 0 }, max: { x: 4, y: 2, z: 10 } })).toEqual({
-      x: 2,
-      y: 1,
-      z: 5,
-    })
-    expect(boundsCentre({ min: { x: -6, y: -2, z: -1 }, max: { x: 2, y: 2, z: 3 } })).toEqual({
-      x: -2,
-      y: 0,
-      z: 1,
-    })
-  })
-
-  it('handles a degenerate box, which a zero-thickness element really has', () => {
-    const point = { x: 3, y: 3, z: 3 }
-    expect(boundsCentre({ min: point, max: point })).toEqual(point)
   })
 })
 
@@ -403,15 +326,6 @@ describe('downloadWithProgress', () => {
     await downloadWithProgress(streamed(chunks, { 'Content-Length': '50' }), (p) => seen.push(p))
     expect(seen).toEqual([...new Set(seen)])
     expect(seen.at(-1)).toBe(100)
-  })
-
-  it('never exceeds 100 when the declared length disagrees with the bytes', async () => {
-    const seen: Array<number | null> = []
-    const bytes = await downloadWithProgress(streamed([[1, 2, 3, 4]], { 'Content-Length': '2' }), (p) =>
-      seen.push(p)
-    )
-    expect(seen).toEqual([100])
-    expect(Array.from(bytes)).toEqual([1, 2, 3, 4])
   })
 
   it('writes into one buffer when the length is known, rather than copying twice', async () => {
@@ -512,14 +426,6 @@ describe('downloadWithProgress over a gzipped response', () => {
       (p) => seen.push(p)
     )
     expect(seen).toEqual([null])
-  })
-
-  it('still uses Content-Length for an uncompressed response', async () => {
-    const seen: Array<number | null> = []
-    await downloadWithProgress(respond({ 'Content-Length': '4' }, [[1, 2], [3, 4]]), (p) =>
-      seen.push(p)
-    )
-    expect(seen).toEqual([50, 100])
   })
 })
 

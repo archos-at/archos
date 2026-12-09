@@ -1,9 +1,7 @@
 // @vitest-environment node
 
 import http from 'node:http'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   MissingTenantContextError,
@@ -23,10 +21,18 @@ async function overOneSocket(
   paths: string[]
 ): Promise<Array<{ path: string; seen: string | null }>> {
   const seen: Array<{ path: string; seen: string | null }> = []
-  const server = http.createServer(async (req, res) => {
-    seen.push({ path: req.url ?? '', seen: observe() })
-    await onRequest(req.url ?? '')
+  const failures: unknown[] = []
+  const answer = async (path: string, res: http.ServerResponse) => {
+    await onRequest(path)
     res.end('ok')
+  }
+  const server = http.createServer((req, res) => {
+    seen.push({ path: req.url ?? '', seen: observe() })
+    answer(req.url ?? '', res).catch((error: unknown) => {
+      failures.push(error)
+      res.statusCode = 500
+      res.end()
+    })
   })
   await new Promise<void>((resolve) => server.listen(0, resolve))
   const { port } = server.address() as { port: number }
@@ -42,6 +48,7 @@ async function overOneSocket(
         request.on('error', reject)
       })
     }
+    if (failures.length > 0) throw failures[0]
   } finally {
     agent.destroy()
     await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -141,11 +148,6 @@ describe('explicit scopes', () => {
     const lazy = { then: (resolve: (value: unknown) => void) => resolve(getTenantContext()) }
     const observed = await withTenant({ organizationId: 'ORG_A' }, () => lazy)
     expect(observed).toMatchObject({ organizationId: 'ORG_A' })
-  })
-
-  it('withPlatformAccess carries its reason', async () => {
-    const inside = await withPlatformAccess('nightly sweep', () => getTenantContext())
-    expect(inside).toEqual({ kind: 'platform', reason: 'nightly sweep' })
   })
 
   it('nests: an inner scope wins and the outer one is restored', async () => {

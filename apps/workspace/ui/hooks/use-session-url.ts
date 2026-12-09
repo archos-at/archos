@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useCallback, useState } from 'react'
+import { useEffect, useCallback, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchParams, usePathname } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
@@ -49,6 +49,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
   const getUserConversations = useChatStore((s) => s.getUserConversations)
 
   const [initialSyncDone, setInitialSyncDone] = useState(false)
+  const seenConversationId = useRef(currentConversationId)
   const newChatRequested = searchParams?.has(NEW_CHAT_PARAM) ?? false
 
   useEffect(() => {
@@ -108,6 +109,9 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
 
     const urlSessionId = searchParams.get('session')
     const currentSessionId = currentConversationId
+    const conversationChanged = seenConversationId.current !== currentSessionId
+    seenConversationId.current = currentSessionId
+    if (urlSessionId && !conversationChanged) return
 
     if (currentSessionId && currentSessionId !== urlSessionId) {
       const newParams = new URLSearchParams(searchParams.toString())

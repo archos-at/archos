@@ -1,0 +1,99 @@
+import type { RevisionBrought, RevisionItem } from './sheet-revisions-wire'
+
+export interface RevisionSpan {
+  id: string
+  number: number
+  from: Date
+  /** When the next revision replaced it; null while it is current. */
+  until: Date | null
+}
+
+export interface ItemFacts {
+  id: string
+  number: number
+  kind: string
+  status: string
+  versionId: string | null
+  createdAt: Date
+  closedAt: Date | null
+  doneAt: Date | null
+}
+
+const CLOSED = new Set(['resolved', 'dismissed'])
+
+export function revisionSpans(revisions: readonly { id: string; versionNumber: number; createdAt: Date }[]): RevisionSpan[] {
+  const ordered = [...revisions].sort((a, b) => a.versionNumber - b.versionNumber)
+  return ordered.map((revision, index) => ({
+    id: revision.id,
+    number: revision.versionNumber,
+    from: revision.createdAt,
+    until: ordered[index + 1]?.createdAt ?? null,
+  }))
+}
+
+export function spanAt(spans: readonly RevisionSpan[], at: Date): RevisionSpan | null {
+  let found: RevisionSpan | null = spans[0] ?? null
+  for (const span of spans) if (span.from.getTime() <= at.getTime()) found = span
+  return found
+}
+
+/** The revision an item belongs to: the one it was raised on, else the one current when it was raised. */
+export function spanOfItem(spans: readonly RevisionSpan[], item: Pick<ItemFacts, 'versionId' | 'createdAt'>): RevisionSpan | null {
+  return spans.find((span) => span.id === item.versionId) ?? spanAt(spans, item.createdAt)
+}
+
+const within = (span: RevisionSpan, at: Date) =>
+  at.getTime() >= span.from.getTime() && (span.until === null || at.getTime() < span.until.getTime())
+
+export function broughtBy(spans: readonly RevisionSpan[], items: readonly ItemFacts[]): Map<string, RevisionBrought> {
+  const brought = new Map(spans.map((span) => [span.id, { changes: 0, correctionsDone: 0 }]))
+  for (const item of items) {
+    if (item.kind === 'change') {
+      const span = spanOfItem(spans, item)
+      const counts = span ? brought.get(span.id) : undefined
+      if (counts) counts.changes += 1
+      continue
+    }
+    if (!item.doneAt) continue
+    const doneAt = item.doneAt
+    const span = spans.find((candidate) => within(candidate, doneAt))
+    const counts = span ? brought.get(span.id) : undefined
+    if (counts) counts.correctionsDone += 1
+  }
+  return brought
+}
+
+function closedBy(item: ItemFacts, cutoff: Date | null): boolean {
+  if (!CLOSED.has(item.status) || !item.closedAt) return false
+  return cutoff === null || item.closedAt.getTime() <= cutoff.getTime()
+}
+
+/** Items stand as of when the revision after it was replaced in turn ("closed in Revision 3" on Revision 2); null means now. */
+export function asOfRevision(spans: readonly RevisionSpan[], span: RevisionSpan): Date | null {
+  if (span.until === null) return null
+  return spans.find((candidate) => candidate.number > span.number)?.until ?? null
+}
+
+export function itemsOfRevision(spans: readonly RevisionSpan[], items: readonly ItemFacts[], versionId: string): RevisionItem[] {
+  const span = spans.find((candidate) => candidate.id === versionId)
+  if (!span) return []
+  const cutoff = asOfRevision(spans, span)
+  return items
+    .filter((item) => {
+      const own = spanOfItem(spans, item)
+      if (own?.id === span.id) return true
+      if (!own || own.number > span.number) return false
+      return !item.closedAt || !CLOSED.has(item.status) || item.closedAt.getTime() > span.from.getTime()
+    })
+    .map((item) => {
+      const closed = closedBy(item, cutoff)
+      return {
+        annotationId: item.id,
+        number: item.number,
+        state: closed ? 'closed' : 'open',
+        closedHow: closed ? (item.status as 'resolved' | 'dismissed') : null,
+        closedInRevision: closed && item.closedAt ? (spanAt(spans, item.closedAt)?.number ?? null) : null,
+      } satisfies RevisionItem
+    })
+    .sort((a, b) => a.number - b.number)
+}

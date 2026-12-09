@@ -18,12 +18,12 @@ export function CopyPathsButton({ paths, testId }: { paths: readonly string[]; t
     raise()
   }
   const copy = (): void => {
-    const writing = navigator.clipboard?.writeText(conflictListText(paths))
-    if (!writing) {
+    const clipboard: Clipboard | undefined = navigator.clipboard
+    if (!clipboard) {
       settle('failed')()
       return
     }
-    void writing.then(settle('copied'), settle('failed'))
+    void clipboard.writeText(conflictListText(paths)).then(settle('copied'), settle('failed'))
   }
   const state = shown ? outcome : null
   return (

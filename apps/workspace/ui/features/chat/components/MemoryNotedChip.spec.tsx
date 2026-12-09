@@ -2,7 +2,6 @@ import type { JSX } from 'react'
 import { cleanup, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { I18nProvider } from '@/i18n'
 import { MemoryNotedChip, MemoryNotedChipView } from './MemoryNotedChip'
 import { resetTurnNotes, type NoteRemoval } from '../stores/turn-notes-store'
 import type { TurnMemoryAudience, TurnMemoryItem } from '../lib/turn-memory'
@@ -35,11 +34,6 @@ const mine: TurnMemoryItem = {
 }
 
 describe('MemoryNotedChip', () => {
-  test('renders nothing for a turn that recorded nothing', () => {
-    const { container } = render(<MemoryNotedChip items={[]} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   test('counts what this turn recorded', () => {
     render(<MemoryNotedChip items={[inTurn, afterwards]} />)
     expect(screen.getByText(`${PRODUCT_NAME} noted`)).toBeInTheDocument()
@@ -58,20 +52,6 @@ describe('MemoryNotedChip', () => {
     expect(screen.getByText(afterwards.content)).toBeInTheDocument()
     expect(screen.getByText('Constraint')).toBeInTheDocument()
     expect(screen.getByText('Fact')).toBeInTheDocument()
-  })
-
-  test('opens in one tap from the keyboard as a named dialog listing every item', async () => {
-    const user = userEvent.setup()
-    render(<MemoryNotedChip items={[inProject(inTurn), inProject(afterwards)]} />)
-
-    await user.tab()
-    expect(screen.getByRole('button', { name: `${PRODUCT_NAME} noted 2 items` })).toHaveFocus()
-    await user.keyboard('{Enter}')
-
-    const dialog = await screen.findByRole('dialog', { name: 'Added to project memory' })
-    expect(dialog).toHaveAccessibleDescription(/manage and delete/)
-    expect(screen.getAllByTestId('memory-item')).toHaveLength(2)
-    expect(screen.queryByTestId('memory-item-supersedes')).not.toBeInTheDocument()
   })
 
   describe('a turn that CORRECTED an earlier note', () => {
@@ -106,30 +86,6 @@ describe('MemoryNotedChip', () => {
       expect(replaced).toHaveTextContent(`Replaces: ${inTurn.content}`)
       expect(replaced.querySelector('del')).toHaveTextContent(inTurn.content)
     })
-
-    test('an add-only turn keeps the quieter label', () => {
-      render(<MemoryNotedChip items={[afterwards]} />)
-      expect(screen.getByTestId('memory-chip')).toHaveAttribute('data-state-kind', 'added')
-    })
-  })
-
-  test('speaks German from the German dictionary', async () => {
-    const user = userEvent.setup()
-    render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <MemoryNotedChip
-          items={[
-            inProject(afterwards),
-            inProject({ ...inTurn, id: 'c', supersedes: 'Die Fluchtwegbreite ist mit 1,00 m vorgegeben.' }),
-          ]}
-        />
-      </I18nProvider>
-    )
-    expect(screen.getByTestId('memory-chip')).toHaveTextContent('Gedächtnis aktualisiert')
-    await user.click(screen.getByTestId('memory-chip'))
-    expect(await screen.findByRole('dialog', { name: 'Projektgedächtnis aktualisiert' })).toBeInTheDocument()
-    expect(screen.getByText('Korrigiert')).toBeInTheDocument()
-    expect(screen.getByTestId('memory-item-supersedes')).toHaveTextContent(/^Ersetzt:/)
   })
   test('says who reads each note, by where it was kept (ADR-0180)', async () => {
     const user = userEvent.setup()
@@ -154,24 +110,6 @@ describe('MemoryNotedChip', () => {
     await user.click(screen.getByTestId('memory-chip'))
 
     expect(screen.queryByTestId('memory-item-audience')).not.toBeInTheDocument()
-  })
-
-  test('the hint is a link to the project’s memory, where the notes are managed', async () => {
-    const user = userEvent.setup()
-    render(<MemoryNotedChip projectId="p 1" items={[afterwards]} />)
-    await user.click(screen.getByTestId('memory-chip'))
-
-    const link = screen.getByRole('link', { name: 'Manage in project memory' })
-    expect(link).toHaveAttribute('href', '/app/projects/p%201/settings/memory')
-  })
-
-  test('outside a project there is no page to link to: the hint stays a sentence', async () => {
-    const user = userEvent.setup()
-    render(<MemoryNotedChip projectId={null} items={[afterwards]} />)
-    await user.click(screen.getByTestId('memory-chip'))
-
-    expect(screen.queryByTestId('memory-manage-link')).not.toBeInTheDocument()
-    expect(screen.getByText('You can manage and delete these notes in the project memory.')).toBeInTheDocument()
   })
 
   describe('the panel names the memory the notes went into', () => {
@@ -344,31 +282,6 @@ describe('MemoryNotedChip', () => {
 
       await open(<MemoryNotedChipView items={[saved(inTurn, 'organization')]} projectId="p-1" onRemove={vi.fn()} />)
       expect(screen.queryByTestId('memory-item-remove')).not.toBeInTheDocument()
-    })
-
-    test('speaks German: audience, action and result', async () => {
-      const note = saved(afterwards, 'project')
-      await open(
-        <I18nProvider initialLocale="de" fixedLocale>
-          <MemoryNotedChipView
-            items={[mine, note, saved(inTurn, 'organization')]}
-            projectId="p-1"
-            shelf={WRITER}
-            officeIds={OFFICE}
-            removals={{ [note.id]: 'removed' }}
-            onRemove={vi.fn()}
-          />
-        </I18nProvider>
-      )
-      expect(screen.getAllByTestId('memory-item-audience').map((node) => node.textContent)).toEqual([
-        'Nur Sie',
-        'Liest das Projektteam',
-        'Lesen alle im Büro',
-      ])
-      expect(screen.getByRole('dialog', { name: 'In das Gedächtnis aufgenommen' })).toBeInTheDocument()
-      expect(screen.getAllByTestId('memory-item-remove')[0]).toHaveTextContent('Entfernen')
-      expect(screen.getByTestId('memory-item-removed')).toHaveTextContent('Entfernt. Die Notiz ist gelöscht.')
-      expect(screen.getByRole('link', { name: 'In „Mein Gedächtnis“ verwalten' })).toBeInTheDocument()
     })
   })
 

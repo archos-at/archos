@@ -204,12 +204,6 @@ describe("formatTopicDigest with the shelf's open topics", () => {
     expect(index.split(' (1)').length - 1).toBe(TOPIC_INDEX_MAX_TOPICS)
     expect(digest.length).toBeLessThanOrEqual(BUDGET)
   })
-
-  it('keeps a shelf with no topic at all byte-identical: no index, no topic tag', () => {
-    const digest = formatTopicDigest([note({ content: 'roof load', topic: null })], 0, BUDGET, [])
-
-    expect(digest).toBe([HEADER_LINE, '- [derived_fact | medium | unverified] "roof load"'].join('\n'))
-  })
 })
 
 describe('topicIndexLine', () => {

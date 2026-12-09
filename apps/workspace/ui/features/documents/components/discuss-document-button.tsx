@@ -22,6 +22,7 @@ export interface DiscussDocumentButtonProps {
   size?: 'sm' | 'default'
   withIcon?: boolean
   iconOnly?: boolean
+  compact?: boolean
   onNavigate?: () => void
   className?: string
 }
@@ -36,6 +37,7 @@ export function DiscussDocumentButton({
   size = 'sm',
   withIcon = false,
   iconOnly = false,
+  compact = false,
   onNavigate,
   className,
 }: DiscussDocumentButtonProps): JSX.Element {
@@ -49,6 +51,7 @@ export function DiscussDocumentButton({
       size={size}
       className={cn('h-8', iconOnly && 'w-8 px-0', className)}
       title={hint ?? (iconOnly ? t('assignment.discuss') : undefined)}
+      aria-label={compact ? t('assignment.discuss') : undefined}
       data-testid="discuss-document"
       onClick={() => {
         onNavigate?.()
@@ -65,7 +68,18 @@ export function DiscussDocumentButton({
       {/* Sparkles is the agent's glyph across the rail (the read-by label), so
           the button that talks to the agent carries it too. */}
       {(withIcon || iconOnly) && <Sparkles className="size-3.5" aria-hidden />}
-      {iconOnly ? <span className="sr-only">{t('assignment.discuss')}</span> : t('assignment.discuss')}
+      {iconOnly ? (
+        <span className="sr-only">{t('assignment.discuss')}</span>
+      ) : compact ? (
+        <>
+          <span className="truncate max-[27.5rem]:hidden">{t('assignment.discuss')}</span>
+          <span className="hidden truncate max-[27.5rem]:inline" aria-hidden>
+            {t('assignment.discussShort')}
+          </span>
+        </>
+      ) : (
+        t('assignment.discuss')
+      )}
     </Button>
   )
 }

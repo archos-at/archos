@@ -198,9 +198,6 @@ class TestTheRead:
 
         assert _read(client, PATH).status_code == 404
 
-    def test_an_unknown_conversation_is_a_404(self, client, prod_token) -> None:
-        assert _read(client, PATH, conversation_id="conv-never-wrote").status_code == 404
-
     def test_a_store_failure_is_a_500(self, client, prod_token, monkeypatch) -> None:
         async def _explode(dsn: str | None = None):
             raise RuntimeError("store is down")

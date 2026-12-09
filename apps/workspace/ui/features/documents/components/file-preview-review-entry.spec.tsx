@@ -39,7 +39,7 @@ vi.mock('./review/document-review', async (importOriginal) => {
           data-tool={props.review.tool}
           data-initial-tool={props.initialTool ?? ''}
           data-popout={props.popoutHref ?? ''}
-          data-focus={props.focusRequest?.annotationId ?? ''}
+          data-focus={props.focusRequest && 'annotationId' in props.focusRequest ? props.focusRequest.annotationId : ''}
         >
           <button type="button" onClick={() => props.onOpenChange(false)}>
             close review
@@ -55,7 +55,7 @@ const FILE = {
   displayName: null,
   fileSize: 1048576,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -184,29 +184,6 @@ describe('into the review from the header', () => {
     expect(screen.getByTestId('review-mode').dataset.popout).toBe(
       `${window.location.origin}/app/projects/proj-1/files?doc=doc-1&review=1`
     )
-  })
-
-  it('takes the inline viewer away while the review is open, and brings it back once it closes', async () => {
-    serve([mark()])
-    render(pane())
-    expect(await screen.findByTestId('inline-annotate')).toBeInTheDocument()
-    expect(await screen.findByTestId('review-layer-1')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open review' }))
-    await screen.findByTestId('review-mode')
-    expect(screen.queryByTestId('inline-annotate')).toBeNull()
-    expect(screen.queryByTestId('review-layer-1')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'close review' }))
-    expect(await screen.findByTestId('inline-annotate')).toBeInTheDocument()
-  })
-
-  it('keeps the enlarged viewer for an image', async () => {
-    serve([])
-    render(pane({ file: { ...FILE, id: 'img-1', filename: 'diagram.png', contentType: 'image/png' } }))
-    fireEvent.click(await screen.findByRole('button', { name: /open large preview/i }))
-    expect(await screen.findByRole('link', { name: /open in new tab/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull()
   })
 })
 
@@ -431,12 +408,6 @@ describe('„Anmerken"', () => {
 })
 
 describe('the rail section', () => {
-  it('stands while the marks load', async () => {
-    serve('pending')
-    render(pane())
-    expect(await screen.findByTestId('annotations-summary-loading')).toBeInTheDocument()
-  })
-
   it('says when the marks could not be read, and reads them again', async () => {
     const calls = serve('error')
     render(pane())

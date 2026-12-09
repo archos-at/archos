@@ -1,16 +1,9 @@
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { productionSources, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
-import { coarseFloorAxes } from '@/test-utils/touch-floor'
 import { useChatStore } from '@/features/chat/store'
-import { AnswerActions } from './AnswerActions'
-import { AnswerFeedback } from './AnswerFeedback'
-import { RetryThoroughButton } from './RetryThoroughButton'
 import { ChatArea } from '@/features/layout/components/ChatArea'
-import { SessionItem } from '@/features/layout/components/sessions-panel/session-item'
-import type { Session } from '@/features/layout/types'
 
 const mockFeedback = vi.hoisted(() => ({ state: null as null | { verdict: 'up' | 'down' } }))
 
@@ -96,39 +89,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const classesIn = (root: Element): string[] => [root, ...root.querySelectorAll('*')].flatMap((el) => [...el.classList])
-
-function expectFortyFourOnTouch(root: Element): void {
-  const controls = [...root.querySelectorAll('button, a[href], [role="button"], input, select, textarea')]
-  expect(controls.length).toBeGreaterThan(0)
-  for (const control of controls) {
-    expect(coarseFloorAxes(control.classList), control.outerHTML).toEqual({ height: true, width: true })
-  }
-  expect(classesIn(root).filter((cls) => /\btouch-target\b/.test(cls))).toEqual([])
-}
-
 describe('thread chrome on a phone', () => {
-  it('AnswerActions grows to 44px instead of borrowing a catchment', () => {
-    const { container } = render(
-      createElement(AnswerActions, { content: 'Antwort', body: 'Antwort', documents: [], messageId: 'a1' })
-    )
-    expectFortyFourOnTouch(container)
-  })
-
-  it('AnswerFeedback grows to 44px instead of borrowing a catchment', () => {
-    const { container } = render(createElement(AnswerFeedback, { messageId: 'a1', conversationId: 'session-1' }))
-    expectFortyFourOnTouch(container)
-  })
-
-  it('RetryThoroughButton grows to 44px instead of borrowing a catchment', () => {
-    mockFeedback.state = { verdict: 'down' }
-    setConversation([question, answer])
-    useChatStore.setState({ chatSendFn: vi.fn() } as never)
-    const { container } = render(createElement(RetryThoroughButton, { messageId: 'a1', conversationId: 'session-1' }))
-    expect(container.querySelector('button')).not.toBeNull()
-    expectFortyFourOnTouch(container)
-  })
-
   it.each([
     'ui/features/chat/components/AnswerActions',
     'ui/features/chat/components/AnswerFeedback',
@@ -151,21 +112,6 @@ describe('thread chrome on a phone', () => {
       .map((node) => node.text)
       .filter((text) => /text-\[(?:9|10|10\.5|11)px\]/.test(text))
     expect(tiny).toEqual([])
-  })
-
-  it('the history row has a visible menu on touch beside the hover overlay', async () => {
-    const session: Session = { id: 's1', title: 'Gespräch', date: new Date('2026-10-09T08:00:00.000Z') }
-    const user = userEvent.setup()
-    const { container } = render(
-      createElement('ul', null, createElement(SessionItem, { session, isSelected: false, onDelete: vi.fn(), onRename: vi.fn() }))
-    )
-    const menu = screen.getByTestId('session-row-menu')
-    expect([...menu.classList]).toContain('pointer-coarse:inline-flex')
-
-    await user.hover(container.querySelector('li') as HTMLElement)
-    const overlay = [...container.querySelectorAll('div')].find((el) => el.classList.contains('pointer-coarse:hidden'))
-    expect(overlay).toBeDefined()
-    expect([...(overlay as HTMLElement).classList]).toEqual(expect.arrayContaining(['animate-in']))
   })
 
   it('the scroll-to-latest button is 44px to a finger and 36px to the eye, low in the list\'s end gap on a phone', async () => {

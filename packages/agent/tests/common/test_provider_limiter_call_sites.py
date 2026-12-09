@@ -10,8 +10,6 @@ import pytest
 
 from agent.common import provider_limiter as pl
 from agent.common.openrouter import openai_client
-from agent.common.openrouter import pinned_async_http_client
-from agent.common.openrouter import pinned_http_client
 
 ROOT = Path(__file__).resolve().parents[4]
 SCANNED = [
@@ -56,9 +54,6 @@ MODEL_TRAFFIC = re.compile(
 )
 RAW_HTTPX_HOMES = {
     "packages/agent/src/agent/common/openrouter.py": "the seam builds the clients that take the slot",
-    "packages/knowledge-layer/src/knowledge_layer/ingest/thumbnails.py": (
-        "its httpx.Client PUTs a thumbnail to a presigned URL"
-    ),
     "scripts/release_notes_translate.py": "sends the release notes from a release script",
     "scripts/smoke_card_generation.py": "a dev smoke test on fixed sample text",
 }
@@ -84,7 +79,7 @@ def _code(path: Path) -> str:
 def test_the_scan_sees_the_known_call_sites():
     scanned = {_rel(p) for p in _python_files()}
     assert "packages/agent/src/agent/common/llm_factory.py" in scanned
-    assert "packages/knowledge-layer/src/knowledge_layer/ingest/adapter.py" in scanned
+    assert "packages/knowledge-layer/src/knowledge_layer/embedding.py" in scanned
     assert "packages/agent/src/agent/core/register.py" in scanned
 
 
@@ -214,14 +209,6 @@ def pl_policy():
     from agent.common.openrouter import PLATFORM_FIXED
 
     return PLATFORM_FIXED
-
-
-@pytest.mark.parametrize("make", [pinned_http_client, pinned_async_http_client], ids=["sync", "async"])
-def test_every_pinned_client_is_built_on_the_limited_transport(make):
-    from agent.common import openrouter
-
-    transport = make()._transport
-    assert isinstance(transport, (openrouter._PinningTransport, openrouter._AsyncPinningTransport))
 
 
 async def test_a_chat_model_from_the_seam_holds_a_slot_for_every_call(pool, monkeypatch):

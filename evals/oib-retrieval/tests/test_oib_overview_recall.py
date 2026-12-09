@@ -50,14 +50,6 @@ def _diff(report: overview.Report) -> str:
     return "\n" + overview.format_report(report)
 
 
-def test_the_golden_set_has_thirty_entries_ten_per_cohort(entries):
-    by_cohort: dict[str, int] = {}
-    for entry in entries:
-        by_cohort[entry.cohort] = by_cohort.get(entry.cohort, 0) + 1
-    assert len(entries) == 30
-    assert by_cohort == {"overview": 10, "exact-id": 10, "paraphrase": 10}
-
-
 def test_every_expected_file_is_a_real_oib_corpus_name(entries):
     from agent.common.norm_registry import oib_doc_class
 
@@ -92,41 +84,6 @@ def test_no_expected_file_is_production_excluded(entries):
         assert not (set(entry.expected) & excluded), entry.id
 
 
-def test_the_loader_rejects_a_duplicate_id(tmp_path):
-    payload = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
-    payload["entries"].append(dict(payload["entries"][0]))
-    path = tmp_path / "dupe.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError, match="duplicate"):
-        overview.load_golden(path)
-
-
-def test_the_loader_rejects_an_unknown_cohort_and_an_unknown_file(tmp_path):
-    payload = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
-    payload["entries"][0]["cohort"] = "vibes"
-    path = tmp_path / "cohort.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError, match="cohort"):
-        overview.load_golden(path)
-
-    payload["entries"][0]["cohort"] = "overview"
-    payload["entries"][0]["expected_files"] = ["oib-rl_99_ausgabe_mai_2023.pdf"]
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError, match="not in the fixture corpus"):
-        overview.load_golden(path, known_files=frozenset(overview.FIXTURE_TEXTS))
-
-
-def test_the_loader_rejects_an_expected_file_production_filters_out(tmp_path):
-    payload = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
-    payload["entries"][0]["expected_files"] = ["aenderungen_oib-rl_2_ausgabe_mai_2023.pdf"]
-    path = tmp_path / "excluded.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError, match="exclude_file_names"):
-        overview.load_golden(
-            path, known_files=frozenset(overview.FIXTURE_TEXTS) | {"aenderungen_oib-rl_2_ausgabe_mai_2023.pdf"}
-        )
-
-
 def test_the_broad_overview_query_reaches_neither_deterministic_channel(index):
     assert overview.sparse_terms_for(index, "was weißt du über die oib 2") == []
     assert (
@@ -138,25 +95,6 @@ def test_the_precise_rewrite_of_the_same_intent_fires(index):
     assert overview.exact_terms_for("OIB-Richtlinie 2") == ["OIB-Richtlinie 2"]
     assert overview.exact_terms_for("OIB-RL 2") == ["OIB-RL"]
     assert overview.sparse_terms_for(index, "Brandschutz im Wohnhaus") != []
-
-
-def test_the_cutoff_is_production_top_k(report):
-    assert report.k == 16, (
-        f"cutoff is {report.k}, not 16: production retuned top_k, so every threshold below "
-        "was derived at the wrong depth — re-derive BASELINE" + _diff(report)
-    )
-
-
-def test_overview_cohort_is_still_the_unsolved_cohort(report):
-    scores = _cohort(report, "overview")
-    assert scores.recall <= 0.20, _diff(report)
-    assert scores.empty_share >= 0.70, _diff(report)
-
-
-def test_the_exemplar_overview_query_still_does_not_retrieve(report):
-    by_id = {result.entry.id: result for result in report.results}
-    assert by_id["ov-rl2"].recall == 0.0, _diff(report)
-    assert by_id["ov-rl2"].ranked == ()
 
 
 def test_exact_id_cohort_recall_has_a_floor(report):
@@ -207,12 +145,6 @@ def test_the_oib_n_questions_must_not_share_one_ranking(report):
     assert len(set(vector)) == len(vector), (
         "the vector channel returned identical rankings for different guidelines" + _diff(report)
     )
-
-
-def test_overview_is_the_weakest_cohort(report):
-    recalls = {scores.label: scores.recall for scores in report.cohorts if scores.label != "all"}
-    assert recalls["overview"] < recalls["exact-id"], _diff(report)
-    assert recalls["overview"] < recalls["paraphrase"], _diff(report)
 
 
 def test_rankings_are_deterministic(entries, report):

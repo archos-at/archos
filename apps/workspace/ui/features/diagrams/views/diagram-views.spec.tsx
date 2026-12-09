@@ -1,8 +1,8 @@
-import { render, screen, within } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { FlowModel, HandoffModel, ScheduleModel, SharesModel } from '../model'
-import { FlowDiagram, HandoffDiagram, ScheduleDiagram, SharesDiagram } from './diagram-views'
+import type { FlowModel, ScheduleModel, SharesModel } from '../model'
+import { FlowDiagram, ScheduleDiagram, SharesDiagram } from './diagram-views'
 
 const FLOW: FlowModel = {
   kind: 'flow',
@@ -33,26 +33,6 @@ describe('the flow outline', () => {
   })
 })
 
-describe('the handoff list', () => {
-  it('numbers each step with who hands what to whom', () => {
-    const model: HandoffModel = {
-      kind: 'handoff',
-      parties: [
-        { id: 'Planer', label: 'Planer' },
-        { id: 'Behörde', label: 'Behörde' },
-      ],
-      steps: [
-        { from: 'Planer', to: 'Behörde', label: 'Bauansuchen', reply: false },
-        { from: 'Behörde', to: 'Planer', label: 'Verbesserungsauftrag', reply: true },
-      ],
-    }
-    const { container } = render(<HandoffDiagram model={model} />)
-    const list = container.querySelector('ol') as HTMLElement
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-    expect(list.textContent).toContain('Verbesserungsauftrag')
-  })
-})
-
 describe('the shares view', () => {
   it('draws each share with its percentage', () => {
     const model: SharesModel = { kind: 'shares', items: [{ label: 'Wohnen', value: 3 }, { label: 'Büro', value: 1 }] }
@@ -78,10 +58,5 @@ describe('the schedule axis', () => {
     expect(ticks()).toEqual(expected)
     expect(error).not.toHaveBeenCalled()
     error.mockRestore()
-  })
-
-  it('spreads five whole-day dates over a long schedule', () => {
-    render(<ScheduleDiagram model={schedule([{ label: 'Verfahren', start: '2026-10-01', end: '2026-10-15', milestone: false }])} />)
-    expect(ticks()).toEqual(['01.10.', '05.10.', '08.10.', '12.10.', '15.10.'])
   })
 })

@@ -16,7 +16,7 @@ const TURN_SPEC = 'apps/workspace/bff/base-knowledge/office/turn-block.spec.ts'
 const FRESHNESS_SPEC = 'apps/workspace/bff/base-knowledge/office/freshness.spec.ts'
 const TEXT_USE_SPEC = 'apps/workspace/bff/base-knowledge/office/text-use.spec.ts'
 const OFFICE_FILTER_SPEC = 'packages/knowledge-layer/tests/test_vector_store_office_filter.py'
-const MARK_SPEC = 'apps/agent-host/tests/test_knowledge_mark_route.py'
+const INDEX_SPEC = 'apps/files/service/tests/index.rs'
 
 const ISOLATION = { file: STORE_SPEC, name: 'reads a proposal back to its office, and to no other office' }
 const HEADS = { file: STORE_SPEC, name: 'moves the heads on confirmation, records the first check, and keeps the proposal in the history' }
@@ -207,10 +207,10 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_manifestation_revisions.licence_class=public_open', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'uses a public copy’s text without any statement' } },
   { element: 'knowledge_manifestation_revisions.licence_class=public_restricted', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'uses a public copy’s text without any statement' } },
   { element: 'point.office_id', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/scope.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_office_a_never_reads_office_bs_point_in_a_shared_scope' } },
-  { element: 'point.licence_class', consumer: 'apps/agent-host/src/agent_host/routes/knowledge_mark.py', test: { file: MARK_SPEC, name: 'test_the_mark_lands_on_every_chunk_of_the_file' } },
+  { element: 'point.licence_class', consumer: 'apps/files/service/src/outside/index.rs', test: { file: INDEX_SPEC, name: 'index_marks_law_and_licence_as_the_readers_filter_them' } },
   { element: 'point.ai_processing_attested', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/schema.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_the_seams_attestation_and_quote_cap_ride_along' } },
   { element: 'point.quote_max_chars', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/writes.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_a_cap_that_is_no_positive_count_is_left_out' } },
-  { element: 'point.knowledge_edition_id', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/schema.py', test: { file: MARK_SPEC, name: 'test_the_ingest_job_carries_the_mark_into_its_config' } },
+  { element: 'point.knowledge_edition_id', consumer: 'apps/files/service/src/outside/index.rs', test: { file: INDEX_SPEC, name: 'index_marks_law_and_licence_as_the_readers_filter_them' } },
   { element: 'knowledge_records.country_id', consumer: RECORD_VISIBILITY, test: LISTING },
   { element: 'knowledge_revisions.change_request_id', consumer: PLATFORM_STORE, test: ROUND_TRIP },
   { element: 'knowledge_manifestation_revisions.corpus_file', consumer: PLATFORM_READ, test: INDEXED },

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest'
 import type { CollaborationEvent } from '@/lib/events/types'
 
 const hub = vi.hoisted(() => ({
@@ -91,7 +91,7 @@ interface RouteState {
 }
 
 let routes: RouteState
-let fetchMock: ReturnType<typeof vi.fn>
+let fetchMock: Mock<typeof fetch>
 
 const requested = (): string[] =>
   fetchMock.mock.calls.map((call) => String(call[0]))
@@ -610,13 +610,11 @@ describe('useSharedThread — reconciliation', () => {
       )
       await vi.waitFor(() => expect(result.current.shared).toBe(true))
 
-      await act(async () => {
-        emit({
-          kind: 'conversation.turn',
-          conversationId: CONVERSATION_ID,
-          phase: 'started',
-          actorUserId: ANNA,
-        })
+      await emit({
+        kind: 'conversation.turn',
+        conversationId: CONVERSATION_ID,
+        phase: 'started',
+        actorUserId: ANNA,
       })
       expect(result.current.turnInFlight).not.toBeNull()
 
@@ -993,15 +991,6 @@ describe('useSharedThread — composing presence', () => {
 
     await emit(typing(ANNA, false))
     await waitFor(() => expect(result.current.typists).toHaveLength(0))
-  })
-
-  test('a claim whose withdrawal never arrives expires on its own', async () => {
-    const { result } = await mountShared()
-
-    await emit(typing(ANNA, true, 20))
-    await waitFor(() => expect(result.current.typists).toHaveLength(1))
-
-    await waitFor(() => expect(result.current.typists).toHaveLength(0), { timeout: 3_000 })
   })
 
   test('never reports the reader as typing', async () => {

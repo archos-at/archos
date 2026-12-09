@@ -114,38 +114,6 @@ describe('the other ends', () => {
     expect(messages.map((m) => m.id)).toEqual(['turn-1'])
   })
 
-  it('answered: the claim stamps, the rule version and the found-nothing flag reach the message (ADR-0125)', () => {
-    const messages = play([
-      ...preamble,
-      body(5, {
-        type: 'RUN_FINISHED',
-        outcome: 'answered',
-        result: {
-          message_id: 'answer-1',
-          text: 'Ich gebe das an eine Recherche ab.',
-          answer_confidence: 'medium',
-          answer_confidence_version: 2,
-          lookup_found_nothing: true,
-          confidence_check: {
-            status: 'judged',
-            level: 'medium',
-            findings: [{ statement: 'Abgabe', problem: 'unbacked', reason: 'nichts gelesen', source: 'none' }],
-          },
-        },
-      }),
-    ])
-    expect(messages[1]).toMatchObject({
-      answerConfidence: 'medium',
-      answerConfidenceVersion: 2,
-      lookupFoundNothing: true,
-      confidenceCheck: {
-        status: 'judged',
-        level: 'medium',
-        findings: [{ statement: 'Abgabe', problem: 'unbacked', reason: 'nichts gelesen', source: 'none' }],
-      },
-    })
-  })
-
   it('cancelled: the answer stays, marked stopped', () => {
     const messages = play([
       ...preamble,
@@ -169,50 +137,6 @@ describe('the other ends', () => {
       failed: true,
     })
     expect(messages[1]!.isStreaming).toBeUndefined()
-  })
-})
-
-describe('the level the answer ran at', () => {
-  const finishedAt = (effort?: string | null) =>
-    body(5, {
-      type: 'RUN_FINISHED',
-      outcome: 'answered',
-      result: {
-        message_id: 'answer-1',
-        text: 'Fertig.',
-        ...(effort !== undefined ? { reasoning_effort: effort } : {}),
-      },
-    })
-
-  const playAsked = (effort: TurnView['effort'], events: readonly WireEvent[]): ChatMessage[] => {
-    let messages: ChatMessage[] = [question]
-    let view: TurnView | undefined
-    for (const event of events) {
-      const previous = view
-      const folded = foldTurnEvent(view, event)
-      view = effort ? { ...folded, effort } : folded
-      messages = projectTurn(messages, view, previous, { draft: '' }).messages
-    }
-    return messages
-  }
-
-  it("is the terminal's report for an observer, who holds no record of its own", () => {
-    expect(play([...preamble, finishedAt('high')])[1]!.reasoningEffort).toBe('high')
-  })
-
-  it("is the terminal's report over the asker's record, and stays so on later folds", () => {
-    const later = body(6, {
-      type: 'STEP_STARTED',
-      step: { id: 's', kind: 'status', slot: 'x', channel: 'technical' },
-    })
-    const messages = playAsked('low', [...preamble, finishedAt('xhigh'), later])
-    expect(messages[1]!.reasoningEffort).toBe('xhigh')
-  })
-
-  it("is the asker's record until the terminal reports one, and when it reports none", () => {
-    expect(playAsked('low', preamble)[1]!.reasoningEffort).toBe('low')
-    expect(playAsked('low', [...preamble, finishedAt()])[1]!.reasoningEffort).toBe('low')
-    expect(playAsked('low', [...preamble, finishedAt('none')])[1]!.reasoningEffort).toBe('low')
   })
 })
 

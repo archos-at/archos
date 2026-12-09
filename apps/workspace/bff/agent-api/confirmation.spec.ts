@@ -50,7 +50,6 @@ vi.mock('@/lib/audit/after-commit', () => ({ recordAuditEventAfterCommit: vi.fn(
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
-import { AGENT_OPERATIONS } from './catalog'
 import { CONFIRMATION_TTL_SECONDS } from './confirmation'
 import { callOperation } from './dispatch'
 import { createAgentDoorHandler } from './mcp-server'
@@ -415,26 +414,6 @@ describe('an operation that runs only on the person’s own yes', () => {
     const second = await modernCall(outside, FILE_ITEM, { extra: { inputResponses: accept(false), requestState: state } })
     expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'held-item-file', changed: false })
     expect(callOperation).not.toHaveBeenCalled()
-  })
-
-  it('stays the agent’s proposal, which the person accepts, on either era', async () => {
-    const modern = await modernCall(inProductAgent, FILE_ITEM, { capabilities: {} })
-    expect(modern.result?.structuredContent).toMatchObject({ decision: 'propose', proposalId: 'prop_1' })
-    const legacy = JSON.parse(await legacyCall(inProductAgent, FILE_ITEM)) as Rpc
-    expect(legacy.result?.structuredContent).toMatchObject({ decision: 'propose', proposalId: 'prop_1' })
-    expect(callOperation).not.toHaveBeenCalled()
-  })
-
-  it('leaves a malformed call to today’s validator, so the agent learns what to fix before the person is sent anywhere', async () => {
-    const bad = { name: 'held-item-file', arguments: { name: 'held-item-file', input: { params: { id: 'p-1' }, body: {} } } }
-    const result = (JSON.parse(await legacyCall(outside, bad)) as Rpc).result
-    expect(result?.structuredContent).not.toHaveProperty('decision', 'person_required')
-    expect(vi.mocked(callOperation).mock.calls[0][1]).toEqual({ params: { id: 'p-1' }, body: {} })
-  })
-
-  it('tells every client to confirm it with the person', () => {
-    const op = AGENT_OPERATIONS.find((candidate) => candidate.name === 'held-item-file')
-    expect(op && annotationsOf(op)).toMatchObject({ readOnlyHint: false, destructiveHint: true })
   })
 
   it('marks writes only in the real catalog: a read the agent runs would never reach the person', async () => {

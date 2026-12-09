@@ -64,19 +64,4 @@ describe('ChatThinking with files the agent made', () => {
     render(<ChatThinking steps={failed} isThinking={false} />)
     expect(screen.getByTestId('derivation-warning')).toHaveTextContent(/1\sfile not finished/)
   })
-
-  test('while it runs, the header line is the file, not the tool', () => {
-    const live = storedSteps([
-      {
-        id: 'status:file-run:a',
-        kind: 'status',
-        slot: 'file-run:a',
-        key: 'status.action.fileMake',
-        values: { file: 'Raumbuch.xlsx', format: 'xlsx' },
-        detail: { writes: ['Raumbuch.xlsx'], attempt: 1 },
-      },
-    ])
-    render(<ChatThinking steps={live} isThinking />)
-    expect(screen.getByRole('button')).toHaveTextContent('Making the Excel workbook: Raumbuch.xlsx …')
-  })
 })

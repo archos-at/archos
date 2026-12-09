@@ -40,7 +40,7 @@ export function LiveCursor({
       >
         <path
           d="M1.5 1.5 L1.5 16.2 L5.6 12.6 L8.4 18.6 L11.1 17.4 L8.4 11.5 L14 11.5 Z"
-          fill={color}
+          style={{ fill: color }}
           stroke="white"
           strokeWidth="1.4"
           strokeLinejoin="round"

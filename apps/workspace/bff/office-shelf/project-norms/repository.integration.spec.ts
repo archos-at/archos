@@ -16,7 +16,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_osr_${Date.now()}`
@@ -41,8 +40,8 @@ describe.skipIf(!url)('references and kept norms against Postgres', () => {
   async function newDocument(scope: 'project' | 'office_shelf'): Promise<string> {
     const [row] = await asOffice(ORG, () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-        VALUES (${ORG}, 'user_osr', ${`OENORM_B_1600-${randomUUID()}.pdf`}, ${`k/${randomUUID()}`}, ${`c_${ORG}`}, 'completed',
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+        VALUES (${ORG}, 'user_osr', ${`OENORM_B_1600-${randomUUID()}.pdf`}, ${randomUUID()}, ${`c_${ORG}`}, 'completed',
                 ${scope}, ${scope === 'project' ? projectId : null})
         RETURNING id`)
     )
@@ -102,7 +101,7 @@ describe.skipIf(!url)('references and kept norms against Postgres', () => {
     await asOffice(ORG, () => db.execute(sql`UPDATE documents SET content_type = 'application/pdf', file_size = 2048 WHERE id = ${norm}`))
     const { memberReader } = await import('@/lib/documents/document-reader')
     const rows = await repo.listProjectNormRows(ORG, projectId, { folderId: null }, memberReader('user_osr'))
-    expect(rows.find((row) => row.id === norm)).toMatchObject({ contentType: 'application/pdf', fileSize: 2048, storageBucket: null, storageKey: expect.stringMatching(/^k\//) })
+    expect(rows.find((row) => row.id === norm)).toMatchObject({ contentType: 'application/pdf', fileSize: 2048, fileId: expect.stringMatching(/^[0-9a-f-]{36}$/) })
   })
 
   it('forgets „Hier lassen“ with its document, and keeps it once however often it is said', async () => {

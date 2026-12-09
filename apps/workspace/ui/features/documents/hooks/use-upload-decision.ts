@@ -9,6 +9,7 @@ import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
 import type { RevisionChange } from '../lib/revision-proposals'
 import type { ConflictChoice } from '../lib/name-conflict'
 import {
+  admittedFiles,
   buildFolderUploadPlan,
   continuesASeries,
   isFolderUpload,
@@ -124,7 +125,7 @@ export function useUploadDecision(options: { projectId?: string | null } = {}): 
     if (current !== generation.current) return
     const screening = { policy, basePath: screeningBasePath ?? null, released: new Set<File>() }
     const screened = buildFolderUploadPlan({ ...planInput, documents: [], screening })
-    const admitted = screened.files.filter((file) => file.action !== 'excluded').map((file) => file.file)
+    const admitted = admittedFiles(screened)
     const [documents, offers] = await Promise.all([
       documentsFor(source, admitted),
       offersFor(offerSource, admitted, screened.files),
@@ -161,9 +162,10 @@ export function useUploadDecision(options: { projectId?: string | null } = {}): 
     if (current !== generation.current || !lastInput.current) return
     for (const file of unasked) probed.current.add(file.name)
     lastInput.current = withOffers(withDocuments(lastInput.current, found), offers)
-    setPlan(buildFolderUploadPlan(lastInput.current))
     const asked = lastInput.current
-    const unread = buildFolderUploadPlan(asked).hashCandidates.filter((candidate) => !asked.digests?.has(candidate))
+    const askedPlan = buildFolderUploadPlan(asked)
+    setPlan(askedPlan)
+    const unread = askedPlan.hashCandidates.filter((candidate) => !asked.digests?.has(candidate))
     const read = await digestFiles(unread)
     if (current !== generation.current || !lastInput.current) return
     const latest = lastInput.current
@@ -230,9 +232,7 @@ export function useUploadDecision(options: { projectId?: string | null } = {}): 
     const input = lastInput.current
     if (current !== generation.current || !input?.screening) return null
     lastInput.current = { ...input, screening: { ...input.screening, policy } }
-    const admitted = buildFolderUploadPlan(lastInput.current)
-      .files.filter((file) => file.action !== 'excluded')
-      .map((file) => file.file)
+    const admitted = admittedFiles(buildFolderUploadPlan(lastInput.current))
     await probe(admitted, current)
     if (current !== generation.current || !lastInput.current) return null
     const settled = buildFolderUploadPlan(lastInput.current)

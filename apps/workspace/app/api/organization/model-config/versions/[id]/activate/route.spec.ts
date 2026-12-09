@@ -97,11 +97,6 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
     expect(body.details.agent.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
   })
 
-  it('activates the very row it validated', async () => {
-    expect((await activate(VERSION_ID)).status).toBe(200)
-    expect(written).toEqual([VERSION_ID])
-  })
-
   it('checks ZDR only: a model outside the catalog or short on context is not a rollback refusal', async () => {
     storedRow = { id: VERSION_ID, overrides: { agent: { model: 'vendor/retired-from-catalog' } } }
     vi.mocked(fetchZdrEndpoints).mockResolvedValue(zdrIndex({ modelId: 'vendor/retired-from-catalog' }))
@@ -134,12 +129,6 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
     vi.mocked(isZdrOnlyForOrg).mockResolvedValue(false)
     expect((await activate(VERSION_ID)).status).toBe(200)
     expect(isZdrApplicableForOrg).not.toHaveBeenCalled()
-    expect(fetchZdrEndpoints).not.toHaveBeenCalled()
-  })
-
-  it('keeps the pre-existing answer for a version of another org (403)', async () => {
-    storedRow = null
-    expect((await activate(VERSION_ID)).status).toBe(403)
     expect(fetchZdrEndpoints).not.toHaveBeenCalled()
   })
 

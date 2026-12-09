@@ -5,10 +5,13 @@ import { isInnerList, parseDictionary, Token, type BareItem } from 'structured-h
 import { ApiError, ServiceUnavailableError } from '@/lib/api/errors'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { readHeader } from '@/lib/http/legacy-header-names'
+import { isTokenSafeDestination } from '../workers/token-safe-destination'
+
+export { isTokenSafeDestination }
 
 export const INTERNAL_TOKEN_HEADER = 'x-internal-token'
 
-export type InternalTokenEnv = 'INTERNAL_API_TOKEN' | 'CORPUS_EXPORT_TOKEN' | 'PLATFORM_MCP_ADMISSION_TOKEN'
+export type InternalTokenEnv = 'INTERNAL_API_TOKEN' | 'CORPUS_EXPORT_TOKEN' | 'PLATFORM_MCP_ADMISSION_TOKEN' | 'FILES_GRANT_TOKEN'
 
 const DEV_DEFAULT_TOKEN = 'grid-internal-dev-token'
 const DEV_APP_ENVS = new Set(['development', 'dev', 'local'])
@@ -55,35 +58,6 @@ export function requireInternalToken(
   return null
 }
 
-export function isTokenSafeDestination(baseUrl: string): boolean {
-  let url: URL
-  try {
-    url = new URL(baseUrl)
-  } catch {
-    return false
-  }
-  if (url.protocol === 'https:') return true
-  if (url.protocol !== 'http:') return false
-
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
-  if (host === 'localhost' || host === '::1' || host.endsWith('.localhost')) return true
-  if (host.endsWith('.internal') || host.endsWith('.local')) return true
-  if (!host.includes('.') && !host.includes(':')) return true
-
-  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])]
-    if (a === 127 || a === 10) return true
-    if (a === 192 && b === 168) return true
-    if (a === 172 && b >= 16 && b <= 31) return true
-    if (a === 169 && b === 254) return true
-    if (a === 100 && b >= 64 && b <= 127) return true
-    return false
-  }
-  if (/^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host)) return true
-  return false
-}
-
 export class InternalServiceUnavailableError extends ServiceUnavailableError {
   constructor(
     readonly reason: 'token_missing' | 'unsafe_destination',
@@ -94,10 +68,12 @@ export class InternalServiceUnavailableError extends ServiceUnavailableError {
   }
 }
 
-export function internalServiceHeaders(destination: string): Record<string, string> {
-  const token = process.env.INTERNAL_API_TOKEN
+export type SentTokenEnv = 'INTERNAL_API_TOKEN' | 'FILES_TOKEN'
+
+export function internalServiceHeaders(destination: string, tokenEnv: SentTokenEnv = 'INTERNAL_API_TOKEN'): Record<string, string> {
+  const token = process.env[tokenEnv]
   if (!token) {
-    throw new InternalServiceUnavailableError('token_missing', 'INTERNAL_API_TOKEN is not configured')
+    throw new InternalServiceUnavailableError('token_missing', `${tokenEnv} is not configured`)
   }
   if (!isTokenSafeDestination(destination)) {
     throw new InternalServiceUnavailableError(

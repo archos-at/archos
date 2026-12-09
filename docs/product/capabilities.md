@@ -79,7 +79,7 @@ person knows who sees a thing.
 | Search file names and content | Dateien › Suche (Enter for content); Suche (`/app/search`) across office, project, folder | — | — |
 | Filter and sort | Dateien › Filter: Status, Herkunft, Freigabe, Kategorie, Dateityp | — | — |
 | Restore deleted files | Papierkorb (`/files/bin`) | — | — |
-| Keep my own files | Rail › Persönlich › Meine Ablage (`/app/personal-shelf`): upload, folders, search, preview; only the person reads it, deleting is final (no Papierkorb) | Reads every file; not yet drawn on in chats ([ADR-0193](../adr/0193-a-person-s-own-shelf-is-drawn-on-only-where-its-owner-alone-reads.md)) | — |
+| Keep my own files | Rail › Persönlich › Meine Ablage (`/app/personal-shelf`): upload, folders, search, preview; only the person reads it, deleted files and folders go to its own Papierkorb | Reads every file; not yet drawn on in chats ([ADR-0193](../adr/0193-a-person-s-own-shelf-is-drawn-on-only-where-its-owner-alone-reads.md)) | — |
 | Ask about one file | File menu › Danach fragen; Mit ARCHOS besprechen | — | — |
 | Download, as PDF | File menu | Logged in the Download-Protokoll | — |
 

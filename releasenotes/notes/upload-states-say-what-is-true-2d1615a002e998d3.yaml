@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-13
 fixes:
   - >
     A file whose upload is still on its way says „Wird hochgeladen“ again

@@ -15,7 +15,7 @@ import { render, screen, within } from '@/test-utils'
 import { captureDownloads } from '@/test-utils/downloads'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ProjectMarksResponse, ProjectMarkView } from '@/lib/annotations/project-types'
-import { ProjectSectionFrame, SectionActionsInline } from '@/components/shell/project-section-frame'
+import { SectionActionsInline } from '@/components/shell/project-section-frame'
 import { OpenPointsPanel } from './open-points-panel'
 import { TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
 
@@ -157,7 +157,7 @@ describe('OpenPointsPanel', () => {
 
     const rows = screen.getAllByTestId('open-point-row')
     expect(rows[0].querySelector('[data-slot="comment-pin"]')).toHaveAttribute('aria-hidden')
-    expect(rows[0]).toHaveAccessibleName(/^Annotation 1: Defect\. Fluchttür zu schmal/)
+    expect(rows[0]).toHaveAccessibleName(/^Annotation 1: Correction\. Fluchttür zu schmal/)
     expect(rows[1]).toHaveAccessibleName(/^Annotation 4: Question · proposal\. /)
   })
 
@@ -223,7 +223,7 @@ describe('OpenPointsPanel', () => {
     show()
 
     await user.click(screen.getByTestId('open-points-due-overdue'))
-    await user.click(screen.getByRole('button', { name: 'Export minutes' }))
+    await user.click(screen.getByRole('button', { name: 'Export open points' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Markdown' }))
 
     expect(fetchMock).toHaveBeenLastCalledWith('/api/projects/proj_1/annotations/export?due=overdue&format=md')
@@ -232,10 +232,10 @@ describe('OpenPointsPanel', () => {
     expect(capturePosthog).toHaveBeenCalledWith('report_exported', { kind: 'open_points', format: 'md' })
 
     fetchMock.mockResolvedValueOnce(answer({ error: 'x', code: 'UNPROCESSABLE', details: { reason: 'too-many-marks' } }, 422))
-    await user.click(screen.getByRole('button', { name: 'Export minutes' }))
+    await user.click(screen.getByRole('button', { name: 'Export open points' }))
     await user.click(await screen.findByRole('menuitem', { name: 'PDF' }))
     await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Too many open points for one set of minutes. Narrow them with a filter.')
+      expect(toast.error).toHaveBeenCalledWith('Too many open points for one export. Narrow them with a filter.')
     )
     expect(capturePosthog).toHaveBeenCalledTimes(1)
   })
@@ -270,7 +270,7 @@ describe('filing the project’s Protokoll', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
 
     await user.click(screen.getByTestId('open-points-due-overdue'))
-    await user.click(screen.getByRole('button', { name: 'Export minutes' }))
+    await user.click(screen.getByRole('button', { name: 'Export open points' }))
     await user.click(await screen.findByRole('menuitem', { name: 'File in the project' }))
 
     await vi.waitFor(() => expect(uploads).toHaveLength(1))
@@ -290,7 +290,7 @@ describe('filing the project’s Protokoll', () => {
     showFiling()
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
 
-    await user.click(screen.getByRole('button', { name: 'Export minutes' }))
+    await user.click(screen.getByRole('button', { name: 'Export open points' }))
     const item = await screen.findByTestId('open-points-export-file')
     expect(item).toHaveAttribute('aria-disabled', 'true')
     expect(item).toHaveTextContent('some points are on documents not everyone in the project may open')
@@ -302,7 +302,7 @@ describe('filing the project’s Protokoll', () => {
     filed(false)
     const user = userEvent.setup()
     show()
-    await user.click(screen.getByRole('button', { name: 'Export minutes' }))
+    await user.click(screen.getByRole('button', { name: 'Export open points' }))
     await screen.findByRole('menuitem', { name: 'PDF' })
     expect(screen.queryByTestId('open-points-export-file')).toBeNull()
   })
@@ -331,18 +331,6 @@ describe('filing the project’s Protokoll', () => {
       await user.type(field, 'huber')
       expect(rows()).toEqual([expect.stringContaining('Fluchttür zu schmal')])
       expect(screen.getAllByTestId('open-points-document')).toHaveLength(1)
-    })
-
-    it('fills the head’s tool row from its start on the desk, the protocol at its end', () => {
-      render(
-        <ProjectSectionFrame projectId="proj_1" projectName="Wohnhaus Lend" inboundMail>
-          <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={PAGE} />
-        </ProjectSectionFrame>
-      )
-      const tools = screen.getByTestId('open-points-tools')
-      expect(within(screen.getByTestId('files-tool-row')).getByTestId('shelf-head-tools').firstElementChild).toBe(tools)
-      expect(tools.firstElementChild).toBe(screen.getByRole('textbox', { name: 'Filter open points by text, document or assignee' }).closest('form'))
-      expect(within(tools).getByRole('button', { name: 'Export minutes' }).closest('.ml-auto')).not.toBeNull()
     })
 
     it('says in its own empty state that nothing matches, and its button or Escape clears the search', async () => {

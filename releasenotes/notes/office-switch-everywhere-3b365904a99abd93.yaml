@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-25
 fixes:
   - >
     If you belong to more than one office, you can switch offices from the

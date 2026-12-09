@@ -29,7 +29,7 @@ const file = (id: string, filename: string, summary: string, folderId: string | 
   displayName: null,
   fileSize: 1_800_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId,
   createdAt: '2026-11-20T09:00:00Z',
   errorMessage: null,

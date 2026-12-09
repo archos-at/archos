@@ -8,7 +8,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./write-repository', () => ({
   acquireRenderLease: vi.fn(async () => true),
   releaseRenderLease: vi.fn(async () => {}),
@@ -188,7 +187,7 @@ describe('an archived mail as an entry', () => {
       senderDomain: 'ma37.wien.gv.at',
       messageId: 'Abc.1@ma37.wien.gv.at',
     })
-    expect(entry).not.toHaveProperty('originalStorageKey')
+    expect(entry).not.toHaveProperty('originalFileId')
   })
 
   it('gives a mail the same entry and the same new Verlauf on every retry, and another mail other ones', () => {

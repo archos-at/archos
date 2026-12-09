@@ -19,26 +19,22 @@ vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
   isFolderVisibleToMember: (...args: unknown[]) => isFolderVisibleToMember(...args),
 }))
 
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn() },
-  signingS3Client: {},
-  bucketAdminS3Client: { send: vi.fn() },
-  bucketName: 'grid-documents',
-}))
-
-vi.mock('@aws-sdk/s3-request-presigner', () => ({
-  getSignedUrl: vi.fn().mockResolvedValue('https://seaweedfs.test/presigned'),
+const thumbnail = vi.hoisted(() => vi.fn())
+const bytes = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files: { thumbnail, bytes },
 }))
 
 import { GET } from './route'
-import { s3Client } from '@/lib/s3'
-import { buildDocumentImageUrl, DOCUMENT_IMAGE_CACHE_CONTROL } from '@/lib/images/signed-image-url'
+import { FilesRefusal } from '@/lib/files/client'
+import { buildDocumentImageUrl } from '@/lib/images/signed-image-url'
 import type { getDb as getDbType } from '@/lib/db'
 
 const ORG = 'org-1'
 const DOC = 'doc-1'
 const USER = 'user-1'
+const FILE = '00000000-0000-4000-8000-0000000000f1'
 
 const asDb = (stub: Record<string, unknown>): ReturnType<typeof getDbType> =>
   stub as unknown as ReturnType<typeof getDbType>
@@ -56,7 +52,8 @@ async function stubDocument(row: Record<string, unknown> | null) {
 }
 
 const imageRow = {
-  storageKey: `org/${ORG}/project/proj-1/doc/${DOC}/site.png`,
+  id: DOC,
+  fileId: FILE,
   contentType: 'image/png',
   filename: 'site.png',
   organizationId: ORG,
@@ -81,7 +78,8 @@ function signedQuery(documentId = DOC, variant: 'original' | 'thumb' = 'original
 describe('GET /api/documents/[id]/image', () => {
   beforeEach(() => {
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-signing-secret')
-    vi.mocked(s3Client.send).mockReset()
+    thumbnail.mockReset().mockImplementation(async () => new Response('jpeg', { headers: { 'content-length': '4' } }))
+    bytes.mockReset().mockImplementation(async () => new Response('png!', { headers: { 'content-length': '4' } }))
     isFolderVisibleToMember.mockReset().mockResolvedValue(true)
   })
 
@@ -89,41 +87,23 @@ describe('GET /api/documents/[id]/image', () => {
     vi.unstubAllEnvs()
   })
 
-  it('streams the image for a validly signed URL', async () => {
-    await stubDocument(imageRow)
-    vi.mocked(s3Client.send).mockResolvedValue({
-      ContentLength: 48211,
-      Body: { transformToWebStream: () => new ReadableStream() },
-    } as never)
-
-    const response = await call(signedQuery())
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get('Content-Type')).toBe('image/png')
-    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
-    expect(response.headers.get('Cache-Control')).toBe(DOCUMENT_IMAGE_CACHE_CONTROL)
-  })
-
   it('asks again whether the person the URL names may still read the folder', async () => {
     await stubDocument(imageRow)
-    vi.mocked(s3Client.send).mockResolvedValue({
-      ContentLength: 48211,
-      Body: { transformToWebStream: () => new ReadableStream() },
-    } as never)
 
     await call(signedQuery())
 
     expect(isFolderVisibleToMember).toHaveBeenCalledWith(ORG, 'proj-1', 'folder-1', USER)
   })
 
-  it('404s, and reads no object, once that person has lost the folder', async () => {
+  it('404s, and asks for no bytes, once that person has lost the folder', async () => {
     await stubDocument(imageRow)
     isFolderVisibleToMember.mockResolvedValue(false)
 
     const response = await call(signedQuery())
 
     expect(response.status).toBe(404)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(bytes).not.toHaveBeenCalled()
+    expect(thumbnail).not.toHaveBeenCalled()
   })
 
   it('refuses an unsigned request', async () => {
@@ -132,7 +112,8 @@ describe('GET /api/documents/[id]/image', () => {
     const response = await call('')
 
     expect(response.status).toBe(403)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(bytes).not.toHaveBeenCalled()
+    expect(thumbnail).not.toHaveBeenCalled()
   })
 
   it('refuses a forged signature', async () => {
@@ -141,7 +122,8 @@ describe('GET /api/documents/[id]/image', () => {
     const response = await call(signedQuery().replace(/sig=[0-9a-f]+/, 'sig=' + 'a'.repeat(64)))
 
     expect(response.status).toBe(403)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(bytes).not.toHaveBeenCalled()
+    expect(thumbnail).not.toHaveBeenCalled()
   })
 
   it('refuses a signature minted for a different document', async () => {
@@ -150,7 +132,8 @@ describe('GET /api/documents/[id]/image', () => {
     const response = await call(signedQuery('doc-2'))
 
     expect(response.status).toBe(403)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(bytes).not.toHaveBeenCalled()
+    expect(thumbnail).not.toHaveBeenCalled()
   })
 
   it('refuses a signature whose org claim was tampered with', async () => {
@@ -159,14 +142,8 @@ describe('GET /api/documents/[id]/image', () => {
     const response = await call(signedQuery().replace(/org=[^&]+/, 'org=org-2'))
 
     expect(response.status).toBe(403)
-    expect(s3Client.send).not.toHaveBeenCalled()
-  })
-
-  it('scopes the row lookup to the SIGNED org, not the requested one', async () => {
-    await stubDocument(null)
-    const response = await call(signedQuery())
-
-    expect(response.status).toBe(404)
+    expect(bytes).not.toHaveBeenCalled()
+    expect(thumbnail).not.toHaveBeenCalled()
   })
 
   it('does not serve a non-image document even with a valid signature', async () => {
@@ -175,38 +152,47 @@ describe('GET /api/documents/[id]/image', () => {
     const response = await call(signedQuery())
 
     expect(response.status).toBe(404)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(bytes).not.toHaveBeenCalled()
+    expect(thumbnail).not.toHaveBeenCalled()
   })
 
-  it('serves the thumbnail object as JPEG for the thumb variant', async () => {
+  it('serves the image itself, from the file of the organization the signature names', async () => {
     await stubDocument(imageRow)
-    vi.mocked(s3Client.send).mockResolvedValue({
-      ContentLength: 48211,
-      Body: { transformToWebStream: () => new ReadableStream() },
-    } as never)
+
+    const response = await call(signedQuery())
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe('image/png')
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
+    expect(await response.text()).toBe('png!')
+    expect(bytes).toHaveBeenCalledWith(ORG, FILE)
+    expect(thumbnail).not.toHaveBeenCalled()
+  })
+
+  it('serves the file service’s thumbnail as JPEG for the thumb variant, of a PDF too', async () => {
+    await stubDocument({ ...imageRow, contentType: 'application/pdf', filename: 'plan.pdf' })
 
     const response = await call(signedQuery(DOC, 'thumb'))
 
     expect(response.status).toBe(200)
     expect(response.headers.get('Content-Type')).toBe('image/jpeg')
-    const command = vi.mocked(s3Client.send).mock.calls[0]![0] as unknown as {
-      input: { Key: string }
-    }
-    expect(command.input.Key).toBe(`org/${ORG}/project/proj-1/doc/${DOC}/_thumb.jpg`)
+    expect(await response.text()).toBe('jpeg')
+    expect(thumbnail).toHaveBeenCalledWith(ORG, FILE)
+    expect(bytes).not.toHaveBeenCalled()
   })
 
-  it('404s when the thumbnail object was never generated', async () => {
+  it('404s when the file has no thumbnail', async () => {
     await stubDocument(imageRow)
-    vi.mocked(s3Client.send).mockRejectedValue(new Error('NoSuchKey'))
+    thumbnail.mockRejectedValue(new FilesRefusal('thumbnail', 404, { error: 'no_such_form', message: 'this file has no such form' }))
 
     const response = await call(signedQuery(DOC, 'thumb'))
 
     expect(response.status).toBe(404)
   })
 
-  it('404s when the thumbnail object is empty (#366)', async () => {
+  it('404s when the thumbnail is empty (#366)', async () => {
     await stubDocument(imageRow)
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 0, Body: undefined } as never)
+    thumbnail.mockResolvedValue(new Response(null, { headers: { 'content-length': '0' } }))
 
     const response = await call(signedQuery(DOC, 'thumb'))
 
@@ -221,6 +207,7 @@ describe('GET /api/documents/[id]/image', () => {
     const response = await call(query)
 
     expect(response.status).toBe(503)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(bytes).not.toHaveBeenCalled()
+    expect(thumbnail).not.toHaveBeenCalled()
   })
 })

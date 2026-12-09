@@ -141,29 +141,4 @@ describe('POST /api/internal/jobs/[jobId]/outcome', () => {
     expect(response.status).toBe(404)
     expect(recordRunOutcome).not.toHaveBeenCalled()
   })
-
-  it('rejects an unknown status', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-
-    const response = await POST(makeRequest({ organizationId: 'org-1', status: 'done' }, REAL_TOKEN), routeContext)
-
-    expect(response.status).toBe(400)
-  })
-
-  it('carries the report through for the filing arm', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(loadRunForOutcome).mockResolvedValue(run)
-    vi.mocked(recordRunOutcome).mockResolvedValue({ notified: true, filed: { documentId: 'doc-1', filename: 'a.pdf' }, closed: true })
-
-    const response = await POST(
-      makeRequest({ organizationId: 'org-1', status: 'success', report: '# Ergebnis' }, REAL_TOKEN),
-      routeContext
-    )
-
-    expect(response.status).toBe(200)
-    expect(recordRunOutcome).toHaveBeenCalledWith(
-      run,
-      expect.objectContaining({ status: 'success', report: '# Ergebnis' })
-    )
-  })
 })

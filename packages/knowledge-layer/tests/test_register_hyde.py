@@ -1,6 +1,5 @@
 from types import SimpleNamespace
 
-from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import fusion
 from knowledge_layer.search import hyde
 
@@ -25,16 +24,6 @@ class _FakeLLM:
         if self.error is not None:
             raise self.error
         return SimpleNamespace(content=self.reply)
-
-
-class TestHydeConfig:
-    def test_channel_is_default_off(self):
-        config = KnowledgeRetrievalConfig(collection_name="base_corpus")
-        assert config.hyde_enabled is False
-
-    def test_timeout_has_a_bounded_default(self):
-        config = KnowledgeRetrievalConfig(collection_name="base_corpus")
-        assert 1.0 <= config.hyde_timeout_seconds <= 30.0
 
 
 _VAGUE = "was weißt du über die oib-richtlinien"

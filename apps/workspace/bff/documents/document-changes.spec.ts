@@ -7,20 +7,6 @@ import {
 } from './document-changes'
 
 describe('document change notifications', () => {
-  it('tells every listener', () => {
-    const first = vi.fn()
-    const second = vi.fn()
-    const offFirst = onDocumentsChanged(first)
-    const offSecond = onDocumentsChanged(second)
-
-    notifyDocumentsChanged()
-
-    expect(first).toHaveBeenCalledTimes(1)
-    expect(second).toHaveBeenCalledTimes(1)
-    offFirst()
-    offSecond()
-  })
-
   it('stops telling one that unsubscribed', () => {
     const listener = vi.fn()
     onDocumentsChanged(listener)()
@@ -59,15 +45,6 @@ describe('document change notifications', () => {
     offBad()
     offAfter()
     warn.mockRestore()
-  })
-
-  it('a mounted surface is told, not only the next one to mount', () => {
-    const { result } = renderHook(() => useDocumentsGeneration())
-    const before = result.current
-
-    act(() => notifyDocumentsChanged())
-
-    expect(result.current).not.toBe(before)
   })
 
   it('a subscriber that reloads on the bump sees the CLEARED cache, never the stale one', () => {

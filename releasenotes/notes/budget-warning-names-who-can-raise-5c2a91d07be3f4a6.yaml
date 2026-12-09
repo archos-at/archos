@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-03
 fixes:
   - >
     The budget warning in the chat now tells members who cannot change the

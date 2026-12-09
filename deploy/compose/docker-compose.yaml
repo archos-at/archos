@@ -6,7 +6,7 @@
 #   chat         - Backend, chat role (PROCESS_ROLE=chat): the chat WebSocket
 #   api          - Backend, api role (PROCESS_ROLE=api): every other HTTP route
 #   agent-worker - Backend, research jobs (PROCESS_ROLE=worker)
-#   ingest-worker - Backend, ingestion (PROCESS_ROLE=ingest-worker)
+#   folder-cards-worker - Backend, the folder cards (PROCESS_ROLE=folder-cards-worker)
 #   qdrant       - The shared vector store the four roles above talk to
 #   frontend     - Next.js UI
 #   postgres     - PostgreSQL for jobs and checkpoints
@@ -51,9 +51,6 @@ services:
       # (ADR-0082). Every other role of the image sets its own.
       PROCESS_ROLE: chat
       APP_ENV: ${APP_ENV:-production}
-      # Compose runs one ingest worker, the standard pool: no file goes to
-      # `ingest-document-heavy`, which only Kubernetes' `ingest-worker-heavy` serves.
-      INGEST_HEAVY_FILE_BYTES: ${INGEST_HEAVY_FILE_BYTES:-0}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Public sources are read, and their PDFs parsed, only by the fetcher below (ADR-0162).
       PUBLIC_SOURCE_FETCHER_URL: ${PUBLIC_SOURCE_FETCHER_URL:-http://public-source-fetcher:8095}
@@ -81,47 +78,38 @@ services:
       # SSE LISTEN/NOTIFY: a notification reaches the one server session that ran
       # LISTEN, which a transaction pooler does not keep for the client.
       LISTEN_DB_URL: ${LISTEN_DB_URL:-${GRID_LISTEN_DB_URL:-${AIQ_LISTEN_DB_URL:-postgresql://agent:aiq_dev@postgres:5432/jobs}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
-      # Session advisory locks (leader election, the re-ingest lock, the ghost-job
+      # Session advisory locks (leader election, the corpus sync, the ghost-job
       # reaper). A session owns the lock, so behind the pooler it would be taken
       # on one server connection and "released" on another.
       LOCK_DB_URL: ${LOCK_DB_URL:-${GRID_LOCK_DB_URL:-${AIQ_LOCK_DB_URL:-postgresql://agent:aiq_dev@postgres:5432/jobs}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       # Shared cache (Dragonfly, ADR-0020): citation-registry snapshots and
       # cross-replica caches. Unset = per-process in-memory fallback.
-      REDIS_URL: ${REDIS_URL:-redis://dragonfly:6379/0}
+      REDIS_URL: &redis-url ${REDIS_URL:-redis://dragonfly:6379/0}
       # Stateless chat tier via the Dragonfly pub/sub conversation bus (ADR-0028).
       # On by default; fails open to local delivery. Set to 0 to opt out.
       CONVERSATION_BUS: ${CONVERSATION_BUS:-${GRID_CONVERSATION_BUS:-1}}
       # Project Memory: the `remember` tool writes via the frontend's internal
       # API (single-writer separation — the backend never touches app).
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
-      # Object storage, for `look` (ADR-0039): the tool asks the
-      # BFF where a document is and then reads the bytes from SeaweedFS itself.
-      # These were only ever wired in the Kubernetes deployment, so in compose
-      # the tool failed its credential guard and silently degraded every
-      # project/Archiv image to a text-only block — no error, no log line
-      # anyone would look at. The Kubernetes tier holds a dedicated read-only
-      # identity here; compose has one identity, so it uses that.
+      INTERNAL_API_TOKEN: &internal-api-token ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
+      # The file service (apps/files): every read of an office's document and
+      # of a base-corpus PDF goes through it, the first as the turn's
+      # organization, the second as `platform`. No Python process holds an
+      # object-store credential.
+      FILES_URL: ${FILES_URL:-http://files:8700}
+      # The agent's own token to it, which reaches only the routes the agent reads and writes by.
+      FILES_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
+      FILES_GRANT_TOKEN: ${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
+      # The two addresses of the object store, and no key to it: a URL this tier
+      # is handed must point at one of them (agent_host/object_store_url.py).
       SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
-      # Browser-facing host: the BFF signs presigned URLs against this, so the
-      # ingest endpoint must accept file_refs pointing at it too (SSRF
-      # allowlist in agent_host.routes.ingest).
       SEAWEED_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
-      # READ-ONLY. `look` (ADR-0039) only ever calls get_object,
-      # and this tier used to carry the `grid` credential — which holds
-      # Write and Tagging on every document bucket, so a compromise here could
-      # overwrite or delete any tenant document. AGENTS.md already described this
-      # tier as read-only; now it is.
-      SEAWEED_ACCESS_KEY: ${SEAWEED_READONLY_ACCESS_KEY:-grid-backend-read}
-      SEAWEED_SECRET_KEY: ${SEAWEED_READONLY_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      SEAWEED_BUCKET: ${SEAWEED_BUCKET:-grid-documents}
       # Every role talks to ONE Qdrant over HTTP (the `qdrant` service below,
       # ADR-0115): the chat and api roles read and write the same collections,
-      # and the ingest worker writes what they read. The backend keeps no files:
-      # the base corpus is in SeaweedFS and a table (ADR-0082), its cache is under
-      # /tmp.
-      QDRANT_URL: ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
+      # and the file service writes what they read. The backend keeps no files:
+      # the base corpus is in the file service and a table (ADR-0082).
+      QDRANT_URL: &qdrant-url ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
+      QDRANT_API_KEY: &qdrant-api-key ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
       # Research jobs (ADR-0021) are claimed from Postgres by the `agent-worker`
       # service below: the chat role submits one, the api role streams and cancels it.
       # Encrypts DB-claimed job payloads at rest (AES-256-GCM). Empty = plaintext
@@ -271,12 +259,11 @@ services:
       start_period: 300s
     restart: unless-stopped
 
-  ingest-worker:
-    # Ingestion (ADR-0076), the mirror of deploy/pulumi/src/app/ingest-worker.ts.
-    # POST /v1/ingest, served by the api role, only puts a job in the durable
-    # queue; this is the one process that claims it, fairly across
-    # organizations, and runs it against the shared Qdrant. With it stopped,
-    # uploads sit pending. No web port.
+  folder-cards-worker:
+    # The folder cards, the mirror of deploy/pulumi/src/app/folder-cards-worker.ts.
+    # The one process that serves the Hatchet workflows `folder-cards-build`,
+    # `folder-cards-sweep` (every minute) and `folder-cards-reconcile` (nightly).
+    # With it stopped no folder gets a card or a fresh one. No web port.
     image: ${BACKEND_IMAGE:-backend:local}
     build:
       context: ../..
@@ -286,16 +273,16 @@ services:
       - ../.env
     environment:
       <<: *backend-environment
-      PROCESS_ROLE: ingest-worker
-      # Ingestion jobs this process runs at once (K8s: ingestWorker.concurrency).
-      INGEST_MAX_WORKERS: ${INGEST_MAX_WORKERS:-${GRID_INGEST_MAX_WORKERS:-${AIQ_INGEST_MAX_WORKERS:-2}}}
-      WORKER_LIVENESS_FILE: /tmp/ingest-worker.alive
+      PROCESS_ROLE: folder-cards-worker
+      # Collections it builds cards for at once (K8s: folderCardsWorkerConcurrency).
+      FOLDER_CARDS_WORKER_SLOTS: ${FOLDER_CARDS_WORKER_SLOTS:-2}
+      WORKER_LIVENESS_FILE: /tmp/folder-cards-worker.alive
     volumes:
       - ../../configs:/app/configs:ro
     networks:
       - app
-    # Time to give back the claims it still holds after its drain budget.
-    stop_grace_period: 660s
+    # Time to give back the runs it still holds after its drain budget.
+    stop_grace_period: 210s
     depends_on:
       seaweedfs:
         condition: service_healthy
@@ -314,7 +301,7 @@ services:
         - "CMD"
         - "python"
         - "-c"
-        - "import os,sys,time; f='/tmp/ingest-worker.alive'; sys.exit(0 if os.path.exists(f) and time.time()-os.path.getmtime(f) < 120 else 1)"
+        - "import os,sys,time; f='/tmp/folder-cards-worker.alive'; sys.exit(0 if os.path.exists(f) and time.time()-os.path.getmtime(f) < 120 else 1)"
       interval: 30s
       timeout: 10s
       retries: 3
@@ -363,7 +350,7 @@ services:
       # endpoint `curl qdrant:6336/metrics` reads from inside app.
       QDRANT__SERVICE__METRICS_PORT: "6336"
       # Writes refused with 507 near the memory limit or a full volume, rather
-      # than an OOM kill or a WAL that cannot grow; the ingest queue retries a
+      # than an OOM kill or a WAL that cannot grow; the file service retries a
       # refused write. The Pulumi defaults (`qdrantQuota*Percent`). They seed
       # the quota manager on the first start only; `PUT /quotas` changes them after.
       QDRANT__STORAGE__QUOTAS__ENABLED: "true"
@@ -421,10 +408,9 @@ services:
       #
       # So they are required. `docker compose up` without them fails at
       # interpolation with the message below, before anything starts — a
-      # setup step, not an incident. Generate all three in one line:
+      # setup step, not an incident. Generate both in one line:
       #
-      #   for v in SEAWEED_SECRET_KEY SEAWEED_READONLY_SECRET_KEY \
-      #            SEAWEED_TENANT_ADMIN_SECRET_KEY; do
+      #   for v in SEAWEED_SECRET_KEY SEAWEED_TENANT_ADMIN_SECRET_KEY; do
       #     echo "$v=$(openssl rand -hex 24)" >> deploy/.env
       #   done
       #
@@ -434,15 +420,7 @@ services:
       # from a browser.
       SEAWEED_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
       SEAWEED_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      # The READ-ONLY identity the agent tier uses (ADR-0039). It was missing
-      # from this file entirely, so `chat` and `agent-worker` ran on the
-      # write-capable `grid` credential — able to overwrite or delete any
-      # document object in any bucket, for a tool that only ever calls
-      # get_object. That made the compose stack a weaker authorization model than
-      # production, in the environment people develop against.
-      SEAWEED_READONLY_ACCESS_KEY: ${SEAWEED_READONLY_ACCESS_KEY:-grid-backend-read}
-      SEAWEED_READONLY_SECRET_KEY: ${SEAWEED_READONLY_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      # A THIRD identity, and a DISTINCT credential, for bucket lifecycle.
+      # A SECOND identity, and a DISTINCT credential, for bucket lifecycle.
       # SeaweedFS's `Admin:<bucket>` authorises CreateBucket and DeleteBucket
       # together, so the two can only be separated by putting them on different
       # credentials.
@@ -455,14 +433,14 @@ services:
       # boot.
       SEAWEED_TENANT_ADMIN_ACCESS_KEY: ${SEAWEED_TENANT_ADMIN_ACCESS_KEY:-grid-tenant-admin}
       SEAWEED_TENANT_ADMIN_SECRET_KEY: ${SEAWEED_TENANT_ADMIN_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      # A FOURTH identity, for the Langfuse trace archive (ADR-0044). Declared
+      # A THIRD identity, for the Langfuse trace archive (ADR-0044). Declared
       # unconditionally so the compose authorization model stays identical to
       # production's — an identity nobody uses costs nothing, and the parity
       # test in `deploy/pulumi/src/data/seaweedfs.spec.ts` compares this list
       # against `s3IdentityCatalog` precisely so the two cannot drift.
       #
       # This is the ONE secret key here with a default, and the exception is
-      # deliberate rather than an oversight. The three above are required
+      # deliberate rather than an oversight. The two above are required
       # because they open buckets that exist in every install the moment it
       # starts. This one opens `langfuse`, a bucket the `langfuse` profile
       # creates and nothing else touches — so making it required would fail
@@ -475,7 +453,7 @@ services:
     command:
       - >
         mkdir -p /etc/seaweedfs &&
-        printf '{"identities":[{"name":"grid","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:grid-documents","Read:grid-org-*","Write:grid-documents","Write:grid-org-*","List:grid-documents","List:grid-org-*","Tagging:grid-documents","Tagging:grid-org-*"]},{"name":"grid-backend-read","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:grid-documents","Read:grid-org-*"]},{"name":"grid-tenant-admin","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin:grid-org-*"]},{"name":"grid-langfuse","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:langfuse","Write:langfuse","List:langfuse","Tagging:langfuse"]}]}\n' "$$SEAWEED_ACCESS_KEY" "$$SEAWEED_SECRET_KEY" "$$SEAWEED_READONLY_ACCESS_KEY" "$$SEAWEED_READONLY_SECRET_KEY" "$$SEAWEED_TENANT_ADMIN_ACCESS_KEY" "$$SEAWEED_TENANT_ADMIN_SECRET_KEY" "$$SEAWEED_LANGFUSE_ACCESS_KEY" "$$SEAWEED_LANGFUSE_SECRET_KEY" > /etc/seaweedfs/s3.json &&
+        printf '{"identities":[{"name":"grid","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:grid-documents","Read:grid-org-*","Write:grid-documents","Write:grid-org-*","List:grid-documents","List:grid-org-*","Tagging:grid-documents","Tagging:grid-org-*"]},{"name":"grid-tenant-admin","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin:grid-org-*"]},{"name":"grid-langfuse","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:langfuse","Write:langfuse","List:langfuse","Tagging:langfuse"]}]}\n' "$$SEAWEED_ACCESS_KEY" "$$SEAWEED_SECRET_KEY" "$$SEAWEED_TENANT_ADMIN_ACCESS_KEY" "$$SEAWEED_TENANT_ADMIN_SECRET_KEY" "$$SEAWEED_LANGFUSE_ACCESS_KEY" "$$SEAWEED_LANGFUSE_SECRET_KEY" > /etc/seaweedfs/s3.json &&
         exec weed server -dir=/data -volume.max=0 -s3 -s3.config=/etc/seaweedfs/s3.json -s3.port=8333
     volumes:
       - seaweedfs-data:/data
@@ -651,6 +629,11 @@ services:
       - APP_DATABASE_URL=${APP_DATABASE_URL:-${GRID_APP_DATABASE_URL:-postgresql://app_rw:${APP_RUNTIME_PASSWORD:-grid_app_rw_dev}@pgbouncer:5432/app}}
       # Shared service token for the internal memory endpoint (must match chat)
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
+      # Every byte an office stores, and every reading of it, goes through the file service.
+      - FILES_URL=${FILES_URL:-http://files:8700}
+      - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
+      - FILES_SIGNING_KEY=${FILES_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr}  # pragma: allowlist secret (local compose default)
+      - FILES_GRANT_TOKEN=${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
       # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}
@@ -702,13 +685,6 @@ services:
       - FILE_UPLOAD_MAX_SIZE_MB=${FILE_UPLOAD_MAX_SIZE_MB:-}
       - FILE_UPLOAD_MAX_FILE_COUNT=${FILE_UPLOAD_MAX_FILE_COUNT:-}
       - FILE_EXPIRATION_CHECK_INTERVAL_HOURS=${FILE_EXPIRATION_CHECK_INTERVAL_HOURS:-}
-      # Office → PDF rendition (ADR-0070, ADR-0071). The BFF posts Word, Excel
-      # and PowerPoint files to Gotenberg's LibreOffice route and stores the PDF
-      # beside the original; the backend indexes Word, presentation, .xls and
-      # .ods files from that PDF and has no other reader. Set it empty only if
-      # you accept that: those files are then marked failed (retryable), and
-      # .xlsx/.xlsm index without preview or thumbnail.
-      - GOTENBERG_URL=${GOTENBERG_URL-http://gotenberg:3000}
       # Address search in the project dialog (ADR-0151): off unless set (ADR-0159).
       # komoot's public Photon is https://photon.komoot.io; it receives every keystroke.
       - GEOCODER_URL=${GEOCODER_URL-}
@@ -717,26 +693,7 @@ services:
       # with `--profile malware-scan` and set MALWARE_SCAN_URL=tcp://clamav:3310
       # in deploy/.env. `fake://` is accepted only with APP_ENV=development.
       - MALWARE_SCAN_URL=${MALWARE_SCAN_URL:-}
-      - SEAWEED_ENDPOINT=http://seaweedfs:8333
-      # Browser-reachable endpoint used ONLY to sign presigned URLs handed to the
-      # browser (PDF preview/download). Must be a host the browser can resolve --
-      # the internal `seaweedfs` hostname above is not. Defaults to the published
-      # localhost port for local dev; set to your public SeaweedFS/S3 URL in prod.
-      - SEAWEED_PUBLIC_ENDPOINT=${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
-      - SEAWEED_ACCESS_KEY=${SEAWEED_ACCESS_KEY:-seaweedadmin}
-      - SEAWEED_SECRET_KEY=${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      - SEAWEED_BUCKET=grid-documents
-      # Per-organization buckets (ADR-0043). Off here: compose is the
-      # single-node development stack, and the bucket a document lives in is
-      # recorded on its row, so this can be flipped later without a migration.
-      - SEAWEED_PER_ORG_BUCKETS=${SEAWEED_PER_ORG_BUCKETS:-false}
-      - SEAWEED_TENANT_BUCKET_PREFIX=${SEAWEED_TENANT_BUCKET_PREFIX:-grid-org-}
-      # Bucket LIFECYCLE credential — its own identity, scoped `Admin:grid-org-*`
-      # and nothing else, because SeaweedFS cannot grant CreateBucket without
-      # also granting DeleteBucket.
-      - SEAWEED_TENANT_ADMIN_ACCESS_KEY=${SEAWEED_TENANT_ADMIN_ACCESS_KEY:-grid-tenant-admin}
-      - SEAWEED_TENANT_ADMIN_SECRET_KEY=${SEAWEED_TENANT_ADMIN_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      - SEAWEED_PRESIGNED_URL_TTL_SECONDS=600
+      - DOCUMENT_LINK_TTL_SECONDS=600
       - PROJECT_PURGE_GRACE_DAYS=${PROJECT_PURGE_GRACE_DAYS:-7}
       - FOLDER_PURGE_GRACE_DAYS=${FOLDER_PURGE_GRACE_DAYS:-14}
       # OpenRouter model catalog for the org model-config picker/validation.
@@ -777,8 +734,6 @@ services:
       - "${FRONTEND_PORT:-3000}:3000"
     networks:
       - app
-      # The only way into gotenberg; see that service.
-      - gotenberg-internal
     depends_on:
       postgres-rename-roles:
         condition: service_completed_successfully
@@ -802,10 +757,6 @@ services:
         condition: service_completed_successfully
       pgbouncer:
         condition: service_healthy
-      # Started, not healthy: conversion fails open (the original stays
-      # downloadable), so a broken converter must never block the UI.
-      gotenberg:
-        condition: service_started
     # Liveness for the frontend web server. Hits the dependency-free
     # /api/healthz (not `/`, a full SSR render, and not /api/health, which
     # proxies the backend). start_period covers the drizzle-kit migrate that
@@ -862,9 +813,9 @@ services:
     # loop that takes jobs from bff_job_queue fairly across organizations and
     # has that BFF run them a bounded slice at a time, so a job survives a
     # restart and never runs inside the frontend that proxies chat. The kinds:
-    # project reindex, failed-ingestion rescan, IFC extraction, Office-to-PDF
-    # rendition (through gotenberg), the filing of a finished research
-    # report, and the filing of an imported Outlook archive (ADR-0085).
+    # project reindex, failed-ingestion rescan, IFC extraction, the filing of
+    # a finished research report, and the filing of an imported Outlook
+    # archive (ADR-0085).
     # Without this service none of them runs. On Kubernetes this is a
     # Deployment scaled by KEDA on the queue; here it is one replica.
     #
@@ -882,8 +833,6 @@ services:
     environment: *frontend-environment
     networks:
       - app
-      # Office rendition runs here (the `office_rendition` job, ADR-0079).
-      - gotenberg-internal
     # The runner gives claims back for up to its drain budget (60 s by default)
     # before it stops the BFF; docker's default 10 s would kill it first.
     stop_grace_period: 90s
@@ -926,16 +875,20 @@ services:
       # the BFF, which owns its steps.
       - FRONTEND_INTERNAL_URL=${FRONTEND_INTERNAL_URL:-http://frontend:3000}
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
-      - SEAWEED_ENDPOINT=http://seaweedfs:8333
-      - SEAWEED_PUBLIC_ENDPOINT=${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
-      - SEAWEED_ACCESS_KEY=${SEAWEED_ACCESS_KEY:-seaweedadmin}
-      - SEAWEED_SECRET_KEY=${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      - SEAWEED_BUCKET=grid-documents
-      # No per-organization bucket variables here on purpose: the purge reads
-      # the buckets its documents recorded rather than deriving them, so it
-      # needs neither the naming rule nor the feature flag (ADR-0043).
+      # A purged project's and chat's files are forgotten by the file service.
+      - FILES_URL=${FILES_URL:-http://files:8700}
+      - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
+      - FILES_SIGNING_KEY=${FILES_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr}  # pragma: allowlist secret (local compose default)
       - WORKOS_API_KEY=${WORKOS_API_KEY}
       - PURGER_POLL_INTERVAL_MS=${PURGER_POLL_INTERVAL_MS:-60000}
+    # Unhealthy once the poll loop stops touching /tmp/purger.alive: a tick
+    # that hangs, past the queue's stale-claim window (purger/liveness.js).
+    healthcheck:
+      test: ["CMD", "node", "purger/liveness.js"]
+      interval: 60s
+      timeout: 10s
+      retries: 2
+      start_period: 30s
     networks:
       - app
     depends_on:
@@ -982,11 +935,11 @@ services:
 
   gotenberg:
     # Office → PDF converter (ADR-0070). Only the LibreOffice route is used,
-    # and only by the frontend BFF. Required for indexing Word, presentation,
+    # and only by the file service. Required for indexing Word, presentation,
     # .xls and .ods files (ADR-0071): without it they fail, retryably.
     # Hardening, because it parses untrusted office files:
     #   - No published port, and ONLY on `gotenberg-internal`, a network with
-    #     `internal: true`: the frontend reaches it, it reaches nothing. Office
+    #     `internal: true`: the file service reaches it, it reaches nothing. Office
     #     files can link external images and LibreOffice would fetch them.
     #   - The `-libreoffice` image contains no Chromium, so the HTML/URL → PDF
     #     routes (the SSRF surface) do not exist. It also rejects every
@@ -998,7 +951,7 @@ services:
     #     The internal network already blocks that here; the flags keep the
     #     same guarantee where no such network exists (K8s without
     #     networkPolicies).
-    #   - --api-timeout=120s matches the BFF's own request timeout, and
+    #   - --api-timeout=120s matches the file service's own request timeout, and
     #     --gotenberg-graceful-shutdown-duration=120s with stop_grace_period
     #     lets a conversion in flight at `docker compose up` finish.
     #   - --libreoffice-auto-start: start soffice at boot so the first upload
@@ -1076,6 +1029,77 @@ services:
       # The first start loads the baked signatures, then freshclam fetches
       # what changed since the image was built.
       start_period: 300s
+    restart: unless-stopped
+
+  files:
+    image: ${FILES_IMAGE:-files:local}
+    build:
+      context: ../../apps/files
+    environment:
+      FILES_DATABASE_URL: ${FILES_DATABASE_URL:-postgresql://files:files_dev@postgres:5432/files}  # pragma: allowlist secret (local compose default, the role init-db.sql makes)
+      INTERNAL_API_TOKEN: *internal-api-token
+      FILES_WEB_TOKEN: ${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
+      FILES_AGENT_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
+      FILES_CALLER_KEY: ${FILES_CALLER_KEY:-IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE}
+      FILES_S3_ENDPOINT: http://seaweedfs:8333
+      FILES_S3_BUCKET: ${SEAWEED_BUCKET:-grid-documents}
+      FILES_TENANT_BUCKET_PREFIX: ${SEAWEED_TENANT_BUCKET_PREFIX:-grid-org-}
+      FILES_S3_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
+      FILES_S3_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
+      FILES_S3_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
+      FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
+      FILES_CHANGES_URL: ${FILES_CHANGES_URL:-http://frontend:3000/api/internal/files/changed}
+      BACKEND_URL: ${BACKEND_URL:-http://api:8000}
+      FILES_AGENT_CHANGES_URL: ${FILES_AGENT_CHANGES_URL:-http://api:8000/v1/documents/learned}
+      GOTENBERG_URL: ${GOTENBERG_URL-http://gotenberg:3000}
+      FILES_CONVERTING_AT_ONCE: ${FILES_CONVERTING_AT_ONCE:-2}
+      FILES_PAGES_AT_ONCE: ${FILES_PAGES_AT_ONCE:-32}
+      FILES_READ_DEADLINE_SECONDS: ${FILES_READ_DEADLINE_SECONDS:-3600}
+      FILES_MODEL_CALLS_AT_ONCE: ${FILES_MODEL_CALLS_AT_ONCE:-64}
+      FILES_MODEL_CALLS_PER_KEY: ${FILES_MODEL_CALLS_PER_KEY:-32}
+      FILES_PATIENCE: ${FILES_PATIENCE:-1}
+      FILES_DB_CONNECTIONS: ${FILES_DB_CONNECTIONS:-}
+      FILES_MIGRATES_AT_START: ${FILES_MIGRATES_AT_START:-true}
+      RUST_LOG: ${FILES_RUST_LOG:-info}
+      QDRANT_URL: *qdrant-url
+      QDRANT_GRPC_URL: http://qdrant:6334
+      QDRANT_API_KEY: *qdrant-api-key
+      REDIS_URL: *redis-url
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      VLM_MODEL: ${VLM_MODEL:-}
+      VLM_BASE_URL: ${VLM_BASE_URL:-}
+      VLM_API_KEY: ${VLM_API_KEY:-}
+      DECISIONS_IMAGE_MODEL: ${DECISIONS_IMAGE_MODEL:-}
+      DECISIONS_URL: ${DECISIONS_URL:-}
+      DECISIONS_API_KEY: ${DECISIONS_API_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      APP_ENV: ${APP_ENV:-production}
+      GIT_SHA: ${GIT_SHA:-}
+    ports:
+      - "127.0.0.1:${FILES_PORT:-8700}:8700"
+    networks:
+      - app
+      # The only way into gotenberg; see that service.
+      - gotenberg-internal
+    depends_on:
+      files-db:
+        condition: service_completed_successfully
+      seaweedfs-init:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_healthy
+      dragonfly:
+        condition: service_healthy
+      # Started, not healthy: a file with no PDF form is told failed and read
+      # again later, so a broken converter must never block the service.
+      gotenberg:
+        condition: service_started
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   dragonfly:
@@ -1163,6 +1187,29 @@ services:
       ROLE_PASSWORD: aiq_dev  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD above)
     volumes:
       - ../postgres/rename-legacy-names.sh:/rename-legacy-names.sh:ro
+    networks:
+      - app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # The file service's role and database on a volume made before init-db.sql
+  # had them; the same statements, so a fresh volume finds both there already.
+  files-db:
+    image: postgres:16-alpine
+    command:
+      - sh
+      - -c
+      - >-
+        psql -v ON_ERROR_STOP=1 -c "DO \$$\$$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'files') THEN CREATE ROLE files LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'files_dev'; END IF; END \$$\$$;"
+        && psql -v ON_ERROR_STOP=1 -tAc "SELECT 1 FROM pg_database WHERE datname = 'files'" | grep -q 1
+        || psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE files OWNER files"
+    environment:
+      PGHOST: postgres
+      PGUSER: agent
+      PGDATABASE: app
+      PGPASSWORD: aiq_dev  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD above)
     networks:
       - app
     depends_on:
@@ -1585,7 +1632,7 @@ networks:
   # apart from the stores on `app`. Not internal: the fetcher reaches public hosts.
   public-sources:
     driver: bridge
-  # No route out of the host: gotenberg and the frontend only (ADR-0070).
+  # No route out of the host: gotenberg and the file service only (ADR-0070).
   gotenberg-internal:
     driver: bridge
     internal: true

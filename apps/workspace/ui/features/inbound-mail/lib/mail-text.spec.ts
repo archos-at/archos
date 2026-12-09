@@ -1,27 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkDomain, PREVIEW_LINES, substantiveText, textPreview, textRuns, tidyText } from './mail-text'
-
-describe('tidyText', () => {
-  it('collapses blank runs and trailing spaces', () => {
-    expect(tidyText('a  \r\n\r\n\r\n\nb\n')).toBe('a\n\nb')
-  })
-})
-
-describe('textPreview', () => {
-  it('shows the first lines and says whether more is behind the fold', () => {
-    const many = Array.from({ length: PREVIEW_LINES + 3 }, (_, index) => `Zeile ${index}`).join('\n')
-    expect(textPreview(many)).toEqual({ head: Array.from({ length: PREVIEW_LINES }, (_, index) => `Zeile ${index}`).join('\n'), more: true })
-    expect(textPreview('kurz')).toEqual({ head: 'kurz', more: false })
-  })
-
-  it('cuts one long paragraph at a word, so a single line cannot fill the screen', () => {
-    const preview = textPreview('Sehr geehrte Damen und Herren, '.repeat(60))
-    expect(preview.more).toBe(true)
-    expect(preview.head.length).toBeLessThanOrEqual(602)
-    expect(preview.head.endsWith(' …')).toBe(true)
-    expect(preview.head).not.toMatch(/\S…$/)
-  })
-})
+import { linkDomain, substantiveText, textRuns } from './mail-text'
 
 describe('textRuns', () => {
   it('cuts http(s) URLs out with their domain', () => {

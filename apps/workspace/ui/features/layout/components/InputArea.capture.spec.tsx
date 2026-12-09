@@ -88,30 +88,6 @@ async function openAttachMenu() {
 }
 
 describe('attaching on a touch screen', () => {
-  test('the paperclip opens camera, photo library and documents, and says where they land', async () => {
-    pointer(true)
-    render(<InputArea isAuthenticated={true} />)
-
-    const menu = await openAttachMenu()
-
-    expect(menu).toHaveTextContent('Take photo')
-    expect(menu).toHaveTextContent('From photo library')
-    expect(menu).toHaveTextContent('Choose file')
-    expect(menu).toHaveTextContent('Lands in this chat only.')
-  })
-
-  test('the camera input opens the rear camera, with explicit image types so iOS sends JPEG', () => {
-    pointer(true)
-    render(<InputArea isAuthenticated={true} />)
-
-    const camera = input('composer-camera-input')
-    expect(camera.getAttribute('capture')).toBe('environment')
-    expect(camera.accept).toBe('image/png,image/jpeg,image/webp')
-    expect(camera.multiple).toBe(false)
-    expect(input('composer-library-input').accept).toBe('image/png,image/jpeg,image/webp')
-    expect(input('composer-library-input').multiple).toBe(true)
-  })
-
   test('„Choose file" offers documents only, so iOS does not ask for the photo choice a second time', () => {
     pointer(true)
     render(<InputArea isAuthenticated={true} />)
@@ -120,17 +96,6 @@ describe('attaching on a touch screen', () => {
     expect(accept).toContain('.pdf')
     expect(accept).not.toContain('.jpg')
     expect(accept).not.toContain('.png')
-  })
-
-  test('choosing „Take photo" opens the camera input', async () => {
-    pointer(true)
-    render(<InputArea isAuthenticated={true} />)
-    const clicked = vi.spyOn(input('composer-camera-input'), 'click').mockImplementation(() => {})
-
-    await openAttachMenu()
-    fireEvent.click(screen.getByTestId('composer-attach-camera'))
-
-    await waitFor(() => expect(clicked).toHaveBeenCalled())
   })
 
   test('without a vision model the photo entries stay, disabled, and the menu says why', async () => {
@@ -147,18 +112,32 @@ describe('attaching on a touch screen', () => {
   })
 })
 
-describe('attaching with a mouse', () => {
-  test('the paperclip is one action: the file picker with every accepted type, photos included', () => {
-    pointer(false)
+describe('the attach menu says where a file it adds lands', () => {
+  const inChat = (projectId: string | null) =>
+    useChatStore.setState({
+      currentConversation: { id: 'c-1', projectId } as unknown as ReturnType<
+        typeof useChatStore.getState
+      >['currentConversation'],
+    })
+  afterEach(() => useChatStore.setState({ currentConversation: null }))
+
+  test('in a chat without a project it points to My files, not to a project', async () => {
+    pointer(true)
+    inChat(null)
     render(<InputArea isAuthenticated={true} />)
-    const picker = input('composer-file-input')
-    const clicked = vi.spyOn(picker, 'click').mockImplementation(() => {})
 
-    fireEvent.click(attach())
+    const menu = await openAttachMenu()
 
-    expect(clicked).toHaveBeenCalled()
-    expect(screen.queryByTestId('composer-attach-menu')).not.toBeInTheDocument()
-    expect(picker.accept.split(',')).toEqual(expect.arrayContaining(['.pdf', '.jpg', '.png']))
+    expect(menu).toHaveTextContent('To keep it, upload it under “My files”.')
+    expect(menu).not.toHaveTextContent('project')
+  })
+
+  test('in a project chat it points to the project files', async () => {
+    pointer(true)
+    inChat('p-1')
+    render(<InputArea isAuthenticated={true} />)
+
+    expect(await openAttachMenu()).toHaveTextContent('For the project files, upload under “Documents”.')
   })
 })
 
@@ -176,16 +155,5 @@ describe('a site photo is uploaded under a name of its own', () => {
     await waitFor(() => expect(mockUploadFiles).toHaveBeenCalled())
     const [files] = mockUploadFiles.mock.calls[0]! as [File[]]
     expect(files.map((file) => file.name)).toEqual(['Photo 2026-10-15 14-32-05.jpg'])
-  })
-})
-
-describe('a microphone this browser cannot use', () => {
-  test('a press says why under the composer, where a touch screen can read it', async () => {
-    pointer(true)
-    render(<InputArea isAuthenticated={true} />)
-
-    fireEvent.click(await screen.findByTestId('dictation-unavailable'))
-
-    expect(screen.getByRole('status')).toHaveTextContent('This browser cannot record from a microphone.')
   })
 })

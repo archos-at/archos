@@ -23,7 +23,6 @@ import type { DocumentQuery, DocumentSearchRow, FacetKey } from './document-repo
 import type { SearchReach } from './reach'
 import type { DocumentFilters, SearchSort } from './search-wire'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -428,10 +427,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       const rows = await inTenant(org, () =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id,
              content_type, created_at, lifecycle, screening_outcome)
           VALUES
-            (${org}, ${seed.createdBy}, ${seed.filename}, ${`k/${seed.key}`}, ${collectionOf(seed.where)}, ${status},
+            (${org}, ${seed.createdBy}, ${seed.filename}, gen_random_uuid(), ${collectionOf(seed.where)}, ${status},
              ${scope}, ${projectId}::uuid, ${folderId}::uuid, ${seed.contentType ?? 'application/pdf'},
              ${seed.createdAt}::timestamptz, ${seed.archived ? 'archived' : 'active'},
              ${seed.held ? 'quarantined' : (seed.outcome ?? null)})
@@ -700,8 +699,8 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
         await inTenant(ORG, () =>
           db.execute<{ id: string }>(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_type)
-            VALUES (${ORG}, ${ME}, ${name}, 'k/umlaut', ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
+              (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+            VALUES (${ORG}, ${ME}, ${name}, gen_random_uuid(), ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
             RETURNING id`)
         )
       )
@@ -722,18 +721,65 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(candidates.map((candidate) => candidate.id)).not.toContain(ids.A2)
     })
 
+    it('matches a name word by word, the marks between words ignored, so "EG Grundriss" finds EP-05_Grundriss_EG', async () => {
+      for (const typed of ['Grundriss EG', 'EG Grundriss', 'grundriss-eg']) {
+        const { rows } = await repo.searchDocumentPage(officeReach(), query({}, { text: typed, contentKeys: [] }), ALL)
+        expect(rows.filter((row) => row.matchedName).map((row) => keyOf[row.id]).sort(), typed).toEqual(keys('A1', 'A2'))
+      }
+    })
+
+    it('narrows to the names a wildcard matches', async () => {
+      const text = { text: 'EP 05', contentKeys: [], nameTerms: [], patterns: ['EP-05*C'] }
+      expect(await found(officeReach(), query({}, text))).toEqual(keys('A1'))
+    })
+
+    it('keeps only what holds a quoted phrase, in the name or what the reading says', async () => {
+      const text = { text: 'Brandschutzpläne zeigen', contentKeys: [], phrases: ['Brandschutzpläne zeigen'], query: '"Brandschutzpläne zeigen"' }
+      expect(await found(officeReach(), query({}, text))).toEqual(keys('A3'))
+      const reversed = { text: 'zeigen Brandschutzpläne', contentKeys: [], phrases: ['zeigen Brandschutzpläne'], query: '"zeigen Brandschutzpläne"' }
+      expect(await found(officeReach(), query({}, reversed))).toEqual([])
+    })
+
+    it('leaves out what names or says a left-out word, with text or without', async () => {
+      const text = { text: 'Grundriss', contentKeys: [], query: 'Grundriss -ältere' }
+      const hits = await found(officeReach(), { ...query({}, text), leaveOut: { words: ['ältere'], fileTypes: [] } })
+      expect(hits).toContain('A1')
+      expect(hits).not.toContain('A2')
+      const all = await found(officeReach(), query())
+      const withoutOld = await found(officeReach(), { ...query(), leaveOut: { words: ['ältere'], fileTypes: [] } })
+      expect(all).toContain('A2')
+      expect(withoutOld).toEqual(all.filter((key) => key !== 'A2'))
+    })
+
+    it('leaves out a file type', async () => {
+      const all = await found(officeReach(), query())
+      const withoutPdf = await found(officeReach(), { ...query(), leaveOut: { words: [], fileTypes: ['pdf'] } })
+      expect(withoutPdf.length).toBeGreaterThan(0)
+      expect(withoutPdf.length).toBeLessThan(all.length)
+      for (const key of withoutPdf) expect(key).not.toMatch(/^A1$|^A2$|^A3$/)
+    })
+
+    it('ranks a hit only near in meaning last and counts it apart', async () => {
+      const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')], similarKeys: [contentKey('A4')] }
+      const { rows, total, similar } = await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance' })
+      expect(total).toBe(4)
+      expect(similar).toBe(1)
+      expect(keyOf[rows[rows.length - 1].id]).toBe('A4')
+      expect(rows.find((row) => keyOf[row.id] === 'A4')?.similarOnly).toBe(true)
+    })
+
     it('matches a plan number by its prefix, spaces and hyphens ignored', async () => {
       expect(await found(officeReach(), query({}, { text: 'EP05', contentKeys: [] }))).toEqual(keys('A1', 'A2'))
       expect(await found(officeReach(), query({}, { text: 'ap 1', contentKeys: [] }))).toEqual(keys('A13'))
     })
 
-    it('ranks the content search first under relevance, in its order', async () => {
+    it('ranks the names that hold every word first, then the content search in its order', async () => {
       const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')] }
       const { rows, total } = await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance' })
       expect(total).toBe(4)
-      expect(rows.map((row) => keyOf[row.id]).slice(0, 2)).toEqual(['A4', 'A3'])
-      expect(rows.map((row) => keyOf[row.id]).slice(2).sort()).toEqual(keys('A1', 'A2'))
-      expect(rows[2].matchedName).toBe(true)
+      expect(rows.map((row) => keyOf[row.id]).slice(0, 2).sort()).toEqual(keys('A1', 'A2'))
+      expect(rows.map((row) => keyOf[row.id]).slice(2)).toEqual(['A4', 'A3'])
+      expect(rows[0].matchedName).toBe(true)
     })
   })
 

@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-28
 operators:
   - >
     The Postgres databases aiq_jobs and aiq_checkpoints are renamed to jobs and

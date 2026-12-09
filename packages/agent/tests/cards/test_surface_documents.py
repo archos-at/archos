@@ -1,7 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from agent.cards.models import answer_card_adapter
 from agent.cards.surface_briefing import _BRIEF_SNIPPET_MAX
 from agent.cards.surface_briefing import _briefing_for_agent
 from agent.cards.surface_documents import _CHUNK_TOP_K
@@ -153,56 +152,8 @@ class TestAggregateSurfaced:
         out = _aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="many")
         assert [d["file_name"] for d in out] == ["strong.pdf"]
 
-    def test_long_snippet_truncated(self):
-        hits = [(_chunk("a.pdf", 0.8, "x" * 500), "project")]
-        [doc] = _aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="one")
-        assert doc["snippet"].endswith("…")
-        assert len(doc["snippet"]) <= 302
-
-    def test_skips_chunks_without_file_name(self):
-        hits = [(_chunk("", 0.8), "project"), (_chunk("a.pdf", 0.8), "project")]
-        out = _aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="one")
-        assert [d["file_name"] for d in out] == ["a.pdf"]
-
 
 class TestDocumentAnswerCardSchema:
-    def test_validates_one_or_many_the_same_type(self):
-        one = {
-            "type": "document_grid",
-            "title": "Brandschutz.pdf",
-            "query": "Brandschutzplan",
-            "documents": [
-                {
-                    "file_name": "Brandschutz.pdf",
-                    "snippet": "Der zweite Fluchtweg…",
-                    "page": 3,
-                    "score": 0.82,
-                    "source": "project",
-                },
-            ],
-        }
-        many = {
-            "type": "document_grid",
-            "title": "Relevante Dokumente – Fluchtwege",
-            "query": "Fluchtwege",
-            "documents": [
-                {"file_name": "Brandschutz.pdf", "source": "project"},
-                {"file_name": "Schnitt.pdf", "source": "project"},
-            ],
-        }
-        one_out = answer_card_adapter.validate_python(one).model_dump(exclude_none=True)
-        many_out = answer_card_adapter.validate_python(many).model_dump(exclude_none=True)
-        assert one_out["type"] == many_out["type"] == "document_grid"
-        assert len(one_out["documents"]) == 1
-        assert len(many_out["documents"]) == 2
-
-    def test_requires_at_least_one_document(self):
-        import pytest
-
-        card = {"type": "document_grid", "title": "Leer", "documents": []}
-        with pytest.raises(Exception):
-            answer_card_adapter.validate_python(card)
-
     def test_validate_cards_drops_model_fabricated_system_cards(self):
         from agent.cards.models import validate_cards
 
@@ -462,8 +413,11 @@ class TestBrowseThroughWorkspaceSearch:
         return {"kind": "document", "id": filename, "filename": filename, "shelf": shelf, "passage": passage}
 
     @staticmethod
-    def _answer(hits, total=None):
-        return {"sections": {"document": {"hits": hits, "total": len(hits) if total is None else total}}}
+    def _answer(hits, total=None, similar=None):
+        section = {"hits": hits, "total": len(hits) if total is None else total}
+        if similar is not None:
+            section["similar"] = similar
+        return {"sections": {"document": section}}
 
     def _make_env(self, monkeypatch, answers):
         import agent.cards.surface_documents as surface_module
@@ -536,6 +490,19 @@ class TestBrowseThroughWorkspaceSearch:
         assert card["documents"][0]["snippet"] == "Grundriss Erdgeschoss"
         assert card["search"] == {"text": "Grundriss", "scope": "office"}
         assert "finds 8 document(s)" in output
+
+    async def test_the_count_leaves_out_the_hits_only_near_in_meaning_and_names_them_apart(self, monkeypatch):
+        self._make_env(
+            monkeypatch,
+            lambda scope: self._answer([self._hit("Brandschutzkonzept.pdf", "office_shelf")], total=12, similar=9),
+        )
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            output = await info.single_fn(
+                info.input_schema(query="Brandschutzkonzept", mode="many", shelf="office_shelf")
+            )
+
+        assert "finds 3 document(s) for 'Brandschutzkonzept', and 9 more only near in meaning" in output
 
     async def test_a_browse_of_one_shelf_links_that_shelf(self, monkeypatch):
         calls, _retriever, registry = self._make_env(

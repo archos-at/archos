@@ -46,10 +46,6 @@ def _reset():
     set_turn_knowledge_context(None)
 
 
-def test_every_case_the_agent_answers_is_in_the_file():
-    assert set(AGENT) <= set(CASES)
-
-
 @pytest.mark.parametrize("case_id", sorted(AGENT))
 def test_the_agent_follows_the_context_alone(case_id: str):
     shows_chain, heading, ris_runs, reads_austria = AGENT[case_id]

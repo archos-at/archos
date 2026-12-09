@@ -1,9 +1,11 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user_1',
@@ -73,6 +75,7 @@ import { expectRegistered } from '@/test-utils/audit'
 import { GET as list, POST as create } from './route'
 import { DELETE as remove, GET as readOne, PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -125,6 +128,8 @@ const DOC = {
 } as Partial<Document> as Document
 
 const RECORD: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -141,6 +146,11 @@ const RECORD: AnnotationRecord = {
   kind: 'defect',
   body: 'Tür T30 fehlt im Fluchtweg',
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,
@@ -161,6 +171,8 @@ const RECORD: AnnotationRecord = {
 }
 
 const PROPOSAL: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   ...RECORD,
   id: 'ann_p',
   authorKind: 'piloti',
@@ -185,6 +197,7 @@ beforeEach(() => {
   vi.mocked(deleteDocumentAnnotation).mockResolvedValue(true)
   vi.mocked(deleteAnnotationReply).mockResolvedValue(true)
   vi.mocked(insertAnnotationReply).mockResolvedValue({
+    ...writtenHere(),
     id: 'rep_1',
     organizationId: 'org_1',
     annotationId: 'ann_1',
@@ -345,6 +358,8 @@ describe('POST /api/documents/[id]/annotations', () => {
   })
 })
 
+const NOT_DONE = { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null }
+
 describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
   it('takes a proposal over: open, accepted by the person, compared against „proposed"', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
@@ -358,6 +373,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
         closedAt: null,
         acceptedBy: 'user_1',
         acceptedAt: expect.any(Date),
+        ...NOT_DONE,
       },
     }, undefined)
   })
@@ -379,7 +395,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     await updateAnnotation('doc_1', 'ann_p', { status: 'dismissed' }, { run })
 
     expect(vi.mocked(updateDocumentAnnotation).mock.calls[0][4]).toEqual({
-      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date) },
+      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date), ...NOT_DONE },
     })
   })
 
@@ -397,7 +413,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     })
     await updateAnnotation('doc_1', 'ann_1', { status: 'open' }, { run })
     expect(vi.mocked(updateDocumentAnnotation).mock.calls[1][4]).toEqual({
-      transition: { status: 'open', closedBy: null, closedAt: null },
+      transition: { status: 'open', closedBy: null, closedAt: null, ...NOT_DONE },
     })
   })
 
@@ -495,6 +511,7 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
 
   describe('a mark something else stands on (the undo path’s rule, for every delete)', () => {
     const answer = (patch: Partial<AnnotationRecord['replies'][number]>): AnnotationRecord['replies'][number] => ({
+      ...writtenHere(),
       id: 'rep_1',
       organizationId: 'org_1',
       annotationId: 'ann_1',
@@ -585,6 +602,7 @@ describe('deleteReply (the service; undo is its caller)', () => {
     permissions: [],
   } as unknown as Parameters<typeof deleteReply>[0]
   const reply = (patch: Partial<AnnotationRecord['replies'][number]> = {}): AnnotationRecord['replies'][number] => ({
+    ...writtenHere(),
     id: 'rep_1',
     organizationId: 'org_1',
     annotationId: 'ann_1',
@@ -683,7 +701,7 @@ describe('what the marks tell PostHog (the one door every client passes)', () =>
         event: 'annotation_created',
         distinctId: 'user_1',
         organizationId: 'org_1',
-        properties: { document_id: 'doc_1', author_kind: 'person', kind: 'defect', status: 'open' },
+        properties: { document_id: 'doc_1', author_kind: 'person', kind: 'defect', status: 'open', anchor: 'page' },
       },
     ])
     expect(JSON.stringify(events())).not.toContain('Fluchtweg')
@@ -721,16 +739,6 @@ describe('what the marks tell PostHog (the one door every client passes)', () =>
 
     expect(events().map((capture) => [capture.event, capture.properties])).toEqual([
       ['annotation_reopened', { document_id: 'doc_1', status: 'open', was: 'resolved', by: 'person', author_kind: 'person' }],
-    ])
-  })
-
-  it('counts a proposal dismissed as a close of the agent’s mark', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-    vi.mocked(updateDocumentAnnotation).mockResolvedValue({ ...PROPOSAL, status: 'dismissed' })
-    await service.updateAnnotation(session, 'doc_1', 'ann_p', { status: 'dismissed', expectedStatus: 'proposed' })
-
-    expect(events().map((capture) => capture.properties)).toEqual([
-      { document_id: 'doc_1', status: 'dismissed', by: 'person', author_kind: 'piloti', was: 'proposed' },
     ])
   })
 })

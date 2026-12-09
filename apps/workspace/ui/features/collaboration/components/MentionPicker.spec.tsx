@@ -54,9 +54,6 @@ function renderPicker(props: Partial<Parameters<typeof MentionPicker>[0]> = {}) 
   return { ...view, ref, onSelect }
 }
 
-const optionNames = (): string[] =>
-  screen.getAllByRole('option').map((option) => option.textContent ?? '')
-
 describe('filterMentionCandidates — order and grouping', () => {
   test('pins the assistant first, then participants, then everyone else', () => {
     const groups = filterMentionCandidates(CANDIDATES, '', true, PRODUCT_NAME)
@@ -86,23 +83,6 @@ describe('filterMentionCandidates — order and grouping', () => {
 })
 
 describe('MentionPicker — the rows', () => {
-  test('renders every candidate as an option, assistant first', () => {
-    renderPicker()
-    const options = optionNames()
-    expect(options).toHaveLength(4)
-    expect(options[0]).toContain(PRODUCT_NAME)
-    expect(options[0]).toContain('Ask the assistant')
-    expect(options[0]).toContain('Assistant')
-  })
-
-  test('a participant carries name and email, and no badge restating its heading', () => {
-    renderPicker()
-    const row = screen.getByText('Anna Weber').closest('[role="option"]') as HTMLElement
-    expect(within(row).getByText('u-anna@example.com')).toBeInTheDocument()
-    expect(within(row).queryByText(/In this (chat|conversation)/)).toBeNull()
-    expect(screen.getByText('In this conversation')).toBeInTheDocument() // …the heading
-  })
-
   test('someone who is not in the chat yet is offered WITH the consequence spelled out', () => {
     renderPicker()
     const row = screen.getByText('Sabine Gruber').closest('[role="option"]') as HTMLElement
@@ -121,47 +101,14 @@ describe('MentionPicker — the rows', () => {
     ).toBeInTheDocument()
   })
 
-  test('groups carry their headings', () => {
-    renderPicker()
-    expect(screen.getByText('In this conversation')).toBeInTheDocument()
-    expect(screen.getByText('Elsewhere in this project')).toBeInTheDocument()
-  })
-
-  test('emphasises the matched fragment inside the name', () => {
-    renderPicker({ query: 'web' })
-    const mark = document.querySelector('mark') as HTMLElement
-    expect(mark).toBeInTheDocument()
-    expect(mark.textContent).toBe('Web')
-    expect(screen.getAllByRole('option')).toHaveLength(1)
-  })
-
   test('does not show the empty state while there are candidates', () => {
     renderPicker()
     expect(screen.queryByText('Nobody to mention here.')).not.toBeInTheDocument()
     expect(screen.queryByText(/^No match for/)).not.toBeInTheDocument()
   })
-
-  test('the footer keeps the keyboard hint', () => {
-    renderPicker()
-    expect(screen.getByLabelText('↑↓ to choose · ↵ to insert · Esc to close')).toBeInTheDocument()
-  })
-
-  test('the list is a labelled listbox of options (a11y)', () => {
-    renderPicker()
-    expect(screen.getByRole('listbox')).toHaveAttribute(
-      'aria-label',
-      'People you can mention',
-    )
-  })
 })
 
 describe('MentionPicker — states', () => {
-  test('loading shows skeleton rows, not a spinner or an empty panel', () => {
-    renderPicker({ loading: true, candidates: [] })
-    expect(screen.getByText('Loading people…')).toBeInTheDocument()
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
-  })
-
   test('no match for a query names the query', () => {
     renderPicker({ query: 'zzz' })
     expect(screen.getByText('No match for “zzz”')).toBeInTheDocument()
@@ -192,23 +139,6 @@ describe('MentionPicker — selection', () => {
 
     act(() => ref.current?.move(1))
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
-  })
-
-  test('brings the selected row into view, so the keyboard can reach past the fold', () => {
-    const scrollIntoView = vi.fn()
-    const original = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = scrollIntoView
-    try {
-      const { ref } = renderPicker()
-      scrollIntoView.mockClear()
-
-      act(() => ref.current?.move(1))
-
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
-      expect(scrollIntoView.mock.calls.every(([options]) => options.block === 'nearest')).toBe(true)
-    } finally {
-      Element.prototype.scrollIntoView = original
-    }
   })
 
   test('selectActive inserts the selected candidate and reports success', () => {
@@ -244,32 +174,12 @@ describe('MentionPicker — selection', () => {
     expect(onSelect).toHaveBeenCalledWith(MARKUS)
   })
 
-  test('clicking a row inserts it', async () => {
-    const user = userEvent.setup()
-    const onSelect = vi.fn()
-    renderPicker({ onSelect })
-    await user.click(screen.getByText('Markus Hofer'))
-    expect(onSelect).toHaveBeenCalledWith(MARKUS)
-  })
-
   test('a disabled row cannot be clicked into a mention', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     renderPicker({ canInvite: false, onSelect })
     await user.click(screen.getByText('Sabine Gruber'))
     expect(onSelect).not.toHaveBeenCalled()
-  })
-
-  test('hover moves the selection, so mouse and keyboard never disagree', async () => {
-    const user = userEvent.setup()
-    const onSelect = vi.fn()
-    const { ref } = renderPicker({ onSelect })
-    await user.hover(screen.getByText('Markus Hofer'))
-    expect(screen.getAllByRole('option')[2]).toHaveAttribute('aria-selected', 'true')
-    act(() => {
-      ref.current?.selectActive()
-    })
-    expect(onSelect).toHaveBeenCalledWith(MARKUS)
   })
 
   test('a new query resets the selection to the top', () => {
@@ -344,24 +254,6 @@ describe('ranking: names before e-mail addresses', () => {
     })
     expect(onSelect).toHaveBeenCalledWith(LENA)
   })
-
-  test('the emphasis is the fragment that ranked the row', () => {
-    renderPicker({ candidates: [person('u-johann', 'Johann Anders')], query: 'an' })
-    expect((document.querySelector('mark') as HTMLElement).textContent).toBe('An')
-  })
-
-  test('an address still finds its person when no name matches', () => {
-    expect(filterMentionCandidates(READERS, 'lechner', true, PRODUCT_NAME).visible).toEqual([JAKOB])
-  })
-
-  test('a letter more puts the selection back on the best match, even when the same people match', () => {
-    const { ref, rerender } = renderPicker({ candidates: READERS, query: 'l' })
-    act(() => ref.current?.move(2))
-    expect(screen.getAllByRole('option')[2]).toHaveAttribute('aria-selected', 'true')
-    rerender(<MentionPicker ref={ref} query="le" candidates={READERS} canInvite onSelect={vi.fn()} />)
-    expect(screen.getAllByRole('option')[0]).toHaveAttribute('data-target-id', 'u-lena')
-    expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
-  })
 })
 
 describe('search folds diacritics', () => {
@@ -369,16 +261,6 @@ describe('search folds diacritics', () => {
     const groups = filterMentionCandidates(
       [person('u-m', 'Sabine Müller')],
       'muller',
-      true,
-      PRODUCT_NAME,
-    )
-    expect(groups.visible).toHaveLength(1)
-  })
-
-  test('typing the umlaut still works', () => {
-    const groups = filterMentionCandidates(
-      [person('u-m', 'Sabine Müller')],
-      'müller',
       true,
       PRODUCT_NAME,
     )

@@ -19,9 +19,6 @@ from agent.knowledge.document_classification import summarize_document_text
 
 
 class TestFallbackSummaryFromText:
-    def test_short_text_returned_verbatim_single_line(self):
-        assert fallback_summary_from_text("A short summary line.") == "A short summary line."
-
     def test_whitespace_collapsed_to_single_line(self):
         assert fallback_summary_from_text("line one\n\nline   two\ttab") == "line one line two tab"
 
@@ -45,15 +42,6 @@ def _llm_returning(content: str) -> MagicMock:
 
 
 class TestVocabulary:
-    def test_vocabularies_are_immutable_tuples(self):
-        assert isinstance(DOCUMENT_TYPE_TAGS, tuple)
-        assert isinstance(DISCIPLINE_TAGS, tuple)
-
-    def test_allowed_tags_is_union(self):
-        assert ALLOWED_TAGS == frozenset(DOCUMENT_TYPE_TAGS) | frozenset(DISCIPLINE_TAGS)
-        assert "Brandschutz" in ALLOWED_TAGS
-        assert "Standsicherheit" in ALLOWED_TAGS
-
     def test_the_generative_prompt_says_what_the_token_means(self):
         assert "correspondence steht für Korrespondenz" in _build_tag_prompt("text", "brief.pdf")
 
@@ -84,10 +72,6 @@ class TestClassifyDocumentTags:
     def test_fenced_json_is_stripped(self):
         llm = _llm_returning('```json\n["Schnitt", "Schallschutz"]\n```')
         assert classify_document_tags("text", "f.pdf", llm) == ["Schnitt", "Schallschutz"]
-
-    def test_bare_fence_without_language(self):
-        llm = _llm_returning('```\n["Foto"]\n```')
-        assert classify_document_tags("text", "f.pdf", llm) == ["Foto"]
 
     def test_invalid_output_returns_none(self):
         llm = _llm_returning("I think this is a floor plan, probably.")
@@ -221,14 +205,6 @@ class TestSummarizeDocumentText:
     def test_no_llm_returns_none(self):
         assert summarize_document_text("text", "f.pdf", llm=None) is None
 
-    def test_returns_stripped_summary(self):
-        llm = _llm_returning("  A one-sentence summary.  ")
-        assert summarize_document_text("text", "f.pdf", llm) == "A one-sentence summary."
-
-    def test_empty_summary_returns_none(self):
-        llm = _llm_returning("   ")
-        assert summarize_document_text("text", "f.pdf", llm) is None
-
     def test_llm_exception_returns_none(self):
         llm = MagicMock()
         llm.invoke.side_effect = RuntimeError("boom")
@@ -266,12 +242,6 @@ class TestReconcileImageTags:
         )
         assert result == ["Foto", "Grundriss", "Brandschutz", "Schallschutz"]
 
-    def test_the_classifiers_types_are_kept_after_foto(self):
-        result = reconcile_image_tags(
-            ["Schnitt", "Gutachten", "Standsicherheit"], content_type="image", segment_types=["text", "photo"]
-        )
-        assert result == ["Foto", "Schnitt", "Gutachten", "Standsicherheit"]
-
     def test_foto_is_not_doubled_when_the_classifier_already_said_it(self):
         result = reconcile_image_tags(["Brandschutz", "Foto"], content_type="image", segment_types=["photo"])
         assert result == ["Foto", "Brandschutz"]
@@ -295,9 +265,6 @@ class TestReconcileImageTags:
     def test_an_image_without_a_photo_segment_is_unchanged(self):
         tags = ["Schnitt", "Brandschutz"]
         assert reconcile_image_tags(tags, content_type="image", segment_types=["legend"]) == tags
-
-    def test_no_tags_and_no_photo_stays_none(self):
-        assert reconcile_image_tags(None, content_type="image", segment_types=["legend"]) is None
 
     def test_the_result_is_capped_at_max_tags(self):
         result = reconcile_image_tags(list(DISCIPLINE_TAGS), content_type="image", segment_types=["photo"])

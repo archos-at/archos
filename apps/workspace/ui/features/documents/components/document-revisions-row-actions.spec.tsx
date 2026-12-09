@@ -159,18 +159,27 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
     expect(screen.queryByTestId('document-version-compare')).toBeNull()
   })
 
-  it('opens a linked document from its row', async () => {
+  it('opens a linked document from its row, and from the ⋯ of the one it compares with, so that row keeps one visible action', async () => {
     const user = userEvent.setup()
     const onOpenDocument = vi.fn()
-    const history = [{ id: 'doc_a', filename: 'EG_Index_A_2026-06-01.pdf', createdAt: '2026-06-01T09:00:00Z', changeSummary: null }]
+    const history = [
+      { id: 'doc_b', filename: 'EG_Index_B_2026-07-02.pdf', createdAt: '2026-07-02T09:00:00Z', changeSummary: null },
+      { id: 'doc_a', filename: 'EG_Index_A_2026-06-01.pdf', createdAt: '2026-06-01T09:00:00Z', changeSummary: null },
+    ]
     await renderOpen({
-      file: fileFixture({ revision: facts({ supersedes: [ref('doc_a', history[0].filename)], history }) }),
+      file: fileFixture({ revision: facts({ supersedes: [ref('doc_b', history[0].filename)], history }) }),
       onOpenDocument,
     })
 
     const rows = await screen.findAllByTestId('revision-timeline-row')
-    await user.click(within(rows[1]).getByRole('button', { name: 'Öffnen' }))
+    await user.click(within(rows[2]).getByRole('button', { name: 'Öffnen' }))
     expect(onOpenDocument).toHaveBeenCalledWith('doc_a')
+
+    expect(within(rows[1]).getByTestId('revision-compare-previous')).toBeInTheDocument()
+    expect(within(rows[1]).queryByRole('button', { name: 'Öffnen' })).toBeNull()
+    await openRowMenu(rows[1])
+    await user.click(await screen.findByRole('menuitem', { name: 'Öffnen' }))
+    expect(onOpenDocument).toHaveBeenCalledWith('doc_b')
   })
 
   it('opens the visual comparison with exactly that row’s document as the older Fassung and this one as the newer', async () => {

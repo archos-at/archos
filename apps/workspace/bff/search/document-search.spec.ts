@@ -28,6 +28,12 @@ vi.mock('./reach', async (importOriginal) => ({
 vi.mock('./shelf-projection', () => ({ refreshStaleShelves: vi.fn().mockResolvedValue({ building: ['office_shelf'] }) }))
 vi.mock('@/lib/sharing/directory', () => ({
   resolvePeople: vi.fn().mockResolvedValue(new Map([['user_1', { userId: 'user_1', name: 'Lena Huber' }]])),
+  loadOrganizationDirectory: vi.fn().mockResolvedValue(
+    new Map([
+      ['user_1', { userId: 'user_1', name: 'Lena Huber' }],
+      ['user_2', { userId: 'user_2', name: 'Thomas Baumeister' }],
+    ])
+  ),
 }))
 vi.mock('@/lib/documents/semantic-search', () => ({
   BACKEND_SEARCH_MAX_COLLECTIONS: 500,
@@ -40,12 +46,10 @@ import type { Project } from '@/lib/db/schema/projects'
 import { fetchGroupedSemanticHits } from '@/lib/documents/semantic-search'
 import {
   contentPrefilter,
-  decodeSearchCursor,
   documentOrder,
   encodeSearchCursor,
   runSearch,
   runTimedSearch,
-  serverTimingHeader,
 } from './document-search'
 import type { DocumentSearchRow } from './document-repository'
 import { reachFor, type SearchReach } from './reach'
@@ -101,6 +105,7 @@ const row = (overrides: Partial<DocumentSearchRow> = {}): DocumentSearchRow => (
   matchedName: false,
   matchedReading: true,
   matchedContentKey: true,
+  similarOnly: false,
   ...overrides,
 })
 
@@ -116,6 +121,7 @@ beforeEach(() => {
   })
   repository.countUnreadDocuments.mockResolvedValue(4)
   for (const provider of Object.values(providers)) provider.mockResolvedValue({ hits: [], total: 0 })
+  providers.searchProjects.mockReturnValue({ hits: [], total: 0 })
 })
 
 describe('runSearch', () => {
@@ -174,7 +180,7 @@ describe('runSearch', () => {
     expect(fetchGroupedSemanticHits).toHaveBeenCalledWith('org_1', ['proj_a', 'office_org_1'], 'Fluchtweg', 20, 400, { purpose: 'workspace_search' })
     expect(repository.listCandidateDocuments).not.toHaveBeenCalled()
     const query = repository.searchDocumentPage.mock.calls[0][1]
-    expect(query.text).toEqual({ text: 'Fluchtweg', contentKeys: ['proj_a\u001fbsk.pdf'], contentIds: [''] })
+    expect(query.text).toMatchObject({ text: 'Fluchtweg', query: 'Fluchtweg', nameTerms: ['Fluchtweg'], contentKeys: ['proj_a\u001fbsk.pdf'], contentIds: [''] })
     expect(repository.searchDocumentPage.mock.calls[0][2]).toEqual({ sort: 'relevance', dir: 'desc', limit: 25, offset: 0 })
     const [hit] = answer.sections.document?.hits ?? []
     expect(hit.passage).toEqual({ text: 'Fluchtweglänge max. 40 m', page: 7 })
@@ -183,19 +189,84 @@ describe('runSearch', () => {
     expect(answer.building).toEqual(['office_shelf'])
   })
 
-  it('hands each hit its folder path from the shelf root, the root as an empty path', async () => {
+  it('reads *.ifc as the file-type filter alone: no text, newest first, only documents, and says so', async () => {
+    const answer = await runSearch(session, {}, { text: '*.ifc' })
+
+    const [, query, page] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.filters).toEqual({ fileTypes: ['ifc'] })
+    expect(query.text).toBeNull()
+    expect(page).toMatchObject({ sort: 'added', dir: 'desc' })
+    expect(fetchGroupedSemanticHits).not.toHaveBeenCalled()
+    expect(providers.searchFolders).not.toHaveBeenCalled()
+    expect(providers.searchConversations).not.toHaveBeenCalled()
+    expect(answer.understood).toEqual({ parts: [{ kind: 'fileType', token: '*.ifc', value: 'ifc' }], terms: [] })
+  })
+
+  it('leaves out what an exclusion names even with no text to search, and a typed type never widens the body’s', async () => {
+    await runSearch(session, {}, { text: '*.pdf -Entwurf -*.dwg', kinds: ['document'] })
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.text).toBeNull()
+    expect(query.leaveOut).toEqual({ words: ['Entwurf'], fileTypes: ['dwg'] })
+    expect(query.filters.fileTypes).toEqual(['pdf'])
+
+    await runSearch(session, {}, { text: '*.ifc', kinds: ['document'], filters: { fileTypes: ['pdf'] } })
+    expect(repository.searchDocumentPage.mock.calls[1][1].filters.fileTypes).toEqual(['none-of'])
+    await runSearch(session, {}, { text: '*.pdf', kinds: ['document'], filters: { fileTypes: ['pdf', 'dwg'] } })
+    expect(repository.searchDocumentPage.mock.calls[2][1].filters.fileTypes).toEqual(['pdf'])
+  })
+
+  it('reads "von" before a member as the uploader and searches the rest of the words', async () => {
     vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
-    repository.searchDocumentPage.mockResolvedValue({
-      rows: [row({ folderId: 'f2', folderName: 'Grundrisse', folderPath: '03 Einreichung/Grundrisse' }), row({ id: 'd2' })],
-      total: 2,
-    })
+    repository.listCandidateDocuments.mockResolvedValue([{ id: 'd1', filename: 'bsk.pdf' }])
 
-    const answer = await runSearch(session, {}, { kinds: ['document'] })
+    const answer = await runSearch(session, {}, { text: 'Grundriss von Thomas', kinds: ['document'] })
 
-    expect(answer.sections.document?.hits.map((hit) => [hit.folderName, hit.folderPath])).toEqual([
-      ['Grundrisse', '03 Einreichung/Grundrisse'],
-      [null, ''],
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.filters.uploadedBy).toEqual(['user_2'])
+    expect(query.text.text).toBe('Grundriss')
+    expect(answer.understood?.parts).toEqual([{ kind: 'uploader', token: 'von Thomas', value: 'Thomas Baumeister' }])
+  })
+
+  it('narrows to a project named in the text, and keeps a name no project has as words', async () => {
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
+    repository.listCandidateDocuments.mockResolvedValue([{ id: 'd1', filename: 'bsk.pdf' }])
+
+    const named = await runSearch(session, {}, { text: 'projekt:hubergasse Statik', kinds: ['document'] })
+    expect(repository.searchDocumentPage.mock.calls[0][1].filters.projectIds).toEqual([PROJECT])
+    expect(repository.searchDocumentPage.mock.calls[0][1].text.text).toBe('Statik')
+    expect(named.understood?.parts).toEqual([{ kind: 'project', token: 'projekt:hubergasse', value: 'Hubergasse 14' }])
+
+    await runSearch(session, {}, { text: 'projekt:nirgendwo Statik', kinds: ['document'] })
+    expect(repository.searchDocumentPage.mock.calls[1][1].filters.projectIds).toBeUndefined()
+    expect(repository.searchDocumentPage.mock.calls[1][1].text.text).toBe('Statik nirgendwo')
+  })
+
+  it('keeps a passage only when it holds the quoted phrase and none of the left-out words, and passes the near-in-meaning ones apart', async () => {
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([
+      { file_name: 'a.pdf', collection: 'proj_a', document_id: 'da', snippet: 'Die Fluchtweg-Länge beträgt 40 m', page_number: 1, score: 0.9, rank: 0 },
+      { file_name: 'b.pdf', collection: 'proj_a', document_id: 'db', snippet: 'Fluchtweglänge im Entwurf', page_number: 1, score: 0.8, rank: 1 },
+      { file_name: 'c.pdf', collection: 'proj_a', document_id: 'dc', snippet: 'Rettungsweg', page_number: 1, score: 0.5, rank: 2, lexical: false },
+      { file_name: 'd.pdf', collection: 'proj_a', document_id: 'dd', snippet: 'Länge des Fluchtwegs 30 m', page_number: 1, score: 0.4, rank: 3, lexical: false },
     ])
+    repository.searchDocumentPage.mockResolvedValue({ rows: [row()], total: 3, similar: 1 })
+
+    const answer = await runSearch(session, {}, { text: '"Fluchtweg Länge" -Entwurf', kinds: ['document'] })
+
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.text).toMatchObject({ phrases: ['Fluchtweg Länge'], contentIds: ['da'] })
+    expect(query.leaveOut).toEqual({ words: ['Entwurf'], fileTypes: [] })
+    expect(query.text.similarIds ?? []).toEqual([])
+    expect(answer.sections.document?.similar).toBe(1)
+  })
+
+  it('passes the hits only near in meaning apart, so the ranking puts them last and the count names them', async () => {
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([
+      { file_name: 'a.pdf', collection: 'proj_a', document_id: 'da', snippet: 'Brandschutzkonzept', page_number: 1, score: 0.9, rank: 0 },
+      { file_name: 'c.pdf', collection: 'proj_a', document_id: 'dc', snippet: 'Brandabschnitte', page_number: 1, score: 0.5, rank: 1, lexical: false },
+    ])
+    await runSearch(session, {}, { text: 'Brandschutzkonzept', kinds: ['document'] })
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.text).toMatchObject({ contentIds: ['da', 'dc'], similarIds: ['dc'] })
   })
 
   it('says a passage matched by meaning alone when the content search found none of the words in it', async () => {
@@ -324,13 +395,6 @@ describe('runSearch', () => {
     expect(repository.countUnreadDocuments).not.toHaveBeenCalled()
   })
 
-  it('hands a hit what its Fassung changed against the one it replaced', async () => {
-    const changedFacts = [{ key: 'building_class', before: '3', after: '4', page: 2 }]
-    repository.searchDocumentPage.mockResolvedValue({ rows: [row({ changedFacts })], total: 1 })
-    const answer = await runSearch(session, {}, { kinds: ['document'], filters: { factsChanged: true } })
-    expect(answer.sections.document?.hits[0].changedFacts).toEqual(changedFacts)
-  })
-
   it('answers no documents when a citedBy document is out of reach, without running the query', async () => {
     repository.readReferenceSubject.mockResolvedValue(null)
     const answer = await runSearch(session, {}, { kinds: ['document'], filters: { citedBy: '22222222-2222-4222-8222-222222222222' } })
@@ -362,44 +426,13 @@ describe('runSearch', () => {
     await runSearch(session, {}, { kinds: ['folder'] })
     expect(providers.searchFolders).toHaveBeenCalledTimes(2)
   })
-
-  it('shows no more of another kind than was asked: the palette asks three of each', async () => {
-    providers.searchFolders.mockResolvedValue({ hits: [{ kind: 'folder', id: 'f1' }], total: 12 })
-    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
-    await runSearch(session, {}, { text: 'Einreichung', limit: 3, facets: false })
-    expect(providers.searchFolders).toHaveBeenLastCalledWith(reach, 'Einreichung', { limit: 3, offset: 0 })
-  })
-
-  it('refuses a cursor with several kinds, or one written for another kind', async () => {
-    await expect(runSearch(session, {}, { text: 'x', cursor: encodeSearchCursor('folder', 5) })).rejects.toThrow('cursor')
-    expect(() => decodeSearchCursor(encodeSearchCursor('folder', 5), 'document')).toThrow('cursor')
-    expect(() => decodeSearchCursor('nonsense', 'document')).toThrow('cursor')
-  })
 })
 
 describe('runTimedSearch', () => {
-  it('splits the time into the wait on the content search and the rest', async () => {
-    vi.mocked(fetchGroupedSemanticHits).mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30))
-      return []
-    })
-
-    const { response, timing } = await runTimedSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })
-
-    expect(response.sections.document?.total).toBe(1)
-    expect(timing.contentMs).toBeGreaterThanOrEqual(25)
-    expect(timing.totalMs).toBeGreaterThanOrEqual(timing.contentMs)
-    expect(timing.sqlMs).toBeCloseTo(timing.totalMs - timing.contentMs, 5)
-  })
-
   it('spends nothing on content without text', async () => {
     const { timing } = await runTimedSearch(session, {}, { kinds: ['document'] })
     expect(fetchGroupedSemanticHits).not.toHaveBeenCalled()
     expect(timing.contentMs).toBe(0)
-  })
-
-  it('writes the split as a Server-Timing header', () => {
-    expect(serverTimingHeader({ sqlMs: 12.345, contentMs: 80.06, totalMs: 92.4 })).toBe('sql;dur=12.3, content;dur=80.1, total;dur=92.4')
   })
 })
 

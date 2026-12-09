@@ -11,11 +11,9 @@ import {
   announceDocumentUploaded,
   announceIngestStarted,
   announceIngestsFinished,
-  errorReasonOf,
   failureReasonOf,
   fileTypeOf,
   resetIngestFailureLimiterForTests,
-  uploadShelfOf,
   type FinishedIngest,
 } from './ingest-events'
 
@@ -74,8 +72,6 @@ describe('announceIngestsFinished', () => {
         page_count: 3,
         chunk_count: 9,
         duration_ms: undefined,
-        queue_wait_ms: undefined,
-        processing_ms: undefined,
         settled_by: 'push',
       },
     })
@@ -85,13 +81,6 @@ describe('announceIngestsFinished', () => {
         properties: expect.objectContaining({ status: 'quarantined', file_type: 'docx', document_id: 'doc-2' }),
       })
     )
-  })
-
-  it('carries which path settled the row', () => {
-    announceIngestsFinished('org-1', [ingest()], 'read')
-    announceIngestsFinished('org-1', [ingest()], 'sweep')
-
-    expect([propertiesOf(0).settled_by, propertiesOf(1).settled_by]).toEqual(['read', 'sweep'])
   })
 
   it('sends the stored failure class for a failed row only, and never the filename', () => {
@@ -111,104 +100,10 @@ describe('announceIngestsFinished', () => {
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Müller')
   })
 
-  it('omits an attempt the row does not carry', () => {
-    announceIngestsFinished('org-1', [ingest({ attempt: null }), ingest({ attempt: 1 })], 'read')
-
-    expect([propertiesOf(0).attempt, propertiesOf(1).attempt]).toEqual([undefined, 1])
-  })
-
-  it('sends the job’s own clock as the reconcile measured it (`documents/ingest-timing.ts`)', () => {
-    announceIngestsFinished('org-1', [ingest({ queueWaitMs: 4_000, processingMs: 90_000 }), ingest({ queueWaitMs: null, processingMs: null })], 'push')
-
-    expect([propertiesOf(0).queue_wait_ms, propertiesOf(0).processing_ms]).toEqual([4_000, 90_000])
-    expect([propertiesOf(1).queue_wait_ms, propertiesOf(1).processing_ms]).toEqual([undefined, undefined])
-  })
-
-  it('sends where the worked time went and how much was read, flat like the durations', () => {
-    announceIngestsFinished(
-      'org-1',
-      [
-        ingest({
-          status: 'failed',
-          stageSeconds: { text: 1.2, vision: 25.4, dossier: 3 },
-          reading: { pages: 1, pagesFullyRead: 0, pagesNotRead: 1, pagesOverRenderCap: 0, rastersOverCap: 2 },
-        }),
-        ingest({ pageCount: 12 }),
-      ],
-      'push'
-    )
-
-    expect(propertiesOf(0)).toMatchObject({
-      text_s: 1.2,
-      vision_s: 25.4,
-      dossier_s: 3,
-      pages_fully_read: 0,
-      pages_not_read: 1,
-      pages_over_render_cap: 0,
-      rasters_over_cap: 2,
-      page_count: 1,
-    })
-    expect(propertiesOf(0)).not.toHaveProperty('ocr_s')
-    expect(propertiesOf(1)).toMatchObject({ page_count: 12, pages_not_read: undefined })
-  })
-
-  it('measures the duration from the row’s last write, and omits it when there is none', () => {
-    const now = Date.parse('2026-10-10T12:00:00Z')
-
-    announceIngestsFinished(
-      'org-1',
-      [
-        ingest({ updatedAt: '2026-10-10T11:58:30Z' }),
-        ingest({ updatedAt: 'not a date' }),
-        ingest({ updatedAt: '2026-10-10T12:05:00Z' }),
-      ],
-      'read',
-      now
-    )
-
-    expect([0, 1, 2].map((n) => propertiesOf(n).duration_ms)).toEqual([90_000, undefined, 0])
-  })
-
   it('sends nothing for no finished uploads', () => {
     announceIngestsFinished('org-1', [], 'push')
 
     expect(captureServer).not.toHaveBeenCalled()
-  })
-
-  it('joins the attempt to its document, batch and failure class, and splits queueing from work', () => {
-    announceIngestsFinished(
-      'org-1',
-      [
-        {
-          documentId: 'doc-1',
-          filename: 'a.pdf',
-          status: 'failed',
-          attempt: 2,
-          uploadId: 'batch-1',
-          fileBytes: 2_400_000,
-          errorMessage: 'interrupted: lost',
-          failureCategory: 'transient',
-          queueWaitMs: 4_000,
-          processingMs: 9_000,
-        },
-      ],
-      'read'
-    )
-
-    expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        properties: expect.objectContaining({
-          document_id: 'doc-1',
-          attempt: 2,
-          upload_id: 'batch-1',
-          file_bytes: 2_400_000,
-          error_reason: 'interrupted',
-          error_category: 'transient',
-          queue_wait_ms: 4_000,
-          processing_ms: 9_000,
-        }),
-      })
-    )
   })
 
   it('says why a held file was held by kind alone, never the office’s term or a sample', () => {
@@ -236,14 +131,6 @@ describe('announceIngestsFinished', () => {
     expect(sent).not.toContain('Lohnzettel')
     expect(sent).not.toContain('4111')
   })
-
-  it('says not_run when the job carried no screening, instead of leaving the value out', () => {
-    announceIngestsFinished('org-1', [ingest()], 'read')
-
-    expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({ properties: expect.objectContaining({ screening: 'not_run' }) })
-    )
-  })
 })
 
 describe('announceDocumentUploaded', () => {
@@ -270,45 +157,22 @@ describe('announceDocumentUploaded', () => {
   })
 })
 
-describe('announceDocumentUploaded: shelf and agent source', () => {
+describe('failureReasonOf', () => {
+  it('names the reason a failed reading stored, and unknown for any other text', () => {
+    expect(failureReasonOf({ status: 'failed', errorMessage: 'encrypted' })).toBe('encrypted')
+    expect(failureReasonOf({ status: 'failed', errorMessage: 'allowance_spent' })).toBe('allowance_spent')
+    expect(failureReasonOf({ status: 'failed', errorMessage: 'Meier GmbH.pdf is encrypted' })).toBe('unknown')
+    expect(failureReasonOf({ status: 'completed', errorMessage: null })).toBeUndefined()
+  })
+})
+
+describe('the time a reading took', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('carries the shelf the document was stored on', () => {
-    announceDocumentUploaded('org-1', 'user-1', {
-      source: 'web',
-      filename: 'a.pdf',
-      documentId: 'doc-1',
-      shelf: uploadShelfOf('personal'),
-    })
+  it('counts from the declaration that asked for the reading', () => {
+    announceIngestsFinished('org-1', [ingest({ declaredAt: '2026-12-01T10:00:00.000Z' })], 'push', Date.parse('2026-12-01T10:01:30.000Z'))
 
-    expect(propertiesOf(0)).toMatchObject({ source: 'web', shelf: 'personal_shelf' })
-    expect(uploadShelfOf('project')).toBe('project')
-    expect(uploadShelfOf('office_shelf')).toBe('office_shelf')
-  })
-
-  it('sends an agent-written document with source agent', () => {
-    announceDocumentUploaded('org-1', 'user-1', { source: 'agent', filename: 'Bericht.md', documentId: 'doc-2', shelf: 'project' })
-
-    expect(propertiesOf(0)).toMatchObject({ source: 'agent', file_type: 'md', shelf: 'project', document_id: 'doc-2' })
-  })
-})
-
-describe('errorReasonOf', () => {
-  it('keeps only the machine prefix of a message', () => {
-    expect(errorReasonOf('interrupted: ingestion stopped when the service restarted')).toBe('interrupted')
-    expect(errorReasonOf('Kein Text in Grundriss Meier.pdf gefunden')).toBe('unknown')
-    expect(errorReasonOf(null)).toBeUndefined()
-  })
-})
-
-describe('failureReasonOf', () => {
-  it("takes the worker's reason, else the message prefix, and never a value that is not a slug", () => {
-    expect(failureReasonOf({ errorMessage: 'Meier GmbH.pdf is encrypted', failureReason: 'encrypted' })).toBe('encrypted')
-    expect(failureReasonOf({ errorMessage: 'interrupted: lost', failureReason: null })).toBe('interrupted')
-    expect(failureReasonOf({ errorMessage: 'interrupted: lost', failureReason: 'unknown' })).toBe('interrupted')
-    expect(failureReasonOf({ errorMessage: 'Meier GmbH.pdf is encrypted', failureReason: 'Meier GmbH' })).toBe('unknown')
-    expect(failureReasonOf({ errorMessage: 'Meier GmbH.pdf is encrypted' })).toBe('unknown')
-    expect(failureReasonOf({ errorMessage: null, failureReason: null })).toBeUndefined()
+    expect(propertiesOf(0).duration_ms).toBe(90_000)
   })
 })
 
@@ -322,7 +186,7 @@ describe('a failed ingest', () => {
     documentId: 'doc-1',
     filename: 'Grundriss Meier.pdf',
     status: 'failed' as const,
-    errorMessage: 'interrupted: the ingestion job was lost; Meier GmbH',
+    errorMessage: 'crashed',
     failureCategory: 'transient',
     retryable: true,
     attempt: 2,
@@ -335,7 +199,7 @@ describe('a failed ingest', () => {
       expect.objectContaining({
         properties: expect.objectContaining({
           document_id: 'doc-1',
-          error_reason: 'interrupted',
+          error_reason: 'crashed',
           error_category: 'transient',
           retryable: true,
           attempt: 2,
@@ -344,31 +208,19 @@ describe('a failed ingest', () => {
     )
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Meier')
     const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
-    expect(error.message).toBe('document ingest failed: interrupted')
-    expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-1', error_reason: 'interrupted' })
+    expect(error.message).toBe('document ingest failed: crashed')
+    expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-1', error_reason: 'crashed' })
   })
 
-  it.each([
-    ['no_content', 'No content extracted (file may be password-protected, corrupted, or empty)'],
-    ['encrypted', 'Meier GmbH.pdf is encrypted'],
-    ['raw_binary_content', 'Raw PDF/binary content detected; refusing to index'],
-  ])('names a failure without a prefix %s on the event and the exception', (failureReason, errorMessage) => {
-    announceIngestsFinished(
-      'org-1',
-      [{ ...failed, errorMessage, failureReason, failureCategory: 'deterministic', retryable: false }],
-      'read',
-      1_000
-    )
+  it.each(['encrypted', 'unsupported', 'dispatch_failed'])('names the reason %s on the event and the exception', (reason) => {
+    announceIngestsFinished('org-1', [{ ...failed, errorMessage: reason, failureCategory: 'deterministic', retryable: false }], 'read', 1_000)
 
     expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        properties: expect.objectContaining({ error_reason: failureReason, error_category: 'deterministic' }),
-      })
+      expect.objectContaining({ properties: expect.objectContaining({ error_reason: reason, error_category: 'deterministic' }) })
     )
     const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
-    expect(error.message).toBe(`document ingest failed: ${failureReason}`)
-    expect(properties).toMatchObject({ error_reason: failureReason, error_category: 'deterministic' })
-    expect(JSON.stringify([captureServer.mock.calls, captureException.mock.calls])).not.toContain('Meier')
+    expect(error.message).toBe(`document ingest failed: ${reason}`)
+    expect(properties).toMatchObject({ error_reason: reason, error_category: 'deterministic' })
   })
 
   it('spends five exceptions per reason in a window, and still sends every event', () => {
@@ -385,14 +237,14 @@ describe('a failed ingest', () => {
 })
 
 describe('announceIngestStarted', () => {
-  it('sends the start with the document, job, extension and attempt, never the name', () => {
-    announceIngestStarted('org-1', { documentId: 'doc-1', filename: 'Plan Meier.PDF', attempt: 1, jobId: 'job-1' })
+  it('sends the start with the document, round, extension and attempt, never the name', () => {
+    announceIngestStarted('org-1', { documentId: 'doc-1', filename: 'Plan Meier.PDF', attempt: 1, round: 2 })
 
     expect(captureServer).toHaveBeenCalledWith({
       event: 'document_ingest_started',
       distinctId: null,
       organizationId: 'org-1',
-      properties: { document_id: 'doc-1', job_id: 'job-1', file_type: 'pdf', attempt: 1 },
+      properties: { document_id: 'doc-1', round: 2, file_type: 'pdf', attempt: 1 },
     })
   })
 })

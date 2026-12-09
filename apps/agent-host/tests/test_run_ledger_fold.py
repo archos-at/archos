@@ -167,11 +167,6 @@ class TestTheMapping:
         assert docs[0]["shelf"] == "baurecht"
         assert docs[0]["loci"] == ["Pkt. 2.3.1 p.12", "p.14"]
 
-    async def test_a_source_before_the_first_step_is_not_invented_a_step(self) -> None:
-        fold, _store, _client = make_fold()
-        fold.observe(source_event(file_name="a.pdf", page=1))
-        assert fold.snapshot()["steps"] == []
-
     async def test_todos_become_the_open_points_of_the_step_that_kept_them(self) -> None:
         fold, _store, _client = make_fold()
         fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))

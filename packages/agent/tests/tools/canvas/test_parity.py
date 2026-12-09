@@ -22,7 +22,6 @@ from agent.common import bff_http
 from agent.tools.canvas import calls as canvas_calls
 from agent.tools.canvas import client as canvas_client
 from agent.tools.canvas.client import CanvasRequestError
-from agent.tools.canvas.legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_CODE
 from agent.tools.canvas.legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_ERROR_CODE
 from agent.tools.canvas.legacy_reasons import LEGACY_AGENT_DIRECT_EDITS_OFF_REASON
 from agent.tools.canvas.register import DESCRIPTIONS
@@ -266,16 +265,6 @@ class TestAnOfficeThatHasAgentProposeOnly:
         result = await run_reply(ANNOTATION, "Steht im Schnitt B-B.")
 
         assert "reply" in result and calls[0][0]["op"] == "reply"
-
-    async def test_the_refusal_is_recorded_by_its_own_code(self, monkeypatch, calls, registry) -> None:
-        spans: list[tuple[str, dict, dict]] = []
-        monkeypatch.setattr(canvas_calls, "add_trace_tag", lambda tag: None)
-        monkeypatch.setattr(canvas_calls, "emit_step_span", lambda name, i, o: spans.append((name, i, o)))
-        answering(monkeypatch, calls, _acts_off())
-
-        await run_delete(ANNOTATION)
-
-        assert spans == [("canvas.delete", {"step": "delete"}, {"refused": LEGACY_AGENT_DIRECT_EDITS_OFF_CODE})]
 
     def test_the_bff_envelope_is_read_into_the_reason(self) -> None:
         body = {

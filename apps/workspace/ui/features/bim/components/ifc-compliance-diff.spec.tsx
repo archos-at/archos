@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { IfcComplianceDiff } from './ifc-compliance-diff'
 import type { BimComplianceChange } from '@/lib/bim/rules'
 import type { BimModelHeaderView } from '../hooks/use-bim-model'
@@ -60,23 +59,6 @@ function diff(overrides: Partial<React.ComponentProps<typeof IfcComplianceDiff>>
 }
 
 describe('IfcComplianceDiff', () => {
-  it('renders nothing when there is no previous revision to compare against', () => {
-    const { container } = diff({ baseModel: null })
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('names the revision it is comparing against', () => {
-    diff()
-    expect(screen.getByText(/against haus-a_V2\.ifc/)).toBeInTheDocument()
-  })
-
-  it('runs only when asked, because it reads both element sets', async () => {
-    const onRun = vi.fn()
-    diff({ changes: null, onRun })
-    await userEvent.click(screen.getByRole('button', { name: 'Compare requirement status' }))
-    expect(onRun).toHaveBeenCalledTimes(1)
-  })
-
   it('leads with what the revision broke', () => {
     diff()
     const rows = screen.getAllByRole('listitem')

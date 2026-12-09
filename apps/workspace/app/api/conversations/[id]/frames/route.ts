@@ -5,8 +5,6 @@ import { peekNewestConversationFrame } from '@/lib/events/conversation-frames'
 
 type Params = { id: string }
 
-export const dynamic = 'force-dynamic'
-
 export const GET = apiRoute<Params>(
   async ({ session, params, request }) => {
     await requireConversationSpectator(session, params.id)

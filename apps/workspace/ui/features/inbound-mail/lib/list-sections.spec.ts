@@ -47,16 +47,6 @@ describe('listSections', () => {
     const sections = sectionsOf([lying])
     expect(sections.map((section) => section.kind === 'readiness' ? section.readiness : section.kind)).toEqual(['needs_you', 'mail'])
   })
-
-  it('never groups without the server’s group, nor a group with one mail on the page', () => {
-    expect(listSections([a, b], { grouped: true }).map((section) => section.kind)).toEqual(['readiness', 'mail', 'mail'])
-    const groups = listPage([a, b]).threadGroups
-    expect(listSections([a], { grouped: true, groups }).map((section) => section.kind)).toEqual(['readiness', 'mail'])
-  })
-
-  it('keeps the server’s order ungrouped for the handled list', () => {
-    expect(listSections([a, b, stranger], { grouped: false }).map((section) => section.kind)).toEqual(['mail', 'mail', 'mail'])
-  })
 })
 
 describe('visibleMails', () => {

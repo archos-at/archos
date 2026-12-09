@@ -7,10 +7,6 @@ import { isForwardableV1Request } from './v1-allowlist'
 describe('isForwardableV1Request', () => {
   it.each([
     ['GET', ['data_sources']],
-    ['GET', ['documents', 'job-1', 'status']],
-    ['POST', ['collections']],
-    ['GET', ['collections', 's_abc']],
-    ['GET', ['collections', 's_abc', 'documents']],
     ['get', ['data_sources']],
   ])('forwards %s %j, which a product client makes', (method, path) => {
     expect(isForwardableV1Request(method, path)).toBe(true)
@@ -27,13 +23,16 @@ describe('isForwardableV1Request', () => {
     ['GET', ['admin', 'oib', 'sync']],
     ['POST', ['maintenance', 'purge-project-resources']],
     ['GET', ['collections']],
+    ['POST', ['collections']],
+    ['GET', ['collections', 's_abc']],
+    ['GET', ['collections', 's_abc', 'documents']],
+    ['GET', ['documents', 'job-1', 'status']],
     ['POST', ['collections', 's_abc', 'documents']],
     ['POST', ['collections', 'proj_abc', 'documents']],
     ['DELETE', ['collections', 's_abc']],
     ['DELETE', ['collections', 'proj_abc', 'documents']],
     ['POST', ['collections', 's_abc', 'search']],
     ['GET', ['documents', 'job-1']],
-    ['GET', ['documents', '', 'status']],
     ['PATCH', ['collections', 's_abc', 'folder-paths']],
     ['GET', []],
   ])('refuses %s %j', (method, path) => {

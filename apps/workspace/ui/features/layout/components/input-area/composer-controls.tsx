@@ -139,6 +139,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             <ComposerAttach
               acceptedTypes={controller.fileUploadConfig.acceptedTypes}
               photos={controller.photos}
+              personal={!controller.chatHasProject}
               disabled={
                 controller.cannotContribute ||
                 controller.isUploading ||
@@ -161,6 +162,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               locale={controller.locale}
               disabled={controller.cannotContribute || controller.draftLocked}
               onTranscript={controller.handleTranscript}
+              readContext={controller.readDictationContext}
               onError={controller.reportDictationError}
               onExplain={controller.explainDictation}
               channel={controller.dictationChannel}

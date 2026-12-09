@@ -23,3 +23,15 @@ describe('React Flow stylesheet', () => {
     expect(importsOf(source).some((edge) => STYLESHEET.test(edge.specifier))).toBe(true)
   })
 })
+
+describe('React Flow keeps its v12 look', () => {
+  it.each(renderSites)('%s pins the colour mode to light', (_file, source) => {
+    const modes = nodesOf(source, isReactFlowElement).map((element) =>
+      element.attributes.properties
+        .filter((attribute): attribute is ts.JsxAttribute => ts.isJsxAttribute(attribute))
+        .filter((attribute) => attribute.name.getText() === 'forceColorMode')
+        .map((attribute) => attribute.initializer?.getText()),
+    )
+    expect(modes).toEqual(modes.map(() => ['"light"']))
+  })
+})

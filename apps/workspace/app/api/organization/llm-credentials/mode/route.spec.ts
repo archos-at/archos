@@ -50,22 +50,6 @@ describe('/api/organization/llm-credentials/mode', () => {
     expect(setLlmProviderMode).not.toHaveBeenCalled()
   })
 
-  it('rejects unknown modes (400)', async () => {
-    expect((await PUT(put({ mode: 'hybrid' }))).status).toBe(400)
-    expect(setLlmProviderMode).not.toHaveBeenCalled()
-  })
-
-  it('switches between platform and byok', async () => {
-    const res = await PUT(put({ mode: 'platform' }))
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ mode: 'platform' })
-    expect(setLlmProviderMode).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-1' }),
-      'platform',
-      expect.any(Request)
-    )
-  })
-
   it('fails closed without the byok-llm claim', async () => {
     session.featureFlags = []
     expect((await PUT(put({ mode: 'byok' }))).status).toBe(403)

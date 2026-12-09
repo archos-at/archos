@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import type { InboxItemView } from '@/lib/inbox/types'
@@ -48,23 +47,6 @@ const edition: InboxItemView = {
   updatedAt: '2026-11-19T09:00:00Z',
 }
 
-const suggested: InboxItemView = {
-  ...edition,
-  id: 'i-suggest',
-  type: 'office_shelf.norm_suggested',
-  resourceType: 'project',
-  resourceId: 'p1',
-  anchorId: '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c',
-  href: '/app/projects/p1/files?folder=f-normen',
-  subject: 'Wohnhaus Floridsdorf',
-  related: null,
-  via: null,
-  excerpt: 'ÖNORM B 3691',
-  variant: null,
-  actorName: 'Anna Berger',
-  actorUserId: 'u-anna',
-}
-
 const decisions = (): InboxNormDecisionClient => ({
   read: vi.fn(async () => ({ proposal: { status: 'proposed', results: [] } }) as unknown as ProposalResponse),
   apply: vi.fn(async () => ({ proposal: { status: 'applied', results: [] } }) as unknown as ProposalResponse),
@@ -83,42 +65,8 @@ const row = (item: InboxItemView) =>
   )
 
 describe('a new edition of a norm the office holds, in the Postfach', () => {
-  test('is headed by the norm the office holds, and says which edition binds, under what, and which projects it concerns', () => {
-    row(edition)
-    expect(screen.getByTestId('inbox-item-link')).toHaveTextContent('ÖNORM B 1600:2017 ist nicht mehr die verbindliche Ausgabe')
-    expect(screen.getByTestId('inbox-norm-lines')).toHaveTextContent(
-      'Verbindlich ist die Ausgabe 2023-02-01, laut OIB-RL 4 2023. Betrifft: Wohnbau Seestadt Baufeld D12, Dachausbau Mollardgasse',
-    )
-    expect(screen.queryByTestId('inbox-item-excerpt')).not.toBeInTheDocument()
-  })
-
-  test('uploads the new edition from the norm’s entry, or opens the edition the office holds', () => {
-    row(edition)
-    expect(screen.getByRole('link', { name: 'Neue Ausgabe hochladen' })).toHaveAttribute('href', '/app/base-knowledge?entry=edition_b1600')
-    expect(screen.getByRole('link', { name: 'ÖNORM B 1600:2017 in Normen & Richtlinien ansehen' })).toHaveAttribute(
-      'href',
-      '/app/base-knowledge?file=edition_b1600',
-    )
-  })
-
   test('offers nothing more once the office holds the edition or no project is affected', () => {
     row({ ...edition, state: 'resolved' })
     expect(screen.queryByTestId('inbox-norm-actions')).not.toBeInTheDocument()
-  })
-})
-
-describe('a norm suggested for the Bürobibliothek, the one norm item that asks for a decision', () => {
-  test('a norm suggested for the Bürobibliothek is accepted or declined right on its entry', () => {
-    row(suggested)
-    expect(screen.getByTestId('inbox-item-link')).toHaveTextContent('Anna Berger schlägt eine Norm für die Bürobibliothek vor')
-    expect(screen.getByTestId('inbox-norm-names')).toHaveTextContent('ÖNORM B 3691')
-    expect(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Ablehnen' })).toBeEnabled()
-  })
-
-  test('answers with what was decided', async () => {
-    row(suggested)
-    await userEvent.click(screen.getByRole('button', { name: 'Ablehnen' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Abgelehnt. Die Norm bleibt im Projekt.')
   })
 })

@@ -3,7 +3,6 @@ import {
   buildElementQuestion,
   describeElement,
   elementLinkHref,
-  elementQuestionHref,
   parseElementLink,
 } from './element-question'
 
@@ -18,14 +17,6 @@ describe('describeElement', () => {
   it('names an element the way a person would', () => {
     expect(describeElement(WALL)).toBe('Wall „AW 38“ (Erdgeschoss)')
   })
-
-  it('falls back to the type when the model named nothing', () => {
-    expect(describeElement({ globalId: 'g1', ifcType: 'IfcDoor', name: null })).toBe('Door')
-  })
-
-  it('ignores a name that is only whitespace', () => {
-    expect(describeElement({ globalId: 'g1', ifcType: 'IfcSlab', name: '   ' })).toBe('Slab')
-  })
 })
 
 describe('buildElementQuestion', () => {
@@ -38,13 +29,6 @@ describe('buildElementQuestion', () => {
 
   it('works without a model name', () => {
     expect(buildElementQuestion(WALL)).toContain('(GlobalId 1kTvXnbbzCWw8lcMd1dR4o)')
-  })
-
-  it('encodes into the chat page’s existing prefill parameter', () => {
-    const href = elementQuestionHref('p1', WALL)
-    expect(href.startsWith('/app/projects/p1/chat?ask=')).toBe(true)
-    const ask = new URL(href, 'https://example.test').searchParams.get('ask')
-    expect(ask).toBe(buildElementQuestion(WALL))
   })
 })
 

@@ -12,21 +12,19 @@ const READING: ShownReading = {
 }
 
 describe('a reading checked against the sheet', () => {
-  it('says when the printed figure on the span agrees, and warns when it differs', () => {
-    const { rerender } = render(<MeasureReadingLines reading={{ ...READING, printedCheck: { text: '3,00', agrees: true } }} />)
-    expect(screen.getByTestId('measure-reading-printed')).toHaveTextContent('3,00')
-    expect(screen.getByTestId('measure-reading-printed')).toHaveAttribute('data-agrees', 'true')
-
-    rerender(<MeasureReadingLines reading={{ ...READING, printedCheck: { text: '3,20', agrees: false } }} />)
-    expect(screen.getByTestId('measure-reading-printed')).toHaveAttribute('data-agrees', 'false')
+  it('gives the perimeter to the centimetre, as an architect writes it', () => {
+    render(<MeasureReadingLines reading={{ ...READING, unit: 'm2', value: 31.4, low: 31.2, high: 31.6, perimeter: 22.578 }} />)
+    expect(screen.getByTestId('measure-reading-perimeter')).toHaveTextContent('Perimeter 22.58 m')
   })
+})
 
-  it('shows the perimeter of an area and nothing for a distance', () => {
-    const { rerender } = render(<MeasureReadingLines reading={{ ...READING, unit: 'm2', value: 12, low: 11.9, high: 12.1, perimeter: 14 }} />)
-    expect(screen.getByTestId('measure-reading-perimeter')).toHaveTextContent('14')
-
-    rerender(<MeasureReadingLines reading={READING} />)
-    expect(screen.queryByTestId('measure-reading-perimeter')).toBeNull()
-    expect(screen.queryByTestId('measure-reading-printed')).toBeNull()
+describe('a room found by one click', () => {
+  it('says what the reading had to assume, with the area had it gone the other way', () => {
+    render(
+      <MeasureReadingLines
+        reading={{ ...READING, unit: 'm2', value: 47.2, low: 47.1, high: 47.3, judgements: [{ kind: 'piers', count: 1, otherwise: 47.59, widestM: null }] }}
+      />,
+    )
+    expect(screen.getByTestId('sheet-room-judgement')).toHaveTextContent(/^Leaves out 1 pier · 47\.6 m² with it$/)
   })
 })

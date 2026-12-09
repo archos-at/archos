@@ -13,7 +13,6 @@ from agent.turn.context import load_turn_context
 from agent.turn.context_client import WORKSPACE_MAX_CHARS
 from agent.turn.context_client import ContextBlocks
 from agent.turn.context_client import _bounded_lines
-from agent.turn.context_client import office_convention_lines
 
 WORKSPACE = "\n".join(
     [
@@ -29,13 +28,6 @@ WORKSPACE = "\n".join(
 
 
 class TestOfficeConventionLines:
-    def test_counts_only_the_lines_under_the_header(self):
-        assert office_convention_lines(WORKSPACE) == 2
-
-    def test_a_block_without_conventions_has_none(self):
-        assert office_convention_lines("WORKSPACE v1\n- a · applied · operation: x") == 0
-        assert office_convention_lines(None) == 0
-
     def test_eight_long_proposals_and_the_conventions_fit_the_bound(self):
         heading = "h" * 120  # the five header lines: asker, project, conversation, inbox, runs
         proposal = "- " + "p" * 480  # an id, a status, a 200-char summary and a 200-char outcome
@@ -54,37 +46,6 @@ def quiet_setup(monkeypatch):
 
     monkeypatch.setattr(context_mod, "resolve_turn_flags", flags)
     monkeypatch.setattr(context_mod, "get_user_message_id_from_context", lambda: "msg-1")
-
-
-class TestTheTraceSaysWhatTheTurnWasShown:
-    async def _load(self, monkeypatch, workspace):
-        monkeypatch.setattr(
-            context_mod,
-            "fetch_turn_context",
-            lambda *_a, **_kw: ContextBlocks(None, None, None, workspace=workspace),
-        )
-        reset_contributions()
-        await load_turn_context(
-            RequestContext(context_transport="bff", organization_id="org"),
-            conversation_id="c1",
-            query_text="Wo legen wir Gutachten ab?",
-            resolve_stages=False,
-        )
-        metadata = (snapshot_contributions() or {}).get("metadata", {})
-        reset_contributions()
-        return metadata
-
-    async def test_the_lines_shown_are_counted(self, quiet_setup, monkeypatch):
-        metadata = await self._load(monkeypatch, WORKSPACE)
-        assert metadata["office_conventions_lines"] == 2
-
-    async def test_a_workspace_without_them_records_zero(self, quiet_setup, monkeypatch):
-        metadata = await self._load(monkeypatch, "WORKSPACE v1\nproject: none")
-        assert metadata["office_conventions_lines"] == 0
-
-    async def test_no_workspace_records_nothing(self, quiet_setup, monkeypatch):
-        metadata = await self._load(monkeypatch, None)
-        assert "office_conventions_lines" not in metadata
 
 
 class TestTheTraceSaysWhatPersonalMemoryTheTurnHad:
@@ -115,10 +76,6 @@ class TestTheTraceSaysWhatPersonalMemoryTheTurnHad:
         assert context.personal_memory == self.BLOCK
         assert context.stage_facts.personal_memory == self.BLOCK
         assert context.project_context is None
-
-    async def test_a_turn_without_notes_records_zero(self, quiet_setup, monkeypatch):
-        _context, metadata = await self._load(monkeypatch)
-        assert metadata["personal_memory_lines"] == 0
 
     async def test_a_temporary_conversation_is_recorded_and_reaches_the_stage_facts(self, quiet_setup, monkeypatch):
         context, metadata = await self._load(monkeypatch, temporary=True)

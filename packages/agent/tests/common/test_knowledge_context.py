@@ -208,6 +208,12 @@ def test_the_unknown_site_note_names_what_the_base_covers_and_keeps_the_web_to_i
     assert "ask for the country and Land" in note
 
 
+def test_the_unknown_site_note_keeps_a_requirement_s_figure_out_even_as_orientation():
+    set_turn_knowledge_context(KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"AT", "EU"})))
+    note = jurisdiction_note() or ""
+    assert "names no figure from any law or guideline, not even as an orientation or an example" in note
+
+
 def test_a_site_nobody_placed_with_no_covered_country_says_no_country_s_law_is_read():
     set_turn_knowledge_context(KnowledgeContext(gate="site_unknown"))
     note = jurisdiction_note() or ""

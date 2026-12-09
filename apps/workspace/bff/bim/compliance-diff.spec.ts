@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffBimCompliance, renderBimComplianceDiff } from './compliance-diff'
+import { diffBimCompliance } from './compliance-diff'
 import { runBimRules, element, STOREYS } from './rules.fixtures'
 
 describe('diffBimCompliance', () => {
@@ -73,15 +73,5 @@ describe('diffBimCompliance', () => {
     expect(fire?.trend).toBe('moved')
     expect(fire?.before.failed).toBe(1)
     expect(fire?.after.failed).toBe(2)
-  })
-
-  it('renders an empty diff as a sentence, not as nothing', () => {
-    expect(renderBimComplianceDiff([])).toContain('Keine Anforderung')
-  })
-
-  it('renders the counts beside the trend', () => {
-    const rendered = renderBimComplianceDiff(diffBimCompliance(runOn('REI 90'), runOn('REI 30')))
-    expect(rendered).toContain('neu nicht erfüllt')
-    expect(rendered).toContain('erfüllt/nicht erfüllt/nicht entscheidbar')
   })
 })

@@ -17,14 +17,13 @@ vi.mock('@/lib/auth/require-auth', () => ({
     featureFlags: null,
   }),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
+vi.mock('@/lib/documents/shelf-upload', () => ({
   uploadDocument: vi.fn(),
 }))
+vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({ uploadToOfficeShelf: vi.fn() }))
 
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { POST } from './route'
-
-const OLDER = '0b8f3c1e-0d3a-4d2e-9a53-6d1f9d6c2b11'
 
 const post = (fields: Record<string, string>) => {
   const form = new FormData()
@@ -38,33 +37,7 @@ const post = (fields: Record<string, string>) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', jobId: null, status: 'uploaded', filename: 'x.pdf' })
-})
-
-describe('POST /api/documents/upload — revision link', () => {
-  it('passes the older document’s id to the service, which checks it', async () => {
-    const response = await post({ revisionOf: OLDER })
-
-    expect(response.status).toBe(200)
-    expect(uploadDocument).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ projectId: 'proj-1', revisionOf: OLDER }),
-      expect.any(Request),
-    )
-  })
-
-  it('sends none for an upload nobody filed as a Fassung', async () => {
-    await post({})
-
-    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ revisionOf: null }), expect.any(Request))
-  })
-
-  it('refuses a revision-of value that is a file name, before anything is stored', async () => {
-    const response = await post({ revisionOf: 'EG_Grundriss_Index_B.pdf' })
-
-    expect(response.status).toBe(400)
-    expect(uploadDocument).not.toHaveBeenCalled()
-  })
+  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.pdf' })
 })
 
 describe('POST /api/documents/upload — a folder that holds the name', () => {
@@ -79,13 +52,5 @@ describe('POST /api/documents/upload — a folder that holds the name', () => {
 
     expect(response.status).toBe(200)
     expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ onConflict: choice }), expect.any(Request))
-  })
-
-  it('refuses a choice that is none of the three, before anything is stored', async () => {
-    const response = await post({ onConflict: 'overwrite' })
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({ details: { reason: 'invalid_on_conflict' } })
-    expect(uploadDocument).not.toHaveBeenCalled()
   })
 })

@@ -4,19 +4,16 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { createDocumentsClient } from '@/adapters/api'
 import { formatBytes } from '@/lib/format'
 import { useDocumentsStore } from '../store'
-import { useAuth } from '@/adapters/auth'
 import { useAppConfig } from '@/shared/context'
 import { mayRetryUpload, type TrackedFile, type UploadIntent } from '../types'
-import { isJoblessIngesting, trackedPatchFromStatus } from '../lib/document-status-reads'
+import { isReadingOnServer, trackedPatchFromStatus } from '../lib/document-status-reads'
 import { runWithConcurrency, UPLOAD_CONCURRENCY } from '../lib/upload-queue'
-import { validateFileUpload, type ValidationContext } from '../validation'
+import { uploadRefusal, validateFileUpload, type ValidationContext } from '../validation'
 import { summarizeValidation } from '../lib/validation-messages'
 import { UploadOrchestrator } from '../orchestrator'
 import { useUploadOrchestrator } from './use-upload-orchestrator'
-import type { PendingJob } from '../orchestrator'
 import { markSessionHasCollection } from '../persistence'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { loadUploadScreeningPolicy } from '@/adapters/api/upload-screening-policy'
@@ -53,7 +50,6 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     options
   const shelf: UploadShelf = officeShelf ? 'office_shelf' : personalShelf ? 'personal' : projectId ? 'project' : 'session'
 
-  const { idToken } = useAuth()
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const failureCopy = useMemo<UploadFailureCopy>(
@@ -79,16 +75,23 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     [t, locale]
   )
   const { fileUpload: fileUploadConfig } = useAppConfig()
-  const clientRef = useRef(createDocumentsClient({ authToken: idToken }))
   const lastConflictHandler = useRef<NameConflictHandler | null>(null)
   const abortControllersRef = useRef(new Map<string, AbortController>())
 
   const trackedFiles = useDocumentsStore((s) => s.trackedFiles)
   const isUploading = useDocumentsStore((s) => s.isUploading)
   const isPolling = useDocumentsStore((s) => s.isPolling)
+  useEffect(() => {
+    if (!isUploading) return
+    const warn = (event: BeforeUnloadEvent): void => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isUploading])
   const error = useDocumentsStore((s) => s.error)
   const setCurrentCollection = useDocumentsStore((s) => s.setCurrentCollection)
-  const setCollectionInfo = useDocumentsStore((s) => s.setCollectionInfo)
   const addTrackedFile = useDocumentsStore((s) => s.addTrackedFile)
   const updateTrackedFile = useDocumentsStore((s) => s.updateTrackedFile)
   const setUploadProgress = useDocumentsStore((s) => s.setUploadProgress)
@@ -112,42 +115,15 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     () => ({
       existingTotalSize: presentFiles.reduce((sum, f) => sum + f.fileSize, 0),
       existingFileCount: presentFiles.length,
-      existingFileNames: new Set(presentFiles.map((f) => f.fileName)),
+      existingFileSizes: new Map(presentFiles.map((f) => [f.fileName, f.fileSize])),
       durableCorpus: Boolean(projectId || officeShelf || personalShelf),
     }),
     [presentFiles, projectId, officeShelf, personalShelf]
   )
 
-  useEffect(() => {
-    clientRef.current = createDocumentsClient({ authToken: idToken })
-    UploadOrchestrator.setAuthToken(idToken)
-  }, [idToken])
+  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig), [fileUploadConfig])
 
-  useUploadOrchestrator({ collectionName, projectId, officeShelf, personalShelf, onComplete, onError })
-
-  const ensureCollectionExists = useCallback(
-    async (collectionName: string): Promise<void> => {
-      if (shelf === 'session') {
-        markSessionHasCollection(collectionName)
-        setCurrentCollection(collectionName)
-        return
-      }
-      let collection = await clientRef.current.getCollection(collectionName)
-
-      if (!collection) {
-        collection = await clientRef.current.createCollection(
-          collectionName,
-          `Documents for session ${collectionName}`
-        )
-      }
-
-      markSessionHasCollection(collectionName)
-
-      setCurrentCollection(collectionName)
-      setCollectionInfo(collection)
-    },
-    [shelf, setCurrentCollection, setCollectionInfo]
-  )
+  useUploadOrchestrator({ collectionName, projectId, officeShelf, personalShelf, onComplete })
 
   const uploadFiles = useCallback(
     async (files: File[], options?: UploadFilesOptions): Promise<number> => {
@@ -251,7 +227,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
 
       let taken = 0
       try {
-        await ensureCollectionExists(targetCollection)
+        markSessionHasCollection(targetCollection)
+        setCurrentCollection(targetCollection)
 
         const carried = options?.continueBatch
         const batchId = carried ? carried.id : await openUploadBatch({
@@ -350,7 +327,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
 
         for (const { tracked } of entries) {
           const storeFile = useDocumentsStore.getState().trackedFiles.find((f) => f.id === tracked.id)
-          if (!storeFile || storeFile.serverFileId || storeFile.jobId) continue
+          if (!storeFile || storeFile.serverFileId) continue
           if (storeFile.status !== 'uploading') continue
           updateTrackedFile(tracked.id, { status: 'failed', errorMessage: message })
         }
@@ -363,23 +340,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
             UploadOrchestrator.pollSessionDocuments(targetCollection)
           }
         } else {
-          const filesByJob = new Map<string, TrackedFile[]>()
-          for (const storeFile of settled) {
-            if (!storeFile?.jobId) continue
-            const files = filesByJob.get(storeFile.jobId) || []
-            files.push(storeFile)
-            filesByJob.set(storeFile.jobId, files)
-          }
-
-          const pendingJobEntries: PendingJob[] = []
-          for (const [jobId, files] of filesByJob) {
-            pendingJobEntries.push({ jobId, collectionName: targetCollection, files })
-          }
-          if (pendingJobEntries.length > 0) {
-            UploadOrchestrator.enqueueJobs(pendingJobEntries)
-          }
-          const detached = settled.filter((file): file is TrackedFile => !!file && isJoblessIngesting(file))
-          if (detached.length > 0) UploadOrchestrator.watchDocuments(detached.map((file) => file.id))
+          const reading = settled.filter((file): file is TrackedFile => !!file && isReadingOnServer(file))
+          if (reading.length > 0) UploadOrchestrator.watchDocuments(reading.map((file) => file.id))
         }
         setUploading(false)
       }
@@ -395,7 +357,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       validationContext,
       fileUploadConfig,
       locale,
-      ensureCollectionExists,
+      setCurrentCollection,
       addTrackedFile,
       updateTrackedFile,
       dismissTrackedFiles,
@@ -447,7 +409,6 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
   const cancelUpload = useCallback(() => {
     for (const controller of abortControllersRef.current.values()) controller.abort()
     abortControllersRef.current.clear()
-    UploadOrchestrator.stopPolling()
     setUploading(false)
   }, [setUploading])
 
@@ -505,7 +466,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           return
         }
         const settled = outcome.kind === 'settled' ? trackedPatchFromStatus(outcome.status) : null
-        updateTrackedFile(fileId, settled ?? { status: 'ingesting', errorMessage: null, jobId: undefined, progress: 0 })
+        updateTrackedFile(fileId, settled ?? { status: 'ingesting', errorMessage: null, progress: 0 })
         UploadOrchestrator.watchDocuments([fileId])
         notifyDocumentsChanged()
         return
@@ -562,6 +523,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     trackedFiles,
     sessionFiles,
     validationContext,
+    refusalOf,
     isUploading,
     isPolling,
     error,

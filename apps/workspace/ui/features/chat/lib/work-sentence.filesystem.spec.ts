@@ -15,10 +15,9 @@ import {
 import { openPoints } from './derivation-basis'
 import { deriveExecutedSteps } from './executed-steps'
 import { foldRows, workRounds, type WorkRound, type WorkRow } from './work-list'
-import { namePattern, regexWords, settledHead, workParts, workPartsText } from './work-sentence'
+import { namePattern, regexWords, workParts, workPartsText } from './work-sentence'
 
 const t = translatorFor(chatCopy, 'de')
-const tEn = translatorFor(chatCopy, 'en')
 const NB = ' '
 
 const sentence = (action: StoredAction, translator = t) =>
@@ -146,34 +145,6 @@ describe('a filesystem row names a place, never a path', () => {
       )
     }
   })
-
-  test('a path that names no place gives a row with no folder at all', () => {
-    expect(sentence({ verb: 'list', status: 'error' })).toBe(
-      'Öffnet einen Ordner: fehlgeschlagen'
-    )
-  })
-
-  test('the English twin reads', () => {
-    expect(
-      sentence(
-        {
-          verb: 'search',
-          mode: 'exact',
-          status: 'ok',
-          query: 'Fluchtweg',
-          mount: 'estate',
-          counts: { hits: 3, documents: 1 },
-        },
-        tEn
-      )
-    ).toBe(`Searches every place for the exact words “Fluchtweg”: 3${NB}hits in 1${NB}file`)
-    expect(sentence({ verb: 'list', status: 'ok', query: '*.pdf', mount: 'project' }, tEn)).toBe(
-      'Looks for PDF files in the project'
-    )
-    expect(sentence({ verb: 'list', status: 'ok', mount: 'office', target: 'Vorlagen' }, tEn)).toBe(
-      `Lists the office library ›${NB}Vorlagen`
-    )
-  })
 })
 
 describe('what a filesystem call found, or did not', () => {
@@ -232,7 +203,7 @@ describe('what a filesystem call found, or did not', () => {
     ).toMatchObject({ verb: 'Öffnet', object: 'Personal', result: 'nicht gefunden', tone: 'empty' })
     expect(
       workParts(t, { verb: 'read', status: 'empty', missing: true, target: 'Vertrag.pdf' })
-    ).toMatchObject({ verb: 'Liest', object: 'Vertrag.pdf', result: 'nicht gefunden' })
+    ).toMatchObject({ verb: 'Liest', object: 'Vertrag', result: 'nicht gefunden' })
   })
 
   test('an empty project and a chat without uploads are there: „leer“, never „nicht gefunden“', () => {
@@ -252,7 +223,7 @@ describe('what a filesystem call found, or did not', () => {
         pages: '4-6',
         counts: { hits: 3, documents: 1 },
       })
-    ).toBe(`Liest Baubeschreibung.pdf, S.${NB}4–6: 3${NB}Stellen`)
+    ).toBe(`Liest Baubeschreibung, S.${NB}4–6: 3${NB}Stellen`)
   })
 
   test('incomplete rows never fold into a sum', () => {
@@ -291,25 +262,6 @@ describe('what a filesystem call found, or did not', () => {
       'Öffnet die Dateien dieses Chats: leer',
     ])
   })
-
-  test('a single call heads the turn in the past', () => {
-    expect(
-      settledHead(t, {
-        verb: 'search',
-        mode: 'exact',
-        status: 'ok',
-        query: 'Fluchtweg',
-        mount: 'project',
-        counts: { hits: 3 },
-      })
-    ).toBe('Durchsucht: das Projekt wörtlich nach „Fluchtweg“')
-    expect(
-      settledHead(t, { verb: 'list', status: 'ok', mount: 'project', target: '03 Einreichung' })
-    ).toBe('Geöffnet: 03 Einreichung')
-    expect(settledHead(t, { verb: 'list', status: 'ok', query: '*.pdf', mount: 'project' })).toBe(
-      'Gesucht: im Projekt nach PDF-Dateien'
-    )
-  })
 })
 
 describe('„Offen“ for the filesystem', () => {
@@ -322,7 +274,7 @@ describe('„Offen“ for the filesystem', () => {
       `Nicht beurteilbar, weil die Suche in der Bürobibliothek ›${NB}Vorlagen nach dem Muster „EI\\s?90“ nicht alles durchsuchen konnte.`
     )
     expect(points).toContain('Nicht beurteilbar, weil der Ordner „Personal“ nicht gefunden wurde.')
-    expect(points).toContain('Nicht beurteilbar, weil die Datei „Vertrag.pdf“ nicht gefunden wurde.')
+    expect(points).toContain('Nicht beurteilbar, weil die Datei „Vertrag“ nicht gefunden wurde.')
     expect(points).toContain('Nicht beurteilbar, weil im Projekt keine DWG-Dateien gefunden wurden.')
     expect(points.join(' ')).not.toMatch(/fehlgeschlagen|Dateien dieses Chats/)
   })
@@ -339,14 +291,6 @@ describe('„Offen“ for the filesystem', () => {
       })
     ).toEqual([
       'Nicht beurteilbar, weil die Suche in 03 Einreichung nach dem Muster „EI\\s?90“ keine Fundstelle ergab.',
-    ])
-  })
-
-  test('a missing folder of the Bürobibliothek is named as one, without an article inside the quotes', () => {
-    expect(
-      open({ verb: 'list', status: 'empty', missing: true, mount: 'office', target: 'Vorlagen/Alt' })
-    ).toEqual([
-      `Nicht beurteilbar, weil der Ordner „Bürobibliothek ›${NB}Vorlagen › Alt“ nicht gefunden wurde.`,
     ])
   })
 

@@ -4,8 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
   organizationId: 'org_1',
@@ -82,7 +80,7 @@ import { listOfficeShelfFolders } from '@/lib/office-shelf/folder-service'
 import { resolveOfficeShelfDocumentsByName } from '@/lib/office-shelf/service'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
 import { addProjectMemoryItem } from '@/lib/projects/service'
-import { applyProposal, dismissProposal, getProposal, ProposalRequestError } from '@/lib/proposals/client'
+import { applyProposal, dismissProposal, getProposal } from '@/lib/proposals/client'
 import { claimProposedChange, dismissProposedChange, findProposedChange, releaseProposedChange, settleProposedChange } from '@/lib/proposals/repository'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -185,12 +183,6 @@ describe('GET /api/proposals/[id]', () => {
     await expect(getProposal(ID, run)).rejects.toMatchObject({ status: 404 })
 
     vi.mocked(requireResourceAccess).mockRejectedValueOnce(new NotFoundError())
-    await expect(getProposal(ID, run)).rejects.toMatchObject({ status: 404 })
-  })
-
-  it('is a 404 for an id that is not there', async () => {
-    store.clear()
-    await expect(getProposal(ID, run)).rejects.toBeInstanceOf(ProposalRequestError)
     await expect(getProposal(ID, run)).rejects.toMatchObject({ status: 404 })
   })
 

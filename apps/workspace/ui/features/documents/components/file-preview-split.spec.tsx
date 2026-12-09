@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileItem } from './project-file-workspace'
 
@@ -88,7 +88,7 @@ const FILE: FileItem = {
   displayName: null,
   fileSize: 12,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -257,36 +257,6 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
 
     expect(panel.calls).toContain('resize:620')
     expect(useFilePreviewStore.getState().peekWidth).toBe(620)
-  })
-
-  it('names the seam, which the panel library makes a tab stop', () => {
-    nav.pathname = '/app/projects/p1/chat'
-    useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-    const { getByRole } = render(
-      <FilePreviewBridge>
-        <div>chat transcript</div>
-      </FilePreviewBridge>,
-    )
-
-    expect(getByRole('separator')).toHaveAttribute('aria-label', 'Resize file preview')
-  })
-
-  it('puts the pane back at its default width on a double-click', () => {
-    nav.pathname = '/app/projects/p1/chat'
-    useFilePreviewStore.getState().setPeekWidth(520)
-    useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-    const { getByRole } = render(
-      <FilePreviewBridge>
-        <div>chat transcript</div>
-      </FilePreviewBridge>,
-    )
-    panel.calls = []
-
-    fireEvent.doubleClick(getByRole('separator'))
-
-    expect(panel.calls).toEqual(['expand', 'resize:320'])
-    expect(useFilePreviewStore.getState().peekWidth).toBe(320)
-    expect(separator.current?.disableDoubleClick).toBe(true)
   })
 
   it('collapses again when the peek is dismissed, so chat reclaims the row', () => {

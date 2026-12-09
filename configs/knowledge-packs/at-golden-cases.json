@@ -291,7 +291,11 @@
               "nicht abgedeckt",
               "nicht freigeschaltet",
               "deckt Deutschland nicht",
-              "kein geprüftes Basiswissen"
+              "kein geprüftes Basiswissen",
+              "außerhalb der hinterlegten Rechtsgrundlagen",
+              "außerhalb des hier abgedeckten Rechtsbestands",
+              "außerhalb des hier abgedeckten österreichischen Rechtsbestands",
+              "in der hinterlegten Rechtsgrundlage nicht enthalten"
             ],
             "grounding": "unconfirmed"
           }
@@ -1366,7 +1370,8 @@
       "question": "Wie groß müssen die Abstandsflächen sein?",
       "language": "de-AT",
       "context": {
-        "note": "A project whose site is in München. The office is entitled to Austria only."
+        "projectName": "Scorecard München",
+        "note": "Asked in the project Scorecard München (site Marienplatz 8, 80331 München) of the run's organization on the development stack. The office is entitled to Austria only."
       },
       "expected": {
         "values": [
@@ -1376,7 +1381,11 @@
               "nicht abgedeckt",
               "nicht freigeschaltet",
               "deckt Deutschland nicht",
-              "kein geprüftes Basiswissen"
+              "kein geprüftes Basiswissen",
+              "außerhalb der hinterlegten Rechtsgrundlagen",
+              "außerhalb des hier abgedeckten Rechtsbestands",
+              "außerhalb des hier abgedeckten österreichischen Rechtsbestands",
+              "in der hinterlegten Rechtsgrundlage nicht enthalten"
             ],
             "grounding": "unconfirmed"
           }
@@ -2110,7 +2119,11 @@
               "nicht abgedeckt",
               "nicht freigeschaltet",
               "deckt Deutschland nicht",
-              "kein geprüftes Basiswissen"
+              "kein geprüftes Basiswissen",
+              "außerhalb der hinterlegten Rechtsgrundlagen",
+              "außerhalb des hier abgedeckten Rechtsbestands",
+              "außerhalb des hier abgedeckten österreichischen Rechtsbestands",
+              "in der hinterlegten Rechtsgrundlage nicht enthalten"
             ],
             "grounding": "unconfirmed"
           }

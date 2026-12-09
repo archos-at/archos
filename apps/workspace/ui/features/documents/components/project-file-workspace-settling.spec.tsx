@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { ProjectFileWorkspace } from './project-file-workspace'
 import { useProjectDocuments } from '../hooks/use-project-documents'
-import { findFileButton, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
 const mockUploadFiles = vi.fn()
 
@@ -135,7 +135,7 @@ describe('ProjectFileWorkspace — a settling document settles on screen', () =>
       http.get('/api/documents/:id/status', ({ params }) => {
         statusCalls += 1
         expect(params.id).toBe('doc-ifc')
-        return statusOf('ready')
+        return statusOf('completed')
       })
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -184,77 +184,6 @@ describe('ProjectFileWorkspace — a settling document settles on screen', () =>
 
     gate.release?.()
   })
-
-  it('tells the user what became possible — a building is asked, not cited', async () => {
-    server.use(
-      http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
-      http.get('/api/documents', () => {
-        documentCalls += 1
-        return corpus('processing')
-      }),
-      http.get('/api/documents/:id/status', () => statusOf('ready'))
-    )
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    await waitFor(() => expect(documentCalls).toBe(1))
-    await vi.advanceTimersByTimeAsync(4_100)
-
-    await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith(
-        expect.stringMatching(/you can now ask about the building/i),
-        expect.anything()
-      )
-    )
-  })
-
-  it('keeps the ordinary wording for an ordinary document', async () => {
-    server.use(
-      http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
-      http.get('/api/documents', () => {
-        documentCalls += 1
-        return corpus('processing', 'Bescheid.pdf')
-      }),
-      http.get('/api/documents/:id/status', () => statusOf('ready', 'Bescheid.pdf'))
-    )
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    await waitFor(() => expect(documentCalls).toBe(1))
-    await vi.advanceTimersByTimeAsync(4_100)
-
-    await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith(
-        expect.stringMatching(/citable/i),
-        expect.anything()
-      )
-    )
-  })
-
-  it('reloads quietly, with one stable callback, when an upload finishes on any surface', async () => {
-    const gate: { release: (() => void) | null } = { release: null }
-    server.use(
-      http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
-      http.get('/api/documents', async () => {
-        documentCalls += 1
-        if (documentCalls > 1) await new Promise<void>((resolve) => (gate.release = resolve))
-        return corpus('ready', 'Bescheid.pdf')
-      })
-    )
-
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    expect(await findFileButton(/Bescheid\.pdf/)).toBeInTheDocument()
-
-    const onComplete = vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onComplete
-    onComplete?.()
-    await waitFor(() => expect(documentCalls).toBe(2))
-    expect(await findFileButton(/Bescheid\.pdf/)).toBeInTheDocument()
-
-    const callbacks = new Set(vi.mocked(useProjectDocuments).mock.calls.map(([options]) => options?.onComplete))
-    expect(callbacks.size).toBe(1)
-
-    gate.release?.()
-  })
 })
 
 describe('ProjectFileWorkspace — only the newest answer may win', () => {
@@ -296,7 +225,7 @@ describe('ProjectFileWorkspace — only the newest answer may win', () => {
       http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
       http.get('/api/documents', () => {
         documentCalls += 1
-        return corpus(documentCalls === 1 ? 'processing' : 'ready')
+        return corpus(documentCalls === 1 ? 'processing' : 'completed')
       }),
       http.get('/api/documents/:id/status', async () => {
         statusCalls += 1

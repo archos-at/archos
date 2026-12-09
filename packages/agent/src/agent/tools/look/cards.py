@@ -76,7 +76,6 @@ def note_look(
     resolved: Any,
     page: int,
     region: Any = None,
-    image_index: int | None = None,
     question: str = "",
     reading: str = "",
     revision_id: str | None = None,
@@ -85,20 +84,18 @@ def note_look(
     try:
         document = looked_document(resolved)
         box = clamp_region(region)
-        frame = "image" if image_index is not None else "page"
         item: dict[str, Any] = {
             "origin": "look",
             "page": max(1, int(page or 1)),
-            "frame": frame,
+            "frame": "page",
             "scope": "region" if box is not None else "overview",
         }
         optional = {
             "region": box,
-            "image_index": image_index,
             "revision_id": revision_id,
             "question": (question or "").strip()[:200] or None,
             "reading": (reading or "").strip()[:300] or None,
-            "where": _where(box) if frame == "page" else None,
+            "where": _where(box),
         }
         item.update({key: value for key, value in optional.items() if value is not None})
         number = _hold(document, item, read=(read or "").strip())
@@ -112,7 +109,6 @@ def note_look(
             shelf=document["shelf"],
             page=item["page"],
             region=box,
-            image_index=image_index,
             where=item.get("where"),
             question=item.get("question"),
             reading=item.get("reading"),

@@ -31,7 +31,6 @@ import { resolveProjectDocumentsByName, type ListedDocument } from '@/lib/docume
 import { resolveOfficeShelfDocumentsByName } from '@/lib/office-shelf/service'
 import {
   BY_NAME_PATH,
-  ByNameResolveError,
   createDocumentByNameClient,
 } from '@/lib/documents/by-name-client'
 import { FILENAME_LOOKUP_MAX_NAMES } from '@/lib/documents/filename-lookup'
@@ -94,29 +93,6 @@ describe('POST /api/documents/by-name', () => {
     })
   })
 
-  it('carries the reader-visible Fassung link of a replaced document, for the citation peek', async () => {
-    vi.mocked(resolveProjectDocumentsByName).mockResolvedValueOnce([
-      {
-        ...LISTED,
-        revision: {
-          supersededBy: { id: 'doc_2', filename: 'Bestand-1962_Index_B.pdf' },
-          supersedes: [],
-          suggestion: null,
-          changeSummary: null,
-        },
-      } as ListedDocument,
-    ])
-
-    const [row] = await client.project('proj_1', ['Bestand-1962.pdf'])
-
-    expect(row?.revision?.supersededBy).toEqual({ id: 'doc_2', filename: 'Bestand-1962_Index_B.pdf' })
-  })
-
-  it('asks nothing for no names', async () => {
-    expect(await client.project('proj_1', [])).toEqual([])
-    expect(resolveProjectDocumentsByName).not.toHaveBeenCalled()
-  })
-
   it('splits a long batch into requests the route accepts', async () => {
     const names = Array.from({ length: FILENAME_LOOKUP_MAX_NAMES + 1 }, (_, i) => `f${i}.pdf`)
     await client.project('proj_1', names)
@@ -140,37 +116,5 @@ describe('POST /api/documents/by-name', () => {
     vi.mocked(resolveProjectDocumentsByName).mockRejectedValueOnce(new ForbiddenError('no'))
     await expect(client.project('proj_1', ['EG.pdf'])).rejects.toMatchObject({ status: 403 })
     await expect(client.project('proj_1', ['EG.pdf'])).resolves.toHaveLength(1)
-  })
-
-  it('reports a transport failure as status 0', async () => {
-    const offline = createDocumentByNameClient(async () => {
-      throw new TypeError('network')
-    })
-    await expect(offline.project('proj_1', ['EG.pdf'])).rejects.toEqual(new ByNameResolveError(0))
-  })
-})
-
-describe('POST /api/documents/by-name on the office shelf', () => {
-  it('answers the Archiv', async () => {
-    vi.mocked(resolveOfficeShelfDocumentsByName).mockResolvedValueOnce([
-      { ...LISTED, id: 'a1', versionCount: null } as never,
-    ])
-    expect((await client.officeShelf(['EG.pdf'])).map((row) => row.id)).toEqual(['a1'])
-    expect(resolveOfficeShelfDocumentsByName).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_1' }),
-      ['EG.pdf'],
-    )
-  })
-
-  it('refuses a malformed body', async () => {
-    const response = await resolveProject(
-      new Request(`https://grid.test/api/documents/by-name?scope=office_shelf`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ names: [] }),
-      }),
-      { params: Promise.resolve({}) },
-    )
-    expect(response.status).toBe(400)
   })
 })

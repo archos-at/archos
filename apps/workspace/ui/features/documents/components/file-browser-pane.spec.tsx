@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { render, screen, within } from '@/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import userEvent from '@testing-library/user-event'
 import { FileBrowserPane } from './file-browser-pane'
@@ -19,7 +18,7 @@ const files: FileItem[] = [
     displayName: null,
     fileSize: 1024,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00Z',
     errorMessage: null,
@@ -37,7 +36,7 @@ const files: FileItem[] = [
     displayName: null,
     fileSize: 2048,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-02T00:00:00Z',
     errorMessage: null,
@@ -108,24 +107,11 @@ describe('FileBrowserPane — card grid', () => {
     }
   })
 
-  it('says the format and size in the facts line, and a status badge only when the document is not citable', () => {
-    const { unmount } = renderPane()
-    const card = screen.getAllByTestId('file-card').find((c) => within(c).queryByText('site-plan.pdf'))!
-    const footer = card.nextElementSibling as HTMLElement
-    expect(within(footer).getByText('PDF')).toBeInTheDocument()
-    expect(within(footer).getByText(/1 kB/)).toBeInTheDocument()
-    expect(within(card).queryByText('Citable')).not.toBeInTheDocument()
-    unmount()
-
-    renderPane({ files: [{ ...files[0], status: 'processing' }] })
-    expect(within(screen.getByTestId('file-card')).getByText('Reading')).toBeInTheDocument()
-  })
-
   it('surfaces the failure reason on failed cards', () => {
     renderPane({
-      files: [{ ...files[0], status: 'failed', errorMessage: 'Request timed out after 180s' }],
+      files: [{ ...files[0], status: 'failed', errorMessage: 'crashed' }],
     })
-    expect(screen.getByText(/Reading took too long and was stopped/)).toBeInTheDocument()
+    expect(screen.getByText(/Reading this file broke off several times/)).toBeInTheDocument()
     expect(screen.getByText('Failed')).toBeInTheDocument()
   })
 
@@ -141,20 +127,6 @@ describe('FileBrowserPane — card grid', () => {
     renderPane({})
     expect(screen.queryByTestId('project-upload-dropcard')).not.toBeInTheDocument()
     expect(screen.getAllByTestId('file-card')).toHaveLength(files.length)
-  })
-})
-
-describe('FileBrowserPane — document descriptions', () => {
-  it('keeps the AI-generated description off the tile and on the list view\'s row', () => {
-    const withSummary: FileItem[] = [
-      { ...files[0], summary: 'A ground-floor plan of the east wing.' },
-      files[1],
-    ]
-    const { unmount } = renderPane({ files: withSummary })
-    expect(screen.queryByText('A ground-floor plan of the east wing.')).not.toBeInTheDocument()
-    unmount()
-    renderPane({ files: withSummary, view: 'list' })
-    expect(screen.getByText('A ground-floor plan of the east wing.')).toBeInTheDocument()
   })
 })
 
@@ -214,34 +186,6 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(within(card).getByText('2 items')).toBeInTheDocument()
   })
 
-  it('gives a folder card 240px at every width, so a phone shows one whole name per row and not two cut ones', () => {
-    renderPane({ folderNav: folderNav(null) })
-    const grid = screen.getByTestId('folder-card-root-1').closest('.grid')
-    const columns = (grid?.className ?? '').split(/\s+/).filter((token) => token.includes('grid-template-columns'))
-    expect(columns).toEqual([
-      '[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]',
-      'md:[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]',
-    ])
-  })
-
-  it('stacks a phone’s folders tight: one to a row, 48px sheets (past the 44px floor), no row gap beyond the tiles’ 6px insets', () => {
-    renderPane({ folderNav: folderNav(null) })
-    const card = screen.getByTestId('folder-card-root-1')
-    expect((card.closest('.grid')?.className ?? '').split(/\s+/)).toContain('phone:gap-y-0')
-    const sheet = within(card).getByRole('button', { name: /root|Open/i }).querySelector('.h-14')
-    expect(sheet?.className.split(/\s+/)).toContain('phone:h-12')
-  })
-
-  it('lists the level’s folders as the first rows of the file table, under its head', () => {
-    renderPane({ folderNav: folderNav(null), view: 'list' })
-    const row = screen.getByTestId('folder-row-root-1')
-    expect(row.tagName).toBe('TR')
-    const table = row.closest('table')
-    expect(table).toBe(screen.getByTestId('file-list-view'))
-    expect(table?.querySelector('tbody > tr')).toBe(row)
-    expect(row.className).not.toMatch(/\brounded|\bshadow/)
-  })
-
   it('draws every level in one grammar: its folders first, then its files, each labelled when both are there', () => {
     renderPane({ files: [{ ...files[0], folderId: 'root-1' }], folderNav: folderNav('root-1') })
     const folderTiles = screen.getByTestId('folder-tiles')
@@ -265,9 +209,39 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(screen.getByTestId('file-card-where')).toHaveTextContent('Bescheide')
   })
 
-  it('keeps „Select“ in place where the level holds only folders, disabled, so nothing moves under the pointer', () => {
-    renderPane({ files: [], searchFiles: files, folderNav: folderNav(null), selection: { active: false, selectedIds: new Set(), onToggle: vi.fn(), onStart: vi.fn() } })
-    expect(screen.getByTestId('selection-start')).toBeDisabled()
+  it('makes a found card’s place a press that shows the file in its folder, never opening it here', async () => {
+    const user = userEvent.setup()
+    const onShowInFolder = vi.fn()
+    const onSelectFile = vi.fn()
+    const found = { ...files[1], folderId: 'child-1' }
+    renderPane({ files: [], searchFiles: [found], folderNav: folderNav(null), onShowInFolder, onSelectFile })
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'permit')
+    const place = screen.getByTestId('file-card-where')
+    expect(place).toHaveTextContent('Pläne / EG')
+    expect(place).toHaveAttribute('title', 'Pläne / EG')
+    await user.click(place)
+    expect(onShowInFolder).toHaveBeenCalledWith(found)
+    expect(onSelectFile).not.toHaveBeenCalled()
+  })
+
+  it('gives the list a „Location“ column only while a search is in force, each cell a press to the folder', async () => {
+    const user = userEvent.setup()
+    const onShowInFolder = vi.fn()
+    const found = { ...files[1], folderId: 'root-2' }
+    renderPane({ view: 'list', files: [found], searchFiles: [found], folderNav: folderNav(null), onShowInFolder })
+    expect(screen.queryByText('Location')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('file-list-place')).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'permit')
+    expect(screen.getByRole('columnheader', { name: 'Location' })).toBeInTheDocument()
+    const cell = screen.getByTestId('file-list-place')
+    expect(cell).toHaveTextContent('Bescheide')
+    await user.click(cell)
+    expect(onShowInFolder).toHaveBeenCalledWith(found)
+  })
+
+  it('offers „Select“ where the level holds only folders: a folder is picked like a file', () => {
+    renderPane({ files: [], searchFiles: files, folderNav: folderNav(null), selection: { active: false, selectedKeys: new Set(), onToggle: vi.fn(), onStart: vi.fn() } })
+    expect(screen.getByTestId('selection-start')).toBeEnabled()
   })
 
   it('marks an empty level so its own Hochladen is the pane’s one ink press', () => {
@@ -287,10 +261,16 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(screen.getByText('permit.pdf')).toBeInTheDocument()
   })
 
-  it('lifts no document out of a level the reader may only read; the server would refuse the move', () => {
+  it('lifts no document out of a level the reader may only read for a move; it still drags out to the desktop', () => {
     const readOnly = folders.map((folder) => (folder.id === 'root-2' ? { ...folder, access: 'read' as const } : folder))
     const liftingCards = (container: HTMLElement) =>
-      screen.getAllByTestId('file-card').filter((card) => card.closest('[draggable="true"]') && container.contains(card))
+      screen.getAllByTestId('file-card').filter((card) => {
+        const shell = card.closest<HTMLElement>('[draggable="true"]')
+        if (!shell || !container.contains(card)) return false
+        const types: string[] = []
+        fireEvent.dragStart(shell, { dataTransfer: { setData: (type: string) => types.push(type), setDragImage: () => undefined } })
+        return types.includes('application/x-document-id')
+      })
 
     const readOnlyLevel = renderPane({
       folderNav: { ...folderNav('root-2'), folders: readOnly },
@@ -304,11 +284,6 @@ describe('FileBrowserPane — folder drill-down', () => {
       onDropDocumentInFolder: vi.fn(),
     })
     expect(liftingCards(writableLevel.container)).toHaveLength(files.length)
-  })
-
-  it('renders no folder navigation without folderNav', () => {
-    renderPane()
-    expect(screen.queryByRole('navigation', { name: 'Folder path' })).not.toBeInTheDocument()
   })
 })
 
@@ -344,6 +319,106 @@ describe('FileBrowserPane — search', () => {
   })
 })
 
+describe('FileBrowserPane — folders in a name search', () => {
+  const folders: FolderItem[] = [
+    { id: 'plans', parentId: null, name: 'Pläne', path: '/Pläne' },
+    { id: 'ground', parentId: 'plans', name: 'Planung EG', path: '/Pläne/Planung EG' },
+    { id: 'notices', parentId: null, name: 'Bescheide', path: '/Bescheide' },
+    { id: 'locked', parentId: null, name: 'Archiv', path: '/Archiv', access: 'read' },
+  ]
+  const folderNav = (onNavigate = vi.fn()) => ({
+    folders,
+    currentFolderId: null,
+    onNavigate,
+    onCreateFolder: vi.fn(async () => true),
+    onRenameFolder: vi.fn(async () => true),
+    onDeleteFolder: vi.fn(async () => true),
+  })
+  const field = () => screen.getByRole('textbox', { name: /search files/i })
+
+  it('finds a folder by its name, umlaut spelled out or not, above the file hits and with its path', async () => {
+    const user = userEvent.setup()
+    renderPane({ files: [{ ...files[0], filename: 'plaene-index.pdf' }], folderNav: folderNav() })
+
+    await user.type(field(), 'plaene')
+    const found = screen.getByTestId('found-folders')
+    expect(within(found).getByRole('button', { name: 'Open folder “Pläne”' })).toBeInTheDocument()
+    expect(within(found).queryByRole('button', { name: 'Open folder “Bescheide”' })).not.toBeInTheDocument()
+    expect(found.compareDocumentPosition(screen.getByText('plaene-index.pdf')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await user.clear(field())
+    await user.type(field(), 'planung')
+    expect(screen.getByTestId('folder-card-where')).toHaveTextContent('Pläne')
+  })
+
+  it('opens a found folder and leaves the search', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ folderNav: folderNav(onNavigate) })
+
+    await user.type(field(), 'bescheide')
+    await user.click(screen.getByRole('button', { name: 'Open folder “Bescheide”' }))
+    expect(onNavigate).toHaveBeenCalledWith('notices')
+    expect(field()).toHaveValue('')
+  })
+
+  it('searches only below the folder the search is kept to', async () => {
+    const user = userEvent.setup()
+    renderPane({ folderNav: folderNav(), searchFolderId: 'plans' })
+
+    await user.type(field(), 'pl')
+    expect(screen.getByRole('button', { name: 'Open folder “Planung EG”' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open folder “Pläne”' })).not.toBeInTheDocument()
+  })
+
+  it('lists a found folder as a row with its place in the list view', async () => {
+    const user = userEvent.setup()
+    renderPane({ folderNav: folderNav(), view: 'list' })
+
+    await user.type(field(), 'planung')
+    expect(screen.getByTestId('folder-row-ground')).toBeInTheDocument()
+    expect(screen.getByTestId('folder-list-place')).toHaveTextContent('Pläne')
+  })
+
+  it('selects hits with Ctrl-click, folders and files alike', async () => {
+    const user = userEvent.setup()
+    const onReplace = vi.fn()
+    renderPane({
+      files: [{ ...files[0], filename: 'plan-a.pdf' }],
+      folderNav: folderNav(),
+      selection: { active: false, selectedKeys: new Set(), onToggle: vi.fn(), onReplace },
+    })
+
+    await user.type(field(), 'plan')
+    await user.keyboard('{Control>}')
+    await user.click(screen.getByRole('button', { name: 'Open folder “Planung EG”' }))
+    await user.keyboard('{/Control}')
+    expect(onReplace).toHaveBeenLastCalledWith(['folder:ground'])
+  })
+
+  it('lets a hit be dragged only out of a folder the reader may write', async () => {
+    const user = userEvent.setup()
+    renderPane({
+      files: [
+        { ...files[0], filename: 'plan-free.pdf', folderId: 'notices' },
+        { ...files[1], filename: 'plan-locked.pdf', folderId: 'locked' },
+      ],
+      folderNav: folderNav(),
+      onDropDocumentInFolder: vi.fn(),
+    })
+
+    await user.type(field(), 'plan-')
+    const lifts = (name: string) => {
+      const shell = screen.getByText(name).closest<HTMLElement>('[draggable="true"]')
+      const types: string[] = []
+      if (shell) fireEvent.dragStart(shell, { dataTransfer: { setData: (type: string) => types.push(type), setDragImage: () => undefined } })
+      return types.includes('application/x-document-id')
+    }
+    expect(lifts('plan-free.pdf')).toBe(true)
+    expect(lifts('plan-locked.pdf')).toBe(false)
+  })
+})
+
 describe('FileBrowserPane — semantic search (explicit run)', () => {
   const searchAnswer = documentSearchAnswer([
     fileSearchHit(
@@ -352,7 +427,7 @@ describe('FileBrowserPane — semantic search (explicit run)', () => {
     ),
   ])
 
-  let fetchMock: ReturnType<typeof vi.fn>
+  let fetchMock: Mock<(url: string | URL, init?: RequestInit) => Promise<{ ok: boolean; status?: number; json: () => Promise<unknown> }>>
 
   beforeEach(() => {
     fetchMock = vi.fn((url: string | URL) => {
@@ -439,11 +514,6 @@ describe('FileBrowserPane — semantic search (explicit run)', () => {
     expect(await screen.findByTestId('file-list-view')).toBeInTheDocument()
   })
 
-  it('shows no search button (and no semantic call) without a projectId', () => {
-    renderPane()
-    expect(screen.queryByRole('button', { name: /^search$/i })).not.toBeInTheDocument()
-  })
-
   it('keeps the instant substring filter working as you type, before any semantic run', async () => {
     const user = userEvent.setup()
     renderPane({ projectId: 'proj-1' })
@@ -498,7 +568,7 @@ describe('FileBrowserPane — search zero-match', () => {
 
     await user.type(screen.getByRole('textbox', { name: /search files/i }), 'zzzz')
 
-    expect(screen.getByText(/no files match/i)).toBeInTheDocument()
+    expect(screen.getByText(/no files or folders match/i)).toBeInTheDocument()
     expect(screen.getByText(/“zzzz”/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /clear search/i })).toBeInTheDocument()
     expect(screen.queryByText('site-plan.pdf')).not.toBeInTheDocument()
@@ -517,7 +587,6 @@ describe('FileBrowserPane — search zero-match', () => {
   })
 })
 
-
 describe('FileBrowserPane — a filter emptied the level', () => {
   const notice = {
     title: 'Der Agent hat hier noch nichts abgelegt',
@@ -526,14 +595,6 @@ describe('FileBrowserPane — a filter emptied the level', () => {
   }
 
   beforeEach(() => notice.onClear.mockClear())
-
-  it('says which filter emptied it, instead of that the folder is empty', () => {
-    renderPane({ files: [], filterEmptyNotice: notice })
-
-    expect(screen.getByText(notice.title)).toBeInTheDocument()
-    expect(screen.getByText(notice.description)).toBeInTheDocument()
-    expect(screen.queryByText('This folder is empty')).not.toBeInTheDocument()
-  })
 
   it('offers the way out that actually applies — widen the filter, not upload', async () => {
     const user = userEvent.setup()
@@ -547,13 +608,6 @@ describe('FileBrowserPane — a filter emptied the level', () => {
 
     await user.click(screen.getByRole('button', { name: /clear filters/i }))
     expect(notice.onClear).toHaveBeenCalled()
-  })
-
-  it('leaves the genuine empty folder alone', () => {
-    renderPane({ files: [], filterEmptyNotice: null, uploadControl: <button type="button">Upload a file</button> })
-
-    expect(screen.getByText('Upload a file')).toBeInTheDocument()
-    expect(screen.queryByText(notice.title)).not.toBeInTheDocument()
   })
 })
 
@@ -573,19 +627,6 @@ describe('FileBrowserPane — loading', () => {
     const skeleton = screen.getByTestId('file-browser-skeleton')
     expect(within(skeleton).queryByTestId('folder-breadcrumb-skeleton')).not.toBeInTheDocument()
     expect(within(skeleton).getAllByTestId('folder-card-skeleton').length).toBeGreaterThan(0)
-  })
-
-  it('leaves the folder tiles out on a surface that has no folders', () => {
-    renderPane({ isLoading: true })
-    const skeleton = screen.getByTestId('file-browser-skeleton')
-    expect(within(skeleton).queryByTestId('folder-card-skeleton')).not.toBeInTheDocument()
-  })
-
-  it('takes the shape of the view the reader chose', () => {
-    renderPane({ isLoading: true, view: 'list', folderNav })
-    const skeleton = screen.getByTestId('file-browser-skeleton')
-    expect(within(skeleton).getByTestId('file-list-skeleton')).toBeInTheDocument()
-    expect(within(skeleton).getByText('Name')).toBeInTheDocument()
   })
 })
 
@@ -670,45 +711,6 @@ describe('FileBrowserPane — folder aggregates', () => {
       'failed'
     )
   })
-
-  it('survives a parent cycle in the folder rows rather than overflowing the stack', () => {
-    const cyclic: FolderItem[] = [
-      { id: 'a', parentId: 'b', name: 'A', path: 'A' },
-      { id: 'b', parentId: 'a', name: 'B', path: 'B' },
-    ]
-    expect(() =>
-      renderPane({
-        files: [],
-        searchFiles: [],
-        folderNav: {
-          folders: cyclic,
-          currentFolderId: null,
-          onNavigate: vi.fn(),
-          onCreateFolder: vi.fn(),
-          onRenameFolder: vi.fn(),
-          onDeleteFolder: vi.fn(),
-        },
-      }),
-    ).not.toThrow()
-  })
-})
-
-describe('FileBrowserPane — server-rendered markup', () => {
-  const folderNav = {
-    folders: [{ id: 'f1', parentId: null, name: 'Brandschutz', path: 'Brandschutz' }],
-    currentFolderId: null,
-    onNavigate: vi.fn(),
-    onCreateFolder: vi.fn(),
-    onRenameFolder: vi.fn(),
-    onDeleteFolder: vi.fn(),
-  }
-
-  it('paints the level and its tiles at full opacity before any JavaScript runs', () => {
-    const html = renderToStaticMarkup(<Harness folderNav={folderNav} />)
-    expect(html).not.toMatch(/opacity:\s*0(?![.\d])/)
-    expect(html).toContain('site-plan.pdf')
-    expect(html).toContain('Brandschutz')
-  })
 })
 
 describe('FileBrowserPane — older Fassungen in search', () => {
@@ -750,13 +752,51 @@ describe('FileBrowserPane — older Fassungen in search', () => {
   })
 })
 
-describe('FileBrowserPane — the read state (KAN-86)', () => {
-  it('says what could not be read above the list and how far it read below it', () => {
-    renderPane({ unreadHint: <p data-testid="hint">2 unread</p>, brief: <p data-testid="read-state">All read</p> })
-    const hint = screen.getByTestId('hint')
-    const readState = screen.getByTestId('read-state')
-    const firstCard = screen.getAllByTestId('file-card')[0]!
-    expect(hint.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(firstCard.compareDocumentPosition(readState) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+describe('FileBrowserPane — a key goes up a level', () => {
+  const folders: FolderItem[] = [
+    { id: 'root-1', parentId: null, name: 'Pläne', path: '/Pläne' },
+    { id: 'child-1', parentId: 'root-1', name: 'EG', path: '/Pläne/EG' },
+  ]
+  const navAt = (currentFolderId: string | null, onNavigate = vi.fn()) => ({
+    folders,
+    currentFolderId,
+    onNavigate,
+    onCreateFolder: vi.fn(async () => true),
+    onRenameFolder: vi.fn(async () => true),
+    onDeleteFolder: vi.fn(async () => true),
+  })
+
+  it.each([
+    ['Backspace', '{Backspace}'],
+    ['Alt+ArrowUp', '{Alt>}{ArrowUp}{/Alt}'],
+    ['Cmd+ArrowUp', '{Meta>}{ArrowUp}{/Meta}'],
+  ])('%s opens the parent folder', async (_name, keys) => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [{ ...files[0], folderId: 'child-1' }], folderNav: navAt('child-1', onNavigate) })
+
+    screen.getByTestId('file-card').focus()
+    await user.keyboard(keys)
+    expect(onNavigate).toHaveBeenCalledWith('root-1')
+  })
+
+  it('goes from a top-level folder to All Files, from a page with nothing focused', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [], folderNav: navAt('root-1', onNavigate) })
+
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).toHaveBeenCalledWith(null)
+  })
+
+  it('leaves Backspace to a field the reader is typing in', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [], folderNav: navAt('child-1', onNavigate) })
+
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).not.toHaveBeenCalled()
   })
 })

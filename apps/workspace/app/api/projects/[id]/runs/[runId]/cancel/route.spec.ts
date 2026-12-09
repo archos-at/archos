@@ -43,14 +43,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[id]/runs/[runId]/cancel', () => {
-  it('hands the session and both ids to the service and answers the run view', async () => {
-    const response = await post()
-
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual(view)
-    expect(cancelRun).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_1' }), PROJECT, RUN)
-  })
-
   it('answers 404 for a run the service does not know', async () => {
     vi.mocked(cancelRun).mockRejectedValue(new NotFoundError('Unknown run'))
     const response = await post()

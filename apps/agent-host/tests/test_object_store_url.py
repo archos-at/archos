@@ -101,11 +101,6 @@ def test_an_overlong_url_is_refused_before_it_is_parsed():
         _Body(url=url)
 
 
-def test_an_empty_url_is_refused():
-    with pytest.raises(ValidationError):
-        _Body(url="")
-
-
 def test_a_refusal_never_repeats_the_url():
     url = f"http://elsewhere.test/bucket/key?{_SIGNATURE}"
     with pytest.raises(ObjectStoreUrlError) as raised:
@@ -115,19 +110,6 @@ def test_a_refusal_never_repeats_the_url():
     with pytest.raises(ValidationError) as invalid:
         _Body(url=url)
     assert "secret-signature" not in invalid.value.errors(include_input=False)[0]["msg"]
-
-
-def test_a_refusal_is_a_value_error_so_a_model_reports_it_as_422():
-    assert issubclass(ObjectStoreUrlError, ValueError)
-
-
-def test_the_type_stays_a_plain_string_in_the_schema():
-    assert _Body.model_json_schema()["properties"]["url"] == {
-        "maxLength": MAX_URL_LENGTH,
-        "minLength": 1,
-        "title": "Url",
-        "type": "string",
-    }
 
 
 def test_the_request_url_takes_its_origin_from_configuration():

@@ -1,18 +1,16 @@
 import 'server-only'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
-import { NotFoundError } from '@/lib/api/errors'
 import type { Document } from '@/lib/db/schema/documents'
-import { s3Client } from '@/lib/s3'
-import { resolveDocumentBucket } from '@/lib/storage/bucket'
+import { files } from '@/lib/files/client'
+import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
+import { answered } from './file-answers'
+import { fileOf } from './file-of'
 
 export async function storedFileOf(
-  document: Pick<Document, 'storageBucket' | 'storageKey' | 'contentType'>,
+  document: Pick<Document, 'organizationId' | 'fileId' | 'contentType'>,
   name: string
 ): Promise<File> {
-  const object = await s3Client.send(
-    new GetObjectCommand({ Bucket: resolveDocumentBucket(document.storageBucket), Key: document.storageKey })
-  )
-  const bytes = await object.Body?.transformToByteArray()
-  if (!bytes) throw new NotFoundError('The file’s stored bytes could not be read.')
-  return new File([new Uint8Array(bytes)], name, { type: document.contentType ?? object.ContentType ?? 'application/octet-stream' })
+  const stored = await answered(files.bytes(document.organizationId, fileOf(document)))
+  return new File([await stored.arrayBuffer()], name, {
+    type: document.contentType ?? stored.headers.get('content-type') ?? UNKNOWN_CONTENT_TYPE,
+  })
 }

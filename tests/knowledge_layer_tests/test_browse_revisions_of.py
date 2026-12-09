@@ -320,7 +320,7 @@ def scope(monkeypatch):
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("archiv_1", Shelf.OFFICE_SHELF)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     set_turn_documents(
         [
             _doc("Plan_Index_A.pdf"),
@@ -336,10 +336,6 @@ class TestTheTool:
     async def _call(self, **kwargs) -> str:
         async with list_files(ListFilesConfig(), _builder()) as info:
             return await info.single_fn(info.input_schema(**kwargs))
-
-    async def test_the_argument_is_in_the_schema(self, scope):
-        async with list_files(ListFilesConfig(), _builder()) as info:
-            assert "revisions_of" in info.input_schema.model_fields
 
     async def test_it_returns_the_chain_instead_of_a_listing(self, scope):
         text = await self._call(revisions_of="Plan_Index_A.pdf", shelf="project")
@@ -511,7 +507,7 @@ def two_documents(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the co
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     set_turn_documents(
         [
             _doc("Raumliste Entwurf.xlsx"),

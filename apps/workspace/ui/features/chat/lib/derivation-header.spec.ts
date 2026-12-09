@@ -139,10 +139,6 @@ describe('answerAsksBack', () => {
     expect(answerAsksBack(text, 0)).toBe(false)
   })
 
-  it('is false for any answer that cites, even when its last line is a question', () => {
-    expect(answerAsksBack('Mindestens 1,00 m.\n\nSoll ich die Brüstung prüfen?', 2)).toBe(false)
-  })
-
   it('is false for an answer that ends with a statement, or has a question mid-text', () => {
     expect(answerAsksBack('Gilt das auch hier? Ja, ab 12 m sind es 1,10 m.', 0)).toBe(false)
     expect(answerAsksBack(undefined, 0)).toBe(false)

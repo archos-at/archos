@@ -17,6 +17,6 @@ describe('the old office-shelf URLs', () => {
 
   it('keep /api/archiv/* answering through a rewrite', async () => {
     const rewrites = await nextConfig.rewrites?.()
-    expect(rewrites).toEqual([{ source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' }])
+    expect(rewrites).toContainEqual({ source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' })
   })
 })

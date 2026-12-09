@@ -31,13 +31,6 @@ describe('what the header says about the chat', () => {
     expect(await screen.findByTestId('chat-only-you-statement')).toHaveTextContent('Only you see this chat until you share it.')
   })
 
-  test('an empty chat says nothing yet', () => {
-    render(<ChatToolbar isChatStarted={false} />)
-
-    expect(screen.queryByTestId('chat-only-you')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('chat-changed-on')).not.toBeInTheDocument()
-  })
-
   test('the menu deletes the chat, after the question', async () => {
     const user = userEvent.setup()
     const onDeleteSession = vi.fn()

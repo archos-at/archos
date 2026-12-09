@@ -1,8 +1,9 @@
 import type { LangfuseConfig } from "./langfuse";
 import type { PostgresConfig } from "./postgres";
 import type { SeaweedfsConfig } from "./seaweedfs";
-import { ingestJobsAtCeiling, type BffJobsConfig, type IngestWorkerConfig } from "./workers";
+import type { BffJobsConfig } from "./workers";
 import { BACKGROUND_WORK } from "./background-work";
+import { filesLearnedPushes, filesPgConnections, type FilesConfig } from "./files";
 import {
   KEDA_SCALER_CONNECTION_LIMIT,
   POOLED_POOLS,
@@ -19,20 +20,19 @@ export interface PgConnectionBudget {
   total: number;
 }
 
-type PgBudgetInputs = { postgres: PostgresConfig; ingestWorker: IngestWorkerConfig; langfuse: LangfuseConfig; seaweedfs: SeaweedfsConfig; bffJobs: BffJobsConfig };
+type PgBudgetInputs = { postgres: PostgresConfig; langfuse: LangfuseConfig; seaweedfs: SeaweedfsConfig; bffJobs: BffJobsConfig; files: FilesConfig };
 
 export function pgConnectionBudget(cfg: PgBudgetInputs): PgConnectionBudget {
   const { instances, poolSize } = cfg.postgres.pooler;
   const pooled = instances * (POOLED_POOLS.length * poolSize + POSTGRES_POOLER.authConnections);
   const filerOnPostgres = cfg.seaweedfs.topology === "split" && cfg.seaweedfs.filerStore === "postgres";
-  const ingestJobsInFlight = ingestJobsAtCeiling(cfg.ingestWorker);
   const reserve = [
     { name: "superuser_reserved_connections", connections: POSTGRES_DIRECT_RESERVE.superuser },
     { name: "CloudNativePG (instance manager, exporter, backup)", connections: POSTGRES_DIRECT_RESERVE.cnpg },
     { name: "job SSE LISTEN streams", connections: POSTGRES_DIRECT_RESERVE.sseListen },
     {
-      name: "session advisory locks (ingest jobs in flight + background)",
-      connections: ingestJobsInFlight + POSTGRES_DIRECT_RESERVE.sessionLocksBackground,
+      name: "session advisory locks (learned pushes in flight + background)",
+      connections: filesLearnedPushes(cfg.files) + POSTGRES_DIRECT_RESERVE.sessionLocksBackground,
     },
     { name: "migration and bootstrap Jobs", connections: POSTGRES_DIRECT_RESERVE.bootstrapJobs },
     { name: "KEDA scaler login", connections: KEDA_SCALER_CONNECTION_LIMIT },
@@ -41,6 +41,7 @@ export function pgConnectionBudget(cfg: PgBudgetInputs): PgConnectionBudget {
       name: "SeaweedFS filer store",
       connections: filerOnPostgres ? cfg.seaweedfs.filerReplicas * POSTGRES_DIRECT_RESERVE.filerPerReplica : 0,
     },
+    { name: "file service (its pool per replica, plus one surge replica)", connections: filesPgConnections(cfg.files) },
   ];
   const reserveTotal = reserve.reduce((sum, part) => sum + part.connections, 0);
   return { limit: Number(POSTGRES_TUNING.maxConnections), pooled, reserve, reserveTotal, total: pooled + reserveTotal };

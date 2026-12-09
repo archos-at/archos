@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-12
 fixes:
   - >
     An answer that itself says something it relies on is still open or not

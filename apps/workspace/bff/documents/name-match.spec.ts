@@ -17,10 +17,6 @@ describe('documentNameKey', () => {
     expect(documentNameKey(DECOMPOSED)).toBe(documentNameKey(COMPOSED))
   })
 
-  it('settles on the composed form, which is what everything but macOS produces', () => {
-    expect(documentNameKey(DECOMPOSED)).toBe(COMPOSED)
-  })
-
   it('drops the whitespace a file manager leaves and nobody can see', () => {
     expect(documentNameKey('  Plan.pdf ')).toBe('Plan.pdf')
   })

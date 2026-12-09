@@ -169,6 +169,7 @@ def _turn_state(
         data_sources=inputs.data_sources,
         available_documents=inventory.available_documents,
         in_flight_documents=inventory.in_flight_documents,
+        still_reading_documents=inventory.still_reading,
         collection_scope=[entry.collection for entry in header_scope] if header_scope is not None else None,
         focus_file_name=inputs.focus_file_name,
         focus_shelf=inputs.focus_shelf,

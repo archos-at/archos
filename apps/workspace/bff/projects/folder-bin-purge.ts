@@ -7,7 +7,7 @@ import { lockConversationAudience, recordSourceFolders } from '@/lib/conversatio
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { eraseShelfDocument } from '@/lib/documents/document-edits'
-import { shelfProjectId, type SharedShelf } from '@/lib/documents/shelf'
+import { shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { getDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content'
 import { inPool } from '@/lib/utils/in-pool'
 import { binEntryFor, binPolicyOf } from './bin-shelf'
@@ -174,7 +174,7 @@ async function purgeClaimedNow(organizationId: string, folderId: string, claim: 
 
 export async function purgeFolderFromBinNow(
   session: AuthorizedSession,
-  input: { shelf: SharedShelf; folderId: string },
+  input: { shelf: DocumentShelf; folderId: string },
   request?: Request
 ): Promise<FolderPurgeResult> {
   await binPolicyOf(input.shelf).assertMayPurge(session)

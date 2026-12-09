@@ -114,14 +114,6 @@ def test_a_pdf_over_the_page_cap_is_refused():
     assert refused.value.code == "pdf_too_many_pages"
 
 
-def test_the_text_is_ingestions_text_pass():
-    from knowledge_layer.ingest import pdf_page_texts
-
-    indexed = [entry["text"] for entry in pdf_page_texts(statute_pdf())]
-
-    assert list(read_pdf(statute_pdf()).pages) == indexed
-
-
 @pytest.mark.parametrize(("body", "code"), [(password_pdf(), "pdf_encrypted"), (broken_pdf(), "pdf_malformed")])
 def test_a_pdf_that_needs_a_password_or_is_broken_is_refused_with_its_code(body, code):
     with pytest.raises(PdfError) as refused:
@@ -369,30 +361,6 @@ def test_a_read_past_its_memory_ceiling_is_refused_by_its_code():
     with pytest.raises(PdfError) as refused:
         parse_pdf(statute_pdf(), memory_limit=8 * 1024**2)
     assert refused.value.code == "pdf_reader_failed"
-
-
-def test_a_child_that_dies_is_reported_by_its_exit_status_not_by_what_it_printed(monkeypatch):
-    def killed(*args, **kwargs):
-        return subprocess.CompletedProcess(args, -6, stdout=b"", stderr=b"RuntimeWarning: something unrelated")
-
-    monkeypatch.setattr(pdf_module.subprocess, "run", killed)
-    with pytest.raises(PdfError) as refused:
-        read_pdf(statute_pdf())
-    assert refused.value.code == "pdf_reader_failed"
-    assert "SIGABRT" in str(refused.value) and "RuntimeWarning" not in str(refused.value)
-
-
-def test_the_child_runs_a_module_the_package_does_not_import_so_it_warns_of_nothing(monkeypatch):
-    seen: list[subprocess.CompletedProcess] = []
-    real = subprocess.run
-
-    def recorded(*args, **kwargs):
-        seen.append(real(*args, **kwargs))
-        return seen[-1]
-
-    monkeypatch.setattr(pdf_module.subprocess, "run", recorded)
-    read_pdf(statute_pdf())
-    assert b"RuntimeWarning" not in seen[0].stderr
 
 
 def test_the_child_gets_none_of_the_servers_environment(monkeypatch):

@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-12-01
 operators:
   - >
     Every model call in the traces now shows how many input tokens came

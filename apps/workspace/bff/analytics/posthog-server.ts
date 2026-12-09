@@ -33,6 +33,8 @@ export type ServerEvent =
   | 'annotation_closed'
   | 'annotation_reopened'
   | 'annotation_carried'
+  | 'annotations_bcf_exported'
+  | 'annotations_bcf_imported'
   | 'llm_usage_hourly'
   | 'llm_usage_by_outcome'
   | 'organization_budget_snapshot'

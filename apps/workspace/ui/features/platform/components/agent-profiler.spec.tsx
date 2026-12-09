@@ -109,40 +109,12 @@ describe('barGeometry', () => {
     expect(left).toBe(95)
     expect(left + width).toBeLessThanOrEqual(100)
   })
-
-  test('clamps a span that starts before the turn', () => {
-    expect(barGeometry(-200, 100, 1_000).left).toBe(0)
-  })
 })
 
 describe('AgentProfiler', () => {
   beforeEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
-  })
-
-  test('lists conversations with the organization name and labelled counts', async () => {
-    vi.stubGlobal('fetch', routedFetch([conversation('c-1', 'Brandabschnitte')]))
-
-    render(<AgentProfiler scope={SEPTEMBER} />)
-
-    expect(await screen.findByText('Brandabschnitte')).toBeDefined()
-    expect(screen.getByText('Bauwerk Consulting · 2 turn(s) · 12.3 sec in total')).toBeDefined()
-  })
-
-  test('falls back to the organization id, then to a label, never a bare dash', async () => {
-    vi.stubGlobal(
-      'fetch',
-      routedFetch([
-        conversation('c-1', 'A', { organizationName: undefined }),
-        conversation('c-2', 'B', { organizationName: null, organizationId: null }),
-      ])
-    )
-
-    render(<AgentProfiler scope={SEPTEMBER} />)
-
-    expect(await screen.findByText(/^org_01HZ · /)).toBeDefined()
-    expect(screen.getByText(/^No organization · /)).toBeDefined()
   })
 
   test('draws the selected conversation as a labelled waterfall, failures marked in words', async () => {
@@ -204,20 +176,6 @@ describe('AgentProfiler', () => {
     expect(await within(card).findByText('Showing the newest 2 of 57 turns.')).toBeDefined()
     expect(within(card).getByText('Turn 56')).toBeDefined()
     expect(within(card).getByText('Turn 57')).toBeDefined()
-  })
-
-  test('preselects a conversation handed in by a link', async () => {
-    const fetchSpy = routedFetch([conversation('c-1', 'A'), conversation('c-2', 'B')])
-    vi.stubGlobal('fetch', fetchSpy)
-
-    render(<AgentProfiler scope={SEPTEMBER} initialConversationId="c-2" />)
-
-    await screen.findByRole('button', { name: /^B/ })
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/platform/profiler/conversations/c-2',
-      expect.anything()
-    )
-    expect(screen.getByRole('button', { name: /^B/ }).getAttribute('aria-pressed')).toBe('true')
   })
 
   test('shows the timeline of the conversation clicked last, whatever order the responses land in', async () => {

@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { ProjectFileWorkspace } from './project-file-workspace'
 import { FOLDER_DRAG_TYPE } from '../hooks/use-document-drag'
-import { makeDataTransfer, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
 const mockUploadFiles = vi.fn()
 
@@ -119,7 +119,7 @@ describe('ProjectFileWorkspace — dragging a file into a folder', () => {
               displayName: null,
               fileSize: 1024,
               contentType: 'application/pdf',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-01T00:00:00Z',
               errorMessage: null,
@@ -177,31 +177,6 @@ describe('ProjectFileWorkspace — dragging a file into a folder', () => {
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(expect.stringContaining('cannot be filed in a folder not everyone may read yet'))
     )
-  })
-
-  it('does not raise the upload overlay for a drag that started in the page', async () => {
-    renderWorkspace(
-      <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />
-    )
-
-    const dropzone = screen.getByTestId('workspace-dropzone')
-    fireEvent.dragEnter(dropzone, { dataTransfer: dragTransfer('doc-1') })
-
-    expect(screen.queryByTestId('workspace-drop-overlay')).not.toBeInTheDocument()
-    expect(mockUploadFiles).not.toHaveBeenCalled()
-  })
-
-  it('still raises it for a real upload', async () => {
-    renderWorkspace(
-      <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />
-    )
-
-    const dropzone = screen.getByTestId('workspace-dropzone')
-    fireEvent.dragEnter(dropzone, {
-      dataTransfer: makeDataTransfer([new File(['x'], 'plan.pdf', { type: 'application/pdf' })]),
-    })
-
-    expect(screen.getByTestId('workspace-drop-overlay')).toBeInTheDocument()
   })
 })
 

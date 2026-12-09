@@ -9,7 +9,7 @@ Opening the app (`/app`) opens **Neuer Chat** in the area you last worked in: th
 The **project overview** („Projektübersicht“) is no longer a home page: it is a window over the page you are on, like search. It opens at once, from the wordmark at the top of the rail (from Persönlich as well as from a project), **Übersicht** at the foot of the project picker, the search palette's **Alle Projekte**, the shortcut G then P, and the phone's project list; from the keyboard it stands at once, from a click it rises (on a phone from the bottom). Nothing underneath changes or reloads, and Escape or its close button brings you back to it. Opened by its address `/app/projects` (a link, a bookmark, a reload), it stands over a page of its own, and closing it opens the app where `/app` would.
 
 - **Order.** Active projects first, the ones *you* last worked in at the top ("worked in" means a message you wrote in one of its conversations, so a colleague's busy week never reorders your overview); then paused projects, then closed ones.
-- **Cards, then a list.** The first six projects in that order are cards; every other one follows under **Weitere Projekte** as a row. The title, **Neues Projekt** and the search stand still; the cards, the list and **Recently deleted** scroll under them inside the window, fading at the top once you have scrolled and at the bottom while more lies below. On a phone a row drops the clock before its date, so the date fits. A card shows the project's name, a gear to its **Projekteinstellungen**, and one line: its city and its phase („Wien · Einreichplanung“), or **Paused** / **Closed** for a project that is not active; a card without that line is only as tall as its name. A row shows the same name and line, when you last worked in it (or, if you never did, when the project last changed), and the gear, always in view. The project you are in is outlined. Clicking a card or a row opens the project in the section you last used.
+- **Cards, then a list.** The first six projects in that order are cards; every other one follows under **Weitere Projekte** as a row. The title, **Neues Projekt** and the search stand still; the cards, the list and **Recently deleted** scroll under them inside the window, fading at the top once you have scrolled and at the bottom while more lies below. On a phone a row drops the clock before its date, so the date fits. A card shows the project's name, a gear to its **Projekteinstellungen**, and one line: its city and its phase („Wien · Einreichplanung“), or **Paused** / **Closed** for a project that is not active; a card without that line is only as tall as its name. A row shows the same name and line, when you last worked in it (or, if you never did, when the project last changed), and the gear, always in view. The project you are in is outlined. Clicking a card or a row switches to that project on the page you are on (see [Switching projects](#switching-projects)).
 - **Search** („Projekt suchen …“) runs over every project, cards and rows alike, by name, place or brief, and shows the matches as rows.
 - **New project** sits beside the title; **Neues Projekt** in the picker or the palette, and `/app/projects?new=1`, open the overview with its dialog already open.
 - Organization admins additionally see **Recently deleted** under the cards, from which soft-deleted projects can be restored during the grace period.
@@ -17,6 +17,21 @@ The **project overview** („Projektübersicht“) is no longer a home page: it 
 The project picker in the rail opens on a search (focused with a mouse; on a touch screen the keyboard waits for a tap) and one list, **Projekte**, of the five projects you opened last in this browser, the overview's order filling up the five; the project you are in is always among them, in the last place if it would not have made the cut. **Alle Projekte anzeigen**, with the number left out, unfolds every running project in place, in that order (the cursor moves to the first project it added), and the search finds any running project by name, the ones behind the five included; closed projects stay in the overview. Every row carries a gear to that project's **Projekteinstellungen**: on the current row always, on another row while the pointer or the cursor is on it, and on every row of a touch screen. Choosing the current row only closes the menu. Under a rule, two equal buttons: **Übersicht** (the overview above) and **Neues Projekt**. On a phone the project sheet lists the same five, under **Zuletzt geöffnet** when all five were opened there and under **Projekte** otherwise, each with its gear, and the same row to unfold the rest; it ends in **Übersicht** and **Neues Projekt**.
 
 Source: `apps/workspace/app/app/page.tsx`, `apps/workspace/ui/components/shell/landing.ts`, `apps/workspace/ui/components/projects/project-overview.tsx`, `apps/workspace/ui/components/shell/project-switcher.tsx`
+
+### Switching projects
+
+Switching to another project, from the picker or the overview, keeps you on the page you are on: from **Files** you land in the other project's **Files**, from **Projekteinstellungen › Gedächtnis** in its **Gedächtnis**. What belongs only to the project you left stays behind:
+
+| You are on | You land on |
+|---|---|
+| Chat, with a conversation open | the other project's new chat |
+| Files, inside a folder | its Files, at the top |
+| A mail under Files › Mail | its Mail list |
+| Automation, on a tab or view | its Automation, same tab and view |
+| Settings › Members or Usage (they need rights you may not have there) | its Settings |
+| The intake or setup of a project, or a page outside any project | its Chat |
+
+Source: `apps/workspace/ui/components/shell/project-switch-target.ts`
 
 ## Creating a project
 
@@ -71,8 +86,8 @@ Upload documents via the **Documents** tab. The upload flow:
 
 1. File is uploaded to SeaweedFS (S3-compatible object storage).
 2. A `documents` row is created in PostgreSQL with status `uploaded`.
-3. A presigned URL is generated and sent to `POST /v1/ingest` on the Python backend.
-4. The backend downloads the file and submits it to the knowledge ingestor.
+3. The document is declared to the file service.
+4. The file service reads the file and makes its passages searchable.
 5. Document status transitions: `uploaded` → `pending` → `processed` / `failed`.
 
 Documents are listed with their filename, content type, file size, status, and creation date.

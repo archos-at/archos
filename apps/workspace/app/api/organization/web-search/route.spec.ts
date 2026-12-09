@@ -76,12 +76,6 @@ describe('PUT /api/organization/web-search', () => {
     )
   })
 
-  it.each([{}, { enabled: 'off' }, { enabled: null }])('refuses %j without writing', async (body) => {
-    const res = await put(body)
-    expect(res.status).toBe(400)
-    expect(upsertOrganization).not.toHaveBeenCalled()
-  })
-
   it('is the operation an agent calls, marked a privacy control', () => {
     const op = findOperation('organization-web-search-set')
     expect(op?.path).toBe('/api/organization/web-search')

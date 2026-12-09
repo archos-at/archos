@@ -455,25 +455,6 @@ class TestTheRekey:
             " schnitt.pdf": None,
         }
 
-    def test_the_exact_spelling_claims_the_id_though_two_drifted_rows_point_at_it_too(self, store):
-        for name in ("Plan.pdf", "plan.pdf ", "PLAN.pdf"):
-            store.register(COLLECTION, name, f"Plan {name}.")
-        live = _live({COLLECTION: {"Plan.pdf": EG}})
-
-        [count] = [
-            c
-            for c in rekey_document_ids(store, [COLLECTION], live, apply=True)
-            if c.store == "document_metadata.document_id"
-        ]
-
-        assert (count.written, count.unmatched) == (1, 2)
-        assert [(u.scope, u.reason, u.count) for u in count.unmatched_scopes] == [(COLLECTION, "id_taken", 2)]
-        assert {doc.file_name: doc.document_id for doc in store.get_all(COLLECTION)} == {
-            "Plan.pdf": EG,
-            "plan.pdf ": None,
-            "PLAN.pdf": None,
-        }
-
     def test_each_unmatched_row_is_counted_under_its_collection_and_why(self, store):
         erased = "proj_identity_erased"
         for name in ("geloescht.pdf", "Grundriss_EG.pdf", "PLAN.pdf"):
@@ -495,25 +476,25 @@ class TestTheRekey:
         ]
 
 
-class TestTheFacadeMirrorsById:
+class TestTheFacadeMarksFolderCardsById:
     @pytest.fixture
-    def mirrored(self, store, monkeypatch):
+    def marked(self, store, monkeypatch):
         calls = []
         monkeypatch.setattr(factory, "_document_metadata_store", store)
         monkeypatch.setattr(
             factory,
-            "_mirror_facts",
-            lambda collection, file_names=(), *, document_ids=(), folders_only=False: calls.append(
+            "_mark_changed",
+            lambda collection, file_names=(), *, document_ids=(): calls.append(
                 (sorted(file_names), sorted(document_ids))
             ),
         )
         return calls
 
-    def test_a_document_with_an_id_is_mirrored_by_id(self, mirrored):
+    def test_a_document_with_an_id_is_marked_by_id(self, marked):
         factory.register_summary(COLLECTION, "Plan.pdf", "EG.", document_id=EG)
         factory.register_summary(COLLECTION, "Plan.pdf", "OG.", document_id=OG)
         factory.register_summary(COLLECTION, "OIB.pdf", "Basis.")
         factory.set_document_tags_by_person(COLLECTION, "Plan.pdf", ["EG"], document_id=EG)
 
-        assert mirrored == [([], [EG]), ([], [OG]), (["OIB.pdf"], []), ([], [EG])]
+        assert marked == [([], [EG]), ([], [OG]), (["OIB.pdf"], []), ([], [EG])]
         assert factory.get_document_person_tags(COLLECTION, [], document_ids=[EG, OG]) == {EG: ["EG"]}

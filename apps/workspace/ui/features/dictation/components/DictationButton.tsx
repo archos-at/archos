@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { Loader2, Mic, Square } from 'lucide-react'
 import { AudioWave } from '@/components/ui/audio-wave'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import { formatDurationElapsed } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useDictation, type DictationErrorKey, type DictationState } from '../hooks/use-dictation'
+import { DICTATION_SHORTCUT } from '../lib/shortcut'
 
 export interface DictationButtonProps {
   locale: string
@@ -19,12 +20,14 @@ export interface DictationButtonProps {
   onTranscript: (text: string) => void
   onError: (message: string) => void
   onExplain?: (reason: string) => void
+  readContext?: () => string
   channel?: DictationChannel
 }
 
 export interface DictationSnapshot {
   state: DictationState
   toggle: () => void
+  release: (heldMs: number) => void
 }
 
 export interface DictationChannel {
@@ -34,7 +37,7 @@ export interface DictationChannel {
 }
 
 export function createDictationChannel(): DictationChannel {
-  let snapshot: DictationSnapshot = { state: { phase: 'checking' }, toggle: () => {} }
+  let snapshot: DictationSnapshot = { state: { phase: 'checking' }, toggle: () => {}, release: () => {} }
   const listeners = new Set<() => void>()
   return {
     get: () => snapshot,
@@ -57,33 +60,65 @@ export function DictationButton({
   onTranscript,
   onError,
   onExplain,
+  readContext,
   channel,
 }: DictationButtonProps) {
   const t = useTranslations(chatCopy)
-  const { state, toggle } = useDictation({
+  const { state, toggle, release } = useDictation({
     locale,
     onTranscript,
     onError: (key: DictationErrorKey) => onError(t(`dictation.errors.${key}`)),
+    readContext,
   })
   useEffect(() => {
-    channel?.publish({ state, toggle })
-  }, [channel, state, toggle])
+    const idle = () => {}
+    channel?.publish(disabled ? { state, toggle: idle, release: idle } : { state, toggle, release })
+  }, [channel, disabled, state, toggle, release])
   return (
     <DictationControl
       state={state}
       locale={locale}
       disabled={disabled}
       onToggle={toggle}
+      onRelease={release}
       onExplain={onExplain}
     />
   )
 }
+
+function usePressAndHold(onPress: () => void, onRelease?: (heldMs: number) => void) {
+  const pressedAt = useRef<number | null>(null)
+  return {
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0) return
+      const startedAt = performance.now()
+      pressedAt.current = startedAt
+      onPress()
+      const finish = () => {
+        window.removeEventListener('pointerup', finish)
+        window.removeEventListener('pointercancel', finish)
+        if (pressedAt.current !== startedAt) return
+        pressedAt.current = null
+        onRelease?.(performance.now() - startedAt)
+      }
+      window.addEventListener('pointerup', finish)
+      window.addEventListener('pointercancel', finish)
+    },
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (event.detail === 0) onPress()
+    },
+    onContextMenu: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
+  }
+}
+
+const HOLDABLE = 'touch-manipulation select-none [-webkit-touch-callout:none]'
 
 export interface DictationControlProps {
   state: DictationState
   locale: string
   disabled?: boolean
   onToggle: () => void
+  onRelease?: (heldMs: number) => void
   onExplain?: (reason: string) => void
 }
 
@@ -92,9 +127,11 @@ export function DictationControl({
   locale,
   disabled = false,
   onToggle,
+  onRelease,
   onExplain,
 }: DictationControlProps) {
   const t = useTranslations(chatCopy)
+  const press = usePressAndHold(onToggle, onRelease)
   if (state.phase === 'unavailable' || state.phase === 'checking') {
     const reason = state.phase === 'unavailable' ? t(`dictation.unavailable.${state.reason}`) : t('dictation.start')
     return (
@@ -130,10 +167,14 @@ export function DictationControl({
       <Button
         variant="ghost"
         size="sm"
-        className="text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums"
-        onClick={onToggle}
+        className={cn(
+          'text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums',
+          HOLDABLE
+        )}
+        {...press}
         aria-label={`${t('dictation.stop')} (${t('dictation.recording', { elapsed })})`}
-        title={t('dictation.stop')}
+        aria-keyshortcuts="Escape"
+        title={t('dictation.stopHint')}
         data-testid="dictation-recording"
         data-attr="dictation-stop"
       >
@@ -152,8 +193,8 @@ export function DictationControl({
     <Button
       variant="ghost"
       size="icon"
-      className="text-subtle size-[34px] rounded-lg"
-      onClick={onToggle}
+      className={cn('text-subtle size-[34px] rounded-lg', HOLDABLE)}
+      {...press}
       disabled={starting ? false : disabled || busy}
       aria-label={
         state.phase === 'transcribing'
@@ -163,12 +204,13 @@ export function DictationControl({
             : t('dictation.start')
       }
       aria-busy={busy}
+      aria-keyshortcuts={DICTATION_SHORTCUT}
       title={
         state.phase === 'transcribing'
           ? t('dictation.transcribing')
           : starting
             ? t('dictation.starting')
-            : t('dictation.startHint', { seconds: MAX_DICTATION_SECONDS })
+            : t('dictation.startHint', { minutes: MAX_DICTATION_SECONDS / 60 })
       }
       data-testid="dictation-button"
       data-attr="dictation-start"
@@ -242,7 +284,7 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
         {tCapture('dictation.tapToInsert')}
       </span>
       {/* How much of the limit is spent: a recording that stops by itself at
-          45 seconds should not surprise anyone who could see it coming. */}
+          the limit should not surprise anyone who could see it coming. */}
       <span
         aria-hidden="true"
         className="bg-foreground/25 duration-base absolute inset-x-0 bottom-0 h-0.5 origin-left transition-transform ease-out motion-reduce:transition-none"

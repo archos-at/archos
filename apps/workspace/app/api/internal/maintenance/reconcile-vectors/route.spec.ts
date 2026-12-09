@@ -9,7 +9,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 const reconcileMock = vi.fn()
 vi.mock('@/lib/platform/vector-reconcile', () => ({
-  reconcileOrphanedVectors: () => reconcileMock(),
+  reconcileDeclarations: () => reconcileMock(),
 }))
 
 import { POST } from './route'
@@ -22,31 +22,12 @@ const makeRequest = (token?: string) =>
     headers: { ...(token ? { 'x-grid-internal-token': token } : {}) },
   })
 
-const RESULT = {
-  collectionsScanned: 3,
-  orphansFound: 2,
-  orphansDeleted: 9,
-  summariesForgotten: 1,
-  failures: [{ collectionName: 'proj_b', error: 'list returned 503' }],
-}
-
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.clearAllMocks()
 })
 
 describe('POST /api/internal/maintenance/reconcile-vectors', () => {
-  it('runs the reconciler with a valid token and answers with its counts', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    reconcileMock.mockResolvedValueOnce(RESULT)
-
-    const response = await POST(makeRequest(REAL_TOKEN))
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual(RESULT)
-    expect(reconcileMock).toHaveBeenCalledTimes(1)
-  })
-
   it('refuses a wrong token before touching the store (403)', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
 

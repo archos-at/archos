@@ -57,12 +57,13 @@ async def run_deep_turn(
     licensed_text: bool = False,
     saver: InMemorySaver | None = None,
     callbacks: Sequence[Any] = (),
+    grounding: GroundingMiddleware | None = None,
 ) -> DeepTurn:
     model = ScriptedModel(messages=iter(list(script)))
     graph = create_agent(
         model,
         tools=list(tools),
-        middleware=[*outer, GroundingMiddleware(), *inner, AnswerSettleMiddleware(tools, models)],
+        middleware=[*outer, grounding or GroundingMiddleware(), *inner, AnswerSettleMiddleware(tools, models)],
         checkpointer=saver if saver is not None else InMemorySaver(),
     )
     registry = registry if registry is not None else SourceRegistry()
@@ -72,12 +73,12 @@ async def run_deep_turn(
     measured = begin_measurement_capture()
     lanes = begin_lane_capture()
     full = begin_full_results()
-    grounding = begin_grounding_capture(licensed_text=licensed_text)
+    grounding_capture = begin_grounding_capture(licensed_text=licensed_text)
     try:
         await graph.ainvoke({"messages": [HumanMessage(question)]}, config=config, context=context)
         values = (await graph.aget_state(config)).values
     finally:
-        end_grounding_capture(grounding)
+        end_grounding_capture(grounding_capture)
         end_full_results(full)
         end_lane_capture(lanes)
         end_measurement_capture(measured)

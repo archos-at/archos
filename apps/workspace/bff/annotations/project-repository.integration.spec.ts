@@ -26,7 +26,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { memberReader, REVIEWER_READER } from '@/lib/documents/document-reader'
 import type { ProjectAnnotationPageQuery, ProjectAnnotationRecord } from './project-repository'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -71,9 +70,9 @@ describe.skipIf(!url)('a project’s Offene Punkte against live Postgres', () =>
     return first(
       await inOrg(() =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome, folder_id)
-          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${projectId}/${filename}`},
+          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_op_${projectId}`}, ${createdBy}, ${status}, ${status === 'completed' ? 'clean' : null},
                   ${folderId}::uuid) returning id`)
       )

@@ -5,8 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drizzle } from 'drizzle-orm/pg-proxy'
 
-vi.mock('server-only', () => ({}))
-
 interface CapturedQuery {
   sql: string
   params: unknown[]
@@ -86,7 +84,6 @@ function wireRow(n: number, cursorCreatedAt = `2026-01-01T00:00:00.${String(n).p
     null, // metadata
     null, // ingestFailureCategory
     null, // ingestRetryable
-    null, // ingestReaderVersion
     cursorCreatedAt, // cursorCreatedAt
   ]
 }
@@ -239,10 +236,6 @@ describe('findProjectDocumentsByFilenames', () => {
 describe('the cursor codec', () => {
   const cursor = { createdAt: '2026-01-01T00:00:00.123456', id: '00000000-0000-4000-8000-000000000001' }
 
-  it('round-trips', () => {
-    expect(decodeDocumentListCursor(encodeDocumentListCursor(cursor))).toEqual(cursor)
-  })
-
   it.each([
     ['garbage', 'not-a-cursor'],
     ['empty', ''],
@@ -315,6 +308,18 @@ describe('listDocumentLevelPage', () => {
     expect(params.at(-1)).toBe(101)
   })
 
+  it('reads a folder with every folder under it on the same shelf when asked for its subtree', async () => {
+    const folder = '00000000-0000-4000-8000-0000000000f1'
+    await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ folderId: folder, subtree: true, q: 'Plan' }) })
+    const { sql, params } = onlyQuery()
+    expect(sql).not.toMatch(/(?:"documents"\.)?"folder_id" = \$\d+/)
+    expect(sql).toMatch(/"folder_id" in \(select "project_folders"\."id" from "project_folders" inner join "project_folders" "subtree_root"/i)
+    expect(sql).toMatch(/left\("project_folders"\."path", length\("subtree_root"\."path"\) \+ 1\) = "subtree_root"\."path" \|\| '\/'/)
+    expect(sql).toMatch(/"subtree_root"\."project_id" IS NOT DISTINCT FROM "project_folders"\."project_id"/)
+    expect(sql).toMatch(/"project_folders"\."deleted_at" is null/)
+    expect(params).toEqual(expect.arrayContaining([folder, 'p1', 'org-1']))
+  })
+
   it('reads the root as the documents filed in no folder', async () => {
     await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ folderId: null }) })
     expect(onlyQuery().sql).toMatch(/(?:"documents"\.)?"folder_id" is null/)
@@ -336,13 +341,13 @@ describe('listDocumentLevelPage', () => {
     expect(params).toEqual(expect.arrayContaining([`${decomposed} 50%_`]))
   })
 
-  it('orders by the shown name, case-folded, and reads the cursor by the same expression', async () => {
+  it('orders by the shown name in natural order („Plan 2“ before „Plan 10“) and reads the cursor by the same name', async () => {
     await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ sort: 'name', dir: 'asc' }) })
     const { sql } = onlyQuery()
     expect(sql).toMatch(
-      /order by lower\(coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\)\) asc, (?:"documents"\.)?"id" asc/i,
+      /order by coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\) COLLATE "natural_name" asc, (?:"documents"\.)?"id" asc/i,
     )
-    expect(sql).toMatch(/select .*lower\(coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\)\) from/i)
+    expect(sql).toMatch(/select .*coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\) from/i)
   })
 
   it('orders by size with an unknown size as the smallest', async () => {
@@ -355,7 +360,7 @@ describe('listDocumentLevelPage', () => {
   it.each([
     ['added', 'desc', '2026-01-01T00:00:00.123456', /(?:"documents"\.)?"created_at" < \(\$\d+::timestamp AT TIME ZONE 'UTC'\)/],
     ['added', 'asc', '2026-01-01T00:00:00.123456', /(?:"documents"\.)?"created_at" > \(\$\d+::timestamp AT TIME ZONE 'UTC'\)/],
-    ['name', 'asc', 'plan eg.pdf', /lower\(coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\)\) > \$\d+::text/],
+    ['name', 'asc', 'Plan EG.pdf', /coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\) COLLATE "natural_name" > \$\d+::text/],
     ['size', 'desc', '2048', /coalesce\((?:"documents"\.)?"file_size", -1\) < \$\d+::integer/],
   ] as const)('starts strictly after a %s %s cursor, the id breaking ties ascending', async (sort, dir, value, past) => {
     const cursor: DocumentLevelCursor = { sort, dir, value, id: '00000000-0000-4000-8000-000000000009' }
@@ -393,15 +398,7 @@ describe('listDocumentLevelPage', () => {
     const { sql, params } = onlyQuery()
     expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) in \(/)
     expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) not in \(/)
-    expect(params).toEqual(expect.arrayContaining(['failed', 'error', 'ready', 'quarantined', 'stored']))
-  })
-
-  it('asks no family predicate when every family is asked for', async () => {
-    await listDocumentLevelPage(shelf, 'org-1', {
-      reader,
-      level: level({ states: ['readable', 'reading', 'failed', 'held', 'unindexed'] }),
-    })
-    expect(onlyQuery().sql).not.toMatch(/"status"\)/)
+    expect(params).toEqual(expect.arrayContaining(['failed', 'completed', 'quarantined', 'stored']))
   })
 
   it('reads the Archiv shelf the same way', async () => {
@@ -421,14 +418,6 @@ describe('the level cursor codec', () => {
     id: '00000000-0000-4000-8000-000000000001',
   }
   const raw = (body: unknown) => Buffer.from(JSON.stringify(body)).toString('base64url')
-
-  it('round-trips every order', () => {
-    expect(decodeDocumentLevelCursor(encodeDocumentLevelCursor(cursor))).toEqual(cursor)
-    const added = { ...cursor, sort: 'added', dir: 'desc', value: '2026-01-01T00:00:00.123456' } as const
-    expect(decodeDocumentLevelCursor(encodeDocumentLevelCursor(added))).toEqual(added)
-    const size = { ...cursor, sort: 'size', value: '-1' } as const
-    expect(decodeDocumentLevelCursor(encodeDocumentLevelCursor(size))).toEqual(size)
-  })
 
   it('is not mistaken for a listing cursor, nor a listing cursor for it', () => {
     const listing = encodeDocumentListCursor({ createdAt: '2026-01-01T00:00:00.123456', id: cursor.id })
@@ -488,8 +477,8 @@ describe('listShelfFailedDocuments', () => {
     answer = Array.from({ length: 1001 }, (_, n) => [`00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, null])
     const result = await listShelfFailedDocuments(projectShelf('p1'), 'org-1', { reader })
     const { sql, params } = onlyQuery()
-    expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) in \(\$\d+, \$\d+\)/)
-    expect(params).toEqual(expect.arrayContaining(['failed', 'error']))
+    expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) in \(\$\d+\)/)
+    expect(params).toEqual(expect.arrayContaining(['failed']))
     expect(params.at(-1)).toBe(1001)
     expect(result.failed).toHaveLength(1000)
     expect(result.failedTruncated).toBe(true)

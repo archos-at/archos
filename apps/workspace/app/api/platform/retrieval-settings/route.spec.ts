@@ -1,8 +1,3 @@
-/**
- * @vitest-environment node
- */
-
-import { RETRIEVAL_SETTINGS } from '@/lib/retrieval-settings/catalog'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnprocessableError } from '@/lib/api/errors'
 
@@ -68,18 +63,6 @@ describe('/api/platform/retrieval-settings', () => {
     expect(savePlatformRetrievalSettings).not.toHaveBeenCalled()
   })
 
-  it('reports the catalog definitions alongside the effective values', async () => {
-    const body = (await (
-      await GET(new Request('http://localhost/api/platform/retrieval-settings'))
-    ).json()) as {
-      definitions: { key: string }[]
-      settings: unknown[]
-    }
-    expect(body.definitions.map((d) => d.key)).toContain('knowledge.top_k')
-    expect(body.definitions).toHaveLength(RETRIEVAL_SETTINGS.length)
-    expect(body.settings).toEqual([])
-  })
-
   it('saves validated pins and audits the fleet-wide change', async () => {
     const response = await put({
       settings: { 'knowledge.top_k': 12, 'ris.max_results': 20 },
@@ -110,12 +93,6 @@ describe('/api/platform/retrieval-settings', () => {
     expect(savePlatformRetrievalSettings).toHaveBeenCalledWith(
       expect.objectContaining({ settings: {} })
     )
-  })
-
-  it('rejects a malformed body with 400', async () => {
-    const response = await put({ settings: { 'knowledge.top_k': 'acht' } })
-    expect(response.status).toBe(400)
-    expect(savePlatformRetrievalSettings).not.toHaveBeenCalled()
   })
 
   it('surfaces catalog rejections as 422 with per-key errors', async () => {

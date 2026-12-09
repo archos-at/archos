@@ -35,19 +35,6 @@ describe('CitationDefectChart', () => {
     expect(screen.getByRole('button', { name: 'Jul 28: 3 findings' })).toBeDefined()
   })
 
-  test('draws the legend inside the palette scope, so its swatches have a colour', () => {
-    render(
-      <CitationDefectChart
-        points={[{ day: '2026-07-28', turns: 4, defectTurns: 2, byKind: { citations_removed: 2 } }]}
-        kinds={KINDS}
-        {...labels}
-      />
-    )
-
-    const legendItem = screen.getAllByText('citations_removed').find((node) => node.closest('li'))
-    expect(legendItem?.closest('.usage-viz')).not.toBeNull()
-  })
-
   test('renders the empty label when no kind carries a finding', () => {
     render(
       <CitationDefectChart

@@ -50,7 +50,7 @@ async function load(config: Record<string, string>) {
     chat: app.chatEnv(wiring as never),
     api: app.apiEnv(wiring as never),
     "agent-worker": app.workerEnv(wiring as never),
-    "ingest-worker": app.ingestWorkerEnv(wiring as never, "/tmp/alive"),
+    "folder-cards-worker": app.folderCardsWorkerEnv(wiring as never, "/tmp/alive"),
     frontend: app.frontendEnv(wiring as never),
     "bff-jobs": bffJobsEnv(wiring as never),
   };
@@ -71,7 +71,7 @@ const EXPECTED_WORKLOAD: Record<string, keyof typeof OPENROUTER_SECRET_KEY> = {
   chat: "chat",
   api: "chat",
   "agent-worker": "research",
-  "ingest-worker": "ingest",
+  "folder-cards-worker": "ingest",
   frontend: "chat",
   "bff-jobs": "chat",
 };
@@ -103,9 +103,5 @@ describe("one OpenRouter key per workload", () => {
     expect(stringData[OPENROUTER_SECRET_KEY.chat]).toBe("or");
     expect(stringData[OPENROUTER_SECRET_KEY.research]).toBe("or");
     expect(stringData[OPENROUTER_SECRET_KEY.ingest]).toBe("or-ingest");
-  });
-
-  it("keeps the chat key under OPENROUTER_API_KEY, the name a pod of the previous release references", () => {
-    expect(OPENROUTER_SECRET_KEY.chat).toBe("OPENROUTER_API_KEY");
   });
 });

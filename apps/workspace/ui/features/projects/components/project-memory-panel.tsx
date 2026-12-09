@@ -368,7 +368,7 @@ export function ProjectMemoryPanel({
               </Button>
               <Button
                 size="sm"
-                onClick={submitAdd}
+                onClick={() => void submitAdd()}
                 data-attr="memory-project-add-save"
                 disabled={addBusy || addContent.trim().length === 0}
               >

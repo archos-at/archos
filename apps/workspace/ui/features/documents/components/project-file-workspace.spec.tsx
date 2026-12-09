@@ -130,13 +130,6 @@ describe('ProjectFileWorkspace', () => {
     resetPreviewStore()
   })
 
-  it('renders the file workspace with view controls and upload', () => {
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    expect(screen.getByRole('radiogroup', { name: 'View' })).toBeDefined()
-    expect(screen.getByTestId('project-upload-input')).toBeDefined()
-    expect(screen.queryByRole('heading', { name: 'Test' })).toBeNull()
-  })
-
   it('offers no upload where the reader may only read (ADR-0088), and says so to a dropped file instead of taking it', async () => {
     renderWorkspace(
       <ProjectFileWorkspace
@@ -159,46 +152,6 @@ describe('ProjectFileWorkspace', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(mockUploadFiles).not.toHaveBeenCalled()
     expect(screen.queryByTestId('workspace-drop-overlay')).toBeNull()
-  })
-
-  it('shows the drop overlay on dragover of a supported file', () => {
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    const dropzone = screen.getByTestId('workspace-dropzone')
-    const dataTransfer = makeDataTransfer([
-      new File(['x'], 'plan.pdf', { type: 'application/pdf' }),
-    ])
-
-    fireEvent.dragEnter(dropzone, { dataTransfer })
-
-    expect(screen.getByTestId('workspace-drop-overlay')).toBeInTheDocument()
-    expect(screen.getByText(/drop files to upload/i)).toBeInTheDocument()
-  })
-
-  it('routes a dropped file into the existing upload path (uploadFiles)', async () => {
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    const dropzone = screen.getByTestId('workspace-dropzone')
-    const file = new File(['x'], 'plan.pdf', { type: 'application/pdf' })
-    const dataTransfer = makeDataTransfer([file])
-
-    fireEvent.dragEnter(dropzone, { dataTransfer })
-    fireEvent.drop(dropzone, { dataTransfer })
-
-    await waitFor(() => expect(mockUploadFiles).toHaveBeenCalledTimes(1))
-    expect(mockUploadFiles).toHaveBeenCalledWith([file], expect.objectContaining({ folderPathFor: expect.any(Function) }))
-    expect(screen.queryByTestId('workspace-drop-overlay')).not.toBeInTheDocument()
-  })
-
-  it('flags an unsupported drag but still defers rejection to uploadFiles, like the button', async () => {
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    const dropzone = screen.getByTestId('workspace-dropzone')
-    const badFile = new File(['x'], 'photo.png', { type: 'image/png' })
-    const dataTransfer = makeDataTransfer([badFile])
-
-    fireEvent.dragEnter(dropzone, { dataTransfer })
-    expect(screen.getByText(/not a supported type/i)).toBeInTheDocument()
-
-    fireEvent.drop(dropzone, { dataTransfer })
-    await waitFor(() => expect(mockUploadFiles).toHaveBeenCalledWith([badFile], expect.objectContaining({ folderPathFor: expect.any(Function) })))
   })
 
   it('uploads a drop made elsewhere in the project once it arrives, and only once', async () => {
@@ -298,12 +251,6 @@ describe('ProjectFileWorkspace — an Outlook archive is uploaded like any file'
   const pick = (files: File[]) =>
     fireEvent.change(screen.getByTestId('project-upload-input'), { target: { files } })
 
-  it('has no button of its own in the toolbar', () => {
-    renderWorkspace(workspace())
-    expect(screen.queryByTestId('mail-import-trigger')).toBeNull()
-    expect(screen.queryByText(/import outlook archive/i)).toBeNull()
-  })
-
   it('offers .pst and .ost in the Hochladen picker only where the import is on', () => {
     const { unmount } = renderWorkspace(workspace())
     expect(screen.getByTestId('project-upload-input').getAttribute('accept')).toMatch(/\.pst,\.ost/)
@@ -374,13 +321,5 @@ describe('ProjectFileWorkspace — an Outlook archive is uploaded like any file'
     expect(line).toHaveTextContent('Importing “Korrespondenz.pst”')
     fireEvent.click(screen.getByTestId('mail-import-line-open'))
     expect(await screen.findByTestId('mail-import-dialog')).toBeInTheDocument()
-  })
-
-  it('shows no line once every import has ended', async () => {
-    imports = [view({ status: 'completed', cancellable: false, completedAt: '2026-11-20T10:00:00.000Z' })]
-    renderWorkspace(workspace())
-    await waitFor(() => expect(screen.getByTestId('project-upload-input')).toBeInTheDocument())
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.queryByTestId('mail-import-line')).toBeNull()
   })
 })

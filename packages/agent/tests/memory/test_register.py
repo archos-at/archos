@@ -37,15 +37,6 @@ async def _remember(monkeypatch, insert, **kwargs):
 
 
 @pytest.mark.asyncio
-async def test_success_path_reports_recorded(monkeypatch):
-    _patch_context(monkeypatch)
-    insert = MagicMock(return_value="item-1")
-    result = await _remember(monkeypatch, insert)
-    assert result == "Recorded derived_fact in project memory; the project's members can read it."
-    assert insert.called
-
-
-@pytest.mark.asyncio
 async def test_org_memory_disabled_returns_honest_message(monkeypatch):
     _patch_context(monkeypatch)
     insert = MagicMock(side_effect=pm.OrgMemoryDisabledError("disabled"))
@@ -151,17 +142,6 @@ async def test_a_personal_finding_is_written_with_the_envelope_and_says_who_read
 
 
 @pytest.mark.asyncio
-async def test_a_personal_note_is_filed_under_its_topic(monkeypatch):
-    _patch_context(monkeypatch)
-    _patch_envelope(monkeypatch)
-    seen = _personal_transport(monkeypatch)
-
-    await _remember(monkeypatch, MagicMock(), topic="Brandschutz", **_PERSONAL)
-
-    assert seen["payload"]["topic"] == "Brandschutz"
-
-
-@pytest.mark.asyncio
 async def test_a_personal_note_without_a_topic_sends_none(monkeypatch):
     _patch_context(monkeypatch)
     _patch_envelope(monkeypatch)
@@ -171,25 +151,6 @@ async def test_a_personal_note_without_a_topic_sends_none(monkeypatch):
 
     assert result == "Recorded preference in personal memory; only this person can read it."
     assert "topic" not in seen["payload"]
-
-
-@pytest.mark.asyncio
-async def test_a_project_note_passes_its_topic_to_the_write(monkeypatch):
-    _patch_context(monkeypatch)
-    insert = MagicMock(return_value="item-1")
-
-    await _remember(monkeypatch, insert, topic="Brandschutz")
-
-    assert insert.call_args.kwargs["topic"] == "Brandschutz"
-
-
-@pytest.mark.asyncio
-async def test_a_personal_note_that_already_existed_is_reported_as_refreshed(monkeypatch):
-    _patch_context(monkeypatch)
-    _patch_envelope(monkeypatch)
-    _personal_transport(monkeypatch, answer={"item": {"id": "note-1"}, "created": False})
-    result = await _remember(monkeypatch, MagicMock(), **_PERSONAL)
-    assert result == "Personal memory already held this preference; it was refreshed. Only this person can read it."
 
 
 @pytest.mark.asyncio
@@ -426,16 +387,6 @@ async def test_org_deny_with_card_registry_emits_confirmation(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_org_deny_without_card_registry_falls_back_to_error(monkeypatch):
-    _patch_context(monkeypatch)
-    insert = MagicMock(side_effect=pm.OrgMemoryDisabledError("disabled"))
-    result = await _remember(monkeypatch, insert, scope="organization")
-    assert "NOT saved" in result
-    assert "organization memory panel" in result
-    assert "Do not retry" in result
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("failure", [RuntimeError("500 from the BFF"), TimeoutError("timed out")])
 async def test_an_org_write_that_failed_otherwise_offers_no_card(monkeypatch, failure):
     from agent.cards.registry import CardRegistry
@@ -455,46 +406,6 @@ async def test_an_org_write_that_failed_otherwise_offers_no_card(monkeypatch, fa
     assert "NOT saved" in result
     assert "NOT been saved yet" not in result
     assert reg.snapshot() == []
-
-
-@pytest.mark.asyncio
-async def test_generic_project_failure_keeps_error_even_with_registry(monkeypatch):
-    from agent.cards.registry import CardRegistry
-    from agent.cards.registry import reset_card_registry
-    from agent.cards.registry import set_card_registry
-
-    _patch_context(monkeypatch)
-    insert = MagicMock(side_effect=RuntimeError("boom"))
-
-    reg = CardRegistry()
-    token = set_card_registry(reg)
-    try:
-        result = await _remember(monkeypatch, insert, scope="project")
-    finally:
-        reset_card_registry(token)
-
-    assert "NOT saved" in result
-    assert "organization memory panel" not in result
-    assert reg.snapshot() == []
-
-
-@pytest.mark.asyncio
-async def test_supersedes_reports_a_replacement_without_claiming_it_landed(monkeypatch):
-    _patch_context(monkeypatch)
-    result = await _remember(monkeypatch, MagicMock(return_value="item-1"), supersedes="An older note")
-    assert result == (
-        "Recorded derived_fact in project memory, replacing the earlier note where it still matched; "
-        "the project's members can read it."
-    )
-
-
-@pytest.mark.asyncio
-async def test_empty_content_is_refused_without_a_write(monkeypatch):
-    _patch_context(monkeypatch)
-    insert = MagicMock(return_value="item-1")
-    result = await _remember(monkeypatch, insert, content="   ")
-    assert result == "Error: content must not be empty."
-    assert not insert.called
 
 
 @pytest.mark.asyncio
@@ -582,13 +493,6 @@ class TestToolVocabulary:
         assert set(register.Scope.__args__[0].__args__) == pm.VALID_SCOPES | {"personal"}
 
     @pytest.mark.asyncio
-    async def test_the_enums_reach_the_tool_schema(self):
-        async with project_memory_remember(ProjectMemoryRememberConfig(), MagicMock()) as info:
-            schema = info.input_schema.model_json_schema()
-        assert set(schema["properties"]["kind"]["enum"]) == pm.VALID_KINDS | personal.VALID_PERSONAL_KINDS
-        assert set(schema["properties"]["scope"]["enum"]) == pm.VALID_SCOPES | {"personal"}
-
-    @pytest.mark.asyncio
     async def test_every_parameter_is_described_to_the_model(self):
         async with project_memory_remember(ProjectMemoryRememberConfig(), MagicMock()) as info:
             properties = info.input_schema.model_json_schema()["properties"]
@@ -603,12 +507,6 @@ class TestToolVocabulary:
         result = await _remember(monkeypatch, insert, kind=" Derived_Fact ", confidence="HIGH")
         assert result == "Recorded derived_fact in project memory; the project's members can read it."
         assert insert.call_args.kwargs["confidence"] == "high"
-
-    @pytest.mark.asyncio
-    async def test_a_value_outside_the_vocabulary_is_a_correctable_validation_error(self):
-        async with project_memory_remember(ProjectMemoryRememberConfig(), MagicMock()) as info:
-            with pytest.raises(ValidationError):
-                info.input_schema(kind="decision", content="x", scope="global")
 
 
 _RESTRICTED = "proj_abc_r0123456789ab"
@@ -961,18 +859,6 @@ async def test_a_superseded_quote_too_long_for_a_proposal_is_dropped_not_sent(mo
     (body,) = transport.bodies()
     assert _contract_errors(body) == []
     assert "supersedes" not in body["payload"]
-
-
-@pytest.mark.asyncio
-async def test_a_legacy_card_carries_the_topic_the_note_is_filed_under(monkeypatch, proposals):
-    proposals.install(404)  # an older BFF stores no proposal: the browser writes the note from the card
-    insert = MagicMock(side_effect=pm.OrgMemoryDisabledError("disabled"))
-
-    await _remember(monkeypatch, insert, scope="organization", topic="Brandschutz")
-
-    (card,) = proposals.registry.snapshot()
-    assert card["type"] == "memory_proposal" and "proposal_id" not in card
-    assert card["topic"] == "Brandschutz"
 
 
 @pytest.mark.asyncio

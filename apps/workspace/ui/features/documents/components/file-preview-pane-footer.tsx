@@ -11,7 +11,7 @@ import { ReaderActions } from './file-preview-reader'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewFooter({ controller }: { controller: FilePreviewController }) {
-  const { actions, canCollaborate, canManage, closedProjectName, detailsOpen, discussHint, file, handleDeleted, inChat, moveInSheet, onRenamed, onReviewOpenChange, onReviewPage, pdfInWell, popoutHref, projectId, reader, readerAnnotate, review, reviewFocus, reviewOpen, reviewTool, scope, setDetailsOpen, sideways, t } = controller
+  const { actions, canCollaborate, canManage, closedProjectName, detailsOpen, discussHint, file, handleDeleted, inChat, onRenamed, onReviewOpenChange, onReviewPage, pdfInWell, popoutHref, projectId, reader, readerAnnotate, review, reviewFocus, reviewOpen, reviewTool, scope, setDetailsOpen, sideways, t } = controller
   return (
     <>
         {reader && !sideways && (
@@ -30,6 +30,7 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
                   file={file}
                   hint={discussHint}
                   withIcon
+                  compact
                   size="default"
                   className="h-11 min-w-0 flex-1 gap-1.5"
                 />
@@ -42,7 +43,6 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
                 actions={['download', 'downloadPdf', 'rename', 'delete']}
                 canManage={canManage}
                 surface="toolbar"
-                moveInSheet={moveInSheet}
                 side="top"
                 onRenamed={onRenamed}
                 onDeleted={handleDeleted}
@@ -72,8 +72,17 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
             popoutHref={popoutHref}
             initialTool={reviewTool ?? undefined}
             onPage={onReviewPage}
+            projectId={projectId && scope !== 'officeShelf' ? projectId : null}
             protocolFiling={
               projectId && scope !== 'officeShelf' && !closedProjectName ? { projectId, folderId: file.folderId } : null
+            }
+            planCheck={
+              projectId && scope !== 'officeShelf' && !closedProjectName && canCollaborate
+                ? {
+                    projectId,
+                    file: { documentId: file.id, name: actions.name, versionNumber: file.versionCount ?? null },
+                  }
+                : null
             }
           />
         )}

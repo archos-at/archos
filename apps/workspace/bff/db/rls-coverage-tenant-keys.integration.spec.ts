@@ -1,8 +1,7 @@
 import postgres from 'postgres'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PLATFORM_ROLE } from './tenant-context'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL ?? ''
 const STAMP = Date.now()
@@ -124,10 +123,10 @@ describe.skipIf(!url)('tenant keys against live Postgres', () => {
     await expect(
       rolledBack(async (tx) => {
         const { projectA, projectB, folderA } = await seedFolders(tx)
-        await tx`insert into documents (organization_id, project_id, scope, folder_id, filename, storage_key, collection_name, created_by, status)
-                 values (${ORG_LEGACY}, ${projectA}, 'project', ${folderA}, 'plan.pdf', 'k/plan', ${'coll_a_' + STAMP}, 'user_keys', 'uploaded')`
-        await tx`insert into documents (organization_id, project_id, scope, folder_id, filename, storage_key, collection_name, created_by, status)
-                 values (${ORG_LEGACY}, ${projectB}, 'project', ${folderA}, 'stray.pdf', 'k/stray', ${'coll_b_' + STAMP}, 'user_keys', 'uploaded')`
+        await tx`insert into documents (organization_id, project_id, scope, folder_id, filename, file_id, collection_name, created_by, status)
+                 values (${ORG_LEGACY}, ${projectA}, 'project', ${folderA}, 'plan.pdf', gen_random_uuid(), ${'coll_a_' + STAMP}, 'user_keys', 'uploaded')`
+        await tx`insert into documents (organization_id, project_id, scope, folder_id, filename, file_id, collection_name, created_by, status)
+                 values (${ORG_LEGACY}, ${projectB}, 'project', ${folderA}, 'stray.pdf', gen_random_uuid(), ${'coll_b_' + STAMP}, 'user_keys', 'uploaded')`
       })
     ).rejects.toThrow('documents_folder_id_project_id_fkey')
   })

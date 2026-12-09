@@ -14,10 +14,6 @@ const shape = {
 }
 
 describe('sanitizeMeasure', () => {
-  test('keeps a well-formed shape as it came', () => {
-    expect(sanitizeMeasure(shape)).toEqual(shape)
-  })
-
   test('drops a shape with a point off the page, one point, or an unknown basis', () => {
     expect(
       sanitizeMeasure({

@@ -3,16 +3,21 @@ from __future__ import annotations
 import asyncio
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
 from agent.common import bff_http
-from agent.common import seaweed_s3
-from agent.common.stored_file import DOCUMENT_FILE_PATH
+from agent.common.stored_file import MISSING_FILE_MESSAGE
+from agent.common.stored_file import StoredFile
+from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
-from agent.common.stored_file import document_file_query
-from agent.common.stored_file import names_several_documents
+from agent.common.stored_file import locate_stored_file
+from agent.common.stored_file import read_stored_file
+from agent.drawings import kept_sorting
+from agent.drawings import sheet_kinds
+from agent.drawings import sheet_reading
 from agent.drawings.sheet_calibration import from_records
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_types import Sheet
@@ -32,6 +37,7 @@ CACHE_SHEETS = 12
 FIGURE_WEIGHT = 8
 BYTES_FILES = 2
 READ_TIMEOUT_S = 90
+MAX_RENDERED_PDF_BYTES = 40 * 1024 * 1024
 
 _SheetKey = tuple[str, str, int]
 _SHEETS: OrderedDict[_SheetKey, Sheet] = OrderedDict()
@@ -58,15 +64,6 @@ class LoadedSheet:
 
 
 class SheetUnavailableError(Exception): ...
-
-
-@dataclass(frozen=True)
-class _Located:
-    bucket: str
-    key: str
-    document_id: str | None
-    version_id: str | None
-    calibrations: tuple[Any, ...] = ()
 
 
 async def load_sheet(document: str, page: int) -> LoadedSheet | str:
@@ -104,7 +101,9 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
     except TimeoutError:
         return f"Page {page} of '{resolved.file_name}' takes too long to read; try again shortly."
     note_collections_read([resolved.collection])
-    calibrations, unread = from_records(sheet, located.calibrations)
+    stored = located.answer.get("calibrations")
+    calibrations, unread = from_records(sheet, tuple(stored) if isinstance(stored, list) else ())
+    kept_sorting.restore(sheet, located.answer.get("symbolSorting"), sheet_kinds.kept_kinds)
     return LoadedSheet(
         resolved.file_name,
         page,
@@ -119,9 +118,9 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
 
 def _sheet(
     collection: str, file_name: str, page: int, headers: dict[str, str], document_id: str | None = None
-) -> tuple[_Located, Sheet]:
+) -> tuple[StoredFile, Sheet]:
     located = _locate(collection, file_name, headers, page, document_id)
-    key = (located.bucket, located.key, page)
+    key = (located.organization_id, located.file_id, page)
     with _LOCK:
         reading = _READING.setdefault(key, threading.Lock())
     try:
@@ -132,13 +131,29 @@ def _sheet(
     return located, sheet
 
 
-def _read_once(reading: threading.Lock, key: _SheetKey, located: _Located, file_name: str) -> Sheet:
+def _read_once(reading: threading.Lock, key: _SheetKey, located: StoredFile, file_name: str) -> Sheet:
     with reading:
         sheet = _cached(key)
         if sheet is None:
-            sheet = _read_sheet(_bytes(located), key[2], file_name)
+            data = _bytes(located)
+            sheet = _read_sheet(data, key[2], file_name)
+            _keep_page_render(sheet, data, key[2])
             _remember(key, sheet)
         return sheet
+
+
+def _keep_page_render(sheet: Sheet, data: bytes, page: int) -> None:
+    if len(data) <= MAX_RENDERED_PDF_BYTES:
+        sheet.memo[sheet_reading.PAGE_RENDER] = page_render(data, page)
+
+
+def page_render(data: bytes, page: int) -> Callable[[int], Any]:
+    def render(long_side: int) -> Any:
+        from knowledge_layer.sheet.page_images import render_page_grey
+
+        return render_page_grey(data, page, long_side)
+
+    return render
 
 
 def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
@@ -180,13 +195,13 @@ def _held() -> int:
     return sum(len(kept.segments) + FIGURE_WEIGHT * len(kept.figures) for kept in _SHEETS.values())
 
 
-def _bytes(located: _Located) -> bytes:
-    key = (located.bucket, located.key)
+def _bytes(located: StoredFile) -> bytes:
+    key = (located.organization_id, located.file_id)
     with _LOCK:
         if key in _BYTES:
             _BYTES.move_to_end(key)
             return _BYTES[key]
-    data = _read(located.bucket, located.key)
+    data = _read(located)
     with _LOCK:
         _BYTES[key] = data
         while len(_BYTES) > BYTES_FILES:
@@ -194,60 +209,32 @@ def _bytes(located: _Located) -> bytes:
     return data
 
 
+_REASONS = {
+    "refused": "'{name}' is not a file this conversation may read.",
+    "unreachable": "The document service could not be reached; try again shortly.",
+    "missing": MISSING_FILE_MESSAGE,
+    "no_store": "This deployment cannot read stored files (the file service is not configured).",
+    "no_organization": "This run names no office, so no stored file can be read.",
+    "too_large": "The PDF is larger than 150 MB; ask for the sheet in question as its own file.",
+    "read_failed": "The stored PDF could not be read; try again shortly.",
+    "ambiguous": ambiguous_name_message("{name}"),
+}
+
+
 def _locate(
     collection: str, file_name: str, headers: dict[str, str], page: int, document_id: str | None = None
-) -> _Located:
+) -> StoredFile:
     try:
-        body = bff_http.get_json(
-            DOCUMENT_FILE_PATH,
-            timeout=10.0,
-            query={**document_file_query(collection, file_name, document_id), "calibrationsPage": page},
-            headers=headers,
-        )
-    except bff_http.BffRefusedError as exc:
-        if names_several_documents(exc):
-            raise SheetUnavailableError(ambiguous_name_message(file_name)) from exc
-        raise SheetUnavailableError(f"'{file_name}' is not a file this conversation may read.") from exc
-    except bff_http.BffError as exc:
-        raise SheetUnavailableError("The document service could not be reached; try again shortly.") from exc
-    body = body if isinstance(body, dict) else {}
-    key = body.get("storageKey")
-    if not isinstance(key, str) or not key:
-        raise SheetUnavailableError(f"'{file_name}' has no stored file yet.")
-
-    def text(name: str) -> str | None:
-        value = body.get(name)
-        return value if isinstance(value, str) and value else None
-
-    stored = body.get("calibrations")
-    return _Located(
-        text("storageBucket") or seaweed_s3.default_bucket(),
-        key,
-        text("documentId"),
-        text("versionId"),
-        tuple(stored) if isinstance(stored, list) else (),
-    )
+        return locate_stored_file(collection, file_name, headers, document_id=document_id, calibrations_page=page)
+    except StoredFileUnavailable as exc:
+        raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
 
-_TOO_LARGE = "The PDF is larger than 150 MB; ask for the sheet in question as its own file."
-
-
-def _read(bucket: str, key: str) -> bytes:
-    client = seaweed_s3.s3_client()
-    if client is None:
-        raise SheetUnavailableError("This deployment cannot read stored files (no object-store credential).")
+def _read(located: StoredFile) -> bytes:
     try:
-        head = client.head_object(Bucket=bucket, Key=key)
-        if int(head.get("ContentLength") or 0) > MAX_PDF_BYTES:
-            raise SheetUnavailableError(_TOO_LARGE)
-        data = client.get_object(Bucket=bucket, Key=key)["Body"].read(MAX_PDF_BYTES + 1)
-    except SheetUnavailableError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - any store fault is one sentence to the model
-        raise SheetUnavailableError("The stored PDF could not be read; try again shortly.") from exc
-    if len(data) > MAX_PDF_BYTES:
-        raise SheetUnavailableError(_TOO_LARGE)
-    return data
+        return read_stored_file(located, MAX_PDF_BYTES)
+    except StoredFileUnavailable as exc:
+        raise SheetUnavailableError(_REASONS[exc.reason]) from exc
 
 
 def clear_cache() -> None:

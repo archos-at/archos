@@ -3,12 +3,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/project-membership', () => ({ resolveSubjectMembership: vi.fn(), lookupSubjectMembership: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ enabledFlagsForOrganization: vi.fn(async () => []) }))
 vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: null, email: null, organizationName: null })) }))
 vi.mock('@/lib/authz/org-role-permissions', () => ({ rolePermissions: vi.fn(async () => new Set<string>()) }))
-vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
+vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn(), folderIsInBin: vi.fn(async () => false) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({ isFolderVisibleTo: vi.fn(), requireFolderWrite: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))

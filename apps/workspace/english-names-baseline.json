@@ -1,5 +1,4 @@
 {
-  "app/api/internal/permit-records/route.spec.ts": 1,
   "app/app/(shell)/organization/storage-usage-card.spec.tsx": 1,
   "app/app/(shell)/organization/storage-usage-card.tsx": 2,
   "app/dev/_fixtures/similar-projects.ts": 1,
@@ -27,7 +26,6 @@
   "bff/conversations/message-quote-stamps.ts": 1,
   "bff/conversations/tags.ts": 2,
   "bff/db/schema/documents.ts": 1,
-  "bff/documents/extraction-jobs.ts": 1,
   "bff/download-log/download-log.integration.spec.ts": 5,
   "bff/feedback/export-columns.ts": 1,
   "bff/feedback/export-repository.spec.ts": 1,
@@ -35,13 +33,11 @@
   "bff/feedback/repository.integration.spec.ts": 1,
   "bff/geocoding/types.ts": 10,
   "bff/inbox/inbox-item-view.ts": 1,
-  "bff/jobs-queue/types.ts": 1,
   "bff/knowledge/doc-class.ts": 5,
   "bff/navigation/describe-path.ts": 1,
   "bff/norms/schemas.spec.ts": 1,
   "bff/norms/schemas.ts": 4,
   "bff/permits/types.ts": 4,
-  "bff/project-experience/vocabulary.spec.ts": 2,
   "bff/project-profile/document-roles.ts": 4,
   "bff/project-profile/legacy-names.spec.ts": 2,
   "bff/project-profile/prompt-view.test.ts": 3,
@@ -70,7 +66,6 @@
   "ui/features/bim/components/ifc-compliance-diff.tsx": 1,
   "ui/features/bim/components/ifc-compliance-panel.spec.tsx": 3,
   "ui/features/bim/components/ifc-compliance-panel.tsx": 1,
-  "ui/features/bim/mobile-chrome.spec.ts": 3,
   "ui/features/cards/components/ifc-data-cards/ifc-compliance-card.tsx": 1,
   "ui/features/cards/components/IfcDataCards.spec.tsx": 3,
   "ui/features/chat/hooks/use-answer-file-references.spec.ts": 3,
@@ -78,7 +73,6 @@
   "ui/features/chat/lib/wire-citation.spec.ts": 1,
   "ui/features/chat/lib/wire-citation.ts": 1,
   "ui/features/chat/wire-citation-source.ts": 1,
-  "ui/features/documents/components/document-actions/action-entries.spec.ts": 2,
   "ui/features/documents/document-kind.ts": 1,
   "ui/features/documents/lib/documents-by-name.spec.ts": 4
 }

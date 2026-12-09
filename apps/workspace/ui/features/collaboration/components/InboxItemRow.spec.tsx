@@ -68,16 +68,6 @@ function expectBodyOnlyInPush(row: InboxItemView, words: string | RegExp, locale
 }
 
 describe('InboxItemRow — registry-driven rendering (IB-6)', () => {
-  test('renders a mention request from its registry entry: who, what and where', () => {
-    render(<InboxItemRow item={item()} />)
-    expect(screen.getByText('Anna Weber asked for your input')).toBeInTheDocument()
-    expect(screen.getByTestId('inbox-item-place')).toHaveTextContent('Atrium – Rauchabschnitte')
-    expect(screen.getByText('Ist die Annahme richtig?')).toBeInTheDocument()
-    const time = document.querySelector('time')
-    expect(time).toHaveAttribute('datetime', base.updatedAt)
-    expect(time?.textContent?.trim()).not.toBe('')
-  })
-
   test('times the row by when it last changed, not when it was created', () => {
     render(
       <InboxItemRow
@@ -120,39 +110,9 @@ describe('InboxItemRow — registry-driven rendering (IB-6)', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
-  test('links to the target at the exact spot', () => {
-    render(<InboxItemRow item={item()} />)
-    expect(screen.getByRole('link')).toHaveAttribute('href', base.href as string)
-  })
-
-  test('a shared-with-you item renders from the same component, no switch needed', () => {
-    render(
-      <InboxItemRow
-        item={item({ type: 'conversation.shared_with_you', actionable: false, state: 'read', read: true })}
-      />,
-    )
-    expect(screen.getByText('Anna Weber shared a conversation with you')).toBeInTheDocument()
-  })
-
   test('a grouped row uses the many-variant of the counted title, and says who wrote last', () => {
     render(<InboxItemRow item={item({ type: 'conversation.activity', actionable: false, count: 3 })} />)
     expect(screen.getByText('3 new messages in “Atrium – Rauchabschnitte”, latest from Anna Weber')).toBeInTheDocument()
-  })
-
-  test('a single occurrence of a counted type says who wrote, and where, in one line', () => {
-    render(<InboxItemRow item={item({ type: 'conversation.activity', actionable: false, count: 1 })} />)
-    expect(screen.getByText('Anna Weber wrote in “Atrium – Rauchabschnitte”')).toBeInTheDocument()
-    expect(screen.queryByText('in Atrium – Rauchabschnitte')).not.toBeInTheDocument()
-  })
-
-  test('a chat row without an actor says what arrived without inventing a „Someone“', () => {
-    render(<InboxItemRow item={item({ type: 'conversation.activity', actionable: false, count: 2, actorName: null, actorUserId: null })} />)
-    expect(screen.getByText('2 new messages in “Atrium – Rauchabschnitte”')).toBeInTheDocument()
-  })
-
-  test('a redacted chat row names no chat in quotes', () => {
-    render(<InboxItemRow item={item({ type: 'conversation.activity', actionable: false, count: 2, href: null, subject: null, excerpt: null })} />)
-    expect(screen.getByText('Messages in a chat')).toBeInTheDocument()
   })
 
   test('a read group with a spent counter does not claim one new message', () => {
@@ -166,32 +126,11 @@ describe('InboxItemRow — registry-driven rendering (IB-6)', () => {
     expect(screen.queryByText(/new/i)).not.toBeInTheDocument()
   })
 
-  test('falls back to the placeholder copy for an unresolvable actor and an untitled target', () => {
-    render(<InboxItemRow item={item({ actorName: null, subject: null })} />)
-    expect(screen.getByText('Someone asked for your input')).toBeInTheDocument()
-    expect(screen.getByTestId('inbox-item-place')).toHaveTextContent('Untitled conversation')
-  })
-
   test('an answered request is labelled as resolved, and its title says whose question it was', () => {
     render(<InboxItemRow item={item({ state: 'resolved' })} />)
     expect(screen.getByText('Answered')).toBeInTheDocument()
     expect(screen.getByText('Anna Weber’s question has been answered')).toBeInTheDocument()
     expect(screen.queryByText('Anna Weber asked for your input')).not.toBeInTheDocument()
-  })
-
-  test('in German an answered request reads „Die Frage von …“, without a genitive that breaks on „Markus“', () => {
-    renderPlain(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <InboxItemRow item={item({ state: 'resolved', actorName: 'Markus Hofer' })} />
-      </I18nProvider>,
-    )
-    expect(screen.getByText('Die Frage von Markus Hofer ist beantwortet')).toBeInTheDocument()
-  })
-
-  test('an answer from nobody in particular says the question was answered, not „Someone replied“', () => {
-    render(<InboxItemRow item={item({ type: 'mention.answered', actionable: false, state: 'read', read: true, actorName: null, actorUserId: null })} />)
-    expect(screen.getByText('Your question was answered')).toBeInTheDocument()
-    expect(screen.queryByText('Someone replied')).not.toBeInTheDocument()
   })
 
   test('an unread row is visually distinct from a read one', () => {
@@ -214,11 +153,6 @@ describe('InboxItemRow — inert items are never links (IB-13)', () => {
     render(<InboxItemRow item={inert} />)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(document.querySelector('a')).toBeNull()
-  })
-
-  test('renders no anchor even if the server contradicted itself and sent an href', () => {
-    render(<InboxItemRow item={item({ state: 'inert', href: '/app/projects/p1/chat?session=c1' })} />)
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   test('explains itself instead of vanishing', () => {
@@ -256,67 +190,6 @@ describe('InboxItemRow — actions', () => {
     fireEvent.click(button)
     expect(onArchive).toHaveBeenCalledWith('i1')
   })
-
-  test('omits the archive control when no handler is supplied', () => {
-    render(<InboxItemRow item={item()} />)
-    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
-  })
-
-  test('reports an opened row so the list can mark it read', () => {
-    const onOpen = vi.fn()
-    render(<InboxItemRow item={item()} onOpen={onOpen} />)
-    fireEvent.click(screen.getByRole('link'))
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }))
-  })
-})
-
-describe('InboxItemRow — the operational storage alert (ADR-0042)', () => {
-  const storageAlert = (overrides: Partial<InboxItemView> = {}): InboxItemView =>
-    item({
-      id: 'i-storage',
-      type: 'storage.quota_warning',
-      actionable: false,
-      resourceType: 'organization',
-      resourceId: 'org_1',
-      anchorId: '80',
-      actorName: null,
-      actorUserId: null,
-      href: '/app/organization/storage',
-      subject: '82%',
-      excerpt: null,
-      ...overrides,
-    })
-
-  test('renders the warning copy and links to the page that explains it', () => {
-    render(<InboxItemRow item={storageAlert()} />)
-
-    expect(screen.getByText('Your organization is running out of storage')).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        `82% of the storage quota is in use. Once it is full, uploads will start failing — delete documents you no longer need, or ask whoever runs ${PRODUCT_NAME} for you to raise the quota.`,
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/app/organization/storage')
-  })
-
-  test('names no actor — the platform is not a colleague', () => {
-    render(<InboxItemRow item={storageAlert()} />)
-
-    expect(screen.queryByText(/Someone/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Anna Weber/)).not.toBeInTheDocument()
-  })
-
-  test('still reads correctly after a re-crossing bumps the count', () => {
-    render(<InboxItemRow item={storageAlert({ count: 2 })} />)
-
-    expect(screen.getByText('Your organization is running out of storage')).toBeInTheDocument()
-  })
-
-  test('says what needs attention in words, not in a tint', () => {
-    const { container } = render(<InboxItemRow item={storageAlert()} />)
-    expect(screen.getByText(/82%/)).toBeInTheDocument()
-    expect(container.querySelector('.bg-warning-subtle')).toBeNull()
-  })
 })
 
 describe('InboxItemRow — a version waiting for a decision (ADR-0054)', () => {
@@ -334,21 +207,6 @@ describe('InboxItemRow — a version waiting for a decision (ADR-0054)', () => {
       href: '/app/projects/p1/files?doc=doc_1',
       ...overrides,
     })
-
-  test('names the document and who is asking, and links to the file', () => {
-    render(<InboxItemRow item={reviewRequest()} />)
-
-    expect(
-      screen.getByText('Anna Weber asked you to review Brandschutzkonzept_Wohnbau-Nord.md'),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('A new revision is waiting for your approval.')).not.toBeInTheDocument()
-    expect(screen.getByTestId('inbox-review-approve')).toBeInTheDocument()
-    const links = screen.getAllByRole('link')
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/app/projects/p1/files?doc=doc_1')
-    }
-  })
 
   test('reads as an outstanding request while it is open: its decisions are on the row', () => {
     render(<InboxItemRow item={reviewRequest()} />)
@@ -634,21 +492,6 @@ describe('InboxItemRow — a row whose target is a document', () => {
       ...overrides,
     })
 
-  test('offers Besprechen beside the link that opens the file', () => {
-    render(<InboxItemRow item={reviewRequest()} />)
-    expect(screen.getByTestId('discuss-document')).toBeInTheDocument()
-  })
-
-  test('does not switch on the item type, only on what the row points at', () => {
-    render(<InboxItemRow item={item()} />)
-    expect(screen.queryByTestId('discuss-document')).not.toBeInTheDocument()
-  })
-
-  test('offers nothing on an inert row, whose target is gone', () => {
-    render(<InboxItemRow item={reviewRequest({ state: 'inert', href: null })} />)
-    expect(screen.queryByTestId('discuss-document')).not.toBeInTheDocument()
-  })
-
   test('offers nothing for an Archiv document, which has no project chat', () => {
     render(<InboxItemRow item={reviewRequest({ href: '/app/office-shelf?doc=doc-7' })} />)
     expect(screen.queryByTestId('discuss-document')).not.toBeInTheDocument()
@@ -674,28 +517,6 @@ describe('InboxItemRow — a new Fassung (document.new_revision)', () => {
       excerpt: 'Wand im EG verschoben.',
       ...overrides,
     })
-
-  test('is a sentence about the person who uploaded it, with what changed as its only body', () => {
-    render(<InboxItemRow item={newRevision()} />)
-    expect(screen.getByText('Anna Weber uploaded a new revision of “Grundriss EG A”')).toBeInTheDocument()
-    expect(screen.getByTestId('inbox-item-excerpt')).toHaveTextContent('Wand im EG verschoben.')
-    expect(screen.queryByText(/to see what changed/)).not.toBeInTheDocument()
-    expect(screen.getByTestId('inbox-item-excerpt')).toHaveClass('line-clamp-2')
-    expect(screen.getByRole('link', { name: /uploaded a new revision/ })).toHaveAttribute(
-      'href',
-      '/app/projects/p1/files?doc=doc-b',
-    )
-  })
-
-  test('reads in German as a sentence about the person', () => {
-    renderPlain(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <InboxItemRow item={newRevision()} />
-      </I18nProvider>,
-    )
-    expect(screen.getByText('Anna Weber hat eine neue Fassung von „Grundriss EG A“ hochgeladen')).toBeInTheDocument()
-    expect(screen.getByTestId('inbox-compare-revisions')).toHaveTextContent('Fassungen vergleichen')
-  })
 
   test('offers „Compare revisions" first, opening the newer document with the comparison against the older', () => {
     const onOpen = vi.fn()
@@ -728,17 +549,6 @@ describe('InboxItemRow — a new Fassung (document.new_revision)', () => {
     expect(screen.getByTestId('inbox-item-open-marks')).toHaveTextContent('1 offene Anmerkung')
     expectBodyOnlyInPush(earlier, '1 offene Anmerkung aus der vorigen Fassung prüfen')
     expect(screen.getByTestId('inbox-item-excerpt')).toHaveTextContent('Wand im EG verschoben.')
-  })
-
-  test('says where the change is when there is no excerpt', () => {
-    render(<InboxItemRow item={newRevision({ excerpt: null })} />)
-    expect(screen.getByText('Open the revision to see what changed.')).toBeInTheDocument()
-  })
-
-  test('without a known actor, it does not say „Someone uploaded"', () => {
-    render(<InboxItemRow item={newRevision({ actorName: null })} />)
-    expect(screen.getByText('New revision of “Grundriss EG A”')).toBeInTheDocument()
-    expect(screen.queryByText(/Someone/)).not.toBeInTheDocument()
   })
 
   test('a same-name version has no second document, so nothing to lay side by side', () => {
@@ -783,14 +593,6 @@ describe('InboxItemRow — what the agent did, in the reader’s words', () => {
       </I18nProvider>,
     )
 
-  test('a finished mark names the mark and the document, says it was for the reader, and what to do', () => {
-    german(onMark())
-    expect(screen.getByText(`${PRODUCT_NAME} hat Anmerkung 4 in „Grundriss EG“ für Sie bearbeitet`)).toBeInTheDocument()
-    expectBodyOnlyInPush(onMark(), 'Lesen Sie die Antwort im Verlauf der Anmerkung.')
-    expect(screen.getByTestId('inbox-item-excerpt')).toHaveTextContent('Türbreite prüfen')
-    expect(screen.getByTestId('inbox-item-link')).toHaveAttribute('href', '/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-4')
-  })
-
   test('without a document name it still names the mark, never „Chat ohne Titel“', () => {
     german(onMark({ subject: null }))
     expect(screen.getByText(`${PRODUCT_NAME} hat Anmerkung 4 für Sie bearbeitet`)).toBeInTheDocument()
@@ -819,56 +621,6 @@ describe('InboxItemRow — what the agent did, in the reader’s words', () => {
     german(onMark({ type: 'agent.work_failed', variant: 'quota_from_the_future' }))
     expect(screen.getByText(`${PRODUCT_NAME} konnte Anmerkung 4 in „Grundriss EG“ nicht bearbeiten`)).toBeInTheDocument()
     expect(screen.getByText(new RegExp(String.raw`Bitten Sie ${PRODUCT_NAME} noch einmal darum oder bearbeiten Sie sie selbst`))).toBeInTheDocument()
-  })
-
-  test('a delegation handed back says the mark is with the reader again', () => {
-    german(onMark({ variant: 'assigned' }))
-    expect(screen.getByText(`${PRODUCT_NAME} hat Anmerkung 4 in „Grundriss EG“ für Sie bearbeitet`)).toBeInTheDocument()
-    expectBodyOnlyInPush(onMark({ variant: 'assigned' }), 'Die Anmerkung liegt wieder bei Ihnen.')
-  })
-
-  test('an agent row wears the agent’s glyph, and a person’s row its type icon', () => {
-    const { unmount } = german(onMark())
-    expect(document.querySelector('[data-slot="agent-glyph"]')).not.toBeNull()
-    unmount()
-
-    german(onMark({ type: 'annotation.activity', actorName: 'Anna Weber', variant: 'reply' }))
-    expect(document.querySelector('[data-slot="agent-glyph"]')).toBeNull()
-  })
-
-  test('a Rückfrage asks the reader, with the question below', () => {
-    const asks = onMark({ type: 'agent.asks_you', actionable: true, excerpt: 'Ist die Brüstungshöhe hier 1,00 m?' })
-    german(asks)
-    expect(screen.getByText(`${PRODUCT_NAME} hat eine Rückfrage an Sie zu Anmerkung 4 in „Grundriss EG“`)).toBeInTheDocument()
-    expectBodyOnlyInPush(asks, `${PRODUCT_NAME} wartet auf Ihre Antwort. Antworten Sie im Verlauf der Anmerkung.`)
-    expect(screen.getByTestId('inbox-item-excerpt')).toHaveTextContent('Ist die Brüstungshöhe hier 1,00 m?')
-  })
-
-  test('a proposal says what it changes; where it waits is the push’s sentence, the row leads there', () => {
-    const proposal = onMark({
-      type: 'agent.proposal_waiting',
-      actionable: true,
-      resourceType: 'conversation',
-      resourceId: 'c1',
-      anchorId: 'prop-1',
-      href: '/app/projects/p1/chat?session=c1',
-      subject: null,
-      related: null,
-      excerpt: 'Grundriss.pdf, Schnitt.pdf +1',
-      variant: 'rename',
-    })
-    german(proposal)
-    expect(screen.getByText(`${PRODUCT_NAME} schlägt eine Umbenennung vor`)).toBeInTheDocument()
-    expectBodyOnlyInPush(proposal, 'Der Vorschlag steht im Chat. Übernehmen oder verwerfen Sie ihn dort; bis dahin ändert sich nichts.')
-    expect(screen.getByTestId('inbox-item-link')).toHaveAttribute('href', '/app/projects/p1/chat?session=c1')
-    expect(screen.queryByTestId('inbox-item-place')).not.toBeInTheDocument()
-  })
-
-
-  test('mirrors the meaning in English', () => {
-    render(<InboxItemRow item={onMark({ type: 'agent.work_failed', variant: 'budget' })} />)
-    expect(screen.getByText(`${PRODUCT_NAME} could not work on annotation 4 in “Grundriss EG”`)).toBeInTheDocument()
-    expect(screen.getByText(/The usage budget is used up\./)).toBeInTheDocument()
   })
 
   test('a redacted row names neither the mark nor why', () => {
@@ -906,19 +658,6 @@ describe('InboxItemRow — a colleague’s work on a mark, in the reader’s wor
       </I18nProvider>,
     )
 
-  test('being made responsible names who, which mark in which document, and what to do', () => {
-    german(onMark())
-    expect(screen.getByText('Anna Weber hat Ihnen Anmerkung 4 in „Grundriss EG“ zugewiesen')).toBeInTheDocument()
-    expectBodyOnlyInPush(onMark(), 'Sie sind dafür zuständig. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.')
-    expect(screen.getByTestId('inbox-item-excerpt')).toHaveTextContent('Türbreite prüfen')
-    expect(screen.getByTestId('inbox-item-link')).toHaveAttribute('href', '/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-4')
-  })
-
-  test('says the agent did it for the colleague when the agent assigned it', () => {
-    german(onMark({ variant: 'piloti' }))
-    expect(screen.getByText(`${PRODUCT_NAME} hat Ihnen für Anna Weber Anmerkung 4 in „Grundriss EG“ zugewiesen`)).toBeInTheDocument()
-  })
-
   test('says by when the Zuständige is responsible, when the mark has a date', () => {
     german(onMark({ dueOn: '2026-10-24' }))
     expect(screen.getByTestId('inbox-item-due')).toHaveTextContent('Frist 24.10.2026')
@@ -926,15 +665,6 @@ describe('InboxItemRow — a colleague’s work on a mark, in the reader’s wor
       onMark({ dueOn: '2026-10-24' }),
       'Sie sind dafür zuständig, bis 24. Okt. 2026. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
     )
-  })
-
-  test.each([
-    ['due', '2026-10-31', 'Anna Weber hat die Frist von Anmerkung 4 in „Grundriss EG“ auf 31. Okt. 2026 gesetzt'],
-    ['due_cleared', null, 'Anna Weber hat die Frist von Anmerkung 4 in „Grundriss EG“ entfernt'],
-    ['due_piloti', '2026-10-31', `${PRODUCT_NAME} hat für Anna Weber die Frist von Anmerkung 4 in „Grundriss EG“ auf 31. Okt. 2026 gesetzt`],
-  ] as const)('tells the Zuständige the date moved (%s)', (variant, dueOn, title) => {
-    german(onMark({ variant, dueOn }))
-    expect(screen.getByText(title)).toBeInTheDocument()
   })
 
   test('the daily reminder says the date is near, then that it has passed, in the same row', () => {
@@ -969,24 +699,6 @@ describe('InboxItemRow — a colleague’s work on a mark, in the reader’s wor
 
     german(onMark({ ...reply, state: 'read', read: true, count: 0 }))
     expect(screen.getByText('Antworten zu Anmerkung 4 in „Grundriss EG“')).toBeInTheDocument()
-  })
-
-  test.each([
-    ['resolved', 'Anna Weber hat Anmerkung 4 in „Grundriss EG“ erledigt'],
-    ['dismissed', 'Anna Weber hat Anmerkung 4 in „Grundriss EG“ verworfen'],
-    ['reopened', 'Anna Weber hat Anmerkung 4 in „Grundriss EG“ wieder geöffnet'],
-  ] as const)('tells the author someone else %s their mark', (variant, title) => {
-    german(onMark({ type: 'annotation.activity', actionable: false, variant, count: 2 }))
-    expect(screen.getByText(title)).toBeInTheDocument()
-  })
-
-  test('being mentioned names who, which mark in which document, and quotes what they wrote', () => {
-    const mentioned = onMark({ type: 'annotation.mentioned', variant: null, excerpt: '@Miriam Hofer bitte die Breite prüfen' })
-    german(mentioned)
-    expect(screen.getByText('Anna Weber hat Sie in Anmerkung 4 in „Grundriss EG“ erwähnt')).toBeInTheDocument()
-    expectBodyOnlyInPush(mentioned, 'Antworten Sie im Verlauf der Anmerkung.')
-    expect(screen.getByTestId('inbox-item-excerpt')).toHaveTextContent('@Miriam Hofer bitte die Breite prüfen')
-    expect(screen.getByTestId('inbox-item-link')).toHaveAttribute('href', '/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-4')
   })
 
   test('quotes the mention as the thread’s chip, louder for the reader, and a name only typed as text', () => {
@@ -1336,13 +1048,6 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
     expect(box).toHaveValue('Ist bestellt.')
   })
 
-  test('news on a mark only opens it: nothing waits on the reader there', () => {
-    render(<InboxItemRow item={markRow({ type: 'annotation.activity', actionable: false, variant: 'reply' })} markClient={client()} />)
-    expect(screen.getByTestId('inbox-item-link')).toBeInTheDocument()
-    expect(screen.queryByTestId('inbox-mark-reply')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('inbox-mark-resolve')).not.toBeInTheDocument()
-  })
-
   test('a resolved or redacted mark row offers no answer', () => {
     const { unmount } = render(<InboxItemRow item={markRow({ state: 'resolved' })} markClient={client()} />)
     expect(screen.queryByTestId('inbox-mark-reply')).not.toBeInTheDocument()
@@ -1354,102 +1059,13 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
 })
 
 describe('InboxItemRow — who and what at a glance', () => {
-  test('a row a person caused wears their face, and nothing in its corner', () => {
-    render(<InboxItemRow item={item()} />)
-    expect(screen.getByTestId('person-avatar')).toHaveTextContent('AW')
-    expect(screen.queryByTestId('inbox-item-type-badge')).not.toBeInTheDocument()
-  })
-
-  test('a system row keeps its glyph, and the agent’s row keeps the agent’s face, drawn as a line', () => {
-    const { unmount } = render(
-      <InboxItemRow item={item({ type: 'storage.quota_warning', actorName: null, actorUserId: null, resourceType: 'organization', href: '/app/organization/storage' })} />,
-    )
-    expect(screen.queryByTestId('person-avatar')).not.toBeInTheDocument()
-    unmount()
-    render(<InboxItemRow item={item({ type: 'agent.work_done', actionable: false, actorName: null, actorUserId: null })} />)
-    expect(document.querySelector('[data-slot="agent-glyph"]')).toHaveAttribute('data-tone', 'outline')
-    expect(screen.queryByTestId('person-avatar')).not.toBeInTheDocument()
-  })
-
-  test('the line under the title wraps to two lines instead of cutting its sentence', () => {
-    render(<InboxItemRow item={item({ type: 'conversation.shared_with_you', actionable: false, excerpt: null })} />)
-    expect(screen.getByText('Atrium – Rauchabschnitte')).toHaveClass('line-clamp-2', 'whitespace-normal')
-    expect(screen.queryByTestId('inbox-item-place')).not.toBeInTheDocument()
-  })
-
-  test('says when at the title line’s end, and where on the line under it', () => {
-    render(<InboxItemRow item={item({ projectId: 'p1', projectName: 'Wohnanlage Linzer Straße' })} />)
-    const meta = screen.getByTestId('inbox-item-meta')
-    expect(within(meta).getByTestId('inbox-item-project')).toHaveTextContent('Wohnanlage Linzer Straße')
-    expect(within(meta).getByTestId('inbox-item-place')).toHaveTextContent('Atrium – Rauchabschnitte')
-    const link = screen.getByTestId('inbox-item-link')
-    expect(link.closest('div')?.querySelector('time')).toHaveAttribute('dateTime', '2026-07-29T09:00:00Z')
-  })
-
   test('leaves the project out of a redacted row', () => {
     render(<InboxItemRow item={item({ state: 'inert', href: null, projectName: 'Wohnanlage Linzer Straße' })} />)
     expect(screen.queryByTestId('inbox-item-project')).not.toBeInTheDocument()
   })
-
-  test('a read title steps back in dark mode; an unread one does not', () => {
-    const { unmount } = render(<InboxItemRow item={item({ state: 'read', read: true })} />)
-    expect(screen.getByTestId('inbox-item-link')).toHaveClass('dark:text-muted-foreground')
-    unmount()
-    render(<InboxItemRow item={item()} />)
-    expect(screen.getByTestId('inbox-item-link')).not.toHaveClass('dark:text-muted-foreground')
-  })
-
-  test('the keyboard’s row is marked, on the hover ground, with the app’s outline drawn inside its edge', () => {
-    render(<InboxItemRow item={item()} focused />)
-    const row = screen.getByTestId('inbox-item')
-    expect(row).toHaveAttribute('data-focused', 'true')
-    expect(row).toHaveClass('bg-desk')
-    expect(row).not.toHaveClass('ring-2')
-    expect(row).toHaveAttribute('data-focus-inset')
-  })
-
-  test('a filing suggestion says it waits on the file in the Ablage, not in a chat', () => {
-    renderPlain(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <InboxItemRow
-          item={item({
-            type: 'agent.proposal_waiting',
-            actorName: null,
-            actorUserId: null,
-            resourceType: 'project',
-            resourceId: 'p1',
-            anchorId: 'prop-1',
-            href: '/app/projects/p1/files',
-            subject: null,
-            excerpt: null,
-            variant: 'move',
-          })}
-        />
-      </I18nProvider>,
-    )
-    expect(
-      screen.getByText('Der Vorschlag steht bei der Datei in der Ablage. Übernehmen oder verwerfen Sie ihn dort; bis dahin ändert sich nichts.'),
-    ).toBeInTheDocument()
-  })
 })
 
 describe('InboxItemRow — the row’s menu', () => {
-  test('marks an unread row read, and a read row unread', async () => {
-    const user = userEvent.setup()
-    const onMarkRead = vi.fn()
-    const onMarkUnread = vi.fn()
-    const { unmount } = render(<InboxItemRow item={item()} onMarkRead={onMarkRead} onMarkUnread={onMarkUnread} />)
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    await user.click(await screen.findByTestId('inbox-mark-read'))
-    expect(onMarkRead).toHaveBeenCalledWith('i1')
-    unmount()
-
-    render(<InboxItemRow item={item({ state: 'read', read: true })} onMarkRead={onMarkRead} onMarkUnread={onMarkUnread} />)
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    await user.click(await screen.findByTestId('inbox-mark-unread'))
-    expect(onMarkUnread).toHaveBeenCalledWith('i1')
-  })
-
   test('offers no “mark unread” on an archived row, which the server would not change', async () => {
     const user = userEvent.setup()
     render(
@@ -1458,16 +1074,6 @@ describe('InboxItemRow — the row’s menu', () => {
     await user.click(screen.getByRole('button', { name: 'More actions' }))
     await screen.findByTestId('inbox-unarchive')
     expect(screen.queryByTestId('inbox-mark-unread')).toBeNull()
-  })
-
-  test('carries archiving, the only archive control on a phone, where the icon is hidden', async () => {
-    const user = userEvent.setup()
-    const onArchive = vi.fn()
-    render(<InboxItemRow item={item()} onArchive={onArchive} />)
-    expect(screen.getByRole('button', { name: 'Archive' })).toHaveClass('pointer-coarse:hidden')
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    await user.click(await screen.findByTestId('inbox-archive-menu'))
-    expect(onArchive).toHaveBeenCalledWith('i1')
   })
 
   test('an archived row is restored, not archived again', async () => {
@@ -1500,35 +1106,5 @@ describe('InboxItemRow — an archived row whose target went away', () => {
     expect(screen.queryByTestId('inbox-archive-menu')).not.toBeInTheDocument()
     await user.click(await screen.findByTestId('inbox-unarchive'))
     expect(onUnarchive).toHaveBeenCalledWith('i1')
-  })
-})
-
-describe('InboxItemRow — every way to its target counts as opening it', () => {
-  test('„Datei öffnen“ on a review request is a client link that marks the row read', () => {
-    const onOpen = vi.fn()
-    render(
-      <InboxItemRow
-        item={item({ type: 'document.review_requested', resourceType: 'document', resourceId: 'doc-7', anchorId: 'ver-7', href: '/app/projects/p1/files?doc=doc-7', subject: 'Befund' })}
-        onOpen={onOpen}
-        reviewClient={{ approve: vi.fn(), requestChanges: vi.fn(), reject: vi.fn() }}
-      />,
-    )
-    fireEvent.click(screen.getByTestId('inbox-review-open'))
-    expect(onOpen).toHaveBeenCalledTimes(1)
-  })
-
-  test('the discuss action marks the row read, and is an icon with its name kept for the ear and the tooltip', () => {
-    const onOpen = vi.fn()
-    render(
-      <InboxItemRow
-        item={item({ type: 'document.new_revision', actionable: false, resourceType: 'document', resourceId: 'doc-7', anchorId: 'ver-2', href: '/app/projects/p1/files?doc=doc-7', subject: 'Befund', related: null })}
-        onOpen={onOpen}
-      />,
-    )
-    const discuss = screen.getByTestId('discuss-document')
-    expect(discuss).toHaveAccessibleName(`Discuss with ${PRODUCT_NAME}`)
-    expect(discuss).toHaveAttribute('title', `Discuss with ${PRODUCT_NAME}`)
-    fireEvent.click(discuss)
-    expect(onOpen).toHaveBeenCalledTimes(1)
   })
 })

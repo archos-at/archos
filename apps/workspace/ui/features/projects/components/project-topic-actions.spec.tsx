@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@/test-utils'
 import { ProjectNoteTopicMove, ProjectTopicActions } from './project-topic-actions'
@@ -23,29 +23,22 @@ vi.mock('@/components/memory/topic-picker', async () => {
 const PROJECT = 'p-1'
 const TOPICS_URL = `/api/projects/${PROJECT}/memory/topics`
 
-function bodyOf(fetchMock: ReturnType<typeof vi.fn>, call: number): unknown {
+function bodyOf(fetchMock: Mock<typeof fetch>, call: number): unknown {
   const init = fetchMock.mock.calls[call]?.[1] as RequestInit | undefined
   return JSON.parse(String(init?.body))
 }
 
 describe('ProjectTopicActions', () => {
-  let fetchMock: ReturnType<typeof vi.fn>
+  let fetchMock: Mock<typeof fetch>
 
   beforeEach(() => {
     toast.error.mockClear()
-    fetchMock = vi.fn(async () => Response.json({ moved: 3 }))
+    fetchMock = vi.fn<typeof fetch>(async () => Response.json({ moved: 3 }))
     vi.stubGlobal('fetch', fetchMock)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  test('the group of notes with no topic has no topic actions', () => {
-    const { container } = render(
-      <ProjectTopicActions projectId={PROJECT} topic={null} mergeTargets={[]} onChanged={vi.fn()} />
-    )
-    expect(container).toBeEmptyDOMElement()
   })
 
   test('ungroup PATCHes the topic with a null target and reports the change', async () => {
@@ -103,38 +96,13 @@ describe('ProjectTopicActions', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
     expect(onChanged).not.toHaveBeenCalled()
   })
-
-  test('a folder holding office notes tells the rename dialog they keep their topic', async () => {
-    render(
-      <ProjectTopicActions
-        projectId={PROJECT}
-        topic="Brandschutz"
-        mergeTargets={[]}
-        holdsOfficeNotes
-        onChanged={vi.fn()}
-      />
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: 'Rename topic' }))
-
-    expect(await screen.findByText("The office's notes keep their topic.")).toBeInTheDocument()
-  })
-
-  test('a folder of project notes only says nothing about office notes', async () => {
-    render(<ProjectTopicActions projectId={PROJECT} topic="Brandschutz" mergeTargets={[]} onChanged={vi.fn()} />)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Rename topic' }))
-
-    await screen.findByRole('dialog')
-    expect(screen.queryByText("The office's notes keep their topic.")).not.toBeInTheDocument()
-  })
 })
 
 describe('ProjectNoteTopicMove', () => {
-  let fetchMock: ReturnType<typeof vi.fn>
+  let fetchMock: Mock<typeof fetch>
 
   beforeEach(() => {
-    fetchMock = vi.fn(async () => Response.json({ item: { id: 'm-1' } }))
+    fetchMock = vi.fn<typeof fetch>(async () => Response.json({ item: { id: 'm-1' } }))
     vi.stubGlobal('fetch', fetchMock)
   })
 

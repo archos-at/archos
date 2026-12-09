@@ -11,6 +11,8 @@ export const DOCUMENT_STATUSES = [
 
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number]
 
+export const AWAITING_DECLARATION = 'uploaded' satisfies DocumentStatus
+
 const COLUMN_STATUSES: ReadonlySet<string> = new Set(DOCUMENT_STATUSES)
 
 export function isDocumentStatus(value: string | null | undefined): value is DocumentStatus {
@@ -32,10 +34,6 @@ export interface DocumentStatusFacts {
 
 export const DOCUMENT_STATUS_FACTS = {
   completed: { variant: 'success', phase: 'terminal' },
-  ready: { variant: 'success', phase: 'terminal' },
-  ingested: { variant: 'success', phase: 'terminal' },
-  success: { variant: 'success', phase: 'terminal' },
-  processed: { variant: 'success', phase: 'terminal' },
 
   pending: { variant: 'info', phase: 'in-flight' },
   processing: { variant: 'info', phase: 'in-flight' },
@@ -43,7 +41,6 @@ export const DOCUMENT_STATUS_FACTS = {
   ingesting: { variant: 'info', phase: 'in-flight' },
 
   failed: { variant: 'destructive', phase: 'terminal' },
-  error: { variant: 'destructive', phase: 'terminal' },
 
   stored: { variant: 'secondary', phase: 'terminal' },
   uploaded: { variant: 'secondary', phase: 'terminal' },

@@ -284,7 +284,7 @@ describe('mentioning a colleague on a mark', () => {
     expect(asked).toBe(2)
   })
 
-  it('marks a mention of the reader as the room knows them, and keeps line breaks only in the thread', async () => {
+  it('marks a mention of the reader as the room knows them; the row titles the first line, the thread keeps the breaks', async () => {
     const me = { targetId: 'user_room', display: 'Rita Raum' }
     serve([view({ id: 'ann_1', body: '@Rita Raum bitte\nprüfen', mentions: [me] })])
     const transport: RoomTransport = {
@@ -299,7 +299,7 @@ describe('mentioning a colleague on a mark', () => {
 
     const row = await screen.findByTestId('review-row')
     await waitFor(() => expect(within(row).getByTestId('mention-chip')).toHaveAttribute('data-mention-me', 'true'))
-    expect(within(row).getByTestId('mention-text')).toHaveClass('whitespace-normal')
+    expect(within(row).getByTestId('review-row-title')).toHaveTextContent(/^@Rita Raum bitte$/)
 
     await userEvent.click(row)
     const thread = await screen.findByTestId('review-thread')

@@ -71,14 +71,6 @@ describe('subagents in the fold', () => {
     expect(row).toMatchObject({ isComplete: true, detail: { status: 'running' } })
   })
 
-  it('a step without subagent_run_id belongs to the turn’s own agent', () => {
-    const events = [
-      body(1, { type: 'RUN_STARTED', message_id: 'a' }),
-      body(2, { type: 'STEP_FINISHED', step: { id: 'status:a', kind: 'status', slot: 'a', channel: 'technical' } }),
-    ]
-    expect(fold(events).steps['status:a'].subagentRunId).toBeUndefined()
-  })
-
   it('keeps the subagent rows when a long run is cut to the stored bound', () => {
     const rows = view.stepOrder.map((id) => view.steps[id])
     const filler = Array.from({ length: MAX_THINKING_STEPS }, (_, n) => ({

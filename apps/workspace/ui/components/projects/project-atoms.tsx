@@ -2,8 +2,10 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useMemo } from 'react'
 import { Clock3, MessageSquare, Settings } from 'lucide-react'
+import { switchProjectHref } from '@/components/shell/project-switch-target'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { projectInitials } from '@/features/projects/lib/project-initials'
@@ -22,9 +24,10 @@ export function ProjectOpenLink({
   className?: string
 }): JSX.Element {
   const t = useTranslations(projectsCopy)
+  const href = switchProjectHref(usePathname() ?? '', '', project.id)
   return (
     <Link
-      href={`/app/projects/${project.id}/chat`}
+      href={href}
       aria-label={t('card.open', { name: project.name })}
       className={cn(
         'after:rounded-surface focus-visible:after:ring-ring/60 block min-w-0 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset',

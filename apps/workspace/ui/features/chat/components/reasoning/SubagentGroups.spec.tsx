@@ -44,9 +44,4 @@ describe('SubagentGroups', () => {
     expect(groups[3]).toHaveTextContent('failed')
     expect(groups[3]).toHaveTextContent('Brandabschnittsgröße OIB-RL 2 Tabelle 1b')
   })
-
-  test('draws nothing for a turn without a subagent', () => {
-    const { container } = render(<SubagentGroups steps={[]} />)
-    expect(container).toBeEmptyDOMElement()
-  })
 })

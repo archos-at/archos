@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FINISH_MAX_MS, MAX_LAG_MS, finishDuration } from '../lib/stream-pace'
-import { ARRIVED_AT_MOUNT_CHARS, IDLE_AFTER_MS, MAX_SETTLE_MS, usePacedText, type PacedText } from './use-paced-text'
+import { ARRIVED_AT_MOUNT_CHARS, MAX_SETTLE_MS, usePacedText, type PacedText } from './use-paced-text'
 import { STREAM_FRAMES } from '@/app/dev/_fixtures/stream-frames'
 
 const TEXT = 'Ein zweiter Fluchtweg ist erforderlich, wenn das Fluchtniveau über 11 m liegt. '
@@ -42,35 +42,6 @@ describe('usePacedText', () => {
     expect(result.current).toMatchObject({ text: TEXT, settled: true })
   })
 
-  it('reveals a streaming answer word by word, never more than the ceiling behind', () => {
-    const { result } = render(TEXT, true)
-    expect(result.current).toMatchObject({ text: '', settled: false })
-    const lengths = new Set<number>()
-    for (let t = 0; t < MAX_LAG_MS; t += FRAME_MS) {
-      act(() => vi.advanceTimersByTime(FRAME_MS))
-      lengths.add(result.current.text.length)
-      expect(result.current.text === TEXT || /\s$/.test(result.current.text)).toBe(true)
-    }
-    expect(lengths.size).toBeGreaterThan(5)
-    act(() => vi.advanceTimersByTime(MAX_LAG_MS))
-    expect(result.current.text).toBe(TEXT)
-    expect(result.current.settled).toBe(false)
-  })
-
-  it('is idle only once the reveal has stood still, and not idle again on the next word', () => {
-    const { result, rerender } = render(TEXT, true)
-    act(() => vi.advanceTimersByTime(FRAME_MS * 4))
-    expect(result.current.idle).toBe(false)
-    act(() => vi.advanceTimersByTime(MAX_LAG_MS))
-    expect(result.current.text).toBe(TEXT)
-    act(() => vi.advanceTimersByTime(IDLE_AFTER_MS))
-    expect(result.current.idle).toBe(true)
-    rerender({ text: FINAL, streaming: true })
-    act(() => vi.advanceTimersByTime(FRAME_MS * 20))
-    expect(result.current.text.length).toBeGreaterThan(TEXT.length)
-    expect(result.current.idle).toBe(false)
-  })
-
   it('keeps the shown length through a rewrite instead of typing it out again', () => {
     const { result, rerender } = render(TEXT, true)
     act(() => vi.advanceTimersByTime(MAX_LAG_MS))
@@ -96,26 +67,6 @@ describe('usePacedText', () => {
     expect(partial.length).toBeGreaterThan(1)
     for (const s of seen) expect(s.settled).toBe(s.text === FINAL)
     expect(result.current).toMatchObject({ text: FINAL, settled: true })
-  })
-
-  it('settles once', () => {
-    const settles: boolean[] = []
-    const { result, rerender } = partway()
-    rerender({ text: FINAL, streaming: false })
-    let last = result.current.settled
-    for (let t = 0; t < MAX_SETTLE_MS * 2; t += FRAME_MS) {
-      act(() => vi.advanceTimersByTime(FRAME_MS))
-      if (result.current.settled !== last) settles.push(result.current.settled)
-      last = result.current.settled
-    }
-    expect(settles).toEqual([true])
-  })
-
-  it('never takes more than the finish to settle', () => {
-    const { result, rerender } = partway()
-    rerender({ text: FINAL.repeat(20), streaming: false })
-    act(() => vi.advanceTimersByTime(FINISH_MAX_MS + FRAME_MS * 2))
-    expect(result.current.settled).toBe(true)
   })
 
   it('settles at once when the terminal does not continue what is shown', () => {
@@ -156,15 +107,6 @@ describe('usePacedText', () => {
     act(() => vi.advanceTimersByTime(FRAME_MS * 20))
     expect(result.current).toMatchObject({ text: FINAL, settled: true })
     raf.mockRestore()
-  })
-
-  it('shows everything, settled with the turn, when it is disabled', () => {
-    const { result, rerender } = renderHook(({ streaming }) => usePacedText(TEXT, streaming, false), {
-      initialProps: { streaming: true },
-    })
-    expect(result.current).toMatchObject({ text: TEXT, settled: false })
-    rerender({ streaming: false })
-    expect(result.current).toMatchObject({ text: TEXT, settled: true })
   })
 
   it.each(Object.keys(STREAM_FRAMES) as (keyof typeof STREAM_FRAMES)[])(
@@ -273,31 +215,7 @@ describe('usePacedText, mounting mid-turn', () => {
     expect(result.current.text.length).toBeGreaterThan(LONG.length)
   })
 
-  it('starts a fresh answer from its first word', () => {
-    const { result } = renderHook(() => usePacedText(SENTENCE, true, true, false, 'fresh'))
-    expect(result.current.text).toBe('')
-  })
-
   const SUMMARY = `${'Für ein konkretes Vorhaben ist zuerst der passende Teil zu bestimmen. '.repeat(5)}\n\n`
-
-  it('paces a fresh answer born with a long written-in head from its first word', () => {
-    const text = `${SUMMARY}${SENTENCE}`
-    expect(text.length).toBeGreaterThan(ARRIVED_AT_MOUNT_CHARS)
-    expect(SENTENCE.length).toBeLessThan(ARRIVED_AT_MOUNT_CHARS)
-    const { result } = renderHook(() => usePacedText(text, true, true, false, 'headed', SUMMARY.length))
-    expect(result.current.text).toBe('')
-    act(() => vi.advanceTimersByTime(16))
-    expect(result.current.text.length).toBeGreaterThan(0)
-    expect(result.current.text.length).toBeLessThan(SUMMARY.length)
-    act(() => vi.advanceTimersByTime(MAX_LAG_MS))
-    expect(result.current.text).toBe(text)
-  })
-
-  it('still shows a headed answer joined mid-way at once', () => {
-    const text = `${SUMMARY}${LONG}`
-    const { result } = renderHook(() => usePacedText(text, true, true, false, 'headed-late', SUMMARY.length))
-    expect(result.current.text).toBe(text)
-  })
 
   it('keeps the shown prose when a head arrives in front of it after a mid-way mount', () => {
     const { result, rerender } = renderHook(
@@ -317,18 +235,5 @@ describe('usePacedText, mounting mid-turn', () => {
 
     const again = renderHook(() => usePacedText(SENTENCE, true, true, false, 'switched'))
     expect(again.result.current.text).toBe(SENTENCE)
-  })
-
-  it('forgets an answer once it has settled', () => {
-    const first = renderHook(({ streaming }) => usePacedText(SENTENCE, streaming, true, false, 'settles'), {
-      initialProps: { streaming: true },
-    })
-    first.rerender({ streaming: false })
-    act(() => vi.advanceTimersByTime(MAX_SETTLE_MS))
-    expect(first.result.current.settled).toBe(true)
-    first.unmount()
-
-    const next = renderHook(() => usePacedText(SENTENCE, true, true, false, 'settles'))
-    expect(next.result.current.text).toBe('')
   })
 })

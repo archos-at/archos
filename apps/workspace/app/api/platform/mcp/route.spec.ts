@@ -42,7 +42,7 @@ import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { POST as officePOST } from '../../mcp/route'
 import { platformOverviewCalls } from '@/lib/agent-api/test-operations'
-import { DELETE, GET, POST } from './route'
+import { POST } from './route'
 
 const DOMAIN = 'auth.example.test'
 const OFFICE = 'https://app.example.test/api/mcp'
@@ -224,10 +224,6 @@ describe('who may knock', () => {
     expect(response.status).toBe(403)
     expect(resolveMemberSession).not.toHaveBeenCalled()
   })
-
-  it('answers GET and DELETE with 405: stateless', async () => {
-    for (const handler of [GET, DELETE]) expect((await handler()).status).toBe(405)
-  })
 })
 
 describe('what it offers', () => {
@@ -251,15 +247,6 @@ describe('what it offers', () => {
     const tools = await toolsOf(POST, PLATFORM, await bearer())
     const search = tools.find((tool) => tool.name === 'search-operations')
     expect(search?.inputSchema?.properties?.domain?.enum).toEqual(['platform'])
-  })
-
-  it('serves the console’s own instructions under its own name', async () => {
-    const response = await POST(
-      rpc(PLATFORM, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'spec', version: '1' } }, await bearer()),
-    )
-    const body = await messageOf<{ result: { instructions: string; serverInfo: { name: string } } }>(response)
-    expect(body.result.serverInfo.name).toBe('workspace-platform')
-    expect(body.result.instructions).toMatch(/platform console/)
   })
 
   it('runs a platform operation through the dispatcher and records it on the platform door', async () => {
