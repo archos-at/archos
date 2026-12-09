@@ -587,6 +587,7 @@
   "ui/features/documents/utils.ts": 379,
   "ui/features/layout/store.ts": 379,
   "ui/features/skills/lib/card-catalog.ts": 280,
-  "ui/hooks/use-is-mobile.ts": 283
+  "ui/hooks/use-is-mobile.ts": 283,
+  "workers/files-caller-token.js": 507
  }
 }

@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    A document whose stored file is missing no longer offers "Erneut lesen",
+    which could only fail again. Upload the file again to have it read.

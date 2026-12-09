@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import GRANT
 from agent_testing.file_service import JPEG
 from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import TOKEN
@@ -12,6 +13,7 @@ from agent_testing.file_service import word
 from agent_testing.file_service import words
 
 from agent.common import file_service
+from agent.common import files_grant
 from agent.common import stored_file
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
@@ -36,6 +38,69 @@ def test_bytes_are_asked_of_the_service_as_the_office_with_the_internal_token(se
     assert asked.headers["x-internal-token"] == TOKEN
     assert asked.headers["x-organization-id"] == ORGANISATION
     assert service.off_contract == []
+
+
+def test_a_call_proves_its_office_by_the_token_the_bff_granted_and_the_retiring_one_while_it_lasts(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: GRANT)
+    service.hold(data=b"%PDF-1.7 plan")
+
+    stored_file.read_stored_file(STORED, 1024)
+
+    (sent,) = service.asked
+    assert sent.headers["authorization"] == f"Bearer {GRANT}"
+    assert (sent.headers["x-internal-token"], sent.headers["x-organization-id"]) == (TOKEN, ORGANISATION)
+
+
+def test_a_granted_call_needs_no_retiring_token(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: GRANT)
+    monkeypatch.delenv(file_service.TOKEN_ENV)
+    service.hold(data=b"%PDF-1.7 plan")
+
+    assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
+
+    (sent,) = service.asked
+    assert sent.headers["authorization"] == f"Bearer {GRANT}"
+    assert "x-internal-token" not in sent.headers
+    assert "x-organization-id" not in sent.headers
+
+
+def test_a_grant_the_service_refuses_is_dropped_and_asked_for_again_once(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handed = iter(["ended", GRANT])
+    forgotten: list[str] = []
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: next(handed))
+    monkeypatch.setattr(files_grant, "forget", forgotten.append)
+    service.hold(data=b"%PDF-1.7 plan")
+
+    assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
+
+    assert forgotten == [ORGANISATION]
+    assert [sent.headers["authorization"] for sent in service.asked] == ["Bearer ended", f"Bearer {GRANT}"]
+
+
+def test_a_grant_refused_again_is_not_asked_for_a_third_time(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: "ended")
+    service.hold(data=b"%PDF-1.7 plan")
+
+    with pytest.raises(file_service.FileServiceRefusedError) as refused:
+        file_service.stored_file(ORGANISATION, FILE_ID, timeout=5)
+
+    assert refused.value.status == 401
+    assert len(service.asked) == 2
+
+
+def test_a_call_with_neither_a_grant_nor_the_retiring_token_is_not_configured(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(file_service.TOKEN_ENV)
+
+    with pytest.raises(file_service.FileServiceNotConfiguredError):
+        file_service.stored_file(ORGANISATION, FILE_ID, timeout=5)
+
+    assert service.asked == []
 
 
 def test_the_pdf_form_of_an_office_file_is_asked_by_name(service: StandIn) -> None:

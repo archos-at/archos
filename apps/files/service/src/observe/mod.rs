@@ -172,7 +172,7 @@ impl Trace {
             ("langfuse.observation.input".to_owned(), json!(format!("{file} {}", seen.input))),
             ("langfuse.observation.output".to_owned(), json!(format!("{file} {}", seen.output))),
             ("langfuse.observation.level".to_owned(), json!(if seen.error.is_some() { "ERROR" } else { "DEFAULT" })),
-            ("langfuse.observation.status_message".to_owned(), json!(seen.error)),
+            ("langfuse.observation.status_message".to_owned(), json!(seen.error.as_ref().map(|failed| failed.code.as_str()))),
         ]);
         if let Some(call) = &seen.call {
             let fresh = call.input_tokens.saturating_sub(call.cached_tokens);
@@ -186,7 +186,7 @@ impl Trace {
             metadata.insert("own_key".to_owned(), json!(call.own_key));
         }
         own.extend(metadata.into_iter().map(|(key, value)| (format!("langfuse.observation.metadata.{key}"), value)));
-        let failed = seen.error.clone();
+        let failed = seen.error.as_ref().map(|failed| failed.code.as_str());
         let spans = &self.tracer.spans;
         let builder = spans.span_builder(format!("file.{}", seen.step.role())).with_kind(SpanKind::Internal).with_start_time(SystemTime::from(seen.asked));
         let mut call = builder.with_attributes(self.said(own)).start_with_context(spans, &root);

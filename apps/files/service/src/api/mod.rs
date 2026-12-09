@@ -10,6 +10,8 @@ mod values;
 pub mod wire;
 mod zip;
 
+pub use caller::CallerKeys;
+
 use crate::outside::provider::Secret;
 use crate::read::form::Forms;
 use crate::read::picture;
@@ -69,6 +71,7 @@ impl App {
 pub struct Callers {
     pub web: Secret,
     pub agent: Secret,
+    pub keys: CallerKeys,
 }
 
 #[derive(Debug, OpenApi)]
@@ -78,6 +81,7 @@ pub struct Callers {
         version = "1",
         description = "Every answer outside 2xx is a Refused; a request the contract does not allow is refused with bad_request."
     ),
+    modifiers(&caller::CallerToken),
     components(schemas(
         wire::Heard,
         wire::Refused,

@@ -286,6 +286,7 @@ Consequences, where a reader looks for them.
 | [0214](0214-a-guest-comes-into-one-sheets-review-by-a-link-whose-token-is-stored-only-as-a-hash.md) | A guest comes into one sheet's review by a link whose token is stored only as a hash | Accepted |
 | [0215](0215-a-revisions-unasked-differences-are-items.md) | A new revision's unasked differences are numbered items, found by geometry and kept per page | Accepted |
 | [0216](0216-a-revision-keeps-its-title-block-and-an-older-upload-waits-for-a-yes.md) | A revision keeps its title block, and an older upload waits for a yes | Accepted |
+| [0217](0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md) | Callers of the file service prove their office by a token the BFF signs | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

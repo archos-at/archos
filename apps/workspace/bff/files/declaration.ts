@@ -13,6 +13,7 @@ import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/r
 import {
   listDeclarableDocuments,
   markDocumentIngestFailed,
+  markDocumentWithoutFile,
   stampDeclarations,
   type DeclarableDocument,
 } from '../documents/repository/ingest-state'
@@ -189,7 +190,7 @@ export async function declareDocuments(
     if (plan === 'extract') {
       if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row, fileOf(row.document))
     } else if (plan === 'no file') {
-      await markDocumentIngestFailed(row.document.id, organizationId, 'bytes_missing')
+      await markDocumentWithoutFile(row.document.id, organizationId)
     } else if (plan) planned.push(plan)
   }
 

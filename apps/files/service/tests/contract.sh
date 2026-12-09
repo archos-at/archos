@@ -10,7 +10,16 @@ bucket="${run//_/-}"
 server="${FILES_FLOW_DATABASE_URL%/*}"
 stores=(docker compose -f test-stores.yaml)
 nowhere=http://127.0.0.1:9
-token=contract-web
+read -r caller_key token < <(uv run --no-project --quiet --with "pyjwt[crypto]==2.10.1" --with "cryptography==44.0.0" python - <<'SIGN'
+import base64, time, jwt
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+key = Ed25519PrivateKey.generate()
+public = base64.urlsafe_b64encode(key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).rstrip(b"=").decode()
+claims = {"aud": "files", "org": "org_contract", "actor": "web", "exp": int(time.time()) + 86400}
+print(public, jwt.encode(claims, key, algorithm="EdDSA"))
+SIGN
+)
 
 cargo build --locked -p service --bin files
 "${stores[@]}" exec -T database createdb -U files "$run"
@@ -19,7 +28,7 @@ port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0))
 log="target/$run.log"
 
 env -i PATH="$PATH" \
-  FILES_DATABASE_URL="$server/$run" INTERNAL_API_TOKEN=contract FILES_WEB_TOKEN="$token" FILES_AGENT_TOKEN=contract-agent \
+  FILES_DATABASE_URL="$server/$run" INTERNAL_API_TOKEN=contract FILES_WEB_TOKEN=contract-web FILES_AGENT_TOKEN=contract-agent FILES_CALLER_KEY="$caller_key" \
   FILES_S3_ENDPOINT="$FILES_FLOW_S3_ENDPOINT" FILES_S3_BUCKET="$bucket" FILES_TENANT_BUCKET_PREFIX="$bucket-" \
   FILES_S3_ACCESS_KEY=contract FILES_S3_SECRET_KEY=contract FILES_LISTEN="127.0.0.1:$port" \
   QDRANT_GRPC_URL="$FILES_INDEX_QDRANT_URL" REDIS_URL="$FILES_INDEX_REDIS_URL" OPENROUTER_API_KEY=contract-key \
@@ -42,7 +51,7 @@ done
 
 status=0
 uvx --from "$schemathesis" st --config-file schemathesis.toml run openapi.json --url "http://127.0.0.1:$port" \
-  -H "x-internal-token: $token" -H "x-organization-id: org_contract" --checks all "$@" || status=$?
+  -H "Authorization: Bearer $token" --checks all "$@" || status=$?
 if [ "$status" -ne 0 ]; then
   echo "the last lines the service logged (all of them: apps/files/$log)"
   tail -n 80 "$log"

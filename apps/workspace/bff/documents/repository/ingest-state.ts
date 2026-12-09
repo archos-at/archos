@@ -86,17 +86,30 @@ export interface BackgroundWork {
   backgroundJobId: string
 }
 
-export async function markDocumentIngestFailed(
+export function markDocumentIngestFailed(
   documentId: string,
   organizationId: string,
   reason: ReadingFailure,
+  from?: BackgroundWork,
+): Promise<boolean> {
+  return markFailed(documentId, organizationId, { errorMessage: reason, ingestFailureCategory: null, ingestRetryable: null }, from)
+}
+
+export function markDocumentWithoutFile(documentId: string, organizationId: string): Promise<boolean> {
+  return markFailed(documentId, organizationId, { errorMessage: 'bytes_missing', ingestFailureCategory: 'deterministic', ingestRetryable: false })
+}
+
+async function markFailed(
+  documentId: string,
+  organizationId: string,
+  failure: Pick<Document, 'errorMessage' | 'ingestFailureCategory' | 'ingestRetryable'>,
   from?: BackgroundWork,
 ): Promise<boolean> {
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
     db
       .update(documents)
-      .set({ status: 'failed', errorMessage: reason, ingestFailureCategory: null, ingestRetryable: null, updatedAt: new Date() })
+      .set({ status: 'failed', ...failure, updatedAt: new Date() })
       .where(
         and(
           eq(documents.id, documentId),

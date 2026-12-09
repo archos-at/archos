@@ -146,11 +146,15 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     const counts = await adopting.adoptStoredObjects()
 
     expect(counts.find((count) => count.store === 'documents.storage_key')).toMatchObject({ gone: 1, after: 0 })
-    expect(await one(sql`SELECT file_id, storage_key, status, error_message FROM documents WHERE id = ${document}::uuid`)).toEqual({
+    expect(
+      await one(sql`SELECT file_id, storage_key, status, error_message, ingest_failure_category, ingest_retryable FROM documents WHERE id = ${document}::uuid`),
+    ).toEqual({
       file_id: null,
       storage_key: null,
       status: 'failed',
       error_message: 'bytes_missing',
+      ingest_failure_category: 'deterministic',
+      ingest_retryable: false,
     })
     expect(await left()).toEqual([])
   })

@@ -79,7 +79,7 @@ The hash and round are written only after the file's document is `searchable` in
 
 | Piece | Value |
 |-------|-------|
-| Organisation | `platform` (`PLATFORM_ORGANIZATION`), sent as `x-organization-id` with the internal token |
+| Organisation | `platform` (`PLATFORM_ORGANIZATION`), named by the token the BFF grants for it (ADR-0217) |
 | File | id `uuid5("file", name, sha256)`, home `base_corpus`, `application/pdf`. Storing bytes the service already holds under that id is not an error |
 | Document | id `uuid5("document", name)`, scope `base_corpus`, `wanted: searchable`, `priority: bulk`, screening off |
 | `round` | `CORPUS_ROUND * 100000 + mark_generation`. The service reads a document again when its declaration changes, so a new round is the one way to ask for a new reading of the same bytes |

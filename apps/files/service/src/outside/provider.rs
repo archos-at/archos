@@ -193,7 +193,7 @@ pub struct Observation {
     pub input: String,
     pub output: String,
     pub call: Option<Call>,
-    pub error: Option<String>,
+    pub error: Option<Failed>,
     #[serde(with = "time::serde::rfc3339")]
     pub asked: OffsetDateTime,
     pub millis: u64,
@@ -204,6 +204,62 @@ impl Observation {
         self.input = fingerprint(self.input.as_bytes(), "text");
         self.output = fingerprint(self.output.as_bytes(), "text");
         self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorCode {
+    Busy,
+    RefusedPayment,
+    Rejected,
+    Unreachable,
+    AllowanceSpent,
+    CutOff,
+    CutOffAskedAgain,
+    Filtered,
+    Empty,
+    NotTheShape,
+}
+
+impl ErrorCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Busy => "busy",
+            Self::RefusedPayment => "refused_payment",
+            Self::Rejected => "rejected",
+            Self::Unreachable => "unreachable",
+            Self::AllowanceSpent => "allowance_spent",
+            Self::CutOff => "cut_off",
+            Self::CutOffAskedAgain => "cut_off_asked_again",
+            Self::Filtered => "filtered",
+            Self::Empty => "empty",
+            Self::NotTheShape => "not_the_shape",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Failed {
+    pub code: ErrorCode,
+    pub said: String,
+}
+
+impl Failed {
+    pub fn asked_again() -> Self {
+        Self { code: ErrorCode::CutOffAskedAgain, said: "cut off at the output limit; asked once more with twice the limit".to_owned() }
+    }
+}
+
+impl From<&AskError> for Failed {
+    fn from(error: &AskError) -> Self {
+        Self { code: error.code(), said: error.to_string() }
+    }
+}
+
+impl fmt::Display for Failed {
+    fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
+        shown.write_str(&self.said)
     }
 }
 
@@ -241,6 +297,20 @@ pub enum AskError {
 }
 
 impl AskError {
+    pub fn code(&self) -> ErrorCode {
+        match self {
+            Self::Busy(_) => ErrorCode::Busy,
+            Self::RefusedPayment(_) => ErrorCode::RefusedPayment,
+            Self::Rejected { .. } => ErrorCode::Rejected,
+            Self::Unreachable(_) => ErrorCode::Unreachable,
+            Self::AllowanceSpent => ErrorCode::AllowanceSpent,
+            Self::Unusable(Unusable::CutOff) => ErrorCode::CutOff,
+            Self::Unusable(Unusable::Filtered) => ErrorCode::Filtered,
+            Self::Unusable(Unusable::Empty) => ErrorCode::Empty,
+            Self::Unusable(Unusable::NotTheShape(_)) => ErrorCode::NotTheShape,
+        }
+    }
+
     pub fn worth_asking_again_later(&self) -> bool {
         matches!(self, Self::Busy(_) | Self::RefusedPayment(_) | Self::Unreachable(_) | Self::AllowanceSpent)
     }
@@ -414,7 +484,7 @@ impl Watch {
         Self { step, requested_model: endpoint.model.clone(), placed: placed(&endpoint.url), input, asked: OffsetDateTime::now_utc(), started: Instant::now() }
     }
 
-    pub fn seen(self, output: String, call: Option<Call>, error: Option<String>) -> Observation {
+    pub fn seen(self, output: String, call: Option<Call>, error: Option<Failed>) -> Observation {
         let millis = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let observation = Observation {
             step: self.step,
@@ -457,7 +527,7 @@ fn noted(observation: &Observation) {
         cost_usd = call.and_then(|call| call.cost_usd),
         processed_in = observation.placed.processing_location,
         millis = observation.millis,
-        error = observation.error.as_deref(),
+        error = observation.error.as_ref().map(|failed| failed.said.as_str()),
         "model request"
     );
 }

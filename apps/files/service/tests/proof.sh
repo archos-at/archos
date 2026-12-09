@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-: "${FILES_PROOF_PDFS:?set FILES_PROOF_PDFS to the folder that holds the test PDFs as <name>/doc.pdf}"
+echo "the corpus: ${FILES_PROOF_PDFS:-made by testing::pdf, the names and page counts of PAGES in service/tests/proof/world.rs}"
 export FILES_PROOF_OUT="${FILES_PROOF_OUT:-$HOME/.local/share/files-proof/out}"
 export FILES_PROOF_DATABASE_URL=postgres://files:files_proof@127.0.0.1:55442/files
 export FILES_PROOF_S3_ENDPOINT=http://127.0.0.1:58343

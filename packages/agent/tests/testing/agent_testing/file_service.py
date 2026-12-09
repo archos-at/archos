@@ -18,9 +18,11 @@ import pytest
 from agent import project_context
 from agent.common import file_service
 from agent.common import files_contract
+from agent.common import files_grant
 
 CONTRACT = Path(__file__).resolve().parents[5] / "apps" / "files" / "openapi.json"
 TOKEN = "stand-in-token"
+GRANT = "stand-in-grant"
 ORGANISATION = "org_stand_in"
 FILE_ID = "0198a2f4-7c1e-7d3a-9b55-0c2f4e6a8b10"
 
@@ -206,7 +208,7 @@ def _answer(stand_in: StandIn, route: Route, path: str, query: dict[str, str], h
         return Answer(204, "application/json", b"")
     parts = path.split("/")
     held = stand_in.files.get(parts[3])
-    if held is None or held.organisation not in (None, headers[file_service.ORGANISATION_HEADER]):
+    if held is None or held.organisation not in (None, headers.get(file_service.ORGANISATION_HEADER)):
         return _refused(404, "no_such_file")
     if route.template == "/v1/files/{id}":
         described = {
@@ -249,6 +251,12 @@ def _within(read: dict[str, Any], query: dict[str, str]) -> dict[str, Any]:
     return {**read, "words": inside}
 
 
+def _admitted(headers: dict[str, str]) -> bool:
+    if file_service.AUTHORIZATION_HEADER in headers:
+        return headers[file_service.AUTHORIZATION_HEADER] == f"Bearer {GRANT}"
+    return headers.get(file_service.TOKEN_HEADER) == TOKEN and bool(headers.get(file_service.ORGANISATION_HEADER))
+
+
 class _Handler(BaseHTTPRequestHandler):
     stand_in: StandIn
     protocol_version = "HTTP/1.1"
@@ -267,7 +275,7 @@ class _Handler(BaseHTTPRequestHandler):
             answer = _refused(404, "no_such_route")
         elif stand_in.down:
             answer = _refused(503, "unavailable")
-        elif headers.get(file_service.TOKEN_HEADER) != TOKEN or not headers.get(file_service.ORGANISATION_HEADER):
+        elif not _admitted(headers):
             answer = _refused(401, "not_allowed")
         else:
             answer = _answer(stand_in, route, split.path, query, headers)
@@ -300,6 +308,7 @@ def stand_in_file_service(monkeypatch: pytest.MonkeyPatch) -> StandIn:
     handler.stand_in = stand_in
     monkeypatch.setenv(file_service.URL_ENV, stand_in.url)
     monkeypatch.setenv(file_service.TOKEN_ENV, TOKEN)
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: None)
     monkeypatch.setattr(project_context, "get_organization_id_from_context", lambda: ORGANISATION)
     return stand_in
 

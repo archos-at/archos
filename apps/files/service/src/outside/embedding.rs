@@ -1,5 +1,5 @@
 use crate::outside::provider::{
-    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Provider, Routing, Secret, Sent, Step, Watch, fingerprint,
+    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Provider, Routing, Secret, Sent, Step, Watch, fingerprint,
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -85,7 +85,7 @@ impl Embedder {
                 Ok((vectors, call))
             }
             Err(error) => {
-                watch.seen(String::new(), None, Some(error.to_string()));
+                watch.seen(String::new(), None, Some(Failed::from(&error)));
                 Err(error)
             }
         }

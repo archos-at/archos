@@ -121,7 +121,9 @@ switch whose object the copy job found gone, `adopt-stored.ts`). The copy job
 fails the row `bytes_missing` in the same update (migration 0312 for the rows an
 earlier run left), so the list says „Die gespeicherte Datei dieses Dokuments
 fehlt. Bitte laden Sie sie erneut hoch.“, and every read of its bytes answers
-`410 FILE_MISSING` ([`bff-routes.md`](../api/bff-routes.md)).
+`410 FILE_MISSING` ([`bff-routes.md`](../api/bff-routes.md)). Such a row is
+failed `deterministic` and not retryable (migration 0313 for the rows failed
+before), so „Erneut lesen“ is not offered; uploading the file again is.
 
 Before sending, the web app writes on the row which file, round and content hash
 it declared (`metadata.filesFile`, `filesRound`, `ingestContentHash`;
@@ -319,6 +321,7 @@ the file again can come out differently:
 |---|---|---|
 | `encrypted`, `unreadable`, `unsupported` | `deterministic` | only once the bytes changed (the service answers `read_again: false`) |
 | `bytes_missing`, `crashed`, `gave_up` | `transient` | yes |
+| `bytes_missing` of a row that names no file | `deterministic` | no: there are no bytes to read; uploading the file again gives the row new ones |
 | `refused` (the model provider, or the file service, refused) | `configuration` | yes |
 | held by the screening | `quarantined` | no: a reviewer decides (ADR-0086) |
 

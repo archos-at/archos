@@ -1169,7 +1169,8 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    (`lib/documents/{service,repository}.ts`, ADR-0017 layering), which answers
    a `fileId` and never an object key, and reads that file from the file
    service as the turn's organisation (`common/file_service.py`,
-   `common/stored_file.py`: `x-internal-token`, `x-organization-id`). The
+   `common/stored_file.py`: a token the BFF signed for that organisation,
+   ADR-0217). The
    aiq-agent tier reads nothing from the object store and holds no key for it.
    The `collection` argument is the model's, so the tool refuses one outside
    the turn's scope, or a restricted folder's the turn may not draw on, before

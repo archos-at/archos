@@ -384,6 +384,10 @@
     "de": "Ein Dokument, dessen Lesen unterbrochen und später doch abgeschlossen wurde, wird jetzt als gelesen angezeigt, statt weiterhin als fehlgeschlagen markiert zu sein und einen erneuten Versuch anzubieten."
   },
   {
+    "en": "A document whose stored file is missing no longer offers \"Erneut lesen\", which could only fail again. Upload the file again to have it read.",
+    "de": "Ein Dokument, dessen gespeicherte Datei fehlt, bietet „Erneut lesen“ nicht mehr an, da dies nur erneut fehlschlagen würde. Führen Sie einen erneuten Upload der Datei durch, damit sie gelesen wird."
+  },
+  {
     "en": "A document whose stored file was lost now says so and asks you to upload it again, instead of failing to open or download with a server error.",
     "de": "Ein Dokument weist jetzt darauf hin, wenn seine gespeicherte Datei verloren gegangen ist, und fordert Sie zum erneuten Upload auf, statt beim Öffnen oder Herunterladen einen Serverfehler auszulösen."
   },

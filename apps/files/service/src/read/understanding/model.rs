@@ -1,5 +1,6 @@
 use crate::outside::provider::{
-    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Observation, Provider, Routing, Secret, Sent, Step, Unusable, Watch, fingerprint,
+    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Observation, Provider, Routing, Secret, Sent, Step, Unusable, Watch,
+    fingerprint,
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -82,7 +83,7 @@ impl<T> Asked<T> {
         let Self { outcome, mut observed } = self;
         let outcome = outcome.and_then(|answer| turn(answer).map_err(AskError::Unusable));
         if let (Err(error), Some(last)) = (&outcome, observed.last_mut()) {
-            last.error.get_or_insert_with(|| error.to_string());
+            last.error.get_or_insert_with(|| Failed::from(error));
         }
         Asked { outcome, observed }
     }
@@ -194,7 +195,7 @@ impl Provider {
         });
         match decided {
             Ok((decided, call)) => Asked { observed: vec![watch.seen(Value::Object(decided.0.clone()).to_string(), Some(call), None)], outcome: Ok(decided) },
-            Err(error) => Asked { observed: vec![watch.seen(String::new(), None, Some(error.to_string()))], outcome: Err(error) },
+            Err(error) => Asked { observed: vec![watch.seen(String::new(), None, Some(Failed::from(&error)))], outcome: Err(error) },
         }
     }
 
@@ -221,7 +222,7 @@ impl Provider {
             let chat = match sent.and_then(|reply| serde_json::from_value::<Chat>(reply).map_err(|error| AskError::Unusable(not_the_shape(&error)))) {
                 Ok(chat) => chat,
                 Err(error) => {
-                    observed_calls.push(watch.seen(String::new(), None, Some(error.to_string())));
+                    observed_calls.push(watch.seen(String::new(), None, Some(Failed::from(&error))));
                     return Asked { outcome: Err(error), observed: observed_calls };
                 }
             };
@@ -242,8 +243,7 @@ impl Provider {
             };
             let outcome = match ended.as_str() {
                 CUT_OFF if !last_round => {
-                    let asked_again = "cut off at the output limit; asked once more with twice the limit".to_owned();
-                    observed_calls.push(watch.seen(text, Some(call), Some(asked_again)));
+                    observed_calls.push(watch.seen(text, Some(call), Some(Failed::asked_again())));
                     limit = limit.saturating_mul(2);
                     continue;
                 }
@@ -253,7 +253,7 @@ impl Provider {
                 _ => read(&text),
             };
             let outcome = outcome.map_err(AskError::Unusable);
-            observed_calls.push(watch.seen(text, Some(call), outcome.as_ref().err().map(ToString::to_string)));
+            observed_calls.push(watch.seen(text, Some(call), outcome.as_ref().err().map(Failed::from)));
             return Asked { outcome, observed: observed_calls };
         }
         Asked { outcome: Err(AskError::Unusable(Unusable::CutOff)), observed: observed_calls }

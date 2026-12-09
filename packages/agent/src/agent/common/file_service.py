@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 
+from agent.common import files_grant
 from agent.common.files_contract import Declared
 from agent.common.files_contract import Document
 from agent.common.files_contract import File
@@ -29,6 +30,7 @@ URL_ENV = "FILES_URL"
 TOKEN_ENV = "FILES_TOKEN"
 TOKEN_HEADER = "x-internal-token"
 ORGANISATION_HEADER = "x-organization-id"
+AUTHORIZATION_HEADER = "authorization"
 
 PAGES_AT_ONCE = 200
 PDF_MEDIA = "application/pdf"
@@ -72,13 +74,21 @@ def base_url() -> str | None:
     return os.environ.get(URL_ENV, "").strip().rstrip("/") or None
 
 
-def _configured() -> tuple[str, str]:
-    url, token = base_url(), os.environ.get(TOKEN_ENV) or None
+def _credentials(organization_id: str) -> dict[str, str]:
+    token, retiring = files_grant.granted(organization_id), os.environ.get(TOKEN_ENV) or None
+    if token is None and retiring is None:
+        raise FileServiceNotConfiguredError(f"the BFF granted no file service grant and {TOKEN_ENV} is not configured")
+    headers = {TOKEN_HEADER: retiring, ORGANISATION_HEADER: organization_id} if retiring else {}
+    if token is not None:
+        headers[AUTHORIZATION_HEADER] = f"Bearer {token}"
+    return headers
+
+
+def _configured() -> str:
+    url = base_url()
     if not url:
         raise FileServiceNotConfiguredError(f"{URL_ENV} is not configured")
-    if not token:
-        raise FileServiceNotConfiguredError(f"{TOKEN_ENV} is not configured")
-    return url, token
+    return url
 
 
 @cache
@@ -86,28 +96,22 @@ def _tls() -> ssl.SSLContext:
     return httpx.create_ssl_context(trust_env=False)
 
 
-_pools: dict[tuple[str, str], httpx.Client] = {}
+_pools: dict[str, httpx.Client] = {}
 _pools_lock = threading.Lock()
 
 
-def _pool(url: str, token: str) -> httpx.Client:
+def _pool(url: str) -> httpx.Client:
     with _pools_lock:
-        pool = _pools.get((url, token))
+        pool = _pools.get(url)
         if pool is None:
-            pool = httpx.Client(
-                base_url=url,
-                headers={TOKEN_HEADER: token},
-                trust_env=False,
-                follow_redirects=False,
-                verify=_tls(),
-            )
-            _pools[(url, token)] = pool
+            pool = httpx.Client(base_url=url, trust_env=False, follow_redirects=False, verify=_tls())
+            _pools[url] = pool
         return pool
 
 
 @contextmanager
 def _client(organization_id: str, timeout: float) -> Iterator[_Asking]:
-    asking = _Asking(_pool(*_configured()), {ORGANISATION_HEADER: organization_id}, timeout)
+    asking = _Asking(_pool(_configured()), organization_id, timeout)
     try:
         yield asking
     except httpx.HTTPError as exc:
@@ -115,25 +119,40 @@ def _client(organization_id: str, timeout: float) -> Iterator[_Asking]:
 
 
 class _Asking:
-    def __init__(self, pool: httpx.Client, headers: dict[str, str], timeout: float) -> None:
+    def __init__(self, pool: httpx.Client, organization_id: str, timeout: float) -> None:
         self._pool = pool
-        self._headers = headers
+        self._organization_id = organization_id
+        self._headers = _credentials(organization_id)
         self._timeout = timeout
 
     def _with(self, headers: dict[str, str] | None) -> dict[str, str]:
         return {**self._headers, **(headers or {})}
 
+    def _renewed(self, response: httpx.Response) -> bool:
+        if response.status_code != httpx.codes.UNAUTHORIZED or AUTHORIZATION_HEADER not in self._headers:
+            return False
+        files_grant.forget(self._organization_id)
+        self._headers = _credentials(self._organization_id)
+        return True
+
     def request(self, method: str, path: str, **asked: Any) -> httpx.Response:
-        headers = self._with(asked.pop("headers", None))
-        return self._pool.request(method, path, headers=headers, timeout=self._timeout, **asked)
+        headers = asked.pop("headers", None)
+        response = self._pool.request(method, path, headers=self._with(headers), timeout=self._timeout, **asked)
+        if self._renewed(response):
+            response = self._pool.request(method, path, headers=self._with(headers), timeout=self._timeout, **asked)
+        return response
 
     def get(self, path: str, **asked: Any) -> httpx.Response:
         return self.request("GET", path, **asked)
 
     @contextmanager
     def stream(self, method: str, path: str, **asked: Any) -> Iterator[httpx.Response]:
-        headers = self._with(asked.pop("headers", None))
-        with self._pool.stream(method, path, headers=headers, timeout=self._timeout, **asked) as response:
+        headers = asked.pop("headers", None)
+        with self._pool.stream(method, path, headers=self._with(headers), timeout=self._timeout, **asked) as response:
+            if not self._renewed(response):
+                yield response
+                return
+        with self._pool.stream(method, path, headers=self._with(headers), timeout=self._timeout, **asked) as response:
             yield response
 
 

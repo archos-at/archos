@@ -8,6 +8,7 @@ import pytest
 
 from agent.common import file_service
 from agent.common import files_contract
+from agent.common import files_grant
 
 SERVICE = "http://files.test:8097"
 TOKEN = "an-internal-token-of-this-test"
@@ -33,6 +34,7 @@ def service(monkeypatch):
     monkeypatch.setenv("FILES_URL", f"{SERVICE}/")
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     monkeypatch.setenv("FILES_TOKEN", TOKEN)
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: None)
     requests: list[httpx.Request] = []
     answers: list[httpx.Response] = []
 

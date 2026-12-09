@@ -8,7 +8,7 @@ use reader::{Block, Ink, Line, Page, Rect, TextBlock};
 use serde_json::{Value, json};
 use service::domain::{DocumentId, FileId, Org};
 use service::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
-use service::outside::provider::{AskError, AtOnce, Call, Endpoint, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
+use service::outside::provider::{AskError, AtOnce, Call, Endpoint, Failed, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
 use service::read::understanding::document::{DocumentType, FactKey, PageWords, TypeTag};
 use service::read::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
 use service::read::understanding::model::Models;
@@ -532,6 +532,31 @@ async fn understand_traces_every_model_call_by_reference_and_no_word_of_a_page()
     );
     assert_eq!(placed.pointer("/metadata/item"), Some(&json!("unknown:unknown")));
     assert!(!traced.words.is_empty() && !json!(spans).to_string().contains(&traced.words), "no attribute carries the page's text");
+    Ok(())
+}
+
+#[tokio::test]
+async fn understand_traces_a_failed_call_by_its_code_and_no_word_of_the_page_the_provider_repeated() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let (tracer, sending) = Tracer::start(sink(&base))?;
+    let trace = tracer.open(FileRead { org: Org::parse("org_traced")?, document: DocumentId(Uuid::nil()), file: FileId(Uuid::nil()) });
+    let page = "Die Trennwand zum Treppenraum ist aus Stahlbeton.";
+    let repeated = AskError::Rejected { status: 400, message: format!("the prompt holds a phrase we refuse: {page}") };
+    let seen = Observation { input: format!("Transkribiere die Seite: {page}"), error: Some(Failed::from(&repeated)), ..a_call(page) };
+    observe::traced(Some(trace.clone()), async { observe::note(&seen) }).await;
+    trace.close("failed");
+    drop((trace, tracer));
+    sending.await?;
+    let spans: Vec<Value> = std::mem::take(&mut *stand_in.traced.lock().map_err(|_| "the stand-in broke")?).into_iter().flatten().collect();
+    let call = spans.iter().find(|span| span.get("name") == Some(&json!("file.transcribe"))).ok_or("the call is traced")?;
+    let said = |key: &str| call.get("attributes").and_then(|attributes| attributes.get(key)).cloned().unwrap_or(Value::Null);
+    assert_eq!(said("langfuse.observation.status_message"), json!("rejected"), "a failed call is named by its code");
+    assert_eq!(said("langfuse.observation.level"), json!("ERROR"));
+    assert_eq!(call.get("failed"), Some(&json!(true)));
+    let sent = json!(spans).to_string();
+    for word in ["Trennwand", "Treppenraum", "Stahlbeton", "Transkribiere", "refuse"] {
+        assert!(!sent.contains(word), "{word} leaves for the trace store: {sent}");
+    }
     Ok(())
 }
 

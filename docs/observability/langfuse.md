@@ -353,14 +353,23 @@ address the register does not name is `unknown` and not compliant). Each
 distinct endpoint of a read also writes one `processing-location-compliant`
 score on its trace (writer `files`), the one event that still goes to
 `/api/public/ingestion`. A call that failed has level `ERROR`, an error status
-and the reason.
+and its code as the status message: `busy`, `refused_payment`, `rejected`,
+`unreachable`, `allowance_spent`, `cut_off`, `cut_off_asked_again` (answered at
+the output limit and asked once more), `filtered`, `empty` or `not_the_shape`
+(`ErrorCode` in `service/src/outside/provider.rs`). What the provider said with
+it goes only to the service's log, since a provider may repeat the prompt in it.
 
 **A trace names a document and never carries its text**, for every file,
-licensed or not. A generation's input and output are a reference: `file:<file
+licensed or not. Ids, page counts, models, tokens, cost, latency, outcomes and
+error codes go to Langfuse; no transcript, page text, passage or prompt that
+holds a document's words does. A generation's input and output are a reference: `file:<file
 id>` and the text's byte length and the first eight hex digits of its sha256
 (`file:… [text, 1532 bytes, sha256:9f2c01ab]`); a page image is the same with
-`image`. The transcript, description and facts live once, in `files.page` and
-the document's read; follow the file id there.
+`image`. The transcript, description and facts live once, in `files.page`, which
+the file service hands out only to a caller allowed to read the document;
+follow the file id there. `understand_traces_every_model_call_by_reference_and_no_word_of_a_page`
+and `understand_traces_a_failed_call_by_its_code_and_no_word_of_the_page_the_provider_repeated`
+(`service/tests/understand.rs`) read every span the service sends and find no word of the page.
 
 Spans leave as calls finish, gathered for at most a second and at most 50 per
 request; at most 2048 spans and 2048 scores wait, and what comes beyond that is
