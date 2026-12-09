@@ -276,7 +276,15 @@ impl<S: Stated> IntoResponse for Refuses<S> {
 pub(super) fn state_what_bodies_refuse(contract: &mut OpenApi) {
     for item in contract.paths.paths.values_mut() {
         for operation in [&mut item.get, &mut item.put, &mut item.post, &mut item.delete].into_iter().flatten() {
-            let media: Vec<String> = operation.request_body.iter().flat_map(|body| body.content.keys().cloned()).collect();
+            let media: Vec<String> = operation
+                .request_body
+                .iter()
+                .filter_map(|body| match body {
+                    RefOr::T(body) => Some(body),
+                    RefOr::Ref(_) => None,
+                })
+                .flat_map(|body| body.content.keys().cloned())
+                .collect();
             for refused in media.iter().flat_map(|media| RefusalStatus::of_a_body(media)) {
                 let (status, described) = refused.described();
                 operation.responses.responses.entry(status).or_insert(described);
