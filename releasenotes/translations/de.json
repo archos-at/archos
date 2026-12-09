@@ -3216,6 +3216,10 @@
     "de": "Wie viel ARCHOS gelesen hat, steht jetzt in der letzten Zeile der Liste. Nur wenn es etwas nicht lesen konnte, sagt das zusätzlich eine Zeile über den Dateien, mit „Ansehen“."
   },
   {
+    "en": "IFC models are read again. Since the move to the new file reading, every uploaded model stopped with \"Lesen fehlgeschlagen\".",
+    "de": "IFC-Modelle werden wieder eingelesen. Seit der Umstellung auf das neue Dateieinlesen brach jedes hochgeladene Modell mit „Lesen fehlgeschlagen“ ab."
+  },
+  {
     "en": "IFC models, Word and presentation files and finished research reports now survive an interruption, and none of them stays at “Reading” any more. A large folder of office files no longer slows other offices down, and a report whose PDF failed is tried again instead of being lost.",
     "de": "IFC-Modelle, Word- und Präsentationsdateien sowie fertige Recherche-Berichte überstehen jetzt eine Unterbrechung, und keines davon bleibt mehr bei „Wird gelesen“ hängen. Ein großer Ordner mit Büro-Dateien verlangsamt nicht mehr andere Büros, und ein Bericht, dessen PDF fehlgeschlagen ist, wird erneut versucht, statt verloren zu gehen."
   },
