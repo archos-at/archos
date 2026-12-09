@@ -532,6 +532,10 @@
     "de": "Eine Datei, deren Lesen vor der Prüfung fehlgeschlagen ist (etwa ein IFC-Modell, das zu groß zum Lesen ist), wartet unter Organisation → Quarantäne mit dem Vermerk „Nicht geprüft“, bis jemand, der Dateien freigeben darf, sie freigibt oder löscht. Wer sie hochgeladen hat, kann die Freigabe anfragen."
   },
   {
+    "en": "A file whose reading stopped on a fault of ours is no longer marked unreadable for good, and a file that hangs while it is read now gives up after an hour instead of blocking its office's other files.",
+    "de": "Eine Datei, deren Lesevorgang aufgrund eines Fehlers unsererseits abgebrochen wurde, wird nicht mehr dauerhaft als unlesbar markiert. Hängt sich das Lesen einer Datei auf, wird es nun nach einer Stunde abgebrochen, statt die übrigen Dateien des Büros zu blockieren."
+  },
+  {
     "en": "A file whose reading was cut short by an interruption now shows as failed, with a retry, instead of staying in progress and being impossible to read again.",
     "de": "Eine Datei, deren Lesen durch eine Unterbrechung abgebrochen wurde, wird jetzt als fehlgeschlagen angezeigt, mit einem erneuten Versuch, statt bei „Wird gelesen“ hängen zu bleiben und sich nicht mehr lesen zu lassen."
   },
