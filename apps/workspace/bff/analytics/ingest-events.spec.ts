@@ -9,6 +9,7 @@ vi.mock('./posthog-server', () => ({ captureServer, getPosthogServer: () => ({ c
 
 import {
   announceDocumentUploaded,
+  announceIngestFailed,
   announceIngestStarted,
   announceIngestsFinished,
   failureReasonOf,
@@ -232,6 +233,67 @@ describe('a failed ingest', () => {
 
   it('reports no exception for a completed or quarantined ingest', () => {
     announceIngestsFinished('org-1', [ingest(), ingest({ documentId: 'doc-2', filename: 'b.pdf', status: 'quarantined' })], 'read')
+    expect(captureException).not.toHaveBeenCalled()
+  })
+})
+
+describe('announceIngestFailed', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resetIngestFailureLimiterForTests()
+  })
+
+  const withoutFile = {
+    id: 'doc-9',
+    filename: 'Einreichplan Meier.pdf',
+    errorMessage: 'bytes_missing',
+    ingestFailureCategory: 'deterministic' as const,
+    ingestRetryable: false,
+    ingestAttempts: 3,
+    uploadBatchId: 'batch-1',
+    fileSize: 2048,
+  }
+
+  it.each(['declaration', 'copy_job'] as const)(
+    'announces a document the BFF failed for a missing file from the %s as the reading path does, with where it was found',
+    (failedBy) => {
+      announceIngestFailed('org-1', withoutFile, failedBy)
+
+      expect(captureServer).toHaveBeenCalledWith({
+        event: 'document_ingest_finished',
+        distinctId: null,
+        organizationId: 'org-1',
+        properties: {
+          document_id: 'doc-9',
+          upload_id: 'batch-1',
+          file_bytes: 2048,
+          attempt: 3,
+          status: 'failed',
+          screening: 'not_run',
+          hold_kinds: undefined,
+          error_reason: 'bytes_missing',
+          error_category: 'deterministic',
+          retryable: false,
+          file_type: 'pdf',
+          page_count: undefined,
+          chunk_count: undefined,
+          duration_ms: undefined,
+          settled_by: failedBy,
+        },
+      })
+      expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Meier')
+      const [error, , properties] = captureException.mock.calls[0] as unknown as [Error, unknown, Record<string, unknown>]
+      expect(error.message).toBe('document ingest failed: bytes_missing')
+      expect(properties).toMatchObject({ organization_id: 'org-1', document_id: 'doc-9', settled_by: failedBy })
+    }
+  )
+
+  it('announces a spent allowance without reporting it as an exception: the office used its own budget, nothing broke', () => {
+    announceIngestFailed('org-1', { ...withoutFile, errorMessage: 'allowance_spent', ingestFailureCategory: null, ingestRetryable: null }, 'declaration')
+
+    expect(captureServer).toHaveBeenCalledWith(
+      expect.objectContaining({ properties: expect.objectContaining({ error_reason: 'allowance_spent', settled_by: 'declaration' }) })
+    )
     expect(captureException).not.toHaveBeenCalled()
   })
 })

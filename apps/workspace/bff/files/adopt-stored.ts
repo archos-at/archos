@@ -4,8 +4,7 @@ import { v5 as uuidv5 } from 'uuid'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess, withSystemReader } from '@/lib/db/tenant-context'
 import { declareOrLeaveToReconcile } from '@/lib/documents/declare-changed'
-import { statusesAccepting } from '@/lib/documents/reading-lifecycle'
-import type { ReadingFailure } from '@/lib/documents/reading-failure'
+import { markDocumentWithoutFile } from '@/lib/documents/repository/ingest-state'
 import { FEEDBACK_HOME, projectHome } from './blobs'
 import { FilesRefusal, files } from './client'
 import type { Declaring } from './declaration'
@@ -14,7 +13,6 @@ import { homeOf, type Housed } from './home'
 export const ADOPTED_AT_ONCE = 100
 export const PROBED_AT_ONCE = 200
 const PROBES_AT_A_TIME = 8
-const NO_FILE: ReadingFailure = 'bytes_missing'
 
 export const READ_BY_THE_SERVICE: Declaring = { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true }
 
@@ -170,30 +168,16 @@ function cleared(columns: readonly string[]): SQL[] {
   return columns.map((named) => sql`${sql.identifier(named)} = NULL`)
 }
 
-function readingFailed(): SQL[] {
-  const failing = sql`status IN (${sql.join(statusesAccepting('fail').map((status) => sql`${status}`), sql`, `)})`
-  return [
-    sql`error_message = CASE WHEN ${failing} THEN ${NO_FILE} ELSE error_message END`,
-    sql`ingest_failure_category = CASE WHEN ${failing} THEN 'deterministic' ELSE ingest_failure_category END`,
-    sql`ingest_retryable = CASE WHEN ${failing} THEN false ELSE ingest_retryable END`,
-    sql`updated_at = CASE WHEN ${failing} THEN now() ELSE updated_at END`,
-    sql`status = CASE WHEN ${failing} THEN 'failed' ELSE status END`,
-  ]
-}
-
-function goneSets(store: ObjectStore): SQL[] {
-  return [...cleared(store.clearedWhenGone ?? []), ...(store.failsReadingWhenGone ? readingFailed() : [])]
-}
-
-export async function settle(store: ObjectStore, row: Pick<Held, 'id' | 'key'>, fileId: string | null): Promise<void> {
+export async function settle(store: ObjectStore, row: Pick<Held, 'id' | 'key' | 'organization_id'>, fileId: string | null): Promise<void> {
   const table = sql.identifier(store.table)
   const key = sql.identifier(store.key)
   const file = sql.identifier(store.file)
   const held = store.heldAs === 'one of many' ? sql`ARRAY[${fileId}::uuid]` : sql`${fileId}::uuid`
+  if (!fileId && store.failsReadingWhenGone) await markDocumentWithoutFile(row.id, row.organization_id, 'copy_job')
   const sets = [
     sql`${key} = NULL`,
     ...cleared(store.clearedWithKey ?? []),
-    ...(fileId ? [sql`${file} = ${held}`] : goneSets(store)),
+    ...(fileId ? [sql`${file} = ${held}`] : cleared(store.clearedWhenGone ?? [])),
   ]
   await getDb().execute(sql`UPDATE ${table} SET ${sql.join(sets, sql`, `)} WHERE id = ${row.id}::uuid AND ${key} = ${row.key}`)
 }

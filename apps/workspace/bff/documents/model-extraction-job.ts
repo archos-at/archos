@@ -25,11 +25,11 @@ export async function runBimExtractJob(organizationId: string, payload: BimExtra
       fileId: payload.fileId,
     })
     if (outcome.status === 'failed') {
-      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', owned)
+      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', 'extraction', owned)
     }
   } catch (error) {
     if (attempt.last) {
-      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', owned).catch(() => undefined)
+      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', 'extraction', owned).catch(() => undefined)
     }
     throw error
   }

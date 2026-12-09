@@ -147,7 +147,7 @@ async function startExtraction(organizationId: string, row: DeclarableDocument, 
 }
 
 async function failAll(organizationId: string, planned: readonly Planned[], reason: ReadingFailure): Promise<void> {
-  await Promise.all(planned.map(({ row }) => markDocumentIngestFailed(row.document.id, organizationId, reason)))
+  await Promise.all(planned.map(({ row }) => markDocumentIngestFailed(row.document.id, organizationId, reason, 'declaration')))
 }
 
 async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promise<FilesDocument[]> {
@@ -165,7 +165,7 @@ async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promis
       const failure = FAILED_AS[error.refused.error]
       if (!failure) throw error
       if (failure === 'refused') console.error(`[files] declaring document ${one.id} was refused as a bad request: ${error.refused.message}`)
-      await markDocumentIngestFailed(one.id, organizationId, failure)
+      await markDocumentIngestFailed(one.id, organizationId, failure, 'declaration')
     }
   }
   return answered
@@ -190,7 +190,7 @@ export async function declareDocuments(
     if (plan === 'extract') {
       if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row, fileOf(row.document))
     } else if (plan === 'no file') {
-      await markDocumentWithoutFile(row.document.id, organizationId)
+      await markDocumentWithoutFile(row.document.id, organizationId, 'declaration')
     } else if (plan) planned.push(plan)
   }
 

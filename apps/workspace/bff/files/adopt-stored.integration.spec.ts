@@ -25,6 +25,10 @@ const service = vi.hoisted(() => ({
   declaring: [] as unknown[],
 }))
 
+const captureServer = vi.hoisted(() => vi.fn(() => true))
+
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer, getPosthogServer: () => null }))
+
 vi.mock('@/lib/files/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/files/client')>()
   return {
@@ -97,7 +101,13 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
       VALUES (${ORG}, ${projectId}::uuid, ${STAMP.replace(/[^a-z2-7]/g, 'a').padEnd(12, 'q').slice(-12)}, ${USER}) RETURNING id::text AS id`))
   })
 
+  const announcedFailures = (document: string) =>
+    captureServer.mock.calls
+      .map((call) => (call as unknown as [{ event: string; organizationId: string; properties: Record<string, unknown> }])[0])
+      .filter((sent) => sent.event === 'document_ingest_finished' && sent.properties.document_id === document)
+
   beforeEach(() => {
+    captureServer.mockClear()
     service.held.clear()
     service.stored.clear()
     service.forgotten.length = 0
@@ -140,7 +150,7 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     expect(await left()).toEqual([])
   })
 
-  it('lets go of the key of an object that is no longer stored and fails the document as bytes_missing in the same step', async () => {
+  it('lets go of the key of an object that is no longer stored, fails the document as bytes_missing and announces it as found by the copy job', async () => {
     const document = await seedDocument(keyed('lost.pdf'))
 
     const counts = await adopting.adoptStoredObjects()
@@ -156,6 +166,12 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
       ingest_failure_category: 'deterministic',
       ingest_retryable: false,
     })
+    expect(announcedFailures(document)).toEqual([
+      expect.objectContaining({
+        organizationId: ORG,
+        properties: expect.objectContaining({ status: 'failed', error_reason: 'bytes_missing', settled_by: 'copy_job' }),
+      }),
+    ])
     expect(await left()).toEqual([])
   })
 
@@ -166,6 +182,7 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     await adopting.adoptStoredObjects()
 
     expect(await one(sql`SELECT storage_key, status FROM documents WHERE id = ${document}::uuid`)).toEqual({ storage_key: null, status: 'quarantined' })
+    expect(announcedFailures(document)).toEqual([])
   })
 
   it('counts the gone objects of a store page by page without moving or changing anything', async () => {

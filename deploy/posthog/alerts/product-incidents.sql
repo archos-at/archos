@@ -22,8 +22,8 @@ WHERE event = '$exception' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp
     AND toString(properties.$exception_types) ILIKE '%MissingTenantContextError%'
 UNION ALL
 SELECT
-    concat('[Ingest] ', toString(countIf(toString(properties.status) = 'failed')), ' von ', toString(count()), ' Ingest-Läufen in 1 h fehlgeschlagen') AS rule,
-    toFloat(if(countIf(toString(properties.status) = 'failed') > 20 OR (count() >= 20 AND countIf(toString(properties.status) = 'failed') > 0.1 * count()), countIf(toString(properties.status) = 'failed'), 0)) AS breach
+    concat('[Ingest] ', toString(countIf(toString(properties.status) = 'failed' AND coalesce(toString(properties.error_reason), '') != 'allowance_spent')), ' von ', toString(count()), ' Ingest-Läufen in 1 h fehlgeschlagen') AS rule,
+    toFloat(if(countIf(toString(properties.status) = 'failed' AND coalesce(toString(properties.error_reason), '') != 'allowance_spent') > 20 OR (count() >= 20 AND countIf(toString(properties.status) = 'failed' AND coalesce(toString(properties.error_reason), '') != 'allowance_spent') > 0.1 * count()), countIf(toString(properties.status) = 'failed' AND coalesce(toString(properties.error_reason), '') != 'allowance_spent'), 0)) AS breach
 FROM events
 WHERE event = 'document_ingest_finished' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
     AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
@@ -58,7 +58,7 @@ FROM (
 )
 UNION ALL
 SELECT
-    concat('[Ingest] bytes_missing außerhalb des Kopierjobs: ', toString(uniqExact(toString(properties.document_id))), ' Dokumente in 1 h, deren gespeicherte Datei fehlt') AS rule,
+    concat('[Ingest] bytes_missing: ', toString(uniqExact(toString(properties.document_id))), ' Dokumente in 1 h, deren gespeicherte Datei fehlt (gefunden von ', arrayStringConcat(groupUniqArray(coalesce(toString(properties.settled_by), '?')), ', '), ')') AS rule,
     toFloat(uniqExact(toString(properties.document_id))) AS breach
 FROM events
 WHERE event = 'document_ingest_finished' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
