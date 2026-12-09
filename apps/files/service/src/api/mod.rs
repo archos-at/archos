@@ -161,10 +161,11 @@ fn named_id<'a>(route: &str, path: &'a str) -> &'a str {
 #[cfg(test)]
 mod tests {
     use super::contract;
-    use crate::api::wire::{Changed, Checked, DeclaredTold, Detector, Document, Found, Policy, Priority, Reading, Reason, Screened, Screening, State, Verdict};
+    use crate::api::wire::{Changed, DeclaredTold, Document, Priority, Reading, Screened, Screening, State};
     use crate::domain::{DocumentId, Failure, FileId, Scope, Waiting, Wanted};
     use crate::outside::index::Facts;
     use crate::read::understanding::{Coverage, Learned, Progress};
+    use screening::{Checked, Detector, Found, Policy, Reason, Verdict};
     use time::OffsetDateTime;
     use uuid::Uuid;
 

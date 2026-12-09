@@ -3,6 +3,7 @@ use crate::domain::{self, DocumentId, Failure, File, FileId, Home, HomeUsage, Pa
 use crate::outside::index::Facts;
 use crate::read::understanding::{Learned, Progress};
 use reader::{Rect, Words};
+use screening::{Policy, Verdict};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
@@ -14,22 +15,6 @@ pub enum Priority {
     #[default]
     Normal,
     Bulk,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Detector {
-    Iban,
-    AtSvnr,
-    CreditCard,
-    DeSvnr,
-    DeTaxId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Policy {
-    pub content_terms: Vec<String>,
-    pub detectors: Vec<Detector>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -139,43 +124,6 @@ pub enum Screened {
     Partial,
     Unchecked,
     Released,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Found {
-    Term,
-    Iban,
-    AtSvnr,
-    CreditCard,
-    DeSvnr,
-    DeTaxId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Reason {
-    pub kind: Found,
-    pub term: Option<String>,
-    pub count: u32,
-    pub pages: Vec<u32>,
-    pub pages_truncated: bool,
-    pub sample: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Checked {
-    Full,
-    Partial,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Verdict {
-    pub sha256: String,
-    pub reasons: Vec<Reason>,
-    pub checked: Checked,
-    pub omitted: u32,
-    pub after_transcription: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]

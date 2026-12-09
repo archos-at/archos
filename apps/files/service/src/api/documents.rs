@@ -30,10 +30,10 @@ fn open_to(scope: &Scope, org: &Org) -> bool {
 
 async fn checked(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Result<Declaration, Refusal> {
     match &wanted.reading.screening {
-        Screening::Policy(policy) => drop(crate::read::screen::Rules::of(policy)?),
+        Screening::Policy(policy) => drop(screening::Rules::of(policy)?),
         Screening::Released { sha256 } => {
             let file = app.db.file(org, wanted.file).await?.ok_or(Refusal::NoSuchFile)?;
-            if !crate::read::screen::releases(sha256, &file.sha256) {
+            if !screening::releases(sha256, &file.sha256) {
                 return Err(Refusal::ReleasedOtherBytes);
             }
         }

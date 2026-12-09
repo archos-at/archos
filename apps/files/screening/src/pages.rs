@@ -2,6 +2,7 @@ use super::chars::{digit_value, is_space};
 use super::{Found, Rules, Span, found_by};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
+use utoipa::ToSchema;
 
 const MAX_REASON_PAGES: usize = 50;
 const MAX_REASONS: usize = 10;
@@ -9,7 +10,7 @@ const MAX_VERDICT_CHARS: usize = 2000;
 const FURNITURE_PAGE_SHARE: f64 = 0.5;
 const FURNITURE_MIN_PAGES: usize = 3;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Reason {
     pub kind: Found,
     pub term: Option<String>,
@@ -19,14 +20,14 @@ pub struct Reason {
     pub sample: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Checked {
     Full,
     Partial,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Verdict {
     pub sha256: String,
     pub reasons: Vec<Reason>,

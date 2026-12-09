@@ -1,6 +1,7 @@
-use crate::api::wire::{Reading, Screened, Screening, Verdict};
+use crate::api::wire::{Reading, Screened, Screening};
 use crate::read::understanding::{Learned, PageRead, Progress};
 use lazy_regex::{Lazy, Regex, lazy_regex};
+use screening::Verdict;
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::Json;
 use time::OffsetDateTime;

@@ -10,6 +10,7 @@ mod terms;
 use chars::has_word;
 use serde::{Deserialize, Serialize};
 use std::cell::OnceCell;
+use utoipa::ToSchema;
 
 pub use pages::{Checked, PageText, Reason, Verdict, verdict};
 
@@ -19,7 +20,7 @@ const MIN_TERM_CHARS: usize = 2;
 const DETECTORS: [Detector; 5] = [Detector::Iban, Detector::AtSvnr, Detector::CreditCard, Detector::DeSvnr, Detector::DeTaxId];
 const NUMBER_KINDS: [Found; 4] = [Found::AtSvnr, Found::CreditCard, Found::DeSvnr, Found::DeTaxId];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Detector {
     Iban,
@@ -29,7 +30,7 @@ pub enum Detector {
     DeTaxId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Found {
     Term,
@@ -40,9 +41,10 @@ pub enum Found {
     DeTaxId,
 }
 
-pub trait Policy {
-    fn content_terms(&self) -> &[String];
-    fn detectors(&self) -> Vec<Detector>;
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Policy {
+    pub content_terms: Vec<String>,
+    pub detectors: Vec<Detector>,
 }
 
 fn placeholder(kind: Found) -> &'static str {
@@ -136,20 +138,19 @@ impl Rules {
         (!terms.is_empty() || !detectors.is_empty()).then_some(Self { terms, detectors, patterns })
     }
 
-    pub fn of(policy: &impl Policy) -> Result<Option<Self>, Unusable> {
-        let content_terms = policy.content_terms();
-        if content_terms.len() > MAX_TERMS {
+    pub fn of(policy: &Policy) -> Result<Option<Self>, Unusable> {
+        if policy.content_terms.len() > MAX_TERMS {
             return Err(Unusable::TooManyTerms);
         }
-        for length in content_terms.iter().map(|term| spaced(term).chars().count()) {
+        for length in policy.content_terms.iter().map(|term| spaced(term).chars().count()) {
             match length {
                 0 => return Err(Unusable::EmptyTerm),
                 length if length > MAX_TERM_CHARS => return Err(Unusable::LongTerm),
                 _ => {}
             }
         }
-        let rules = Self::build(content_terms, &policy.detectors());
-        if rules.is_none() && !content_terms.is_empty() { Err(Unusable::NothingToFind) } else { Ok(rules) }
+        let rules = Self::build(&policy.content_terms, &policy.detectors);
+        if rules.is_none() && !policy.content_terms.is_empty() { Err(Unusable::NothingToFind) } else { Ok(rules) }
     }
 
     fn found(&self, text: &[char]) -> Vec<Span> {
