@@ -1,12 +1,11 @@
-use crate::embedding::{DEFAULT_MODEL, Embedding};
-use crate::http::Callers;
-use crate::index::Servers;
+use crate::api::Callers;
 use crate::observe::Sink;
-use crate::patience::Patience;
-use crate::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
-use crate::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
-use crate::understanding::PAGES_AT_ONCE;
-use crate::understanding::model::Models;
+use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
+use crate::outside::index::Servers;
+use crate::outside::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
+use crate::read::understanding::PAGES_AT_ONCE;
+use crate::read::understanding::model::Models;
+use crate::storage::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
 use reqwest::Url;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -264,6 +263,34 @@ impl Config {
 fn address(name: &str, value: Option<String>, wrong: &mut Vec<String>) -> Option<Url> {
     let url = value?;
     Url::parse(&url).map_err(|_| wrong.push(format!("{name} is not a URL: {url}"))).ok()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Patience(f64);
+
+impl Patience {
+    pub const FULL: Self = Self(1.0);
+
+    #[must_use]
+    pub fn share(of_full: f64) -> Option<Self> {
+        (of_full.is_finite() && of_full > 0.0 && of_full <= 1.0).then_some(Self(of_full))
+    }
+
+    #[must_use]
+    pub fn waited(self, full: Duration) -> Duration {
+        full.mul_f64(self.0)
+    }
+
+    #[must_use]
+    pub fn seconds(self, full: f64) -> f64 {
+        full * self.0
+    }
+}
+
+impl Default for Patience {
+    fn default() -> Self {
+        Self::FULL
+    }
 }
 
 #[cfg(test)]

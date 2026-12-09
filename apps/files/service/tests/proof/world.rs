@@ -1,4 +1,3 @@
-use crate::stand_in;
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{HeaderMap, StatusCode as Answered};
 use axum::response::{IntoResponse, Response as Answer};
@@ -14,7 +13,7 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{PayloadIncludeSelector, ScrollPointsBuilder};
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode};
 use serde_json::{Value, json};
-use service::index::Collection;
+use service::outside::index::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -25,6 +24,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as Shared};
 use std::time::{Duration, Instant};
+use testing::provider;
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
 use tokio::process::{Child, Command};
@@ -251,12 +251,12 @@ async fn embeddings(State(outside): State<Outside>, Json(body): Json<Value>) -> 
 
 async fn completions(State(outside): State<Outside>, Json(body): Json<Value>) -> Answer {
     let refused = refusal(outside.provider.load(Ordering::SeqCst));
-    refused.unwrap_or_else(|| Json(stand_in::chat(&stand_in::content(&body), "stop")).into_response())
+    refused.unwrap_or_else(|| Json(provider::chat(&provider::content(&body), "stop")).into_response())
 }
 
 async fn decisions(State(outside): State<Outside>) -> Answer {
     let refused = refusal(outside.provider.load(Ordering::SeqCst));
-    refused.unwrap_or_else(|| Json(stand_in::decision(&stand_in::sees_a_drawing())).into_response())
+    refused.unwrap_or_else(|| Json(provider::decision(&provider::sees_a_drawing())).into_response())
 }
 
 async fn changed(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {

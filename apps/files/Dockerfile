@@ -6,8 +6,9 @@ RUN apt-get update \
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY reader/Cargo.toml reader/Cargo.toml
 COPY service/Cargo.toml service/Cargo.toml
-RUN mkdir -p reader/src service/src service/migrations \
-    && touch reader/src/lib.rs service/src/lib.rs \
+COPY testing/Cargo.toml testing/Cargo.toml
+RUN mkdir -p reader/src service/src service/migrations testing/src \
+    && touch reader/src/lib.rs service/src/lib.rs testing/src/lib.rs \
     && echo 'fn main() {}' > service/src/main.rs \
     && cargo build --release --locked -p service --bin files \
     && rm -rf reader/src service/src service/migrations

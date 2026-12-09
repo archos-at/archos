@@ -10,7 +10,7 @@ use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder};
 use reader::Raster;
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
-use service::index::Collection;
+use service::outside::index::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -23,10 +23,8 @@ use tokio::process::{Child, Command};
 use tokio::sync::Mutex as Turn;
 use uuid::Uuid;
 
-mod stand_in;
-mod trace_store;
 use service::observe::{SCORES_PATH, SPANS_PATH};
-use stand_in::pdf_of;
+use testing::{pdf, provider, trace_store};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -64,7 +62,7 @@ fn setting(name: &str) -> Fallible<String> {
 }
 
 fn converted() -> Vec<u8> {
-    pdf_of(&[("Bericht Seite eins", 0), ("Bericht Seite zwei", 0)])
+    pdf::of(&[("Bericht Seite eins", 0), ("Bericht Seite zwei", 0)])
 }
 
 #[derive(Clone, Default)]
@@ -155,17 +153,17 @@ fn with_id(mut answer: Value, id: String) -> Value {
 async fn completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
     outside.thinks(&headers).await;
     outside.described(&body).await;
-    Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("platform", &headers)))
+    Json(with_id(provider::chat(&provider::content(&body), "stop"), outside.generation("platform", &headers)))
 }
 
 async fn office_completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
     outside.thinks(&headers).await;
-    Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("office", &headers)))
+    Json(with_id(provider::chat(&provider::content(&body), "stop"), outside.generation("office", &headers)))
 }
 
 async fn decisions(State(outside): State<Outside>, headers: HeaderMap) -> Json<Value> {
     outside.thinks(&headers).await;
-    Json(with_id(stand_in::decision(&stand_in::sees_a_drawing()), outside.generation("decisions", &headers)))
+    Json(with_id(provider::decision(&provider::sees_a_drawing()), outside.generation("decisions", &headers)))
 }
 
 async fn embeddings(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
@@ -196,7 +194,7 @@ async fn convert_drawing(State(outside): State<Outside>, headers: HeaderMap) -> 
     if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
         return (Answered::UNAUTHORIZED, Vec::new());
     }
-    (Answered::OK, pdf_of(&[("Lageplan", 400)]))
+    (Answered::OK, pdf::of(&[("Lageplan", 400)]))
 }
 
 async fn usage(State(outside): State<Outside>, headers: HeaderMap, Json(batch): Json<Value>) -> Answered {
@@ -429,7 +427,7 @@ fn long_side(jpeg: &[u8]) -> Fallible<u32> {
 async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> Fallible<()> {
     let world = World::open(&[]).await?;
     let (pdf, docx, drawing, notes) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
-    let bytes = pdf_of(&PAGES);
+    let bytes = pdf::of(&PAGES);
     let size = bytes.len();
     world.upload(ORG, pdf, "application/pdf", bytes.clone()).await?;
     world.upload(ORG, docx, DOCX, b"PK\x03\x04 a word file".to_vec()).await?;
@@ -578,7 +576,7 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
     let declared = |file: Uuid| json!({ "file": file, "scope": scope, "name": "Baubeschreibung.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
 
     let (file, document) = (Uuid::new_v4(), Uuid::new_v4());
-    world.upload(ORG, file, "application/pdf", pdf_of(&PAGES)).await?;
+    world.upload(ORG, file, "application/pdf", pdf::of(&PAGES)).await?;
     world.ask(Method::PUT, &format!("/v1/documents/{document}")).json(&declared(file)).send().await?.error_for_status()?;
     world.settled(ORG, document, "searchable").await?;
     let platform_calls: BTreeSet<String> = world.outside.asked().into_iter().map(|(_, _, generation)| generation).collect();
@@ -612,7 +610,7 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
 
     let before = world.outside.asked().len();
     let (own_file, own_document) = (Uuid::new_v4(), Uuid::new_v4());
-    world.upload(OWN_KEY_ORG, own_file, "application/pdf", pdf_of(&PAGES)).await?;
+    world.upload(OWN_KEY_ORG, own_file, "application/pdf", pdf::of(&PAGES)).await?;
     world.ask_as(OWN_KEY_ORG, Method::PUT, &format!("/v1/documents/{own_document}")).json(&declared(own_file)).send().await?.error_for_status()?;
     world.settled(OWN_KEY_ORG, own_document, "searchable").await?;
     let asked: Vec<(String, String, String)> = world.outside.asked().into_iter().skip(before).collect();
@@ -687,7 +685,7 @@ async fn flow_delivery_a_word_file_and_a_dxf_become_passages_through_their_pdf_f
 }
 
 fn photo() -> Fallible<Vec<u8>> {
-    Ok(reader::Pdf::open(pdf_of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
+    Ok(reader::Pdf::open(pdf::of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
 }
 
 fn sent_by(asked: &[(String, String, String)], route: &str) -> Vec<String> {
@@ -702,7 +700,7 @@ async fn flow_delivery_every_model_call_is_traced_as_it_finishes_with_its_office
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     world.outside.describes_after_the_look_is_traced.store(true, Ordering::SeqCst);
-    let document = world.read(ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let document = world.read(ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     world.settled(ORG, document, "searchable").await?;
     assert!(
         !world.outside.described_before_the_look_was_traced.load(Ordering::SeqCst),
@@ -767,7 +765,7 @@ async fn flow_delivery_an_office_key_that_cannot_be_fetched_waits_and_is_never_r
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     world.outside.key_down.store(true, Ordering::SeqCst);
-    let document = world.read(KEY_DOWN_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let document = world.read(KEY_DOWN_ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     let waiting = world.settled(KEY_DOWN_ORG, document, "waiting").await?;
     assert_eq!(waiting.get("reason"), Some(&json!("key_unreachable")), "{waiting}");
     assert_eq!(world.outside.asked(), Vec::new(), "no model is asked while the office's key is unknown");
@@ -788,7 +786,7 @@ async fn flow_delivery_an_office_without_a_decision_model_has_its_scans_transcri
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     let scan = world.read(OWN_KEY_ORG, "Scan.jpg", "image/jpeg", photo()?).await?;
-    let plans = world.read(OWN_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let plans = world.read(OWN_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     let covered = |document: &Value| -> Vec<Value> {
         ["pages", "text", "transcribed", "drawings", "drawings_read", "not_read"]
             .iter()
@@ -812,7 +810,7 @@ async fn flow_delivery_model_calls_on_one_key_are_capped_however_many_pages_ask(
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     let plans = [("Grundriss", 2000); 8];
-    let document = world.read(ORG, "Plaene.pdf", "application/pdf", pdf_of(&plans)).await?;
+    let document = world.read(ORG, "Plaene.pdf", "application/pdf", pdf::of(&plans)).await?;
     world.settled(ORG, document, "searchable").await?;
     assert!(sent_by(&world.outside.asked(), "decisions").len() >= 8, "eight pages were looked at");
     assert_eq!(world.outside.most_at_once(PLATFORM_KEY), 2, "the cap is reached and never passed");
@@ -826,7 +824,7 @@ async fn flow_delivery_an_office_whose_allowance_is_spent_is_not_read_until_it_h
     let world = World::open(&[]).await?;
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
-    let document = world.read(SPENT_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let document = world.read(SPENT_ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     let waiting = world.settled(SPENT_ORG, document, "waiting").await?;
     assert_eq!(waiting.get("reason"), Some(&json!("allowance_spent")), "{waiting}");
     assert_eq!(world.outside.asked(), Vec::new(), "no model and no embedding is paid for an office without allowance");

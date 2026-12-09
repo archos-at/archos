@@ -11,7 +11,5 @@ mod outage;
 mod poison;
 mod provider;
 mod removal;
-#[path = "../stand_in/mod.rs"]
-mod stand_in;
 mod unreadable;
 mod world;

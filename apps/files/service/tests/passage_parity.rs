@@ -1,6 +1,6 @@
 use reader::{Page, Pdf};
 use serde_json::json;
-use service::passage::{Label, Source, cut_named};
+use service::read::passage::{Label, Source, cut_named};
 use std::error::Error;
 use std::path::Path;
 use std::time::Instant;

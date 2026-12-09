@@ -1,9 +1,9 @@
-use service::api::{Reading, Screening};
-use service::db::Db;
+use service::api::wire::{Reading, Screening};
 use service::domain::{
     Admission, Admitted, Declaration, Declared, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted,
 };
-use service::spend::Spending;
+use service::outside::guard::spend::Spending;
+use service::storage::db::Db;
 use sqlx::{AssertSqlSafe, PgPool};
 use std::time::Duration;
 use uuid::Uuid;
@@ -192,7 +192,7 @@ async fn flow_db_usage_one_replica_is_booking_is_neither_seen_nor_booked_by_anot
         };
         world.db.spend(&org, document, &spending).await?;
     }
-    let ids = |spent: &[service::spend::Spent]| spent.iter().map(|one| one.id).collect::<Vec<_>>();
+    let ids = |spent: &[service::outside::guard::spend::Spent]| spent.iter().map(|one| one.id).collect::<Vec<_>>();
 
     let (mut booking, taken) = world.db.unbooked(1).await?;
     let (other, seen_meanwhile) = world.db.unbooked(10).await?;

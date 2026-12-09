@@ -202,7 +202,7 @@ streams in after it while the state stays `reading`:
 - `apps/workspace/bff/documents/repository/reconcile.ts` (`applyFilesState`)
 
 The service posts every document whose state changed to two listeners, with the
-internal token, at least once, each with its own cursor (`apps/files/service/src/tell.rs`):
+internal token, at least once, each with its own cursor (`apps/files/service/src/outside/changes.rs`):
 the web app at `FILES_CHANGES_URL` and the agent host at `FILES_AGENT_CHANGES_URL`
 (`POST /v1/documents/learned`, one organization per push), which writes what
 reading learned into the rows search and chat read. The web app finds each

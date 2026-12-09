@@ -1,0 +1,289 @@
+use crate::outside::provider::{Endpoint, Provider, Step};
+use crate::read::understanding::model::{Asked, Decided, Part, choice, yes_or_no};
+use crate::read::understanding::title_block::storey_named;
+use reader::{Block, Page};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use utoipa::ToSchema;
+
+pub const NEEDS_LOOKING_FROM: f64 = 0.8;
+pub const LOOK_LONG_SIDE: u32 = 1024;
+pub const LOOK_JPEG_QUALITY: u8 = 80;
+const KIND_FROM: f64 = 0.6;
+const VIEW_FROM: f64 = 0.6;
+const STOREY_FROM: f64 = 0.8;
+const USABLE_TEXT_CHARS: usize = 200;
+const JUDGEABLE_CHARS: usize = 40;
+const LINEWORK_SEGMENTS: u32 = 1500;
+const MOST_UNMAPPED: f32 = 0.1;
+const MOST_REPLACED: f32 = 0.02;
+const FEWEST_VOWELS: f32 = 0.22;
+const LETTERS_TO_JUDGE_VOWELS: usize = 100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PageKind {
+    Drawing,
+    Text,
+    Table,
+    Photo,
+    Form,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum View {
+    FloorPlan,
+    Section,
+    Elevation,
+    SitePlan,
+    Detail,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Storey {
+    Basement,
+    LowerGround,
+    Ground,
+    #[serde(rename = "upper_1")]
+    Upper1,
+    #[serde(rename = "upper_2")]
+    Upper2,
+    #[serde(rename = "upper_3")]
+    Upper3,
+    #[serde(rename = "upper_4")]
+    Upper4,
+    #[serde(rename = "upper_5")]
+    Upper5,
+    Attic,
+}
+
+impl Storey {
+    pub fn upper(number: u8) -> Option<Self> {
+        [Self::Upper1, Self::Upper2, Self::Upper3, Self::Upper4, Self::Upper5].get(usize::from(number).checked_sub(1)?).copied()
+    }
+
+    pub fn abbreviated(word: &str) -> Option<Self> {
+        match word.to_lowercase().replace('ß', "ss").as_str() {
+            "eg" | "erdgeschoss" => Some(Self::Ground),
+            "kg" | "kellergeschoss" => Some(Self::Basement),
+            "ug" | "untergeschoss" => Some(Self::LowerGround),
+            "dg" | "dachgeschoss" => Some(Self::Attic),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SettledBy {
+    Rule,
+    Model,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = PageReading)]
+pub enum Reading {
+    None,
+    Transcribe,
+    Describe,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct PageLook {
+    pub kind: Option<PageKind>,
+    pub view: Option<View>,
+    pub storey: Option<Storey>,
+    pub needs_looking: f64,
+    pub settled_by: SettledBy,
+    pub reading: Reading,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OwnText {
+    pub chars: usize,
+    pub in_tables: usize,
+    pub garbled: bool,
+}
+
+impl OwnText {
+    pub fn of(page: &Page) -> Self {
+        let (mut chars, mut in_tables, mut letters, mut vowels, mut replaced) = (0, 0, 0, 0, 0);
+        let mut count = |text: &str, tabular: bool| {
+            for character in text.chars().filter(|character| !character.is_whitespace()) {
+                chars += 1;
+                in_tables += usize::from(tabular);
+                letters += usize::from(character.is_alphabetic());
+                vowels += usize::from("aeiouyäöüAEIOUYÄÖÜ".contains(character));
+                replaced += usize::from(character == char::REPLACEMENT_CHARACTER);
+            }
+        };
+        for block in &page.blocks {
+            match block {
+                Block::Text(text) => text.lines.iter().for_each(|line| count(&line.text, false)),
+                Block::Table(table) => table.rows.iter().flatten().flatten().for_each(|cell| count(cell, true)),
+            }
+        }
+        let share = |part: usize, whole: usize| part as f32 / whole.max(1) as f32;
+        let unmapped = page.ink.unmapped_glyphs as f32 / page.ink.glyphs.max(1) as f32;
+        let wrong_letters = letters >= LETTERS_TO_JUDGE_VOWELS && share(vowels, letters) < FEWEST_VOWELS;
+        let garbled = unmapped > MOST_UNMAPPED || (chars >= JUDGEABLE_CHARS && (share(replaced, chars) > MOST_REPLACED || wrong_letters));
+        Self { chars, in_tables, garbled }
+    }
+
+    pub fn usable(&self) -> bool {
+        self.chars >= USABLE_TEXT_CHARS && !self.garbled
+    }
+}
+
+pub fn settled_by_rule(page: &Page) -> Option<PageLook> {
+    let text = OwnText::of(page);
+    let nothing_drawn = page.ink.pictures == 0 && page.ink.segments < LINEWORK_SEGMENTS;
+    (nothing_drawn && !text.garbled).then(|| PageLook {
+        kind: Some(if text.in_tables * 2 > text.chars { PageKind::Table } else { PageKind::Text }),
+        view: None,
+        storey: None,
+        needs_looking: 0.0,
+        settled_by: SettledBy::Rule,
+        reading: Reading::None,
+    })
+}
+
+pub fn routed_by_rule(page: &Page) -> PageLook {
+    let text = OwnText::of(page);
+    let linework = page.ink.segments >= LINEWORK_SEGMENTS;
+    let nothing_of_its_own = text.garbled || (!text.usable() && page.ink.pictures > 0);
+    let reading = match (linework, nothing_of_its_own) {
+        (true, _) => Reading::Describe,
+        (false, true) => Reading::Transcribe,
+        (false, false) => Reading::None,
+    };
+    PageLook {
+        kind: linework.then_some(PageKind::Drawing),
+        view: None,
+        storey: None,
+        needs_looking: if linework { 1.0 } else { 0.0 },
+        settled_by: SettledBy::Rule,
+        reading,
+    }
+}
+
+pub fn questions() -> Value {
+    json!({
+        "kind": choice("What kind of page of an architect's project document is this image?", &[
+            ("drawing", "A technical drawing: floor plan, section, elevation, site plan or detail"),
+            ("text", "A page of running text: a letter, a specification, a report"),
+            ("table", "A page that is mostly a table or schedule"),
+            ("photo", "A photograph of a building or site"),
+            ("form", "A filled-in form"),
+        ]),
+        "view": choice("Which kind of architectural view is the main drawing on this sheet?", &[
+            ("floor_plan", "Floor plan (Grundriss)"),
+            ("section", "Section (Schnitt)"),
+            ("elevation", "Elevation (Ansicht)"),
+            ("site_plan", "Site plan (Lageplan)"),
+            ("detail", "Detail"),
+            ("none", "No drawing"),
+        ]),
+        "storey": choice("Which storey does the floor plan on this sheet show, as its title names it?", &[
+            ("basement", "Cellar (KG, Kellergeschoss)"),
+            ("lower_ground", "Lower floor below ground (UG, Untergeschoss)"),
+            ("ground", "Ground floor (EG, Erdgeschoss)"),
+            ("upper_1", "First floor above ground (1. OG)"),
+            ("upper_2", "Second floor above ground (2. OG)"),
+            ("upper_3", "Third floor above ground (3. OG)"),
+            ("upper_4", "Fourth floor above ground (4. OG)"),
+            ("upper_5", "Fifth floor above ground (5. OG)"),
+            ("attic", "Attic floor (DG, Dachgeschoss)"),
+            ("none", "Not one storey: no floor plan, several storeys, or no storey named on the sheet"),
+        ]),
+        "look": yes_or_no(
+            "Does this page show a drawing, plan, photograph or diagram that someone must look at, because its text alone does not say what it shows?",
+            "Yes, the picture must be looked at",
+            "No, the text says everything that matters",
+        ),
+    })
+}
+
+pub fn judged(decided: &Decided, page: &Page, page_text: &str) -> PageLook {
+    let text = OwnText::of(page);
+    let kind: Option<PageKind> = decided.chosen("kind", KIND_FROM);
+    let view: Option<View> = decided.chosen("view", VIEW_FROM);
+    let needs_looking = decided.likelihood("look").unwrap_or(0.0);
+    let storey = (view == Some(View::FloorPlan)).then(|| storey_named(page_text).or_else(|| decided.chosen("storey", STOREY_FROM))).flatten();
+    let reads_as_text = matches!(kind, Some(PageKind::Text | PageKind::Table | PageKind::Form));
+    let nothing_of_its_own = text.garbled || (!text.usable() && page.ink.pictures > 0);
+    let reading = match (needs_looking >= NEEDS_LOOKING_FROM, reads_as_text && nothing_of_its_own) {
+        (true, _) => Reading::Describe,
+        (false, true) => Reading::Transcribe,
+        (false, false) => Reading::None,
+    };
+    PageLook { kind, view, storey, needs_looking, settled_by: SettledBy::Model, reading }
+}
+
+pub async fn look(asker: &Provider, endpoint: &Endpoint, page: &Page, page_text: &str, picture: Vec<u8>) -> Asked<PageLook> {
+    let asked = asker.decide(Step::Look, endpoint, &[Part::Jpeg(picture)], &questions()).await;
+    Asked { outcome: asked.outcome.map(|decided| judged(&decided, page, page_text)), observed: asked.observed }
+}
+
+#[cfg(test)]
+mod understand_look {
+    use super::*;
+    use reader::{Ink, Line, Rect, TextBlock};
+
+    fn page(text: &str, ink: Ink) -> Page {
+        let bounds = Rect { x0: 0.0, y0: 0.0, x1: 500.0, y1: 12.0 };
+        let lines = vec![Line { text: text.to_owned(), bounds, size: 10.0, bold: false }];
+        Page { number: 1, width: 595.0, height: 842.0, blocks: vec![Block::Text(TextBlock { bounds, turn: 0, lines })], ink }
+    }
+
+    fn prose() -> String {
+        "Die Wohnungen werden über ein notwendiges Treppenhaus erschlossen. ".repeat(6)
+    }
+
+    #[test]
+    fn a_page_of_plain_text_is_settled_without_a_request() {
+        let settled = settled_by_rule(&page(&prose(), Ink { glyphs: 400, segments: 392, ..Ink::default() }));
+        assert_eq!(settled.map(|look| (look.kind, look.reading, look.settled_by)), Some((Some(PageKind::Text), Reading::None, SettledBy::Rule)));
+    }
+
+    #[test]
+    fn linework_a_picture_or_garbled_text_is_not_settled_by_rule() {
+        assert_eq!(settled_by_rule(&page(&prose(), Ink { glyphs: 400, segments: 3128, ..Ink::default() })), None);
+        assert_eq!(settled_by_rule(&page(&prose(), Ink { glyphs: 400, pictures: 1, ..Ink::default() })), None);
+        assert_eq!(settled_by_rule(&page(&prose(), Ink { glyphs: 400, unmapped_glyphs: 200, ..Ink::default() })), None);
+        assert_eq!(settled_by_rule(&page(&"Trllr Knstrktn Brndschtz Wndbkldng ".repeat(8), Ink { glyphs: 400, ..Ink::default() })), None);
+    }
+
+    #[test]
+    fn without_a_decision_a_picture_is_transcribed_linework_described_and_text_beside_a_picture_kept() {
+        let routed = |text: &str, ink: Ink| routed_by_rule(&page(text, ink)).reading;
+        assert_eq!(routed("", Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() }), Reading::Transcribe);
+        assert_eq!(routed("Grundriss", Ink { glyphs: 9, segments: 3128, ..Ink::default() }), Reading::Describe);
+        assert_eq!(routed("Grundriss", Ink { glyphs: 9, segments: 3128, pictures: 1, ..Ink::default() }), Reading::Describe);
+        assert_eq!(routed(&prose(), Ink { glyphs: 400, unmapped_glyphs: 200, ..Ink::default() }), Reading::Transcribe);
+        assert_eq!(routed(&prose(), Ink { glyphs: 400, pictures: 1, ..Ink::default() }), Reading::None);
+        let sheet = routed_by_rule(&page("Grundriss", Ink { glyphs: 9, segments: 3128, ..Ink::default() }));
+        assert_eq!((sheet.kind, sheet.settled_by), (Some(PageKind::Drawing), SettledBy::Rule));
+    }
+
+    #[test]
+    fn every_criterion_of_a_question_is_a_value_the_result_can_hold() {
+        let asked = questions();
+        let keys = |question: &str| {
+            asked
+                .pointer(&format!("/{question}/criteria"))
+                .and_then(Value::as_object)
+                .map(|criteria| criteria.keys().cloned().collect::<Vec<_>>())
+                .unwrap_or_default()
+        };
+        let reads = |key: &String, read: &dyn Fn(Value) -> bool| key == "none" || read(json!(key));
+        assert!(keys("kind").iter().all(|key| reads(key, &|value| serde_json::from_value::<PageKind>(value).is_ok())));
+        assert!(keys("view").iter().all(|key| reads(key, &|value| serde_json::from_value::<View>(value).is_ok())));
+        assert!(keys("storey").iter().all(|key| reads(key, &|value| serde_json::from_value::<Storey>(value).is_ok())));
+        assert_eq!((keys("kind").len(), keys("view").len(), keys("storey").len()), (5, 6, 10));
+    }
+}

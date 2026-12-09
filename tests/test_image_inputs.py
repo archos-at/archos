@@ -89,6 +89,7 @@ def test_the_file_service_image_is_named_by_the_lockfile_the_sources_and_the_mig
         "apps/files/service/Cargo.toml",
         "apps/files/service/src",
         "apps/files/service/migrations",
+        "apps/files/testing/Cargo.toml",
     }
 
 
