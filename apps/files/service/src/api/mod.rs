@@ -23,6 +23,7 @@ use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, MatchedPath, State};
 use axum::http::StatusCode;
 use axum::routing::get;
+use caller::CallerToken;
 use health::Heartbeat;
 use metrics_exporter_prometheus::PrometheusHandle;
 use std::sync::Arc;
@@ -81,7 +82,7 @@ pub struct Callers {
         version = "1",
         description = "Every answer outside 2xx is a Refused; a request the contract does not allow is refused with bad_request."
     ),
-    modifiers(&caller::CallerToken),
+    modifiers(&CallerToken),
     components(schemas(
         wire::Heard,
         wire::Refused,
