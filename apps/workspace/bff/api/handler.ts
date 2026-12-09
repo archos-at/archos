@@ -25,7 +25,7 @@ import { requestBodyLimitBytes } from '@/shared/config/request-body-limit'
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id'
 import { tagSpanWithBrowserSession } from './trace-session'
 import { databaseUnavailableCode } from '@/lib/db/errors'
-import { FilesRefusal } from '@/lib/files/client'
+import { FilesRefusal } from '@/lib/files/refusal'
 import { captureUpstreamError, upstreamContext } from '@/lib/analytics/upstream-error'
 import {
   LEGAL_HOLD_MESSAGE,

@@ -8,7 +8,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 import { errorResponse, internalApiRoute, SIGNED_INTERNAL_PREFIX } from './handler'
-import { FilesRefusal } from '@/lib/files/client'
+import { FilesRefusal } from '@/lib/files/refusal'
 import { readBoundedBody } from './bounded-body'
 import { NotFoundError, UpstreamError } from './errors'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
