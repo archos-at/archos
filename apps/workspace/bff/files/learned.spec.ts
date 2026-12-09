@@ -54,6 +54,13 @@ describe('metadataOfLearned', () => {
     expect(metadataOfLearned(read(drawn)).contentTypes).toEqual(['text', 'drawing'])
   })
 
+  it('counts the pages that could not be opened as pages not read, and says why', () => {
+    const opened = learned()
+    opened.coverage = { ...opened.coverage, unreadable: 3 }
+
+    expect(metadataOfLearned(read(opened)).coverage).toMatchObject({ pages: 5, notRead: 3, reasons: { unreadable: 3 } })
+  })
+
   it('learns no dossier and no plan facts from a reading that found none', () => {
     const meta = metadataOfLearned(read({}))
 
