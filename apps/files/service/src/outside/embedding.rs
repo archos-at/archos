@@ -21,6 +21,7 @@ pub(crate) struct Embedding {
 }
 
 impl Embedding {
+    #[cfg(test)]
     pub(crate) fn openrouter(key: String) -> Self {
         Self::at(DEFAULT_BASE_URL, DEFAULT_MODEL, key)
     }

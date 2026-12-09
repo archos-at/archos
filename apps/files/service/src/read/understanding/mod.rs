@@ -2,6 +2,7 @@ pub(crate) mod describe;
 pub(crate) mod document;
 pub(crate) mod look;
 pub(crate) mod model;
+#[cfg(test)]
 pub(crate) mod relate;
 pub(crate) mod title_block;
 pub(crate) mod transcribe;
@@ -15,7 +16,7 @@ use crate::outside::provider::{AskError, Call, Observation, Provider};
 use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
 use futures::{FutureExt, StreamExt, stream};
-use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageKind, PageLook, Reading, View};
+use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageLook, Reading};
 use model::{Asked, Models};
 use reader::{Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
@@ -302,6 +303,7 @@ struct Drawn {
 }
 
 impl Understander {
+    #[cfg(test)]
     pub(crate) async fn pages(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>) -> PagesRead {
         self.pages_told(pictures, read, earlier, &|_| {}).await
     }
@@ -426,6 +428,7 @@ impl Understander {
         document::permit(&self.asker, &self.models.text, words).await
     }
 
+    #[cfg(test)]
     pub(crate) async fn relation(&self, new: &relate::Version, candidates: &[relate::Version]) -> Asked<Option<relate::Relation>> {
         relate::relate(&self.asker, &self.models.text, new, candidates).await
     }
@@ -444,11 +447,12 @@ fn by_rule(page: &Page) -> PageRead {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct SheetRow {
     pub(crate) page: u32,
-    pub(crate) kind: Option<PageKind>,
-    pub(crate) view: Option<View>,
+    pub(crate) kind: Option<look::PageKind>,
+    pub(crate) view: Option<look::View>,
     pub(crate) storey: Option<look::Storey>,
     pub(crate) drawing_number: Option<String>,
     pub(crate) revision_index: Option<String>,
@@ -456,6 +460,7 @@ pub(crate) struct SheetRow {
     pub(crate) title_block: Option<Frame>,
 }
 
+#[cfg(test)]
 impl PageRead {
     pub(crate) fn sheet_row(&self) -> Option<SheetRow> {
         let look = self.look?;

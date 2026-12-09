@@ -1,6 +1,6 @@
 use super::{Db, DbError, FORGET_DOCUMENTS, FORGET_WHAT_A_READ_LEARNED, decoded, readable};
 use crate::api::wire::Priority;
-use crate::domain::{Declaration, Declared, Document, DocumentId, NotDeclared, Org, Wanted};
+use crate::domain::{Declaration, Document, DocumentId, NotDeclared, Org, Wanted};
 use sqlx::AssertSqlSafe;
 use sqlx::types::Json;
 use std::collections::HashMap;
@@ -8,14 +8,6 @@ use tracing::warn;
 use uuid::Uuid;
 
 impl Db {
-    pub(crate) async fn declare(&self, new: &Declaration) -> Result<Declared, DbError> {
-        Ok(match self.declare_all(&new.org, std::slice::from_ref(new)).await? {
-            Ok(mut documents) => documents.pop().map_or(Declared::IdTaken, |document| Declared::Known(Box::new(document))),
-            Err(NotDeclared::NoSuchFile) => Declared::NoSuchFile,
-            Err(NotDeclared::IdTaken) => Declared::IdTaken,
-        })
-    }
-
     pub(crate) async fn declare_all(&self, org: &Org, all: &[Declaration]) -> Result<Result<Vec<Document>, NotDeclared>, DbError> {
         let ids: Vec<Uuid> = all.iter().map(|new| new.id.0).collect();
         let files: Vec<Uuid> = all.iter().map(|new| new.file.0).collect();

@@ -91,6 +91,7 @@ impl Opened {
         self.kept.try_get_with(file, async { open.await.map(Arc::new) }).await.map_err(E::from)
     }
 
+    #[cfg(test)]
     pub(crate) async fn held(&self) -> u64 {
         self.kept.run_pending_tasks().await;
         self.kept.entry_count()

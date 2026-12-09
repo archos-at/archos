@@ -1,7 +1,7 @@
 use super::{Listener, Teller};
 use crate::api::wire::{Reading, Screening};
 use crate::config::Patience;
-use crate::domain::{Admission, Admitted, Declaration, Declared, Digest, DocumentId, FileId, Home, Org, Scope, Wanted};
+use crate::domain::{Admission, Admitted, Declaration, Digest, DocumentId, FileId, Home, Org, Scope, Wanted};
 use crate::storage::db::Db;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode as Answered};
@@ -138,7 +138,6 @@ impl World {
         }
         let declaration = Declaration {
             id,
-            org: Org::parse(org)?,
             file,
             scope: Scope::parse("proj_one")?,
             name: name.to_owned(),
@@ -147,9 +146,9 @@ impl World {
             round: 0,
             reading: Reading { priority: Default::default(), facts: Default::default(), screening: Screening::Off },
         };
-        match self.db.declare(&declaration).await? {
-            Declared::Known(_) => Ok(id),
-            other => Err(format!("the document was not declared: {other:?}").into()),
+        match self.db.declare_all(&Org::parse(org)?, std::slice::from_ref(&declaration)).await? {
+            Ok(documents) if !documents.is_empty() => Ok(id),
+            declared => Err(format!("the document was not declared: {declared:?}").into()),
         }
     }
 

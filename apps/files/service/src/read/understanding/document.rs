@@ -390,6 +390,7 @@ fn is_a_date(text: &str) -> bool {
 }
 
 impl DocumentFacts {
+    #[cfg(test)]
     pub(crate) fn tags(&self) -> Vec<String> {
         let named = |value: serde_json::Result<serde_json::Value>| value.ok().and_then(|value| value.as_str().map(str::to_owned));
         let kind = named(serde_json::to_value(self.tag));

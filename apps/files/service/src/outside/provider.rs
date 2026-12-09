@@ -96,6 +96,7 @@ impl Secret {
 pub(crate) enum Routing {
     ZeroRetention,
     ZeroRetentionPinned,
+    #[cfg(test)]
     Unrestricted,
 }
 
@@ -115,6 +116,7 @@ impl Endpoint {
         let Some(fields) = body.as_object_mut().filter(|_| on_openrouter(&self.url)) else { return false };
         let preferred = &self.preferred_providers;
         let provider = match self.routing {
+            #[cfg(test)]
             Routing::Unrestricted => return true,
             Routing::ZeroRetention => json!({ "zdr": true, "data_collection": "deny", "order": preferred, "allow_fallbacks": true }),
             Routing::ZeroRetentionPinned => json!({ "zdr": true, "data_collection": "deny", "only": preferred, "allow_fallbacks": false }),
@@ -155,6 +157,7 @@ pub(crate) enum Step {
     Describe,
     Understand,
     Permit,
+    #[cfg(test)]
     Relate,
     Embed,
 }
@@ -167,6 +170,7 @@ impl Step {
             Self::Describe => "describe",
             Self::Understand => "understand",
             Self::Permit => "permit",
+            #[cfg(test)]
             Self::Relate => "relate",
             Self::Embed => "embed",
         }

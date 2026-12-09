@@ -428,6 +428,7 @@ impl Index {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) async fn open(&self, collection: Collection, dense_size: u64) -> Result<(), IndexError> {
         self.opened(collection, dense_size).await.map(|_| ())
     }

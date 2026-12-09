@@ -101,8 +101,6 @@ mod files;
 mod pages;
 mod spent;
 
-pub(crate) use spent::Booking;
-
 impl Db {
     pub(crate) async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
         Self::migrate(url, None).await?;

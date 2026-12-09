@@ -1,8 +1,6 @@
 use super::Db;
 use crate::api::wire::{Reading, Screening};
-use crate::domain::{
-    Admission, Admitted, Declaration, Declared, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted,
-};
+use crate::domain::{Admission, Admitted, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted};
 use crate::outside::guard::spend::Spending;
 use sqlx::{AssertSqlSafe, PgPool};
 use std::time::Duration;
@@ -54,7 +52,6 @@ impl World {
     async fn declared(&self, org: &str, id: DocumentId, file: FileId, name: &str) -> Fallible<Document> {
         let declaration = Declaration {
             id,
-            org: Org::parse(org)?,
             file,
             scope: Scope::parse("proj_one")?,
             name: name.to_owned(),
@@ -63,9 +60,9 @@ impl World {
             round: 0,
             reading: Reading { priority: Default::default(), facts: Default::default(), screening: Screening::Off },
         };
-        match self.db.declare(&declaration).await? {
-            Declared::Known(document) => Ok(*document),
-            other => Err(format!("the document was not declared: {other:?}").into()),
+        match self.db.declare_all(&Org::parse(org)?, std::slice::from_ref(&declaration)).await? {
+            Ok(mut documents) => Ok(documents.pop().ok_or("the document was not declared: its id is taken")?),
+            Err(refused) => Err(format!("the document was not declared: {refused:?}").into()),
         }
     }
 
@@ -215,7 +212,6 @@ async fn flow_db_documents_declared_together_are_all_declared_or_none_is() -> Fa
     let declaration = |id: DocumentId, file: FileId| -> Fallible<Declaration> {
         Ok(Declaration {
             id,
-            org: org.clone(),
             file,
             scope: Scope::parse("proj_one")?,
             name: "Plan.pdf".to_owned(),

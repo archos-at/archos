@@ -123,6 +123,7 @@ fn answered() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(bytes::zip))
 }
 
+#[cfg(test)]
 pub(crate) fn contract() -> utoipa::openapi::OpenApi {
     let mut contract = OpenApiRouter::<Arc<App>>::with_openapi(Contract::openapi()).merge(streamed()).merge(answered()).split_for_parts().1;
     refusal::state_what_bodies_refuse(&mut contract);

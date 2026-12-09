@@ -45,10 +45,6 @@ macro_rules! name {
             $vis fn parse(text: &str) -> Result<Self, BadName> {
                 named($what, text).map(Self)
             }
-
-            $vis fn as_str(&self) -> &str {
-                &self.0
-            }
         }
 
         impl TryFrom<String> for $name {
@@ -78,6 +74,18 @@ macro_rules! name {
 name!(pub Org, "organisation");
 name!(pub(crate) Home, "home");
 name!(pub(crate) Scope, "scope");
+
+impl Org {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Scope {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
@@ -143,8 +151,6 @@ impl Failure {
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
 pub(crate) struct File {
     pub(crate) id: FileId,
-    #[serde(skip)]
-    pub(crate) org: Org,
     pub(crate) home: Home,
     pub(crate) media: String,
     pub(crate) size: i64,
@@ -272,7 +278,6 @@ impl Document {
 #[derive(Debug, Clone)]
 pub(crate) struct Declaration {
     pub(crate) id: DocumentId,
-    pub(crate) org: Org,
     pub(crate) file: FileId,
     pub(crate) scope: Scope,
     pub(crate) name: String,
@@ -280,13 +285,6 @@ pub(crate) struct Declaration {
     pub(crate) wanted: Wanted,
     pub(crate) round: i32,
     pub(crate) reading: Reading,
-}
-
-#[derive(Debug)]
-pub(crate) enum Declared {
-    Known(Box<Document>),
-    NoSuchFile,
-    IdTaken,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
