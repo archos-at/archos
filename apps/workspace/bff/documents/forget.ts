@@ -16,13 +16,13 @@ export async function forgetDocumentOrKeepRow(documentId: string, organizationId
     console.error('[documents] delete aborted, row retained for retry:', documentId, String(error).slice(0, 200))
     throw new UpstreamError('Deleting the document failed; nothing was removed. Please try again.')
   }
-  await releaseFassungen(documentId, organizationId)
+  await releaseReplacedRevisions(documentId, organizationId)
 }
 
-async function releaseFassungen(documentId: string, organizationId: string): Promise<void> {
+async function releaseReplacedRevisions(documentId: string, organizationId: string): Promise<void> {
   const released = await releaseSupersededBy(organizationId, documentId).catch((error: unknown) => {
-    console.warn('[documents] the Fassungen this document replaced were not released:', documentId, String(error).slice(0, 200))
+    console.warn('[documents] the revisions this document replaced were not released:', documentId, String(error).slice(0, 200))
     return []
   })
-  if (released.length > 0) await declareOrLeaveToReconcile(organizationId, released, 'released Fassungen')
+  if (released.length > 0) await declareOrLeaveToReconcile(organizationId, released, 'released revisions')
 }

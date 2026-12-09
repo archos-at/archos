@@ -440,7 +440,7 @@ function UploadRow({
             <Button
               type="button"
               data-attr="uploads-row-open"
-              variant="ghost"
+              variant="secondary"
               size="sm"
               className="h-6 shrink-0 px-1.5 text-xs"
               onClick={() => file.serverFileId && onOpenDocument(file.serverFileId)}

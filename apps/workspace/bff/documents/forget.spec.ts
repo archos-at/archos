@@ -110,7 +110,7 @@ describe('the Fassungen a forgotten document replaced', () => {
     await forgetDocumentOrKeepRow('doc-1', 'org-1')
 
     expect(releaseSupersededBy).toHaveBeenCalledWith('org-1', 'doc-1')
-    expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['doc-older'], 'released Fassungen')
+    expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['doc-older'], 'released revisions')
   })
 
   it('are left alone while the document is kept', async () => {
