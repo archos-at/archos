@@ -1,8 +1,7 @@
-use super::{Db, DbError, FORGET_WHAT_A_READ_LEARNED, decoded};
+use super::{Db, DbError, FORGET_WHAT_A_READ_LEARNED, JsonWithoutNul, TextWithoutNul, decoded};
 use crate::domain::{Claims, Cut, Document, DocumentId, Failure, Org, Outcome, Waiting};
 use crate::read::understanding::Progress;
 use sqlx::AssertSqlSafe;
-use sqlx::types::Json;
 use std::time::Duration;
 use tracing::{error, warn};
 
@@ -146,7 +145,7 @@ impl Db {
             "UPDATE files.document SET progress = $3, passages = coalesce($4, passages), revision = files.next_revision(revision), changed = now()
              WHERE id = $1 AND claim = $2",
         );
-        let progressed = progressed.bind(document.id).bind(document.claim).bind(Json(progress)).bind(passages);
+        let progressed = progressed.bind(document.id).bind(document.claim).bind(JsonWithoutNul(progress)).bind(passages);
         Ok(progressed.execute(&self.pool).await?.rows_affected() > 0)
     }
 
@@ -180,10 +179,10 @@ impl Db {
             .bind(document.round)
             .bind(pages)
             .bind(passages)
-            .bind(Json(learned))
+            .bind(JsonWithoutNul(learned))
             .bind(screened)
-            .bind(Json(&document.reading.0.screening))
-            .bind(document.label())
+            .bind(JsonWithoutNul(&document.reading.0.screening))
+            .bind(TextWithoutNul(&document.label()))
             .bind(Cut::current()),
             Outcome::Placed => sqlx::query(
                 "UPDATE files.document SET done = $3, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL,
@@ -243,7 +242,7 @@ impl Db {
             )
             .bind(document.id)
             .bind(document.claim)
-            .bind(Json(verdict))
+            .bind(JsonWithoutNul(verdict))
             .bind(document.asked),
         };
         Ok(settled.execute(&self.pool).await?.rows_affected() > 0)

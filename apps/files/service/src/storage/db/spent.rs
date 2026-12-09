@@ -1,4 +1,4 @@
-use super::{Db, DbError};
+use super::{Db, DbError, TextWithoutNul};
 use crate::domain::{DocumentId, Org};
 use crate::outside::guard::spend::{Spending, Spent};
 use sqlx::{Postgres, Transaction};
@@ -12,9 +12,9 @@ impl Db {
         .bind(org)
         .bind(document)
         .bind(spending.role)
-        .bind(&spending.requested)
-        .bind(&spending.model)
-        .bind(&spending.generation)
+        .bind(TextWithoutNul(&spending.requested))
+        .bind(TextWithoutNul(&spending.model))
+        .bind(TextWithoutNul(&spending.generation))
         .bind(spending.input_tokens)
         .bind(spending.cached_tokens)
         .bind(spending.output_tokens)
