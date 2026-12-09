@@ -117,10 +117,14 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!((world.points(&here, first).await?, world.points(&there, first).await?), (passages as u64, 0));
     assert_eq!(world.asked(), asked_before_moving, "a move to another shelf cuts again from the kept page reads and asks no model");
 
-    let before_reading_again = world.outside.embedded.load(Ordering::SeqCst);
+    let ((looked, described, read), embedded) = (world.asked(), world.outside.embedded.load(Ordering::SeqCst));
     world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 1)).await?;
     world.settled(first, "searchable").await?;
-    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), before_reading_again + passages as usize, "a new round reads again");
+    assert_eq!(
+        (world.asked(), world.outside.embedded.load(Ordering::SeqCst)),
+        ((looked, described, read + 1), embedded),
+        "a new round reads the document again, and asks no page nor embeds a passage the current rules and the index already hold"
+    );
 
     let (status, copied) = world.upload(copy, "project:two", &format!("&from={file}"), Vec::new()).await?;
     assert_eq!((status, text_of(&copied, "sha256")), (StatusCode::CREATED, text_of(&stored, "sha256")));

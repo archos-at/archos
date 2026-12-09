@@ -84,6 +84,8 @@ def test_the_file_service_image_is_named_by_the_lockfile_the_sources_and_the_mig
         "apps/files/Cargo.toml",
         "apps/files/Cargo.lock",
         "apps/files/rust-toolchain.toml",
+        "apps/files/memory/Cargo.toml",
+        "apps/files/memory/src",
         "apps/files/passages/Cargo.toml",
         "apps/files/passages/src",
         "apps/files/reader/Cargo.toml",

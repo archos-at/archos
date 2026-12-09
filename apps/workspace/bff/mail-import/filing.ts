@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { BadRequestError, ConflictError, FileTooLargeError, ForbiddenError, InsufficientStorageError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, EmptyFileError, FileTooLargeError, ForbiddenError, InsufficientStorageError } from '@/lib/api/errors'
 import { FOLDER_READ_ONLY_REASON } from '@/lib/authz/folder-access-rule'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { MailImport, MailImportSkippedSample, MailImportSkipReason } from '@/lib/db/schema/mail-imports'
@@ -286,6 +286,7 @@ async function refusalBeforeReading(
 
 function refusalReason(error: unknown): MailImportSkipReason | null {
   if (error instanceof FileTooLargeError) return 'size'
+  if (error instanceof EmptyFileError) return 'empty'
   if (error instanceof BadRequestError) return 'type'
   if (error instanceof ScreenedUploadError) return 'screened'
   if (error instanceof ForbiddenError && isFolderReadOnly(error.details)) return 'access'

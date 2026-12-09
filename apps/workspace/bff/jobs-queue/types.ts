@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BFF_JOB_PRIORITY, type BffJobPriority } from '@/lib/db/schema/bff-job-queue'
+import { filesPrioritySchema } from '@/lib/files-contract/zod.generated'
 import { requesterSchema } from './requester'
 
 export const BFF_JOB_KINDS = [
@@ -125,6 +126,7 @@ export const bimExtractPayloadSchema = z.object({
   documentId: z.string().min(1),
   filename: z.string().min(1),
   fileId: z.string().min(1),
+  priority: filesPrioritySchema.default('normal'),
 })
 export type BimExtractPayload = z.infer<typeof bimExtractPayloadSchema>
 

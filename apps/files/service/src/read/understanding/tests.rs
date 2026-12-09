@@ -1,9 +1,9 @@
 use super::document::{DocumentType, FactKey, PageWords, TypeTag};
-use super::look::{PageKind, Reading, SettledBy, Storey, View};
+use super::look::{PageKind, PageLook, Reading, SettledBy, Storey, View};
 use super::model::Models;
 use super::relate::{Basis, Version};
 use super::title_block::TitleBlock;
-use super::{Limits, Pictures, Understander, calls, describe, document, look, relate, transcribe};
+use super::{Limits, Pictures, Understander, Versions, calls, describe, document, look, relate, transcribe};
 use crate::domain::{DocumentId, FileId, Org};
 use crate::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
 use crate::outside::provider::{AskError, AtOnce, Call, Endpoint, Failed, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
@@ -13,6 +13,7 @@ use axum::http::header::{AUTHORIZATION, RETRY_AFTER};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::{Json, Router};
+use memory::Room;
 use reader::{Block, Ink, Line, Page, Rect, TextBlock};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -27,6 +28,7 @@ use testing::{pdf, trace_store};
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 const STAND_IN_KEY: &str = "stand-in-key";
+const DRAWING_ROOM: u64 = 1 << 30;
 
 #[derive(Debug, Default)]
 struct StandIn {
@@ -104,6 +106,12 @@ async fn decisions(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>
             "view": { "type": "choice", "choice": "none", "probabilities": { "none": 0.99 } },
             "storey": { "type": "choice", "choice": "none", "probabilities": { "none": 0.99 } },
             "look": { "type": "noul", "noul": 0.04 },
+        }),
+        "sees-a-photo-it-doubts" => json!({
+            "kind": { "type": "choice", "choice": "photo", "probabilities": { "photo": 0.91, "text": 0.09 } },
+            "view": { "type": "choice", "choice": "none", "probabilities": { "none": 0.97 } },
+            "storey": { "type": "choice", "choice": "none", "probabilities": { "none": 0.99 } },
+            "look": { "type": "noul", "noul": 0.69 },
         }),
         _ => provider::sees_a_drawing(),
     };
@@ -251,7 +259,7 @@ async fn understand_tells_busy_from_unpaid_from_rejected_from_unreachable() -> F
 async fn understand_look_reads_kind_view_and_storey_and_asks_no_box() -> Fallible<()> {
     let (base, _) = stand_in().await?;
     let sheet = page(1, "Grundriss\n1. Obergeschoss", Ink { glyphs: 24, segments: 30_000, ..Ink::default() });
-    let asked = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-a-plan"), &sheet, &sheet.text(), vec![1, 2, 3]).await;
+    let asked = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-a-plan"), &sheet, vec![1, 2, 3]).await;
     let seen = asked.outcome?;
     assert_eq!(
         (seen.kind, seen.view, seen.storey, seen.reading, seen.settled_by),
@@ -259,12 +267,17 @@ async fn understand_look_reads_kind_view_and_storey_and_asks_no_box() -> Fallibl
     );
     assert_eq!(calls(&asked.observed).map(|call| (call.input_tokens, call.cost_usd)).collect::<Vec<_>>(), vec![(1649, Some(COST_PER_DECISION))]);
     assert!(asked.observed.first().is_some_and(|observation| observation.input.contains("[image, 3 bytes, sha256:") && !observation.input.contains("base64")));
-    let scan = page(2, "", Ink { pictures: 1, ..Ink::default() });
-    let scanned = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &scan, "", vec![1]).await.outcome?;
+    let scan = page(2, "", Ink { pictures: 1, largest_picture_long_side: 3508, ..Ink::default() });
+    let scanned = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &scan, vec![1]).await.outcome?;
     assert_eq!((scanned.kind, scanned.reading), (Some(PageKind::Text), Reading::Transcribe));
+    let snapshot = page(2, "", Ink { pictures: 1, largest_picture_long_side: 400, ..Ink::default() });
+    let glanced = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &snapshot, vec![1]).await.outcome?;
+    assert_eq!((glanced.kind, glanced.reading), (Some(PageKind::Text), Reading::Describe), "a picture too coarse to transcribe is described");
     let layered = page(3, &"Die Baubeschreibung nennt alle Bauteile des Hauses. ".repeat(8), Ink { glyphs: 400, pictures: 1, ..Ink::default() });
-    let kept = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &layered, &layered.text(), vec![1]).await.outcome?;
+    let kept = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &layered, vec![1]).await.outcome?;
     assert_eq!(kept.reading, Reading::None);
+    let board = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-a-photo-it-doubts"), &layered, vec![1]).await.outcome?;
+    assert_eq!((board.kind, board.reading), (Some(PageKind::Photo), Reading::Describe), "a page Look calls a photo is described below the threshold");
     Ok(())
 }
 
@@ -322,7 +335,11 @@ fn reading_plans(base: &str, decides: &str, sees: &str, at_once: usize) -> Falli
     models.vision = endpoint(base, "/chat/completions", sees);
     models.transcription = models.vision.clone();
     let limits = Limits { at_once, ..Limits::default() };
-    Ok(Understander { asker: asker()?, models, limits })
+    Ok(Understander { asker: asker()?, models, limits, room: room() })
+}
+
+fn room() -> Room {
+    Room::new(DRAWING_ROOM, 2)
 }
 
 #[tokio::test]
@@ -377,7 +394,7 @@ async fn understand_stops_a_file_when_the_provider_wants_payment_and_keeps_what_
     models.decision = endpoint(&base, "/decisions", "unpaid");
     models.vision = endpoint(&base, "/chat/completions", "well");
     models.transcription = models.vision.clone();
-    let mut understander = Understander { asker: asker()?, models, limits: Limits { at_once: 1, ..Limits::default() } };
+    let mut understander = Understander { asker: asker()?, models, limits: Limits { at_once: 1, ..Limits::default() }, room: room() };
     let (answered, mut heard) = tokio::sync::mpsc::unbounded_channel();
     let unpaid = understander.pages_told(Pictures::Pdf(Arc::clone(&pdf)), &read, Vec::new(), &|page| drop(answered.send(page.clone()))).await;
     assert!(matches!(unpaid.stopped, Some(AskError::RefusedPayment(_))), "{:?}", unpaid.stopped);
@@ -401,14 +418,14 @@ async fn understand_routes_a_page_by_rule_where_no_decision_model_is_there() -> 
     let (base, stand_in) = stand_in().await?;
     let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/understand-two-pages.pdf"))?;
     let pdf = Arc::new(reader::Pdf::open(bytes)?);
-    let scan = page(1, "", Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() });
+    let scan = page(1, "", Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: 3508, ..Ink::default() });
     let sheet = page(2, "Grundriss", Ink { glyphs: 9, segments: 30_000, ..Ink::default() });
     let mut models = Models::openrouter(STAND_IN_KEY);
     models.decides = false;
     models.decision = endpoint(&base, "/decisions", "sees-text");
     models.vision = endpoint(&base, "/chat/completions", "well");
     models.transcription = models.vision.clone();
-    let understander = Understander { asker: asker()?, models, limits: Limits::default() };
+    let understander = Understander { asker: asker()?, models, limits: Limits::default(), room: room() };
     let (answered, _heard) = tokio::sync::mpsc::unbounded_channel();
     let read = understander.pages_told(Pictures::Pdf(pdf), &[scan, sheet], Vec::new(), &|page| drop(answered.send(page.clone()))).await;
     assert_eq!(read.stopped, None);
@@ -419,6 +436,34 @@ async fn understand_routes_a_page_by_rule_where_no_decision_model_is_there() -> 
     assert_eq!(read.pages.first().and_then(|page| page.transcript.as_deref()), Some("# Baubeschreibung\n\nDas Gebäude hat drei Geschosse."));
     assert!(read.pages.get(1).is_some_and(|page| page.depiction.is_some() && page.transcript.is_none()));
     assert_eq!(stand_in.requests.load(Ordering::SeqCst), 2, "the page is transcribed, the sheet described, and no decision is asked");
+    Ok(())
+}
+
+#[tokio::test]
+async fn understand_asks_again_only_the_steps_older_rules_answered() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let (pdf, read) = two_plans()?;
+    let asked = || (stand_in.decisions.load(Ordering::SeqCst), stand_in.chats.load(Ordering::SeqCst));
+    let first = reading_plans(&base, "sees-a-plan", "well", 1)?.pages(Pictures::Pdf(Arc::clone(&pdf)), &read, Vec::new()).await;
+    assert_eq!(asked(), (2, 2));
+    assert!(first.pages.iter().all(|page| page.versions == Versions::CURRENT), "{:?}", first.pages);
+
+    let mut earlier = first.pages;
+    if let Some(older) = earlier.first_mut() {
+        older.versions = Versions::default();
+        older.look = older.look.map(|seen| PageLook { kind: Some(PageKind::Text), reading: Reading::None, ..seen });
+        older.depiction = None;
+    }
+    let again = reading_plans(&base, "sees-a-plan", "well", 1)?.pages(Pictures::Pdf(Arc::clone(&pdf)), &read, earlier).await;
+    assert_eq!(asked(), (3, 3), "the page older rules kept as text is looked at again and described; the page answered under the current rules asks nothing");
+    assert!(again.pages.iter().all(|page| page.depiction.is_some() && page.versions == Versions::CURRENT), "{:?}", again.pages);
+
+    let mut earlier = again.pages;
+    earlier.iter_mut().for_each(|older| older.versions.look = 0);
+    let as_text = reading_plans(&base, "sees-text", "well", 1)?.pages(Pictures::Pdf(pdf), &read, earlier).await;
+    assert_eq!(asked(), (5, 3), "both looks are asked again, and a description the new look no longer asks for is dropped, never asked again");
+    let read_as_text = |page: &super::PageRead| page.look.is_some_and(|seen| seen.reading == Reading::None) && page.depiction.is_none();
+    assert!(as_text.pages.iter().all(read_as_text), "{:?}", as_text.pages);
     Ok(())
 }
 

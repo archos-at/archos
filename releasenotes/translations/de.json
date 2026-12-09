@@ -3220,6 +3220,10 @@
     "de": "Wenn Sie eine Ordnerebene nach oben wechseln, kehren Sie zur zuletzt verlassenen Stelle in der Liste zurück; der Ordner, aus dem Sie kommen, ist ausgewählt. Ein geöffneter Ordner beginnt am Listenanfang."
   },
   {
+    "en": "Going back with the browser to a page where a PDF was open now shows the PDF again. Before, Safari could show an error page instead.",
+    "de": "Wenn Sie im Browser zu einer Seite zurückkehren, auf der ein PDF geöffnet war, wird das PDF jetzt wieder angezeigt. Bisher konnte Safari stattdessen eine Fehlerseite anzeigen."
+  },
+  {
     "en": "Heights and other values printed on a drawing, such as a room height in a section, now reach the document's facts after upload. Before, a drawing's printed values were read but never kept, so only what the text pages said showed up there.",
     "de": "Höhen und andere Werte, die auf einer Zeichnung eingetragen sind, etwa eine Raumhöhe in einem Schnitt, werden nach dem Upload nun auch in den Dokument-Fakten berücksichtigt. Bisher wurden diese Werte zwar ausgelesen, aber nicht gespeichert, sodass dort nur Angaben aus den Textseiten aufschienen."
   },

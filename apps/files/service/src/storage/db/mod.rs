@@ -41,7 +41,7 @@ macro_rules! cut_by_an_older_version {
 
 const FORGET_WHAT_A_READ_LEARNED: &str = "UPDATE files.document SET learned = NULL, progress = NULL, held = NULL, screened = NULL, screened_with = NULL,
      failed = NULL, waiting = NULL, waiting_since = NULL, shown_file = NULL, shown_round = NULL, lease_until = NULL, attempts = 0, due = now(),
-     revision = revision + 1, changed = now()
+     revision = files.next_revision(revision), changed = now()
      WHERE id = ANY($1)";
 const FORGET_DOCUMENTS: &str =
     "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, due = now(), changed = now()";
@@ -110,8 +110,10 @@ mod files;
 mod pages;
 mod recut;
 mod spent;
+mod without_nul;
 
 pub(crate) use recut::{MOST_RECUT_ATTEMPTS, NotRecut, Recut};
+use without_nul::{JsonWithoutNul, TextWithoutNul};
 
 impl Db {
     pub(crate) async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {

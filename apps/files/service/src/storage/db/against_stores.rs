@@ -1,9 +1,16 @@
 use super::{Db, MOST_RECUT_ATTEMPTS, NotRecut, Recut};
-use crate::api::wire::{Reading, Screened, Screening};
-use crate::domain::{Admission, Admitted, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted};
+use crate::api::wire::{Priority, Reading, Screened, Screening};
+use crate::domain::{
+    Admission, Admitted, Claims, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, PageText, Scope, Waiting, Wanted,
+};
+use crate::outside::changes::Listener;
 use crate::outside::guard::spend::Spending;
-use crate::read::understanding::{Coverage, Learned};
+use crate::outside::index::Facts;
+use crate::read::understanding::title_block::TitleBlock;
+use crate::read::understanding::{Coverage, Learned, PageRead, SheetFacts, Versions};
+use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, PgPool};
+use std::collections::HashSet;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -51,6 +58,10 @@ impl World {
     }
 
     async fn declared(&self, org: &str, id: DocumentId, file: FileId, name: &str) -> Fallible<Document> {
+        self.declared_at(Priority::Normal, org, id, file, name).await
+    }
+
+    async fn declared_at(&self, priority: Priority, org: &str, id: DocumentId, file: FileId, name: &str) -> Fallible<Document> {
         let declaration = Declaration {
             id,
             file,
@@ -59,7 +70,7 @@ impl World {
             folder: String::new(),
             wanted: Wanted::Searchable,
             round: 0,
-            reading: Reading { priority: Default::default(), facts: Default::default(), screening: Screening::Off },
+            reading: Reading { priority, facts: Default::default(), screening: Screening::Off },
         };
         match self.db.declare_all(&Org::parse(org)?, std::slice::from_ref(&declaration)).await? {
             Ok(mut documents) => Ok(documents.pop().ok_or("the document was not declared: its id is taken")?),
@@ -68,7 +79,7 @@ impl World {
     }
 
     async fn claimed(&self, id: DocumentId) -> Fallible<Document> {
-        let claimed = self.db.claim(100, LEASE).await?;
+        let claimed = self.db.claim(100, LEASE, Claims::All).await?;
         Ok(claimed.into_iter().find(|document| document.id == id).ok_or("the document was not claimed")?)
     }
 
@@ -121,6 +132,46 @@ async fn flow_db_forgetting_a_file_under_another_office_drops_none_of_its_docume
     assert!(!forgotten, "another office's file is not known to the stranger");
     let kept = world.seen("org_owner", document).await?;
     assert!(!kept.gone, "the owner's document is still there");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_declared_again_after_its_forgotten_life_was_told_outranks_every_revision_of_that_life() -> Fallible<()> {
+    let world = World::open().await?;
+    let org = Org::parse("org_owner")?;
+    let model = world.read("Modell.ifc").await?;
+    assert!(world.db.forget_file(&org, world.seen("org_owner", model).await?.file).await?);
+    let gone = world.claimed(model).await?;
+    assert!(world.db.settle(&gone, &Outcome::Dropped).await?, "the forgotten document is dropped");
+    let forgotten = world.db.forgotten(Listener::WebApp, 100).await?;
+    let last = forgotten.iter().find(|tombstone| tombstone.id == model).ok_or("the dropped document is told as forgotten")?.revision;
+    for listener in [Listener::WebApp, Listener::AgentHost] {
+        world.db.told(listener, &[(model, last)]).await?;
+    }
+    assert!(world.db.forgotten(Listener::WebApp, 100).await?.iter().all(|tombstone| tombstone.id != model), "both listeners heard it");
+
+    let digest = world.stored("org_owner").await?;
+    let again = world.declared("org_owner", model, digest, "Modell.ifc").await?;
+
+    assert!(again.revision > last, "the new life starts at {} although the listeners hold {last}", again.revision);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_a_replica_of_the_last_release_moved_past_the_revision_sequence_still_moves_forward() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+    let ahead: i64 = sqlx::query_scalar("UPDATE files.document SET revision = nextval('files.revision') + 1000 WHERE id = $1 RETURNING revision")
+        .bind(document.0)
+        .fetch_one(&world.pool)
+        .await?;
+
+    world.claimed(document).await?;
+
+    let claimed: i64 = sqlx::query_scalar("SELECT revision FROM files.document WHERE id = $1").bind(document.0).fetch_one(&world.pool).await?;
+    assert!(claimed > ahead, "the claim set revision {claimed}, below the {ahead} a replica of the last release wrote");
     Ok(())
 }
 
@@ -360,12 +411,29 @@ async fn flow_db_a_claimed_document_whose_reading_no_longer_decodes_is_queued_to
     world.declared("org_owner", document, file, "Plan.pdf").await?;
     sqlx::query("UPDATE files.document SET learned = '{\"coverage\": \"written by no version\"}' WHERE id = $1").bind(document).execute(&world.pool).await?;
 
-    let claimed = world.db.claim(100, LEASE).await?;
+    let claimed = world.db.claim(100, LEASE, Claims::All).await?;
 
     assert!(claimed.iter().all(|claimed| claimed.id != document), "a row that does not decode is not handed out");
     let seen = world.seen("org_owner", document).await?;
     assert_eq!((seen.learned.is_none(), seen.failed, seen.active), (true, None, false), "{seen:?}");
     assert_eq!(world.claimed(document).await?.id, document, "the next claim takes it to read it again");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_bulk_replica_claims_the_bulk_reads_and_leaves_uploads_and_forgetting_to_the_others() -> Fallible<()> {
+    let world = World::open().await?;
+    let (upload, bulk, forgotten) = (DocumentId(Uuid::new_v4()), DocumentId(Uuid::new_v4()), DocumentId(Uuid::new_v4()));
+    world.declared_at(Priority::Normal, "org_owner", upload, world.stored("org_owner").await?, "Upload.pdf").await?;
+    world.declared_at(Priority::Bulk, "org_owner", bulk, world.stored("org_owner").await?, "Import.pdf").await?;
+    world.declared_at(Priority::Bulk, "org_owner", forgotten, world.stored("org_owner").await?, "Gelöscht.pdf").await?;
+    assert!(world.db.forget_document(&Org::parse("org_owner")?, forgotten).await?);
+
+    let by_bulk = world.db.claim(100, LEASE, Claims::Bulk).await?;
+    assert_eq!(ids(&by_bulk), vec![bulk], "a bulk replica takes the bulk read alone");
+    let by_interactive: HashSet<_> = ids(&world.db.claim(100, LEASE, Claims::Interactive).await?).into_iter().collect();
+    assert_eq!(by_interactive, HashSet::from([upload, forgotten]), "the upload and the forgetting go to the replicas that serve the office");
+    assert!(world.db.claim(100, LEASE, Claims::All).await?.is_empty(), "each read was claimed once");
     Ok(())
 }
 
@@ -487,5 +555,59 @@ async fn flow_db_a_sweep_that_stops_for_a_dependency_spends_no_attempt() -> Fall
     }
     assert!(world.db.give_up_crashed_recuts().await?.is_empty(), "waiting for a dependency is no crash");
     assert_eq!(ids(&world.outdated(100).await?), vec![outdated]);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_nul_whatever_source_it_came_from_is_dropped_where_it_is_written_and_the_write_holds() -> Fallible<()> {
+    let world = World::open().await?;
+    let (file, id, org) = (world.stored("org_owner").await?, DocumentId(Uuid::new_v4()), Org::parse("org_owner")?);
+    let declaration = Declaration {
+        id,
+        file,
+        scope: Scope::parse("proj_one")?,
+        name: "Grund\0riss.pdf".to_owned(),
+        folder: "Ent\0wurf".to_owned(),
+        wanted: Wanted::Searchable,
+        round: 0,
+        reading: Reading { priority: Priority::Normal, facts: Facts { doc_class: Some("plan\0".to_owned()), ..Facts::default() }, screening: Screening::Off },
+    };
+    world.db.declare_all(&org, std::slice::from_ref(&declaration)).await?.map_err(|not| format!("{not:?}"))?;
+    let titled = |title: &str| TitleBlock { title: Some(title.to_owned()), ..TitleBlock::default() };
+    let page = |number: i32, text: &str| PageText {
+        number,
+        width: 595.0,
+        height: 842.0,
+        text: text.to_owned(),
+        read: Some(Json(PageRead {
+            page: number.unsigned_abs(),
+            look: None,
+            title_block: titled("Grund\0riss EG"),
+            title_block_frame: None,
+            transcript: Some(format!("{text}\0")),
+            depiction: None,
+            not_read: None,
+            versions: Versions::default(),
+        })),
+    };
+
+    world.db.keep_pages(file, &[page(1, "Erd\0geschoss")]).await?;
+    world.db.keep_page(file, &page(2, "Ober\0geschoss")).await?;
+    let claimed = world.claimed(id).await?;
+    let learned =
+        Learned { coverage: Coverage::default(), sheet: Some(SheetFacts { page: 1, printed: titled("Grund\0riss EG") }), document: None, permit: None };
+    let read = Outcome::Searchable { pages: 2, passages: 3, screened: Screened::Clean, learned: Box::new(learned) };
+    assert!(world.db.settle(&claimed, &read).await?, "the read settles");
+
+    let texts: Vec<String> = world.db.pages(file, 1, 10).await?.into_iter().map(|page| page.text).collect();
+    assert_eq!(texts, ["Erdgeschoss", "Obergeschoss"]);
+    let reads = world.db.pages_read(file).await?;
+    let printed: Vec<_> = reads.iter().map(|read| (read.transcript.as_deref(), read.title_block.title.as_deref())).collect();
+    assert_eq!(printed, [(Some("Erdgeschoss"), Some("Grundriss EG")), (Some("Obergeschoss"), Some("Grundriss EG"))]);
+    let seen = world.seen("org_owner", id).await?;
+    assert_eq!((seen.name.as_str(), seen.folder.as_str(), seen.reading.0.facts.doc_class.as_deref()), ("Grundriss.pdf", "Entwurf", Some("plan")));
+    let sheet = seen.learned.as_ref().and_then(|learned| learned.0.sheet.as_ref()).ok_or("what the read learned is kept")?;
+    assert_eq!(sheet.printed.title.as_deref(), Some("Grundriss EG"));
+    assert!(seen.shows_this_cut(), "the label kept is the one the kept name and class make: {seen:?}");
     Ok(())
 }

@@ -282,7 +282,7 @@ when you touch what they cover; the last only exists on a PR.
 |---|---|---|
 | `task files:lint` | cargo | `cargo fmt --check`, then clippy on every target with warnings as errors |
 | `task files:deny` | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (CI pins 0.22.1) | refuses a crate with a RustSec advisory, a license `apps/files/deny.toml` does not allow, or a source other than crates.io; a yanked crate only warns. CI's Files job runs it first |
-| `task files:test` | cargo | the tests of the reader, the passages and the screening; the service's unit tests, `read::understanding::tests` among them, but those in a module `against_stores` |
+| `task files:test` | cargo | the tests of the reader, the passages, the screening and the memory room; the service's unit tests, `read::understanding::tests` among them, but those in a module `against_stores`. `reader/tests/peaks.rs` and `memory/tests/bulk.rs` count peak heap with `dhat` (the worst pages, and a bulk read at full concurrency in the pod's room), each against the drawing from before the room (`testing::today`: every page drawn whole, one per CPU); `memory/tests/throughput.rs` times one office document both ways and allows the room 1.5×; `memory/tests/resident_*.rs` read the process's peak resident memory under the system allocator, jemalloc and mimalloc. Their tables print with the test output |
 | `task files:contract` | cargo, bun | rewrites what the routes and their types are written into: `apps/files/openapi.json` and the fixture `apps/workspace/tests/fixtures/files-changed.json`, then the clients generated from the contract (`task files:clients`, `scripts/generate_files_contract.py`): the agent's pydantic models `packages/agent/src/agent/common/files_contract.py` (datamodel-code-generator, `[tool.datamodel-codegen]` in `pyproject.toml`) and the web app's types and zod schemas in `bff/files-contract/` (`@hey-api/openapi-ts`, `apps/files/clients`). The unit tests `api::tests` fail while the first two are stale (writing the service's version into the folder contract of the Rust build directory, which CI's Files job keeps as the artifact `files-contract`: `task files:contract:from-ci -- <run-id>` puts them in place and regenerates the clients), when an operation states a `default` answer, a 405 or not every refusal any layer gives, when a path parameter is not stated, and when the contract names a schema it does not hold (an answer type's schema goes into `components(schemas(...))` of `Contract` in `api/mod.rs`). Nothing in the contract is written by hand: each operation's parameters and body come from its extractors (`Path<FileAt>`, `Query<Upload>`, `Json<Declared>`; `#[utoipa::path]` names the `Path` and `Query` types in `params(...)`, as utoipa needs), its answers from `IntoResponses` on its success type (`answer.rs`) and on its `Refuses<(NotFound, Conflict)>` (`refusal.rs`): the refusals any layer gives on every operation (400, 401, 403, 500, 503), those of its body's extractor (413, 415 and 422 for JSON, 408 for a streamed body), and its handler's own. Their statuses are the one enum `RefusalStatus` that also sets the status the service sends. A JSON body reads a whole number written `1.0` as the integer JSON Schema takes it for (`api/body.rs`). A rule on one value is a type that checks it while it is read (`#[serde(try_from)]`, `values.rs`; `Home` and `Scope` in `domain.rs`) and writes the same rule into its schema, so a value it refuses is a 422 `bad_request`; a rule across fields or items (a document declared twice in one request) stays in the handler as a 400. A stale client fails the `files-contract` hook (`task lint:repo`, so `task verify`, and CI's **Repo checks**; without bun it regenerates only the Python models) and `task files:clients:check` (CI's **Workspace** job, and `task workspace:verify`); `task generate` rewrites them |
 | `task files:test:index` | `task files:stores:up` (Docker) | the `flow*` tests: `flow` (`api.rs` and `read.rs` over one harness, `world.rs`) takes one file through its whole life in the running binary (stored, its plan page looked at and described, searchable, renamed, hidden, moved, read again, copied, forgotten); `flow_delivery` hands bytes out (ranges, signed links fetched without a header, the PDF form of an Office file made once, thumbnails, page pictures, ZIPs) and checks that a read books each model call once and keeps the office's own key out of every log, table, object and index entry; `flow` also takes every kind to passages, holds by screening, releases by its sha256, and keeps or forgets a file while it is read. They run one at a time. Then the service's unit tests in a module `against_stores`: the search index (`outside/index/against_stores.rs`), the database (`storage/db/against_stores.rs`) and the outbox telling listeners (`outside/changes/against_stores.rs`). Both run against Qdrant, Dragonfly, Postgres and SeaweedFS in production's versions (`apps/files/test-stores.yaml`, ports 57333, 57334, 57379, 57432, 57833), with a stand-in for the embedding and model provider (`apps/files/testing`, the dev-only crate whose answers the understanding tests and the proof use too). They read `FILES_INDEX_QDRANT_URL` (the gRPC address), `FILES_INDEX_REDIS_URL`, `FILES_FLOW_DATABASE_URL` and `FILES_FLOW_S3_ENDPOINT` |
 | `task files:test:contract` | `task files:stores:up` (Docker), uv | `apps/files/service/tests/contract.sh`: builds the `files` binary, starts it on a database and a bucket of its own in the test stores (model providers at an address that answers nothing) with a caller key it makes for the run, and runs [Schemathesis](https://schemathesis.readthedocs.io) (pinned in the script) over every operation of `apps/files/openapi.json` as a caller with a token signed by that key, with every check (`--checks all`, the expected statuses in `apps/files/schemathesis.toml`): examples, boundary and hostile values, and fuzzing. It fails on a 5xx, on a status, media type, header or body the contract does not state, on schema-breaking input the service takes, and on schema-valid input it refuses with 422. CI's Files job runs it after the index tests. Arguments pass through to `st run`: `task files:test:contract -- --max-examples 20 --include-path /v1/zip` |
@@ -500,6 +500,110 @@ nothing. The scoring is covered offline by
 environment had no credit on 2026-11-11, so there is no baseline and no floor
 beyond the two exit conditions. The first person to run it with a key records
 the numbers here.
+
+## The drawing-reading eval
+
+`task be:eval:drawing-reading` measures how much of what only a page's picture
+shows survives the file service's read (`apps/files/service/src/read/understanding/`).
+It looks at two things:
+
+- The gate: the reader's ink, the rule and Look's `NEEDS_LOOKING_FROM`.
+- The Describe or Transcribe model behind it.
+
+Run it before and after a change to either, or to the model a read uses.
+Results of 2026-12-09:
+[`drawing-reading-fidelity-2026-12.md`](../audit/drawing-reading-fidelity-2026-12.md).
+
+### The labels
+
+The ground truth is
+[`tests/fixtures/drawing_reading/pages.yaml`](../../tests/fixtures/drawing_reading/pages.yaml).
+It labels 56 pages of dev-workspace documents, keyed by document id and page, and
+holds no bytes and no page text. Each page has:
+
+- `category`: the page kind the report groups by.
+- `expect`: Look's acceptable `kind`, `view` and `storey`. A key left out is not scored.
+- `facts`: what the page shows.
+
+A fact is `from: layer` when the PDF's text layer holds it. It is
+`from: picture` when only the image shows it: drawn content, or lettering in a
+raster without a text layer.
+
+`any` settles a fact by string match. Matching folds case, umlauts, ß, dashes,
+quotes and decimal commas. A list inside `any` needs all its parts. A fact
+without `any` goes to the judge (`anthropic/claude-sonnet-5.5`), which reads
+the claim against the read's text. Use the judge only where a string cannot
+decide: layout, counts, what a photo shows.
+
+A layer fact must name its strings. The report flags a layer fact the stored
+text layer lacks, and a picture fact it holds.
+
+### What it compares
+
+For every page with a picture fact, the eval scores three reads:
+
+| read | what it is |
+|---|---|
+| `luna, as prod reads` | The read stored in the dev files database. A page the gate did not read counts as missed. |
+| `<model>, same gate` | Each model asked afresh, counted only where prod read the page. |
+| `<model>, every page read` | Each model asked afresh on every labelled page. |
+
+`--replay` adds a fourth: the gate of this checkout, replayed on every labelled
+page. `gate.py` mirrors `look.rs` and `title_block.rs`, and reads their
+thresholds, regexes, storey words and Look's questions from the source. It counts
+a page's pictures and linework with pdfium. Look is asked, the way the service
+asks it, only where the replayed rule sends a page the stored read settled by
+rule. A page whose reading changes is read again with prod's model, and the
+others keep their stored read. The report sets this beside the stored read per
+page kind, lists every page whose gate changed, and says what the reads cost per
+document. Each other model is scored on Describe: it describes the pages the gate
+describes, and transcription stays with prod's model. `--looking-from` and
+`--picture-kinds` try another Look threshold or another set of kinds always
+described, without a change to the service.
+
+The defaults are `luna` (`openai/gpt-6-luna`) and `terra`
+(`openai/gpt-6.1-terra`). A fresh read sends what the service sends:
+
+- the same prompt, note and strict `Depiction` schema, read from `describe.rs`,
+  `transcribe.rs` and `title_block.rs` at run time;
+- the same 2048 px JPEG at quality 85;
+- temperature 0 and the token ceiling;
+- zero-retention routing pinned to the service's providers.
+
+Pages are drawn with pdfium, not the service's hayro.
+
+### Running it
+
+It reads two inputs, both from dev, and keeps both outside the repository:
+
+- The stored pages, from the files database through `kubectl`, with KUBECONFIG
+  naming the dev cluster (`--fetch --pod grid/grid-pg-1`), or from an earlier
+  `stored.jsonl`.
+- The documents, one folder each (`--documents <dir>/<document id>/<file>`),
+  downloaded with the workspace's `document-download` operation.
+
+```bash
+task be:eval:drawing-reading -- --fetch --pod grid/grid-pg-1 --documents /tmp/drawing_docs --key-file ~/code/archos/.env
+task be:eval:drawing-reading -- --stored /tmp/drawing_reading_eval/<time>/stored.jsonl --documents /tmp/drawing_docs --out /tmp/drawing_reading_eval/<time>
+task be:eval:drawing-reading -- --model sol=openai/gpt-6.1-sol --only 76deb675 bb17c13b
+task be:eval:drawing-reading -- --stored <stored.jsonl> --documents /tmp/drawing_docs --replay   # this checkout's gate
+task be:eval:drawing-reading -- --stored <stored.jsonl> --documents /tmp/drawing_docs --replay --looking-from 0.7 --picture-kinds
+task be:eval:drawing-reading -- --report /tmp/drawing_reading_eval/<time>/results.json   # re-render, no model
+```
+
+It needs `OPENROUTER_API_KEY` or a `--key-file` with that line or
+`OPENROUTER_KEY`. Without one it prints `SKIPPED` and exits 2.
+
+A full run is about 100 reads and 105 judge calls, and cost USD 0.34–0.64 on
+2026-12-09; `--replay` added 13 Look calls (USD 0.001) and read only the pages
+the stored run had not. `--max-cost` (default USD 10) stops the next call once spent.
+
+Reads and verdicts are cached under `--out`. A second run with the same `--out`
+asks only for what changed. Delete the folder after use: it holds office text.
+
+It exits 3 when a read or a verdict errored. The scoring, the label rules and
+the source the prompts come from are covered offline by
+[`tests/test_drawing_reading_eval_scoring.py`](../../tests/test_drawing_reading_eval_scoring.py).
 
 ## The loop eval
 

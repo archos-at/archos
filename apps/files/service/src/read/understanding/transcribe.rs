@@ -2,6 +2,7 @@ use crate::outside::provider::{Endpoint, Provider, Step};
 use crate::read::understanding::model::{Ask, Asked, Part};
 use reader::{Block, Line, Page, Rect, Table, TextBlock};
 
+pub(crate) const VERSION: u32 = 0;
 pub(crate) const READ_LONG_SIDE: u32 = 2048;
 pub(crate) const READ_JPEG_QUALITY: u8 = 85;
 const MOST_TOKENS: u32 = 4096;
@@ -94,5 +95,21 @@ fn heading(line: &str) -> (Option<usize>, &str) {
     match line.get(level..).and_then(|rest| rest.strip_prefix(' ')) {
         Some(title) if level > 0 => (Some(level), title.trim()),
         _ => (None, line),
+    }
+}
+
+#[cfg(test)]
+mod understand_transcribe {
+    use super::*;
+    use crate::read::understanding::{RAISE_THE_VERSION, pinned};
+
+    #[test]
+    fn the_prompt_is_pinned_with_the_version_a_read_again_compares() {
+        let picture = format!("{READ_LONG_SIDE} {READ_JPEG_QUALITY}");
+        assert_eq!(
+            pinned(VERSION, &[INSTRUCTIONS, NO_TEXT, picture.as_str()]),
+            (0, "0a77a6dffae633c040f2da1d8b3f916443c42a4f3743d138da09b8359f45f53c".to_owned()),
+            "{RAISE_THE_VERSION}"
+        );
     }
 }

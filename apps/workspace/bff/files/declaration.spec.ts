@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/files/client', async () => {
   const { FilesRefusal } = await vi.importActual<typeof import('./client')>('./client')
-  return { FilesRefusal, files: { declareMany: vi.fn(), declare: vi.fn() } }
+  return { FilesRefusal, files: { declareMany: vi.fn(), declare: vi.fn(), file: vi.fn() } }
 })
 vi.mock('./changes', () => ({ applyFilesStates: vi.fn().mockResolvedValue([]) }))
 vi.mock('../analytics/ingest-events', () => ({ announceIngestStarted: vi.fn() }))
@@ -50,7 +50,7 @@ import { enqueueJob } from '../jobs-queue/enqueue'
 import { filesScreeningFor } from '../upload-screening/service'
 import { applyFilesStates } from './changes'
 import { FilesRefusal, files } from './client'
-import { declareDocuments } from './declaration'
+import { declareDocuments, readAgainPlans } from './declaration'
 import { FILE_ID, filesDocument } from './files-document.fixtures'
 
 const ORG = 'org-1'
@@ -116,6 +116,14 @@ describe('declareDocuments', () => {
       },
     ])
     expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read')
+  })
+
+  it('declares a name with a control character in it without that character, which the file service refuses in a name', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ filename: 'Stra\u00c3\u009fe\u0007.pdf' })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared().map((document) => document.name)).toEqual(['Stra\u00c3e.pdf'])
   })
 
   it('counts and announces a read the declaration starts, and none for a document only placed or kept', async () => {
@@ -195,8 +203,29 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['doc-1'])
 
-    expect(filesScreeningFor).toHaveBeenCalledWith(ORG, expect.objectContaining({ contentHash: 'sha256:aa', screeningReleasedHash: 'sha256:aa' }))
+    expect(filesScreeningFor).toHaveBeenCalledWith(ORG, 'aa')
+    expect(files.file).not.toHaveBeenCalled()
     expect(declared()[0].reading.screening).toEqual({ check: 'released', sha256: 'aa' })
+  })
+
+  it('releases the digest a released IFC model is declared with, as the service checks the release against the declared file', async () => {
+    const released = { filename: 'haus.ifc', status: 'processing' as const, screeningReleasedHash: 'sha256:aa' }
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row(released, { digestFileId: DIGEST })])
+    vi.mocked(files.file).mockResolvedValue({ id: DIGEST, sha256: 'dd', media: 'text/markdown', size: 4, created: '2026-12-09T00:00:00Z', home: 'project:proj' })
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(files.file).toHaveBeenCalledWith(ORG, DIGEST)
+    expect(filesScreeningFor).toHaveBeenCalledWith(ORG, 'dd')
+    expect(declared()).toEqual([expect.objectContaining({ file: DIGEST })])
+  })
+
+  it('releases nothing when the bytes released are not the bytes the document holds now', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ screeningReleasedHash: 'sha256:old' })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(filesScreeningFor).toHaveBeenCalledWith(ORG, null)
   })
 
   it('declares nothing when the screening policy cannot be read, and fails the documents it would have read', async () => {
@@ -277,7 +306,7 @@ describe('declareDocuments', () => {
     expect(enqueueJob).toHaveBeenCalledWith({
       kind: 'bim_extract',
       organizationId: ORG,
-      payload: { projectId: null, documentId: 'doc-1', filename: 'haus.ifc', fileId: FILE_ID },
+      payload: { projectId: null, documentId: 'doc-1', filename: 'haus.ifc', fileId: FILE_ID, priority: 'normal' },
     })
     expect(setDocumentBackgroundJob).toHaveBeenCalledWith('doc-1', ORG, 'job-ifc')
 
@@ -386,5 +415,37 @@ describe('declareDocuments', () => {
 
     expect(answered.map((document) => document.id)).toEqual(['fine'])
     expect(markDocumentIngestFailed).toHaveBeenCalledWith('malformed', ORG, 'refused', 'declaration')
+  })
+})
+
+describe('readAgainPlans', () => {
+  it('says how each document would be read again, whatever its failure, and starts nothing', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([
+      row({ id: 'unreadable', status: 'failed', ingestFailureCategory: 'deterministic', ingestRetryable: false }),
+      row({ id: 'model', filename: 'haus.ifc', status: 'failed' }),
+      row({ id: 'stopped', status: 'cancelled' }),
+      row({ id: 'held', status: 'quarantined' }),
+      row({ id: 'gone', status: 'failed', fileId: null }),
+      row({ id: 'archived', status: 'completed', lifecycle: 'archived' }),
+      row({ id: 'licensed', status: 'completed', scope: 'office_shelf' }),
+    ])
+    vi.mocked(heldAmong).mockResolvedValue(new Set(['licensed']))
+
+    const plans = await readAgainPlans(ORG, ['unreadable', 'model', 'stopped', 'held', 'gone', 'archived', 'licensed'])
+
+    expect(Object.fromEntries([...plans].map(([id, plan]) => [id, [plan.status, plan.way]]))).toEqual({
+      unreadable: ['failed', 'reads'],
+      model: ['failed', 'reads'],
+      stopped: ['cancelled', 'reads'],
+      held: ['quarantined', 'quarantined'],
+      gone: ['failed', 'no_file'],
+      archived: ['completed', 'kept'],
+      licensed: ['completed', 'kept'],
+    })
+    expect(heldAmong).toHaveBeenCalledWith(ORG, ['licensed'])
+    expect(files.declareMany).not.toHaveBeenCalled()
+    expect(enqueueJob).not.toHaveBeenCalled()
+    expect(markDocumentWithoutFile).not.toHaveBeenCalled()
+    expect(stampDeclarations).not.toHaveBeenCalled()
   })
 })

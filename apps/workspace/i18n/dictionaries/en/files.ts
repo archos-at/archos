@@ -991,6 +991,8 @@ export const files = {
       rowType: 'File type {extension} not accepted',
       rowImage: 'Image: no image recognition set up',
       rowTooLarge: '{size}, the limit is {limit}',
+      empty: '{count, plural, one {# file is} other {# files are}} empty (0 bytes): upload the {count, plural, one {file} other {files}} again',
+      rowEmpty: 'Empty (0 bytes), upload it again',
     },
     revision: {
       title: '{count, plural, one {# new revision} other {# new revisions}}',
@@ -1160,6 +1162,7 @@ export const files = {
       embedded_message: 'attached email',
       type: 'file type not accepted',
       size: 'too large',
+      empty: 'empty (0 bytes)',
       unreadable: 'damaged in the archive',
       screened: 'not uploaded by the name check',
       access: 'folder is read-only',
@@ -1196,6 +1199,7 @@ export const files = {
       duplicateInBatch: '“{name}” is in this selection more than once',
       invalidType: '“{name}” is not a supported file type. Accepted: {accepted}',
       fileTooLarge: '“{name}” is {size} — the limit is {limit}',
+      fileEmpty: '“{name}” is empty (0 bytes). Upload it again.',
       totalSizeExceeded:
         'That would come to {total}; only {available} of the {limit} limit is free',
       totalSizeExceededFirst: '{total} is over the {limit} limit',
