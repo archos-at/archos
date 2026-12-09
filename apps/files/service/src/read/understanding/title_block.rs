@@ -260,6 +260,7 @@ fn date_in(text: &str) -> Option<String> {
 #[cfg(test)]
 mod understand_title_block {
     use super::*;
+    use crate::read::understanding::{RAISE_THE_VERSION, look, pinned};
     use reader::{Ink, Line, Table, TextBlock};
 
     fn line(text: &str, x0: f32, y0: f32) -> Line {
@@ -348,5 +349,11 @@ mod understand_title_block {
         assert!(!named(&["III. Abschnitt", "ein Lageplan im Maßstab 1:1000 (zweifach),"]));
         assert!(!named(&["Vorbemessung Decke ueber EG", "Tragwerksplanung, Wohnhaus Lindengasse, Stand 05.11.2026"]));
         assert!(!named(&["Die Grundrisse und Schnitte werden im Maßstab 1:100 eingereicht."]));
+    }
+
+    #[test]
+    fn the_rules_that_name_a_plan_s_storey_are_pinned_with_the_version_a_read_again_compares() {
+        let rules = [&*STOREY_LABEL, &*FLOOR_PLAN, &*STOREY_TITLE, &*UPPER_STOREY, &*NAMED_STOREY].map(Regex::as_str);
+        assert_eq!(pinned(look::VERSION, &rules), (1, "unpinned".to_owned()), "{RAISE_THE_VERSION}");
     }
 }

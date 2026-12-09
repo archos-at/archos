@@ -10,12 +10,15 @@ use caseless::default_case_fold_str;
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use passages::Passage;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
+use qdrant_client::qdrant::point_id::PointIdOptions;
+use qdrant_client::qdrant::vector_output::Vector as StoredVector;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::{
     CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, DeletePointsBuilder,
-    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadSchemaType, PointStruct,
-    SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder, StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType,
-    TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder,
+    Distance, DocumentBuilder, FieldType, Filter, GetPointsBuilder, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors,
+    PayloadIncludeSelector, PayloadSchemaType, PointId, PointStruct, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder,
+    StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector,
+    VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
@@ -47,6 +50,8 @@ const FIRST_VERSION: &str = "_v1";
 const TENANT_PREFIXES: [&str; 5] = ["office_shelf_", "archiv_", "proj_", "s_", "personal_"];
 const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6f3f_1c0e_8a7d_5b8e_9a51_3c1d_2f7e_4b60);
 const WRITE_BATCH: usize = 64;
+const READ_BATCH: usize = 64;
+const EMBEDDED_FROM: [&str; 8] = ["file_name", "doc_class", "page_label", "content_type", "chunking", "clause_id", "clause_title", "clause_path"];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const VERSION_WITHIN: Duration = Duration::from_secs(3);
 const PAYLOAD_M: u64 = 16;
@@ -398,6 +403,42 @@ impl Index {
         Ok(passages.len())
     }
 
+    pub(crate) async fn stored_vectors(&self, entry: Entry<'_>, passages: &[Passage]) -> Result<Vec<Option<Vec<f32>>>, IndexError> {
+        let alias = Collection::of(entry.scope.as_str()).alias();
+        let (document, version) = (entry.id.0.to_string(), hex::encode(&entry.sha256.0));
+        let shared = written(document_fields(entry, 0));
+        let wanted: Vec<(Uuid, Vec<Value>)> = passages
+            .iter()
+            .enumerate()
+            .map(|(ordinal, passage)| {
+                let id = passage_id(entry.scope.as_str(), &document, &version, ordinal, &passage.text);
+                (id, embedded_from(&passage_fields(passage, ordinal, id, &shared)))
+            })
+            .collect();
+        let mut stored: HashMap<Uuid, (Vec<Value>, Vec<f32>)> = HashMap::new();
+        for batch in wanted.chunks(READ_BATCH) {
+            let ids: Vec<PointId> = batch.iter().map(|(id, _)| PointId::from(id.to_string())).collect();
+            let asked = GetPointsBuilder::new(alias, ids)
+                .with_vectors(VectorsSelector::from(vec![DENSE.to_owned()]))
+                .with_payload(PayloadIncludeSelector::from(EMBEDDED_FROM.map(str::to_owned).to_vec()));
+            let found = match self.qdrant.get_points(asked).await {
+                Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => return Ok(vec![None; passages.len()]),
+                found => found?,
+            };
+            for point in found.result {
+                let id = match point.id.and_then(|id| id.point_id_options) {
+                    Some(PointIdOptions::Uuid(id)) => Uuid::parse_str(&id).ok(),
+                    Some(PointIdOptions::Num(_)) | None => None,
+                };
+                if let (Some(id), Some(StoredVector::Dense(dense))) = (id, point.vectors.and_then(|vectors| vectors.get_vector_by_name(DENSE))) {
+                    let payload: Map<String, Value> = point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect();
+                    stored.insert(id, (embedded_from(&payload), dense.data));
+                }
+            }
+        }
+        Ok(wanted.into_iter().map(|(id, header)| stored.remove(&id).filter(|(held, _)| *held == header).map(|(_, vector)| vector)).collect())
+    }
+
     pub(crate) async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
         let alias = Collection::of(entry.scope.as_str()).alias();
         let mut fields = document_fields(entry, 0);
@@ -582,6 +623,10 @@ fn tags(facts: &Facts, learned: Option<&Learned>) -> Option<Vec<String>> {
     let Some(chosen) = facts.type_tag.as_deref().filter(|chosen| is_type_tag(chosen)) else { return tags };
     let others = tags.unwrap_or_default().into_iter().filter(|tag| !is_type_tag(tag) && tag != chosen);
     Some(std::iter::once(chosen.to_owned()).chain(others).take(MOST_TAGS).collect())
+}
+
+fn embedded_from(fields: &Map<String, Value>) -> Vec<Value> {
+    EMBEDDED_FROM.iter().map(|field| fields.get(*field).cloned().unwrap_or(Value::Null)).collect()
 }
 
 fn written(fields: Map<String, Value>) -> Map<String, Value> {
@@ -769,6 +814,31 @@ mod index_rules {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
         assert_eq!(names.len(), 73);
         assert_eq!(wanted_fields().len(), 73);
+    }
+
+    #[test]
+    fn a_kept_vector_is_compared_on_every_field_a_passage_is_embedded_with() {
+        let heading = passages::Heading { id: "3".to_owned(), title: "Löschwasser".to_owned(), path: "3 Löschwasser".to_owned(), depth: 1 };
+        let pages = passages::Pages { first: 2, last: 3 };
+        let region = passages::Region { kind: "floor_plan".to_owned(), scale: Some("1:100".to_owned()), data: "{}".to_owned(), index: 0, of: 1 };
+        let caption = passages::Caption { id: "T1".to_owned(), title: "Räume".to_owned() };
+        let places = [
+            passages::Place::Page { page: 1 },
+            passages::Place::OutsideClauses { page: 1 },
+            passages::Place::Clause { pages, heading: heading.clone() },
+            passages::Place::Section { pages, order: 1, part: 0, heading: Some(heading) },
+            passages::Place::CaptionedTable { pages, caption, part: 0 },
+            passages::Place::Table { page: 1, index: 0, part: None },
+            passages::Place::Drawing { page: 4, region },
+        ];
+        for place in places {
+            let embedded =
+                Passage { text: "Die Löschwasserversorgung erfolgt über den Hydranten.".to_owned(), page: 1, place }.embedded("Plan.pdf", Some("plan"));
+            let header = embedded.split("\n\n").next().unwrap_or_default();
+            for field in header.lines().filter_map(|line| line.split_once(": ").map(|(field, _)| field)) {
+                assert!(EMBEDDED_FROM.contains(&field), "{field} is part of what a passage is embedded from, so a vector kept for it is compared on it");
+            }
+        }
     }
 
     #[test]

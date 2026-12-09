@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use utoipa::ToSchema;
 
+pub(crate) const VERSION: u32 = 1;
 pub(crate) const NEEDS_LOOKING_FROM: f64 = 0.8;
 pub(crate) const LOOK_LONG_SIDE: u32 = 1024;
 pub(crate) const LOOK_JPEG_QUALITY: u8 = 80;
@@ -243,6 +244,7 @@ pub(crate) async fn look(asker: &Provider, endpoint: &Endpoint, page: &Page, pic
 #[cfg(test)]
 mod understand_look {
     use super::*;
+    use crate::read::understanding::{RAISE_THE_VERSION, pinned};
     use reader::{Ink, Line, Rect, TextBlock};
 
     fn page(text: &str, ink: Ink) -> Page {
@@ -315,5 +317,16 @@ mod understand_look {
         assert!(keys("view").iter().all(|key| reads(key, &|value| serde_json::from_value::<View>(value).is_ok())));
         assert!(keys("storey").iter().all(|key| reads(key, &|value| serde_json::from_value::<Storey>(value).is_ok())));
         assert_eq!((keys("kind").len(), keys("view").len(), keys("storey").len()), (5, 6, 10));
+    }
+
+    #[test]
+    fn the_question_and_the_rules_that_judge_its_answer_are_pinned_with_the_version_a_read_again_compares() {
+        let asked = questions().to_string();
+        let picture = format!("{LOOK_LONG_SIDE} {LOOK_JPEG_QUALITY}");
+        let judged_by = format!(
+            "{NEEDS_LOOKING_FROM} {KIND_FROM} {VIEW_FROM} {STOREY_FROM} {PICTURE_KINDS:?} {USABLE_TEXT_CHARS} {JUDGEABLE_CHARS} \
+             {FEWEST_PIXELS_TO_TRANSCRIBE} {MOST_UNMAPPED} {MOST_REPLACED} {FEWEST_VOWELS} {LETTERS_TO_JUDGE_VOWELS}"
+        );
+        assert_eq!(pinned(VERSION, &[asked.as_str(), picture.as_str(), judged_by.as_str()]), (1, "unpinned".to_owned()), "{RAISE_THE_VERSION}");
     }
 }
