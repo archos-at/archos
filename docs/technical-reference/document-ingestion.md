@@ -159,6 +159,15 @@ An answer outside 2xx that is no `Refused` is a 5xx the caller may retry
 (`503 FILES_UNAVAILABLE` with `Retry-After`) or, for a 4xx, a broken contract
 (`FilesContractBroken`): an internal error logged with its status and body,
 never reported as the service being unavailable.
+A call that gets no answer at all is `FilesUnreachable`, with the route and
+the reason: the socket's code (`ECONNREFUSED`, `ENOTFOUND`, `UND_ERR_SOCKET`)
+or `TIMEOUT` when the route's patience (`FILES_PATIENCE_MS` in
+`bff/files/client.ts`) ran out. The API wrapper answers it
+`503 FILES_UNREACHABLE` with `Retry-After` and logs one
+`[files] file service unreachable (<reason>) route=<route> requestId=…` line,
+before it asks whether the database is down, so a file service that is gone is
+never reported as the database. A call the caller aborted, or a `fetch` that
+failed for no transport reason (a bad URL), passes on unchanged.
 
 The bytes are stored and the row is written before the declaration, so a failed
 declaration loses nothing. The upload answers `uploaded` for that row; the
