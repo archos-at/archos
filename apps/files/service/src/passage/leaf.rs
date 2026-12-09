@@ -1,22 +1,15 @@
 use super::table::{self, Fragment};
+use lazy_regex::{Lazy, Regex, lazy_regex};
 use reader::{Block, Page, Table};
-use regex::Regex;
-use std::sync::LazyLock;
 
 const CAPTION_REACH: f32 = 72.0;
 const CONTINUATION_TOP: f32 = 140.0;
 
-static WATERMARK: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(concat!(
-        r"(?i)^(?:(?:vectorworks\s+)?educational\s+version\s*$",
-        r"|produced\s+by\s+an\s+autodesk\s+(?:student|educational)\s+(?:version|product)",
-        r"|created\s+(?:in|with)\s+an?\s+.*(?:trial|evaluation|educational).*version\s*$",
-        r"|(?:unregistered|evaluation|trial|demo)\s+version\s*$)",
-    ))
-    .ok()
-});
+static WATERMARK: Lazy<Regex> = lazy_regex!(
+    r"(?i)^(?:(?:vectorworks\s+)?educational\s+version\s*$|produced\s+by\s+an\s+autodesk\s+(?:student|educational)\s+(?:version|product)|created\s+(?:in|with)\s+an?\s+.*(?:trial|evaluation|educational).*version\s*$|(?:unregistered|evaluation|trial|demo)\s+version\s*$)"
+);
 
-static CAPTION: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^Tabelle\s+(?P<id>[0-9]+[a-z]?)\s*:\s*(?P<title>.*)$").ok());
+static CAPTION: Lazy<Regex> = lazy_regex!(r"^Tabelle\s+(?P<id>[0-9]+[a-z]?)\s*:\s*(?P<title>.*)$");
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Line<'a> {
@@ -48,8 +41,8 @@ impl Leaf<'_> {
     }
 }
 
-pub(super) fn matches(pattern: &LazyLock<Option<Regex>>, text: &str) -> bool {
-    pattern.as_ref().is_some_and(|pattern| pattern.is_match(text))
+pub(super) fn matches(pattern: &Regex, text: &str) -> bool {
+    pattern.is_match(text)
 }
 
 pub(super) fn leaves(pages: &[Page]) -> Vec<Leaf<'_>> {
@@ -110,20 +103,16 @@ fn caption_above(lines: &[&reader::Line], top: f32) -> Option<(String, String)> 
     let mut near: Vec<&reader::Line> = lines.iter().copied().filter(|line| line.bounds.y0 >= top - CAPTION_REACH && line.bounds.y1 <= top).collect();
     near.sort_by(|a, b| a.bounds.y0.total_cmp(&b.bounds.y0).then(a.bounds.x0.total_cmp(&b.bounds.x0)));
     let texts: Vec<&str> = near.iter().map(|line| line.text.trim()).collect();
-    let pattern = CAPTION.as_ref()?;
-    let (at, found) = texts.iter().enumerate().rev().find_map(|(at, text)| pattern.captures(text).map(|found| (at, found)))?;
+    let (at, found) = texts.iter().enumerate().rev().find_map(|(at, text)| CAPTION.captures(text).map(|found| (at, found)))?;
     let title = std::iter::once(found.name("title").map_or("", |title| title.as_str())).chain(texts.iter().skip(at + 1).copied()).collect::<Vec<_>>().join(" ");
     Some((format!("Tabelle {}", found.name("id").map_or("", |id| id.as_str())), title.trim().to_owned()))
 }
 
-static HYPHEN_BREAK: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(\w)-\n([a-zäöüß])").ok());
+static HYPHEN_BREAK: Lazy<Regex> = lazy_regex!(r"(\w)-\n([a-zäöüß])");
 
 pub(super) fn joined<'a>(lines: impl IntoIterator<Item = &'a str>) -> String {
     let text = lines.into_iter().collect::<Vec<_>>().join("\n");
-    match HYPHEN_BREAK.as_ref() {
-        Some(pattern) => pattern.replace_all(&text, "${1}${2}").into_owned(),
-        None => text,
-    }
+    HYPHEN_BREAK.replace_all(&text, "${1}${2}").into_owned()
 }
 
 pub(super) fn chars(text: &str) -> usize {

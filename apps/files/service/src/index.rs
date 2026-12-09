@@ -5,6 +5,7 @@ use crate::references::references;
 use crate::understanding::Learned;
 use crate::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
+use lazy_regex::{Lazy, Regex, lazy_regex};
 use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::{
@@ -15,14 +16,13 @@ use qdrant_client::qdrant::{
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::num::NonZeroU32;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use time::OffsetDateTime;
 use tokio::sync::OnceCell;
@@ -146,7 +146,7 @@ const DOC_CLASSES_STORED_UNDER_OLD_NAMES: [(&str, &str); 9] = [
     ("other", "sonstiges"),
 ];
 
-static PARAGRAPH: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(?i)§+\s*(\d+(?:\.\d+)?)([a-z]*)").ok());
+static PARAGRAPH: Lazy<Regex> = lazy_regex!(r"(?i)§+\s*(\d+(?:\.\d+)?)([a-z]*)");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Collection {
@@ -522,7 +522,7 @@ pub fn embed_fingerprint(model: &str, base_url: &str) -> String {
 
 pub fn paragraph_refs(text: &str) -> Vec<String> {
     let mut refs: Vec<String> = Vec::new();
-    for found in PARAGRAPH.iter().flat_map(|paragraph| paragraph.captures_iter(text)) {
+    for found in PARAGRAPH.captures_iter(text) {
         let number = found.get(1).map_or("", |number| number.as_str());
         let letters = found.get(2).map_or("", |letters| letters.as_str());
         let letter = if letters.chars().count() == 1 { letters } else { "" };

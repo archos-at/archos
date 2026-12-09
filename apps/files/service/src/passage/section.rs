@@ -1,8 +1,7 @@
 use super::leaf::{Leaf, Line, chars, joined, matches};
 use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, split, table};
-use regex::Regex;
+use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
 
 const PART_TOKENS: usize = 640;
 const OVERLAP_TOKENS: usize = 96;
@@ -24,20 +23,16 @@ const FINITE_VERBS: [&str; 25] = [
     "sollen", "gilt", "gelten", "bleibt", "bleiben", "erfolgt", "erfolgen",
 ];
 
-static NUMBERED: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^(?P<num>[0-9]{1,2}(?:\.[0-9]{1,2}){0,4})\.?\s+(?P<title>\S.*)$").ok());
-static WORD_NUMBERED: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(concat!(
-        r"^(?P<num>§\s*[0-9]+[a-z]?|(?:Artikel\s+|Art\.\s*)[0-9]+[a-z]?|(?:Anhang|Anlage|Beilage)\s+[A-Z0-9]{1,3}",
-        r"|(?:Kapitel|Abschnitt|Teil)\s+[0-9IVX]{1,4})\.?(?:\s*[:\-–]\s*|\s+|$)(?P<title>.*)$",
-    ))
-    .ok()
-});
-static DOT_LEADER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\.{4,}").ok());
-static LETTER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[A-Za-zÄÖÜäöüß]").ok());
-static TRAILING_PAGE_NUMBER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[A-Za-zÄÖÜäöüß]\S*\s+[0-9]{1,3}$").ok());
-static LOCATOR_GAP: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^(§|Art\.)\s*([0-9])").ok());
-static SENTENCE_END: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[.!?:;]\s*$").ok());
-static DIGITS: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\d+").ok());
+static NUMBERED: Lazy<Regex> = lazy_regex!(r"^(?P<num>[0-9]{1,2}(?:\.[0-9]{1,2}){0,4})\.?\s+(?P<title>\S.*)$");
+static WORD_NUMBERED: Lazy<Regex> = lazy_regex!(
+    r"^(?P<num>§\s*[0-9]+[a-z]?|(?:Artikel\s+|Art\.\s*)[0-9]+[a-z]?|(?:Anhang|Anlage|Beilage)\s+[A-Z0-9]{1,3}|(?:Kapitel|Abschnitt|Teil)\s+[0-9IVX]{1,4})\.?(?:\s*[:\-–]\s*|\s+|$)(?P<title>.*)$"
+);
+static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
+static LETTER: Lazy<Regex> = lazy_regex!(r"[A-Za-zÄÖÜäöüß]");
+static TRAILING_PAGE_NUMBER: Lazy<Regex> = lazy_regex!(r"[A-Za-zÄÖÜäöüß]\S*\s+[0-9]{1,3}$");
+static LOCATOR_GAP: Lazy<Regex> = lazy_regex!(r"^(§|Art\.)\s*([0-9])");
+static SENTENCE_END: Lazy<Regex> = lazy_regex!(r"[.!?:;]\s*$");
+static DIGITS: Lazy<Regex> = lazy_regex!(r"\d+");
 
 #[derive(Debug)]
 struct Found {
@@ -83,7 +78,7 @@ pub(super) fn cut(leaves: &[&Leaf<'_>]) -> Option<Vec<Draft>> {
 
 fn furniture_key(line: &str) -> String {
     let lowered = line.trim().to_lowercase();
-    DIGITS.as_ref().map_or_else(|| lowered.clone(), |digits| digits.replace_all(&lowered, "#").into_owned())
+    DIGITS.replace_all(&lowered, "#").into_owned()
 }
 
 fn body_lines<'a>(leaves: &[&'a Leaf<'a>]) -> Vec<Line<'a>> {
@@ -128,16 +123,16 @@ fn shape_ok(text: &str) -> bool {
 }
 
 pub(super) fn normalise_locator(number: &str) -> String {
-    let spaced = LOCATOR_GAP.as_ref().map_or_else(|| number.trim().to_owned(), |gap| gap.replace(number.trim(), "${1} ${2}").into_owned());
+    let spaced = LOCATOR_GAP.replace(number.trim(), "${1} ${2}").into_owned();
     spaced.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn numbered(text: &str) -> Option<(String, String, bool)> {
     let group = |found: &regex::Captures<'_>, name: &str| found.name(name).map_or("", |group| group.as_str()).to_owned();
-    if let Some(found) = WORD_NUMBERED.as_ref().and_then(|pattern| pattern.captures(text)) {
+    if let Some(found) = WORD_NUMBERED.captures(text) {
         return Some((normalise_locator(&group(&found, "num")), group(&found, "title").trim().to_owned(), true));
     }
-    let found = NUMBERED.as_ref().and_then(|pattern| pattern.captures(text))?;
+    let found = NUMBERED.captures(text)?;
     let (number, title) = (group(&found, "num"), group(&found, "title"));
     title.chars().next().is_some_and(char::is_uppercase).then(|| (number.clone(), title.trim().to_owned(), number.contains('.')))
 }

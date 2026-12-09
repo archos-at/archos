@@ -1,9 +1,8 @@
 use crate::understanding::look::Storey;
+use lazy_regex::{Lazy, Regex, lazy_regex};
 use reader::{Block, Page, Rect};
-use regex::Regex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::sync::LazyLock;
 use utoipa::ToSchema;
 
 const SAME_LINE_HEIGHTS: f32 = 0.6;
@@ -72,32 +71,29 @@ struct Figure {
     bounds: Rect,
 }
 
-type Pattern = LazyLock<Option<Regex>>;
+static NUMBER_LABEL: Lazy<Regex> = lazy_regex!(r"(?i)(?:plan|zeichnungs?|zeichn|blatt|drawing|dwg|sheet)\.?\s*[-_]?\s*(?:nr|nummer|no|number|#)\b\.?\s*:?");
+static INDEX_LABEL: Lazy<Regex> = lazy_regex!(r"(?i)(?:^|[^\w-])(?:plan[-\s]?)?(?:index|idx|rev(?:ision)?)\b\.?\s*:?");
+static SCALE_LABEL: Lazy<Regex> = lazy_regex!(r"(?i)(?:^|[^\w-])(?:ma(?:ß|ss)stab|scale|m)\b\.?\s*:?");
+static DATE_LABEL: Lazy<Regex> = lazy_regex!(r"(?i)(?:^|[^\w-])(?:plan)?(?:datum|stand|date)\b\.?\s*:?");
+static TITLE_LABEL: Lazy<Regex> = lazy_regex!(r"(?i)(?:^|[^\w-])(?:planinhalt|plantitel|planbezeichnung|drawing title)\b\.?\s*:?");
+static SCALE: Lazy<Regex> = lazy_regex!(r"\b1\s*:\s*\d{1,5}(?:[.,]\d+)?\b");
+static NUMBER_VALUE: Lazy<Regex> = lazy_regex!(r"^[A-Za-z0-9ÄÖÜäöü][A-Za-z0-9ÄÖÜäöü._/\-]*$");
+static INDEX_VALUE: Lazy<Regex> = lazy_regex!(r"^(?:[A-Za-z]|\d{1,3})$");
+static DATE: Lazy<Regex> = lazy_regex!(r"\b(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})\b");
+static FLOOR_PLAN: Lazy<Regex> = lazy_regex!(r"(?i)grundriss|floor\s*plan");
+static UPPER_STOREY: Lazy<Regex> = lazy_regex!(r"(?i)(?:^|[^\w.])(\d)\s*\.?\s*(?:OG|Obergescho(?:ss|ß))\b");
+static NAMED_STOREY: Lazy<Regex> =
+    lazy_regex!(r"(?i)(?:^|[^\w.])(EG|Erdgescho(?:ss|ß)|KG|Kellergescho(?:ss|ß)|UG|Untergescho(?:ss|ß)|DG|Dachgescho(?:ss|ß))\b");
 
-static NUMBER_LABEL: Pattern =
-    LazyLock::new(|| Regex::new(r"(?i)(?:plan|zeichnungs?|zeichn|blatt|drawing|dwg|sheet)\.?\s*[-_]?\s*(?:nr|nummer|no|number|#)\b\.?\s*:?").ok());
-static INDEX_LABEL: Pattern = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^\w-])(?:plan[-\s]?)?(?:index|idx|rev(?:ision)?)\b\.?\s*:?").ok());
-static SCALE_LABEL: Pattern = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^\w-])(?:ma(?:ß|ss)stab|scale|m)\b\.?\s*:?").ok());
-static DATE_LABEL: Pattern = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^\w-])(?:plan)?(?:datum|stand|date)\b\.?\s*:?").ok());
-static TITLE_LABEL: Pattern = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^\w-])(?:planinhalt|plantitel|planbezeichnung|drawing title)\b\.?\s*:?").ok());
-static SCALE: Pattern = LazyLock::new(|| Regex::new(r"\b1\s*:\s*\d{1,5}(?:[.,]\d+)?\b").ok());
-static NUMBER_VALUE: Pattern = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9ÄÖÜäöü][A-Za-z0-9ÄÖÜäöü._/\-]*$").ok());
-static INDEX_VALUE: Pattern = LazyLock::new(|| Regex::new(r"^(?:[A-Za-z]|\d{1,3})$").ok());
-static DATE: Pattern = LazyLock::new(|| Regex::new(r"\b(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})\b").ok());
-static FLOOR_PLAN: Pattern = LazyLock::new(|| Regex::new(r"(?i)grundriss|floor\s*plan").ok());
-static UPPER_STOREY: Pattern = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^\w.])(\d)\s*\.?\s*(?:OG|Obergescho(?:ss|ß))\b").ok());
-static NAMED_STOREY: Pattern =
-    LazyLock::new(|| Regex::new(r"(?i)(?:^|[^\w.])(EG|Erdgescho(?:ss|ß)|KG|Kellergescho(?:ss|ß)|UG|Untergescho(?:ss|ß)|DG|Dachgescho(?:ss|ß))\b").ok());
-
-fn fits(pattern: &Pattern, text: &str) -> bool {
-    pattern.as_ref().is_some_and(|pattern| pattern.is_match(text))
+fn fits(pattern: &Regex, text: &str) -> bool {
+    pattern.is_match(text)
 }
 
 pub fn printed(page: &Page) -> Printed {
     let figures = figures(page);
     let mut used = Vec::new();
-    let mut value = |label: &Pattern, accept: &dyn Fn(&str) -> Option<String>| {
-        let (text, bounds) = labelled(&figures, label.as_ref()?, accept)?;
+    let mut value = |label: &Regex, accept: &dyn Fn(&str) -> Option<String>| {
+        let (text, bounds) = labelled(&figures, label, accept)?;
         used.push(bounds);
         Some(text)
     };
@@ -118,7 +114,7 @@ pub fn printed(page: &Page) -> Printed {
 }
 
 pub fn storey_named(page_text: &str) -> Option<Storey> {
-    let (numbered, worded) = (UPPER_STOREY.as_ref()?, NAMED_STOREY.as_ref()?);
+    let (numbered, worded) = (&*UPPER_STOREY, &*NAMED_STOREY);
     let mut named: Vec<Storey> = Vec::new();
     for line in page_text.lines().filter(|line| fits(&FLOOR_PLAN, line)) {
         let upper = numbered.captures_iter(line).filter_map(|found| Storey::upper(found.get(1)?.as_str().parse().ok()?));
@@ -199,7 +195,7 @@ fn first_word(text: &str) -> Option<String> {
 }
 
 fn scale_in(text: &str) -> Option<String> {
-    SCALE.as_ref()?.find(text).map(|found| found.as_str().split_whitespace().collect())
+    SCALE.find(text).map(|found| found.as_str().split_whitespace().collect())
 }
 
 fn only_scale(figures: &[Figure]) -> Option<String> {
@@ -213,7 +209,7 @@ fn only_scale(figures: &[Figure]) -> Option<String> {
 }
 
 fn date_in(text: &str) -> Option<String> {
-    let found = DATE.as_ref()?.captures(text)?;
+    let found = DATE.captures(text)?;
     let part = |at: usize| found.get(at).and_then(|digits| digits.as_str().parse::<u32>().ok());
     let (day, month, year) = (part(1)?, part(2)?, part(3)?);
     let year = if year < 100 { 2000 + year } else { year };
@@ -268,25 +264,6 @@ mod understand_title_block {
         let read = printed(&page).title_block;
         assert_eq!(read.document_number.as_deref(), Some("2024-17/03"));
         assert_eq!(read.title.as_deref(), Some("Schnitt A-A"));
-    }
-
-    #[test]
-    fn every_pattern_is_a_pattern() {
-        let all = [
-            &NUMBER_LABEL,
-            &INDEX_LABEL,
-            &SCALE_LABEL,
-            &DATE_LABEL,
-            &TITLE_LABEL,
-            &SCALE,
-            &NUMBER_VALUE,
-            &INDEX_VALUE,
-            &DATE,
-            &FLOOR_PLAN,
-            &UPPER_STOREY,
-            &NAMED_STOREY,
-        ];
-        assert!(all.iter().all(|pattern| pattern.is_some()));
     }
 
     #[test]

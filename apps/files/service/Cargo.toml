@@ -28,6 +28,7 @@ futures = "0.3.34"
 hex = "0.4.3"
 hmac = "0.13.0"
 httpdate = "1.0.3"
+lazy-regex = "3.6.2"
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client", "internal-logs"] }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
