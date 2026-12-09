@@ -140,6 +140,11 @@ tasks:
     cmds:
       - '{{.PY}} -m scripts.memory_shelves_eval.run {{.CLI_ARGS}}'
 
+  be:eval:drawing-reading:
+    desc: 'Drawing-reading eval — picture facts the file service''s page reads keep, per page kind, for the stored reads and fresh reads of each model, on hand-labelled dev pages (NEEDS OPENROUTER_API_KEY, the dev files database or a stored.jsonl, and the documents; no backend)'
+    cmds:
+      - '{{.PY}} -m scripts.drawing_reading_eval.run {{.CLI_ARGS}}'
+
   be:eval:turn-census:
     desc: 'Turn census — run a chat question through the real agent and count every model call, token and second it cost; writes to /tmp/turn_census unless --out, takes --override KEY VALUE (NEEDS OPENROUTER_API_KEY and the corpus ingested locally)'
     cmds:
