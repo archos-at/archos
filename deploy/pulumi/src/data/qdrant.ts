@@ -361,7 +361,7 @@ expire_aliases() {
 # Deletes every snapshot file in the bucket past the cutoff, by its key. expire()
 # reaches only what Qdrant lists for a collection that still exists, so the
 # snapshots of a dropped collection or a shard snapshot taken by hand stay:
-# prod's qdrant-snapshots held 113 GB on 2026-12-09, at about 3 GB a day.
+# prod's qdrant-snapshots held 106 GB on 2026-12-09, at about 3 GB a day.
 sweep() {
   after=""
   while :; do
