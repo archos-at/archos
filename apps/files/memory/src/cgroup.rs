@@ -67,24 +67,27 @@ fn field(stat: &str, name: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
+    use tempfile::TempDir;
 
     type Outcome = Result<(), Box<dyn std::error::Error>>;
 
-    fn group(name: &str, files: &[(&str, &str)]) -> Result<Cgroup, std::io::Error> {
-        let root = std::env::temp_dir().join(format!("memory-cgroup-{name}-{}", std::process::id()));
+    fn group(files: &[(&str, &str)]) -> Result<(TempDir, Cgroup), std::io::Error> {
+        let root = tempfile::tempdir()?;
         for (file, text) in files {
-            let path = root.join(file);
-            fs::create_dir_all(path.parent().unwrap_or(Path::new(&root)))?;
+            let path = root.path().join(file);
+            if let Some(folder) = path.parent() {
+                fs::create_dir_all(folder)?;
+            }
             fs::write(path, text)?;
         }
-        Ok(Cgroup::at(root))
+        let cgroup = Cgroup::at(root.path());
+        Ok((root, cgroup))
     }
 
     #[test]
     fn a_group_of_cgroup_v2_shows_its_limit_and_what_it_cannot_drop() -> Outcome {
-        let group =
-            group("v2", &[("memory.max", "2147483648\n"), ("memory.current", "1000000000\n"), ("memory.stat", "anon 1\ninactive_file 300000000\nfile 2\n")])?;
+        let (_root, group) =
+            group(&[("memory.max", "2147483648\n"), ("memory.current", "1000000000\n"), ("memory.stat", "anon 1\ninactive_file 300000000\nfile 2\n")])?;
         assert_eq!(group.limit(), Some(2 << 30));
         assert_eq!(group.working_set(), Some(700_000_000), "the file cache the kernel may evict is not counted");
         Ok(())
@@ -92,26 +95,27 @@ mod tests {
 
     #[test]
     fn a_group_without_a_limit_has_none() -> Outcome {
-        assert_eq!(group("unlimited", &[("memory.max", "max\n")])?.limit(), None);
-        assert_eq!(group("v1-unlimited", &[("memory/memory.limit_in_bytes", "9223372036854771712\n")])?.limit(), None);
-        assert_eq!(group("none", &[])?.limit(), None);
-        assert_eq!(group("none", &[])?.working_set(), None);
+        assert_eq!(group(&[("memory.max", "max\n")])?.1.limit(), None);
+        assert_eq!(group(&[("memory/memory.limit_in_bytes", "9223372036854771712\n")])?.1.limit(), None);
+        let (_root, none) = group(&[])?;
+        assert_eq!((none.limit(), none.working_set()), (None, None));
         Ok(())
     }
 
     #[test]
     fn a_group_of_cgroup_v1_is_read_from_its_memory_controller() -> Outcome {
-        let group = group(
-            "v1",
-            &[("memory/memory.limit_in_bytes", "1073741824\n"), ("memory/memory.usage_in_bytes", "600\n"), ("memory/memory.stat", "total_inactive_file 100\n")],
-        )?;
+        let (_root, group) = group(&[
+            ("memory/memory.limit_in_bytes", "1073741824\n"),
+            ("memory/memory.usage_in_bytes", "600\n"),
+            ("memory/memory.stat", "total_inactive_file 100\n"),
+        ])?;
         assert_eq!((group.limit(), group.working_set()), (Some(1 << 30), Some(500)));
         Ok(())
     }
 
     #[test]
     fn pressure_is_high_only_above_the_mark() -> Outcome {
-        let group = group("pressure", &[("memory.current", "900\n")])?;
+        let (_root, group) = group(&[("memory.current", "900\n")])?;
         assert!(Pressure::new(group.clone(), 800).high());
         assert!(!Pressure::new(group, 900).high());
         assert!(!Pressure::new(Cgroup::at("/nowhere"), 0).high(), "a process outside any group is never held back");

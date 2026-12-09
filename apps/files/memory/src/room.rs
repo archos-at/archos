@@ -192,10 +192,10 @@ mod tests {
 
     #[tokio::test]
     async fn no_new_work_is_admitted_while_the_group_is_above_its_high_water_mark() -> Outcome {
-        let root = std::env::temp_dir().join(format!("memory-room-pressure-{}", std::process::id()));
-        std::fs::create_dir_all(&root)?;
+        let group = tempfile::tempdir()?;
+        let root = group.path();
         std::fs::write(root.join("memory.current"), "900")?;
-        let room = Room::new(64 * MIB, 2).with_pressure(Pressure::new(Cgroup::at(&root), 800));
+        let room = Room::new(64 * MIB, 2).with_pressure(Pressure::new(Cgroup::at(root), 800));
         let first = room.claim(MIB).await?;
         let second = tokio::spawn({
             let room = room.clone();
