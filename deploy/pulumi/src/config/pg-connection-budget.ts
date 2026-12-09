@@ -3,7 +3,7 @@ import type { PostgresConfig } from "./postgres";
 import type { SeaweedfsConfig } from "./seaweedfs";
 import type { BffJobsConfig } from "./workers";
 import { BACKGROUND_WORK } from "./background-work";
-import { filesLearnedPushes, filesPgConnections, type FilesConfig } from "./files";
+import { filesBulkPgConnections, filesLearnedPushes, filesPgConnections, type FilesConfig } from "./files";
 import {
   KEDA_SCALER_CONNECTION_LIMIT,
   POOLED_POOLS,
@@ -42,6 +42,10 @@ export function pgConnectionBudget(cfg: PgBudgetInputs): PgConnectionBudget {
       connections: filerOnPostgres ? cfg.seaweedfs.filerReplicas * POSTGRES_DIRECT_RESERVE.filerPerReplica : 0,
     },
     { name: "file service (its pool per replica, plus one surge replica)", connections: filesPgConnections(cfg.files) },
+    {
+      name: "file service bulk pool (its pool per replica at filesBulkMaxReplicas, plus one surge replica)",
+      connections: filesBulkPgConnections(cfg.files),
+    },
   ];
   const reserveTotal = reserve.reduce((sum, part) => sum + part.connections, 0);
   return { limit: Number(POSTGRES_TUNING.maxConnections), pooled, reserve, reserveTotal, total: pooled + reserveTotal };

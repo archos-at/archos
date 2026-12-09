@@ -2,7 +2,7 @@ import 'server-only'
 import { ServiceUnavailableError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { contentDisposition } from '@/lib/documents/content-disposition'
-import { files, FilesRefusal } from '@/lib/files/client'
+import { files, FilesRefusal, FilesUnreachable } from '@/lib/files/client'
 import { readConversationDraftBytes, type ConversationDraftBytes } from './draft-file'
 
 const DRAFT_RENDITION_TIMEOUT_MS = 45_000
@@ -53,7 +53,7 @@ async function officePdf(session: AuthorizedSession, conversationId: string, dra
     remember(key, pdf)
     return pdf
   } catch (error) {
-    if (error instanceof FilesRefusal && NOT_OFFERED.includes(error.refused.error)) {
+    if (error instanceof FilesUnreachable || (error instanceof FilesRefusal && NOT_OFFERED.includes(error.refused.error))) {
       throw new ServiceUnavailableError('Office preview is not available right now')
     }
     throw new UpstreamError('The file could not be shown as a PDF', { reason: 'rendition-failed' })

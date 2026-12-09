@@ -43,6 +43,7 @@ vi.mock('@/lib/files/client', async (importOriginal) => {
         return true
       }),
       adoptable: vi.fn(async (_organizationId: string, old: { key: string; bucket: string | null }) => service.held.has(`${old.bucket}/${old.key}`)),
+      file: vi.fn(async (_organizationId: string, id: string) => (service.stored.has(id) ? { id } : null)),
       forgetFile: vi.fn(async (_organizationId: string, id: string) => {
         service.forgotten.push(id)
         service.stored.delete(id)
@@ -202,6 +203,21 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     await adopting.adoptStoredObjects()
   })
 
+  it('counts an object a row of the same key already moved as there, since the move answers it already stored', async () => {
+    const shared = keyed('shared.pdf')
+    service.stored.set(adopting.fileIdOf(ORG, BUCKET, shared), { home: 'p', contentType: 'application/pdf', bucket: BUCKET, key: shared })
+    const document = await seedDocument(shared)
+    const store = adopting.storeNamed('documents.storage_key')
+    if (!store) throw new Error('the documents store is not named documents.storage_key')
+
+    const probe = await adopting.probeStoredObjects(store, null)
+    const counts = await adopting.adoptStoredObjects()
+
+    expect(probe.gone).toBe(0)
+    expect(counts.find((count) => count.store === 'documents.storage_key')).toMatchObject({ moved: 1, gone: 0 })
+    expect(await one(sql`SELECT file_id IS NOT NULL AS moved FROM documents WHERE id = ${document}::uuid`)).toEqual({ moved: true })
+  })
+
   it('erases the object of a mail that ended before the move, because an ended mail holds no bytes', async () => {
     const mail = randomUUID()
     const raw = `org/${ORG}/project/${projectId}/_inbound-mail/${mail}/raw.eml`
@@ -218,6 +234,21 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     expect(counts.find((count) => count.store === 'inbound_mails.raw_storage_key')).toMatchObject({ erased: 1, after: 0 })
     expect(service.forgotten).toEqual([fileId])
     expect(await one(sql`SELECT raw_file_id, raw_storage_key FROM inbound_mails WHERE id = ${mail}::uuid`)).toEqual({ raw_file_id: null, raw_storage_key: null })
+  })
+
+  it('stops at a file service it cannot reach, leaving every row as it was, rather than counting each as failed', async () => {
+    const { files, FilesUnreachable } = await import('@/lib/files/client')
+    const key = keyed('unreached.pdf')
+    service.held.add(`${BUCKET}/${key}`)
+    const document = await seedDocument(key)
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }) })
+    vi.mocked(files.adopt).mockRejectedValueOnce(new FilesUnreachable('upload', 'ENOTFOUND', fetchFailed))
+
+    await expect(adopting.adoptStoredObjects()).rejects.toBeInstanceOf(FilesUnreachable)
+
+    expect(await one(sql`SELECT file_id, storage_key FROM documents WHERE id = ${document}::uuid`)).toEqual({ file_id: null, storage_key: key })
+    expect(service.declared).toEqual([])
+    await adopting.adoptStoredObjects()
   })
 
   it('moves nothing twice: a second run finds every row settled', async () => {

@@ -15,6 +15,7 @@ import {
   ApiError,
   BadRequestError,
   FilesUnavailableError,
+  FilesUnreachableError,
   ForbiddenError,
   NoOrganizationError,
   PayloadTooLargeError,
@@ -26,7 +27,7 @@ import { requestBodyLimitBytes } from '@/shared/config/request-body-limit'
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id'
 import { tagSpanWithBrowserSession } from './trace-session'
 import { databaseUnavailableCode } from '@/lib/db/errors'
-import { FilesRefusal } from '@/lib/files/refusal'
+import { FilesRefusal, filesUnreachable } from '@/lib/files/refusal'
 import { captureUpstreamError, upstreamContext } from '@/lib/analytics/upstream-error'
 import {
   LEGAL_HOLD_MESSAGE,
@@ -156,11 +157,16 @@ export function errorResponse(error: unknown, request: Request): Response {
     const headers =
       error instanceof TooManyRequestsError
         ? rateLimitHeaders(error.decision)
-        : error instanceof FilesUnavailableError
+        : error instanceof FilesUnavailableError || error instanceof FilesUnreachableError
           ? { 'Retry-After': String(DATABASE_RETRY_AFTER_S) }
           : undefined
     if (error instanceof UpstreamError) logUpstreamError(error, requestId)
     return errorPayload(body, error.status, requestId, headers)
+  }
+  const unreachable = filesUnreachable(error)
+  if (unreachable) {
+    console.error(`[files] file service unreachable (${unreachable.reason}) route=${unreachable.route} requestId=${requestId}`)
+    return errorResponse(new FilesUnreachableError(), request)
   }
   if (findPostgresCode(error) === LEGAL_HOLD_SQLSTATE) {
     return errorPayload(

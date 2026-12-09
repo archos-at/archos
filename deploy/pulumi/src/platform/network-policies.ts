@@ -10,8 +10,11 @@ import { API_TIER, CHAT_TIER } from "../app/tier-names";
 import { PUBLIC_SOURCE_FETCHER } from "../app/public-source-fetcher";
 import { BROWSER_RENDERER } from "../app/browser-renderer";
 import { FILES } from "../app/files";
+import { FILES_BULK } from "../app/files-bulk";
 import { filesEgress } from "../app/files-egress";
+import { filesBulkPool } from "../config/files";
 import { CNPG_INSTANCE_LABEL, CNPG_POOLER_LABEL } from "../data/cnpg";
+import { CLUSTER_NAME } from "../data/postgres";
 import { CODE_RUNNER } from "../app/code-runner";
 import { LOG_SHIPPER } from "../config/observability";
 import { HEALTH_PORT, OTLP_GRPC_PORT, OTLP_HTTP_PORT, SHIPPER_OTLP_PORT } from "./collector-config";
@@ -26,12 +29,14 @@ const OTEL_AGENT_POD = { podSelector: { matchLabels: { "app.kubernetes.io/name":
 
 export const LANGFUSE_BACKEND_CALLERS = [CHAT_TIER, API_TIER, "agent-worker"] as const;
 
+export const FILES_PODS = [FILES.name, FILES_BULK.name] as const;
+
 export const QDRANT_CALLERS = [
   CHAT_TIER,
   API_TIER,
   "agent-worker",
   "folder-cards-worker",
-  FILES.name,
+  ...FILES_PODS,
   QDRANT.snapshotJob,
   QDRANT.opsLabel,
   BACKFILL_POD,
@@ -70,7 +75,7 @@ export function installNetworkPolicies(
             ...(cfg.gotenberg.enabled ? [GOTENBERG.name] : []),
             ...(cfg.codeRunner.enabled ? [CODE_RUNNER.name] : []),
             ...(cfg.browserRenderer.enabled ? [BROWSER_RENDERER.name] : []),
-            FILES.name,
+            ...FILES_PODS,
             ...(cfg.malwareScan.enabled ? [CLAMAV.name] : []),
             PUBLIC_SOURCE_FETCHER.name,
             QDRANT.name,
@@ -173,7 +178,7 @@ export function installNetworkPolicies(
         policyTypes: ["Ingress"],
         ingress: [
           {
-            from: ["purger", "bff-jobs", FILES.name].map((name) => ({
+            from: ["purger", "bff-jobs", ...FILES_PODS].map((name) => ({
               podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
             })),
             ports: [{ protocol: "TCP", port: PORT.langfuseWeb }],
@@ -236,7 +241,7 @@ export function installNetworkPolicies(
         ingress: [
           {
             from: [
-              { podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } } },
+              ...FILES_PODS.map((name) => ({ podSelector: { matchLabels: { "app.kubernetes.io/name": name } } })),
               ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
             ],
             ports: [{ protocol: "TCP", port: PORT.gotenberg }],
@@ -301,8 +306,16 @@ export function installNetworkPolicies(
     ],
   });
 
+  const filesBulkScraped = cfg.posthog.metricsEnabled
+    ? mk("files-bulk-scrape-only", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": FILES_BULK.name } },
+        policyTypes: ["Ingress"],
+        ingress: [{ from: [OTEL_AGENT_POD], ports: [{ protocol: "TCP", port: FILES.port }] }],
+      })
+    : undefined;
+
   const filesOut = mk("files-egress", {
-    podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } },
+    podSelector: { matchExpressions: [{ key: "app.kubernetes.io/name", operator: "In", values: [...FILES_PODS] }] },
     policyTypes: ["Egress"],
     egress: filesEgress(cfg).map(({ to, ports }) => ({
       to: [...to],
@@ -317,6 +330,14 @@ export function installNetworkPolicies(
         podSelector: { matchLabels: { "app.kubernetes.io/name": CHAT_TIER } },
         policyTypes: ["Ingress"],
         ingress: [{ from: kedaOperator, ports: [{ protocol: "TCP", port: PORT.backend }] }],
+      })
+    : undefined;
+
+  const kedaToFilesDb = filesBulkPool(cfg.files)
+    ? mk("allow-keda-to-postgres", {
+        podSelector: { matchLabels: { [CNPG_INSTANCE_LABEL]: CLUSTER_NAME } },
+        policyTypes: ["Ingress"],
+        ingress: [{ from: kedaOperator, ports: [{ protocol: "TCP", port: PORT.postgres }] }],
       })
     : undefined;
 
@@ -452,6 +473,7 @@ export function installNetworkPolicies(
     cnpg,
     cnpgPooler,
     ...(kedaToBackend ? [kedaToBackend] : []),
+    ...(kedaToFilesDb ? [kedaToFilesDb] : []),
     edgeFrontend,
     edgeS3,
     edgeWeb,
@@ -467,6 +489,7 @@ export function installNetworkPolicies(
     ...(codeRunner ? [codeRunner] : []),
     ...(browserRenderer ? [browserRenderer] : []),
     ...(files ? [files] : []),
+    ...(filesBulkScraped ? [filesBulkScraped] : []),
     filesOut,
     ...(clamav ? [clamav] : []),
     appToQdrant,

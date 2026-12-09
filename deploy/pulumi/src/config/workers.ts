@@ -54,7 +54,7 @@ export function assertFolderCardsWorkerRunsSchedules(minReplicas: number): void 
 
 export function loadWorkers(
   cfg: pulumi.Config,
-  files: Pick<FilesConfig, "replicas">,
+  files: Pick<FilesConfig, "replicas" | "bulkMaxReplicas">,
 ): { gotenberg: GotenbergConfig; folderCardsWorker: FolderCardsWorkerConfig; bffJobs: BffJobsConfig; keda: KedaConfig; providerLimits: ProviderLimitsConfig } {
   const bffJobsMinReplicas = num(cfg, "bffJobsMinReplicas", 1);
   assertBffJobsRunsSchedules(cfg.getBoolean("bffJobsEnabled") !== false, bffJobsMinReplicas);

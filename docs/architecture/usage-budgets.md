@@ -172,6 +172,17 @@ track_llm_costs()  ──sets──▶  cost_tracker_var (ContextVar)
   `x-grid-organization-id` / `x-grid-user-id`. A tool call through the agent
   door (`routes/internal_tools.py`) opens a tracker for the person the envelope
   verified, so a door `document-look` or search is booked like a turn's.
+- **The file service** (`apps/files`, Rust) books every model and embedding
+  call of a read itself: `spend::note` in `service/src/outside/provider.rs`
+  keeps it in its outbox `files.spent` as it returns, and the Booker posts it
+  with `activity = 'ingest'`, the document as `jobId` and the step as
+  `agent_group` (`understand`, `describe`, `look`, `transcribe`, `permit`,
+  `embed`), deleting the row once the web app took it, so an empty
+  `files.spent` means everything is booked. The base corpus is booked to the
+  organization `platform`, which is no WorkOS organization: its spend is in
+  Platform → Overview's daily trend and in PostHog's `llm_usage_hourly`, not
+  in the overview's table of organizations. The sweep that cuts an older cut
+  again books its embeddings too.
 - **Voice dictation** (`agent_host/routes/dictation.py`) is a single
   transcription call per recording, outside any turn. It opens its own
   tracker, books one event with `activity = 'dictation'`, the provider's cost

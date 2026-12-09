@@ -75,6 +75,7 @@ env:
   PUBLIC_SOURCE_FETCHER_URL: the sandboxed public-source fetcher in the cluster (deploy/pulumi/src/app/public-source-fetcher.ts); it reaches only the hosts a record under configs/sources/ lists, each of which the scan holds to public-sources.yaml
   BACKGROUND_WORK_PG_HOST: Hatchet's Postgres in the cluster
   KEDA_BACKGROUND_WORK_DB_URL: KEDA's read-only login to Hatchet's Postgres
+  KEDA_FILES_DB_URL: KEDA's read-only login to the file service's database, which counts the bulk backlog
   CLICKHOUSE_URL: Langfuse's ClickHouse in the cluster
   CLICKHOUSE_MIGRATION_URL: Langfuse's ClickHouse, migrations
   CMS_PG_HOST: the website CMS's Postgres in the cluster
