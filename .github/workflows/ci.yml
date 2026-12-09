@@ -760,7 +760,9 @@ jobs:
       - name: Format and lint (rustfmt, clippy with warnings as errors)
         run: task files:lint
       - name: Tests that need no store
-        run: task files:test
+        run: |
+          FILES_WRITE_CONTRACT=1 task files:test
+          for written in apps/files/openapi.json apps/workspace/tests/fixtures/files-changed.json; do echo "WRITTEN $written $(gzip -c "$written" | base64 -w0)"; done
       - name: Start the vector store and the cache
         run: task files:stores:up
       - name: The search index against the real stores
