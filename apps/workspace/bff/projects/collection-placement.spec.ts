@@ -65,7 +65,7 @@ describe('a document on the wrong side of a restricted folder', () => {
       `row doc-b ${COLLECTION} -> ${RESTRICTED}`,
       'declare doc-a,doc-b',
     ])
-    expect(declareDocuments).toHaveBeenCalledWith(ORG, ['doc-a', 'doc-b'])
+    expect(declareDocuments).toHaveBeenCalledWith(ORG, ['doc-a', 'doc-b'], {})
   })
 
   it('moves a document that left the restricted folder back into the project collection', async () => {
@@ -81,7 +81,7 @@ describe('a document on the wrong side of a restricted folder', () => {
 
     await placeProjectDocuments(ORG, PROJECT)
 
-    expect(vi.mocked(declareDocuments).mock.calls[0]).toHaveLength(2)
+    expect(vi.mocked(declareDocuments).mock.calls[0][2]).toEqual({})
   })
 
   it('declares nothing for a document already where its folder puts it', async () => {
@@ -99,7 +99,7 @@ describe('a document on the wrong side of a restricted folder', () => {
 
     expect(await placeProjectDocuments(ORG, PROJECT)).toEqual({ moved: 1, failed: ['doc-a'] })
 
-    expect(declareDocuments).toHaveBeenCalledWith(ORG, ['doc-b'])
+    expect(declareDocuments).toHaveBeenCalledWith(ORG, ['doc-b'], {})
   })
 
   it('puts the rows back when the service did not take the move, so the sweep finds them again', async () => {
