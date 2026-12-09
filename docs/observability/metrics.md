@@ -99,6 +99,7 @@ take the `max` across pods, not the `sum`.
 | `files_documents` | `state` (`queued`, `working`, `waiting`, `held`, `failed`) | Documents in each state of their read |
 | `files_documents_crashed` | | Documents whose read crashed the reader and is retried no more |
 | `files_queue_oldest_seconds` | | How long the longest-waiting queued document has waited |
+| `files_documents_outdated_cut` | `recut` (`pending`, `skipped`) | Searchable documents whose passages an older `passages::CUT_VERSION` cut: `pending` the sweep still cuts again, `skipped` it could not (no kept page reads, a file that does not open, or a cut that ended the service 3 times; `files.document.recut_skipped_why` says which) and only a new read cuts. `pending` falls to 0 after a deploy that raised the version; it stays above 0 while reads keep the queue busy |
 | `files_outbox_backlog` | `outbox` (`web_app`, `agent_host`, `usage`) | Changes not yet told to the web app or the agent host, and model calls not yet booked |
 | `files_breakers_open` | `dependency` (`store_unreachable`, `index_unreachable`, `provider_busy`, `provider_refused_payment`, `converter_unreachable`, `database_unreachable`, `key_unreachable`, `allowance_spent`) | Breakers this replica holds open now, by what they wait for; one per office that asks with its own key, so `provider_busy` can read more than 1 |
 | `files_leases_lost_total` | | Reads this replica gave up because another took over their claim |

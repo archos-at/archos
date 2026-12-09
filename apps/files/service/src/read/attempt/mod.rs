@@ -103,7 +103,7 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
     let index = dependency(Waiting::IndexUnreachable, None);
     let screened_alike = document.screened_with.as_ref().is_some_and(|with| with.0 == document.reading.0.screening);
     if screened_alike
-        && !(document.fully_read() && document.shows_this_label())
+        && !(document.fully_read() && document.shows_this_cut())
         && let Some(outcome) = relabelled(document, hands).await
     {
         return outcome;
@@ -157,6 +157,10 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
     outcome
 }
 
+pub(crate) async fn cut_again(document: &Document, hands: &Hands) -> Option<Outcome> {
+    spend::booked(&hands.db, false, document, relabelled(document, hands)).await
+}
+
 async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
     let same_collection = document.shown.as_ref().is_some_and(|shown| Collection::of(shown.as_str()) == Collection::of(document.scope.as_str()));
     let (Some(learned), Some(screened)) = (document.learned.as_ref().filter(|_| document.read_before() && same_collection), document.screened) else {
@@ -174,7 +178,7 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         };
         let passages = cut(document, Arc::new(read), &seen).await?;
         indexed(document, hands, &passages, None, Some(&learned.0)).await?;
-        info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again under its new name, from its kept page reads");
+        info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again from its kept page reads");
         Ok(Some(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned.0.clone()) }))
     };
     let trace = traced_read(document, hands);

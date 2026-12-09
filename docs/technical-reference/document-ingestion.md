@@ -240,15 +240,39 @@ head rows and the caption with „(Teil n von m)“; a row longer than a part st
 whole unless it alone passes the token limit. `text-splitter` keeps no unit
 whole and repeats no head, so the rows are packed by `table.rs`.
 
-`passages::CUT_VERSION` names how passages are cut, and is part of the label a
-document's passages were embedded under (`files.document.shown_label`). Raise it
-with any change that cuts the same page reads differently: a document whose
-label differs is cut again from its kept page reads, without a model, the next
-time it is declared in the same round (a move, a rename), and a document read
-again („Erneut lesen“, a project's re-index, the base corpus's re-ingest) is cut
-the new way with its new read. Nothing declares a document on its own, so after
-a deploy that raised it the index holds both cuts until each document is
-declared again (see [Reading again](#reading-again)).
+`passages::CUT_VERSION` names how passages are cut, and the version a
+document's passages were cut by is kept beside it (`files.document.shown_cut`).
+Raise it with any change that cuts the same page reads differently. A document
+read again („Erneut lesen“, a project's re-index, the base corpus's re-ingest)
+is cut the new way with its new read, and one declared again in the same round
+(a move, a rename) is cut again from its kept page reads. Every other document
+cut by an older version is cut again by the service's own sweep
+(`read/recut.rs`), so after a deploy that raised it the index holds both cuts
+only until the sweep is through:
+
+- It works only while no read is queued or running, a batch of 4 documents at a
+  time, one after the other, and rests a minute when it finds nothing or a
+  dependency it needs is down. A fresh read never waits for it.
+- It cuts each document again from its kept page reads and embeds the passages
+  with the platform's key: no model reads a page, and nothing is booked to the
+  office or counted against its allowance. The new passages replace the old ones
+  of the document in the index; the state stays `searchable` throughout, and the
+  new passage count reaches the listeners with a new revision.
+- It leases each document as a read does, so a declaration that arrives
+  meanwhile waits for the lease, and a document whose lease lapses (a restart, a
+  deploy) is taken up again. What is left to do is the rows still on an older
+  cut, so a restart loses nothing.
+- A document it cannot cut again keeps its passages and is marked skipped under
+  this version (`files.document.recut_skipped`), with the reason in
+  `recut_skipped_why`, until a new read cuts it: `kept_reads_missing` (its page
+  reads were not kept), `failed` (its file is gone or does not open), or
+  `crashed`. Taking the lease counts an attempt (`recut_attempts`) before any
+  work, a finished cut resets it, and waiting for a dependency gives it back, so
+  only a cut that ended the service is left counted. After 3 such attempts the
+  next pass skips the document as `crashed` and logs it once, so a document that
+  ends the service cannot keep a replica restarting.
+  `files_documents_outdated_cut` ([metrics](../observability/metrics.md#the-file-service))
+  counts both, and every batch logs how many it cut, skipped and left for later.
 
 ---
 
@@ -297,7 +321,7 @@ no model for it: a change of folder or facts rewrites the passages' fields; a
 new name or document class, a move to another shelf, or passages cut by an
 earlier `CUT_VERSION` cut the passages again from the page reads it kept and
 embed them under the new name (`files.document.shown_label` names what they were
-embedded under and how they were cut).
+embedded under, `files.document.shown_cut` how they were cut).
 
 ### The hold (ADR-0086)
 

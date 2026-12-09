@@ -14,6 +14,7 @@ pub(crate) const DOCUMENTS_CRASHED: &str = "files_documents_crashed";
 pub(crate) const QUEUE_OLDEST_SECONDS: &str = "files_queue_oldest_seconds";
 pub(crate) const OUTBOX_BACKLOG: &str = "files_outbox_backlog";
 pub(crate) const BREAKERS_OPEN: &str = "files_breakers_open";
+pub(crate) const DOCUMENTS_OUTDATED_CUT: &str = "files_documents_outdated_cut";
 pub(crate) const LEASES_LOST: &str = "files_leases_lost_total";
 pub(crate) const READ_SECONDS: &str = "files_read_seconds";
 const READ_SECONDS_BUCKETS: [f64; 10] = [1.0, 5.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0, 3600.0];
@@ -40,6 +41,9 @@ pub(crate) fn shown(counted: &Counted, open_breakers: &HashMap<Waiting, usize>) 
     }
     gauge!(DOCUMENTS_CRASHED).set(as_gauge(counted.crashed));
     gauge!(QUEUE_OLDEST_SECONDS).set(counted.oldest_queued_seconds);
+    for (recut, count) in [("pending", counted.outdated_cut_pending), ("skipped", counted.outdated_cut_skipped)] {
+        gauge!(DOCUMENTS_OUTDATED_CUT, "recut" => recut).set(as_gauge(count));
+    }
     for (outbox, count) in [("web_app", counted.untold_web_app), ("agent_host", counted.untold_agent_host), ("usage", counted.unbooked)] {
         gauge!(OUTBOX_BACKLOG, "outbox" => outbox).set(as_gauge(count));
     }
@@ -75,7 +79,17 @@ mod tests {
 
     #[test]
     fn the_state_of_the_work_reads_as_prometheus_series() -> Result<(), BuildError> {
-        let counted = Counted { queued: 3, waiting: 2, failed: 5, crashed: 1, oldest_queued_seconds: 42.5, untold_agent_host: 7, ..Counted::default() };
+        let counted = Counted {
+            queued: 3,
+            waiting: 2,
+            failed: 5,
+            crashed: 1,
+            oldest_queued_seconds: 42.5,
+            untold_agent_host: 7,
+            outdated_cut_pending: 12,
+            outdated_cut_skipped: 2,
+            ..Counted::default()
+        };
         let page = rendered(|| {
             shown(&counted, &HashMap::from([(Waiting::ProviderBusy, 2)]));
             read_settled("failed", Duration::from_secs(20));
@@ -87,6 +101,8 @@ mod tests {
             "files_documents{state=\"failed\"} 5",
             "files_documents_crashed 1",
             "files_queue_oldest_seconds 42.5",
+            "files_documents_outdated_cut{recut=\"pending\"} 12",
+            "files_documents_outdated_cut{recut=\"skipped\"} 2",
             "files_outbox_backlog{outbox=\"agent_host\"} 7",
             "files_breakers_open{dependency=\"provider_busy\"} 2",
             "files_leases_lost_total 1",
