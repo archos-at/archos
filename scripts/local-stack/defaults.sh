@@ -56,3 +56,9 @@ LOCAL_STACK_DB_PASSWORD="local-stack-runtime" # pragma: allowlist secret
 LOCAL_STACK_COOKIE_PASSWORD="local-stack-cookie-password-0123456789" # pragma: allowlist secret
 LOCAL_STACK_INTERNAL_TOKEN="local-stack-internal-token" # pragma: allowlist secret
 LOCAL_STACK_CLIENT_ID="client_local_stack"
+
+# The backend builds its model clients as it boots, and an empty key stops it
+# there (`Missing credentials. Please pass an api_key`). Without a key of your
+# own it starts on a placeholder that is never accepted: pages work, and a chat
+# turn is refused by the provider (`Error code: 401` in logs/chat.log).
+LOCAL_STACK_BACKEND_LLM_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-local-stack-no-llm-key}}" # pragma: allowlist secret
