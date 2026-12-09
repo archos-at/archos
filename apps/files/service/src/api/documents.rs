@@ -65,7 +65,7 @@ async fn declared(app: &App, org: &Org, all: &[Declaration]) -> Result<Vec<Docum
     Ok(declared)
 }
 
-#[utoipa::path(put, path = "/v1/documents/{id}")]
+#[utoipa::path(put, path = "/v1/documents/{id}", params(DocumentAt))]
 pub(super) async fn declare(
     State(app): State<Arc<App>>,
     caller: Caller,
@@ -85,7 +85,7 @@ pub(super) async fn declare_many(State(app): State<Arc<App>>, caller: Caller, Js
     Ok(Answered(Changed { documents: declared(&app, &caller.org, &all).await? }))
 }
 
-#[utoipa::path(get, path = "/v1/documents/{id}")]
+#[utoipa::path(get, path = "/v1/documents/{id}", params(DocumentAt))]
 pub(super) async fn document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Answered<Document>, Refusal> {
     app.db.document(&caller.org, at.id).await?.map(Document::from).map(Answered).ok_or(Refusal::NoSuchDocument)
 }
@@ -96,7 +96,7 @@ pub(super) async fn states(State(app): State<Arc<App>>, caller: Caller, Json(wan
     Ok(Answered(Changed { documents: found.into_iter().map(Document::from).collect() }))
 }
 
-#[utoipa::path(delete, path = "/v1/documents/{id}")]
+#[utoipa::path(delete, path = "/v1/documents/{id}", params(DocumentAt))]
 pub(super) async fn forget_document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Forgotten, Refusal> {
     if !app.db.forget_document(&caller.org, at.id).await? {
         return Err(Refusal::NoSuchDocument);

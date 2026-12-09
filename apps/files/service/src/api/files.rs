@@ -18,7 +18,7 @@ use uuid::Uuid;
 const LEGACY_OFFICE_KEYS: &str = "org";
 const LEGACY_CORPUS_KEYS: &str = "base-corpus";
 
-#[utoipa::path(put, path = "/v1/files/{id}", request_body(content = inline(Octets), content_type = "application/octet-stream"))]
+#[utoipa::path(put, path = "/v1/files/{id}", params(FileAt, Upload), request_body(content = inline(Octets), content_type = "application/octet-stream"))]
 pub(super) async fn upload(
     State(app): State<Arc<App>>,
     caller: Caller,
@@ -86,7 +86,7 @@ pub(super) async fn upload(
     Err(refused)
 }
 
-#[utoipa::path(get, path = "/v1/adoptable")]
+#[utoipa::path(get, path = "/v1/adoptable", params(OldObject))]
 pub(super) async fn adoptable_object(State(app): State<Arc<App>>, caller: Caller, Query(old): Query<OldObject>) -> Result<Present, Refusal> {
     if caller.who != Who::Web {
         return Err(Refusal::NotThisCaller);
@@ -160,12 +160,12 @@ async fn held(app: &App, org: &Org, id: FileId) -> Result<Option<Refusal>, DbErr
     })
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}")]
+#[utoipa::path(get, path = "/v1/files/{id}", params(FileAt))]
 pub(super) async fn file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Answered<File>, Refusal> {
     app.db.file(&caller.org, at.id).await?.map(Answered).ok_or(Refusal::NoSuchFile)
 }
 
-#[utoipa::path(delete, path = "/v1/files/{id}")]
+#[utoipa::path(delete, path = "/v1/files/{id}", params(FileAt))]
 pub(super) async fn forget_file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Forgotten, Refusal> {
     if !app.db.forget_file(&caller.org, at.id).await? {
         return Err(Refusal::NoSuchFile);
@@ -174,7 +174,7 @@ pub(super) async fn forget_file(State(app): State<Arc<App>>, caller: Caller, Pat
     Ok(Forgotten)
 }
 
-#[utoipa::path(delete, path = "/v1/homes/{home}")]
+#[utoipa::path(delete, path = "/v1/homes/{home}", params(HomeAt))]
 pub(super) async fn forget_home(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<HomeAt>) -> Result<Forgotten, Refusal> {
     app.db.forget_home(&caller.org, &at.home).await?;
     app.wake.notify_one();

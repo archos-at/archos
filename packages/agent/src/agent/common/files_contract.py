@@ -135,6 +135,12 @@ class DocumentClass(StrEnum):
 type DocumentId = str
 
 
+type DocumentIds = Annotated[list[DocumentId], Field(max_length=1000)]
+
+
+type DocumentName = Annotated[str, Field(max_length=255, min_length=1, pattern="^[^\\u0000-\\u001F\\u007F-\\u009F]*$")]
+
+
 class DocumentType(StrEnum):
     submission_drawing = "submission_drawing"
     construction_drawing = "construction_drawing"
@@ -226,13 +232,16 @@ class Heard(BaseModel):
     refused: list[DocumentId] | None = None
 
 
+type Home = Annotated[str, Field(pattern="^[A-Za-z0-9_.:-]{1,200}$")]
+
+
 class HomeUsage(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
     bytes: int
     files: int
-    home: str
+    home: Home
 
 
 class Licence(StrEnum):
@@ -249,6 +258,9 @@ class Link(BaseModel):
     url: str
 
 
+type LinkSeconds = Annotated[int, Field(ge=1, le=604800)]
+
+
 class LinkWanted(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -256,7 +268,7 @@ class LinkWanted(BaseModel):
     form: Form | None = None
     inline: bool | None = None
     name: str
-    seconds: Annotated[int, Field(ge=0)]
+    seconds: LinkSeconds
 
 
 class NotInTheFile(BaseModel):
@@ -285,12 +297,14 @@ class NoticeKind(StrEnum):
     other = "other"
 
 
-class Packed(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    file: FileId
-    path: str
+type PackedPath = Annotated[
+    str,
+    Field(
+        max_length=1024,
+        min_length=1,
+        pattern="^(?:\\.{0,2}[^/\\\\.\\u0000-\\u001F\\u007F-\\u009F][^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*|\\.{3,}[^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*)(?:/(?:\\.{0,2}[^/\\\\.\\u0000-\\u001F\\u007F-\\u009F][^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*|\\.{3,}[^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*))*$",
+    ),
+]
 
 
 class PageKind(StrEnum):
@@ -446,6 +460,9 @@ class Role(StrEnum):
     other = "other"
 
 
+type Scope = Annotated[str, Field(pattern="^[A-Za-z0-9_.:-]{1,200}$")]
+
+
 class Screened(StrEnum):
     clean = "clean"
     partial = "partial"
@@ -550,7 +567,7 @@ class StatesWanted(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    documents: list[DocumentId]
+    documents: DocumentIds
 
 
 class Storey(StrEnum):
@@ -635,14 +652,6 @@ class Wanted(StrEnum):
     kept = "kept"
 
 
-class ZipWanted(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    directories: list[str] | None = None
-    entries: list[Packed]
-
-
 class DocumentHeldBase(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -685,12 +694,20 @@ class File(BaseModel):
         populate_by_name=True,
     )
     created: AwareDatetime
-    home: str
+    home: Home
     id: FileId
     media: str
     pages: int | None = None
     sha256: str
     size: int
+
+
+class Packed(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    file: FileId
+    path: PackedPath
 
 
 class PageLook(BaseModel):
@@ -788,6 +805,14 @@ class StateWaiting(BaseModel):
     reason: Waiting
     retry_at: AwareDatetime
     state: Literal["waiting"]
+
+
+class ZipWanted(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    directories: list[PackedPath] | None = None
+    entries: list[Packed]
 
 
 class Depiction(BaseModel):
@@ -913,10 +938,10 @@ class Declared(BaseModel):
     )
     file: FileId
     folder: str | None = None
-    name: str
+    name: DocumentName
     reading: Reading
     round: int | None = None
-    scope: str
+    scope: Scope
     wanted: Wanted
 
 
@@ -925,13 +950,6 @@ class DeclaredAs(Declared):
         populate_by_name=True,
     )
     id: DocumentId
-
-
-class DeclaredMany(BaseModel):
-    model_config = ConfigDict(
-        populate_by_name=True,
-    )
-    documents: list[DeclaredAs]
 
 
 class DeclaredTold(BaseModel):
@@ -1025,6 +1043,16 @@ type State = Annotated[
     StateQueued | StateReading | StateSearchable | StateKept | StateHeld | StateWaiting | StateFailed | StateForgotten,
     Field(discriminator="state"),
 ]
+
+
+type Declarations = Annotated[list[DeclaredAs], Field(max_length=1000)]
+
+
+class DeclaredMany(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    documents: Declarations
 
 
 class DocumentSearchableBase(BaseModel):

@@ -227,6 +227,30 @@ mod tests {
     }
 
     #[test]
+    fn every_operation_states_each_parameter_of_its_path() -> Outcome {
+        let described = serde_json::to_value(contract())?;
+        let operations = described.pointer("/paths").and_then(serde_json::Value::as_object).ok_or("the contract holds no paths")?;
+        for (path, methods) in operations {
+            let in_path: Vec<&str> = path.split('/').filter_map(|segment| segment.strip_prefix('{')?.strip_suffix('}')).collect();
+            for (method, operation) in methods.as_object().ok_or("a path holds no operations")? {
+                let stated: Vec<&str> = operation
+                    .pointer("/parameters")
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter(|parameter| parameter["in"] == "path")
+                    .filter_map(|parameter| parameter["name"].as_str())
+                    .collect();
+                assert_eq!(
+                    stated, in_path,
+                    "{method} {path} states other path parameters than its path holds: name its Path type in params(...) of #[utoipa::path]"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn the_fixture_the_web_app_reads_is_a_document_in_every_state_as_the_service_writes_it() -> Outcome {
         let policy = Policy { content_terms: vec!["payslip".to_owned()], detectors: vec![Detector::Iban, Detector::AtSvnr] };
         let reason = Reason {

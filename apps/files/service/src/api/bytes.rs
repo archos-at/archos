@@ -23,7 +23,7 @@ const PDF: &str = "application/pdf";
 const LOOSE_MOST: usize = 64 << 20;
 pub(super) const PACKED_AT_ONCE: usize = 10_000;
 
-#[utoipa::path(get, path = "/v1/files/{id}/bytes", params(RangeAsked))]
+#[utoipa::path(get, path = "/v1/files/{id}/bytes", params(FileAt, InForm, RangeAsked))]
 pub(super) async fn bytes(
     State(app): State<Arc<App>>,
     caller: Caller,
@@ -70,7 +70,7 @@ async fn form_of(app: &App, file: &File, form: Form) -> Result<(String, String),
     })
 }
 
-#[utoipa::path(post, path = "/v1/files/{id}/link")]
+#[utoipa::path(post, path = "/v1/files/{id}/link", params(FileAt))]
 pub(super) async fn link(
     State(app): State<Arc<App>>,
     caller: Caller,
@@ -85,7 +85,7 @@ pub(super) async fn link(
     Ok(Answered(Link { url: app.signer.link(served).await?.into(), expires: now + Duration::seconds(i64::from(seconds)) }))
 }
 
-#[utoipa::path(post, path = "/v1/pdf", request_body(content = inline(Octets), content_type = "application/octet-stream"))]
+#[utoipa::path(post, path = "/v1/pdf", params(PdfWanted), request_body(content = inline(Octets), content_type = "application/octet-stream"))]
 pub(super) async fn pdf(
     State(app): State<Arc<App>>,
     _: Caller,

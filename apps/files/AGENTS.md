@@ -12,7 +12,7 @@ Stores, reads and indexes an office's files. Rust: `reader` (reads a PDF) and `s
   `service/tests/proof/world.rs` and `service/tests/contract.sh`, or they ask the real provider with a made-up key.
 - `task files:test` runs the test targets named `passage*` and `understand*`, `task files:test:index` those
   named `flow*` and `index*`. A target under another name runs in no task and no CI job.
-- Never write a contract by hand in `#[utoipa::path]`: params, bodies and answers come from the handler's types, a value rule from a `try_from` type in `api/values.rs`. A Schemathesis finding is fixed in the service, never by loosening `openapi.json` (`task files:test:contract`).
+- Never write a contract by hand in `#[utoipa::path]`: it names only the handler's `Path`/`Query` types in `params(...)`; bodies and answers come from the handler's types, a value rule from a `try_from` type with its schema. A Schemathesis finding is fixed in the service, never by loosening `openapi.json` (`task files:test:contract`).
 - `flow*` and `index*` share one Qdrant, and the index refuses passages of another embedding. A `flow*`
   test that reads embeds with a stand-in, so it deletes both collections at its start and end.
 - A test that asks a model provider is `#[ignore]`, and no task or CI job passes `--ignored`. No CI job runs `task files:test:proof`: run it before you push a change to how work is claimed, settled or retried.

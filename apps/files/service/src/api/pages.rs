@@ -12,12 +12,12 @@ use std::sync::Arc;
 
 const PAGES_AT_ONCE: i32 = 200;
 
-#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}")]
+#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}", params(PageAt))]
 pub(super) async fn page(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<PageAt>) -> Result<Answered<PageText>, Refusal> {
     app.db.page(&caller.org, at.id, at.number.row()).await?.map(Answered).ok_or(Refusal::NoSuchFile)
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}/pages")]
+#[utoipa::path(get, path = "/v1/files/{id}/pages", params(FileAt, PagesWanted))]
 pub(super) async fn pages(
     State(app): State<Arc<App>>,
     caller: Caller,
@@ -29,7 +29,7 @@ pub(super) async fn pages(
     Ok(Answered(Pages { count: file.pages, pages: app.db.pages(file.id, from, limit).await? }))
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/picture")]
+#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/picture", params(PageAt, PictureWanted, Part))]
 pub(super) async fn picture(
     State(app): State<Arc<App>>,
     caller: Caller,
@@ -42,7 +42,7 @@ pub(super) async fn picture(
     Ok(Binary::of(picture::page(app.drawing(), Original::from(&file), at.number.get(), part, wanted.long_side).await?))
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/words")]
+#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/words", params(PageAt, Part))]
 pub(super) async fn page_words(
     State(app): State<Arc<App>>,
     caller: Caller,
@@ -55,7 +55,7 @@ pub(super) async fn page_words(
     Ok(Answered(read.into()))
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}/thumbnail")]
+#[utoipa::path(get, path = "/v1/files/{id}/thumbnail", params(FileAt))]
 pub(super) async fn thumbnail(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Binary<Jpeg>, Refusal> {
     let file = app.db.file(&caller.org, at.id).await?.ok_or(Refusal::NoSuchFile)?;
     Ok(Binary::of(picture::thumbnail(app.drawing(), Original::from(&file)).await?))
