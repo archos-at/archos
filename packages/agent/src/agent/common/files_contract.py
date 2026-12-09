@@ -36,7 +36,7 @@ class Counted(BaseModel):
     parties: Annotated[int, Field(ge=0)]
 
 
-type Country = str
+type Country = Annotated[str, Field(pattern="^[A-Z]{2}$")]
 
 
 class Coverage(BaseModel):
@@ -138,7 +138,7 @@ type DocumentId = str
 type DocumentIds = Annotated[list[DocumentId], Field(max_length=1000)]
 
 
-type DocumentName = Annotated[str, Field(max_length=255, min_length=1, pattern="^[^\\u0000-\\u001F\\u007F-\\u009F]*$")]
+type DocumentName = Annotated[str, Field(max_length=255, min_length=1, pattern="^[^\\x00-\\x1F\\x7F-\\x9F]*$")]
 
 
 class DocumentType(StrEnum):
@@ -302,7 +302,7 @@ type PackedPath = Annotated[
     Field(
         max_length=1024,
         min_length=1,
-        pattern="^(?:\\.{0,2}[^/\\\\.\\u0000-\\u001F\\u007F-\\u009F][^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*|\\.{3,}[^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*)(?:/(?:\\.{0,2}[^/\\\\.\\u0000-\\u001F\\u007F-\\u009F][^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*|\\.{3,}[^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*))*$",
+        pattern="^(?:\\.{0,2}[^/\\\\.\\x00-\\x1F\\x7F-\\x9F][^/\\\\\\x00-\\x1F\\x7F-\\x9F]*|\\.{3,}[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*)(?:/(?:\\.{0,2}[^/\\\\.\\x00-\\x1F\\x7F-\\x9F][^/\\\\\\x00-\\x1F\\x7F-\\x9F]*|\\.{3,}[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*))*$",
     ),
 ]
 

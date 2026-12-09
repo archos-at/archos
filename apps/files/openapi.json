@@ -13,6 +13,24 @@
     "/v1/adoptable": {
       "get": {
         "operationId": "adoptable_object",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "it is there"
@@ -497,6 +515,17 @@
     "/v1/documents/{id}": {
       "get": {
         "operationId": "document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "what was asked for",
@@ -652,6 +681,17 @@
       },
       "put": {
         "operationId": "declare",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -817,6 +857,17 @@
       },
       "delete": {
         "operationId": "forget_document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "forgotten"
@@ -967,6 +1018,17 @@
     "/v1/files/{id}": {
       "get": {
         "operationId": "file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "what was asked for",
@@ -1122,6 +1184,60 @@
       },
       "put": {
         "operationId": "upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "home",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "adopt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "adopt_bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/octet-stream": {
@@ -1288,6 +1404,17 @@
       },
       "delete": {
         "operationId": "forget_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "forgotten"
@@ -1439,6 +1566,27 @@
       "get": {
         "operationId": "bytes",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "original",
+                "pdf"
+              ]
+            }
+          },
           {
             "name": "range",
             "in": "header",
@@ -1620,6 +1768,17 @@
     "/v1/files/{id}/link": {
       "post": {
         "operationId": "link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1787,6 +1946,35 @@
     "/v1/files/{id}/pages": {
       "get": {
         "operationId": "pages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "what was asked for",
@@ -1944,6 +2132,28 @@
     "/v1/files/{id}/pages/{number}": {
       "get": {
         "operationId": "page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "what was asked for",
@@ -2101,6 +2311,74 @@
     "/v1/files/{id}/pages/{number}/picture": {
       "get": {
         "operationId": "picture",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "long_side",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "x",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          {
+            "name": "y",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "the picture, as JPEG",
@@ -2259,6 +2537,64 @@
     "/v1/files/{id}/pages/{number}/words": {
       "get": {
         "operationId": "page_words",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "x",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          {
+            "name": "y",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "what was asked for",
@@ -2416,6 +2752,17 @@
     "/v1/files/{id}/thumbnail": {
       "get": {
         "operationId": "thumbnail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "the picture, as JPEG",
@@ -2574,6 +2921,17 @@
     "/v1/homes/{home}": {
       "delete": {
         "operationId": "forget_home",
+        "parameters": [
+          {
+            "name": "home",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "forgotten"
@@ -2724,6 +3082,16 @@
     "/v1/pdf": {
       "post": {
         "operationId": "pdf",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/octet-stream": {
@@ -3291,7 +3659,8 @@
         }
       },
       "Country": {
-        "type": "string"
+        "type": "string",
+        "pattern": "^[A-Z]{2}$"
       },
       "Coverage": {
         "type": "object",
@@ -3701,7 +4070,7 @@
         "type": "string",
         "maxLength": 255,
         "minLength": 1,
-        "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F]*$"
+        "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
       },
       "DocumentType": {
         "type": "string",
@@ -4211,7 +4580,7 @@
         "type": "string",
         "maxLength": 1024,
         "minLength": 1,
-        "pattern": "^(?:\\.{0,2}[^/\\\\.\\u0000-\\u001F\\u007F-\\u009F][^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*|\\.{3,}[^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*)(?:/(?:\\.{0,2}[^/\\\\.\\u0000-\\u001F\\u007F-\\u009F][^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*|\\.{3,}[^/\\\\\\u0000-\\u001F\\u007F-\\u009F]*))*$"
+        "pattern": "^(?:\\.{0,2}[^/\\\\.\\x00-\\x1F\\x7F-\\x9F][^/\\\\\\x00-\\x1F\\x7F-\\x9F]*|\\.{3,}[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*)(?:/(?:\\.{0,2}[^/\\\\.\\x00-\\x1F\\x7F-\\x9F][^/\\\\\\x00-\\x1F\\x7F-\\x9F]*|\\.{3,}[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*))*$"
       },
       "PageKind": {
         "type": "string",
@@ -5453,6 +5822,19 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "caller": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "signed by the BFF with EdDSA: aud files, org the office, actor web, agent or maintenance, exp"
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "caller": []
+    }
+  ]
 }

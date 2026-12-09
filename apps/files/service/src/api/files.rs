@@ -1,6 +1,6 @@
 use super::answer::{Answered, Created, Forgotten, Octets, Present};
 use super::caller::{Caller, Who};
-use super::refusal::Refusal;
+use super::refusal::{Conflict, NotFound, OverLimit, Refusal, Refuses, TooLarge};
 use super::values::{FileAt, HomeAt};
 use super::wire::{OldObject, Upload, Usage};
 use super::{App, PLATFORM, UNKNOWN_MEDIA};
@@ -26,29 +26,29 @@ pub(super) async fn upload(
     Query(wanted): Query<Upload>,
     headers: HeaderMap,
     body: Body,
-) -> Result<Created<File>, Refusal> {
+) -> Result<Created<File>, Refuses<(NotFound, Conflict, TooLarge, OverLimit)>> {
     if caller.who != Who::Web && (wanted.adopt.is_some() || wanted.adopt_bucket.is_some()) {
-        return Err(Refusal::NotThisCaller);
+        return Err(Refusal::NotThisCaller.into());
     }
     let id = at.id;
     let home = wanted.home;
     let adopted = match (&wanted.adopt, wanted.from, wanted.adopt_bucket.as_deref()) {
         (None, _, None) => None,
         (Some(key), None, bucket) => Some(adoptable(&app, &caller.org, key, bucket).await?),
-        _ => return Err(Refusal::BadSource),
+        _ => return Err(Refusal::BadSource.into()),
     };
     if let Some(refusal) = held(&app, &caller.org, id).await? {
         if let (Some(adopted), Refusal::AlreadyStored(stored)) = (&adopted, &refusal) {
             adopted.discard_if_holding(&stored.sha256).await;
         }
-        return Err(refusal);
+        return Err(refusal.into());
     }
     let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
     let announced = header(CONTENT_LENGTH).and_then(|length| length.parse::<i64>().ok()).unwrap_or(0);
     if let Some(limit) = wanted.limit {
         let used = app.db.used(&caller.org).await?;
         if used + announced > limit {
-            return Err(Refusal::OverLimit { used, limit });
+            return Err(Refusal::OverLimit { used, limit }.into());
         }
     }
     let key = format!("{}/{}/{}", caller.org.as_str(), id.0, Uuid::new_v4());
@@ -61,7 +61,7 @@ pub(super) async fn upload(
         }
         (None, Some(adopted)) => {
             let old = match adopted.store.stream(&adopted.key).await {
-                Err(StoreError::Objects(object_store::Error::NotFound { .. })) => return Err(Refusal::NoSuchFile),
+                Err(StoreError::Objects(object_store::Error::NotFound { .. })) => return Err(Refusal::NoSuchFile.into()),
                 other => other?,
             };
             (app.store.keep(&key, old, app.max_bytes).await?, announced_media())
@@ -83,18 +83,18 @@ pub(super) async fn upload(
     if let Err(left) = app.store.discard(&admission.key).await {
         warn!(key = admission.key, error = %left, "a copy of a file that was not admitted stays in the store");
     }
-    Err(refused)
+    Err(refused.into())
 }
 
 #[utoipa::path(get, path = "/v1/adoptable", params(OldObject))]
-pub(super) async fn adoptable_object(State(app): State<Arc<App>>, caller: Caller, Query(old): Query<OldObject>) -> Result<Present, Refusal> {
+pub(super) async fn adoptable_object(State(app): State<Arc<App>>, caller: Caller, Query(old): Query<OldObject>) -> Result<Present, Refuses<NotFound>> {
     if caller.who != Who::Web {
-        return Err(Refusal::NotThisCaller);
+        return Err(Refusal::NotThisCaller.into());
     }
     let adopted = adoptable(&app, &caller.org, &old.key, old.bucket.as_deref()).await?;
     match adopted.store.size(&adopted.key).await? {
         Some(_) => Ok(Present),
-        None => Err(Refusal::NoSuchFile),
+        None => Err(Refusal::NoSuchFile.into()),
     }
 }
 
@@ -161,28 +161,28 @@ async fn held(app: &App, org: &Org, id: FileId) -> Result<Option<Refusal>, DbErr
 }
 
 #[utoipa::path(get, path = "/v1/files/{id}", params(FileAt))]
-pub(super) async fn file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Answered<File>, Refusal> {
-    app.db.file(&caller.org, at.id).await?.map(Answered).ok_or(Refusal::NoSuchFile)
+pub(super) async fn file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Answered<File>, Refuses<NotFound>> {
+    Ok(app.db.file(&caller.org, at.id).await?.map(Answered).ok_or(Refusal::NoSuchFile)?)
 }
 
 #[utoipa::path(delete, path = "/v1/files/{id}", params(FileAt))]
-pub(super) async fn forget_file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Forgotten, Refusal> {
+pub(super) async fn forget_file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Forgotten, Refuses<NotFound>> {
     if !app.db.forget_file(&caller.org, at.id).await? {
-        return Err(Refusal::NoSuchFile);
+        return Err(Refusal::NoSuchFile.into());
     }
     app.wake.notify_one();
     Ok(Forgotten)
 }
 
 #[utoipa::path(delete, path = "/v1/homes/{home}", params(HomeAt))]
-pub(super) async fn forget_home(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<HomeAt>) -> Result<Forgotten, Refusal> {
+pub(super) async fn forget_home(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<HomeAt>) -> Result<Forgotten, Refuses<()>> {
     app.db.forget_home(&caller.org, &at.home).await?;
     app.wake.notify_one();
     Ok(Forgotten)
 }
 
 #[utoipa::path(get, path = "/v1/usage")]
-pub(super) async fn usage(State(app): State<Arc<App>>, caller: Caller) -> Result<Answered<Usage>, Refusal> {
+pub(super) async fn usage(State(app): State<Arc<App>>, caller: Caller) -> Result<Answered<Usage>, Refuses<()>> {
     let homes = app.db.usage(&caller.org).await?;
     Ok(Answered(Usage { bytes: homes.iter().map(|home| home.bytes).sum(), homes }))
 }

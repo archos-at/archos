@@ -760,9 +760,15 @@ jobs:
       - name: Format and lint (rustfmt, clippy with warnings as errors)
         run: task files:lint
       - name: Tests that need no store
-        run: |
-          FILES_WRITE_CONTRACT=1 task files:test
-          for written in apps/files/openapi.json apps/workspace/tests/fixtures/files-changed.json; do echo "WRITTEN $written $(gzip -c "$written" | base64 -w0)"; done
+        run: task files:test
+      - name: Keep the contract and fixture the service writes, when the committed ones differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-contract
+          path: apps/files/target/contract/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Start the vector store and the cache
         run: task files:stores:up
       - name: The search index against the real stores

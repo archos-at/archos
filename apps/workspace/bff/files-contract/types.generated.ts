@@ -495,7 +495,10 @@ export type FilesZipWanted = {
 export type FilesAdoptableObjectData = {
     body?: never;
     path?: never;
-    query?: never;
+    query: {
+        key: string;
+        bucket?: string;
+    };
     url: '/v1/adoptable';
 };
 
@@ -725,7 +728,9 @@ export type StatesResponse = StatesResponses[keyof StatesResponses];
 
 export type FilesForgetDocumentData = {
     body?: never;
-    path?: never;
+    path: {
+        id: string;
+    };
     query?: never;
     url: '/v1/documents/{id}';
 };
@@ -802,7 +807,9 @@ export type ForgetDocumentResponse = ForgetDocumentResponses[keyof ForgetDocumen
 
 export type FilesDocumentData = {
     body?: never;
-    path?: never;
+    path: {
+        id: string;
+    };
     query?: never;
     url: '/v1/documents/{id}';
 };
@@ -879,7 +886,9 @@ export type DocumentResponse = DocumentResponses[keyof DocumentResponses];
 
 export type FilesDeclareData = {
     body: FilesDeclared;
-    path?: never;
+    path: {
+        id: string;
+    };
     query?: never;
     url: '/v1/documents/{id}';
 };
@@ -956,7 +965,9 @@ export type DeclareResponse = DeclareResponses[keyof DeclareResponses];
 
 export type FilesForgetFileData = {
     body?: never;
-    path?: never;
+    path: {
+        id: string;
+    };
     query?: never;
     url: '/v1/files/{id}';
 };
@@ -1033,7 +1044,9 @@ export type ForgetFileResponse = ForgetFileResponses[keyof ForgetFileResponses];
 
 export type FilesFileData = {
     body?: never;
-    path?: never;
+    path: {
+        id: string;
+    };
     query?: never;
     url: '/v1/files/{id}';
 };
@@ -1110,8 +1123,16 @@ export type FileResponse = FileResponses[keyof FileResponses];
 
 export type FilesUploadData = {
     body: Blob | File;
-    path?: never;
-    query?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        home: string;
+        limit?: number;
+        from?: string;
+        adopt?: string;
+        adopt_bucket?: string;
+    };
     url: '/v1/files/{id}';
 };
 
@@ -1190,8 +1211,12 @@ export type FilesBytesData = {
     headers?: {
         range?: string | null;
     };
-    path?: never;
-    query?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        form?: 'original' | 'pdf';
+    };
     url: '/v1/files/{id}/bytes';
 };
 
@@ -1271,7 +1296,9 @@ export type BytesResponse = BytesResponses[keyof BytesResponses];
 
 export type FilesLinkData = {
     body: FilesLinkWanted;
-    path?: never;
+    path: {
+        id: string;
+    };
     query?: never;
     url: '/v1/files/{id}/link';
 };
@@ -1348,8 +1375,13 @@ export type LinkResponse = LinkResponses[keyof LinkResponses];
 
 export type FilesPagesData = {
     body?: never;
-    path?: never;
-    query?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        from?: number;
+        limit?: number;
+    };
     url: '/v1/files/{id}/pages';
 };
 
@@ -1425,7 +1457,10 @@ export type PagesResponse = PagesResponses[keyof PagesResponses];
 
 export type FilesPageData = {
     body?: never;
-    path?: never;
+    path: {
+        id: string;
+        number: number;
+    };
     query?: never;
     url: '/v1/files/{id}/pages/{number}';
 };
@@ -1502,8 +1537,17 @@ export type PageResponse = PageResponses[keyof PageResponses];
 
 export type FilesPictureData = {
     body?: never;
-    path?: never;
-    query?: never;
+    path: {
+        id: string;
+        number: number;
+    };
+    query?: {
+        long_side?: number;
+        x?: number;
+        y?: number;
+        width?: number;
+        height?: number;
+    };
     url: '/v1/files/{id}/pages/{number}/picture';
 };
 
@@ -1579,8 +1623,16 @@ export type PictureResponse = PictureResponses[keyof PictureResponses];
 
 export type FilesPageWordsData = {
     body?: never;
-    path?: never;
-    query?: never;
+    path: {
+        id: string;
+        number: number;
+    };
+    query?: {
+        x?: number;
+        y?: number;
+        width?: number;
+        height?: number;
+    };
     url: '/v1/files/{id}/pages/{number}/words';
 };
 
@@ -1656,7 +1708,9 @@ export type PageWordsResponse = PageWordsResponses[keyof PageWordsResponses];
 
 export type FilesThumbnailData = {
     body?: never;
-    path?: never;
+    path: {
+        id: string;
+    };
     query?: never;
     url: '/v1/files/{id}/thumbnail';
 };
@@ -1733,7 +1787,9 @@ export type ThumbnailResponse = ThumbnailResponses[keyof ThumbnailResponses];
 
 export type FilesForgetHomeData = {
     body?: never;
-    path?: never;
+    path: {
+        home: string;
+    };
     query?: never;
     url: '/v1/homes/{home}';
 };
@@ -1811,7 +1867,9 @@ export type ForgetHomeResponse = ForgetHomeResponses[keyof ForgetHomeResponses];
 export type FilesPdfData = {
     body: Blob | File;
     path?: never;
-    query?: never;
+    query: {
+        name: string;
+    };
     url: '/v1/pdf';
 };
 

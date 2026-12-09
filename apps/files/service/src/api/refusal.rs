@@ -1,4 +1,4 @@
-use super::answer::{Responses, described_as_json};
+use super::answer::{JSON, OCTETS, Responses, described_as_json};
 use super::bytes::PACKED_AT_ONCE;
 use super::wire::{BadPart, RefusalCode, Refused};
 use crate::domain::{BadName, File};
@@ -10,8 +10,11 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::http::header::{CONTENT_RANGE, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
+use std::marker::PhantomData;
 use strum::IntoEnumIterator;
 use tracing::{error, warn};
+use utoipa::openapi::response::Response as Described;
+use utoipa::openapi::{OpenApi, RefOr};
 
 const REFUSAL_READ_MOST: usize = 16 << 10;
 
@@ -27,6 +30,8 @@ pub enum Refusal {
     BadName(#[from] BadName),
     #[error("only the platform declares into the shared corpus, and an office declares only into its own shelves and projects")]
     CorpusScope,
+    #[error("a request declares each document once")]
+    DeclaredTwice,
     #[error(transparent)]
     Unusable(#[from] crate::read::screen::Unusable),
     #[error("a release names the sha256 of other bytes than this file's")]
@@ -120,7 +125,22 @@ impl RefusalStatus {
 
     fn of(status: StatusCode) -> Self {
         let class = if status.is_client_error() { Self::BadRequest } else { Self::Internal };
-        Self::iter().find(|known| known.status() == status).unwrap_or(class)
+        match status {
+            StatusCode::BAD_GATEWAY | StatusCode::GATEWAY_TIMEOUT => Self::Unavailable,
+            _ => Self::iter().find(|known| known.status() == status).unwrap_or(class),
+        }
+    }
+
+    fn of_a_body(media: &str) -> &'static [Self] {
+        match media {
+            JSON => &[Self::TooLarge, Self::WrongMedia, Self::Unprocessable],
+            OCTETS => &[Self::BodyStalled],
+            _ => &[],
+        }
+    }
+
+    fn described(self) -> (String, RefOr<Described>) {
+        described_as_json::<Refused>(self.status(), self.description())
     }
 
     const fn code(self) -> RefusalCode {
@@ -146,6 +166,7 @@ impl Refusal {
             Self::NoOrganisation
             | Self::BadName(_)
             | Self::CorpusScope
+            | Self::DeclaredTwice
             | Self::BadEntries
             | Self::BadPart(_)
             | Self::Unusable(_)
@@ -178,9 +199,89 @@ impl Refusal {
     }
 }
 
-impl utoipa::IntoResponses for Refusal {
+pub(super) const EVERY_OPERATION: [RefusalStatus; 5] =
+    [RefusalStatus::BadRequest, RefusalStatus::NotAllowed, RefusalStatus::NotThisCaller, RefusalStatus::Internal, RefusalStatus::Unavailable];
+
+pub(super) trait Stated {
+    fn stated(statuses: &mut Vec<RefusalStatus>);
+}
+
+macro_rules! stated {
+    ($($refused:ident),+) => {$(
+        #[derive(Debug)]
+        pub(super) enum $refused {}
+
+        impl Stated for $refused {
+            fn stated(statuses: &mut Vec<RefusalStatus>) {
+                statuses.push(RefusalStatus::$refused);
+            }
+        }
+    )+};
+}
+
+stated!(NotFound, Conflict, TooLarge, NotInRange, Unprocessable, OverLimit);
+
+impl Stated for () {
+    fn stated(_: &mut Vec<RefusalStatus>) {}
+}
+
+macro_rules! stated_together {
+    ($($each:ident),+) => {
+        impl<$($each: Stated),+> Stated for ($($each,)+) {
+            fn stated(statuses: &mut Vec<RefusalStatus>) {
+                $($each::stated(statuses);)+
+            }
+        }
+    };
+}
+
+stated_together!(A, B);
+stated_together!(A, B, C);
+stated_together!(A, B, C, D);
+
+fn stated_by<S: Stated>() -> Vec<RefusalStatus> {
+    let mut statuses = EVERY_OPERATION.to_vec();
+    S::stated(&mut statuses);
+    statuses
+}
+
+#[derive(Debug)]
+pub(super) struct Refuses<S>(Refusal, PhantomData<S>);
+
+impl<S, E> From<E> for Refuses<S>
+where
+    Refusal: From<E>,
+{
+    fn from(refused: E) -> Self {
+        Self(Refusal::from(refused), PhantomData)
+    }
+}
+
+impl<S: Stated> utoipa::IntoResponses for Refuses<S> {
     fn responses() -> Responses {
-        RefusalStatus::iter().map(|refused| described_as_json::<Refused>(refused.status(), refused.description())).collect()
+        stated_by::<S>().into_iter().map(RefusalStatus::described).collect()
+    }
+}
+
+impl<S: Stated> IntoResponse for Refuses<S> {
+    fn into_response(self) -> Response {
+        let (refused, _) = self.0.answered();
+        if !stated_by::<S>().contains(&refused) {
+            error!(status = %refused.status(), error = %self.0, "the operation refused with a status its contract does not state");
+        }
+        self.0.into_response()
+    }
+}
+
+pub(super) fn state_what_bodies_refuse(contract: &mut OpenApi) {
+    for item in contract.paths.paths.values_mut() {
+        for operation in [&mut item.get, &mut item.put, &mut item.post, &mut item.delete].into_iter().flatten() {
+            let media: Vec<String> = operation.request_body.iter().flat_map(|body| body.content.keys().cloned()).collect();
+            for refused in media.iter().flat_map(|media| RefusalStatus::of_a_body(media)) {
+                let (status, described) = refused.described();
+                operation.responses.responses.entry(status).or_insert(described);
+            }
+        }
     }
 }
 
@@ -261,6 +362,15 @@ mod tests {
         assert_eq!(refused.error, "bad_request");
         assert!(refused.message.contains("null"), "{refused:?}");
         Ok(())
+    }
+
+    #[test]
+    fn a_gateway_that_failed_or_timed_out_is_unavailable_as_the_bff_reads_it() {
+        use super::RefusalStatus;
+        assert_eq!(RefusalStatus::of(StatusCode::BAD_GATEWAY), RefusalStatus::Unavailable);
+        assert_eq!(RefusalStatus::of(StatusCode::GATEWAY_TIMEOUT), RefusalStatus::Unavailable);
+        assert_eq!(RefusalStatus::of(StatusCode::HTTP_VERSION_NOT_SUPPORTED), RefusalStatus::Internal);
+        assert_eq!(RefusalStatus::of(StatusCode::IM_A_TEAPOT), RefusalStatus::BadRequest);
     }
 
     #[tokio::test]

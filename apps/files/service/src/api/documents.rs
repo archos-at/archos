@@ -1,12 +1,12 @@
 use super::answer::{Answered, Forgotten};
+use super::body::Json;
 use super::caller::Caller;
-use super::refusal::Refusal;
+use super::refusal::{Conflict, NotFound, Refusal, Refuses};
 use super::values::DocumentAt;
 use super::wire::{Changed, Declared, DeclaredMany, Document, Screening, StatesWanted};
 use super::{App, PLATFORM};
 use crate::domain::{Declaration, DocumentId, NotDeclared, Org, Scope};
 use crate::outside::index::Collection;
-use axum::Json;
 use axum::extract::{Path, State};
 use std::sync::Arc;
 
@@ -71,13 +71,20 @@ pub(super) async fn declare(
     caller: Caller,
     Path(at): Path<DocumentAt>,
     Json(wanted): Json<Declared>,
-) -> Result<Answered<Document>, Refusal> {
+) -> Result<Answered<Document>, Refuses<(NotFound, Conflict)>> {
     let declaration = checked(&app, &caller.org, at.id, wanted).await?;
-    declared(&app, &caller.org, &[declaration]).await?.pop().map(Answered).ok_or(Refusal::IdInUse)
+    Ok(declared(&app, &caller.org, &[declaration]).await?.pop().map(Answered).ok_or(Refusal::IdInUse)?)
 }
 
 #[utoipa::path(put, path = "/v1/documents")]
-pub(super) async fn declare_many(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<DeclaredMany>) -> Result<Answered<Changed>, Refusal> {
+pub(super) async fn declare_many(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Json(wanted): Json<DeclaredMany>,
+) -> Result<Answered<Changed>, Refuses<(NotFound, Conflict)>> {
+    if !wanted.documents.each_once() {
+        return Err(Refusal::DeclaredTwice.into());
+    }
     let mut all = Vec::new();
     for one in wanted.documents {
         all.push(checked(&app, &caller.org, one.id, one.declared).await?);
@@ -86,20 +93,20 @@ pub(super) async fn declare_many(State(app): State<Arc<App>>, caller: Caller, Js
 }
 
 #[utoipa::path(get, path = "/v1/documents/{id}", params(DocumentAt))]
-pub(super) async fn document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Answered<Document>, Refusal> {
-    app.db.document(&caller.org, at.id).await?.map(Document::from).map(Answered).ok_or(Refusal::NoSuchDocument)
+pub(super) async fn document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Answered<Document>, Refuses<NotFound>> {
+    Ok(app.db.document(&caller.org, at.id).await?.map(Document::from).map(Answered).ok_or(Refusal::NoSuchDocument)?)
 }
 
 #[utoipa::path(post, path = "/v1/documents/states")]
-pub(super) async fn states(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<StatesWanted>) -> Result<Answered<Changed>, Refusal> {
+pub(super) async fn states(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<StatesWanted>) -> Result<Answered<Changed>, Refuses<()>> {
     let found = app.db.documents(&caller.org, wanted.documents.as_ref()).await?;
     Ok(Answered(Changed { documents: found.into_iter().map(Document::from).collect() }))
 }
 
 #[utoipa::path(delete, path = "/v1/documents/{id}", params(DocumentAt))]
-pub(super) async fn forget_document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Forgotten, Refusal> {
+pub(super) async fn forget_document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Forgotten, Refuses<NotFound>> {
     if !app.db.forget_document(&caller.org, at.id).await? {
-        return Err(Refusal::NoSuchDocument);
+        return Err(Refusal::NoSuchDocument.into());
     }
     app.wake.notify_one();
     Ok(Forgotten)

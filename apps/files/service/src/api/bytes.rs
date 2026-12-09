@@ -1,6 +1,7 @@
 use super::answer::{Answered, Binary, FileBytes, Octets, Pdf, Zip};
+use super::body::Json;
 use super::caller::Caller;
-use super::refusal::Refusal;
+use super::refusal::{NotFound, NotInRange, Refusal, Refuses, TooLarge, Unprocessable};
 use super::values::{FileAt, RangeAsked};
 use super::wire::{Form, InForm, Link, LinkWanted, PdfWanted, ZipWanted};
 use super::zip::{self, Entry, LARGEST_ENTRY};
@@ -9,7 +10,6 @@ use crate::domain::{File, FileId};
 use crate::read::form::{FormError, Original};
 use crate::storage::link::Served;
 use crate::storage::store::StoreError;
-use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -30,7 +30,7 @@ pub(super) async fn bytes(
     Path(at): Path<FileAt>,
     Query(wanted): Query<InForm>,
     asked: RangeAsked,
-) -> Result<FileBytes, Refusal> {
+) -> Result<FileBytes, Refuses<(NotFound, NotInRange, Unprocessable)>> {
     let file = app.db.file(&caller.org, at.id).await?.ok_or(Refusal::NoSuchFile)?;
     let (key, media) = form_of(&app, &file, wanted.form).await?;
     let size = if key == file.key { u64::try_from(file.size).unwrap_or_default() } else { app.store.size(&key).await?.ok_or(FormError::NoSuchForm)? };
@@ -76,7 +76,7 @@ pub(super) async fn link(
     caller: Caller,
     Path(at): Path<FileAt>,
     Json(wanted): Json<LinkWanted>,
-) -> Result<Answered<Link>, Refusal> {
+) -> Result<Answered<Link>, Refuses<(NotFound, Unprocessable)>> {
     let file = app.db.file(&caller.org, at.id).await?.ok_or(Refusal::NoSuchFile)?;
     let (key, media) = form_of(&app, &file, wanted.form).await?;
     let now = OffsetDateTime::now_utc().replace_nanosecond(0).unwrap_or(OffsetDateTime::now_utc());
@@ -92,23 +92,23 @@ pub(super) async fn pdf(
     Query(wanted): Query<PdfWanted>,
     headers: HeaderMap,
     body: Body,
-) -> Result<Binary<Pdf>, Refusal> {
+) -> Result<Binary<Pdf>, Refuses<(NotFound, TooLarge, Unprocessable)>> {
     let media = headers.get(CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or(UNKNOWN_MEDIA).to_owned();
     let bytes = async { axum::body::to_bytes(body, LOOSE_MOST).await.map_err(|_| Refusal::from(StoreError::TooLarge(LOOSE_MOST as u64))) };
     Ok(Binary::of(app.forms.loose(&wanted.name, &media, bytes).await?))
 }
 
 #[utoipa::path(post, path = "/v1/zip")]
-pub(super) async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<ZipWanted>) -> Result<Binary<Zip>, Refusal> {
+pub(super) async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<ZipWanted>) -> Result<Binary<Zip>, Refuses<(NotFound, TooLarge)>> {
     let mut paths = HashSet::new();
     let distinct = wanted.entries.iter().map(|entry| &entry.path).chain(&wanted.directories).all(|path| paths.insert(path));
     if wanted.entries.is_empty() || wanted.entries.len() + wanted.directories.len() > PACKED_AT_ONCE || !distinct {
-        return Err(Refusal::BadEntries);
+        return Err(Refusal::BadEntries.into());
     }
     let ids: Vec<FileId> = wanted.entries.iter().map(|entry| entry.file).collect::<HashSet<_>>().into_iter().collect();
     let found = app.db.files(&caller.org, &ids).await?;
     if found.len() != ids.len() {
-        return Err(Refusal::NoSuchFile);
+        return Err(Refusal::NoSuchFile.into());
     }
     if found.iter().any(|file| u64::try_from(file.size).is_ok_and(|size| size > LARGEST_ENTRY)) {
         return Err(StoreError::TooLarge(LARGEST_ENTRY).into());

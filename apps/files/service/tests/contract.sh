@@ -39,8 +39,20 @@ service=$!
 forget() {
   kill "$service" 2>/dev/null || true
   wait "$service" 2>/dev/null || true
-  curl -fsS -o /dev/null -X DELETE "$FILES_FLOW_S3_ENDPOINT/$bucket" || true
   "${stores[@]}" exec -T database dropdb -U files --if-exists --force "$run" || true
+  python3 - "$FILES_FLOW_S3_ENDPOINT" "$bucket" <<'EMPTY'
+import html, re, sys, urllib.parse, urllib.request
+endpoint, run = sys.argv[1:]
+def asked(method, url):
+    with urllib.request.urlopen(urllib.request.Request(url, method=method)) as answer:
+        return answer.read().decode()
+for bucket in re.findall(r"<Name>([^<]+)</Name>", asked("GET", endpoint)):
+    if bucket == run or bucket.startswith(f"{run}-"):
+        while keys := re.findall(r"<Key>([^<]+)</Key>", asked("GET", f"{endpoint}/{bucket}?list-type=2")):
+            for key in keys:
+                asked("DELETE", f"{endpoint}/{bucket}/{urllib.parse.quote(html.unescape(key))}")
+        asked("DELETE", f"{endpoint}/{bucket}")
+EMPTY
 }
 trap forget EXIT
 

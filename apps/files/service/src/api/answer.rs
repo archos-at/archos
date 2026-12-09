@@ -12,7 +12,8 @@ use utoipa::openapi::schema::{KnownFormat, ObjectBuilder, Schema, SchemaFormat, 
 use utoipa::openapi::{Ref, RefOr};
 use utoipa::{IntoResponses, PartialSchema, ToSchema};
 
-const JSON: &str = "application/json";
+pub const JSON: &str = "application/json";
+pub const OCTETS: &str = "application/octet-stream";
 const ANY_MEDIA: &str = "*/*";
 
 pub type Responses = BTreeMap<String, RefOr<Described>>;

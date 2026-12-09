@@ -16,9 +16,9 @@ pub const LONGEST_NAME: usize = 255;
 pub const LONGEST_PATH: usize = 1024;
 pub const MOST_AT_ONCE: usize = 1000;
 
-static WITHOUT_CONTROL: Lazy<Regex> = lazy_regex!(r"^[^\u0000-\u001F\u007F-\u009F]*$");
+static WITHOUT_CONTROL: Lazy<Regex> = lazy_regex!(r"^[^\x00-\x1F\x7F-\x9F]*$");
 static RELATIVE_PATH: Lazy<Regex> = lazy_regex!(
-    r"^(?:\.{0,2}[^/\\.\u0000-\u001F\u007F-\u009F][^/\\\u0000-\u001F\u007F-\u009F]*|\.{3,}[^/\\\u0000-\u001F\u007F-\u009F]*)(?:/(?:\.{0,2}[^/\\.\u0000-\u001F\u007F-\u009F][^/\\\u0000-\u001F\u007F-\u009F]*|\.{3,}[^/\\\u0000-\u001F\u007F-\u009F]*))*$"
+    r"^(?:\.{0,2}[^/\\.\x00-\x1F\x7F-\x9F][^/\\\x00-\x1F\x7F-\x9F]*|\.{3,}[^/\\\x00-\x1F\x7F-\x9F]*)(?:/(?:\.{0,2}[^/\\.\x00-\x1F\x7F-\x9F][^/\\\x00-\x1F\x7F-\x9F]*|\.{3,}[^/\\\x00-\x1F\x7F-\x9F]*))*$"
 );
 
 fn text(pattern: &Regex, longest: usize) -> RefOr<Schema> {
@@ -158,12 +158,8 @@ impl PartialSchema for PageNumber {
 impl ToSchema for PageNumber {}
 
 #[derive(Debug, thiserror::Error)]
-pub enum BadBatch {
-    #[error("at most {MOST_AT_ONCE} documents fit in one request")]
-    TooMany,
-    #[error("a request declares each document once")]
-    Twice,
-}
+#[error("at most {MOST_AT_ONCE} documents fit in one request")]
+pub struct TooMany;
 
 fn at_most<T: ToSchema>() -> RefOr<Schema> {
     ArrayBuilder::new().items(Ref::from_schema_name(T::name())).max_items(Some(MOST_AT_ONCE)).into()
@@ -179,17 +175,17 @@ fn with_items<T: ToSchema>(schemas: &mut Vec<(String, RefOr<Schema>)>) {
 pub struct Declarations(Vec<DeclaredAs>);
 
 impl TryFrom<Vec<DeclaredAs>> for Declarations {
-    type Error = BadBatch;
+    type Error = TooMany;
 
-    fn try_from(declarations: Vec<DeclaredAs>) -> Result<Self, BadBatch> {
-        if declarations.len() > MOST_AT_ONCE {
-            return Err(BadBatch::TooMany);
-        }
-        let mut ids = HashSet::with_capacity(declarations.len());
-        if !declarations.iter().all(|declared| ids.insert(declared.id)) {
-            return Err(BadBatch::Twice);
-        }
-        Ok(Self(declarations))
+    fn try_from(declarations: Vec<DeclaredAs>) -> Result<Self, TooMany> {
+        if declarations.len() > MOST_AT_ONCE { Err(TooMany) } else { Ok(Self(declarations)) }
+    }
+}
+
+impl Declarations {
+    pub fn each_once(&self) -> bool {
+        let mut ids = HashSet::with_capacity(self.0.len());
+        self.0.iter().all(|declared| ids.insert(declared.id))
     }
 }
 
@@ -219,10 +215,10 @@ impl ToSchema for Declarations {
 pub struct DocumentIds(Vec<DocumentId>);
 
 impl TryFrom<Vec<DocumentId>> for DocumentIds {
-    type Error = BadBatch;
+    type Error = TooMany;
 
-    fn try_from(ids: Vec<DocumentId>) -> Result<Self, BadBatch> {
-        if ids.len() > MOST_AT_ONCE { Err(BadBatch::TooMany) } else { Ok(Self(ids)) }
+    fn try_from(ids: Vec<DocumentId>) -> Result<Self, TooMany> {
+        if ids.len() > MOST_AT_ONCE { Err(TooMany) } else { Ok(Self(ids)) }
     }
 }
 
