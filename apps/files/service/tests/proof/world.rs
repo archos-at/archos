@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::{self, Display};
 use std::io::Write;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as Shared};
 use std::time::{Duration, Instant};
@@ -75,6 +75,20 @@ pub struct Sample {
     pub name: &'static str,
     pub pages: i32,
     pub bytes: Bytes,
+}
+
+fn read(pdfs: &Path, &(name, pages): &(&'static str, i32)) -> Fallible<Sample> {
+    let path = pdfs.join(name).join("doc.pdf");
+    let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(Sample { name, pages, bytes: bytes.into() })
+}
+
+fn made(&(name, pages): &(&'static str, i32)) -> Sample {
+    let written: Vec<String> = (1..=pages)
+        .map(|page| format!("{name}\nSeite {page} von {pages}\nDie Waende sind aus Ziegel, die Decken aus Stahlbeton.\nRaum {page}.01 Buero"))
+        .collect();
+    let shown: Vec<(&str, usize)> = written.iter().map(|text| (text.as_str(), 0)).collect();
+    Sample { name, pages, bytes: testing::pdf::of(&shown).into() }
 }
 
 #[derive(Debug, Clone)]
@@ -326,7 +340,6 @@ impl World {
         let endpoint = setting("FILES_PROOF_S3_ENDPOINT")?;
         let index_url = setting("FILES_PROOF_QDRANT_URL")?;
         let cache_url = setting("FILES_PROOF_REDIS_URL")?;
-        let pdfs = PathBuf::from(setting("FILES_PROOF_PDFS")?);
         let out = PathBuf::from(setting("FILES_PROOF_OUT")?).join(scenario);
         let (server, _) = control_url.rsplit_once('/').ok_or("FILES_PROOF_DATABASE_URL names no database")?;
         let database = format!("proof_{scenario}");
@@ -355,12 +368,10 @@ impl World {
         let qdrant = Qdrant::from_url(&index_url).skip_compatibility_check().build()?;
         let _ = std::fs::remove_dir_all(&out);
         std::fs::create_dir_all(&out)?;
-        let read = |(name, pages): &(&'static str, i32)| -> Fallible<Sample> {
-            let path = pdfs.join(name).join("doc.pdf");
-            let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-            Ok(Sample { name, pages: *pages, bytes: bytes.into() })
+        let corpus = match std::env::var_os("FILES_PROOF_PDFS") {
+            Some(pdfs) => PAGES.iter().map(|sample| read(Path::new(&pdfs), sample)).collect::<Fallible<Vec<_>>>()?,
+            None => PAGES.iter().map(made).collect(),
         };
-        let corpus = PAGES.iter().map(read).collect::<Fallible<Vec<_>>>()?;
         let db = PgPool::connect_lazy(&database_url)?;
         let outside = Outside::default();
         let provider = TcpListener::bind("127.0.0.1:0").await?;
