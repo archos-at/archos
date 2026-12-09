@@ -1,10 +1,14 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
 import { FILES_CONVERTING_AT_ONCE, filesDbConnections } from "../config/files";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { pullPolicyFor } from "../config/images";
-import { BACKFILL_POD, PORT, QDRANT } from "../constants";
+import { BACKFILL_POD, JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, PORT, QDRANT } from "../constants";
+import { FILES_RUNTIME_ROLE } from "../data/postgres";
 import { commonLabels } from "../platform/namespaces";
 import { scrapeAnnotations } from "../platform/scrape";
 import { type RolloutProfile, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
@@ -15,7 +19,7 @@ import { openrouterKeyEnv } from "./model-keys";
 import { posthogDeploymentEnv } from "./posthog-env";
 import { FILES_ADDRESS, filesUrl } from "./files-address";
 import { FILES_ALERT_RULES, filesAlertRules } from "./files-alerts";
-import { objectName } from "../names";
+import { logicalName, objectName } from "../names";
 import { API_TIER, CHAT_TIER } from "./tier-names";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -42,6 +46,14 @@ export const FILES = {
   maxBytes: MEMORY_GIB * 1024 ** 3 * FILE_BYTES_PER_MEMORY,
 } as const;
 
+export const FILES_MIGRATIONS_DIR = resolve(__dirname, "../../../../apps/files/service/migrations");
+
+export function filesMigrateJobName(dir = FILES_MIGRATIONS_DIR): string {
+  const hash = createHash("sha256");
+  for (const file of readdirSync(dir).sort()) hash.update(file).update(readFileSync(join(dir, file)));
+  return `${logicalName("files-migrate")}-${hash.digest("hex").slice(0, 10)}`;
+}
+
 export const FILES_PROBES = { alive: "/livez", ready: "/readyz", metrics: "/metrics" } as const;
 
 export const FILES_ROLLOUT: RolloutProfile = {
@@ -56,6 +68,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
   return [
     { name: "FILES_LISTEN", value: `0.0.0.0:${FILES.port}` },
     sref("FILES_DATABASE_URL"),
+    { name: "FILES_MIGRATES_AT_START", value: "false" },
     sref("INTERNAL_API_TOKEN"),
     sref("FILES_WEB_TOKEN"),
     sref("FILES_AGENT_TOKEN"),
@@ -101,6 +114,7 @@ export interface Files {
   service: k8s.core.v1.Service;
   pdb: k8s.policy.v1.PodDisruptionBudget;
   alerts: k8s.core.v1.ConfigMap;
+  migrate: k8s.batch.v1.Job;
   url: pulumi.Output<string>;
 }
 
@@ -109,6 +123,42 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
   const labels = commonLabels(name);
   const image = cfg.files.image;
   const shutdown = gracefulShutdown(FILES_ROLLOUT);
+  const migrate = new k8s.batch.v1.Job(
+    filesMigrateJobName(),
+    {
+      metadata: { namespace: w.namespace, annotations: { "pulumi.com/deletionPropagationPolicy": "background" } },
+      spec: {
+        backoffLimit: JOB_DEFAULTS.backoffLimit,
+        ttlSecondsAfterFinished: JOB_DEFAULTS.ttlSecondsAfterFinished,
+        template: {
+          metadata: { labels: commonLabels(logicalName("files-migrate")) },
+          spec: {
+            enableServiceLinks: false,
+            automountServiceAccountToken: false,
+            imagePullSecrets: w.imagePullSecrets,
+            restartPolicy: "OnFailure",
+            securityContext: { runAsNonRoot: true, runAsUser: uid, runAsGroup: uid },
+            ...onNodeGroup(cfg.nodeGroups.app),
+            containers: [
+              {
+                name: "migrate",
+                image,
+                imagePullPolicy: pullPolicyFor(image),
+                securityContext: { ...hardenedContainerSecurityContext(), readOnlyRootFilesystem: true },
+                command: ["/usr/local/bin/files", "migrate"],
+                env: [
+                  srefAs("FILES_DATABASE_URL", "FILES_MIGRATION_DATABASE_URL"),
+                  { name: "FILES_RUNTIME_ROLE", value: FILES_RUNTIME_ROLE },
+                ],
+                resources: scaledCpuRequest(LIGHT_WORKER_RESOURCES),
+              },
+            ],
+          },
+        },
+      },
+    },
+    { provider: w.provider, dependsOn: [secrets.secret, ...dependsOn], ignoreChanges: ["spec"] },
+  );
 
   const deployment = new k8s.apps.v1.Deployment(
     name,
@@ -147,7 +197,7 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
         },
       },
     },
-    { provider: w.provider, dependsOn: [secrets.secret, ...dependsOn] },
+    { provider: w.provider, dependsOn: [secrets.secret, migrate, ...dependsOn] },
   );
 
   const service = new k8s.core.v1.Service(
@@ -168,5 +218,5 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
     },
     { provider: w.provider },
   );
-  return { deployment, service, pdb, alerts, url: pulumi.output(filesUrl()) };
+  return { deployment, service, pdb, alerts, migrate, url: pulumi.output(filesUrl()) };
 }

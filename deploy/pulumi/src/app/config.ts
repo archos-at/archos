@@ -2,7 +2,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
 import { APP_DEFAULTS, LANGFUSE, PORT, QDRANT } from "../constants";
-import { APP_DB, CHECKPOINTS_DB, FILES_DB, FILES_ROLE, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
+import { APP_DB, CHECKPOINTS_DB, FILES_DB, FILES_ROLE, FILES_RUNTIME_ROLE, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
 import { FRONTEND_DRAIN_SECONDS, secretChecksum } from "../platform/rollout";
 import { frontendLangfuseEnv, LANGFUSE_SECRETS_NAME, LANGFUSE_SECRET_KEYS } from "../platform/langfuse";
 import { logicalName, objectName } from "../names";
@@ -107,7 +107,12 @@ export function buildSecrets(w: AppWiring): AppSecrets {
       as: { user: RUNTIME_ROLE, password: cfg.postgres.runtimePassword },
     }),
     APP_MIGRATION_DATABASE_URL: w.dsn({ db: APP_DB, via: "direct" }),
-    FILES_DATABASE_URL: w.dsn({ db: FILES_DB, via: "direct", as: { user: FILES_ROLE, password: cfg.postgres.filesPassword } }),
+    FILES_DATABASE_URL: w.dsn({
+      db: FILES_DB,
+      via: "direct",
+      as: { user: FILES_RUNTIME_ROLE, password: cfg.postgres.filesRuntimePassword },
+    }),
+    FILES_MIGRATION_DATABASE_URL: w.dsn({ db: FILES_DB, via: "direct", as: { user: FILES_ROLE, password: cfg.postgres.filesPassword } }),
     QDRANT_API_KEY: cfg.qdrant.apiKey,
   };
 

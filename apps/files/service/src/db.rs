@@ -12,6 +12,13 @@ use std::time::Duration;
 
 const SCHEMA: &str = "files";
 const MIGRATIONS_APPLIED: &str = "files._sqlx_migrations";
+const RUNTIME_GRANTS: [&str; 5] = [
+    "GRANT USAGE ON SCHEMA files TO %I",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA files TO %I",
+    "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA files TO %I",
+    "ALTER DEFAULT PRIVILEGES IN SCHEMA files GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I",
+    "ALTER DEFAULT PRIVILEGES IN SCHEMA files GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I",
+];
 const MAX_CRASHES: i16 = 3;
 const FIRST_DELAY_SECONDS: f64 = 5.0;
 const REFUSED_FIRST: Duration = Duration::from_secs(5);
@@ -68,13 +75,27 @@ pub enum DbError {
 
 impl Db {
     pub async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
+        Self::migrate(url, None).await?;
+        Self::reach(url, connections).await
+    }
+
+    pub async fn migrate(url: &str, runtime_role: Option<&str>) -> Result<(), DbError> {
         let reached: PgConnectOptions = url.parse()?;
-        let mut migrating = PgConnection::connect_with(&reached).await?;
+        let mut owner = PgConnection::connect_with(&reached).await?;
         let mut migrations = sqlx::migrate!();
         migrations.create_schema(SCHEMA);
         migrations.dangerous_set_table_name(MIGRATIONS_APPLIED);
-        migrations.run(&mut migrating).await?;
-        migrating.close().await?;
+        migrations.run(&mut owner).await?;
+        for grant in runtime_role.into_iter().flat_map(|role| RUNTIME_GRANTS.map(|grant| (grant, role))) {
+            let granted: String = sqlx::query_scalar("SELECT format($1, $2::text)").bind(grant.0).bind(grant.1).fetch_one(&mut owner).await?;
+            sqlx::query(AssertSqlSafe(granted)).execute(&mut owner).await?;
+        }
+        owner.close().await?;
+        Ok(())
+    }
+
+    pub async fn reach(url: &str, connections: u32) -> Result<Self, DbError> {
+        let reached: PgConnectOptions = url.parse()?;
         let bounded = reached.options([("statement_timeout", STATEMENT_TIMEOUT)]);
         let pool = PgPoolOptions::new().max_connections(connections).acquire_timeout(ACQUIRE_WITHIN).connect_with(bounded).await?;
         Ok(Self { pool, patience: Patience::FULL })

@@ -56,6 +56,8 @@ export const FILES_DB = "files";
 
 export const FILES_ROLE = "files";
 
+export const FILES_RUNTIME_ROLE = "files_rw";
+
 export const CNPG_CHART_VERSION = "0.29.2";
 
 export const CNPG_OPERATOR_VERSION = "1.30.2";
@@ -205,6 +207,16 @@ export function installPostgres(
     { provider },
   );
 
+  const filesRuntimeCredentials = new k8s.core.v1.Secret(
+    "pg-files-runtime-credentials",
+    {
+      metadata: { name: `${CLUSTER_NAME}-files-runtime-credentials`, namespace },
+      type: "kubernetes.io/basic-auth",
+      stringData: { username: FILES_RUNTIME_ROLE, password: cfg.postgres.filesRuntimePassword },
+    },
+    { provider },
+  );
+
   const backupSecretName = objectName("pgBackupSecret"); // pragma: allowlist secret
   const backupSecret = cfg.postgres.backups.enabled
     ? installBackupSecret("pg-backup-s3", backupSecretName, namespace, provider, {
@@ -244,6 +256,7 @@ export function installPostgres(
             ? [{ name: LANGFUSE.databaseUser, passwordSecret: langfuseCredentials.metadata.apply((m) => m!.name!) }]
             : []),
           { name: FILES_ROLE, passwordSecret: filesCredentials.metadata.apply((m) => m!.name!) },
+          { name: FILES_RUNTIME_ROLE, passwordSecret: filesRuntimeCredentials.metadata.apply((m) => m!.name!) },
         ],
         enableSuperuserAccess: true,
         backups: cfg.postgres.backups,

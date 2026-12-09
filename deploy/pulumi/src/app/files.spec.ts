@@ -39,6 +39,7 @@ const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SERVICE = "kubernetes:core/v1:Service";
 const CONFIG_MAP = "kubernetes:core/v1:ConfigMap";
+const JOB = "kubernetes:batch/v1:Job";
 const ROUTE = "kubernetes:gateway.networking.k8s.io/v1:HTTPRoute";
 type EnvVar = { name: string; value?: string; valueFrom?: { secretKeyRef: { name: string; key: string } } };
 
@@ -86,6 +87,7 @@ describe("files", () => {
     await new Promise((done) => files.service.id.apply(done));
     await new Promise((done) => files.pdb.id.apply(done));
     await new Promise((done) => files.alerts.id.apply(done));
+    await new Promise((done) => files.migrate.id.apply(done));
     const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
     env = await resolve(spec.template.spec.containers[0].env);
   });
@@ -106,6 +108,33 @@ describe("files", () => {
     expect(filesDbConnections()).toBe(2 + 3);
     expect(filesPgConnections(files)).toBe((2 + 1) * 5);
     expect(env.find((e) => e.name === "FILES_DB_CONNECTIONS")?.value).toBe("5");
+  });
+
+  it("migrates its schema in a Job as the owning role, which grants the pods' role its rows and nothing more", async () => {
+    const { filesMigrateJobName } = await import("./files");
+    const job = await resolve(find(JOB, filesMigrateJobName()).inputs.spec);
+    const c = job.template.spec.containers[0];
+
+    expect(c.command).toEqual(["/usr/local/bin/files", "migrate"]);
+    expect(c.env).toEqual([
+      { name: "FILES_DATABASE_URL", valueFrom: { secretKeyRef: { name: secretName, key: "FILES_MIGRATION_DATABASE_URL" } } },
+      { name: "FILES_RUNTIME_ROLE", value: "files_rw" },
+    ]);
+    expect(c.securityContext.readOnlyRootFilesystem).toBe(true);
+    expect(env.find((e) => e.name === "FILES_MIGRATES_AT_START")?.value).toBe("false");
+    expect(env.find((e) => e.name === "FILES_DATABASE_URL")?.valueFrom?.secretKeyRef.key).toBe("FILES_DATABASE_URL");
+  });
+
+  it("names its migration Job by the migrations, so a new one runs only when they change", async () => {
+    const { filesMigrateJobName } = await import("./files");
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(join(tmpdir(), "files-migrations-"));
+    writeFileSync(join(dir, "first"), "one change");
+    const before = filesMigrateJobName(dir);
+    expect(filesMigrateJobName(dir)).toBe(before);
+    writeFileSync(join(dir, "second"), "another change");
+    expect(filesMigrateJobName(dir)).not.toBe(before);
   });
 
   it("runs as the image's non-root user with a read-only root, no token and no service links", async () => {

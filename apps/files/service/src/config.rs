@@ -44,6 +44,24 @@ pub struct Config {
     pub web_app: Option<Url>,
     pub office_converter: Option<Url>,
     pub drawing_converter: Option<Url>,
+    pub migrates_at_start: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Migration {
+    pub database_url: Secret,
+    pub runtime_role: Option<String>,
+}
+
+impl Migration {
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+    }
+
+    pub fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let database_url = setting("FILES_DATABASE_URL").ok_or_else(|| ConfigError(vec!["FILES_DATABASE_URL is not set".to_owned()]))?;
+        Ok(Self { database_url: Secret::from(database_url), runtime_role: setting("FILES_RUNTIME_ROLE") })
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -172,6 +190,14 @@ impl Config {
                 "FILES_CONVERTING_AT_ONCE ({converting_at_once}) must stay below FILES_DB_CONNECTIONS ({db_connections}): each conversion holds a connection while it runs"
             ));
         }
+        let migrates_at_start = match setting("FILES_MIGRATES_AT_START").as_deref() {
+            None | Some("true") => true,
+            Some("false") => false,
+            Some(other) => {
+                wrong.push(format!("FILES_MIGRATES_AT_START is neither true nor false: {other}"));
+                true
+            }
+        };
         if callers.web == callers.agent || callers.web == token || callers.agent == token {
             wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and INTERNAL_API_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
@@ -203,6 +229,7 @@ impl Config {
                     web_app,
                     office_converter,
                     drawing_converter,
+                    migrates_at_start,
                 })
             }
             _ => Err(ConfigError(wrong)),
@@ -243,6 +270,28 @@ mod tests {
         assert_eq!(settled(&[("FILES_CONVERTING_AT_ONCE", "4")])?.db_connections, 7);
         assert_eq!(settled(&[("FILES_AT_ONCE", "30")])?.db_connections, 5);
         assert_eq!(settled(&[("FILES_DB_CONNECTIONS", "6")])?.db_connections, 6);
+        Ok(())
+    }
+
+    #[test]
+    fn the_service_migrates_its_schema_at_start_unless_a_job_does() -> Result<(), ConfigError> {
+        assert!(settled(&[])?.migrates_at_start);
+        assert!(!settled(&[("FILES_MIGRATES_AT_START", "false")])?.migrates_at_start);
+        let refused = settled(&[("FILES_MIGRATES_AT_START", "no")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
+        assert!(refused.contains("FILES_MIGRATES_AT_START is neither true nor false: no"), "{refused}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_migration_needs_only_the_owners_address_and_names_the_role_it_grants_to() -> Result<(), ConfigError> {
+        let migration = Migration::from(|name| match name {
+            "FILES_DATABASE_URL" => Some("postgres://files:secret@db/files".to_owned()),
+            "FILES_RUNTIME_ROLE" => Some("files_rw".to_owned()),
+            _ => None,
+        })?;
+        assert_eq!((migration.database_url.exposed(), migration.runtime_role.as_deref()), ("postgres://files:secret@db/files", Some("files_rw")));
+        assert!(!format!("{migration:?}").contains("secret@"));
+        assert!(Migration::from(|_| None).is_err());
         Ok(())
     }
 

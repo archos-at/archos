@@ -1,7 +1,7 @@
 use futures::FutureExt;
 use service::allowance::Allowances;
 use service::breaker::Breakers;
-use service::config::Config;
+use service::config::{Config, Migration};
 use service::db::Db;
 use service::embedding::Embedder;
 use service::form::{Converters, Forms};
@@ -31,6 +31,7 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
 const DEFAULT_LOG: &str = "info";
+const MIGRATE: &str = "migrate";
 const LAST_TRACES_WITHIN: Duration = Duration::from_secs(10);
 const DRAINED_WITHIN: Duration = Duration::from_secs(40);
 
@@ -43,9 +44,20 @@ enum Ended {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().json().with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG))).init();
+    if std::env::args().nth(1).as_deref() == Some(MIGRATE) {
+        let migration = Migration::from_env()?;
+        Db::migrate(migration.database_url.exposed(), migration.runtime_role.as_deref()).await?;
+        info!(granted_to = migration.runtime_role.as_deref(), "the schema is migrated");
+        return Ok(());
+    }
     let meters = meters::install()?;
     let config = Config::from_env()?;
-    let db = Db::connect(config.database_url.exposed(), config.db_connections).await?.patient(config.patience);
+    let db = if config.migrates_at_start {
+        Db::connect(config.database_url.exposed(), config.db_connections).await?
+    } else {
+        Db::reach(config.database_url.exposed(), config.db_connections).await?
+    }
+    .patient(config.patience);
     let store = Store::s3(&config.bucket, config.max_bytes)?;
     let forms = Forms::new(Converters {
         office: config.office_converter,
