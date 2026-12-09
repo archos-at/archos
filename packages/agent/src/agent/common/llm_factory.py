@@ -61,6 +61,23 @@ def _with_openrouter_structured_defaults(extra_body: Any) -> dict[str, Any]:
     return merged
 
 
+def _is_strict_schema(response_format: Any) -> bool:
+    if not isinstance(response_format, dict) or response_format.get("type") != "json_schema":
+        return False
+    schema = response_format.get("json_schema")
+    return isinstance(schema, dict) and schema.get("strict") is True
+
+
+def _without_response_healing(extra_body: dict[str, Any]) -> dict[str, Any]:
+    kept = dict(extra_body)
+    plugins = [
+        plugin
+        for plugin in kept.pop("plugins", None) or []
+        if not (isinstance(plugin, dict) and plugin.get("id") == _RESPONSE_HEALING_PLUGIN["id"])
+    ]
+    return {**kept, "plugins": plugins} if plugins else kept
+
+
 def llm_targets_openrouter(llm: Any) -> bool:
     return targets_openrouter(_llm_base_url(llm))
 
@@ -127,6 +144,8 @@ def prepare_request(llm: Any, messages: Any, kwargs: dict[str, Any]) -> Any:
         organization_id=_request_organization_id(),
         model=model,
     )
+    if _is_strict_schema(kwargs.get("response_format")):
+        extra_body = _without_response_healing(merged_base if extra_body is None else extra_body)
     if extra_body is not None:
         kwargs["extra_body"] = extra_body
     return normalized

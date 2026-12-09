@@ -911,8 +911,9 @@ generous against a ~2.3k-token prompt returning ≤4 short strings.
 The handler is a strict-JSON structured-output call over
 `(query, answer, project profile)` with `FollowUpsPayload` as the schema —
 the same mechanism as `ReflectionOutput` (`reflection.py:71-81`,
-`strict_json_response_format`, `reflection.py:320`) and the same
-response-healing fallback (`reflection.py:322-324`).
+`strict_json_response_format`, `reflection.py:320`). Its request goes out
+without OpenRouter's response-healing plugin, as every strict-schema request
+does ([`llm-providers.md`](llm-providers.md#caveats)).
 
 **Its prompt is the existing rules, not new ones.** `_FOLLOW_UPS_RULE`
 (`cards/catalog.py:135-140`), the anchoring-and-spread paragraph
