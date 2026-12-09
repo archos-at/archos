@@ -9,3 +9,7 @@ SELECT setval('files.revision', greatest(
 ));
 
 ALTER TABLE files.document ALTER COLUMN revision SET DEFAULT nextval('files.revision');
+
+-- During a rollout the replicas it replaces still write revision + 1, so a revision moves past both.
+CREATE FUNCTION files.next_revision(revision bigint) RETURNS bigint LANGUAGE sql VOLATILE
+    AS $$ SELECT greatest(revision + 1, nextval('files.revision')) $$;

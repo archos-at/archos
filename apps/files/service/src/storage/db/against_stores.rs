@@ -148,6 +148,24 @@ async fn flow_db_a_document_declared_again_after_its_forgotten_life_was_told_out
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_a_replica_of_the_last_release_moved_past_the_revision_sequence_still_moves_forward() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+    let ahead: i64 = sqlx::query_scalar("UPDATE files.document SET revision = nextval('files.revision') + 1000 WHERE id = $1 RETURNING revision")
+        .bind(document.0)
+        .fetch_one(&world.pool)
+        .await?;
+
+    world.claimed(document).await?;
+
+    let claimed: i64 = sqlx::query_scalar("SELECT revision FROM files.document WHERE id = $1").bind(document.0).fetch_one(&world.pool).await?;
+    assert!(claimed > ahead, "the claim set revision {claimed}, below the {ahead} a replica of the last release wrote");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn flow_db_a_declaration_made_during_a_read_that_waits_is_worked_on_at_once() -> Fallible<()> {
     let world = World::open().await?;
     let file = world.stored("org_owner").await?;

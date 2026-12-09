@@ -198,7 +198,9 @@ writes the passages to the search index. A document moves through these states,
 each with a `revision` that only grows. Every revision is drawn from one sequence
 (`files.revision`), so a document forgotten and declared again under the same id
 starts its new life above every revision of the old one, even after the old
-life's tombstone was told and deleted:
+life's tombstone was told and deleted. A change takes `files.next_revision(revision)`,
+the larger of the next sequence value and the row's revision plus one, so a
+revision a replica of the last release wrote during a rollout is passed too:
 
 | State | Meaning |
 |---|---|

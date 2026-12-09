@@ -33,7 +33,7 @@ impl Db {
              ON CONFLICT (id) DO UPDATE SET file = EXCLUDED.file, scope = EXCLUDED.scope, name = EXCLUDED.name,
                  folder = EXCLUDED.folder, wanted = EXCLUDED.wanted, round = EXCLUDED.round, reading = EXCLUDED.reading,
                  bulk = EXCLUDED.bulk, gone = false, asked = d.asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, delays = 0,
-                 due = now(), revision = nextval('files.revision'), changed = now()
+                 due = now(), revision = files.next_revision(d.revision), changed = now()
              WHERE d.org = EXCLUDED.org
                AND (d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone)
                    IS DISTINCT FROM (EXCLUDED.file, EXCLUDED.scope, EXCLUDED.name, EXCLUDED.folder, EXCLUDED.wanted, EXCLUDED.round, EXCLUDED.reading, false)",
