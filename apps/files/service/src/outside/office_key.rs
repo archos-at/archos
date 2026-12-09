@@ -19,16 +19,16 @@ const MOST_HELD: u64 = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the office's own model key could not be fetched: {0}")]
-pub struct Unfetched(&'static str);
+pub(crate) struct Unfetched(&'static str);
 
 #[derive(Debug, Clone)]
-pub struct OfficeKey {
-    pub base_url: String,
-    pub key: Secret,
+pub(crate) struct OfficeKey {
+    pub(crate) base_url: String,
+    pub(crate) key: Secret,
 }
 
 #[derive(Clone)]
-pub struct OfficeKeys {
+pub(crate) struct OfficeKeys {
     http: Client,
     route: Url,
     token: Secret,
@@ -64,16 +64,16 @@ struct Credential {
 }
 
 impl OfficeKeys {
-    pub fn new(route: Url, token: Secret, reach: Reach) -> Result<Self, reqwest::Error> {
+    pub(crate) fn new(route: Url, token: Secret, reach: Reach) -> Result<Self, reqwest::Error> {
         let held = Cache::builder().max_capacity(MOST_HELD).expire_after(HeldLongerWhenThereIsOne).build();
         Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, reach, held })
     }
 
-    pub async fn of(&self, org: &Org) -> Result<Option<OfficeKey>, Unfetched> {
+    pub(crate) async fn of(&self, org: &Org) -> Result<Option<OfficeKey>, Unfetched> {
         self.held.try_get_with_by_ref(org, self.pulled(org)).await.map_err(|unfetched| *unfetched)
     }
 
-    pub async fn understander(&self, org: &Org, platform: &Understander) -> Result<Option<Understander>, Unfetched> {
+    pub(crate) async fn understander(&self, org: &Org, platform: &Understander) -> Result<Option<Understander>, Unfetched> {
         Ok(self.of(org).await?.map(|key| Understander { models: applied(&platform.models, &key), ..platform.clone() }))
     }
 
@@ -105,7 +105,7 @@ impl OfficeKeys {
     }
 }
 
-pub fn applied(platform: &Models, office: &OfficeKey) -> Models {
+pub(crate) fn applied(platform: &Models, office: &OfficeKey) -> Models {
     let mut models = platform.clone();
     let own_openrouter = on_openrouter(&office.base_url);
     for reading in [&mut models.transcription, &mut models.vision, &mut models.text] {

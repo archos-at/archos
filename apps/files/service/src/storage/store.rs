@@ -23,11 +23,11 @@ const ROOM_UNIT: u64 = 1 << 20;
 const LONGEST_BUCKET_NAME: usize = 63;
 const HASH_CHARACTERS: usize = 32;
 const LONGEST_TENANT_PREFIX: usize = LONGEST_BUCKET_NAME - HASH_CHARACTERS - 2;
-pub const DEFAULT_TENANT_PREFIX: &str = "grid-org-";
+pub(crate) const DEFAULT_TENANT_PREFIX: &str = "grid-org-";
 const REACHABLE_PROBE: &str = "reachable";
 
 #[derive(Debug, Clone)]
-pub struct Store {
+pub(crate) struct Store {
     objects: Arc<dyn ObjectStore>,
     room: Arc<Semaphore>,
     units: u32,
@@ -45,7 +45,7 @@ impl HttpConnector for Connections {
 }
 
 #[derive(Debug)]
-pub struct Held {
+pub(crate) struct Held {
     bytes: Bytes,
     _room: OwnedSemaphorePermit,
 }
@@ -65,12 +65,12 @@ impl AsRef<[u8]> for Held {
 }
 
 #[derive(Debug, Clone)]
-pub struct Bucket {
-    pub endpoint: String,
-    pub name: String,
-    pub region: String,
-    pub access_key: String,
-    pub secret_key: Secret,
+pub(crate) struct Bucket {
+    pub(crate) endpoint: String,
+    pub(crate) name: String,
+    pub(crate) region: String,
+    pub(crate) access_key: String,
+    pub(crate) secret_key: Secret,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,13 +99,13 @@ impl TenantBuckets {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Kept {
-    pub size: i64,
-    pub sha256: Digest,
+pub(crate) struct Kept {
+    pub(crate) size: i64,
+    pub(crate) sha256: Digest,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum StoreError {
+pub(crate) enum StoreError {
     #[error("object store: {0}")]
     Objects(#[from] object_store::Error),
     #[error("the upload broke off: {0}")]
@@ -115,7 +115,7 @@ pub enum StoreError {
 }
 
 impl StoreError {
-    pub fn is_defect(&self) -> bool {
+    pub(crate) fn is_defect(&self) -> bool {
         matches!(
             self,
             Self::Objects(
@@ -129,18 +129,18 @@ impl StoreError {
 }
 
 impl Store {
-    pub fn s3(bucket: &Bucket, room: u64) -> Result<Self, StoreError> {
+    pub(crate) fn s3(bucket: &Bucket, room: u64) -> Result<Self, StoreError> {
         let options = ClientOptions::new().with_allow_http(bucket.endpoint.starts_with("http://")).with_timeout_disabled().with_read_timeout(STALLED_AFTER);
         let connections = Connections(ReqwestConnector::default().connect(&options)?);
         let units = u32::try_from(room.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX >> 4).clamp(1, u32::MAX >> 4);
         Self::opened(bucket.clone(), connections, Arc::new(Semaphore::new(units as usize)), units)
     }
 
-    pub fn bucket(&self) -> &str {
+    pub(crate) fn bucket(&self) -> &str {
         &self.bucket.name
     }
 
-    pub fn in_bucket(&self, name: &str) -> Result<Self, StoreError> {
+    pub(crate) fn in_bucket(&self, name: &str) -> Result<Self, StoreError> {
         if name == self.bucket.name {
             return Ok(self.clone());
         }
@@ -162,7 +162,12 @@ impl Store {
         Ok(Self { objects: Arc::new(objects), room, units, bucket, connections })
     }
 
-    pub async fn keep<E: std::fmt::Display>(&self, key: &str, mut body: impl Stream<Item = Result<Bytes, E>> + Unpin, limit: u64) -> Result<Kept, StoreError> {
+    pub(crate) async fn keep<E: std::fmt::Display>(
+        &self,
+        key: &str,
+        mut body: impl Stream<Item = Result<Bytes, E>> + Unpin,
+        limit: u64,
+    ) -> Result<Kept, StoreError> {
         let mut upload = BufWriter::new(Arc::clone(&self.objects), Path::from(key)).with_max_concurrency(PARTS_IN_FLIGHT);
         let mut hash = Sha256::new();
         let mut size: u64 = 0;
@@ -189,18 +194,18 @@ impl Store {
         Ok(Kept { size: i64::try_from(size).map_err(|_| StoreError::TooLarge(limit))?, sha256: Digest(hash.finalize().to_vec()) })
     }
 
-    pub async fn held(&self, key: &str) -> Result<Held, StoreError> {
+    pub(crate) async fn held(&self, key: &str) -> Result<Held, StoreError> {
         let size = self.objects.head(&Path::from(key)).await?.size;
         let units = u32::try_from(size.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX).clamp(1, self.units);
         let room = Arc::clone(&self.room).acquire_many_owned(units).await.map_err(|_| StoreError::Upload("the service is stopping".to_owned()))?;
         Ok(Held { bytes: self.objects.get(&Path::from(key)).await?.bytes().await?, _room: room })
     }
 
-    pub async fn stream(&self, key: &str) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
+    pub(crate) async fn stream(&self, key: &str) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
         Ok(self.objects.get(&Path::from(key)).await?.into_stream())
     }
 
-    pub async fn digest(&self, key: &str) -> Result<Digest, StoreError> {
+    pub(crate) async fn digest(&self, key: &str) -> Result<Digest, StoreError> {
         let mut read = self.stream(key).await?;
         let mut hash = Sha256::new();
         while let Some(piece) = read.next().await {
@@ -209,12 +214,16 @@ impl Store {
         Ok(Digest(hash.finalize().to_vec()))
     }
 
-    pub async fn part(&self, key: &str, bytes: Range<u64>) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
+    pub(crate) async fn part(
+        &self,
+        key: &str,
+        bytes: Range<u64>,
+    ) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
         let wanted = GetOptions { range: Some(GetRange::Bounded(bytes)), ..GetOptions::default() };
         Ok(self.objects.get_opts(&Path::from(key), wanted).await?.into_stream())
     }
 
-    pub async fn size(&self, key: &str) -> Result<Option<u64>, StoreError> {
+    pub(crate) async fn size(&self, key: &str) -> Result<Option<u64>, StoreError> {
         match self.objects.head(&Path::from(key)).await {
             Ok(found) => Ok(Some(found.size)),
             Err(object_store::Error::NotFound { .. }) => Ok(None),
@@ -222,23 +231,23 @@ impl Store {
         }
     }
 
-    pub async fn put(&self, key: &str, bytes: Bytes) -> Result<(), StoreError> {
+    pub(crate) async fn put(&self, key: &str, bytes: Bytes) -> Result<(), StoreError> {
         self.objects.put(&Path::from(key), bytes.into()).await?;
         Ok(())
     }
 
-    pub async fn copy(&self, from: &str, to: &str) -> Result<(), StoreError> {
+    pub(crate) async fn copy(&self, from: &str, to: &str) -> Result<(), StoreError> {
         Ok(self.objects.copy(&Path::from(from), &Path::from(to)).await?)
     }
 
-    pub async fn reachable(&self) -> Result<(), StoreError> {
+    pub(crate) async fn reachable(&self) -> Result<(), StoreError> {
         match self.objects.head(&Path::from(REACHABLE_PROBE)).await {
             Ok(_) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(other) => Err(other.into()),
         }
     }
 
-    pub async fn discard(&self, key: &str) -> Result<(), StoreError> {
+    pub(crate) async fn discard(&self, key: &str) -> Result<(), StoreError> {
         match self.objects.delete(&Path::from(key)).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(other) => Err(other.into()),

@@ -7,11 +7,11 @@ use std::time::Duration;
 use tokio::time::{Instant, timeout};
 use tracing::{error, warn};
 
-pub const SILENT_AT_MOST: Duration = Duration::from_secs(300);
+pub(crate) const SILENT_AT_MOST: Duration = Duration::from_secs(300);
 const ANSWERED_WITHIN: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
-pub struct Heartbeat {
+pub(crate) struct Heartbeat {
     started: Instant,
     last_beat_millis: Arc<AtomicU64>,
 }
@@ -23,17 +23,17 @@ impl Default for Heartbeat {
 }
 
 impl Heartbeat {
-    pub fn beat(&self) {
+    pub(crate) fn beat(&self) {
         let now = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
         self.last_beat_millis.store(now, Ordering::Relaxed);
     }
 
-    pub fn silent_for(&self) -> Duration {
+    pub(crate) fn silent_for(&self) -> Duration {
         self.started.elapsed().saturating_sub(Duration::from_millis(self.last_beat_millis.load(Ordering::Relaxed)))
     }
 }
 
-pub fn alive(heartbeat: &Heartbeat) -> StatusCode {
+pub(crate) fn alive(heartbeat: &Heartbeat) -> StatusCode {
     let silent = heartbeat.silent_for();
     if silent <= SILENT_AT_MOST {
         return StatusCode::NO_CONTENT;
@@ -42,7 +42,7 @@ pub fn alive(heartbeat: &Heartbeat) -> StatusCode {
     StatusCode::SERVICE_UNAVAILABLE
 }
 
-pub async fn ready(db: &Db, store: &Store) -> StatusCode {
+pub(crate) async fn ready(db: &Db, store: &Store) -> StatusCode {
     let (database, objects) = tokio::join!(timeout(ANSWERED_WITHIN, db.reachable()), timeout(ANSWERED_WITHIN, store.reachable()));
     let database = database.map_err(|_| "no answer in time".to_owned()).and_then(|answered| answered.map_err(|error| error.to_string()));
     let objects = objects.map_err(|_| "no answer in time".to_owned()).and_then(|answered| answered.map_err(|error| error.to_string()));

@@ -35,11 +35,11 @@ fn fits(text: &str, pattern: &Regex, longest: usize) -> bool {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
-pub struct DocumentName(String);
+pub(crate) struct DocumentName(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("the document name must be 1 to {LONGEST_NAME} characters without control characters")]
-pub struct BadDocumentName;
+pub(crate) struct BadDocumentName;
 
 impl TryFrom<String> for DocumentName {
     type Error = BadDocumentName;
@@ -65,11 +65,11 @@ impl ToSchema for DocumentName {}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
-pub struct PackedPath(String);
+pub(crate) struct PackedPath(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a path in a ZIP is relative, of at most {LONGEST_PATH} characters, without control characters, backslashes or empty, '.' and '..' parts")]
-pub struct BadPackedPath;
+pub(crate) struct BadPackedPath;
 
 impl TryFrom<String> for PackedPath {
     type Error = BadPackedPath;
@@ -95,14 +95,14 @@ impl ToSchema for PackedPath {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "u32")]
-pub struct LinkSeconds(u32);
+pub(crate) struct LinkSeconds(u32);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a link lives 1 to {LONGEST_SECONDS} seconds")]
-pub struct BadLifetime;
+pub(crate) struct BadLifetime;
 
 impl LinkSeconds {
-    pub const fn get(self) -> u32 {
+    pub(crate) const fn get(self) -> u32 {
         self.0
     }
 }
@@ -159,7 +159,7 @@ impl ToSchema for PageNumber {}
 
 #[derive(Debug, thiserror::Error)]
 #[error("at most {MOST_AT_ONCE} documents fit in one request")]
-pub struct TooMany;
+pub(crate) struct TooMany;
 
 fn at_most<T: ToSchema>() -> RefOr<Schema> {
     ArrayBuilder::new().items(Ref::from_schema_name(T::name())).max_items(Some(MOST_AT_ONCE)).into()
@@ -172,7 +172,7 @@ fn with_items<T: ToSchema>(schemas: &mut Vec<(String, RefOr<Schema>)>) {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Vec<DeclaredAs>")]
-pub struct Declarations(Vec<DeclaredAs>);
+pub(crate) struct Declarations(Vec<DeclaredAs>);
 
 impl TryFrom<Vec<DeclaredAs>> for Declarations {
     type Error = TooMany;
@@ -183,7 +183,7 @@ impl TryFrom<Vec<DeclaredAs>> for Declarations {
 }
 
 impl Declarations {
-    pub fn each_once(&self) -> bool {
+    pub(crate) fn each_once(&self) -> bool {
         let mut ids = HashSet::with_capacity(self.0.len());
         self.0.iter().all(|declared| ids.insert(declared.id))
     }
@@ -212,7 +212,7 @@ impl ToSchema for Declarations {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Vec<DocumentId>")]
-pub struct DocumentIds(Vec<DocumentId>);
+pub(crate) struct DocumentIds(Vec<DocumentId>);
 
 impl TryFrom<Vec<DocumentId>> for DocumentIds {
     type Error = TooMany;

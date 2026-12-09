@@ -4,14 +4,14 @@ mod bytes;
 mod caller;
 mod documents;
 mod files;
-pub mod health;
+pub(crate) mod health;
 mod pages;
 mod refusal;
 mod values;
-pub mod wire;
+pub(crate) mod wire;
 mod zip;
 
-pub use caller::CallerKeys;
+pub(crate) use caller::CallerKeys;
 
 use crate::outside::provider::Secret;
 use crate::read::form::Forms;
@@ -41,7 +41,7 @@ use utoipa::OpenApi;
 use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt};
 use utoipa_axum::routes;
 
-pub const TOKEN: &str = "x-internal-token";
+pub(crate) const TOKEN: &str = "x-internal-token";
 const UNKNOWN_MEDIA: &str = "application/octet-stream";
 const PLATFORM: &str = "platform";
 const REQUEST_ID: &str = "x-request-id";
@@ -49,18 +49,18 @@ const BODY_STALLED_AFTER: std::time::Duration = std::time::Duration::from_secs(3
 const ANSWERED_WITHIN: std::time::Duration = std::time::Duration::from_secs(300);
 
 #[derive(Debug)]
-pub struct App {
-    pub db: Db,
-    pub store: Store,
-    pub tenant_buckets: TenantBuckets,
-    pub wake: Arc<Notify>,
-    pub callers: Callers,
-    pub max_bytes: u64,
-    pub forms: Forms,
-    pub signer: Signer,
-    pub opened: picture::Opened,
-    pub heartbeat: Heartbeat,
-    pub meters: PrometheusHandle,
+pub(crate) struct App {
+    pub(crate) db: Db,
+    pub(crate) store: Store,
+    pub(crate) tenant_buckets: TenantBuckets,
+    pub(crate) wake: Arc<Notify>,
+    pub(crate) callers: Callers,
+    pub(crate) max_bytes: u64,
+    pub(crate) forms: Forms,
+    pub(crate) signer: Signer,
+    pub(crate) opened: picture::Opened,
+    pub(crate) heartbeat: Heartbeat,
+    pub(crate) meters: PrometheusHandle,
 }
 
 impl App {
@@ -70,10 +70,10 @@ impl App {
 }
 
 #[derive(Debug, Clone)]
-pub struct Callers {
-    pub web: Secret,
-    pub agent: Secret,
-    pub keys: CallerKeys,
+pub(crate) struct Callers {
+    pub(crate) web: Secret,
+    pub(crate) agent: Secret,
+    pub(crate) keys: CallerKeys,
 }
 
 #[derive(Debug, OpenApi)]
@@ -123,13 +123,13 @@ fn answered() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(bytes::zip))
 }
 
-pub fn contract() -> utoipa::openapi::OpenApi {
+pub(crate) fn contract() -> utoipa::openapi::OpenApi {
     let mut contract = OpenApiRouter::<Arc<App>>::with_openapi(Contract::openapi()).merge(streamed()).merge(answered()).split_for_parts().1;
     refusal::state_what_bodies_refuse(&mut contract);
     contract
 }
 
-pub fn router(app: Arc<App>) -> Router {
+pub(crate) fn router(app: Arc<App>) -> Router {
     let streamed = streamed().layer(RequestBodyTimeoutLayer::new(BODY_STALLED_AFTER));
     let answered = answered().layer(TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, ANSWERED_WITHIN));
     let (api, _) = OpenApiRouter::with_openapi(Contract::openapi()).merge(streamed).merge(answered).split_for_parts();

@@ -8,7 +8,7 @@ use tracing::warn;
 use uuid::Uuid;
 
 impl Db {
-    pub async fn declare(&self, new: &Declaration) -> Result<Declared, DbError> {
+    pub(crate) async fn declare(&self, new: &Declaration) -> Result<Declared, DbError> {
         Ok(match self.declare_all(&new.org, std::slice::from_ref(new)).await? {
             Ok(mut documents) => documents.pop().map_or(Declared::IdTaken, |document| Declared::Known(Box::new(document))),
             Err(NotDeclared::NoSuchFile) => Declared::NoSuchFile,
@@ -16,7 +16,7 @@ impl Db {
         })
     }
 
-    pub async fn declare_all(&self, org: &Org, all: &[Declaration]) -> Result<Result<Vec<Document>, NotDeclared>, DbError> {
+    pub(crate) async fn declare_all(&self, org: &Org, all: &[Declaration]) -> Result<Result<Vec<Document>, NotDeclared>, DbError> {
         let ids: Vec<Uuid> = all.iter().map(|new| new.id.0).collect();
         let files: Vec<Uuid> = all.iter().map(|new| new.file.0).collect();
         let mut change = self.pool.begin().await?;
@@ -97,7 +97,7 @@ impl Db {
         Ok(Ok(declared))
     }
 
-    pub async fn document(&self, org: &Org, id: DocumentId) -> Result<Option<Document>, DbError> {
+    pub(crate) async fn document(&self, org: &Org, id: DocumentId) -> Result<Option<Document>, DbError> {
         let found = sqlx::query_as::<_, Document>(documents!(
             "SELECT",
             "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = $1 AND d.org = $2 AND NOT d.gone"
@@ -105,19 +105,19 @@ impl Db {
         Ok(found.bind(id).bind(org).fetch_optional(&self.pool).await?)
     }
 
-    pub async fn documents(&self, org: &Org, ids: &[DocumentId]) -> Result<Vec<Document>, DbError> {
+    pub(crate) async fn documents(&self, org: &Org, ids: &[DocumentId]) -> Result<Vec<Document>, DbError> {
         let found =
             sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1) AND d.org = $2 AND NOT d.gone"));
         Ok(readable(found.bind(ids).bind(org).fetch_all(&self.pool).await?))
     }
 
-    pub async fn forget_document(&self, org: &Org, id: DocumentId) -> Result<bool, DbError> {
+    pub(crate) async fn forget_document(&self, org: &Org, id: DocumentId) -> Result<bool, DbError> {
         let forgotten =
             sqlx::query(AssertSqlSafe(format!("{FORGET_DOCUMENTS} WHERE id = $1 AND org = $2 AND NOT gone"))).bind(id).bind(org).execute(&self.pool).await?;
         Ok(forgotten.rows_affected() > 0)
     }
 
-    pub async fn topics(&self, org: &Org, most: i64) -> Result<Vec<String>, DbError> {
+    pub(crate) async fn topics(&self, org: &Org, most: i64) -> Result<Vec<String>, DbError> {
         let known = sqlx::query_scalar::<_, String>(
             "SELECT DISTINCT topic FROM files.document d, jsonb_array_elements_text(d.learned #> '{document,facts,topics}') AS topic
              WHERE d.org = $1 AND NOT d.gone ORDER BY topic LIMIT $2",

@@ -5,8 +5,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-pub const DIGEST_CHARS: usize = 16_000;
-pub const PERMIT_CHARS: usize = 24_000;
+pub(crate) const DIGEST_CHARS: usize = 16_000;
+pub(crate) const PERMIT_CHARS: usize = 24_000;
 const OPENING_CHARS: usize = 4_000;
 const FIGURE_LINES_SHARE: usize = 4;
 const SHORTEST_PAGE_CHARS: usize = 120;
@@ -68,7 +68,7 @@ static STATES_A_FIGURE: Lazy<Regex> = lazy_regex!(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum DocumentType {
+pub(crate) enum DocumentType {
     SubmissionDrawing,
     ConstructionDrawing,
     SitePlan,
@@ -96,7 +96,7 @@ pub enum DocumentType {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub enum TypeTag {
+pub(crate) enum TypeTag {
     Bebauungsplan,
     Flächenwidmungsplan,
     Grundriss,
@@ -115,7 +115,7 @@ pub enum TypeTag {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub enum Discipline {
+pub(crate) enum Discipline {
     Standsicherheit,
     Brandschutz,
     #[serde(rename = "Hygiene/Gesundheit/Umweltschutz")]
@@ -129,7 +129,7 @@ pub enum Discipline {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum DocumentClass {
+pub(crate) enum DocumentClass {
     OibGuideline,
     OibGuide,
     OibExplanatoryNote,
@@ -143,7 +143,7 @@ pub enum DocumentClass {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Role {
+pub(crate) enum Role {
     Client,
     Architect,
     Engineer,
@@ -155,7 +155,7 @@ pub enum Role {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum DateKind {
+pub(crate) enum DateKind {
     Issued,
     PlanDate,
     Received,
@@ -167,7 +167,7 @@ pub enum DateKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum FactKey {
+pub(crate) enum FactKey {
     BuildingClass,
     StoreysAboveGround,
     StoreysBelowGround,
@@ -188,79 +188,79 @@ pub enum FactKey {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Party {
-    pub role: Role,
-    pub name: String,
+pub(crate) struct Party {
+    pub(crate) role: Role,
+    pub(crate) name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Dated {
-    pub kind: DateKind,
+pub(crate) struct Dated {
+    pub(crate) kind: DateKind,
     #[schemars(description = "YYYY-MM-DD")]
-    pub date: String,
+    pub(crate) date: String,
     #[schemars(description = "the words the date stands in, verbatim")]
-    pub quote: String,
+    pub(crate) quote: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Place {
-    pub address: Option<String>,
-    pub municipality: Option<String>,
-    pub state: Option<String>,
+pub(crate) struct Place {
+    pub(crate) address: Option<String>,
+    pub(crate) municipality: Option<String>,
+    pub(crate) state: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Fact {
-    pub key: FactKey,
-    pub value: String,
-    pub unit: Option<String>,
-    pub page: u32,
+pub(crate) struct Fact {
+    pub(crate) key: FactKey,
+    pub(crate) value: String,
+    pub(crate) unit: Option<String>,
+    pub(crate) page: u32,
     #[schemars(description = "the words the value stands in, copied verbatim, at most 240 characters")]
-    pub quote: String,
+    pub(crate) quote: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct DocumentFacts {
-    pub document_type: DocumentType,
-    pub tag: TypeTag,
-    pub disciplines: Vec<Discipline>,
-    pub topics: Vec<String>,
-    pub title: Option<String>,
-    pub summary: String,
-    pub parties: Vec<Party>,
-    pub dates: Vec<Dated>,
-    pub place: Place,
-    pub facts: Vec<Fact>,
-    pub document_class: Option<DocumentClass>,
+pub(crate) struct DocumentFacts {
+    pub(crate) document_type: DocumentType,
+    pub(crate) tag: TypeTag,
+    pub(crate) disciplines: Vec<Discipline>,
+    pub(crate) topics: Vec<String>,
+    pub(crate) title: Option<String>,
+    pub(crate) summary: String,
+    pub(crate) parties: Vec<Party>,
+    pub(crate) dates: Vec<Dated>,
+    pub(crate) place: Place,
+    pub(crate) facts: Vec<Fact>,
+    pub(crate) document_class: Option<DocumentClass>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct NotInTheFile {
-    pub facts: u32,
-    pub dates: u32,
-    pub parties: u32,
-    pub place_fields: u32,
-    pub facts_found_on_another_page: u32,
+pub(crate) struct NotInTheFile {
+    pub(crate) facts: u32,
+    pub(crate) dates: u32,
+    pub(crate) parties: u32,
+    pub(crate) place_fields: u32,
+    pub(crate) facts_found_on_another_page: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Understood {
-    pub facts: DocumentFacts,
-    pub answered: Counted,
-    pub dropped: NotInTheFile,
+pub(crate) struct Understood {
+    pub(crate) facts: DocumentFacts,
+    pub(crate) answered: Counted,
+    pub(crate) dropped: NotInTheFile,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Counted {
-    pub facts: u32,
-    pub dates: u32,
-    pub parties: u32,
+pub(crate) struct Counted {
+    pub(crate) facts: u32,
+    pub(crate) dates: u32,
+    pub(crate) parties: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PageWords {
-    pub number: u32,
-    pub text: String,
+pub(crate) struct PageWords {
+    pub(crate) number: u32,
+    pub(crate) text: String,
 }
 
 fn squeezed(text: &str) -> String {
@@ -271,7 +271,7 @@ fn start_of(text: &str, chars: usize) -> &str {
     text.char_indices().nth(chars).map_or(text, |(end, _)| text.get(..end).unwrap_or(text))
 }
 
-pub fn digest(file_name: &str, pages: &[PageWords], known_topics: &[String], limit: usize) -> String {
+pub(crate) fn digest(file_name: &str, pages: &[PageWords], known_topics: &[String], limit: usize) -> String {
     let mut out = format!("## File name\n{file_name}\n\n");
     if !known_topics.is_empty() {
         out.push_str(&format!("## Known topics\n{}\n\n", known_topics.iter().take(MOST_KNOWN_TOPICS).cloned().collect::<Vec<_>>().join(", ")));
@@ -328,7 +328,7 @@ fn around(text: &str, from: usize, to: usize) -> (&str, usize) {
     (text.get(start..end).unwrap_or_default(), end)
 }
 
-pub fn checked(answer: DocumentFacts, pages: &[PageWords]) -> Understood {
+pub(crate) fn checked(answer: DocumentFacts, pages: &[PageWords]) -> Understood {
     let texts: Vec<(u32, String)> = pages.iter().map(|page| (page.number, squeezed(&page.text))).collect();
     let whole = texts.iter().map(|(_, text)| text.as_str()).collect::<Vec<_>>().join(" ");
     let stands = |words: &str| !squeezed(words).is_empty() && whole.contains(&squeezed(words));
@@ -390,18 +390,18 @@ fn is_a_date(text: &str) -> bool {
 }
 
 impl DocumentFacts {
-    pub fn tags(&self) -> Vec<String> {
+    pub(crate) fn tags(&self) -> Vec<String> {
         let named = |value: serde_json::Result<serde_json::Value>| value.ok().and_then(|value| value.as_str().map(str::to_owned));
         let kind = named(serde_json::to_value(self.tag));
         kind.into_iter().chain(self.disciplines.iter().filter_map(|discipline| named(serde_json::to_value(discipline)))).collect()
     }
 
-    pub fn is_a_notice(&self) -> bool {
+    pub(crate) fn is_a_notice(&self) -> bool {
         self.document_type == DocumentType::Permit || self.tag == TypeTag::Bescheid
     }
 }
 
-pub async fn understand(asker: &Provider, endpoint: &Endpoint, file_name: &str, pages: &[PageWords], known_topics: &[String]) -> Asked<Understood> {
+pub(crate) async fn understand(asker: &Provider, endpoint: &Endpoint, file_name: &str, pages: &[PageWords], known_topics: &[String]) -> Asked<Understood> {
     let parts = vec![Part::Text(digest(file_name, pages, known_topics, DIGEST_CHARS))];
     let ask = Ask { step: Step::Understand, endpoint, instructions: INSTRUCTIONS, parts, max_tokens: MOST_TOKENS };
     asker.answer::<DocumentFacts>(ask, "document_facts").await.then(|answer| Ok(checked(answer, pages)))
@@ -409,7 +409,7 @@ pub async fn understand(asker: &Provider, endpoint: &Endpoint, file_name: &str, 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum NoticeKind {
+pub(crate) enum NoticeKind {
     Approval,
     InformationRequest,
     Refusal,
@@ -418,29 +418,29 @@ pub enum NoticeKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum RequirementKind {
+pub(crate) enum RequirementKind {
     Condition,
     InformationRequest,
     Note,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Requirement {
-    pub kind: RequirementKind,
-    pub content: String,
-    pub evidence: Option<String>,
-    pub legal_basis: Option<String>,
-    pub page: Option<u32>,
+pub(crate) struct Requirement {
+    pub(crate) kind: RequirementKind,
+    pub(crate) content: String,
+    pub(crate) evidence: Option<String>,
+    pub(crate) legal_basis: Option<String>,
+    pub(crate) page: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct PermitRecord {
-    pub kind: NoticeKind,
-    pub authority: Option<String>,
-    pub municipality: Option<String>,
-    pub issued_on: Option<String>,
-    pub reference: Option<String>,
-    pub requirements: Vec<Requirement>,
+pub(crate) struct PermitRecord {
+    pub(crate) kind: NoticeKind,
+    pub(crate) authority: Option<String>,
+    pub(crate) municipality: Option<String>,
+    pub(crate) issued_on: Option<String>,
+    pub(crate) reference: Option<String>,
+    pub(crate) requirements: Vec<Requirement>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
@@ -448,7 +448,7 @@ struct PermitAnswer {
     record: Option<PermitRecord>,
 }
 
-pub fn paged(pages: &[PageWords], limit: usize) -> String {
+pub(crate) fn paged(pages: &[PageWords], limit: usize) -> String {
     let text = pages
         .iter()
         .filter(|page| !page.text.trim().is_empty())
@@ -458,7 +458,7 @@ pub fn paged(pages: &[PageWords], limit: usize) -> String {
     format!("## Document\n{}", start_of(&text, limit))
 }
 
-pub async fn permit(asker: &Provider, endpoint: &Endpoint, pages: &[PageWords]) -> Asked<Option<PermitRecord>> {
+pub(crate) async fn permit(asker: &Provider, endpoint: &Endpoint, pages: &[PageWords]) -> Asked<Option<PermitRecord>> {
     let ask = Ask {
         step: Step::Permit,
         endpoint,

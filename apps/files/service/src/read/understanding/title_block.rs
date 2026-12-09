@@ -11,29 +11,29 @@ const BELOW_REACH_HEIGHTS: f32 = 3.0;
 const LONGEST_VALUE_CHARS: usize = 120;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct TitleBlock {
+pub(crate) struct TitleBlock {
     #[schemars(description = "Plannummer or Zeichnungsnummer exactly as printed, else null")]
-    pub document_number: Option<String>,
+    pub(crate) document_number: Option<String>,
     #[schemars(description = "the Index of this state as printed, a letter or a number without the word Index, else null")]
-    pub revision: Option<String>,
+    pub(crate) revision: Option<String>,
     #[schemars(description = "the date printed with that Index or the Plandatum, as YYYY-MM-DD, else null")]
-    pub revision_date: Option<String>,
+    pub(crate) revision_date: Option<String>,
     #[schemars(description = "the Maßstab of the sheet as printed, e.g. 1:100, else null")]
-    pub scale: Option<String>,
+    pub(crate) scale: Option<String>,
     #[schemars(description = "the Planinhalt of the sheet as printed, else null")]
-    pub title: Option<String>,
+    pub(crate) title: Option<String>,
 }
 
 impl TitleBlock {
-    pub fn names_the_sheet(&self) -> bool {
+    pub(crate) fn names_the_sheet(&self) -> bool {
         self.document_number.is_some()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         *self == Self::default()
     }
 
-    pub fn or(self, other: Self) -> Self {
+    pub(crate) fn or(self, other: Self) -> Self {
         Self {
             document_number: self.document_number.or(other.document_number),
             revision: self.revision.or(other.revision),
@@ -45,24 +45,24 @@ impl TitleBlock {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
-pub struct Frame {
-    pub left: f32,
-    pub top: f32,
-    pub right: f32,
-    pub bottom: f32,
+pub(crate) struct Frame {
+    pub(crate) left: f32,
+    pub(crate) top: f32,
+    pub(crate) right: f32,
+    pub(crate) bottom: f32,
 }
 
 impl Frame {
-    pub fn holds(&self, bounds: Rect, page: &Page) -> bool {
+    pub(crate) fn holds(&self, bounds: Rect, page: &Page) -> bool {
         let (x, y) = ((bounds.x0 + bounds.x1) / 2.0 / page.width.max(1.0), (bounds.y0 + bounds.y1) / 2.0 / page.height.max(1.0));
         (self.left..=self.right).contains(&x) && (self.top..=self.bottom).contains(&y)
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Printed {
-    pub title_block: TitleBlock,
-    pub frame: Option<Frame>,
+pub(crate) struct Printed {
+    pub(crate) title_block: TitleBlock,
+    pub(crate) frame: Option<Frame>,
 }
 
 #[derive(Debug, Clone)]
@@ -89,7 +89,7 @@ fn fits(pattern: &Regex, text: &str) -> bool {
     pattern.is_match(text)
 }
 
-pub fn printed(page: &Page) -> Printed {
+pub(crate) fn printed(page: &Page) -> Printed {
     let figures = figures(page);
     let mut used = Vec::new();
     let mut value = |label: &Regex, accept: &dyn Fn(&str) -> Option<String>| {
@@ -113,7 +113,7 @@ pub fn printed(page: &Page) -> Printed {
     Printed { title_block, frame }
 }
 
-pub fn storey_named(page_text: &str) -> Option<Storey> {
+pub(crate) fn storey_named(page_text: &str) -> Option<Storey> {
     let (numbered, worded) = (&*UPPER_STOREY, &*NAMED_STOREY);
     let mut named: Vec<Storey> = Vec::new();
     for line in page_text.lines().filter(|line| fits(&FLOOR_PLAN, line)) {
