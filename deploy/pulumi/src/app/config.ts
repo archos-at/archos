@@ -89,6 +89,7 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     FILES_AGENT_TOKEN: cfg.internal.filesAgentToken,
     FILES_SIGNING_KEY: cfg.internal.filesCallerKeys.privateKey,
     FILES_GRANT_TOKEN: cfg.internal.filesGrantToken,
+    FILES_CALLBACK_TOKEN: cfg.internal.filesCallbackToken,
     INBOUND_MAIL_SIGNING_KEYS: cfg.inboundMail.signingKeys,
     JOB_PAYLOAD_KEK: cfg.internal.jobPayloadKek,
     WEB_PUSH_VAPID_PRIVATE_KEY: cfg.webPush.privateKey,
@@ -235,6 +236,7 @@ export function apiEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "backend-api").filter((e) => !(typeof e.name === "string" && CHAT_ONLY_ENV.has(e.name))),
     ...filesCallerEnv("agent"),
+    sref("FILES_CALLBACK_TOKEN"),
     { name: "PROCESS_ROLE", value: "api" },
   ];
 }
@@ -278,6 +280,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "FRONTEND_REPLICAS", value: String(cfg.frontend.minReplicas) },
     sref("APP_DATABASE_URL"),
     sref("INTERNAL_API_TOKEN"),
+    sref("FILES_CALLBACK_TOKEN"),
     ...filesCallerEnv("web"),
     sref("ADMIN_TOKEN"),
     sref("CORPUS_EXPORT_TOKEN"),

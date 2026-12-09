@@ -1383,7 +1383,13 @@ sweep 12.
 `part_file_ids uuid[]` (migration 0309, default `'{}'`) names the file of the
 file service that holds each part of the archive, at the part's number; a part
 not yet sent is NULL or past the end. `staging_bucket`, `staging_key` and
-`upload_id` are of before the switch, nullable and no longer written.
+`upload_id` are of before the switch, nullable and no longer written. The
+column stays NOT NULL: the switch's copy job writes the old object's file as
+the one part, or, when the object was gone, clears `staging_key` and leaves the
+array empty, which is what an import with no archive reads as. Such an import
+ends `failed` with `error_code = 'archive_missing'` (migration 0314 adds the
+code to `mail_imports_error_code` and fails the open rows the copy job had
+settled).
 
 
 The Outlook archive import ([`mail-import.md`](../architecture/mail-import.md))

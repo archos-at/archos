@@ -392,6 +392,10 @@
     "de": "Ein Dokument weist jetzt darauf hin, wenn seine gespeicherte Datei verloren gegangen ist, und fordert Sie zum erneuten Upload auf, statt beim Öffnen oder Herunterladen einen Serverfehler auszulösen."
   },
   {
+    "en": "A document's \"…\" menu no longer offers \"Erneut lesen\" for a file that would fail the same way again; it now agrees with the preview, which asks you to upload a new version instead.",
+    "de": "Für eine Datei, bei der derselbe Fehler erneut auftreten würde, bietet das Menü „…“ eines Dokuments nicht mehr „Erneut lesen“ an; es stimmt nun mit der Vorschau überein, die Sie stattdessen zum Upload einer neuen Version auffordert."
+  },
+  {
     "en": "A document's revisions and their approval now use one word each, everywhere: every state of a document is a revision, numbered \"Revision 3 of 5\", and a revision sent back reads \"Changes requested\", matching the button.",
     "de": "Fassungen und Freigabe heißen jetzt überall gleich: Jeder Stand eines Dokuments ist eine Fassung, nummeriert als „Fassung 3 von 5“, und eine zurückgegebene Fassung heißt „Änderungen angefordert“, wie die Schaltfläche."
   },
@@ -1586,6 +1590,10 @@
   {
     "en": "An Outlook archive import no longer creates a folder named after the archive's own root, such as „Top of Personal Folders“, above Inbox and Sent Items. With the office's upload screening on, that folder's name could hold back every attachment of the archive.",
     "de": "Beim Import eines Outlook-Archivs wird oberhalb von Posteingang und Gesendete Elemente kein Ordner mehr angelegt, der nach dem Stammordner des Archivs benannt ist, etwa „Top of Personal Folders“. Bei aktivierter Upload-Prüfung des Büros kann der Ordnername sämtliche Anhänge des Archivs zurückhalten."
+  },
+  {
+    "en": "An Outlook import whose archive was lost from storage now says so and offers to import the archive again, instead of reporting that the file is not an Outlook archive or stopping after repeated errors.",
+    "de": "Ein Outlook-Import, dessen Archiv im Speicher verloren gegangen ist, meldet dies jetzt und bietet an, das Archiv erneut zu importieren, statt zu melden, dass es sich nicht um ein Outlook-Archiv handelt, oder nach wiederholten Fehlern abzubrechen."
   },
   {
     "en": "An address typed when creating a project, rather than chosen from the search, now waits for your confirmation instead of counting as confirmed.",

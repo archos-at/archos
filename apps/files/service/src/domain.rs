@@ -1,9 +1,13 @@
-use crate::api::wire::{Reading, Screened, Screening, Verdict};
+use crate::api::wire::{Reading, Screened, Screening};
 use crate::read::understanding::{Learned, PageRead, Progress};
+use lazy_regex::{Lazy, Regex, lazy_regex};
+use screening::Verdict;
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::Json;
 use time::OffsetDateTime;
-use utoipa::ToSchema;
+use utoipa::openapi::RefOr;
+use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
+use utoipa::{PartialSchema, ToSchema};
 use uuid::Uuid;
 
 pub const WAITING_AT_MOST: time::Duration = time::Duration::days(1);
@@ -24,16 +28,17 @@ pub struct BadName {
     what: &'static str,
 }
 
+static PLAIN_NAME: Lazy<Regex> = lazy_regex!("^[A-Za-z0-9_.:-]{1,200}$");
+
 fn named(what: &'static str, text: &str) -> Result<String, BadName> {
-    let plain = |c: char| c.is_ascii_alphanumeric() || "_-.:".contains(c);
-    if (1..=200).contains(&text.len()) && text.chars().all(plain) { Ok(text.to_owned()) } else { Err(BadName { what }) }
+    if PLAIN_NAME.is_match(text) { Ok(text.to_owned()) } else { Err(BadName { what }) }
 }
 
 macro_rules! name {
     ($name:ident, $what:literal) => {
-        #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, sqlx::Type)]
+        #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
         #[sqlx(transparent)]
-        #[serde(transparent)]
+        #[serde(try_from = "String", into = "String")]
         pub struct $name(String);
 
         impl $name {
@@ -45,6 +50,28 @@ macro_rules! name {
                 &self.0
             }
         }
+
+        impl TryFrom<String> for $name {
+            type Error = BadName;
+
+            fn try_from(text: String) -> Result<Self, BadName> {
+                Self::parse(&text)
+            }
+        }
+
+        impl From<$name> for String {
+            fn from(name: $name) -> Self {
+                name.0
+            }
+        }
+
+        impl PartialSchema for $name {
+            fn schema() -> RefOr<Schema> {
+                ObjectBuilder::new().schema_type(Type::String).pattern(Some(PLAIN_NAME.as_str())).into()
+            }
+        }
+
+        impl ToSchema for $name {}
     };
 }
 
@@ -62,6 +89,12 @@ impl Serialize for Digest {
     }
 }
 
+impl AsRef<[u8]> for Digest {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
@@ -70,9 +103,10 @@ pub enum Wanted {
     Kept,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type, ToSchema, strum::EnumIter, strum::IntoStaticStr)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum Waiting {
     StoreUnreachable,
     IndexUnreachable,
@@ -111,7 +145,6 @@ pub struct File {
     pub id: FileId,
     #[serde(skip)]
     pub org: Org,
-    #[schema(value_type = String)]
     pub home: Home,
     pub media: String,
     pub size: i64,
@@ -301,7 +334,6 @@ pub struct PageText {
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
 pub struct HomeUsage {
-    #[schema(value_type = String)]
     pub home: Home,
     pub files: i64,
     pub bytes: i64,

@@ -24,7 +24,7 @@ const DEFAULT_READ_DEADLINE_SECONDS: u64 = 3600;
 pub struct Config {
     pub listen: SocketAddr,
     pub database_url: Secret,
-    pub token: Secret,
+    pub callback_token: Secret,
     pub callers: Callers,
     pub bucket: Bucket,
     pub tenant_buckets: TenantBuckets,
@@ -86,7 +86,7 @@ impl Config {
             })
         };
         let database_url = Secret::from(needed("FILES_DATABASE_URL"));
-        let token = Secret::from(needed("INTERNAL_API_TOKEN"));
+        let callback_token = Secret::from(needed("FILES_CALLBACK_TOKEN"));
         let (web, agent) = (Secret::from(needed("FILES_WEB_TOKEN")), Secret::from(needed("FILES_AGENT_TOKEN")));
         let caller_key = needed("FILES_CALLER_KEY");
         let bucket = Bucket {
@@ -224,8 +224,8 @@ impl Config {
                 true
             }
         };
-        if web == agent || web == token || agent == token {
-            wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and INTERNAL_API_TOKEN must differ: the service tells its callers apart by them".to_owned());
+        if web == agent || web == callback_token || agent == callback_token {
+            wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and FILES_CALLBACK_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
         let callers = caller_keys.map(|keys| Callers { web, agent, keys });
         match (
@@ -256,7 +256,7 @@ impl Config {
             ) if wrong.is_empty() => Ok(Self {
                 listen,
                 database_url,
-                token,
+                callback_token,
                 callers,
                 bucket,
                 tenant_buckets,
@@ -329,7 +329,7 @@ mod tests {
     fn settled(extra: &[(&str, &str)]) -> Result<Config, ConfigError> {
         let base = [
             ("FILES_DATABASE_URL", "postgres://files"),
-            ("INTERNAL_API_TOKEN", "token"),
+            ("FILES_CALLBACK_TOKEN", "token"),
             ("FILES_WEB_TOKEN", "web"),
             ("FILES_AGENT_TOKEN", "agent"),
             ("FILES_CALLER_KEY", PUBLIC),
@@ -419,7 +419,7 @@ mod tests {
     fn a_configuration_never_shows_a_credential() -> Result<(), ConfigError> {
         let credentials = [
             ("FILES_DATABASE_URL", "postgres://files:pw-database@db/files"),
-            ("INTERNAL_API_TOKEN", "tok-internal"),
+            ("FILES_CALLBACK_TOKEN", "tok-callback"),
             ("FILES_WEB_TOKEN", "tok-web"),
             ("FILES_AGENT_TOKEN", "tok-agent"),
             ("FILES_S3_SECRET_KEY", "s3-secret"),

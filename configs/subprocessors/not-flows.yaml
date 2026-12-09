@@ -93,6 +93,7 @@ env:
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable
   FILES_AGENT_TOKEN: the agent's token to our own file service
+  FILES_CALLBACK_TOKEN: our own file service's token to our own internal routes
   FILES_CALLER_KEY: the public keys our own file service verifies its callers' tokens by
   FILES_GRANT_TOKEN: a token our own internal route checks
   FILES_TOKEN: a caller's token to our own file service

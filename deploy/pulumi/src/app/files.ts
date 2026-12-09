@@ -70,7 +70,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "FILES_LISTEN", value: `0.0.0.0:${FILES.port}` },
     sref("FILES_DATABASE_URL"),
     { name: "FILES_MIGRATES_AT_START", value: "false" },
-    sref("INTERNAL_API_TOKEN"),
+    sref("FILES_CALLBACK_TOKEN"),
     sref("FILES_WEB_TOKEN"),
     sref("FILES_AGENT_TOKEN"),
     { name: "FILES_CALLER_KEY", value: cfg.internal.filesCallerKeys.acceptedPublicKeys },

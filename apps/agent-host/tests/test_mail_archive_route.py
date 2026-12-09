@@ -19,6 +19,7 @@ from agent_host.mail_archive.reader import AttachmentTooLargeError
 from agent_host.mail_archive.reader import MessagePage
 from agent_host.mail_archive.reader import UnreadableItemError
 from agent_host.mail_archive.remote_file import ArchiveParts
+from agent_host.mail_archive.remote_file import MissingPartError
 from agent_host.mail_archive.remote_file import RemoteFileError
 from agent_host.routes import mail_archive as route
 
@@ -180,6 +181,7 @@ def test_an_attachment_comes_back_raw_with_its_name_in_a_header(client):
         (AttachmentTooLargeError("too big"), 413),
         (UnreadableItemError("attachment 0 of message 3 is damaged"), 409),
         (RemoteFileError("range answered 403"), 502),
+        (MissingPartError("range 0-1023: the file service refused the call (404)"), 410),
     ],
 )
 def test_failures_are_answers_the_bff_can_act_on(client, failure, status):

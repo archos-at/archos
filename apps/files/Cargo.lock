@@ -2568,6 +2568,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "passages"
+version = "0.1.0"
+dependencies = [
+ "bpe-openai",
+ "lazy-regex",
+ "reader",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3404,6 +3416,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
+name = "screening"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "unicode-normalization",
+ "unicode-properties",
+ "utoipa",
+]
+
+[[package]]
 name = "secrecy"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3525,7 +3551,6 @@ dependencies = [
  "axum",
  "backon",
  "base64 0.23.1",
- "bpe-openai",
  "bytes",
  "calamine",
  "caseless",
@@ -3546,19 +3571,22 @@ dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "passages",
  "qdrant-client",
  "quick-xml 0.42.0",
  "reader",
  "redis",
- "regex",
  "reqwest",
  "reqwest-ssrf-guard",
  "schemars",
+ "screening",
  "secrecy",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha2",
  "sqlx",
+ "strum",
  "subtle",
  "testing",
  "thiserror",
@@ -3569,8 +3597,6 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
- "unicode-normalization",
- "unicode-properties",
  "utoipa",
  "utoipa-axum",
  "uuid",
@@ -3951,6 +3977,27 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+
+[[package]]
+name = "strum"
+version = "0.28.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9628de9b8791db39ceda2b119bbe13134770b56c138ec1d3af810d045c04f9bd"
+dependencies = [
+ "strum_macros",
+]
+
+[[package]]
+name = "strum_macros"
+version = "0.28.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab85eea0270ee17587ed4156089e10b9e6880ee688791d45a905f5b1ca36f664"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "subtle"
@@ -4471,6 +4518,7 @@ checksum = "d935f1c83fdf8b88f09bbe050d0cea78ea4afee6d7b0317403228c1200b2c8ab"
 dependencies = [
  "proc-macro2",
  "quote",
+ "regex",
  "syn 3.0.10",
  "uuid",
 ]

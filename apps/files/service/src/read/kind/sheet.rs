@@ -25,7 +25,7 @@ fn unpacks_within(bytes: &[u8], most: u64) -> bool {
     unpacked.is_some_and(|unpacked| unpacked <= most)
 }
 
-pub fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
+pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
     if !unpacks_within(bytes, UNPACKED_AT_MOST) {
         return None;
     }
@@ -41,12 +41,12 @@ pub fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
 }
 
 #[cfg(test)]
-pub mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::io::Write;
     use zip::write::SimpleFileOptions;
 
-    pub fn workbook(sheets: &[(&str, &[&[&str]])]) -> Vec<u8> {
+    pub(crate) fn workbook(sheets: &[(&str, &[&[&str]])]) -> Vec<u8> {
         let mut packed = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let mut put = |name: &str, text: String| {
             packed.start_file(name, SimpleFileOptions::default()).ok();

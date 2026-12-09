@@ -1,8 +1,11 @@
+use crate::domain::Waiting;
 use crate::outside::guard::breaker::Breakers;
 use crate::storage::db::{Counted, Db};
 use metrics::{counter, gauge, histogram};
 use metrics_exporter_prometheus::{BuildError, Matcher, PrometheusBuilder, PrometheusHandle};
+use std::collections::HashMap;
 use std::time::Duration;
+use strum::IntoEnumIterator;
 use tokio::sync::watch;
 use tracing::warn;
 
@@ -28,7 +31,7 @@ pub fn lease_lost() {
     counter!(LEASES_LOST).increment(1);
 }
 
-pub fn shown(counted: &Counted, open_breakers: usize) {
+pub fn shown(counted: &Counted, open_breakers: &HashMap<Waiting, usize>) {
     let as_gauge = |count: i64| count as f64;
     for (state, count) in
         [("queued", counted.queued), ("working", counted.working), ("waiting", counted.waiting), ("held", counted.held), ("failed", counted.failed)]
@@ -40,13 +43,16 @@ pub fn shown(counted: &Counted, open_breakers: usize) {
     for (outbox, count) in [("web_app", counted.untold_web_app), ("agent_host", counted.untold_agent_host), ("usage", counted.unbooked)] {
         gauge!(OUTBOX_BACKLOG, "outbox" => outbox).set(as_gauge(count));
     }
-    gauge!(BREAKERS_OPEN).set(open_breakers as f64);
+    for waiting in Waiting::iter() {
+        let dependency: &'static str = waiting.into();
+        gauge!(BREAKERS_OPEN, "dependency" => dependency).set(open_breakers.get(&waiting).copied().unwrap_or_default() as f64);
+    }
 }
 
 pub async fn sample(db: Db, breakers: Breakers, meters: PrometheusHandle, mut stop: watch::Receiver<bool>) {
     while !*stop.borrow() {
         match db.counted().await {
-            Ok(counted) => shown(&counted, breakers.open_now()),
+            Ok(counted) => shown(&counted, &breakers.open_now()),
             Err(error) => warn!(%error, "the documents could not be counted for the meters"),
         }
         meters.run_upkeep();
@@ -71,7 +77,7 @@ mod tests {
     fn the_state_of_the_work_reads_as_prometheus_series() -> Result<(), BuildError> {
         let counted = Counted { queued: 3, waiting: 2, failed: 5, crashed: 1, oldest_queued_seconds: 42.5, untold_agent_host: 7, ..Counted::default() };
         let page = rendered(|| {
-            shown(&counted, 2);
+            shown(&counted, &HashMap::from([(Waiting::ProviderBusy, 2)]));
             read_settled("failed", Duration::from_secs(20));
             lease_lost();
         })?;
@@ -82,13 +88,33 @@ mod tests {
             "files_documents_crashed 1",
             "files_queue_oldest_seconds 42.5",
             "files_outbox_backlog{outbox=\"agent_host\"} 7",
-            "files_breakers_open 2",
+            "files_breakers_open{dependency=\"provider_busy\"} 2",
             "files_leases_lost_total 1",
             "files_read_seconds_bucket{outcome=\"failed\",le=\"30\"} 1",
             "files_read_seconds_count{outcome=\"failed\"} 1",
         ] {
             assert!(page.contains(series), "{series} is missing from:\n{page}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_open_breakers_read_by_dependency_and_every_closed_one_reads_zero() -> Result<(), BuildError> {
+        let open = HashMap::from([(Waiting::StoreUnreachable, 1), (Waiting::ProviderBusy, 3)]);
+        let page = rendered(|| shown(&Counted::default(), &open))?;
+        for series in [
+            "files_breakers_open{dependency=\"store_unreachable\"} 1",
+            "files_breakers_open{dependency=\"index_unreachable\"} 0",
+            "files_breakers_open{dependency=\"provider_busy\"} 3",
+            "files_breakers_open{dependency=\"provider_refused_payment\"} 0",
+            "files_breakers_open{dependency=\"converter_unreachable\"} 0",
+            "files_breakers_open{dependency=\"database_unreachable\"} 0",
+            "files_breakers_open{dependency=\"key_unreachable\"} 0",
+            "files_breakers_open{dependency=\"allowance_spent\"} 0",
+        ] {
+            assert!(page.contains(series), "{series} is missing from:\n{page}");
+        }
+        assert_eq!(page.matches("files_breakers_open{").count(), Waiting::iter().count(), "one series per dependency:\n{page}");
         Ok(())
     }
 }

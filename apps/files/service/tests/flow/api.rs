@@ -126,10 +126,18 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!((status, text_of(&copied, "sha256")), (StatusCode::CREATED, text_of(&stored, "sha256")));
     let looked_before = (world.outside.decided.load(Ordering::SeqCst), world.outside.answered("depiction"));
     let (third, fourth) = (Uuid::new_v4(), Uuid::new_v4());
-    let both = json!({ "documents": [
-        { "id": third, "file": copy, "scope": here, "name": "Abzug.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } },
-        { "id": fourth, "file": copy, "scope": there, "name": "Abzug.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } },
-    ] });
+    let here_too =
+        json!({ "id": third, "file": copy, "scope": here, "name": "Abzug.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
+    let there_too =
+        json!({ "id": fourth, "file": copy, "scope": there, "name": "Abzug.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
+    let declared_twice = json!({ "documents": [here_too.clone(), here_too.clone()] });
+    let both = json!({ "documents": [here_too, there_too] });
+    let (status, refused) = world.answer(world.ask(Method::PUT, "/v1/documents").json(&declared_twice)).await?;
+    assert_eq!(
+        (status, text_of(&refused, "error").as_str()),
+        (StatusCode::BAD_REQUEST, "bad_request"),
+        "a document declared twice in one request breaks a rule its schema cannot state, so it is a 400: {refused}"
+    );
     let (status, declared_both) = world.answer(world.ask(Method::PUT, "/v1/documents").json(&both)).await?;
     assert_eq!(status, StatusCode::OK, "{declared_both}");
     world.settled(third, "searchable").await?;

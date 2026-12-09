@@ -224,7 +224,7 @@ describe("files", () => {
     const names = env.map((e) => e.name);
     for (const required of [
       "FILES_DATABASE_URL",
-      "INTERNAL_API_TOKEN",
+      "FILES_CALLBACK_TOKEN",
       "FILES_S3_ENDPOINT",
       "FILES_S3_BUCKET",
       "FILES_S3_ACCESS_KEY",
@@ -252,7 +252,6 @@ describe("files", () => {
     expect(value("FILES_S3_ENDPOINT")?.value).toBe("http://seaweedfs:8333");
     expect(value("FILES_S3_BUCKET")?.value).toBe("grid-documents");
     expect(value("FILES_S3_SECRET_KEY")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "SEAWEED_SECRET_KEY" });
-    expect(value("INTERNAL_API_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "INTERNAL_API_TOKEN" });
   });
 
   it("gets the vector store, cache and embedding settings the Python tiers get, with the ingest tier's provider key", async () => {
@@ -308,6 +307,14 @@ describe("files", () => {
     expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "FILES_GRANT_TOKEN")).toBe(false);
     const asks = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_GRANT_TOKEN" && e.valueFrom?.secretKeyRef?.key === "FILES_GRANT_TOKEN");
     expect(Object.keys(callerEnv).filter((tier) => !asks(tier))).toEqual([]);
+  });
+
+  it("calls the BFF and the agent host by its own token, which only those two check, never by the internal token", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(env.filter((e) => e.name === "INTERNAL_API_TOKEN" || e.valueFrom?.secretKeyRef?.key === "INTERNAL_API_TOKEN")).toEqual([]);
+    expect(value("FILES_CALLBACK_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_CALLBACK_TOKEN" });
+    const checks = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_CALLBACK_TOKEN" && e.valueFrom?.secretKeyRef?.key === "FILES_CALLBACK_TOKEN");
+    expect(Object.keys(callerEnv).filter(checks).sort()).toEqual(["api", "frontend"]);
   });
 
   it("accepts the tokens of a second signing key beside the signing key's while a rotation is staged", async () => {

@@ -1,7 +1,9 @@
-use crate::domain::{self, DocumentId, Failure, File, FileId, HomeUsage, PageText, Waiting, Wanted};
+use super::values::{Declarations, DocumentIds, DocumentName, LinkSeconds, PackedPath};
+use crate::domain::{self, DocumentId, Failure, File, FileId, Home, HomeUsage, PageText, Scope, Waiting, Wanted};
 use crate::outside::index::Facts;
 use crate::read::understanding::{Learned, Progress};
 use reader::{Rect, Words};
+use screening::{Policy, Verdict};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
@@ -13,22 +15,6 @@ pub enum Priority {
     #[default]
     Normal,
     Bulk,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Detector {
-    Iban,
-    AtSvnr,
-    CreditCard,
-    DeSvnr,
-    DeTaxId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Policy {
-    pub content_terms: Vec<String>,
-    pub detectors: Vec<Detector>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -51,8 +37,8 @@ pub struct Reading {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Declared {
     pub file: FileId,
-    pub scope: String,
-    pub name: String,
+    pub scope: Scope,
+    pub name: DocumentName,
     #[serde(default)]
     pub folder: String,
     pub wanted: Wanted,
@@ -113,7 +99,7 @@ pub struct DeclaredAs {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct DeclaredMany {
-    pub documents: Vec<DeclaredAs>,
+    pub documents: Declarations,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
@@ -138,43 +124,6 @@ pub enum Screened {
     Partial,
     Unchecked,
     Released,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Found {
-    Term,
-    Iban,
-    AtSvnr,
-    CreditCard,
-    DeSvnr,
-    DeTaxId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Reason {
-    pub kind: Found,
-    pub term: Option<String>,
-    pub count: u32,
-    pub pages: Vec<u32>,
-    pub pages_truncated: bool,
-    pub sample: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Checked {
-    Full,
-    Partial,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Verdict {
-    pub sha256: String,
-    pub reasons: Vec<Reason>,
-    pub checked: Checked,
-    pub omitted: u32,
-    pub after_transcription: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
@@ -237,7 +186,7 @@ impl From<domain::Forgotten> for Document {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct StatesWanted {
-    pub documents: Vec<DocumentId>,
+    pub documents: DocumentIds,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
@@ -271,7 +220,8 @@ pub enum Form {
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Upload {
-    pub home: String,
+    #[param(inline)]
+    pub home: Home,
     pub limit: Option<i64>,
     pub from: Option<Uuid>,
     pub adopt: Option<String>,
@@ -368,7 +318,7 @@ pub struct LinkWanted {
     pub name: String,
     #[serde(default)]
     pub inline: bool,
-    pub seconds: u32,
+    pub seconds: LinkSeconds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -387,14 +337,14 @@ pub struct PdfWanted {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct Packed {
     pub file: FileId,
-    pub path: String,
+    pub path: PackedPath,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct ZipWanted {
     pub entries: Vec<Packed>,
     #[serde(default)]
-    pub directories: Vec<String>,
+    pub directories: Vec<PackedPath>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]

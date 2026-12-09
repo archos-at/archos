@@ -4,18 +4,22 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends cmake make perl \
     && rm -rf /var/lib/apt/lists/*
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY passages/Cargo.toml passages/Cargo.toml
 COPY reader/Cargo.toml reader/Cargo.toml
+COPY screening/Cargo.toml screening/Cargo.toml
 COPY service/Cargo.toml service/Cargo.toml
 COPY testing/Cargo.toml testing/Cargo.toml
-RUN mkdir -p reader/src service/src service/migrations testing/src \
-    && touch reader/src/lib.rs service/src/lib.rs testing/src/lib.rs \
+RUN mkdir -p passages/src reader/src screening/src service/src service/migrations testing/src \
+    && touch passages/src/lib.rs reader/src/lib.rs screening/src/lib.rs service/src/lib.rs testing/src/lib.rs \
     && echo 'fn main() {}' > service/src/main.rs \
     && cargo build --release --locked -p service --bin files \
-    && rm -rf reader/src service/src service/migrations
+    && rm -rf passages/src reader/src screening/src service/src service/migrations
+COPY passages/src passages/src
 COPY reader/src reader/src
+COPY screening/src screening/src
 COPY service/src service/src
 COPY service/migrations service/migrations
-RUN touch reader/src/lib.rs service/src/lib.rs service/src/main.rs \
+RUN touch passages/src/lib.rs reader/src/lib.rs screening/src/lib.rs service/src/lib.rs service/src/main.rs \
     && cargo build --release --locked -p service --bin files
 
 FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f AS runner

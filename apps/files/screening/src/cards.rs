@@ -1,7 +1,6 @@
 use super::chars::{Soft, digit_at, digits_at, has_word, is_horizontal_space, is_letter, is_line_break};
 use super::reading::fold;
-use super::{Seen, Span};
-use crate::api::wire::Found;
+use super::{Found, Seen, Span};
 
 const CARD_PREFIXES: [(u32, u32); 5] = [(2200, 2204), (2221, 2720), (3000, 3099), (3400, 3999), (4000, 6999)];
 const AMEX_SPLIT: ([usize; 3], [&str; 2]) = ([4, 6, 5], ["34", "37"]);
@@ -44,7 +43,7 @@ struct Card {
     unbroken: bool,
 }
 
-pub fn luhn_valid(digits: &str) -> bool {
+pub(crate) fn luhn_valid(digits: &str) -> bool {
     let doubled = |(index, value): (usize, u32)| {
         let value = value * if index % 2 == 1 { 2 } else { 1 };
         if value > 9 { value - 9 } else { value }
@@ -248,7 +247,7 @@ fn across_lines(seen: &Seen<'_>) -> Vec<Card> {
     cards
 }
 
-pub fn spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
+pub(crate) fn spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
     let mut found = unwrapped(seen, soft);
     found.sort_by_key(|card| card.start);
     let wrapped: Vec<Card> = across_lines(seen).into_iter().filter(|card| !overlaps(card, &found)).collect();

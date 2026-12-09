@@ -1,7 +1,6 @@
-use super::Span;
 use super::chars::{find, is_letter, is_mark, is_space, is_word_char, starts_with};
 use super::reading::{Folded, fold_mapped};
-use crate::api::wire::Found;
+use super::{Found, Span};
 
 const SPLIT_TERM_MIN: usize = 8;
 const TERM_FRAGMENT: usize = 3;
@@ -77,7 +76,7 @@ fn matches(folded: &Folded, text: &[char], words: &[Vec<char>]) -> Vec<(usize, u
     found
 }
 
-pub fn spans(text: &[char], patterns: &[Vec<Vec<char>>]) -> Vec<Span> {
+pub(crate) fn spans(text: &[char], patterns: &[Vec<Vec<char>>]) -> Vec<Span> {
     let folded = fold_mapped(text);
     let mut spans = Vec::new();
     for (term, words) in patterns.iter().enumerate() {

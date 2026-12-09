@@ -112,6 +112,14 @@ What each secret is for, and which are required:
 - `filesGrantToken` is the token the agent tiers and the backfills show to ask
   the BFF for a file service grant (`GET /api/internal/files/grant`). The file
   service pod never gets it. Unset, the stack derives one from `pgAppPassword`.
+- `filesCallbackToken` is the token the file service shows when it calls the
+  BFF and the agent host; only the routes it calls accept it (four on
+  `frontend`, two on `api`), and the files pod holds no `INTERNAL_API_TOKEN`.
+  Unset, the stack derives one from `pgAppPassword`. The files Deployment
+  waits for the `frontend` and `api` rollouts (`index.ts`,
+  `index-rollout-order.spec.ts`). Changing the value, the old files pods are
+  refused from when `frontend` and `api` hold the new one until files has
+  rolled.
 - `seaweedfsFilerDbPassword` is the login of the `seaweedfs_filer` role that
   owns the filer namespace, required with `seaweedfsTopology=split` and
   `seaweedfsFilerStore=postgres`, both defaults on a new stack.
@@ -436,7 +444,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | **`otelOidcIssuer`** | — | Issuer of the platform WorkOS **Connect** application (the environment's AuthKit domain, `https://<tenant>.authkit.app`). Read by Langfuse alone now, which is deployed only when all three `otelOidc*` keys are set |
 | **`otelOidcClientId`** | — | Client id of that Connect application (confidential client) |
 | 🔒 `otelOidcClientSecret` | — | Its client secret. The Gateway SecurityPolicy exchanges the code with `client_secret_basic`, so a public/PKCE-only client cannot be used |
-| `collectorImage` | digest-pinned `otel/opentelemetry-collector-contrib@sha256:…` (0.165.0) | OTel Collector image (single OTLP ingestion point); override only for a deliberate upgrade |
+| `collectorImage` | digest-pinned `otel/opentelemetry-collector-contrib@sha256:…` (0.166.0) | OTel Collector image (single OTLP ingestion point); override only for a deliberate upgrade |
 | **Langfuse** (ADR-0044) — durable LLM observability, self-hosted **free/OSS** build. No licence key is set anywhere; the visible cost is that data-retention policies are an Enterprise feature, so trace data never expires and `clickhouseStorageSize` is a number to watch (the server's own system logs self-clean after 14 days). Full operator guide: [`docs/deployment/kubernetes.md` §9b](../../docs/deployment/kubernetes.md) | | |
 | `langfuseEnabled` | `true` | Feature flag. Deployed only when the flag is on **AND** every 🔒 key below is set **AND** `observabilityEnabled` is not `false` **AND** the `otelOidc*` Connect application is set (its UI signs in against it) — Langfuse has no receiver of its own, the collector feeds it, and Langfuse is what brings the collector up on a stack with no dashboard. Otherwise `preview` warns naming what is missing and nothing is provisioned (no workloads, no `https-langfuse` listener, no collector exporter, no identity attributes). Default-**on**, so setting the 🔒 keys is all a stack needs; set the flag to `false` to opt out of four workloads and a PVC that grows |
 | `langfuseDomain` | `langfuse.<baseDomain>` | Public host. Register `https://<host>/oauth2/callback` as a redirect URI on the **same** WorkOS Connect application as `otelOidc*` — not a second one |
