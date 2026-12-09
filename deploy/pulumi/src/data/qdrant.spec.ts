@@ -154,12 +154,17 @@ describe("the snapshot script's sweep of the bucket", () => {
   };
   const listing = (keys: string[], truncated: boolean): string =>
     `<ListBucketResult><IsTruncated>${truncated}</IsTruncated>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}</ListBucketResult>`;
-  // Runs sweep() against a bucket listed in pages; answers the lines it printed.
-  const sweep = (pages: string[][], retentionDays = 2): string[] => {
-    const answers = pages.map((keys, i) => listing(keys, i < pages.length - 1));
+  // Runs sweep() against a bucket listed in pages; answers the lines it printed. A page is
+  // answered only to the listing that asks for it: the prefix, and after the first page the
+  // last key of the page before as start-after. The last page ends the listing unless
+  // lastTruncated, as from a server that ignores start-after and never ends it.
+  const sweep = (pages: string[][], { lastTruncated = false } = {}): string[] => {
+    const answers = pages.map((keys, i) => listing(keys, lastTruncated || i < pages.length - 1));
+    const base = "http://s3/qdrant-snapshots?list-type=2&prefix=qdrant/snapshots/";
+    const urls = pages.map((_, i) => (i === 0 ? base : `${base}&start-after=${pages[i - 1].at(-1)}`));
     const program = [
       "set -eu -o pipefail",
-      `RETENTION_DAYS=${retentionDays}`,
+      "RETENTION_DAYS=2",
       script.find((l) => l.startsWith("cutoff="))!,
       "failed=0",
       script.find((l) => l.startsWith("fail()"))!,
@@ -169,8 +174,11 @@ describe("the snapshot script's sweep of the bucket", () => {
       "S3_ENDPOINT=http://s3 S3_BUCKET=qdrant-snapshots SNAPSHOTS_PREFIX=qdrant/snapshots/",
       'counter=$(mktemp); echo 0 > "$counter"',
       `answers=(${answers.map((a) => `'${a}'`).join(" ")})`,
-      // A DELETE answers nothing; each listing the next page. The count lives in a file: sweep() lists in a subshell.
-      's3() { if [ "$1" = -X ]; then return 0; fi; n=$(cat "$counter"); echo $((n + 1)) > "$counter"; printf "%s" "${answers[$n]:-${answers[-1]}}"; }',
+      `urls=(${urls.map((u) => `'${u}'`).join(" ")})`,
+      // A DELETE answers nothing; each listing the next page, if it asked for that page. The count
+      // lives in a file: sweep() lists in a subshell.
+      's3() { if [ "$1" = -X ]; then return 0; fi; n=$(cat "$counter"); echo $((n + 1)) > "$counter";',
+      '  [ "$1" = "${urls[$n]:-}" ] || { echo "unexpected listing $1" >&2; return 1; }; printf "%s" "${answers[$n]}"; }',
       "sweep",
       'echo "failed=$failed"',
     ].join("\n");
@@ -201,8 +209,7 @@ describe("the snapshot script's sweep of the bucket", () => {
 
   it("stops with a failure when a listing does not move past its last key", () => {
     const stuck = `qdrant/snapshots/a/a-1-${stampOf(0.1)}.snapshot`;
-    // Every page is the same truncated one, as from a server that ignores start-after.
-    expect(sweep([[stuck], [stuck], [stuck]]).at(-1)).toBe("failed=1");
+    expect(sweep([[stuck], [stuck]], { lastTruncated: true }).at(-1)).toBe("failed=1");
   });
 
   it("runs only when every snapshot of the run succeeded", () => {
