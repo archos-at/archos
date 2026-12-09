@@ -212,7 +212,7 @@ pub(super) async fn indexed(
     let texts = embedded_texts(document, passages);
     let (known_passages, known_vectors) = known.unwrap_or_default();
     let mut known: HashMap<String, Vec<f32>> = embedded_texts(document, &known_passages).into_iter().zip(known_vectors).collect();
-    if document.shows_this_file() && document.shows_this_cut() {
+    if document.shows_this_file() && document.shows_this_cut() && passages.is_empty() {
         let stored = hands.index.stored_vectors(entry(document, learned), passages).await.map_err(|error| index_trouble(document, &error))?;
         known.extend(texts.iter().zip(stored).filter_map(|(text, vector)| Some((text.clone(), vector?))));
     }

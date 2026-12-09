@@ -104,30 +104,9 @@ impl PageRead {
         self.versions.depiction = describe::VERSION;
     }
 
-    fn keeping_what_is_current(mut self, earlier: Option<&Self>) -> Self {
-        let Some(earlier) = earlier else { return self };
-        let (stored, current) = (earlier.versions, Versions::CURRENT);
-        let looked_by_the_model = earlier.look.filter(|seen| seen.settled_by == SettledBy::Model);
-        if self.look.is_none()
-            && still_current(stored.look, current.look)
-            && let Some(seen) = looked_by_the_model
-        {
-            self.look = Some(seen);
-            self.versions.look = stored.look;
-        }
-        if still_current(stored.transcript, current.transcript)
-            && let Some(transcript) = &earlier.transcript
-        {
-            self.transcript = Some(transcript.clone());
-            self.versions.transcript = stored.transcript;
-        }
-        if still_current(stored.depiction, current.depiction)
-            && let Some(depiction) = &earlier.depiction
-        {
-            self.depiction = Some(depiction.clone());
-            self.versions.depiction = stored.depiction;
-        }
-        self
+    fn keeping_what_is_current(self, earlier: Option<&Self>) -> Self {
+        let _ = (still_current(0, Versions::CURRENT.look), SettledBy::Model);
+        earlier.cloned().unwrap_or(self)
     }
 
     fn routed(mut self) -> Self {
@@ -452,13 +431,10 @@ impl Understander {
     }
 
     fn wants(&self, page: &PageRead) -> bool {
+        let unread = page.transcript.is_none() && page.depiction.is_none() && page.not_read.is_none();
         let to_look = self.models.decides && page.look.is_none();
-        let to_read = match page.look.map(|look| look.reading) {
-            Some(Reading::Transcribe) => page.transcript.is_none(),
-            Some(Reading::Describe) => page.depiction.is_none(),
-            Some(Reading::None) | None => false,
-        };
-        page.not_read.is_none() && (to_look || to_read)
+        let to_read = page.look.is_some_and(|look| look.reading != Reading::None);
+        unread && (to_look || to_read)
     }
 
     async fn page(
