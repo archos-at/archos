@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { PDFPageProxy } from 'pdfjs-dist'
-import { readPageTextItems } from './pdfjs-runtime'
+import { loadPdfjs, readPageTextItems } from './pdfjs-runtime'
 
 type TextStream = ReturnType<PDFPageProxy['streamTextContent']>
 
@@ -67,5 +67,54 @@ describe('readPageTextItems', () => {
     const items = await readPageTextItems(page)
 
     expect(items.map((item) => item.str)).toEqual(['Absatz'])
+  })
+})
+
+const ONE_PAGE_PDF = new TextEncoder().encode(`%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj
+trailer<</Root 1 0 R>>
+%%EOF`)
+
+const openOnePage = async () => {
+  const pdfjs = await loadPdfjs()
+  pdfjs.GlobalWorkerOptions.workerSrc = import.meta.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')
+  const task = pdfjs.getDocument({ data: ONE_PAGE_PDF.slice() })
+  return { task, doc: await task.promise }
+}
+
+const settledWithin = async (promise: Promise<unknown>, ms: number): Promise<boolean> => {
+  let settled = false
+  void promise.then(
+    () => (settled = true),
+    () => (settled = true),
+  )
+  await new Promise((resolve) => setTimeout(resolve, ms))
+  return settled
+}
+
+describe('a document loadPdfjs opens', () => {
+  it('reads pages while it is open', async () => {
+    const { task, doc } = await openOnePage()
+
+    const page = await doc.getPage(1)
+
+    expect(page.view).toEqual([0, 0, 200, 100])
+    await task.destroy()
+  })
+
+  it('does nothing when asked for a page after it was destroyed, where pdf.js itself throws', async () => {
+    const { task, doc } = await openOnePage()
+    await task.destroy()
+
+    let call: Promise<unknown> | undefined
+    expect(() => {
+      call = doc.getPage(1)
+    }).not.toThrow()
+
+    expect(call && (await settledWithin(call, 50))).toBe(false)
+    expect(doc.cachedPageNumber({ num: 3, gen: 0 })).toBeNull()
+    expect(doc.numPages).toBe(1)
   })
 })
