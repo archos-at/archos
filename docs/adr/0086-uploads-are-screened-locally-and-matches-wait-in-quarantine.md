@@ -823,6 +823,22 @@ a Verlauf name and folder path, the release refused in bulk and on a card),
 `review-first.e2e.spec.ts`, and the migration's CHECK
 `inbound_mail_parts_name_stop_terms` (terms only with the flag).
 
+## Amendment (2026-12-09): an empty file is refused as empty
+
+Two documents reached production as 0-byte files, most likely from a folder
+upload on Windows whose path was too long for the browser to read, and failed
+later as `unreadable`, which told the office nothing. The admission now refuses
+an empty file between type and size, as `422 FILE_EMPTY` naming the file and
+asking for it again. The order is name, type, empty, size, quota.
+
+Only bytes that arrive are judged. A copy of a stored file (`copiesStoredFile`:
+the copy job, a move that replaces a document) names the size its document
+recorded, 0 when it recorded none, and is never refused as empty. Mail import
+asks before it reads an attachment and names the skip `empty`; mail sent to a
+project already leaves an empty part unstaged (`structuralSkip`). The browser
+refuses the same file first through `uploadRefusal`, so a folder or ZIP upload
+lists it among the skipped files and uploads the rest.
+
 ## More Information
 
 * Evidence and the two NVIDIA evaluations: `docs/plans/2026-10-01-upload-governance-worklog.md` at `56ee3329`.
