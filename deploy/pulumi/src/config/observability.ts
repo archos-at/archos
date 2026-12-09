@@ -41,8 +41,8 @@ export function loadObservability(
     enabled: collectorEnabled,
     collectorImage:
       cfg.get("collectorImage") ??
-      // Digest of the 0.165.0 tag as of 2026-11-14; bumped from 0.163.2 for go-jose and x/net advisories found by trivy.
-      "otel/opentelemetry-collector-contrib@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea",
+      // Digest of the 0.166.0 tag as of 2026-12-09; bumped from 0.165.0 for Go 1.27.4 (CVE-2026-97054).
+      "otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f",
     oidcIssuer: otelOidcIssuer,
     oidcClientId: otelOidcClientId,
     oidcClientSecret: otelOidcClientSecret ?? pulumi.output(""),
