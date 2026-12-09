@@ -41,6 +41,12 @@ inputs:
       to upload after CI. The build itself never uploads and needs no key.
     required: false
     default: "false"
+  load:
+    description: >-
+      "true" also loads the built image into the runner's Docker, so a later
+      step can scan it (the file service's image, on a pull request).
+    required: false
+    default: "false"
   next-cache:
     description: >-
       "true" (the frontend) starts `next build` from Turbopack's cache of the
@@ -109,6 +115,7 @@ runs:
         file: ${{ inputs.dockerfile }}
         target: ${{ inputs.target }}
         push: ${{ inputs.push == 'true' }}
+        load: ${{ inputs.load == 'true' }}
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ steps.args.outputs.list }}

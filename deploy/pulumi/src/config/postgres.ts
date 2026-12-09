@@ -23,6 +23,7 @@ export interface PostgresConfig {
   runtimePassword: pulumi.Output<string>;
   scalerPassword: pulumi.Output<string>;
   filesPassword: pulumi.Output<string>;
+  filesRuntimePassword: pulumi.Output<string>;
   primaryUpdateStrategy: "unsupervised" | "supervised";
   backups: BarmanBackups;
 }
@@ -51,6 +52,8 @@ export function loadPostgres(cfg: pulumi.Config): PostgresConfig {
     runtimePassword: cfg.requireSecret("pgRuntimePassword"),
     scalerPassword: cfg.getSecret("pgScalerPassword") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword")),
     filesPassword: cfg.getSecret("pgFilesPassword") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-role"),
+    filesRuntimePassword:
+      cfg.getSecret("pgFilesRuntimePassword") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-runtime-role"),
     primaryUpdateStrategy:
       cfg.get("pgPrimaryUpdateStrategy") === "supervised" ? "supervised" : "unsupervised",
     backups,

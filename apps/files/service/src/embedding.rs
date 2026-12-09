@@ -27,7 +27,7 @@ impl Embedding {
         let endpoint = Endpoint {
             url: format!("{}/embeddings", base_url.trim_end_matches('/')),
             model: model.to_owned(),
-            key: Secret(key),
+            key: Secret::from(key),
             routing: Routing::ZeroRetention,
             own_key: false,
             preferred_providers: DEFAULT_PREFERRED_PROVIDERS.map(str::to_owned).to_vec(),

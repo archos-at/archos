@@ -292,9 +292,12 @@ export function installNetworkPolicies(
     policyTypes: ["Ingress"],
     ingress: [
       {
-        from: FILES.callers.map((name) => ({
-          podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
-        })),
+        from: [
+          ...FILES.callers.map((name) => ({
+            podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+          })),
+          ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
+        ],
         ports: [{ protocol: "TCP", port: FILES.port }],
       },
     ],

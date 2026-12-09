@@ -163,3 +163,83 @@ async fn flow_db_a_document_remembers_when_it_began_to_wait_until_it_is_read() -
     assert_eq!(since().await?, None, "a read that ends forgets the wait");
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_role_the_migration_grants_to_reads_and_writes_the_rows_but_changes_no_table() -> Fallible<()> {
+    let control_url = setting("FILES_FLOW_DATABASE_URL")?;
+    let (server, _) = control_url.rsplit_once('/').ok_or("FILES_FLOW_DATABASE_URL names no database")?;
+    let run = Uuid::new_v4().simple().to_string();
+    let control = PgPool::connect(&control_url).await?;
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE db_{run}"))).execute(&control).await?;
+    sqlx::query(AssertSqlSafe(format!("CREATE ROLE rw_{run} LOGIN PASSWORD 'rw'"))).execute(&control).await?;
+    control.close().await;
+    let owner_url = format!("{server}/db_{run}");
+    Db::migrate(&owner_url, Some(&format!("rw_{run}"))).await?;
+    let (_, at) = server.rsplit_once('@').ok_or("FILES_FLOW_DATABASE_URL names no host")?;
+    let runtime_url = format!("postgres://rw_{run}:rw@{at}/db_{run}");
+
+    let runtime = Db::reach(&runtime_url, 2).await?;
+    let file = FileId(Uuid::new_v4());
+    let admission = Admission {
+        id: file,
+        org: Org::parse("org_owner")?,
+        home: Home::parse("project:one")?,
+        media: "application/pdf".to_owned(),
+        size: 4,
+        sha256: Digest(vec![0; 32]),
+        key: format!("org_owner/{}", file.0),
+        limit: None,
+    };
+    assert!(matches!(runtime.admit(&admission).await?, Admitted::New(_)), "the runtime role writes rows");
+    assert_eq!(runtime.counted().await?.queued, 0, "the runtime role reads rows");
+
+    let as_runtime = PgPool::connect(&runtime_url).await?;
+    let refused =
+        sqlx::query("ALTER TABLE files.file ADD COLUMN nothing int").execute(&as_runtime).await.err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(refused.contains("must be owner"), "{refused}");
+    let refused = sqlx::query("CREATE TABLE files.nothing (id int)").execute(&as_runtime).await.err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(refused.contains("permission denied"), "{refused}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_the_work_is_counted_by_state_for_the_meters() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let read = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", read, file, "Plan.pdf").await?;
+    world.claimed(read).await?;
+    let queued = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", queued, file, "Schnitt.pdf").await?;
+
+    let counted = world.db.counted().await?;
+
+    assert_eq!((counted.queued, counted.working, counted.waiting, counted.failed), (1, 1, 0, 0), "{counted:?}");
+    assert!(counted.oldest_queued_seconds >= 0.0, "{counted:?}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_statement_that_waits_on_a_lock_gives_up_after_thirty_seconds() -> Fallible<()> {
+    let world = World::open().await?;
+    let org = "org_waits";
+    let mut holder = world.pool.acquire().await?;
+    sqlx::query("SELECT pg_advisory_lock(hashtextextended($1, 0))").bind(org).execute(&mut *holder).await?;
+    let id = FileId(Uuid::new_v4());
+    let admission = Admission {
+        id,
+        org: Org::parse(org)?,
+        home: Home::parse("project:one")?,
+        media: "application/pdf".to_owned(),
+        size: 4,
+        sha256: Digest(vec![0; 32]),
+        key: format!("{org}/{}", id.0),
+        limit: Some(1 << 30),
+    };
+
+    let waited = tokio::time::timeout(Duration::from_secs(60), world.db.admit(&admission)).await?;
+
+    let refused = waited.err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(refused.contains("statement timeout"), "{refused}");
+    Ok(())
+}

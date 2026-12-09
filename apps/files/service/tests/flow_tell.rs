@@ -111,7 +111,7 @@ impl World {
             let url = format!("http://{}/changed", bound.local_addr()?).parse()?;
             let routes = Router::new().route("/changed", post(changed)).with_state(ear.clone());
             tokio::spawn(async move { axum::serve(bound, routes).await });
-            let teller = Teller { db: db.clone(), listener, url, token: TOKEN.to_owned(), news: Arc::new(Notify::new()) };
+            let teller = Teller { db: db.clone(), listener, url, token: TOKEN.into(), news: Arc::new(Notify::new()) };
             tokio::spawn(teller.run(stop.clone()));
         }
         Ok(Self { db, pool: PgPool::connect(&url).await?, web_app, agent_host, stopping })

@@ -4,10 +4,13 @@ use crate::form::{FormError, Forms, Kind, Original};
 use crate::store::{Held, Store, StoreError};
 use crate::understanding::DRAWING_AT_ONCE;
 use bytes::Bytes;
+use moka::future::Cache;
+use moka::policy::EvictionPolicy;
 use reader::{PageError, Pdf, Raster, Rect};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::time::Instant;
+use tokio::sync::watch;
 
 pub const THUMBNAIL_LONG_SIDE: u32 = 400;
 pub const DEFAULT_LONG_SIDE: u32 = 1600;
@@ -15,7 +18,7 @@ pub const SHORTEST_SIDE: u32 = 16;
 pub const LONGEST_SIDE: u32 = 4000;
 const THUMBNAIL_QUALITY: u8 = 80;
 const PICTURE_QUALITY: u8 = 85;
-const OPEN_AT_MOST: usize = 4;
+const OPEN_AT_MOST: u64 = 4;
 const KEPT_OPEN: Duration = Duration::from_secs(30);
 
 #[derive(Debug, thiserror::Error)]
@@ -28,55 +31,64 @@ pub enum PictureError {
     Undrawable,
 }
 
+impl From<Arc<PictureError>> for PictureError {
+    fn from(shared: Arc<Self>) -> Self {
+        Arc::try_unwrap(shared).unwrap_or_else(|shared| match shared.as_ref() {
+            Self::Form(form) => Self::Form(form.retold()),
+            Self::NoSuchPage(number) => Self::NoSuchPage(*number),
+            Self::Undrawable => Self::Undrawable,
+        })
+    }
+}
+
 impl From<StoreError> for PictureError {
     fn from(error: StoreError) -> Self {
         Self::Form(error.into())
     }
 }
 
-type KeptPdfs = Vec<(FileId, Arc<Pdf>, Instant)>;
-
-#[derive(Debug, Clone, Default)]
+#[derive(Clone)]
 pub struct Opened {
-    kept: Arc<Mutex<KeptPdfs>>,
+    kept: Cache<FileId, Arc<Pdf>>,
+    idle: Duration,
+}
+
+impl fmt::Debug for Opened {
+    fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
+        shown.debug_struct("Opened").field("kept", &self.kept.entry_count()).field("idle", &self.idle).finish()
+    }
+}
+
+impl Default for Opened {
+    fn default() -> Self {
+        Self::kept_while_used_within(KEPT_OPEN)
+    }
 }
 
 impl Opened {
-    pub async fn pdf<E>(&self, file: FileId, open: impl Future<Output = Result<Pdf, E>>) -> Result<Arc<Pdf>, E> {
-        let found = self.kept().iter_mut().find(|(kept, _, _)| *kept == file).map(|(_, pdf, used)| {
-            *used = Instant::now();
-            Arc::clone(pdf)
-        });
-        if let Some(pdf) = found {
-            self.expire_later();
-            return Ok(pdf);
+    fn kept_while_used_within(idle: Duration) -> Self {
+        Self { kept: Cache::builder().max_capacity(OPEN_AT_MOST).eviction_policy(EvictionPolicy::lru()).time_to_idle(idle).build(), idle }
+    }
+
+    pub async fn pdf<E>(&self, file: FileId, open: impl Future<Output = Result<Pdf, E>>) -> Result<Arc<Pdf>, E>
+    where
+        E: From<Arc<E>> + Send + Sync + 'static,
+    {
+        self.kept.try_get_with(file, async { open.await.map(Arc::new) }).await.map_err(E::from)
+    }
+
+    pub async fn held(&self) -> u64 {
+        self.kept.run_pending_tasks().await;
+        self.kept.entry_count()
+    }
+
+    pub async fn let_idle_files_go(self, mut stop: watch::Receiver<bool>) {
+        while !*stop.borrow() {
+            tokio::select! {
+                () = tokio::time::sleep(self.idle) => self.kept.run_pending_tasks().await,
+                _ = stop.changed() => {}
+            }
         }
-        let pdf = Arc::new(open.await?);
-        let mut kept = self.kept();
-        kept.retain(|(kept, _, _)| *kept != file);
-        kept.push((file, Arc::clone(&pdf), Instant::now()));
-        if kept.len() > OPEN_AT_MOST {
-            kept.remove(0);
-        }
-        drop(kept);
-        self.expire_later();
-        Ok(pdf)
-    }
-
-    pub fn held(&self) -> usize {
-        self.kept().len()
-    }
-
-    fn kept(&self) -> std::sync::MutexGuard<'_, Vec<(FileId, Arc<Pdf>, Instant)>> {
-        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn expire_later(&self) {
-        let opened = self.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(KEPT_OPEN).await;
-            opened.kept().retain(|(_, _, used)| used.elapsed() < KEPT_OPEN);
-        });
     }
 }
 
@@ -175,7 +187,7 @@ mod tests {
 
     type Outcome = Result<(), Box<dyn std::error::Error>>;
 
-    fn a_pdf() -> Result<Pdf, reader::OpenError> {
+    fn a_pdf() -> Result<Pdf, PictureError> {
         let content = "BT /F1 12 Tf 72 720 Td (Grundriss) Tj ET";
         let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
@@ -193,12 +205,16 @@ mod tests {
         pdf.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1));
         offsets.iter().for_each(|offset| pdf.push_str(&format!("{offset:010} 00000 n \n")));
         pdf.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table_at}\n%%EOF\n", objects.len() + 1));
-        Pdf::open(pdf.into_bytes())
+        Pdf::open(pdf.into_bytes()).map_err(|_| PictureError::Undrawable)
     }
 
-    #[tokio::test(start_paused = true)]
+    const SOON_IDLE: Duration = Duration::from_millis(300);
+
+    #[tokio::test]
     async fn the_pages_of_one_file_drawn_one_after_another_open_it_once_and_let_it_go_when_idle() -> Outcome {
-        let (opened, fetched) = (Opened::default(), AtomicUsize::new(0));
+        let (opened, fetched) = (Opened::kept_while_used_within(SOON_IDLE), AtomicUsize::new(0));
+        let (stopping, stop) = watch::channel(false);
+        let tidying = tokio::spawn(opened.clone().let_idle_files_go(stop));
         let file = FileId(Uuid::new_v4());
         let fetch = || async {
             fetched.fetch_add(1, Ordering::SeqCst);
@@ -206,23 +222,40 @@ mod tests {
         };
         for _ in 0..3 {
             opened.pdf(file, fetch()).await?;
-            tokio::time::sleep(KEPT_OPEN / 2).await;
+            tokio::time::sleep(SOON_IDLE / 3).await;
         }
         assert_eq!(fetched.load(Ordering::SeqCst), 1, "a page drawn soon after the last finds the file open");
-        tokio::time::sleep(KEPT_OPEN * 2).await;
-        assert_eq!(opened.held(), 0, "an idle file gives back the room its bytes took");
+        tokio::time::sleep(SOON_IDLE * 3).await;
+        assert_eq!(opened.kept.entry_count(), 0, "an idle file gives back the room its bytes took without being asked for again");
         opened.pdf(file, fetch()).await?;
         assert_eq!(fetched.load(Ordering::SeqCst), 2);
+        stopping.send_replace(true);
+        tidying.await?;
         Ok(())
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
+    async fn the_same_file_asked_for_at_once_is_opened_once() -> Outcome {
+        let (opened, fetched) = (Opened::default(), AtomicUsize::new(0));
+        let file = FileId(Uuid::new_v4());
+        let fetch = || async {
+            fetched.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(SOON_IDLE / 3).await;
+            a_pdf()
+        };
+        let (first, second) = tokio::join!(opened.pdf(file, fetch()), opened.pdf(file, fetch()));
+        assert!(Arc::ptr_eq(&first?, &second?));
+        assert_eq!(fetched.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn only_a_few_files_are_kept_open() -> Outcome {
         let opened = Opened::default();
         for _ in 0..OPEN_AT_MOST + 2 {
             opened.pdf(FileId(Uuid::new_v4()), async { a_pdf() }).await?;
         }
-        assert_eq!(opened.held(), OPEN_AT_MOST);
+        assert_eq!(opened.held().await, OPEN_AT_MOST);
         Ok(())
     }
 }

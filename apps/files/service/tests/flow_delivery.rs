@@ -345,7 +345,7 @@ impl World {
         command.env_clear().envs(settings).envs(more).stdout(written.try_clone()?).stderr(written).kill_on_drop(true);
         let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, database, log, outside, _service: command.spawn()? };
         let started = Instant::now();
-        while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
+        while !world.http.get(format!("{}/readyz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
             tokio::time::sleep(LOOK).await;
         }

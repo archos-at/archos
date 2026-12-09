@@ -2,6 +2,9 @@ use super::{Rows, table_pages};
 use calamine::{Data, Reader, Sheets, open_workbook_auto_from_rs};
 use reader::Page;
 use std::io::Cursor;
+use zip::ZipArchive;
+
+const UNPACKED_AT_MOST: u64 = 128 << 20;
 
 fn cell(data: &Data) -> Option<String> {
     let text = match data {
@@ -16,7 +19,16 @@ fn cell(data: &Data) -> Option<String> {
     Some(text.trim().to_owned()).filter(|text| !text.is_empty())
 }
 
+fn unpacks_within(bytes: &[u8], most: u64) -> bool {
+    let Ok(mut packed) = ZipArchive::new(Cursor::new(bytes)) else { return true };
+    let unpacked = (0..packed.len()).try_fold(0_u64, |total, at| total.checked_add(packed.by_index_raw(at).ok()?.size()));
+    unpacked.is_some_and(|unpacked| unpacked <= most)
+}
+
 pub fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
+    if !unpacks_within(bytes, UNPACKED_AT_MOST) {
+        return None;
+    }
     let mut book: Sheets<Cursor<&[u8]>> = open_workbook_auto_from_rs(Cursor::new(bytes)).ok()?;
     let mut pages = Vec::new();
     let mut next = 1;
@@ -109,5 +121,31 @@ pub mod tests {
         );
         assert_eq!(pages.iter().map(|page| page.number).collect::<Vec<_>>(), vec![1, 2]);
         assert!(sheet_pages(b"PK\x03\x04 broken").is_none());
+    }
+
+    #[test]
+    fn a_workbook_that_would_unpack_past_the_cap_is_not_opened() -> zip::result::ZipResult<()> {
+        let bytes = workbook(&[("Kosten", &[&["Gewerk", "Betrag"], &["Rohbau", "125000"]])]);
+        let mut packed = ZipArchive::new(Cursor::new(bytes.as_slice()))?;
+        let unpacked = (0..packed.len()).map(|at| packed.by_index_raw(at).map(|file| file.size())).sum::<zip::result::ZipResult<u64>>()?;
+        assert!(unpacks_within(&bytes, unpacked));
+        assert!(!unpacks_within(&bytes, unpacked - 1));
+        assert!(unpacks_within(b"\xD0\xCF\x11\xE0 an old xls is no zip", 0));
+        Ok(())
+    }
+
+    #[test]
+    fn a_zip_bomb_dressed_as_a_workbook_is_refused_before_it_is_unpacked() {
+        let mut packed = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let squeezed = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(true);
+        packed.start_file("xl/worksheets/sheet1.xml", squeezed).ok();
+        let zeros = vec![0_u8; 1 << 20];
+        for _ in 0..=(UNPACKED_AT_MOST >> 20) {
+            packed.write_all(&zeros).ok();
+        }
+        let bomb = packed.finish().map(Cursor::into_inner).unwrap_or_default();
+        assert!(bomb.len() < 1 << 20, "{} bytes packed", bomb.len());
+        assert!(!unpacks_within(&bomb, UNPACKED_AT_MOST));
+        assert!(sheet_pages(&bomb).is_none());
     }
 }

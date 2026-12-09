@@ -64,7 +64,8 @@ hosts:
 env:
   APP_DATABASE_URL: the app database (CNPG in the cluster)
   APP_MIGRATION_DATABASE_URL: the app database, migration role
-  FILES_DATABASE_URL: the app database, where the file service owns its schema files
+  FILES_DATABASE_URL: the database files, which the file service's pods reach as the role files_rw
+  FILES_MIGRATION_DATABASE_URL: the database files as its owner, for the Job that migrates the file service's schema
   FILES_CHANGES_URL: the web app in the cluster, told which documents changed
   FILES_AGENT_CHANGES_URL: the agent host in the cluster, told what reading learned
   DATABASE_URL: Langfuse's and the CMS's database in the cluster

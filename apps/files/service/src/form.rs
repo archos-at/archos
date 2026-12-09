@@ -1,20 +1,22 @@
 use crate::db::{Db, DbError};
 use crate::domain::{File, FileId};
 use crate::http::TOKEN;
+use crate::provider::Secret;
 use crate::store::{Held, Store, StoreError};
 use bytes::Bytes;
+use moka::future::Cache;
 use reqwest::multipart::{Form as Fields, Part};
 use reqwest::{Client, StatusCode, Url};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::fmt;
+use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::Semaphore;
 use tracing::warn;
 
 const PDF_MAGIC: &[u8] = b"%PDF-";
 const CONVERTED_WITHIN: Duration = Duration::from_secs(120);
 const FAILURE_REMEMBERED: Duration = Duration::from_secs(300);
-const MOST_REMEMBERED: usize = 1000;
+const MOST_REMEMBERED: u64 = 1000;
 const OFFICE_ROUTE: &str = "forms/libreoffice/convert";
 const DRAWING_ROUTE: &str = "v1/renditions/dxf";
 const UNTYPED: [&str; 2] = ["", "application/octet-stream"];
@@ -94,21 +96,46 @@ pub enum FormError {
     Db(#[from] DbError),
 }
 
+impl FormError {
+    pub fn retold(&self) -> Self {
+        match self {
+            Self::NoSuchForm => Self::NoSuchForm,
+            Self::NoConverter(setting) => Self::NoConverter(setting),
+            Self::Refused => Self::Refused,
+            Self::Unreachable(why) => Self::Unreachable(why.clone()),
+            Self::Store(error) => Self::Unreachable(error.to_string()),
+            Self::Db(error) => Self::Unreachable(error.to_string()),
+        }
+    }
+}
+
+impl From<Arc<FormError>> for FormError {
+    fn from(shared: Arc<Self>) -> Self {
+        Arc::try_unwrap(shared).unwrap_or_else(|shared| shared.retold())
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Converters {
     pub office: Option<Url>,
     pub drawing: Option<Url>,
-    pub token: String,
+    pub token: Secret,
     pub at_once: usize,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Forms {
     http: Client,
     converters: Converters,
     converting: Arc<Semaphore>,
-    making: Arc<Mutex<HashMap<FileId, Arc<tokio::sync::Mutex<()>>>>>,
-    failed: Arc<Mutex<HashMap<FileId, Instant>>>,
+    making: Cache<FileId, ()>,
+    failed: Cache<FileId, ()>,
+}
+
+impl fmt::Debug for Forms {
+    fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
+        shown.debug_struct("Forms").field("converters", &self.converters).field("failed", &self.failed.entry_count()).finish_non_exhaustive()
+    }
 }
 
 pub fn pdf_key(original: &str) -> String {
@@ -118,7 +145,8 @@ pub fn pdf_key(original: &str) -> String {
 impl Forms {
     pub fn new(converters: Converters) -> Result<Self, reqwest::Error> {
         let converting = Arc::new(Semaphore::new(converters.at_once));
-        Ok(Self { http: Client::builder().timeout(CONVERTED_WITHIN).build()?, converters, converting, making: Arc::default(), failed: Arc::default() })
+        let failed = Cache::builder().max_capacity(MOST_REMEMBERED).time_to_live(FAILURE_REMEMBERED).build();
+        Ok(Self { http: Client::builder().timeout(CONVERTED_WITHIN).build()?, converters, converting, making: Cache::new(MOST_REMEMBERED), failed })
     }
 
     pub async fn kind(&self, db: &Db, original: Original<'_>) -> Result<Kind, FormError> {
@@ -159,29 +187,16 @@ impl Forms {
         if made_already(store, &key).await? {
             return Ok(key);
         }
-        if self.failed_lately(original.id) {
+        if self.failed.contains_key(&original.id) {
             return Err(FormError::Refused);
         }
         self.converter(kind)?;
-        let flight = Arc::clone(self.making.lock().unwrap_or_else(PoisonError::into_inner).entry(original.id).or_default());
-        let made = self.made_alone(db, store, original, kind, &key, &flight).await;
-        let mut making = self.making.lock().unwrap_or_else(PoisonError::into_inner);
-        if Arc::strong_count(&flight) <= 2 {
-            making.remove(&original.id);
-        }
-        made.map(|()| key)
+        let made = self.making.try_get_with(original.id, self.made_alone(db, store, original, kind, &key)).await;
+        self.making.invalidate(&original.id).await;
+        made.map(|()| key).map_err(FormError::from)
     }
 
-    async fn made_alone(
-        &self,
-        db: &Db,
-        store: &Store,
-        original: Original<'_>,
-        kind: Kind,
-        key: &str,
-        flight: &tokio::sync::Mutex<()>,
-    ) -> Result<(), FormError> {
-        let _alone = flight.lock().await;
+    async fn made_alone(&self, db: &Db, store: &Store, original: Original<'_>, kind: Kind, key: &str) -> Result<(), FormError> {
         if made_already(store, key).await? {
             return Ok(());
         }
@@ -193,7 +208,7 @@ impl Forms {
         let held = store.held(original.key).await?;
         let pdf = match self.converted(kind, Bytes::clone(&held)).await {
             Err(FormError::Refused) => {
-                self.remember_failure(original.id);
+                self.failed.insert(original.id, ()).await;
                 return Err(FormError::Refused);
             }
             other => other?,
@@ -243,19 +258,6 @@ impl Forms {
         }
         let pdf = answer.bytes().await.map_err(|error| FormError::Unreachable(error.without_url().to_string()))?;
         if pdf.starts_with(PDF_MAGIC) { Ok(pdf) } else { Err(FormError::Refused) }
-    }
-
-    fn failed_lately(&self, id: FileId) -> bool {
-        self.failed.lock().unwrap_or_else(PoisonError::into_inner).get(&id).is_some_and(|until| *until > Instant::now())
-    }
-
-    fn remember_failure(&self, id: FileId) {
-        let now = Instant::now();
-        let mut failed = self.failed.lock().unwrap_or_else(PoisonError::into_inner);
-        if failed.len() >= MOST_REMEMBERED {
-            failed.retain(|_, until| *until > now);
-        }
-        failed.insert(id, now + FAILURE_REMEMBERED);
     }
 }
 

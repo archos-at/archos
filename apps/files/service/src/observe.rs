@@ -88,7 +88,7 @@ pub struct Trace {
 impl Tracer {
     pub fn start(sink: Sink) -> Result<(Self, JoinHandle<()>), Unstarted> {
         let host = sink.host.trim_end_matches('/');
-        let pass = STANDARD.encode(format!("{}:{}", sink.public_key, sink.secret_key.0));
+        let pass = STANDARD.encode(format!("{}:{}", sink.public_key, sink.secret_key.exposed()));
         let exporter = SpanExporter::builder()
             .with_http()
             .with_protocol(Protocol::HttpBinary)
@@ -278,7 +278,7 @@ async fn send(client: reqwest::Client, sink: Arc<Sink>, mut gathered: mpsc::Rece
             }
         }
         let events = batch.len();
-        let asked = client.post(&url).basic_auth(&sink.public_key, Some(&sink.secret_key.0)).json(&json!({ "batch": batch }));
+        let asked = client.post(&url).basic_auth(&sink.public_key, Some(sink.secret_key.exposed())).json(&json!({ "batch": batch }));
         match asked.send().await {
             Ok(answer) => {
                 let status = answer.status();

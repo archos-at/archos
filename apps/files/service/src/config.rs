@@ -14,7 +14,7 @@ use std::time::Duration;
 const DEFAULT_LISTEN: &str = "0.0.0.0:8700";
 const DEFAULT_REGION: &str = "us-east-1";
 const DEFAULT_AT_ONCE: usize = 8;
-const DEFAULT_DB_CONNECTIONS: usize = 5;
+const CONNECTIONS_BESIDE_CONVERSIONS: usize = 3;
 const DEFAULT_CONVERTING_AT_ONCE: usize = 2;
 const DEFAULT_MAX_BYTES: u64 = 1 << 30;
 const DEFAULT_LEASE_SECONDS: u64 = 30;
@@ -22,8 +22,8 @@ const DEFAULT_LEASE_SECONDS: u64 = 30;
 #[derive(Debug, Clone)]
 pub struct Config {
     pub listen: SocketAddr,
-    pub database_url: String,
-    pub token: String,
+    pub database_url: Secret,
+    pub token: Secret,
     pub callers: Callers,
     pub bucket: Bucket,
     pub at_once: usize,
@@ -44,6 +44,24 @@ pub struct Config {
     pub web_app: Option<Url>,
     pub office_converter: Option<Url>,
     pub drawing_converter: Option<Url>,
+    pub migrates_at_start: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Migration {
+    pub database_url: Secret,
+    pub runtime_role: Option<String>,
+}
+
+impl Migration {
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+    }
+
+    pub fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let database_url = setting("FILES_DATABASE_URL").ok_or_else(|| ConfigError(vec!["FILES_DATABASE_URL is not set".to_owned()]))?;
+        Ok(Self { database_url: Secret::from(database_url), runtime_role: setting("FILES_RUNTIME_ROLE") })
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -63,15 +81,15 @@ impl Config {
                 String::new()
             })
         };
-        let database_url = needed("FILES_DATABASE_URL");
-        let token = needed("INTERNAL_API_TOKEN");
-        let callers = Callers { web: needed("FILES_WEB_TOKEN"), agent: needed("FILES_AGENT_TOKEN") };
+        let database_url = Secret::from(needed("FILES_DATABASE_URL"));
+        let token = Secret::from(needed("INTERNAL_API_TOKEN"));
+        let callers = Callers { web: Secret::from(needed("FILES_WEB_TOKEN")), agent: Secret::from(needed("FILES_AGENT_TOKEN")) };
         let bucket = Bucket {
             endpoint: needed("FILES_S3_ENDPOINT"),
             name: needed("FILES_S3_BUCKET"),
             region: setting("FILES_S3_REGION").unwrap_or_else(|| DEFAULT_REGION.to_owned()),
             access_key: needed("FILES_S3_ACCESS_KEY"),
-            secret_key: needed("FILES_S3_SECRET_KEY"),
+            secret_key: Secret::from(needed("FILES_S3_SECRET_KEY")),
         };
         let key = needed("OPENROUTER_API_KEY");
         let embed_key = setting("EMBED_API_KEY").unwrap_or_else(|| key.clone());
@@ -80,7 +98,7 @@ impl Config {
             models.decision.url = decisions;
         }
         if let Some(own) = setting("DECISIONS_API_KEY") {
-            models.decision.key = Secret(own);
+            models.decision.key = Secret::from(own);
         }
         if let Some(model) = setting("DECISIONS_IMAGE_MODEL") {
             models.decision.model = model;
@@ -93,14 +111,14 @@ impl Config {
                 reading.model = model;
             }
             if let Some(own) = setting("VLM_API_KEY") {
-                reading.key = Secret(own);
+                reading.key = Secret::from(own);
             }
         }
         let tracing = match (setting("LANGFUSE_HOST"), setting("LANGFUSE_PUBLIC_KEY"), setting("LANGFUSE_SECRET_KEY")) {
             (Some(host), Some(public_key), Some(secret_key)) => Some(Sink {
                 host,
                 public_key,
-                secret_key: Secret(secret_key),
+                secret_key: Secret::from(secret_key),
                 environment: setting("APP_ENV").map(|name| name.to_lowercase().replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), "-")),
                 release: setting("GIT_SHA"),
                 tags: setting("POSTHOG_DEPLOYMENT").map(|stack| format!("deployment:{stack}")).into_iter().collect(),
@@ -109,8 +127,8 @@ impl Config {
         };
         let index = Servers {
             qdrant_url: needed("QDRANT_GRPC_URL"),
-            qdrant_key: setting("QDRANT_API_KEY").map(Secret),
-            redis_url: Secret(needed("REDIS_URL")),
+            qdrant_key: setting("QDRANT_API_KEY").map(Secret::from),
+            redis_url: Secret::from(needed("REDIS_URL")),
             embed_base_url: setting("EMBED_BASE_URL").unwrap_or_else(|| DEFAULT_BASE_URL.to_owned()),
             embed_model: setting("EMBED_MODEL").unwrap_or_else(|| DEFAULT_MODEL.to_owned()),
             office_shards: 1,
@@ -155,8 +173,8 @@ impl Config {
             said.parse().ok().filter(|calls| *calls > 0).ok_or_else(|| wrong.push(format!("{name} is not a positive number: {said}")))
         };
         let calls_at_once = (calls("FILES_MODEL_CALLS_AT_ONCE", DEFAULT_CALLS_AT_ONCE), calls("FILES_MODEL_CALLS_PER_KEY", DEFAULT_CALLS_PER_KEY));
-        let db_connections = calls("FILES_DB_CONNECTIONS", DEFAULT_DB_CONNECTIONS);
         let converting_at_once = calls("FILES_CONVERTING_AT_ONCE", DEFAULT_CONVERTING_AT_ONCE);
+        let db_connections = calls("FILES_DB_CONNECTIONS", converting_at_once.unwrap_or(DEFAULT_CONVERTING_AT_ONCE) + CONNECTIONS_BESIDE_CONVERSIONS);
         let listen = listen.parse().map_err(|_| wrong.push(format!("FILES_LISTEN is not an address: {listen}")));
         let at_once = at_once.parse().map_err(|_| wrong.push(format!("FILES_AT_ONCE is not a number: {at_once}")));
         let max_bytes = max_bytes.parse().map_err(|_| wrong.push(format!("FILES_MAX_BYTES is not a number: {max_bytes}")));
@@ -172,6 +190,14 @@ impl Config {
                 "FILES_CONVERTING_AT_ONCE ({converting_at_once}) must stay below FILES_DB_CONNECTIONS ({db_connections}): each conversion holds a connection while it runs"
             ));
         }
+        let migrates_at_start = match setting("FILES_MIGRATES_AT_START").as_deref() {
+            None | Some("true") => true,
+            Some("false") => false,
+            Some(other) => {
+                wrong.push(format!("FILES_MIGRATES_AT_START is neither true nor false: {other}"));
+                true
+            }
+        };
         if callers.web == callers.agent || callers.web == token || callers.agent == token {
             wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and INTERNAL_API_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
@@ -203,6 +229,7 @@ impl Config {
                     web_app,
                     office_converter,
                     drawing_converter,
+                    migrates_at_start,
                 })
             }
             _ => Err(ConfigError(wrong)),
@@ -237,16 +264,63 @@ mod tests {
     }
 
     #[test]
-    fn converts_two_at_once_within_the_default_pool() -> Result<(), ConfigError> {
+    fn the_default_pool_holds_every_conversion_and_three_more_for_the_short_transactions_of_reads_and_requests() -> Result<(), ConfigError> {
         let config = settled(&[])?;
         assert_eq!((config.converting_at_once, config.db_connections), (2, 5));
+        assert_eq!(settled(&[("FILES_CONVERTING_AT_ONCE", "4")])?.db_connections, 7);
+        assert_eq!(settled(&[("FILES_AT_ONCE", "30")])?.db_connections, 5);
+        assert_eq!(settled(&[("FILES_DB_CONNECTIONS", "6")])?.db_connections, 6);
+        Ok(())
+    }
+
+    #[test]
+    fn the_service_migrates_its_schema_at_start_unless_a_job_does() -> Result<(), ConfigError> {
+        assert!(settled(&[])?.migrates_at_start);
+        assert!(!settled(&[("FILES_MIGRATES_AT_START", "false")])?.migrates_at_start);
+        let refused = settled(&[("FILES_MIGRATES_AT_START", "no")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
+        assert!(refused.contains("FILES_MIGRATES_AT_START is neither true nor false: no"), "{refused}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_migration_needs_only_the_owners_address_and_names_the_role_it_grants_to() -> Result<(), ConfigError> {
+        let migration = Migration::from(|name| match name {
+            "FILES_DATABASE_URL" => Some("postgres://files:secret@db/files".to_owned()),
+            "FILES_RUNTIME_ROLE" => Some("files_rw".to_owned()),
+            _ => None,
+        })?;
+        assert_eq!((migration.database_url.exposed(), migration.runtime_role.as_deref()), ("postgres://files:secret@db/files", Some("files_rw")));
+        assert!(!format!("{migration:?}").contains("secret@"));
+        assert!(Migration::from(|_| None).is_err());
         Ok(())
     }
 
     #[test]
     fn refuses_more_conversions_than_connections_to_hold_them() {
-        let refused = settled(&[("FILES_CONVERTING_AT_ONCE", "5")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
+        let refused = settled(&[("FILES_CONVERTING_AT_ONCE", "5"), ("FILES_DB_CONNECTIONS", "5")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
         assert!(refused.contains("FILES_CONVERTING_AT_ONCE (5) must stay below FILES_DB_CONNECTIONS (5)"), "{refused}");
         assert!(settled(&[("FILES_CONVERTING_AT_ONCE", "5"), ("FILES_DB_CONNECTIONS", "8")]).is_ok());
+    }
+
+    #[test]
+    fn a_configuration_never_shows_a_credential() -> Result<(), ConfigError> {
+        let credentials = [
+            ("FILES_DATABASE_URL", "postgres://files:pw-database@db/files"),
+            ("INTERNAL_API_TOKEN", "tok-internal"),
+            ("FILES_WEB_TOKEN", "tok-web"),
+            ("FILES_AGENT_TOKEN", "tok-agent"),
+            ("FILES_S3_SECRET_KEY", "s3-secret"),
+            ("OPENROUTER_API_KEY", "sk-openrouter"),
+            ("REDIS_URL", "redis://:pw-redis@dragonfly:6379"),
+            ("QDRANT_API_KEY", "qdrant-key"),
+            ("LANGFUSE_HOST", "http://langfuse"),
+            ("LANGFUSE_PUBLIC_KEY", "pk-langfuse"),
+            ("LANGFUSE_SECRET_KEY", "sk-langfuse"),
+        ];
+        let shown = format!("{:?}", settled(&credentials)?);
+        for (name, credential) in credentials.iter().filter(|(name, _)| !matches!(*name, "LANGFUSE_HOST" | "LANGFUSE_PUBLIC_KEY")) {
+            assert!(!shown.contains(credential), "{name} is shown: {shown}");
+        }
+        Ok(())
     }
 }
