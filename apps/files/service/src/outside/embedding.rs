@@ -1,6 +1,4 @@
-use crate::outside::provider::{
-    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Provider, Routing, Secret, Sent, Step, Watch, fingerprint,
-};
+use crate::outside::provider::{AskError, Call, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Provider, Routing, Secret, Sent, Step, Watch, fingerprint};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures::{StreamExt, TryStreamExt, stream};
@@ -23,7 +21,7 @@ pub(crate) struct Embedding {
 impl Embedding {
     #[cfg(test)]
     pub(crate) fn openrouter(key: String) -> Self {
-        Self::at(DEFAULT_BASE_URL, DEFAULT_MODEL, key)
+        Self::at(crate::outside::provider::DEFAULT_BASE_URL, DEFAULT_MODEL, key)
     }
 
     pub(crate) fn at(base_url: &str, model: &str, key: String) -> Self {

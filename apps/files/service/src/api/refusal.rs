@@ -1,4 +1,4 @@
-use super::answer::{JSON, Responses, described_as_json};
+use super::answer::{Responses, described_as_json};
 use super::bytes::PACKED_AT_ONCE;
 use super::wire::{BadPart, RefusalCode, Refused};
 use crate::domain::{BadName, File};
@@ -134,7 +134,7 @@ impl RefusalStatus {
     #[cfg(test)]
     fn of_a_body(media: &str) -> &'static [Self] {
         match media {
-            JSON => &[Self::TooLarge, Self::WrongMedia, Self::Unprocessable],
+            super::answer::JSON => &[Self::TooLarge, Self::WrongMedia, Self::Unprocessable],
             super::answer::OCTETS => &[Self::BodyStalled],
             _ => &[],
         }
