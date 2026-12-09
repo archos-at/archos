@@ -242,6 +242,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aa51bf3329e243b4ceebb25fddaa797b3e2d225c733b215548ffd1fa99294d5d"
 dependencies = [
  "fastrand",
+ "tokio",
 ]
 
 [[package]]
@@ -3142,6 +3143,7 @@ name = "service"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "backon",
  "base64 0.23.1",
  "bpe-openai",
  "bytes",
@@ -3153,6 +3155,7 @@ dependencies = [
  "futures",
  "hex",
  "hmac",
+ "httpdate",
  "object_store",
  "opentelemetry",
  "opentelemetry-otlp",
