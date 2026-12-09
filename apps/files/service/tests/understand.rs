@@ -1,3 +1,4 @@
+use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::header::{AUTHORIZATION, RETRY_AFTER};
 use axum::http::{HeaderMap, StatusCode};
@@ -6,8 +7,8 @@ use axum::{Json, Router};
 use reader::{Block, Ink, Line, Page, Rect, TextBlock};
 use serde_json::{Value, json};
 use service::domain::{DocumentId, FileId, Org};
-use service::observe::{self, FileRead, MOST_EVENTS, Sink, Tracer};
-use service::provider::{AskError, AtOnce, Endpoint, Provider, Routing, Secret, Step, Unusable};
+use service::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
+use service::provider::{AskError, AtOnce, Call, Endpoint, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
 use service::understanding::document::{DocumentType, FactKey, PageWords, TypeTag};
 use service::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
 use service::understanding::model::Models;
@@ -21,6 +22,7 @@ use tokio::net::TcpListener;
 use uuid::Uuid;
 
 mod stand_in;
+mod trace_store;
 use stand_in::{COST_PER_CALL, COST_PER_DECISION, pdf_of};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
@@ -33,7 +35,9 @@ struct StandIn {
     chats: AtomicUsize,
     decisions: AtomicUsize,
     bodies: Mutex<Vec<Value>>,
-    traced: Mutex<Vec<Value>>,
+    traced: Mutex<Vec<Vec<Value>>>,
+    scored: Mutex<Vec<Value>>,
+    refused: AtomicUsize,
     timeline: Mutex<Vec<(&'static str, Instant)>>,
 }
 
@@ -107,11 +111,23 @@ async fn decisions(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>
     (StatusCode::OK, HeaderMap::new(), Json(stand_in::decision(&answers)))
 }
 
-async fn ingestion(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>) -> StatusCode {
-    if let Ok(mut traced) = stand_in.traced.lock() {
-        traced.push(body);
+async fn exported(State(stand_in): State<Arc<StandIn>>, export: Bytes) -> StatusCode {
+    match (trace_store::spans(&export), stand_in.traced.lock()) {
+        (Ok(spans), Ok(mut traced)) => {
+            traced.push(spans);
+            StatusCode::OK
+        }
+        _ => StatusCode::BAD_REQUEST,
     }
-    StatusCode::MULTI_STATUS
+}
+
+async fn ingestion(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
+    let answer = trace_store::ingested(&body);
+    stand_in.refused.fetch_add(answer.get("errors").and_then(Value::as_array).map_or(0, Vec::len), Ordering::SeqCst);
+    if let Ok(mut scored) = stand_in.scored.lock() {
+        scored.extend(body.get("batch").and_then(Value::as_array).into_iter().flatten().cloned());
+    }
+    (StatusCode::MULTI_STATUS, Json(answer))
 }
 
 async fn stand_in() -> Fallible<(String, Arc<StandIn>)> {
@@ -119,7 +135,7 @@ async fn stand_in() -> Fallible<(String, Arc<StandIn>)> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
     let routes = Router::new().route("/chat/completions", post(completions)).route("/decisions", post(decisions));
-    let router = routes.route("/api/public/ingestion", post(ingestion)).with_state(Arc::clone(&state));
+    let router = routes.route(SPANS_PATH, post(exported)).route(SCORES_PATH, post(ingestion)).with_state(Arc::clone(&state));
     tokio::spawn(async move { axum::serve(listener, router).await });
     Ok((format!("http://{address}"), state))
 }
@@ -432,9 +448,21 @@ fn sink(host: &str) -> Sink {
     }
 }
 
-async fn traced_reads(base: &str, stand_in: &StandIn, words_stay_out: bool, calls: usize) -> Fallible<(Vec<Vec<Value>>, String)> {
+struct Traced {
+    exports: Vec<Vec<Value>>,
+    scores: Vec<Value>,
+    words: String,
+}
+
+impl Traced {
+    fn spans(&self) -> Vec<&Value> {
+        self.exports.iter().flatten().collect()
+    }
+}
+
+async fn traced_reads(base: &str, stand_in: &StandIn, calls: usize) -> Fallible<Traced> {
     let (tracer, sending) = Tracer::start(sink(base))?;
-    let trace = tracer.open(FileRead { org: Org::parse("org_traced")?, document: DocumentId(Uuid::nil()), file: FileId(Uuid::nil()), words_stay_out });
+    let trace = tracer.open(FileRead { org: Org::parse("org_traced")?, document: DocumentId(Uuid::nil()), file: FileId(Uuid::nil()) });
     let (asker, reads) = (asker()?, endpoint(base, "/chat/completions", "stand-in/reads"));
     let mut words = String::new();
     for _ in 0..calls {
@@ -444,44 +472,56 @@ async fn traced_reads(base: &str, stand_in: &StandIn, words_stay_out: bool, call
     trace.close("searchable");
     drop((trace, tracer));
     sending.await?;
-    let posts = std::mem::take(&mut *stand_in.traced.lock().map_err(|_| "the stand-in broke")?);
-    let chunks = posts.iter().map(|post| post.get("batch").and_then(Value::as_array).cloned().ok_or("a batch")).collect::<Result<_, _>>()?;
-    Ok((chunks, words))
+    let exports = std::mem::take(&mut *stand_in.traced.lock().map_err(|_| "the stand-in broke")?);
+    let scores = std::mem::take(&mut *stand_in.scored.lock().map_err(|_| "the stand-in broke")?);
+    assert_eq!(stand_in.refused.load(Ordering::SeqCst), 0, "the trace store, like Langfuse v4, takes scores only at its ingestion endpoint");
+    Ok(Traced { exports, scores, words })
 }
 
 #[tokio::test]
-async fn understand_traces_every_model_call_and_no_word_of_a_licensed_file() -> Fallible<()> {
+async fn understand_traces_every_model_call_by_reference_and_no_word_of_a_page() -> Fallible<()> {
     let (base, stand_in) = stand_in().await?;
-    let (chunks, words) = traced_reads(&base, &stand_in, false, 1).await?;
-    let events: Vec<&Value> = chunks.iter().flatten().collect();
-    let kinds: Vec<&str> = events.iter().filter_map(|event| event.get("type").and_then(Value::as_str)).collect();
-    assert_eq!(kinds, ["trace-create", "score-create", "generation-create", "trace-create"]);
-    let body = |nth: usize| events.get(nth).and_then(|event| event.get("body")).ok_or("an event");
-    let (opened, placed, call, closed) = (body(0)?, body(1)?, body(2)?, body(3)?);
-    assert_eq!(placed.get("traceId"), opened.get("id"));
+    let traced = traced_reads(&base, &stand_in, 1).await?;
+    let spans = traced.spans();
+    let names: Vec<&str> = spans.iter().filter_map(|span| span.get("name").and_then(Value::as_str)).collect();
+    assert_eq!(names, ["file.transcribe", "file-read"], "each call is sent as it ends, the read when it ends");
+    let (call, read) = (spans.first().ok_or("a call")?, spans.get(1).ok_or("a read")?);
+    let said = |span: &Value, key: &str| span.pointer(&format!("/attributes/{}", key.replace('/', "~1"))).cloned().unwrap_or(Value::Null);
+    assert_eq!(call.get("traceId"), read.get("traceId"));
+    assert_eq!(call.get("parentSpanId"), read.get("spanId"));
+    assert_eq!(read.get("parentSpanId"), Some(&json!("")), "the read is the root");
+    for span in [call, read] {
+        assert_eq!(said(span, "langfuse.trace.name"), json!("file-read"));
+        assert_eq!(said(span, "langfuse.environment"), json!("production"));
+        assert_eq!(said(span, "langfuse.release"), json!("abc123"));
+        assert_eq!(said(span, "langfuse.trace.tags"), json!(["deployment:dev"]));
+        assert_eq!(said(span, "langfuse.trace.metadata.organization_id"), json!("org_traced"));
+    }
+    assert_eq!(said(read, "langfuse.trace.metadata.model_calls"), json!(1));
+    assert_eq!(said(read, "langfuse.trace.metadata.outcome"), json!("searchable"));
+    assert_eq!(said(call, "langfuse.observation.type"), json!("generation"));
+    assert_eq!(said(call, "langfuse.observation.level"), json!("DEFAULT"));
+    let usage: Value = serde_json::from_str(said(call, "langfuse.observation.usage_details").as_str().ok_or("usage")?)?;
+    assert!(usage.get("total").and_then(Value::as_u64).is_some_and(|tokens| tokens > 0));
+    assert!(said(call, "langfuse.observation.metadata.provider_generation_id").is_string());
+    assert_eq!(said(call, "langfuse.observation.metadata.organization_id"), json!("org_traced"));
+    assert_eq!(said(call, "langfuse.observation.metadata.processing_location"), json!("unknown"));
+    assert_eq!(said(call, "langfuse.observation.metadata.processing_location_compliant"), json!(false));
+    for side in ["input", "output"] {
+        let shown = said(call, &format!("langfuse.observation.{side}"));
+        let shown = shown.as_str().ok_or("a reference")?;
+        assert!(shown.starts_with(&format!("file:{}", Uuid::nil())) && shown.contains("sha256:"), "a page is named, never quoted: {shown}");
+    }
+    let [placed] = traced.scores.as_slice() else { return Err(format!("one score for the one endpoint: {:?}", traced.scores).into()) };
+    assert_eq!(placed.get("type"), Some(&json!("score-create")));
+    let placed = placed.get("body").ok_or("a score")?;
+    assert_eq!(placed.get("traceId"), read.get("traceId"));
     assert_eq!(
         (placed.get("name"), placed.get("value"), placed.get("dataType")),
         (Some(&json!("processing-location-compliant")), Some(&json!(0)), Some(&json!("BOOLEAN")))
     );
     assert_eq!(placed.pointer("/metadata/item"), Some(&json!("unknown:unknown")));
-    assert_eq!(opened.get("name"), Some(&json!("file-read")));
-    assert_eq!(opened.get("environment"), Some(&json!("production")));
-    assert_eq!(opened.get("release"), Some(&json!("abc123")));
-    assert_eq!(opened.pointer("/metadata/organization_id"), Some(&json!("org_traced")));
-    assert_eq!((closed.get("id"), closed.get("timestamp")), (opened.get("id"), opened.get("timestamp")));
-    assert_eq!(closed.pointer("/metadata/model_calls"), Some(&json!(1)));
-    assert_eq!(closed.pointer("/metadata/outcome"), Some(&json!("searchable")));
-    assert_eq!(call.get("traceId"), opened.get("id"));
-    assert_eq!(call.get("name"), Some(&json!("file.transcribe")));
-    assert_eq!(call.get("level"), Some(&json!("DEFAULT")));
-    assert!(call.pointer("/usageDetails/total").and_then(Value::as_u64).is_some_and(|tokens| tokens > 0));
-    assert!(call.pointer("/metadata/provider_generation_id").is_some_and(|id| !id.is_null()));
-    assert_eq!(call.pointer("/metadata/organization_id"), Some(&json!("org_traced")));
-    assert_eq!(call.pointer("/metadata/processing_location"), Some(&json!("unknown")));
-    assert_eq!(call.pointer("/metadata/processing_location_compliant"), Some(&json!(false)));
-    assert_eq!(call.get("output"), Some(&json!(words)));
-    let (licensed, words) = traced_reads(&base, &stand_in, true, 1).await?;
-    assert!(!json!(licensed).to_string().contains(&words));
+    assert!(!traced.words.is_empty() && !json!(spans).to_string().contains(&traced.words), "no attribute carries the page's text");
     Ok(())
 }
 
@@ -489,9 +529,121 @@ async fn understand_traces_every_model_call_and_no_word_of_a_licensed_file() -> 
 async fn understand_sends_the_trace_of_a_long_read_in_parts() -> Fallible<()> {
     let (base, stand_in) = stand_in().await?;
     let calls = MOST_EVENTS + 10;
-    let (chunks, _) = traced_reads(&base, &stand_in, true, calls).await?;
-    assert!(chunks.len() > 1, "a read of {calls} calls is sent in more than one part");
-    assert!(chunks.iter().all(|chunk| chunk.len() <= MOST_EVENTS));
-    assert_eq!(chunks.iter().map(Vec::len).sum::<usize>(), calls + 3, "the trace, each call, one score for the one endpoint, and the outcome");
+    let traced = traced_reads(&base, &stand_in, calls).await?;
+    assert!(traced.exports.len() > 1, "a read of {calls} calls is sent in more than one part");
+    assert!(traced.exports.iter().all(|export| export.len() <= MOST_EVENTS));
+    assert_eq!(traced.spans().len(), calls + 1, "each call and the read");
+    assert_eq!(traced.scores.len(), 1, "one score for the one endpoint");
     Ok(())
+}
+
+#[derive(Clone, Default)]
+struct Written(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Written {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().map_err(|_| std::io::Error::other("the log broke"))?.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+async fn refusing_store() -> Fallible<String> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    let refused =
+        json!({ "successes": [], "errors": [{ "id": "event", "status": 400, "message": "Event type not accepted", "error": "the stand-in takes nothing" }] });
+    let routes = Router::new()
+        .route(SPANS_PATH, post(async || StatusCode::BAD_REQUEST))
+        .route(SCORES_PATH, post(async move || (StatusCode::MULTI_STATUS, Json(refused.clone()))));
+    tokio::spawn(async move { axum::serve(listener, routes).await });
+    Ok(format!("http://{address}"))
+}
+
+fn a_call(transcript: &str) -> Observation {
+    let call = Call {
+        step: Step::Transcribe,
+        requested_model: "stand-in/reads".to_owned(),
+        model: "stand-in/served".to_owned(),
+        generation: Some("gen-stand-in".to_owned()),
+        input_tokens: 10,
+        cached_tokens: 4,
+        output_tokens: 5,
+        cost_usd: Some(COST_PER_CALL),
+        own_key: false,
+    };
+    Observation {
+        step: Step::Transcribe,
+        requested_model: call.requested_model.clone(),
+        placed: Placement { subprocessor: "unknown".to_owned(), processing_location: "unknown".to_owned(), compliant: false },
+        input: "[image, 10 bytes, sha256:00000000]".to_owned(),
+        output: transcript.to_owned(),
+        call: Some(call),
+        error: None,
+        asked: time::OffsetDateTime::now_utc(),
+        millis: 1,
+    }
+}
+
+#[tokio::test]
+async fn understand_says_so_when_the_trace_store_refuses_a_part() -> Fallible<()> {
+    let log = Written::default();
+    let writer = log.clone();
+    tracing::subscriber::set_global_default(tracing_subscriber::fmt().with_ansi(false).with_writer(move || writer.clone()).finish())?;
+    let (tracer, sending) = Tracer::start(sink(&refusing_store().await?))?;
+    let trace = tracer.open(FileRead { org: Org::parse("org_traced")?, document: DocumentId(Uuid::nil()), file: FileId(Uuid::nil()) });
+    let seen = a_call("Die Decken sind aus Stahlbeton.");
+    observe::traced(Some(trace.clone()), async { observe::note(&seen) }).await;
+    trace.close("searchable");
+    drop((trace, tracer));
+    sending.await?;
+    let said = String::from_utf8(log.0.lock().map_err(|_| "the log broke")?.clone())?;
+    assert!(
+        said.contains("the trace store refused a part of the scores") && said.contains("the stand-in takes nothing"),
+        "a 207 that refuses events is a warning: {said}"
+    );
+    assert!(said.contains("BatchSpanProcessor.ExportError"), "spans the store refuses are an error in the log: {said}");
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a running Langfuse v4: LANGFUSE_HOST, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY"]
+async fn understand_a_read_lands_in_langfuse() -> Fallible<()> {
+    let setting = |name: &str| std::env::var(name).map_err(|_| format!("{name} is not set"));
+    let (host, public_key, secret_key) = (setting("LANGFUSE_HOST")?, setting("LANGFUSE_PUBLIC_KEY")?, setting("LANGFUSE_SECRET_KEY")?);
+    let org = format!("org_{}", Uuid::new_v4().simple());
+    let landed = Sink { host: host.clone(), public_key: public_key.clone(), secret_key: Secret(secret_key.clone()), ..sink(&host) };
+    let (tracer, sending) = Tracer::start(landed)?;
+    let trace = tracer.open(FileRead { org: Org::parse(&org)?, document: DocumentId(Uuid::new_v4()), file: FileId(Uuid::new_v4()) });
+    let since = time::OffsetDateTime::now_utc() - Duration::from_secs(60);
+    let seen = a_call("Die Decken sind aus Stahlbeton.");
+    observe::traced(Some(trace.clone()), async { observe::note(&seen) }).await;
+    trace.close("searchable");
+    drop((trace, tracer));
+    sending.await?;
+    let since = since.format(&time::format_description::well_known::Rfc3339)?;
+    let observations = format!("{host}/api/public/v2/observations?fromStartTime={since}&fields=core,basic,usage,metadata&limit=100");
+    let asked = reqwest::Client::new().get(observations).basic_auth(public_key, Some(secret_key));
+    let started = Instant::now();
+    loop {
+        let answer: reqwest::Response = asked.try_clone().ok_or("a request")?.send().await?;
+        let landed: Value = answer.error_for_status()?.json().await?;
+        let ours: Vec<&Value> =
+            landed.get("data").and_then(Value::as_array).into_iter().flatten().filter(|seen| json!(seen).to_string().contains(&org)).collect();
+        let named = |name: &str| ours.iter().find(|seen| seen.get("name") == Some(&json!(name))).copied();
+        if let (Some(call), Some(read)) = (named("file.transcribe"), named("file-read")) {
+            assert_eq!(call.get("type"), Some(&json!("GENERATION")));
+            assert_eq!(call.get("traceId"), read.get("traceId"));
+            assert_eq!(call.get("totalCost"), Some(&json!(COST_PER_CALL)));
+            assert!(!json!(ours).to_string().contains("Stahlbeton"), "no page text in Langfuse: {ours:?}");
+            return Ok(());
+        }
+        if started.elapsed() > Duration::from_secs(60) {
+            return Err(format!("the read never landed in Langfuse: {landed}").into());
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
 }

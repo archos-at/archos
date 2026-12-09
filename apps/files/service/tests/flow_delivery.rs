@@ -24,6 +24,8 @@ use tokio::sync::Mutex as Turn;
 use uuid::Uuid;
 
 mod stand_in;
+mod trace_store;
+use service::observe::{SCORES_PATH, SPANS_PATH};
 use stand_in::pdf_of;
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
@@ -77,6 +79,8 @@ struct Outside {
     at_once: Arc<Mutex<HashMap<String, (usize, usize)>>>,
     key_down: Arc<AtomicBool>,
     traced: Arc<Mutex<Vec<Value>>>,
+    scored: Arc<Mutex<Vec<Value>>>,
+    refused: Arc<AtomicUsize>,
     trace_posts: Arc<AtomicUsize>,
     describes_after_the_look_is_traced: Arc<AtomicBool>,
     described_before_the_look_was_traced: Arc<AtomicBool>,
@@ -104,6 +108,10 @@ impl Outside {
         self.traced.lock().map(|traced| traced.clone()).unwrap_or_default()
     }
 
+    fn scored(&self) -> Vec<Value> {
+        self.scored.lock().map(|scored| scored.clone()).unwrap_or_default()
+    }
+
     fn most_at_once(&self, key: &str) -> usize {
         self.at_once.lock().map_or(0, |at_once| at_once.get(&format!("Bearer {key}")).map_or(0, |(_, most)| *most))
     }
@@ -127,7 +135,7 @@ impl Outside {
             return;
         }
         let started = Instant::now();
-        while !self.traced().iter().any(|event| event.pointer("/body/name") == Some(&json!("file.look"))) {
+        while !self.traced().iter().any(|span| span.get("name") == Some(&json!("file.look"))) {
             if started.elapsed() > A_TRACE_MAY_TAKE {
                 self.described_before_the_look_was_traced.store(true, Ordering::SeqCst);
                 return;
@@ -228,16 +236,35 @@ async fn allowance(headers: HeaderMap, query: axum::extract::RawQuery) -> (Answe
     (Answered::OK, Json(json!({ "spent": query.0.as_deref() == Some(&format!("organizationId={SPENT_ORG}")) })))
 }
 
-async fn ingestion(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Answered {
+fn trace_store_admits(headers: &HeaderMap) -> bool {
     let shown = format!("Basic {}", STANDARD.encode(format!("{TRACE_PUBLIC_KEY}:{TRACE_SECRET_KEY}")));
-    if headers.get("authorization").and_then(|value| value.to_str().ok()) != Some(&shown) {
+    headers.get("authorization").and_then(|value| value.to_str().ok()) == Some(&shown)
+}
+
+async fn exported(State(outside): State<Outside>, headers: HeaderMap, export: Bytes) -> Answered {
+    if !trace_store_admits(&headers) {
         return Answered::UNAUTHORIZED;
     }
     outside.trace_posts.fetch_add(1, Ordering::SeqCst);
-    if let (Ok(mut traced), Some(events)) = (outside.traced.lock(), body.get("batch").and_then(Value::as_array)) {
-        traced.extend(events.iter().cloned());
+    match (trace_store::spans(&export), outside.traced.lock()) {
+        (Ok(spans), Ok(mut traced)) => {
+            traced.extend(spans);
+            Answered::OK
+        }
+        _ => Answered::BAD_REQUEST,
     }
-    Answered::MULTI_STATUS
+}
+
+async fn ingestion(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> (Answered, Json<Value>) {
+    if !trace_store_admits(&headers) {
+        return (Answered::UNAUTHORIZED, Json(Value::Null));
+    }
+    let answer = trace_store::ingested(&body);
+    outside.refused.fetch_add(answer.get("errors").and_then(Value::as_array).map_or(0, Vec::len), Ordering::SeqCst);
+    if let (Ok(mut scored), Some(events)) = (outside.scored.lock(), body.get("batch").and_then(Value::as_array)) {
+        scored.extend(events.iter().cloned());
+    }
+    (Answered::MULTI_STATUS, Json(answer))
 }
 
 async fn changed(State(outside): State<Outside>, Json(body): Json<Value>) -> Answered {
@@ -283,7 +310,8 @@ impl World {
             .route("/api/internal/usage", post(usage))
             .route("/api/internal/llm-credential", get(credential))
             .route("/api/internal/ingest-allowance", get(allowance))
-            .route("/api/public/ingestion", post(ingestion))
+            .route(SPANS_PATH, post(exported))
+            .route(SCORES_PATH, post(ingestion))
             .route("/changed", post(changed))
             .with_state(outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
@@ -681,49 +709,53 @@ async fn flow_delivery_every_model_call_is_traced_as_it_finishes_with_its_office
         "the look at a page is in the trace store before the description of that page is answered"
     );
     let calls = world.outside.asked().len();
-    let of = |kind: &str| -> Vec<Value> {
-        world.outside.traced().into_iter().filter(|event| event.get("type") == Some(&json!(kind))).filter_map(|event| event.get("body").cloned()).collect()
+    let said = |span: &Value, key: &str| span.get("attributes").and_then(|said| said.get(key)).cloned().unwrap_or(Value::Null);
+    let traced_calls =
+        || -> Vec<Value> { world.outside.traced().into_iter().filter(|span| said(span, "langfuse.observation.type") == json!("generation")).collect() };
+    let reads = |outcome: &str| -> Vec<Value> {
+        let read = |span: &Value| span.get("name") == Some(&json!("file-read")) && said(span, "langfuse.trace.metadata.outcome") == json!(outcome);
+        world.outside.traced().into_iter().filter(read).collect()
     };
     world
-        .until("every model call and the outcome of the read are traced", async || {
-            Ok(of("generation-create").len() == calls
-                && of("trace-create").iter().any(|trace| trace.pointer("/metadata/outcome") == Some(&json!("searchable"))))
-        })
+        .until("every model call and the outcome of the read are traced", async || Ok(traced_calls().len() == calls && !reads("searchable").is_empty()))
         .await?;
-    let generations = of("generation-create");
+    let (generations, read) = (traced_calls(), reads("searchable").into_iter().next().ok_or("no read")?);
     let names: BTreeSet<&str> = generations.iter().filter_map(|generation| generation.get("name").and_then(Value::as_str)).collect();
     assert_eq!(names, BTreeSet::from(["file.embed", "file.look", "file.describe", "file.understand"]), "embedding is a generation like the others");
     let traces: BTreeSet<&str> = generations.iter().filter_map(|generation| generation.get("traceId").and_then(Value::as_str)).collect();
-    assert_eq!(traces.len(), 1, "one trace per read: {traces:?}");
+    assert_eq!(traces, BTreeSet::from([read.get("traceId").and_then(Value::as_str).unwrap_or_default()]), "one trace per read");
+    assert!(generations.iter().all(|generation| generation.get("parentSpanId") == read.get("spanId")), "every call is under its read");
     for generation in &generations {
-        let said = |field: &str| generation.pointer(&format!("/metadata/{field}")).cloned().unwrap_or(Value::Null);
+        let metadata = |field: &str| said(generation, &format!("langfuse.observation.metadata.{field}"));
         assert_eq!(
-            (said("organization_id"), said("processing_location"), said("subprocessor"), said("processing_location_compliant")),
+            (metadata("organization_id"), metadata("processing_location"), metadata("subprocessor"), metadata("processing_location_compliant")),
             (json!(ORG), json!("unknown"), json!("unknown"), json!(false)),
             "a call names its office and where it was processed, and a stand-in address is placed nowhere: {generation}"
         );
+        assert_eq!(said(generation, "langfuse.trace.metadata.organization_id"), json!(ORG));
     }
-    let scored = of("score-create");
+    let scored = world.outside.scored();
     assert_eq!(scored.len(), 1, "one residency score per endpoint and trace: {scored:?}");
-    assert!(scored.iter().all(|score| score.get("name") == Some(&json!("processing-location-compliant")) && score.get("value") == Some(&json!(0))));
-    let opened = of("trace-create");
-    assert!(opened.iter().all(|trace| trace.get("id").and_then(Value::as_str) == traces.first().copied()), "{opened:?}");
-    assert!(opened.iter().all(|trace| trace.pointer("/metadata/organization_id") == Some(&json!(ORG))), "{opened:?}");
-    let closed = opened.iter().find(|trace| trace.pointer("/metadata/outcome").is_some()).ok_or("no outcome")?;
-    assert_eq!(closed.pointer("/metadata/model_calls"), Some(&json!(calls)));
+    assert!(
+        scored
+            .iter()
+            .all(|score| score.pointer("/body/name") == Some(&json!("processing-location-compliant")) && score.pointer("/body/value") == Some(&json!(0)))
+    );
+    assert!(scored.iter().all(|score| score.pointer("/body/traceId") == read.get("traceId")), "{scored:?}");
+    assert_eq!(world.outside.refused.load(Ordering::SeqCst), 0, "the trace store, like Langfuse v4, takes scores only at its ingestion endpoint");
+    assert_eq!(said(&read, "langfuse.trace.metadata.model_calls"), json!(calls));
     assert!(world.outside.trace_posts.load(Ordering::SeqCst) >= 2, "a read is traced in more than one request");
-    assert!(!serde_json::to_string(&world.outside.traced())?.contains(PLATFORM_KEY), "no key reaches the trace store");
+    let traced = serde_json::to_string(&(world.outside.traced(), world.outside.scored()))?;
+    assert!(!traced.contains(PLATFORM_KEY), "no key reaches the trace store");
+    for line in PAGES.iter().flat_map(|(text, _)| text.lines()) {
+        assert!(!traced.contains(line), "a call names its file and never carries a page's text: {line}");
+    }
     let (told, embeds) =
-        (world.settled(ORG, document, "searchable").await?, |of: &[Value]| of.iter().filter(|seen| seen.get("name") == Some(&json!("file.embed"))).count());
+        (world.settled(ORG, document, "searchable").await?, || traced_calls().iter().filter(|seen| seen.get("name") == Some(&json!("file.embed"))).count());
     let renamed = json!({ "file": told.get("file"), "scope": told.get("scope"), "name": "Baubeschreibung Mai.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
     world.ask_as(ORG, Method::PUT, &format!("/v1/documents/{document}")).json(&renamed).send().await?.error_for_status()?;
-    let searchable = |trace: &&Value| trace.pointer("/metadata/outcome") == Some(&json!("searchable"));
-    let (traced, embedded) = (of("trace-create").iter().filter(searchable).count(), embeds(&of("generation-create")));
-    world
-        .until("a rename's embedding is traced in a read of its own", async || {
-            Ok(of("trace-create").iter().filter(searchable).count() > traced && embeds(&of("generation-create")) > embedded)
-        })
-        .await?;
+    let (traced, embedded) = (reads("searchable").len(), embeds());
+    world.until("a rename's embedding is traced in a read of its own", async || Ok(reads("searchable").len() > traced && embeds() > embedded)).await?;
     forget_collections(&qdrant).await?;
     world.close().await
 }
