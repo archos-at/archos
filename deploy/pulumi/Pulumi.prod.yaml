@@ -92,7 +92,7 @@ config:
   grid-oib:bffJobsMinReplicas: "1"
   grid-oib:bffJobsMaxReplicas: "4"
   grid-oib:bffJobsConcurrency: "2"
-  grid-oib:gotenbergReplicas: "2"
+  grid-oib:filesBulkMaxReplicas: "6"
   grid-oib:bffJobsDrainSeconds: "60"
   grid-oib:chatAffinity: "true"
   grid-oib:backendMaxReplicas: "1"

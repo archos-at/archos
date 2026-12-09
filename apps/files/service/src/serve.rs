@@ -103,6 +103,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         hands: hands.clone(),
         wake: Arc::clone(&wake),
         at_once: config.at_once,
+        claims: config.claims,
         lease: config.lease,
         deadline: config.read_deadline,
         patience: config.patience,
@@ -138,7 +139,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         meters,
     });
     let listener = TcpListener::bind(config.listen).await?;
-    info!(listen = %config.listen, "file service is up");
+    info!(listen = %config.listen, claims = ?config.claims, "file service is up");
     let mut serving_until_stopped = stop.clone();
     let stopped = async move {
         let _ = serving_until_stopped.wait_for(|stopping| *stopping).await;
