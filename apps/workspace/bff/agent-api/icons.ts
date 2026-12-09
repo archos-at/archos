@@ -49,6 +49,7 @@ export const RESOURCE_ICONS = {
   catalog: glyph('M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01'),
   project: glyph('M3 6h6l2 2h10v11H3Z'),
   'proposal-card': glyph('M4 5h16v14H4ZM8 12l3 3 5-6'),
+  'answer-card': glyph('M4 5h16v14H4ZM8 9h8M8 13h8M8 17h5'),
 } as const
 
 export const PROMPT_ICONS = {

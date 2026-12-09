@@ -13,7 +13,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     readFile: vi.fn(async (path: unknown, ...rest: unknown[]) =>
-      String(path).endsWith('mcp-app-views/proposal-card.html') ? VIEW_HTML : (actual.readFile as (...args: unknown[]) => unknown)(path, ...rest),
+      /mcp-app-views\/(proposal|answer)-card\.html$/.test(String(path)) ? VIEW_HTML : (actual.readFile as (...args: unknown[]) => unknown)(path, ...rest),
     ),
   }
 })
@@ -40,7 +40,7 @@ import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { getProposal } from '@/lib/proposals/service'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { proposalResponseSchema } from '@/lib/proposals/types'
-import { APP_TOOLS, PROPOSAL_CARD_URI } from './catalog/app-views'
+import { ANSWER_CARD_URI, APP_TOOLS, PROPOSAL_CARD_URI } from './catalog/app-views'
 import { MAX_RESULT_CHARS } from './discovery'
 import { callOperation } from './dispatch'
 import { isAppToolFor } from './exposure'
@@ -220,7 +220,15 @@ describe('the card’s buttons, app-only tools', () => {
     const shown = modelTools(listed).map((tool) => tool.name)
     for (const tool of APP_TOOLS) expect(shown).not.toContain(tool.name)
     if (mode === 'search') {
-      expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', 'proposal-get'])
+      expect(shown).toEqual([
+        'search-operations',
+        'describe-operation',
+        'call-operation',
+        'report-missing-operation',
+        'proposal-get',
+        'agent-ask-create',
+        'agent-ask-get',
+      ])
     }
   })
 
@@ -383,6 +391,53 @@ describe('a large proposal', () => {
     const read = await callTool(outside, 'search', 'call-operation', { name: 'proposal-get', input: { params: { id: PROPOSAL_ID } } }, {})
     expect(read.content[0]?.text).toContain('[Truncated')
     expect(read.structuredContent).toBeUndefined()
+  })
+})
+
+describe('the answer card', () => {
+  const ASK_ID = '2b5c8d1e-3f4a-4b6c-8d7e-9f0a1b2c3d4e'
+  const longAsk = () => ({
+    id: ASK_ID,
+    conversationId: 's_11111111_1111_4111_8111_111111111111',
+    projectId: null,
+    state: 'completed',
+    question: 'Welche Feuerwiderstandsklasse?',
+    reason: null,
+    answer: { messageId: 'm-1', text: 'REI 90 [1]. '.repeat(MAX_RESULT_CHARS / 8), sources: [] },
+    documents: [],
+    createdAt: '2026-12-09T09:00:00.000Z',
+    updatedAt: '2026-12-09T09:00:30.000Z',
+    endedAt: '2026-12-09T09:00:30.000Z',
+    pollAfterSeconds: null,
+  })
+
+  it('is read as the built document, like the proposal card', async () => {
+    const read = (await rpc(outside, 'tools', 'resources/read', { uri: ANSWER_CARD_URI })).result as {
+      contents: { uri: string; mimeType: string; text: string }[]
+    }
+    expect(read.contents).toEqual([expect.objectContaining({ uri: ANSWER_CARD_URI, mimeType: 'text/html;profile=mcp-app', text: VIEW_HTML })])
+  })
+
+  it.each(['search', 'tools'] as const)('is what agent-ask-create and agent-ask-get draw in %s mode, and their description says so', async (mode) => {
+    const listed = await tools(outside, mode)
+    for (const name of ['agent-ask-create', 'agent-ask-get']) {
+      const entry = listed.find((tool) => tool.name === name)
+      expect(entry && getToolUiResourceUri(entry), name).toBe(ANSWER_CARD_URI)
+      expect(entry?.description, name).toContain('do not restate it')
+    }
+  })
+
+  it('keeps a long answer’s structured content for the card, and caps it for a caller not offered the views', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: longAsk() })
+    const drawn = await callTool(outside, 'search', 'agent-ask-create', { body: { question: 'Welche Feuerwiderstandsklasse?' } })
+    expect(drawn.content[0]?.text).toContain('[Truncated')
+    expect(drawn.structuredContent).toMatchObject({ id: ASK_ID, state: 'completed' })
+
+    const plain = await callTool(outside, 'tools', 'agent-ask-create', { body: { question: 'Welche Feuerwiderstandsklasse?' } }, {})
+    expect(plain.content[0]?.text).toContain('[Truncated')
+    expect(plain.structuredContent).toBeUndefined()
+    const listed = ((await rpc(outside, 'tools', 'tools/list', {}, {})).result?.tools ?? []) as Listed[]
+    expect(listed.find((tool) => tool.name === 'agent-ask-create')?.description).not.toContain('MCP Apps')
   })
 })
 

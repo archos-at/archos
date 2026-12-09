@@ -28,6 +28,7 @@ import { capture } from './capture'
 import { shortcuts } from './shortcuts'
 import { legal } from './legal'
 import { answerExport } from './answer-export'
+import { answerCard } from './answer-card'
 import { diagrams } from './diagrams'
 import { feedback } from './feedback'
 import { feedbackExport } from './feedback-export'
@@ -85,6 +86,7 @@ export const de: Dictionary = {
   platform,
   legal,
   answerExport,
+  answerCard,
   diagrams,
   feedback,
   feedbackExport,

@@ -3,6 +3,7 @@ import type { OperationName } from './index'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 export const PROPOSAL_CARD_URI = 'ui://workspace/proposal-card'
+export const ANSWER_CARD_URI = 'ui://workspace/answer-card'
 
 export interface AppView {
   readonly uri: string
@@ -11,6 +12,7 @@ export interface AppView {
   readonly description: string
   readonly file: string
   readonly drawsResultOf: readonly OperationName[]
+  readonly toolNote: string
 }
 
 export const APP_VIEWS = [
@@ -22,6 +24,18 @@ export const APP_VIEWS = [
       PRODUCT_NAME + '’s card for one proposed change, drawn from the proposal-get result: what it would do, and Apply and Discard for the person.',
     file: 'proposal-card.html',
     drawsResultOf: ['proposal-get'],
+    toolNote: ' An MCP Apps host shows it as ' + PRODUCT_NAME + '’s card, where the person applies or discards it.',
+  },
+  {
+    uri: ANSWER_CARD_URI,
+    name: 'answer-card',
+    title: PRODUCT_NAME + ' answer',
+    description:
+      PRODUCT_NAME + '’s card for one answer, drawn from the agent-ask-create or agent-ask-get result: the answer with its numbered ' +
+      'sources, the passage each cites and a link that opens it, and how far the answer can be relied on.',
+    file: 'answer-card.html',
+    drawsResultOf: ['agent-ask-create', 'agent-ask-get'],
+    toolNote: ' An MCP Apps host shows it as ' + PRODUCT_NAME + '’s card with its sources: do not restate it.',
   },
 ] as const satisfies readonly AppView[]
 

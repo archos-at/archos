@@ -7,7 +7,7 @@ import { describeResource } from '@/lib/sharing/registry'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
-import type { AskAnswerEvidence } from './ask-wire'
+import { EXCERPT_MAX_CHARS, type AskAnswerEvidence } from './ask-wire'
 
 interface EvidenceMessage {
   metadata: unknown
@@ -22,6 +22,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function threadPath(conversationId: string, projectId: string | null, origin: string | null): string {
   const path = describeResource('conversation').deepLink(conversationId, { projectId: projectId ?? undefined })
   return origin ? `${origin}${path}` : path
+}
+
+function excerptOf(snippet: string | undefined): string | undefined {
+  const text = snippet?.replace(/\s+/g, ' ').trim()
+  if (!text) return undefined
+  return text.length > EXCERPT_MAX_CHARS ? `${text.slice(0, EXCERPT_MAX_CHARS - 1).trimEnd()}…` : text
 }
 
 function sourcesOf(
@@ -42,14 +48,17 @@ function sourcesOf(
     for (const locus of loci) {
       if (pages.has(locus.page)) continue
       pages.add(locus.page)
+      const excerpt = excerptOf(locus.snippet)
       sources.push({
         documentId: document.id,
         name: sourceTitle(document, UNTITLED_SOURCE),
+        ...(locus.number !== undefined && { number: locus.number }),
         ...(locus.page !== undefined && { page: locus.page }),
         ...(locus.clause !== undefined && { clause: locus.clause }),
         kind: document.kind,
         url: outbound ?? `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
         citation: sourceLabel({ document, locus }, { untitled: UNTITLED_SOURCE, now: answeredAt, styles: thread.styles, withUrl: true }),
+        ...(excerpt && { excerpt }),
       })
     }
   }

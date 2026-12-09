@@ -11,6 +11,7 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { ASK_WAIT_SECONDS, type AskState, type AskView, isTerminalAskState } from '@/lib/agent-asks/ask-wire'
+import { offersAppViews } from './app-host'
 import { executeOperation, fromOperationResult, runOperation } from './discovery'
 import { type OperationInput, type OperationResult, OperationInputError, validateOperationInput } from './dispatch'
 import type { AgentOperation } from './operation'
@@ -101,7 +102,7 @@ export async function runAskCreate(
   const body = isRecord(input.body) ? input.body : {}
   const first = await callAsk(ctx, ops.create, { ...input, body: { ...body, waitSeconds: 0 } })
   if ('refusal' in first) return first.refusal
-  if (isTerminalAskState(first.view.state)) return fromOperationResult(ops.create, first.result)
+  if (isTerminalAskState(first.view.state)) return fromOperationResult(ops.create, first.result, undefined, undefined, offersAppViews(ctx))
   if (tasks) return createTaskResult(first.view)
   return waitWithProgress(ctx, ops, first, { call, token: token as string | number, budget, startedAt })
 }
@@ -132,7 +133,7 @@ async function waitWithProgress(
     if ('refusal' in next) break
     current = next
   }
-  return fromOperationResult(ops.create, current.result)
+  return fromOperationResult(ops.create, current.result, undefined, undefined, offersAppViews(ctx))
 }
 
 interface TaskFields {

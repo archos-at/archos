@@ -11,7 +11,7 @@ import { LEGACY_MODE_HEADER } from './legacy-names'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
-import { APP_TOOLS } from './catalog/app-views'
+import { APP_TOOLS, APP_VIEWS } from './catalog/app-views'
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const principal: AgentPrincipal = {
@@ -109,13 +109,13 @@ describe('backend read tools in tools mode', () => {
 })
 
 describe('search mode', () => {
-  it('stays four meta-tools however large the catalog grows, beside the proposal card’s read and buttons', async () => {
+  it('stays four meta-tools however large the catalog grows, beside the reads the cards draw and their buttons', async () => {
     expect((await listTools('search')).map((tool) => tool.name)).toEqual([
       'search-operations',
       'describe-operation',
       'call-operation',
       'report-missing-operation',
-      'proposal-get',
+      ...APP_VIEWS.flatMap((view) => view.drawsResultOf),
       ...APP_TOOLS.map((tool) => tool.name),
     ])
   })

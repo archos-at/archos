@@ -3,7 +3,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { answerTextForAgent, VERIFICATION_MARKERS } from './answer-text'
+import { answerTextForAgent } from './answer-text'
+import { VERIFICATION_MARKERS } from './ask-wire'
 
 const STORED = [
   'Ob ein zweiter Fluchtweg nötig ist, hängt von der Treppenhausausführung ab.',

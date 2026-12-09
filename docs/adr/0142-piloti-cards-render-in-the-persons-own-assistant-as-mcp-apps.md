@@ -213,7 +213,7 @@ dictionary namespaces its cards read are bundled
 
 ### The host theming map
 
-`features/mcp-apps/proposal-card/host-theme.ts`. The host's variables
+`features/mcp-apps/host-theme.ts`, shared by every view. The host's variables
 (`hostContext.styles.variables`, MCP Apps "Theming") are set on the document
 with the SDK's `applyHostStyleVariables`; then each Piloti token in
 `HOST_TOKEN_MAP` whose host variable was given becomes `var(<host variable>)`:
@@ -313,6 +313,59 @@ would block a font served from the host's origin. The language is
   nothing, carries no secret or origin, and stays under budget.
 * `exposure.config.spec.ts`: an app-only tool is offered to a view and to no
   model, names an operation on the office door, and is in `exposure.json`.
+
+## Amendment (2026-12-09): the answer card, the first read card
+
+An outside agent that asks ARCHOS a building-law question (`agent-ask-create`)
+got the answer as text and a list of links, which its own model then
+rewrote: the person could not see, as they do in ARCHOS, which statement a
+source backs and what the source says there. The answer is now a view,
+`ui://workspace/answer-card` (`answer-card.html`), drawn from the result of
+`agent-ask-create` and `agent-ask-get`.
+
+* **What it draws.** The answer's Markdown with each `[n]` as a marker that
+  shows the source and the passage it cites and opens it; the door's plain
+  words for an unverified citation or quote as the warning chip ARCHOS shows;
+  „Belegt durch“ with each source's kind, its passage on demand and a link; the
+  confidence chip of the chat (`ConfidenceChip`); „In ARCHOS öffnen“. The
+  trailing source list the door appends for a model is taken off and drawn as
+  the sources.
+* **The door says more of a source.** `answer.sources` entries carry the
+  `number` the answer text uses and the `excerpt` the turn read (whitespace
+  collapsed, at most 600 characters, `EXCERPT_MAX_CHARS`). Both are what the
+  message stores; nothing is recomputed (ADR-0124). A number the sources lack
+  (two numbers on one page share one locus) is read from the appended list.
+* **Links out, which this ADR withheld.** A source opens through
+  `ui/open-link`, so the host shows the link and may refuse it (the card then
+  prints the address). It is the citation deep link the door already answered
+  (`?cite=` on the asker's thread): the person opens it signed in, as they
+  would from the chat. The CSP stays empty; nothing loads into the frame.
+* **The card follows an answer still in the works.** On `submitted` or
+  `working`, a host that declares `serverTools` lets the view call
+  `agent-ask-get` (25 s per call, at most 120 calls), the operation tool the
+  model has too, as the person, through the same gate. Once settled, the view
+  tells the model with `ui/update-model-context`: the answer's text and that
+  the person reads it in the card. A host without `serverTools` shows the
+  card's line that the answer appears in ARCHOS.
+* **The model is told not to restate it.** The two operations' descriptions
+  carry the view's `toolNote` for a caller offered the views only. Each view
+  now has its own note (`AppView.toolNote`); to keep tools mode within its
+  budget, `agent-ask-create`'s description lost the sentences its schema
+  already said.
+* **Its own copy.** The card's words are the `answerCard` namespace, so the
+  proposal card's document, which bundles the chat namespace, does not grow.
+  The documents are 2045 KiB (proposal card, not 1.7 MB as above) and 1310 KiB
+  (answer card); `view-build.spec.ts` now asserts each is under 2 MiB.
+
+Confirmation: `answer-card.e2e.spec.tsx` (the SDK's `App` and `AppBridge`
+against the real door: both operations link the view; the answer with its
+markers, sources, passage, confidence and an unverified citation in German; a
+marker opens its source through the host; an answer in the works is followed
+through `agent-ask-get` as the person and the model is told; a rejected ask
+says why), `answer-marks.spec.ts`, `mcp-apps.spec.ts` (the resource, the link
+and note in both modes, a long answer keeps its structured content only for a
+caller offered the views), `answer-evidence.spec.ts` (number and excerpt).
+Seen in `/dev/mcp-apps` in a light, dark and English host.
 
 ## More Information
 

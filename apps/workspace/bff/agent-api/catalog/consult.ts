@@ -17,14 +17,11 @@ export const consultOperations = [
     description:
       'Asks ' + PRODUCT_NAME + ', the office’s own agent, as the signed-in person: it answers from the office’s documents, ' +
       'the project’s files and building law, and may file a document. ' +
-      `Waits up to ${ASK_WAIT_SECONDS} s (less with waitSeconds). "completed" carries answer.text, answer.sources ` +
+      `Waits up to ${ASK_WAIT_SECONDS} s. "completed" carries answer.text, answer.sources ` +
       '(documentId, name, page, a url opening the cited page) and answer.confidence (level, reason); an answer with ' +
       'neither is not grounded in a document. "submitted" or "working": call agent-ask-get at once; it waits. ' +
       '"rejected" or "failed" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask ' +
-      'about one project: without it ' + PRODUCT_NAME + ' answers for the office as a whole, reads no project’s files, ' +
-      'and files a new chat on the person’s personal side (personal=false: on none). ' +
-      'conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass ' +
-      'an id from conversation-create. Uses the organization’s model budget.',
+      'about one project: without it ' + PRODUCT_NAME + ' answers for the office as a whole and reads no project’s files.',
     method: 'POST',
     path: '/api/agent-asks',
     body: createAskSchema,

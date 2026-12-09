@@ -1,0 +1,28 @@
+export const answerCard = {
+  heading: 'Answer from {productName}',
+  waiting: 'Loading the answer…',
+  working: '{productName} is working on the answer…',
+  workingElsewhere: '{productName} is still working on the answer. It appears in {productName} once it is ready.',
+  unreadable: 'This answer could not be shown.',
+  ended: {
+    canceled: 'The question was canceled.',
+    failed: '{productName} could not answer the question.',
+    rejected: '{productName} did not take the question.',
+  },
+  openConversation: 'Open in {productName}',
+  openSource: 'Open',
+  openSourceAria: 'Open source {number}: {label}',
+  linkRefused: 'The link could not be opened here: {url}',
+  showPassage: 'Show the passage',
+  hidePassage: 'Hide the passage',
+  unverifiedCitation: 'Citation not verified',
+  unverifiedQuote: 'not verbatim in the source',
+  filed: 'Filed',
+  kinds: {
+    building_law: 'Building law & guidelines',
+    office: 'Office library',
+    project: 'Project knowledge',
+    web: 'Web source',
+    measurement: 'Model measurement',
+  },
+}

@@ -1,0 +1,19 @@
+/*
+ * The answer card view's stylesheet (ADR-0142): the app's design system, with
+ * Tailwind told to generate only the classes the card's components use. The
+ * build sets the scan base to this folder (`scripts/build-mcp-app-views.ts`);
+ * every other folder the card draws from is named here. The frame is as tall
+ * as the card: see the proposal card's stylesheet for why.
+ */
+@import '../../../../app/globals.css';
+
+@source '../../chat/components/ConfidenceChip.tsx';
+@source '../../../components/ui';
+
+html,
+body {
+  background: transparent;
+  margin: 0;
+  height: auto;
+  min-height: 0;
+}

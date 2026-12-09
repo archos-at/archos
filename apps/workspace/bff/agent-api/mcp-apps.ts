@@ -16,7 +16,6 @@ import { offersAppViews } from './app-host'
 import { audienceOf, isAppToolFor, isOnDoor } from './exposure'
 import type { AgentOperation } from './operation'
 import type { McpCallContext } from './telemetry'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 export { UI_EXTENSION, appHostOf, declaresMcpApps, offersAppViews } from './app-host'
 
@@ -56,8 +55,9 @@ export function viewMetaOf(ctx: Pick<McpCallContext, 'principal' | 'appHost'>, o
   return view ? { ui: { resourceUri: view.uri } } : undefined
 }
 
-export const VIEW_TOOL_NOTE =
-  ' Called as its own tool, a host that renders MCP Apps shows the proposal as ' + PRODUCT_NAME + '’s card, where the person applies or discards it.'
+export function viewToolNoteOf(ctx: Pick<McpCallContext, 'principal' | 'appHost'>, operation: string): string {
+  return offersAppViews(ctx) ? (viewOf(operation)?.toolNote ?? '') : ''
+}
 
 function registerViewResources(server: McpServer): void {
   for (const view of APP_VIEWS) {

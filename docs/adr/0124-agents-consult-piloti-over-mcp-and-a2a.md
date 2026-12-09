@@ -85,7 +85,7 @@ domain, because an ask is a conversation.
 
 The answer carries its evidence, read from the stored message and never
 recomputed (`lib/piloti-asks/answer-evidence.ts`): `answer.sources`, one entry
-per cited page (`documentId`, `name`, `page`, `url`), and `answer.confidence`
+per cited page (`documentId`, `name`, `number`, `page`, `clause`, `kind`, `url`, `citation`, `excerpt`; `number` and `excerpt` since ADR-0142's amendment of 2026-12-09), and `answer.confidence`
 (`level`, `reason`, `cappedReason`, `lookupFoundNothing`, ADR-0125). A key is
 absent where the message stores none, so a caller reads an answer with no
 `sources` as not grounded in a document. `url` is the UI's citation link

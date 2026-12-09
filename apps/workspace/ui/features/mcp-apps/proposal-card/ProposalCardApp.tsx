@@ -13,7 +13,7 @@ import { A2uiCard } from '@/features/a2ui/A2uiCard'
 import { ProposalTransportProvider, type ProposalTransport } from '@/features/cards/hooks/proposal-transport'
 import type { ProposalResponse } from '@/lib/proposals/types'
 import { appProposalTransport, proposalOfResult } from './app-transport'
-import { applyHostTheme } from './host-theme'
+import { applyHostTheme } from '../host-theme'
 import { cardOfProposal, renderProposalCard } from './proposal-cards'
 import { PRODUCT_NAME } from '@/lib/brand'
 

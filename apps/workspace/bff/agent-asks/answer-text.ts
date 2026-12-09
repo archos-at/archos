@@ -2,11 +2,7 @@ import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-st
 import { storedSourceList, withSourceList } from '@/shared/citation-sources'
 import { stripDirectives, type ProjectKey } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
-
-export const VERIFICATION_MARKERS = {
-  '[nicht wörtlich in der Quelle belegt]': '(quote not found verbatim in the source)',
-  '[Beleg nicht verifiziert]': '(citation not verified)',
-} as const
+import { VERIFICATION_MARKERS } from './ask-wire'
 
 const SOURCES_HEADING = 'Sources'
 const UNTITLED_SOURCE = 'Untitled source'

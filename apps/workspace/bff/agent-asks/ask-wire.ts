@@ -65,7 +65,7 @@ export const createAskSchema = z
     conversationId: conversationIdSchema
       .optional()
       .describe(
-        'Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get. ' +
+        'Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get, never one from conversation-create. ' +
           PRODUCT_NAME + ' then sees the earlier questions and answers. Omit to start a new conversation.',
       ),
     waitSeconds: z
@@ -110,12 +110,21 @@ export interface AskDocument {
 export interface AskSource {
   documentId: string
   name: string
+  number?: number
   page?: number
   clause?: string
   kind: SourceKind
   url: string
   citation: string
+  excerpt?: string
 }
+
+export const EXCERPT_MAX_CHARS = 600
+
+export const VERIFICATION_MARKERS = {
+  '[nicht wörtlich in der Quelle belegt]': '(quote not found verbatim in the source)',
+  '[Beleg nicht verifiziert]': '(citation not verified)',
+} as const
 
 export interface AskConfidence {
   level: 'low' | 'medium' | 'high'
