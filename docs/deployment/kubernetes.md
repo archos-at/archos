@@ -1271,8 +1271,10 @@ schema.
   lost cluster leaves last night's archive, not a point in time after it. For
   continuous offsite PITR, point `pgBackupEndpoint` (+ `pgBackupBucket`,
   `pgBackupAccessKey`/`pgBackupSecretKey`) at an external S3.
-  Tune with `pgBackupRetention` (default `30d`) and `pgBackupSchedule` (6-field
-  cron, default `0 0 2 * * *`). Restore is `kubectl cnpg` / a bootstrap
+  Tune with `pgBackupRetention` (default `30d`; prod `7d`, since Velero keeps
+  30 nightly copies of the volumes and the archive is only the point-in-time
+  window, which at 30 days held 46 GB of the 211 GB SeaweedFS disk on
+  2026-12-09) and `pgBackupSchedule` (6-field cron, default `0 0 2 * * *`). Restore is `kubectl cnpg` / a bootstrap
   `recovery` from the same object store.
 
   **The archive is not encrypted by default, and on the in-cluster destination
@@ -1517,7 +1519,7 @@ Two refusals hold the move in place:
    ```
 
 5. Keep the old SeaweedFS `grid-pg-backups` bucket until the new archive is
-   older than `pgBackupRetention` (30 days); it is the only recovery point before
+   older than `pgBackupRetention` (7 days on prod); it is the only recovery point before
    the move.
 
 **Restore drill (do it after the move, then quarterly).** Restore into a new
