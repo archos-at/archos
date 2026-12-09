@@ -198,7 +198,7 @@ describe('importing a BCF file onto a model', () => {
   })
 
   it('brings a BCF document of the model’s project on with the same importer, named as the document is', async () => {
-    mocks.readableDocument.mockResolvedValue({ id: 'bcf-1', projectId: 'project-1', filename: 'Koordination KW49.bcfzip', status: 'stored', fileSize: 2 })
+    mocks.readableDocument.mockResolvedValue({ id: 'bcf-1', projectId: 'project-1', filename: 'Koordination KW49.bcfzip', status: 'stored', fileSize: 2, fileId: 'file-bcf-1' })
     mocks.readBcf.mockReturnValue(fileOf([topicWith()]))
     const result = await importAnnotationsBcf(session, 'doc-1', { sourceDocumentId: 'bcf-1' })
     expect(mocks.readableDocument).toHaveBeenCalledWith(session, 'bcf-1', 'read')
