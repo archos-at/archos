@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Read named documents again in any office, past a failure a fix since cured. "
-            "A held (quarantined) document is never read; a reviewer releases it."
+            "A held (quarantined) document is checked again by the screening of today, never released."
         )
     )
     parser.add_argument(

@@ -554,19 +554,24 @@ backend image. It asks `POST /api/internal/maintenance/read-again`
 ([`bff-routes.md`](../api/bff-routes.md)), which finds each document's
 organization and declares the ones to read there with `readAgain` at `bulk`
 priority (`readDocumentsAgain` in `bff/files/read-again.ts`). It does not ask
-`canRetry`: the operator has decided. It still skips, and says why:
+`canRetry`: the operator has decided. A document the screening holds is
+checked again, the way a reviewer's „Erneut prüfen“ does (`markForRescreening`,
+then a read): the screening of today runs again on it, so a hold a since-fixed
+detector made goes, and a real finding holds it again. Nothing is ever released
+this way; a reviewer still releases (ADR-0086). It skips, and says why:
 
 | Reason | Which document |
 |---|---|
-| `quarantined` | held by the screening: a reviewer releases it (ADR-0086) |
 | `being_read` | still pending or being read |
+| `changed` | a held document that changed or was decided between the plan and the check |
 | `no_file` | its row names no file: uploading it again gives it one |
 | `kept` | one the file service keeps unread: archived, in the Papierkorb, a BCF file, an agent's document with no published version, a text the licence guard holds |
 | `allowance_spent` | every one of an office whose ingest allowance of the month is spent |
 
 Without `--apply` the script only checks: the route answers the same plan
 (`?check=1`) and declares nothing. Each document is one JSON line (`declared`,
-`would_declare`, `skipped` with its reason, or `not_found`), then a total; the
+`would_declare`, `rechecking`, `would_recheck`, `skipped` with its reason, or
+`not_found`), then a total; the
 script exits 1 when one was skipped or not found, 2 when a call failed. It asks
 in calls of 100 ids. Run it in an `agent-worker` pod, which holds
 `FRONTEND_INTERNAL_URL` and `INTERNAL_API_TOKEN` (on dev the tier scales to
