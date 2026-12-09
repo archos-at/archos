@@ -172,18 +172,23 @@ export async function declareDocuments(
   const shelved = rows.filter((row) => row.document.scope === 'office_shelf').map((row) => row.document.id)
   const textHeld = await heldAmong(organizationId, shelved)
 
+  let spent: Promise<boolean> | undefined
+  const allowanceSpent = () => (spent ??= ingestAllowanceSpent(organizationId))
+  const keepsItsReading = (row: DeclarableDocument) => declaring.spentAllowanceKeepsTheReading === true && row.document.status === 'completed'
+
   let planned: Planned[] = []
   for (const row of rows) {
     const plan = planOf(row, textHeld.has(row.document.id), declaring)
-    if (plan === 'extract') await startExtraction(organizationId, row)
-    else if (plan) planned.push(plan)
+    if (plan === 'extract') {
+      if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row)
+    } else if (plan) planned.push(plan)
   }
 
-  const reading = planned.filter((plan) => readsOnDeclaring(plan, declaring))
-  if (reading.length > 0 && (await ingestAllowanceSpent(organizationId))) {
-    const kept = declaring.spentAllowanceKeepsTheReading ? reading.filter((plan) => plan.row.document.status === 'completed') : []
-    await failAll(organizationId, reading.filter((plan) => !kept.includes(plan)), 'allowance_spent')
+  let reading = planned.filter((plan) => readsOnDeclaring(plan, declaring))
+  if (reading.length > 0 && (await allowanceSpent())) {
+    await failAll(organizationId, reading.filter((plan) => !keepsItsReading(plan.row)), 'allowance_spent')
     planned = planned.filter((plan) => !reading.includes(plan))
+    reading = []
   }
   if (planned.length === 0) return []
 
