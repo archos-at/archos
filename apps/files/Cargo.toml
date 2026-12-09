@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["passages", "reader", "screening", "service", "testing"]
+members = ["memory", "passages", "reader", "screening", "service", "testing"]
 
 [workspace.package]
 edition = "2024"
@@ -28,4 +28,10 @@ codegen-units = 4
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.reader]
+opt-level = 2
+
+[profile.dev.package.testing]
 opt-level = 2

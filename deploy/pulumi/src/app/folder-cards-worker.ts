@@ -8,7 +8,7 @@ import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduli
 import { hardenedContainerSecurityContext } from "../platform/security";
 import { agentWorkerRollout, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
 import { AppSecrets, AppWiring, folderCardsWorkerEnv } from "./config";
-import { installQueueScaledObject } from "./keda-scaling";
+import { hatchetBacklog, installQueueScaledObject } from "./keda-scaling";
 import { UID } from "../constants";
 
 export const TIER = "folder-cards-worker";
@@ -99,7 +99,7 @@ export function installFolderCardsWorker(
     minReplicas: tier.minReplicas,
     maxReplicas: tier.maxReplicas,
     concurrency: tier.concurrency,
-    workflow: WORKFLOW,
+    backlog: hatchetBacklog(WORKFLOW),
     dependsOn,
   });
 

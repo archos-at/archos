@@ -1,4 +1,5 @@
 use crate::api::{CallerKeys, Callers};
+use crate::domain::Claims;
 use crate::observe::Sink;
 use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
 use crate::outside::index::Servers;
@@ -10,6 +11,7 @@ use crate::storage::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
 use reqwest::Url;
 use std::net::SocketAddr;
 use std::time::Duration;
+use strum::VariantNames;
 
 const DEFAULT_LISTEN: &str = "0.0.0.0:8700";
 const DEFAULT_REGION: &str = "us-east-1";
@@ -49,6 +51,7 @@ pub(crate) struct Config {
     pub(crate) drawing_converter: Option<Url>,
     pub(crate) office_reach: Reach,
     pub(crate) migrates_at_start: bool,
+    pub(crate) claims: Claims,
 }
 
 #[derive(Debug, Clone)]
@@ -224,6 +227,13 @@ impl Config {
                 true
             }
         };
+        let claims = match setting("FILES_CLAIMS") {
+            None => Claims::default(),
+            Some(said) => said.parse().unwrap_or_else(|_| {
+                wrong.push(format!("FILES_CLAIMS is none of {}: {said}", Claims::VARIANTS.join(", ")));
+                Claims::default()
+            }),
+        };
         if web == agent || web == callback_token || agent == callback_token {
             wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and FILES_CALLBACK_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
@@ -281,6 +291,7 @@ impl Config {
                 drawing_converter,
                 office_reach,
                 migrates_at_start,
+                claims,
             }),
             _ => Err(ConfigError(wrong)),
         }
@@ -368,6 +379,16 @@ mod tests {
         assert!(!settled(&[("FILES_MIGRATES_AT_START", "false")])?.migrates_at_start);
         let refused = settled(&[("FILES_MIGRATES_AT_START", "no")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
         assert!(refused.contains("FILES_MIGRATES_AT_START is neither true nor false: no"), "{refused}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_replica_claims_every_read_unless_it_is_told_to_claim_only_the_interactive_or_only_the_bulk_ones() -> Result<(), ConfigError> {
+        assert_eq!(settled(&[])?.claims, Claims::All);
+        assert_eq!(settled(&[("FILES_CLAIMS", "interactive")])?.claims, Claims::Interactive);
+        assert_eq!(settled(&[("FILES_CLAIMS", "bulk")])?.claims, Claims::Bulk);
+        let refused = settled(&[("FILES_CLAIMS", "uploads")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
+        assert!(refused.contains("FILES_CLAIMS is none of all, interactive, bulk: uploads"), "{refused}");
         Ok(())
     }
 

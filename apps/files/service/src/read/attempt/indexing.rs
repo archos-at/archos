@@ -212,9 +212,14 @@ pub(super) async fn indexed(
     let texts = embedded_texts(document, passages);
     let (known_passages, known_vectors) = known.unwrap_or_default();
     let mut known: HashMap<String, Vec<f32>> = embedded_texts(document, &known_passages).into_iter().zip(known_vectors).collect();
+    if document.shows_this_file() && document.shows_this_cut() {
+        let stored = hands.index.stored_vectors(entry(document, learned), passages).await.map_err(|error| index_trouble(document, &error))?;
+        known.extend(texts.iter().zip(stored).filter_map(|(text, vector)| Some((text.clone(), vector?))));
+    }
     let new: Vec<String> = texts.iter().filter(|text| !known.contains_key(*text)).cloned().collect();
     let embedded = hands.embedder.embed(&new).await.map_err(|error| embed_trouble(document, error))?;
-    info!(document = %document.id.0, passages = new.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
+    let kept = texts.len().saturating_sub(new.len());
+    info!(document = %document.id.0, passages = new.len(), kept, tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
     known.extend(new.into_iter().zip(embedded.vectors));
     let vectors: Embedded = texts.iter().filter_map(|text| known.get(text).cloned()).collect();
     hands.db.showing(document).await.map_err(|error| database_trouble(document, &error))?;

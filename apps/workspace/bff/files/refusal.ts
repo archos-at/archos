@@ -22,3 +22,25 @@ export class FilesContractBroken extends Error {
     this.name = 'FilesContractBroken'
   }
 }
+
+export class FilesUnreachable extends Error {
+  constructor(
+    readonly route: keyof typeof FILES_ROUTES,
+    readonly reason: string,
+    cause: unknown
+  ) {
+    super(`the file service was not reached for ${route} (${reason})`, { cause })
+    this.name = 'FilesUnreachable'
+  }
+}
+
+const MAX_CAUSE_DEPTH = 5
+
+export function filesUnreachable(error: unknown): FilesUnreachable | undefined {
+  let current = error
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current instanceof Error; depth += 1) {
+    if (current instanceof FilesUnreachable) return current
+    current = current.cause
+  }
+  return undefined
+}

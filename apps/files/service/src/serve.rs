@@ -22,6 +22,7 @@ use crate::storage::erase;
 use crate::storage::link::Signer;
 use crate::storage::store::Store;
 use futures::FutureExt;
+use memory::{Budget, Cgroup, Pressure, Room};
 use std::future::IntoFuture;
 use std::sync::Arc;
 use std::time::Duration;
@@ -83,15 +84,25 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let heard: Vec<_> = listeners.iter().filter(|(_, url)| url.is_some()).map(|_| Arc::new(Notify::new())).collect();
     let news = News::to(&heard);
     let breakers = Breakers::new(config.patience);
+    let budget = Budget::of(&Cgroup::mounted(), config.max_bytes);
+    let turns = std::thread::available_parallelism().map_or(1, usize::from);
+    let room = Room::new(budget.work, turns).with_pressure(Pressure::new(Cgroup::mounted(), budget.high_water));
+    info!(limit = budget.limit, files = budget.files, work = budget.work, high_water = budget.high_water, turns, "memory is shared out");
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
         embedder: Embedder::new(provider.clone(), config.embedding),
         index: Index::new(config.index)?,
-        understander: Understander { asker: provider, models: config.models, limits: Limits { at_once: config.pages_at_once, ..Limits::default() } },
+        understander: Understander {
+            asker: provider,
+            models: config.models,
+            limits: Limits { at_once: config.pages_at_once, ..Limits::default() },
+            room: room.clone(),
+        },
         tracer,
         forms: forms.clone(),
         office,
+        books_usage: usage.is_some(),
         breakers: breakers.clone(),
         news,
     };
@@ -102,6 +113,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         hands: hands.clone(),
         wake: Arc::clone(&wake),
         at_once: config.at_once,
+        claims: config.claims,
         lease: config.lease,
         deadline: config.read_deadline,
         patience: config.patience,
@@ -133,11 +145,12 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         forms,
         signer,
         opened,
+        room,
         heartbeat,
         meters,
     });
     let listener = TcpListener::bind(config.listen).await?;
-    info!(listen = %config.listen, "file service is up");
+    info!(listen = %config.listen, claims = ?config.claims, "file service is up");
     let mut serving_until_stopped = stop.clone();
     let stopped = async move {
         let _ = serving_until_stopped.wait_for(|stopping| *stopping).await;

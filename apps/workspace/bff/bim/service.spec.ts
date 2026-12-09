@@ -44,7 +44,7 @@ vi.mock('@/lib/files/client', async (original) => ({
   },
 }))
 
-const declareDocuments = vi.fn(async (_organization: string, _documents: readonly string[]) => [])
+const declareDocuments = vi.fn(async (_organization: string, _documents: readonly string[], _declaring?: { priority?: string }) => [])
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
 
 interface Completed {
@@ -96,7 +96,7 @@ const ofType = (contentType: string): StoredFile | undefined => stored.find((fil
 const read = (file: StoredFile | undefined): string => new TextDecoder().decode(file?.bytes)
 
 function baseInput() {
-  return { organizationId: 'org_1', projectId: 'p1', documentId: 'd1', filename: 'haus-a.ifc', fileId: UPLOAD }
+  return { organizationId: 'org_1', projectId: 'p1', documentId: 'd1', filename: 'haus-a.ifc', fileId: UPLOAD, priority: 'normal' as const }
 }
 
 beforeEach(() => {
@@ -115,13 +115,19 @@ beforeEach(() => {
 })
 
 describe('runBimExtraction', () => {
-  it('reads the upload from the file service, persists the model and declares its document', async () => {
+  it('reads the upload from the file service, persists the model and declares its document at the priority its read was asked at', async () => {
     const outcome = await runBimExtraction(baseInput())
 
     expect(outcome).toMatchObject({ modelId: 'model-1', status: 'ready', elementCount: 1 })
     expect(started[0]).toMatchObject({ organizationId: 'org_1', projectId: 'p1', documentId: 'd1' })
     expect(completed[0].elements).toHaveLength(1)
-    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['d1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['d1'], { priority: 'normal' })
+  })
+
+  it('declares the digest of a model read in bulk at bulk', async () => {
+    await runBimExtraction({ ...baseInput(), priority: 'bulk' })
+
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['d1'], { priority: 'bulk' })
   })
 
   it('stores the index, the digest and the source as three files in the home of the upload, and names them on the model', async () => {

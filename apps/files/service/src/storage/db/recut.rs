@@ -66,7 +66,7 @@ impl Db {
         let settled = match recut {
             Recut::Cut { pages, passages } => sqlx::query(
                 "UPDATE files.document SET pages = $3, passages = $4, shown_label = $5, shown_cut = $6, recut_skipped = NULL, recut_skipped_why = NULL,
-                     recut_attempts = 0, lease_until = NULL, revision = revision + 1, changed = now()
+                     recut_attempts = 0, lease_until = NULL, revision = files.next_revision(revision), changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)

@@ -246,6 +246,13 @@ export type FilesPageRead = {
     title_block: FilesTitleBlock;
     title_block_frame?: FilesFrame | null;
     transcript?: string | null;
+    versions: FilesPageReadVersions;
+};
+
+export type FilesPageReadVersions = {
+    depiction: number;
+    look: number;
+    transcript: number;
 };
 
 export type FilesPageReading = 'none' | 'transcribe' | 'describe';

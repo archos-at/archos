@@ -24,6 +24,7 @@ export async function runBimExtractJob(organizationId: string, payload: BimExtra
       documentId: payload.documentId,
       filename: payload.filename,
       fileId: payload.fileId,
+      priority: payload.priority,
     })
     if (outcome.status === 'failed') {
       await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', 'extraction', owned)

@@ -171,6 +171,12 @@ export class FilesUnavailableError extends ApiError {
   }
 }
 
+export class FilesUnreachableError extends ApiError {
+  constructor() {
+    super(503, 'FILES_UNREACHABLE', 'The file service is not reachable right now. Try again shortly.', { reason: 'files-unreachable' })
+  }
+}
+
 export class FileMissingError extends ApiError {
   constructor() {
     super(410, 'FILE_MISSING', 'The file of this document is missing from storage. Upload it again.', { reason: 'file-missing' })

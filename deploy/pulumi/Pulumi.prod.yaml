@@ -5,7 +5,7 @@ config:
 
   grid-oib:imageRegistry: ghcr.io/archos-at
 
-  grid-oib:imageTag: sha-e4314699c65c864be06b0bc62ba6c312f99de91e
+  grid-oib:imageTag: sha-f8f9049c9280a22775c7a3e7ede04fe5a563111b
   grid-oib:knowledgeCarry: "true"
 
   grid-oib:storageClass: premium
@@ -92,7 +92,7 @@ config:
   grid-oib:bffJobsMinReplicas: "1"
   grid-oib:bffJobsMaxReplicas: "4"
   grid-oib:bffJobsConcurrency: "2"
-  grid-oib:gotenbergReplicas: "2"
+  grid-oib:filesBulkMaxReplicas: "6"
   grid-oib:bffJobsDrainSeconds: "60"
   grid-oib:chatAffinity: "true"
   grid-oib:backendMaxReplicas: "1"

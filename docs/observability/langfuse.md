@@ -332,8 +332,9 @@ SDK's batch exporter). Langfuse v4 in `events_only` takes nothing else: its
 legacy `/api/public/ingestion` answers `207` and refuses every `trace-create`
 and `generation-create` one by one, which is how the file service's traces were
 lost without a word until the move. Every model
-call goes through one client (`service/src/outside/provider.rs`), which books it and
-traces it as it returns, so no call is left out: a file of plain text pages asks
+call goes through one client (`service/src/outside/provider.rs`), which traces it
+as it returns and books it in the usage ledger, whether the base corpus or an
+office's file is read and whichever key paid, so no call is left out: a file of plain text pages asks
 no vision or decision model, but its passages are embedded, and that call is a
 generation too. A rename or a move that cuts the passages again from the kept
 page reads is a read too: its embedding calls make a `file-read` trace of their
