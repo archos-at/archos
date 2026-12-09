@@ -174,8 +174,8 @@ function readingFailed(): SQL[] {
   const failing = sql`status IN (${sql.join(statusesAccepting('fail').map((status) => sql`${status}`), sql`, `)})`
   return [
     sql`error_message = CASE WHEN ${failing} THEN ${NO_FILE} ELSE error_message END`,
-    sql`ingest_failure_category = CASE WHEN ${failing} THEN NULL ELSE ingest_failure_category END`,
-    sql`ingest_retryable = CASE WHEN ${failing} THEN NULL ELSE ingest_retryable END`,
+    sql`ingest_failure_category = CASE WHEN ${failing} THEN 'deterministic' ELSE ingest_failure_category END`,
+    sql`ingest_retryable = CASE WHEN ${failing} THEN false ELSE ingest_retryable END`,
     sql`updated_at = CASE WHEN ${failing} THEN now() ELSE updated_at END`,
     sql`status = CASE WHEN ${failing} THEN 'failed' ELSE status END`,
   ]
