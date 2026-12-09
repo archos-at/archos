@@ -75,15 +75,20 @@ covered.
 
 ### 5. What the model is told
 
-- **`_region_text`** replaces the „say when … outside“ sentence with: the
-  outlined box is the region asked for; the lightened surroundings and the
-  second image are context; answer about the outline and count a thing as
-  inside when its centre is; if what the question needs runs past the outline
-  or the page holds more of it, look again with a wider region or the whole
-  page, then answer. The remaining-looks text follows, as now.
-- **`focus_region_block`** (`core/prompt.py`) says the frame shows where the
-  person points, not where the answer ends. If what they ask about runs past
-  the frame, look wider before answering.
+The texts state what the images show, the goal and the one rule whose
+reason is correctness. They prescribe no step: whether to look again, wider
+or at the whole page is the model's call, made from the locator and the
+looks left.
+
+- **`_region_text`** drops the „say when … outside“ sentence. It says what
+  the two images are: the outlined box is the region asked for, the lightened
+  surroundings and the second image are context. It states the counting rule
+  with its reason: a thing counts as inside when its centre is, so that
+  adjacent looks add up without counting twice. The remaining-looks text
+  follows, as now.
+- **`focus_region_block`** (`core/prompt.py`) drops „say so if you need
+  something outside it“. It says the frame shows what the person points at,
+  and the answer is about that thing even where it runs past the frame.
 - **`look` `DESCRIPTION`** (`tools/look/register.py`) gets one sentence
   covering the outline, the context and the locator.
 - **The vision prompt** (`tools/look/reading.py` `PROMPT`, `PROMPT_VERSION`
@@ -99,8 +104,9 @@ covered.
 - **The card, the citation place, the glow** (`show_reading`), `note_look`
   and `place_facts` keep the ROI. A person sees the box the agent meant, not
   the context.
-- **Budget:** 6 looks, 2 whole pages. Whether the cap is hit more often is
-  measured (below) before it is raised.
+- **Budget:** 6 looks, 2 whole pages, shown in every result. The caps are a
+  backstop and stay. Whether they are too small for a counting question is
+  read from the golden run (see Open).
 - **The door** (`document-look`) gets the same behaviour, since it runs the
   same tool.
 
@@ -134,6 +140,11 @@ uses the freedom to look wider and how often it hits the whole-page cap.
 
 ## Open
 
+- **Whether 2 whole pages a turn is too few.** The KAN-104 caveat looks like
+  what a limit that is too small produces: the agent stops and reports
+  uncertainty instead of finishing. If the hotel case reaches the cap in the
+  golden run, raise it in the same change. The number is chosen from that
+  run.
 - **The Langfuse trace of the pilot chat is missing** (KAN-104 „Offen“).
   Without it, it is unknown whether the tight box came from a whole-page look
   or from a hit's `Region:` line. Those lines are the box of an ingested
