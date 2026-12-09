@@ -304,6 +304,22 @@ describe("files", () => {
     expect(Object.keys(callerEnv).filter(signs).sort()).toEqual(["bff-jobs", "frontend", "purger"]);
   });
 
+  it("holds no token that asks the BFF for a grant, which the tiers that call it do", async () => {
+    expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "FILES_GRANT_TOKEN")).toBe(false);
+    const asks = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_GRANT_TOKEN" && e.valueFrom?.secretKeyRef?.key === "FILES_GRANT_TOKEN");
+    expect(Object.keys(callerEnv).filter((tier) => !asks(tier))).toEqual([]);
+  });
+
+  it("accepts the retiring signing key's tokens beside the new one's while a rotation is staged", async () => {
+    const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
+    const current = derivedEd25519Key(pulumi.output("pg-secret"), "files-caller");
+    const retiring = derivedEd25519Key(pulumi.output("pg-old"), "files-caller");
+    const [x, old] = await Promise.all([resolve(ed25519KeyPair(current).publicKey), resolve(ed25519KeyPair(retiring).publicKey)]);
+    expect(await resolve(ed25519KeyPair(current).acceptedPublicKeys)).toBe(x);
+    expect(await resolve(ed25519KeyPair(current, retiring).acceptedPublicKeys)).toBe(`${x},${old}`);
+    expect(await resolve(ed25519KeyPair(current, current).acceptedPublicKeys)).toBe(x);
+  });
+
   it("derives the signing key from the stack's own secret, so a stack without one set still has a pair", async () => {
     const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
     const { createPrivateKey, createPublicKey, sign, verify } = await import("node:crypto");

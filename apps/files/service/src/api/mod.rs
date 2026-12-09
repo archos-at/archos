@@ -8,7 +8,7 @@ mod refusal;
 pub mod wire;
 mod zip;
 
-pub use caller::CallerKey;
+pub use caller::CallerKeys;
 
 use crate::outside::provider::Secret;
 use crate::read::form::Forms;
@@ -69,7 +69,7 @@ impl App {
 pub struct Callers {
     pub web: Secret,
     pub agent: Secret,
-    pub key: CallerKey,
+    pub keys: CallerKeys,
 }
 
 #[derive(Debug, OpenApi)]

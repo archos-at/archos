@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { InternalServiceUnavailableError, internalServiceHeaders, isTokenSafeDestination } from '../internal-auth'
-import { mintFilesToken } from '../../workers/files-caller-token'
+import { InternalServiceUnavailableError } from '../internal-auth'
+import { FilesDestinationUnsafe, filesCallerHeaders } from '../../workers/files-caller-token'
 import {
   filesChangedSchema,
   filesDocumentSchema,
@@ -28,8 +28,6 @@ import { FilesContractBroken, FilesRefusal } from './refusal'
 import { FILES_ROUTES } from './routes'
 
 export { FilesContractBroken, FilesRefusal }
-
-const ORGANIZATION_HEADER = 'x-organization-id'
 
 const SECOND = 1000
 
@@ -82,13 +80,12 @@ interface Asked {
 }
 
 async function credentials(organizationId: string): Promise<Record<string, string>> {
-  const minted = await mintFilesToken({ organizationId, actor: 'web' })
-  const retiring = minted && !process.env.FILES_TOKEN ? {} : { ...internalServiceHeaders(filesUrl(), 'FILES_TOKEN'), [ORGANIZATION_HEADER]: organizationId }
-  if (!minted) return retiring
-  if (!isTokenSafeDestination(filesUrl())) {
-    throw new InternalServiceUnavailableError('unsafe_destination', 'Withholding the file service token: FILES_URL is plain HTTP to a non-internal host')
-  }
-  return { ...retiring, authorization: `Bearer ${minted.token}` }
+  const headers = await filesCallerHeaders({ organizationId, actor: 'web', filesUrl: filesUrl(), retiringToken: process.env.FILES_TOKEN }).catch((error: unknown) => {
+    if (error instanceof FilesDestinationUnsafe) throw new InternalServiceUnavailableError('unsafe_destination', error.message)
+    throw error
+  })
+  if (Object.keys(headers).length === 0) throw new InternalServiceUnavailableError('token_missing', 'neither FILES_SIGNING_KEY nor FILES_TOKEN is configured')
+  return headers
 }
 
 async function ask(organizationId: string, route: Route, asked: Asked = {}): Promise<Response> {

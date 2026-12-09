@@ -99,6 +99,7 @@ services:
       FILES_URL: ${FILES_URL:-http://files:8700}
       # The agent's own token to it, which reaches only the routes the agent reads and writes by.
       FILES_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
+      FILES_GRANT_TOKEN: ${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
       # The two addresses of the object store, and no key to it: a URL this tier
       # is handed must point at one of them (agent_host/object_store_url.py).
       SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
@@ -632,6 +633,7 @@ services:
       - FILES_URL=${FILES_URL:-http://files:8700}
       - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       - FILES_SIGNING_KEY=${FILES_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr}  # pragma: allowlist secret (local compose default)
+      - FILES_GRANT_TOKEN=${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
       # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}

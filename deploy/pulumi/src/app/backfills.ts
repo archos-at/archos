@@ -64,6 +64,7 @@ export const BACKEND_BACKFILL_ENV = [
   "INTERNAL_API_TOKEN",
   "FILES_URL",
   "FILES_TOKEN",
+  "FILES_GRANT_TOKEN",
   "FILES_ACTOR",
 ] as const;
 

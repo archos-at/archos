@@ -111,7 +111,7 @@ def _pool(url: str) -> httpx.Client:
 
 @contextmanager
 def _client(organization_id: str, timeout: float) -> Iterator[_Asking]:
-    asking = _Asking(_pool(_configured()), _credentials(organization_id), timeout)
+    asking = _Asking(_pool(_configured()), organization_id, timeout)
     try:
         yield asking
     except httpx.HTTPError as exc:
@@ -119,25 +119,40 @@ def _client(organization_id: str, timeout: float) -> Iterator[_Asking]:
 
 
 class _Asking:
-    def __init__(self, pool: httpx.Client, headers: dict[str, str], timeout: float) -> None:
+    def __init__(self, pool: httpx.Client, organization_id: str, timeout: float) -> None:
         self._pool = pool
-        self._headers = headers
+        self._organization_id = organization_id
+        self._headers = _credentials(organization_id)
         self._timeout = timeout
 
     def _with(self, headers: dict[str, str] | None) -> dict[str, str]:
         return {**self._headers, **(headers or {})}
 
+    def _renewed(self, response: httpx.Response) -> bool:
+        if response.status_code != httpx.codes.UNAUTHORIZED or AUTHORIZATION_HEADER not in self._headers:
+            return False
+        files_grant.forget(self._organization_id)
+        self._headers = _credentials(self._organization_id)
+        return True
+
     def request(self, method: str, path: str, **asked: Any) -> httpx.Response:
-        headers = self._with(asked.pop("headers", None))
-        return self._pool.request(method, path, headers=headers, timeout=self._timeout, **asked)
+        headers = asked.pop("headers", None)
+        response = self._pool.request(method, path, headers=self._with(headers), timeout=self._timeout, **asked)
+        if self._renewed(response):
+            response = self._pool.request(method, path, headers=self._with(headers), timeout=self._timeout, **asked)
+        return response
 
     def get(self, path: str, **asked: Any) -> httpx.Response:
         return self.request("GET", path, **asked)
 
     @contextmanager
     def stream(self, method: str, path: str, **asked: Any) -> Iterator[httpx.Response]:
-        headers = self._with(asked.pop("headers", None))
-        with self._pool.stream(method, path, headers=headers, timeout=self._timeout, **asked) as response:
+        headers = asked.pop("headers", None)
+        with self._pool.stream(method, path, headers=self._with(headers), timeout=self._timeout, **asked) as response:
+            if not self._renewed(response):
+                yield response
+                return
+        with self._pool.stream(method, path, headers=self._with(headers), timeout=self._timeout, **asked) as response:
             yield response
 
 

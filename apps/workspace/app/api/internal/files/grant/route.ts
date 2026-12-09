@@ -7,7 +7,7 @@ import { mintFilesToken } from '../../../../../workers/files-caller-token'
 const querySchema = z.object({
   organizationId: z.string().regex(/^[A-Za-z0-9_.:-]{1,200}$/, 'not an organization the file service names'),
   actor: z.enum(['agent', 'maintenance']).default('agent'),
-  until: z.coerce.number().int().positive().optional(),
+  until: z.coerce.number().int().positive().refine((until) => until > Date.now() / 1000, 'the run has ended').optional(),
 })
 
 export const GET = internalApiRoute(
@@ -18,5 +18,5 @@ export const GET = internalApiRoute(
     if (!minted) throw new ServiceUnavailableError('FILES_SIGNING_KEY is not configured')
     return NextResponse.json(minted, { headers: { 'Cache-Control': 'no-store' } })
   },
-  { tenancy: { fromPayload: 'signs a file service token for the organization the caller names; reads no tenant data' } }
+  { tokenEnv: 'FILES_GRANT_TOKEN', tenancy: { fromPayload: 'signs a file service token for the organization the caller names; reads no tenant data' } }
 )

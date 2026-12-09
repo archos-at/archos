@@ -94,6 +94,19 @@ What each secret is for, and which are required:
   (`openssl genpkey -algorithm ed25519 -outform DER | base64 -w0`). The file
   service gets only its public half. Unset, the stack derives one from
   `pgAppPassword` ([ADR-0217](../../docs/adr/0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md)).
+  To rotate it in stages, with no caller refused in between:
+  1. Set `filesRetiringSigningKey` to the key in use now (the value
+     `FILES_SIGNING_KEY` holds in the app secret, also when it was derived) and
+     `filesSigningKey` to the new one, then deploy. The file service accepts
+     tokens of both keys; the BFF tiers sign with the new one.
+  2. Wait until every token of the old key has ended: three hours, the longest
+     an agent run's grant lasts.
+  3. Remove `filesRetiringSigningKey` and deploy again.
+- `filesRetiringSigningKey` is the signing key a rotation retires, in the same
+  form. Set, the file service accepts its tokens too; unset outside a rotation.
+- `filesGrantToken` is the token the agent tiers and the backfills show to ask
+  the BFF for a file service grant (`GET /api/internal/files/grant`). The file
+  service pod never gets it. Unset, the stack derives one from `pgAppPassword`.
 - `seaweedfsFilerDbPassword` is the login of the `seaweedfs_filer` role that
   owns the filer namespace, required with `seaweedfsTopology=split` and
   `seaweedfsFilerStore=postgres`, both defaults on a new stack.

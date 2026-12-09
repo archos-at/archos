@@ -54,6 +54,18 @@ describe('createForgetHome', () => {
     }
   })
 
+  it('sends no credential to a plain-HTTP public host, and keeps internal HTTP and HTTPS', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: true, status: 204 })
+    const env = { FILES_SIGNING_KEY: SIGNER }
+    const forget = (filesUrl) => createForgetHome({ filesUrl, filesToken: '', fetchImpl, env })('org1', 'project.p1')
+
+    await expect(forget('http://files.example.com')).rejects.toThrow(/plain HTTP to a non-internal host/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+    await forget('http://files:8700')
+    await forget('https://files.example.com')
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
   it('throws when the service does not confirm, so the queue row retries', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 503 })
     const forgetHome = createForgetHome({ filesUrl: 'http://files:8700', filesToken: 'tok', fetchImpl, env: {} })

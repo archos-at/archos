@@ -6,16 +6,22 @@ const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "he
 export interface SigningKeyPair {
   privateKey: pulumi.Output<string>;
   publicKey: pulumi.Output<string>;
+  acceptedPublicKeys: pulumi.Output<string>;
 }
 
-export function ed25519KeyPair(pkcs8Base64: pulumi.Output<string>): SigningKeyPair {
-  const publicKey = pkcs8Base64.apply((der) => {
+function ed25519PublicKey(pkcs8Base64: pulumi.Output<string>): pulumi.Output<string> {
+  return pkcs8Base64.apply((der) => {
     const key = createPrivateKey({ key: Buffer.from(der, "base64"), format: "der", type: "pkcs8" });
     const { x } = createPublicKey(key).export({ format: "jwk" });
-    if (key.asymmetricKeyType !== "ed25519" || !x) throw new Error("filesSigningKey is not an Ed25519 private key in PKCS#8 DER, base64");
+    if (key.asymmetricKeyType !== "ed25519" || !x) throw new Error("a files signing key is not an Ed25519 private key in PKCS#8 DER, base64");
     return x;
   });
-  return { privateKey: pulumi.secret(pkcs8Base64), publicKey: pulumi.unsecret(publicKey) };
+}
+
+export function ed25519KeyPair(pkcs8Base64: pulumi.Output<string>, retiring?: pulumi.Output<string>): SigningKeyPair {
+  const publicKey = pulumi.unsecret(ed25519PublicKey(pkcs8Base64));
+  const accepted = retiring ? pulumi.all([publicKey, ed25519PublicKey(retiring)]).apply((keys) => [...new Set(keys)].join(",")) : publicKey;
+  return { privateKey: pulumi.secret(pkcs8Base64), publicKey, acceptedPublicKeys: pulumi.unsecret(accepted) };
 }
 
 export function derivedEd25519Key(appPassword: pulumi.Output<string>, label: string): pulumi.Output<string> {

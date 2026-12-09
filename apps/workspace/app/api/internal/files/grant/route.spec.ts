@@ -8,7 +8,7 @@ import { GET } from './route'
 const SIGNING_KEY = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
 const VERIFYING_KEY = { crv: 'Ed25519', x: 'IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE', kty: 'OKP' }
 
-const asked = (query: string, token: string | null = 'test-token') =>
+const asked = (query: string, token: string | null = 'grant-token') =>
   GET(new Request(`http://localhost/api/internal/files/grant?${query}`, { headers: token ? { 'x-internal-token': token } : {} }))
 
 async function claims(response: Response) {
@@ -21,6 +21,7 @@ describe('GET /api/internal/files/grant', () => {
   beforeEach(() => {
     vi.unstubAllEnvs()
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
+    vi.stubEnv('FILES_GRANT_TOKEN', 'grant-token')
     vi.stubEnv('APP_ENV', 'development')
     vi.stubEnv('FILES_SIGNING_KEY', SIGNING_KEY)
   })
@@ -43,8 +44,15 @@ describe('GET /api/internal/files/grant', () => {
     expect((await asked('organizationId=')).status).toBe(400)
   })
 
-  it('refuses a caller without the internal token', async () => {
+  it('refuses a caller without the grant token, the internal token included, which the file service holds', async () => {
     expect((await asked('organizationId=org_1', null)).status).toBe(403)
+    expect((await asked('organizationId=org_1', 'test-token')).status).toBe(403)
+  })
+
+  it('refuses a run that has already ended', async () => {
+    const ended = Math.floor(Date.now() / 1000) - 1
+
+    expect((await asked(`organizationId=org_1&until=${ended}`)).status).toBe(400)
   })
 
   it('answers unavailable where the BFF holds no signing key', async () => {

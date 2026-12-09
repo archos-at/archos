@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { importJWK, jwtVerify } from 'jose'
-import { FILES_TOKEN_LONGEST_SECONDS, mintFilesToken } from './files-caller-token.js'
+import { FILES_TOKEN_LONGEST_SECONDS, FilesDeadlinePassed, FilesDestinationUnsafe, filesCallerHeaders, mintFilesToken } from './files-caller-token.js'
 
 const PRIVATE = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
 const PUBLIC = { crv: 'Ed25519', x: 'IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE', kty: 'OKP' }
@@ -35,11 +35,36 @@ describe('mintFilesToken', () => {
     const endless = await mintFilesToken({ organizationId: 'org_1', actor: 'agent', until: NOW + 10 ** 6, env, now: NOW * 1000 })
     expect(endless.expiresAt).toBe(NOW + FILES_TOKEN_LONGEST_SECONDS)
 
-    const past = await mintFilesToken({ organizationId: 'org_1', actor: 'agent', until: NOW - 1, env, now: NOW * 1000 })
-    expect(past.expiresAt).toBe(NOW + 300)
+  })
+
+  it('refuses a run deadline that has passed, never turning it into a fresh token', async () => {
+    for (const until of [NOW - 1, NOW]) {
+      await expect(mintFilesToken({ organizationId: 'org_1', actor: 'agent', until, env, now: NOW * 1000 })).rejects.toBeInstanceOf(FilesDeadlinePassed)
+    }
   })
 
   it('mints nothing in a process that holds no signing key', async () => {
     expect(await mintFilesToken({ organizationId: 'org_1', actor: 'maintenance', env: {}, now: NOW * 1000 })).toBeNull()
+  })
+})
+
+describe('filesCallerHeaders', () => {
+  it('sends the token, and the retiring token while it is set, to an internal or HTTPS file service', async () => {
+    for (const filesUrl of ['http://files:8700', 'http://localhost:8700', 'https://files.example.com']) {
+      const headers = await filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl, retiringToken: 'tok', env })
+      expect(Object.keys(headers).sort()).toEqual(['authorization', 'x-internal-token', 'x-organization-id'])
+    }
+  })
+
+  it('withholds every credential from a plain-HTTP public host', async () => {
+    for (const retiringToken of ['', 'tok']) {
+      await expect(
+        filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl: 'http://files.example.com', retiringToken, env }),
+      ).rejects.toBeInstanceOf(FilesDestinationUnsafe)
+    }
+  })
+
+  it('has nothing to send where neither a signing key nor the retiring token is set', async () => {
+    expect(await filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl: 'http://files.example.com', env: {} })).toEqual({})
   })
 })

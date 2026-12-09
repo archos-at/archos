@@ -1,5 +1,5 @@
 // @ts-check
-const { mintFilesToken } = require('../workers/files-caller-token')
+const { filesCallerHeaders } = require('../workers/files-caller-token')
 
 const UNFIT = /[^A-Za-z0-9_.:-]/g
 
@@ -20,10 +20,7 @@ function homeNamed(kind, id) {
  */
 function createForgetHome({ filesUrl, filesToken, fetchImpl = fetch, env = process.env }) {
   return async function forgetHome(organizationId, home) {
-    const minted = await mintFilesToken({ organizationId, actor: 'maintenance', env })
-    /** @type {Record<string, string>} */
-    const headers = filesToken ? { 'x-internal-token': filesToken, 'x-organization-id': organizationId } : {}
-    if (minted) headers.authorization = `Bearer ${minted.token}`
+    const headers = await filesCallerHeaders({ organizationId, actor: 'maintenance', filesUrl, retiringToken: filesToken, env })
     const res = await fetchImpl(`${filesUrl}/v1/homes/${encodeURIComponent(home)}`, {
       method: 'DELETE',
       headers,

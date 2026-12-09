@@ -252,8 +252,8 @@ def _within(read: dict[str, Any], query: dict[str, str]) -> dict[str, Any]:
 
 
 def _admitted(headers: dict[str, str]) -> bool:
-    if headers.get(file_service.AUTHORIZATION_HEADER) == f"Bearer {GRANT}":
-        return True
+    if file_service.AUTHORIZATION_HEADER in headers:
+        return headers[file_service.AUTHORIZATION_HEADER] == f"Bearer {GRANT}"
     return headers.get(file_service.TOKEN_HEADER) == TOKEN and bool(headers.get(file_service.ORGANISATION_HEADER))
 
 

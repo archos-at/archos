@@ -1,4 +1,4 @@
-use crate::api::{CallerKey, Callers};
+use crate::api::{CallerKeys, Callers};
 use crate::observe::Sink;
 use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
 use crate::outside::index::Servers;
@@ -151,9 +151,12 @@ impl Config {
         let tenant_buckets = TenantBuckets::prefixed(&tenant_prefix).ok_or_else(|| {
             wrong.push(format!("FILES_TENANT_BUCKET_PREFIX is not 2 to 29 lowercase letters, digits or '-' ending in '-': {tenant_prefix}"));
         });
-        let caller_key = CallerKey::from_public(&caller_key).ok_or_else(|| {
+        let caller_keys = CallerKeys::from_public(&caller_key).ok_or_else(|| {
             if !caller_key.is_empty() {
-                wrong.push("FILES_CALLER_KEY is not the public Ed25519 key of the callers' signing key, its 32 bytes in base64url".to_owned());
+                wrong.push(
+                    "FILES_CALLER_KEY is not the public Ed25519 keys of the callers' signing keys, each its 32 bytes in base64url, separated by commas"
+                        .to_owned(),
+                );
             }
         });
         let changes_to = address("FILES_CHANGES_URL", setting("FILES_CHANGES_URL"), &mut wrong);
@@ -221,7 +224,7 @@ impl Config {
         if web == agent || web == token || agent == token {
             wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and INTERNAL_API_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
-        let callers = caller_key.map(|key| Callers { web, agent, key });
+        let callers = caller_keys.map(|keys| Callers { web, agent, keys });
         match (
             listen,
             at_once,
@@ -395,7 +398,7 @@ mod tests {
     #[test]
     fn the_service_holds_the_public_key_its_callers_tokens_are_verified_by() {
         let refused = settled(&[("FILES_CALLER_KEY", "-----BEGIN PRIVATE KEY-----")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
-        assert!(refused.contains("FILES_CALLER_KEY is not the public Ed25519 key"), "{refused}");
+        assert!(refused.contains("FILES_CALLER_KEY is not the public Ed25519 keys"), "{refused}");
         let unset = Config::from(|name| (name != "FILES_CALLER_KEY").then(|| "x".to_owned())).err().map(|wrong| wrong.to_string()).unwrap_or_default();
         assert!(unset.contains("FILES_CALLER_KEY is not set") && !unset.contains("FILES_CALLER_KEY is not the public"), "{unset}");
     }
