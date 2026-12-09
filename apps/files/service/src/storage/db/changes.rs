@@ -7,7 +7,7 @@ const REFUSED_FIRST: Duration = Duration::from_secs(5);
 const REFUSED_LONGEST: Duration = Duration::from_secs(900);
 
 impl Db {
-    pub async fn untold(&self, listener: Listener, most: i64) -> Result<Vec<Document>, DbError> {
+    pub(crate) async fn untold(&self, listener: Listener, most: i64) -> Result<Vec<Document>, DbError> {
         let untold = match listener {
             Listener::WebApp => documents!(
                 "SELECT",
@@ -27,7 +27,7 @@ impl Db {
         Ok(readable(sqlx::query(untold).bind(most).bind(listener.name()).fetch_all(&self.pool).await?))
     }
 
-    pub async fn forgotten(&self, listener: Listener, most: i64) -> Result<Vec<Forgotten>, DbError> {
+    pub(crate) async fn forgotten(&self, listener: Listener, most: i64) -> Result<Vec<Forgotten>, DbError> {
         let forgotten = match listener {
             Listener::WebApp => {
                 "SELECT id, org, file, scope, name, folder, wanted, round, reading, revision, changed FROM files.forgotten g
@@ -45,7 +45,7 @@ impl Db {
         Ok(sqlx::query_as::<_, Forgotten>(forgotten).bind(most).bind(listener.name()).fetch_all(&self.pool).await?)
     }
 
-    pub async fn told(&self, listener: Listener, told: &[(DocumentId, i64)]) -> Result<(), DbError> {
+    pub(crate) async fn told(&self, listener: Listener, told: &[(DocumentId, i64)]) -> Result<(), DbError> {
         let (ids, revisions): (Vec<DocumentId>, Vec<i64>) = told.iter().copied().unzip();
         let (documents, forgotten) = match listener {
             Listener::WebApp => (
@@ -70,7 +70,7 @@ impl Db {
         Ok(())
     }
 
-    pub async fn refused(&self, listener: Listener, refused: &[DocumentId]) -> Result<Vec<(DocumentId, i32)>, DbError> {
+    pub(crate) async fn refused(&self, listener: Listener, refused: &[DocumentId]) -> Result<Vec<(DocumentId, i32)>, DbError> {
         let (first, longest) = (self.patience.waited(REFUSED_FIRST), self.patience.waited(REFUSED_LONGEST));
         let refusals = sqlx::query_as::<_, (DocumentId, i32)>(
             "INSERT INTO files.refused AS r (listener, id, refusals, tell_after)

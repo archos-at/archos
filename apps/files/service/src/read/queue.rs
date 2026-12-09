@@ -14,18 +14,18 @@ const BEATS_PER_LEASE: u32 = 3;
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
-pub struct Runner {
-    pub hands: Hands,
-    pub wake: Arc<Notify>,
-    pub at_once: usize,
-    pub lease: Duration,
-    pub deadline: Duration,
-    pub patience: Patience,
-    pub heartbeat: Heartbeat,
+pub(crate) struct Runner {
+    pub(crate) hands: Hands,
+    pub(crate) wake: Arc<Notify>,
+    pub(crate) at_once: usize,
+    pub(crate) lease: Duration,
+    pub(crate) deadline: Duration,
+    pub(crate) patience: Patience,
+    pub(crate) heartbeat: Heartbeat,
 }
 
 impl Runner {
-    pub async fn run(self, mut stop: watch::Receiver<bool>) {
+    pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) {
         let free = Arc::new(Semaphore::new(self.at_once));
         while !*stop.borrow() {
             self.heartbeat.beat();

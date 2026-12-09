@@ -1,11 +1,11 @@
+use super::look::{PageKind, Reading, SettledBy, Storey, View};
+use super::model::Models;
+use super::relate::Version;
+use super::{Limits, PageRead, Pictures, Understander, Understanding, transcribe};
+use crate::outside::provider::{AtOnce, Observation, Provider, Step};
 use reader::{Page, Pdf};
 use serde::Serialize;
 use serde_json::{Value, json};
-use service::outside::provider::{AtOnce, Observation, Provider, Step};
-use service::read::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
-use service::read::understanding::model::Models;
-use service::read::understanding::relate::Version;
-use service::read::understanding::{Limits, PageRead, Pictures, Understander, Understanding, transcribe};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

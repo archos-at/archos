@@ -22,48 +22,48 @@ tokio::task_local! {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Spending {
-    pub role: &'static str,
-    pub requested: String,
-    pub model: String,
-    pub generation: String,
-    pub input_tokens: i64,
-    pub cached_tokens: i64,
-    pub output_tokens: i64,
-    pub cost_usd: Option<f64>,
-    pub own_key: bool,
+pub(crate) struct Spending {
+    pub(crate) role: &'static str,
+    pub(crate) requested: String,
+    pub(crate) model: String,
+    pub(crate) generation: String,
+    pub(crate) input_tokens: i64,
+    pub(crate) cached_tokens: i64,
+    pub(crate) output_tokens: i64,
+    pub(crate) cost_usd: Option<f64>,
+    pub(crate) own_key: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Paid<'a> {
-    pub role: &'static str,
-    pub requested: &'a str,
-    pub model: &'a str,
-    pub generation: Option<&'a str>,
-    pub input_tokens: u64,
-    pub cached_tokens: u64,
-    pub output_tokens: u64,
-    pub cost_usd: Option<f64>,
-    pub own_key: bool,
+pub(crate) struct Paid<'a> {
+    pub(crate) role: &'static str,
+    pub(crate) requested: &'a str,
+    pub(crate) model: &'a str,
+    pub(crate) generation: Option<&'a str>,
+    pub(crate) input_tokens: u64,
+    pub(crate) cached_tokens: u64,
+    pub(crate) output_tokens: u64,
+    pub(crate) cost_usd: Option<f64>,
+    pub(crate) own_key: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
-pub struct Spent {
-    pub id: i64,
-    pub org: Org,
-    pub document: DocumentId,
-    pub role: String,
-    pub requested: String,
-    pub model: String,
-    pub generation: String,
-    pub input_tokens: i64,
-    pub cached_tokens: i64,
-    pub output_tokens: i64,
-    pub cost_usd: Option<f64>,
-    pub own_key: bool,
+pub(crate) struct Spent {
+    pub(crate) id: i64,
+    pub(crate) org: Org,
+    pub(crate) document: DocumentId,
+    pub(crate) role: String,
+    pub(crate) requested: String,
+    pub(crate) model: String,
+    pub(crate) generation: String,
+    pub(crate) input_tokens: i64,
+    pub(crate) cached_tokens: i64,
+    pub(crate) output_tokens: i64,
+    pub(crate) cost_usd: Option<f64>,
+    pub(crate) own_key: bool,
 }
 
-pub fn note(paid: Paid<'_>) {
+pub(crate) fn note(paid: Paid<'_>) {
     let cut = |text: &str, most: usize| text.chars().take(most).collect::<String>();
     let count = |tokens: u64| i64::try_from(tokens).unwrap_or(i64::MAX);
     let spending = Spending {
@@ -84,7 +84,7 @@ pub fn note(paid: Paid<'_>) {
     }
 }
 
-pub async fn booked<T>(db: &Db, books: bool, document: &Document, reading: impl Future<Output = T>) -> T {
+pub(crate) async fn booked<T>(db: &Db, books: bool, document: &Document, reading: impl Future<Output = T>) -> T {
     if !books {
         return READ.scope(None, reading).await;
     }
@@ -148,10 +148,10 @@ impl<'a> From<&'a Spent> for Event<'a> {
 }
 
 #[derive(Debug, Clone)]
-pub struct Booker {
-    pub db: Db,
-    pub route: Url,
-    pub token: Secret,
+pub(crate) struct Booker {
+    pub(crate) db: Db,
+    pub(crate) route: Url,
+    pub(crate) token: Secret,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -163,7 +163,7 @@ enum NotBooked {
 }
 
 impl Booker {
-    pub async fn run(self, stop: watch::Receiver<bool>) {
+    pub(crate) async fn run(self, stop: watch::Receiver<bool>) {
         let http = Client::new();
         let outbox = Outbox { name: "model usage", at_once: AT_ONCE as usize, news: None, patience: self.db.patience() };
         outbox.drain(stop, || self.book(&http)).await;

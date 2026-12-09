@@ -369,7 +369,7 @@ id>` and the text's byte length and the first eight hex digits of its sha256
 the file service hands out only to a caller allowed to read the document;
 follow the file id there. `understand_traces_every_model_call_by_reference_and_no_word_of_a_page`
 and `understand_traces_a_failed_call_by_its_code_and_no_word_of_the_page_the_provider_repeated`
-(`service/tests/understand.rs`) read every span the service sends and find no word of the page.
+(`service/src/read/understanding/tests.rs`) read every span the service sends and find no word of the page.
 
 Spans leave as calls finish, gathered for at most a second and at most 50 per
 request; at most 2048 spans and 2048 scores wait, and what comes beyond that is

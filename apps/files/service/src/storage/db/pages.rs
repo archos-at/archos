@@ -4,7 +4,7 @@ use crate::read::understanding::PageRead;
 use sqlx::types::Json;
 
 impl Db {
-    pub async fn keep_pages(&self, file: FileId, pages: &[PageText]) -> Result<(), DbError> {
+    pub(crate) async fn keep_pages(&self, file: FileId, pages: &[PageText]) -> Result<(), DbError> {
         let numbers: Vec<i32> = pages.iter().map(|page| page.number).collect();
         let widths: Vec<f32> = pages.iter().map(|page| page.width).collect();
         let heights: Vec<f32> = pages.iter().map(|page| page.height).collect();
@@ -28,7 +28,7 @@ impl Db {
         Ok(change.commit().await?)
     }
 
-    pub async fn keep_page(&self, file: FileId, page: &PageText) -> Result<(), DbError> {
+    pub(crate) async fn keep_page(&self, file: FileId, page: &PageText) -> Result<(), DbError> {
         sqlx::query(
             "INSERT INTO files.page (file, number, width, height, text, read) VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (file, number) DO UPDATE SET width = EXCLUDED.width, height = EXCLUDED.height, text = EXCLUDED.text, read = EXCLUDED.read",
@@ -44,17 +44,17 @@ impl Db {
         Ok(())
     }
 
-    pub async fn forget_pages(&self, file: FileId) -> Result<(), DbError> {
+    pub(crate) async fn forget_pages(&self, file: FileId) -> Result<(), DbError> {
         sqlx::query("DELETE FROM files.page WHERE file = $1").bind(file).execute(&self.pool).await?;
         Ok(())
     }
 
-    pub async fn pages_read(&self, file: FileId) -> Result<Vec<PageRead>, DbError> {
+    pub(crate) async fn pages_read(&self, file: FileId) -> Result<Vec<PageRead>, DbError> {
         let read = sqlx::query_scalar::<_, Json<PageRead>>("SELECT read FROM files.page WHERE file = $1 AND read IS NOT NULL ORDER BY number");
         Ok(read.bind(file).fetch_all(&self.pool).await?.into_iter().map(|read| read.0).collect())
     }
 
-    pub async fn page(&self, org: &Org, id: FileId, number: i32) -> Result<Option<PageText>, DbError> {
+    pub(crate) async fn page(&self, org: &Org, id: FileId, number: i32) -> Result<Option<PageText>, DbError> {
         let page = sqlx::query_as::<_, PageText>(
             "SELECT p.number, p.width, p.height, p.text, p.read FROM files.page p JOIN files.file f ON f.id = p.file
              WHERE f.id = $1 AND f.org = $2 AND NOT f.gone AND p.number = $3",
@@ -67,7 +67,7 @@ impl Db {
         Ok(page)
     }
 
-    pub async fn pages(&self, id: FileId, from: i32, limit: i32) -> Result<Vec<PageText>, DbError> {
+    pub(crate) async fn pages(&self, id: FileId, from: i32, limit: i32) -> Result<Vec<PageText>, DbError> {
         let pages =
             sqlx::query_as::<_, PageText>("SELECT number, width, height, text, read FROM files.page WHERE file = $1 AND number >= $2 ORDER BY number LIMIT $3")
                 .bind(id)

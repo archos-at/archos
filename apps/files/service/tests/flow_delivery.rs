@@ -10,7 +10,7 @@ use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder};
 use reader::Raster;
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
-use service::outside::index::Collection;
+use service::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -23,7 +23,7 @@ use tokio::process::{Child, Command};
 use tokio::sync::Mutex as Turn;
 use uuid::Uuid;
 
-use service::observe::{SCORES_PATH, SPANS_PATH};
+use service::{SCORES_PATH, SPANS_PATH};
 use testing::{pdf, provider, trace_store};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;

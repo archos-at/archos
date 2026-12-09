@@ -1,7 +1,7 @@
-pub mod attempt;
-pub mod form;
+pub(crate) mod attempt;
+pub(crate) mod form;
 mod kind;
-pub mod picture;
-pub mod queue;
+pub(crate) mod picture;
+pub(crate) mod queue;
 pub(crate) mod references;
-pub mod understanding;
+pub(crate) mod understanding;

@@ -3,16 +3,16 @@ use reqwest_ssrf_guard::{Acl, AclError};
 use std::error::Error;
 use std::net::IpAddr;
 
-pub const SETTING: &str = "BYOK_ALLOW_PRIVATE_BASE_URLS";
+pub(crate) const SETTING: &str = "BYOK_ALLOW_PRIVATE_BASE_URLS";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reach {
+pub(crate) enum Reach {
     #[default]
     Public,
     Anywhere,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum Refused {
+pub(crate) enum Refused {
     #[error("the office's base URL is not a URL")]
     NotAUrl,
     #[error("the office's base URL is not https")]
@@ -38,11 +38,11 @@ impl From<AclError> for Refused {
 }
 
 impl Reach {
-    pub fn from_setting(value: Option<&str>) -> Self {
+    pub(crate) fn from_setting(value: Option<&str>) -> Self {
         if value.is_some_and(|value| value.eq_ignore_ascii_case("true")) { Self::Anywhere } else { Self::Public }
     }
 
-    pub fn admitted(self, address: &str) -> Result<Url, Refused> {
+    pub(crate) fn admitted(self, address: &str) -> Result<Url, Refused> {
         let url = Url::parse(address).map_err(|_| Refused::NotAUrl)?;
         if self == Self::Anywhere {
             return Ok(url);
@@ -57,7 +57,7 @@ impl Reach {
         Ok(url)
     }
 
-    pub fn client(self, builder: ClientBuilder) -> ClientBuilder {
+    pub(crate) fn client(self, builder: ClientBuilder) -> ClientBuilder {
         match self {
             Self::Anywhere => builder,
             Self::Public => public().configure(builder).no_proxy().https_only(true),
@@ -65,7 +65,7 @@ impl Reach {
     }
 }
 
-pub fn refusal_in(error: &(dyn Error + 'static)) -> Option<Refused> {
+pub(crate) fn refusal_in(error: &(dyn Error + 'static)) -> Option<Refused> {
     if let Some(refused) = error.downcast_ref::<AclError>() {
         return Some(Refused::from(refused.clone()));
     }

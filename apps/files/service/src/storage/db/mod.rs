@@ -40,27 +40,27 @@ const FORGET_DOCUMENTS: &str =
     "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, due = now(), changed = now()";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, sqlx::FromRow)]
-pub struct Counted {
-    pub queued: i64,
-    pub working: i64,
-    pub waiting: i64,
-    pub held: i64,
-    pub failed: i64,
-    pub crashed: i64,
-    pub oldest_queued_seconds: f64,
-    pub untold_web_app: i64,
-    pub untold_agent_host: i64,
-    pub unbooked: i64,
+pub(crate) struct Counted {
+    pub(crate) queued: i64,
+    pub(crate) working: i64,
+    pub(crate) waiting: i64,
+    pub(crate) held: i64,
+    pub(crate) failed: i64,
+    pub(crate) crashed: i64,
+    pub(crate) oldest_queued_seconds: f64,
+    pub(crate) untold_web_app: i64,
+    pub(crate) untold_agent_host: i64,
+    pub(crate) unbooked: i64,
 }
 
 #[derive(Debug, Clone)]
-pub struct Db {
+pub(crate) struct Db {
     pool: PgPool,
     patience: Patience,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum DbError {
+pub(crate) enum DbError {
     #[error("every database connection of this service is in use: {0}")]
     Busy(sqlx::Error),
     #[error("the database cannot be reached now: {0}")]
@@ -72,7 +72,7 @@ pub enum DbError {
 }
 
 impl DbError {
-    pub fn is_defect(&self) -> bool {
+    pub(crate) fn is_defect(&self) -> bool {
         matches!(self, Self::Defect(_) | Self::Migration(_))
     }
 }
@@ -92,6 +92,8 @@ fn transient(sql_state: &str) -> bool {
     TRANSIENT_CLASSES.iter().any(|class| sql_state.starts_with(class)) || TRANSIENT_STATES.contains(&sql_state)
 }
 
+#[cfg(test)]
+mod against_stores;
 mod changes;
 mod claims;
 mod documents;
@@ -99,15 +101,13 @@ mod files;
 mod pages;
 mod spent;
 
-pub use spent::Booking;
-
 impl Db {
-    pub async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
+    pub(crate) async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
         Self::migrate(url, None).await?;
         Self::reach(url, connections).await
     }
 
-    pub async fn migrate(url: &str, runtime_role: Option<&str>) -> Result<(), DbError> {
+    pub(crate) async fn migrate(url: &str, runtime_role: Option<&str>) -> Result<(), DbError> {
         let reached: PgConnectOptions = url.parse()?;
         let mut owner = PgConnection::connect_with(&reached).await?;
         let mut migrations = sqlx::migrate!();
@@ -122,19 +122,19 @@ impl Db {
         Ok(())
     }
 
-    pub async fn reach(url: &str, connections: u32) -> Result<Self, DbError> {
+    pub(crate) async fn reach(url: &str, connections: u32) -> Result<Self, DbError> {
         let reached: PgConnectOptions = url.parse()?;
         let bounded = reached.options([("statement_timeout", STATEMENT_TIMEOUT)]);
         let pool = PgPoolOptions::new().max_connections(connections).acquire_timeout(ACQUIRE_WITHIN).connect_with(bounded).await?;
         Ok(Self { pool, patience: Patience::FULL })
     }
 
-    pub async fn reachable(&self) -> Result<(), DbError> {
+    pub(crate) async fn reachable(&self) -> Result<(), DbError> {
         sqlx::query("SELECT 1").execute(&self.pool).await?;
         Ok(())
     }
 
-    pub async fn counted(&self) -> Result<Counted, DbError> {
+    pub(crate) async fn counted(&self) -> Result<Counted, DbError> {
         Ok(sqlx::query_as::<_, Counted>(
             "SELECT
                count(*) FILTER (WHERE failed IS NULL AND held IS NULL AND waiting IS NULL AND done < asked AND due <= now()
@@ -157,12 +157,12 @@ impl Db {
     }
 
     #[must_use]
-    pub fn patient(self, patience: Patience) -> Self {
+    pub(crate) fn patient(self, patience: Patience) -> Self {
         Self { patience, ..self }
     }
 
     #[must_use]
-    pub const fn patience(&self) -> Patience {
+    pub(crate) const fn patience(&self) -> Patience {
         self.patience
     }
 }

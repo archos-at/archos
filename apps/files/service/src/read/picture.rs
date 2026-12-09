@@ -13,18 +13,18 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tokio::task::{JoinError, JoinHandle};
 
-pub const THUMBNAIL_LONG_SIDE: u32 = 400;
-pub const DEFAULT_LONG_SIDE: u32 = 1600;
-pub const SHORTEST_SIDE: u32 = 16;
-pub const LONGEST_SIDE: u32 = 4000;
+pub(crate) const THUMBNAIL_LONG_SIDE: u32 = 400;
+pub(crate) const DEFAULT_LONG_SIDE: u32 = 1600;
+pub(crate) const SHORTEST_SIDE: u32 = 16;
+pub(crate) const LONGEST_SIDE: u32 = 4000;
 const THUMBNAIL_QUALITY: u8 = 80;
 const PICTURE_QUALITY: u8 = 85;
 const OPEN_AT_MOST: u64 = 4;
 const KEPT_OPEN: Duration = Duration::from_secs(30);
-pub const DRAWN_WITHIN: Duration = Duration::from_secs(60);
+pub(crate) const DRAWN_WITHIN: Duration = Duration::from_secs(60);
 
 #[derive(Debug, thiserror::Error)]
-pub enum PictureError {
+pub(crate) enum PictureError {
     #[error(transparent)]
     Form(#[from] FormError),
     #[error("this file has no page {0}")]
@@ -62,7 +62,7 @@ impl From<StoreError> for PictureError {
 }
 
 #[derive(Clone)]
-pub struct Opened {
+pub(crate) struct Opened {
     kept: Cache<FileId, Arc<Pdf>>,
     idle: Duration,
 }
@@ -84,19 +84,20 @@ impl Opened {
         Self { kept: Cache::builder().max_capacity(OPEN_AT_MOST).eviction_policy(EvictionPolicy::lru()).time_to_idle(idle).build(), idle }
     }
 
-    pub async fn pdf<E>(&self, file: FileId, open: impl Future<Output = Result<Pdf, E>>) -> Result<Arc<Pdf>, E>
+    pub(crate) async fn pdf<E>(&self, file: FileId, open: impl Future<Output = Result<Pdf, E>>) -> Result<Arc<Pdf>, E>
     where
         E: From<Arc<E>> + Send + Sync + 'static,
     {
         self.kept.try_get_with(file, async { open.await.map(Arc::new) }).await.map_err(E::from)
     }
 
-    pub async fn held(&self) -> u64 {
+    #[cfg(test)]
+    pub(crate) async fn held(&self) -> u64 {
         self.kept.run_pending_tasks().await;
         self.kept.entry_count()
     }
 
-    pub async fn let_idle_files_go(self, mut stop: watch::Receiver<bool>) {
+    pub(crate) async fn let_idle_files_go(self, mut stop: watch::Receiver<bool>) {
         while !*stop.borrow() {
             tokio::select! {
                 () = tokio::time::sleep(self.idle) => self.kept.run_pending_tasks().await,
@@ -106,11 +107,11 @@ impl Opened {
     }
 }
 
-pub fn thumbnail_key(original: &str) -> String {
+pub(crate) fn thumbnail_key(original: &str) -> String {
     format!("{original}.thumb.jpg")
 }
 
-pub async fn thumbnail(drawing: Drawing<'_>, original: Original<'_>) -> Result<Bytes, PictureError> {
+pub(crate) async fn thumbnail(drawing: Drawing<'_>, original: Original<'_>) -> Result<Bytes, PictureError> {
     let Drawing { db, store, .. } = drawing;
     let key = thumbnail_key(original.key);
     match store.held(&key).await {
@@ -127,14 +128,14 @@ pub async fn thumbnail(drawing: Drawing<'_>, original: Original<'_>) -> Result<B
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Drawing<'a> {
-    pub forms: &'a Forms,
-    pub db: &'a Db,
-    pub store: &'a Store,
-    pub opened: &'a Opened,
+pub(crate) struct Drawing<'a> {
+    pub(crate) forms: &'a Forms,
+    pub(crate) db: &'a Db,
+    pub(crate) store: &'a Store,
+    pub(crate) opened: &'a Opened,
 }
 
-pub async fn page(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>, long_side: Option<u32>) -> Result<Bytes, PictureError> {
+pub(crate) async fn page(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>, long_side: Option<u32>) -> Result<Bytes, PictureError> {
     let long_side = long_side.unwrap_or(DEFAULT_LONG_SIDE).clamp(SHORTEST_SIDE, LONGEST_SIDE);
     drawn(drawing, true, original, Asked { number, part, long_side, quality: PICTURE_QUALITY }).await
 }
@@ -144,7 +145,7 @@ enum Source {
     Picture(Held),
 }
 
-pub async fn pdf(drawing: Drawing<'_>, original: Original<'_>) -> Result<Arc<Pdf>, PictureError> {
+pub(crate) async fn pdf(drawing: Drawing<'_>, original: Original<'_>) -> Result<Arc<Pdf>, PictureError> {
     let Drawing { forms, db, store, opened: kept } = drawing;
     match forms.kind(db, original).await? {
         Kind::Pdf | Kind::Office(_) | Kind::Drawing => kept.pdf(original.id, opened(forms, db, store, original)).await,
@@ -152,7 +153,7 @@ pub async fn pdf(drawing: Drawing<'_>, original: Original<'_>) -> Result<Arc<Pdf
     }
 }
 
-pub async fn finished<T>(work: JoinHandle<Result<T, PictureError>>, within: Duration) -> Result<T, PictureError> {
+pub(crate) async fn finished<T>(work: JoinHandle<Result<T, PictureError>>, within: Duration) -> Result<T, PictureError> {
     tokio::time::timeout(within, work).await.map_err(|_| PictureError::TooSlow(within))??
 }
 
@@ -204,7 +205,7 @@ async fn drawn(drawing: Drawing<'_>, kept_open: bool, original: Original<'_>, as
     finished(drawing, DRAWN_WITHIN).await
 }
 
-pub async fn words(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>) -> Result<Words, PictureError> {
+pub(crate) async fn words(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>) -> Result<Words, PictureError> {
     let pdf = pdf(drawing, original).await?;
     let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await.map_err(|_| PictureError::Undrawable)?;
     let reading = tokio::task::spawn_blocking(move || {

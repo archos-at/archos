@@ -1,6 +1,6 @@
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use service::domain::Org;
+use service::Org;
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 use std::sync::atomic::Ordering;

@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use utoipa::ToSchema;
 
-pub const NEEDS_LOOKING_FROM: f64 = 0.8;
-pub const LOOK_LONG_SIDE: u32 = 1024;
-pub const LOOK_JPEG_QUALITY: u8 = 80;
+pub(crate) const NEEDS_LOOKING_FROM: f64 = 0.8;
+pub(crate) const LOOK_LONG_SIDE: u32 = 1024;
+pub(crate) const LOOK_JPEG_QUALITY: u8 = 80;
 const KIND_FROM: f64 = 0.6;
 const VIEW_FROM: f64 = 0.6;
 const STOREY_FROM: f64 = 0.8;
@@ -23,7 +23,7 @@ const LETTERS_TO_JUDGE_VOWELS: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum PageKind {
+pub(crate) enum PageKind {
     Drawing,
     Text,
     Table,
@@ -33,7 +33,7 @@ pub enum PageKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum View {
+pub(crate) enum View {
     FloorPlan,
     Section,
     Elevation,
@@ -43,7 +43,7 @@ pub enum View {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Storey {
+pub(crate) enum Storey {
     Basement,
     LowerGround,
     Ground,
@@ -61,11 +61,11 @@ pub enum Storey {
 }
 
 impl Storey {
-    pub fn upper(number: u8) -> Option<Self> {
+    pub(crate) fn upper(number: u8) -> Option<Self> {
         [Self::Upper1, Self::Upper2, Self::Upper3, Self::Upper4, Self::Upper5].get(usize::from(number).checked_sub(1)?).copied()
     }
 
-    pub fn abbreviated(word: &str) -> Option<Self> {
+    pub(crate) fn abbreviated(word: &str) -> Option<Self> {
         match word.to_lowercase().replace('ß', "ss").as_str() {
             "eg" | "erdgeschoss" => Some(Self::Ground),
             "kg" | "kellergeschoss" => Some(Self::Basement),
@@ -78,7 +78,7 @@ impl Storey {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum SettledBy {
+pub(crate) enum SettledBy {
     Rule,
     Model,
 }
@@ -86,31 +86,31 @@ pub enum SettledBy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[schema(as = PageReading)]
-pub enum Reading {
+pub(crate) enum Reading {
     None,
     Transcribe,
     Describe,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct PageLook {
-    pub kind: Option<PageKind>,
-    pub view: Option<View>,
-    pub storey: Option<Storey>,
-    pub needs_looking: f64,
-    pub settled_by: SettledBy,
-    pub reading: Reading,
+pub(crate) struct PageLook {
+    pub(crate) kind: Option<PageKind>,
+    pub(crate) view: Option<View>,
+    pub(crate) storey: Option<Storey>,
+    pub(crate) needs_looking: f64,
+    pub(crate) settled_by: SettledBy,
+    pub(crate) reading: Reading,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OwnText {
-    pub chars: usize,
-    pub in_tables: usize,
-    pub garbled: bool,
+pub(crate) struct OwnText {
+    pub(crate) chars: usize,
+    pub(crate) in_tables: usize,
+    pub(crate) garbled: bool,
 }
 
 impl OwnText {
-    pub fn of(page: &Page) -> Self {
+    pub(crate) fn of(page: &Page) -> Self {
         let (mut chars, mut in_tables, mut letters, mut vowels, mut replaced) = (0, 0, 0, 0, 0);
         let mut count = |text: &str, tabular: bool| {
             for character in text.chars().filter(|character| !character.is_whitespace()) {
@@ -134,12 +134,12 @@ impl OwnText {
         Self { chars, in_tables, garbled }
     }
 
-    pub fn usable(&self) -> bool {
+    pub(crate) fn usable(&self) -> bool {
         self.chars >= USABLE_TEXT_CHARS && !self.garbled
     }
 }
 
-pub fn settled_by_rule(page: &Page) -> Option<PageLook> {
+pub(crate) fn settled_by_rule(page: &Page) -> Option<PageLook> {
     let text = OwnText::of(page);
     let nothing_drawn = page.ink.pictures == 0 && page.ink.segments < LINEWORK_SEGMENTS;
     (nothing_drawn && !text.garbled).then(|| PageLook {
@@ -152,7 +152,7 @@ pub fn settled_by_rule(page: &Page) -> Option<PageLook> {
     })
 }
 
-pub fn routed_by_rule(page: &Page) -> PageLook {
+pub(crate) fn routed_by_rule(page: &Page) -> PageLook {
     let text = OwnText::of(page);
     let linework = page.ink.segments >= LINEWORK_SEGMENTS;
     let nothing_of_its_own = text.garbled || (!text.usable() && page.ink.pictures > 0);
@@ -171,7 +171,7 @@ pub fn routed_by_rule(page: &Page) -> PageLook {
     }
 }
 
-pub fn questions() -> Value {
+pub(crate) fn questions() -> Value {
     json!({
         "kind": choice("What kind of page of an architect's project document is this image?", &[
             ("drawing", "A technical drawing: floor plan, section, elevation, site plan or detail"),
@@ -208,7 +208,7 @@ pub fn questions() -> Value {
     })
 }
 
-pub fn judged(decided: &Decided, page: &Page, page_text: &str) -> PageLook {
+pub(crate) fn judged(decided: &Decided, page: &Page, page_text: &str) -> PageLook {
     let text = OwnText::of(page);
     let kind: Option<PageKind> = decided.chosen("kind", KIND_FROM);
     let view: Option<View> = decided.chosen("view", VIEW_FROM);
@@ -224,7 +224,7 @@ pub fn judged(decided: &Decided, page: &Page, page_text: &str) -> PageLook {
     PageLook { kind, view, storey, needs_looking, settled_by: SettledBy::Model, reading }
 }
 
-pub async fn look(asker: &Provider, endpoint: &Endpoint, page: &Page, page_text: &str, picture: Vec<u8>) -> Asked<PageLook> {
+pub(crate) async fn look(asker: &Provider, endpoint: &Endpoint, page: &Page, page_text: &str, picture: Vec<u8>) -> Asked<PageLook> {
     let asked = asker.decide(Step::Look, endpoint, &[Part::Jpeg(picture)], &questions()).await;
     Asked { outcome: asked.outcome.map(|decided| judged(&decided, page, page_text)), observed: asked.observed }
 }

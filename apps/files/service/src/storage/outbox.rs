@@ -11,10 +11,10 @@ const AFTER_A_FAILURE: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone)]
 pub(crate) struct Outbox {
-    pub name: &'static str,
-    pub at_once: usize,
-    pub news: Option<Arc<Notify>>,
-    pub patience: Patience,
+    pub(crate) name: &'static str,
+    pub(crate) at_once: usize,
+    pub(crate) news: Option<Arc<Notify>>,
+    pub(crate) patience: Patience,
 }
 
 impl Outbox {

@@ -9,29 +9,29 @@ use strum::IntoEnumIterator;
 use tokio::sync::watch;
 use tracing::warn;
 
-pub const DOCUMENTS: &str = "files_documents";
-pub const DOCUMENTS_CRASHED: &str = "files_documents_crashed";
-pub const QUEUE_OLDEST_SECONDS: &str = "files_queue_oldest_seconds";
-pub const OUTBOX_BACKLOG: &str = "files_outbox_backlog";
-pub const BREAKERS_OPEN: &str = "files_breakers_open";
-pub const LEASES_LOST: &str = "files_leases_lost_total";
-pub const READ_SECONDS: &str = "files_read_seconds";
+pub(crate) const DOCUMENTS: &str = "files_documents";
+pub(crate) const DOCUMENTS_CRASHED: &str = "files_documents_crashed";
+pub(crate) const QUEUE_OLDEST_SECONDS: &str = "files_queue_oldest_seconds";
+pub(crate) const OUTBOX_BACKLOG: &str = "files_outbox_backlog";
+pub(crate) const BREAKERS_OPEN: &str = "files_breakers_open";
+pub(crate) const LEASES_LOST: &str = "files_leases_lost_total";
+pub(crate) const READ_SECONDS: &str = "files_read_seconds";
 const READ_SECONDS_BUCKETS: [f64; 10] = [1.0, 5.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0, 3600.0];
 const SAMPLED_EVERY: Duration = Duration::from_secs(30);
 
-pub fn install() -> Result<PrometheusHandle, BuildError> {
+pub(crate) fn install() -> Result<PrometheusHandle, BuildError> {
     PrometheusBuilder::new().set_buckets_for_metric(Matcher::Full(READ_SECONDS.to_owned()), &READ_SECONDS_BUCKETS)?.install_recorder()
 }
 
-pub fn read_settled(outcome: &'static str, took: Duration) {
+pub(crate) fn read_settled(outcome: &'static str, took: Duration) {
     histogram!(READ_SECONDS, "outcome" => outcome).record(took.as_secs_f64());
 }
 
-pub fn lease_lost() {
+pub(crate) fn lease_lost() {
     counter!(LEASES_LOST).increment(1);
 }
 
-pub fn shown(counted: &Counted, open_breakers: &HashMap<Waiting, usize>) {
+pub(crate) fn shown(counted: &Counted, open_breakers: &HashMap<Waiting, usize>) {
     let as_gauge = |count: i64| count as f64;
     for (state, count) in
         [("queued", counted.queued), ("working", counted.working), ("waiting", counted.waiting), ("held", counted.held), ("failed", counted.failed)]
@@ -49,7 +49,7 @@ pub fn shown(counted: &Counted, open_breakers: &HashMap<Waiting, usize>) {
     }
 }
 
-pub async fn sample(db: Db, breakers: Breakers, meters: PrometheusHandle, mut stop: watch::Receiver<bool>) {
+pub(crate) async fn sample(db: Db, breakers: Breakers, meters: PrometheusHandle, mut stop: watch::Receiver<bool>) {
     while !*stop.borrow() {
         match db.counted().await {
             Ok(counted) => shown(&counted, &breakers.open_now()),

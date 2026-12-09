@@ -44,7 +44,6 @@ async fn checked(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Resu
     }
     Ok(Declaration {
         id,
-        org: org.clone(),
         file: wanted.file,
         scope: wanted.scope,
         name: wanted.name.into(),

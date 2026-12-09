@@ -1,16 +1,22 @@
-pub mod describe;
-pub mod document;
-pub mod look;
-pub mod model;
-pub mod relate;
-pub mod title_block;
-pub mod transcribe;
+pub(crate) mod describe;
+pub(crate) mod document;
+pub(crate) mod look;
+pub(crate) mod model;
+#[cfg(test)]
+pub(crate) mod relate;
+pub(crate) mod title_block;
+pub(crate) mod transcribe;
+
+#[cfg(test)]
+mod proof;
+#[cfg(test)]
+mod tests;
 
 use crate::outside::provider::{AskError, Call, Observation, Provider};
 use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
 use futures::{FutureExt, StreamExt, stream};
-use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageKind, PageLook, Reading, View};
+use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageLook, Reading};
 use model::{Asked, Models};
 use reader::{Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
@@ -26,14 +32,14 @@ pub(crate) static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> =
     LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
-    pub described_pages: usize,
-    pub transcribed_pages: usize,
-    pub at_once: usize,
-    pub look_long_side: u32,
+pub(crate) struct Limits {
+    pub(crate) described_pages: usize,
+    pub(crate) transcribed_pages: usize,
+    pub(crate) at_once: usize,
+    pub(crate) look_long_side: u32,
 }
 
-pub const PAGES_AT_ONCE: usize = 32;
+pub(crate) const PAGES_AT_ONCE: usize = 32;
 
 impl Default for Limits {
     fn default() -> Self {
@@ -43,7 +49,7 @@ impl Default for Limits {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum NotRead {
+pub(crate) enum NotRead {
     RenderCap,
     VisionFailed,
     TranscriptionFailed,
@@ -52,42 +58,42 @@ pub enum NotRead {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct PageRead {
-    pub page: u32,
-    pub look: Option<PageLook>,
-    pub title_block: TitleBlock,
-    pub title_block_frame: Option<Frame>,
-    pub transcript: Option<String>,
-    pub depiction: Option<Depiction>,
-    pub not_read: Option<NotRead>,
+pub(crate) struct PageRead {
+    pub(crate) page: u32,
+    pub(crate) look: Option<PageLook>,
+    pub(crate) title_block: TitleBlock,
+    pub(crate) title_block_frame: Option<Frame>,
+    pub(crate) transcript: Option<String>,
+    pub(crate) depiction: Option<Depiction>,
+    pub(crate) not_read: Option<NotRead>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Coverage {
-    pub pages: u32,
+pub(crate) struct Coverage {
+    pub(crate) pages: u32,
     #[serde(default)]
     #[schema(required)]
-    pub unreadable: u32,
-    pub text: u32,
-    pub transcribed: u32,
-    pub drawings: u32,
-    pub drawings_read: u32,
-    pub not_read: u32,
-    pub render_cap: u32,
-    pub vision_failed: u32,
-    pub transcription_failed: u32,
-    pub transcription_cap: u32,
+    pub(crate) unreadable: u32,
+    pub(crate) text: u32,
+    pub(crate) transcribed: u32,
+    pub(crate) drawings: u32,
+    pub(crate) drawings_read: u32,
+    pub(crate) not_read: u32,
+    pub(crate) render_cap: u32,
+    pub(crate) vision_failed: u32,
+    pub(crate) transcription_failed: u32,
+    pub(crate) transcription_cap: u32,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Progress {
-    pub drawings: u32,
-    pub drawings_read: u32,
-    pub summary_pending: bool,
+pub(crate) struct Progress {
+    pub(crate) drawings: u32,
+    pub(crate) drawings_read: u32,
+    pub(crate) summary_pending: bool,
 }
 
 impl Progress {
-    pub fn of<'a>(pages: impl IntoIterator<Item = &'a PageRead>, summary_pending: bool) -> Self {
+    pub(crate) fn of<'a>(pages: impl IntoIterator<Item = &'a PageRead>, summary_pending: bool) -> Self {
         let (mut drawings, mut drawings_read) = (0, 0);
         for page in pages {
             let describes = page.look.is_some_and(|look| look.reading == Reading::Describe);
@@ -99,34 +105,34 @@ impl Progress {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Understanding {
-    pub pages: Vec<PageRead>,
-    pub document: Option<Understood>,
-    pub permit: Option<PermitRecord>,
+pub(crate) struct Understanding {
+    pub(crate) pages: Vec<PageRead>,
+    pub(crate) document: Option<Understood>,
+    pub(crate) permit: Option<PermitRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct Learned {
-    pub coverage: Coverage,
-    pub sheet: Option<SheetFacts>,
-    pub document: Option<Understood>,
-    pub permit: Option<PermitRecord>,
+pub(crate) struct Learned {
+    pub(crate) coverage: Coverage,
+    pub(crate) sheet: Option<SheetFacts>,
+    pub(crate) document: Option<Understood>,
+    pub(crate) permit: Option<PermitRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct SheetFacts {
-    pub page: u32,
+pub(crate) struct SheetFacts {
+    pub(crate) page: u32,
     #[serde(flatten)]
-    pub printed: TitleBlock,
+    pub(crate) printed: TitleBlock,
 }
 
 impl Understanding {
-    pub fn learned(self, unreadable: u32) -> Learned {
+    pub(crate) fn learned(self, unreadable: u32) -> Learned {
         let coverage = Coverage { unreadable, ..self.coverage() };
         Learned { coverage, sheet: self.sheet_facts(), document: self.document, permit: self.permit }
     }
 
-    pub fn coverage(&self) -> Coverage {
+    pub(crate) fn coverage(&self) -> Coverage {
         let count = |holds: &dyn Fn(&PageRead) -> bool| u32::try_from(self.pages.iter().filter(|page| holds(page)).count()).unwrap_or(u32::MAX);
         let reading = |page: &PageRead| page.look.map_or(Reading::None, |look| look.reading);
         let failed = |reason: NotRead| count(&|page| page.not_read == Some(reason));
@@ -145,7 +151,7 @@ impl Understanding {
         }
     }
 
-    pub fn sheet_facts(&self) -> Option<SheetFacts> {
+    pub(crate) fn sheet_facts(&self) -> Option<SheetFacts> {
         let of = |page: &PageRead| page.title_block.clone().or(page.depiction.as_ref().and_then(|seen| seen.title_block.clone()).unwrap_or_default());
         let sheets = self.pages.iter().map(|page| SheetFacts { page: page.page, printed: of(page) });
         let mut sheets: Vec<SheetFacts> = sheets.filter(|sheet| !sheet.printed.is_empty()).collect();
@@ -153,7 +159,7 @@ impl Understanding {
         (at < sheets.len()).then(|| sheets.swap_remove(at))
     }
 
-    pub fn words(&self, read: &[Page]) -> Vec<PageWords> {
+    pub(crate) fn words(&self, read: &[Page]) -> Vec<PageWords> {
         let own = |number: u32| read.iter().find(|page| page.number == number).map(Page::text).unwrap_or_default();
         let words = self.pages.iter().map(|page| {
             let seen = page.depiction.as_ref().map(|seen| seen.words.clone());
@@ -165,7 +171,7 @@ impl Understanding {
 }
 
 #[derive(Debug, Clone)]
-pub enum Pictures {
+pub(crate) enum Pictures {
     Pdf(Arc<Pdf>),
     Picture(Arc<Raster>),
     None,
@@ -218,22 +224,22 @@ enum Undrawn {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PagesRead {
-    pub pages: Vec<PageRead>,
-    pub stopped: Option<AskError>,
-    pub observed: Vec<Observation>,
-    pub drawn: usize,
+pub(crate) struct PagesRead {
+    pub(crate) pages: Vec<PageRead>,
+    pub(crate) stopped: Option<AskError>,
+    pub(crate) observed: Vec<Observation>,
+    pub(crate) drawn: usize,
 }
 
-pub fn calls(observed: &[Observation]) -> impl Iterator<Item = &Call> {
+pub(crate) fn calls(observed: &[Observation]) -> impl Iterator<Item = &Call> {
     observed.iter().filter_map(|observation| observation.call.as_ref())
 }
 
 #[derive(Debug, Clone)]
-pub struct Understander {
-    pub asker: Provider,
-    pub models: Models,
-    pub limits: Limits,
+pub(crate) struct Understander {
+    pub(crate) asker: Provider,
+    pub(crate) models: Models,
+    pub(crate) limits: Limits,
 }
 
 #[derive(Debug)]
@@ -297,11 +303,12 @@ struct Drawn {
 }
 
 impl Understander {
-    pub async fn pages(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>) -> PagesRead {
+    #[cfg(test)]
+    pub(crate) async fn pages(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>) -> PagesRead {
         self.pages_told(pictures, read, earlier, &|_| {}).await
     }
 
-    pub async fn pages_told(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>, tell: &(dyn Fn(&PageRead) + Sync)) -> PagesRead {
+    pub(crate) async fn pages_told(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>, tell: &(dyn Fn(&PageRead) + Sync)) -> PagesRead {
         let mut pages: Vec<PageRead> =
             read.iter().map(|page| earlier.iter().find(|known| known.page == page.number).cloned().unwrap_or_else(|| by_rule(page))).collect();
         if !self.models.decides {
@@ -413,15 +420,16 @@ impl Understander {
         (page, step)
     }
 
-    pub async fn document(&self, file_name: &str, words: &[PageWords], known_topics: &[String]) -> Asked<Understood> {
+    pub(crate) async fn document(&self, file_name: &str, words: &[PageWords], known_topics: &[String]) -> Asked<Understood> {
         document::understand(&self.asker, &self.models.text, file_name, words, known_topics).await
     }
 
-    pub async fn permit(&self, words: &[PageWords]) -> Asked<Option<PermitRecord>> {
+    pub(crate) async fn permit(&self, words: &[PageWords]) -> Asked<Option<PermitRecord>> {
         document::permit(&self.asker, &self.models.text, words).await
     }
 
-    pub async fn relation(&self, new: &relate::Version, candidates: &[relate::Version]) -> Asked<Option<relate::Relation>> {
+    #[cfg(test)]
+    pub(crate) async fn relation(&self, new: &relate::Version, candidates: &[relate::Version]) -> Asked<Option<relate::Relation>> {
         relate::relate(&self.asker, &self.models.text, new, candidates).await
     }
 }
@@ -439,20 +447,22 @@ fn by_rule(page: &Page) -> PageRead {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SheetRow {
-    pub page: u32,
-    pub kind: Option<PageKind>,
-    pub view: Option<View>,
-    pub storey: Option<look::Storey>,
-    pub drawing_number: Option<String>,
-    pub revision_index: Option<String>,
-    pub scale: Option<String>,
-    pub title_block: Option<Frame>,
+pub(crate) struct SheetRow {
+    pub(crate) page: u32,
+    pub(crate) kind: Option<look::PageKind>,
+    pub(crate) view: Option<look::View>,
+    pub(crate) storey: Option<look::Storey>,
+    pub(crate) drawing_number: Option<String>,
+    pub(crate) revision_index: Option<String>,
+    pub(crate) scale: Option<String>,
+    pub(crate) title_block: Option<Frame>,
 }
 
+#[cfg(test)]
 impl PageRead {
-    pub fn sheet_row(&self) -> Option<SheetRow> {
+    pub(crate) fn sheet_row(&self) -> Option<SheetRow> {
         let look = self.look?;
         let printed = self.title_block.clone().or(self.depiction.as_ref().and_then(|seen| seen.title_block.clone()).unwrap_or_default());
         Some(SheetRow {

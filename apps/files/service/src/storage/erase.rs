@@ -7,7 +7,7 @@ use tokio::sync::watch;
 
 const ERASED_AT_ONCE: i64 = 100;
 
-pub async fn forgotten(db: Db, store: Store, stop: watch::Receiver<bool>) {
+pub(crate) async fn forgotten(db: Db, store: Store, stop: watch::Receiver<bool>) {
     let outbox = Outbox { name: "forgotten files", at_once: ERASED_AT_ONCE as usize, news: None, patience: db.patience() };
     outbox.drain(stop, || erased(&db, &store, ERASED_AT_ONCE)).await;
 }

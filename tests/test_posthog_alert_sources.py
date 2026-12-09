@@ -111,7 +111,7 @@ METERS = Path(__file__).resolve().parent.parent / "apps" / "files" / "service" /
 
 def test_the_file_service_rows_read_meters_the_service_exports() -> None:
     read = set(re.findall(r"'(files_\w+)'", _code((ALERTS / "platform-health.sql").read_text())))
-    exported = set(re.findall(r'pub const \w+: &str = "(files_\w+)";', METERS.read_text()))
+    exported = set(re.findall(r'pub(?:\(crate\))? const \w+: &str = "(files_\w+)";', METERS.read_text()))
     assert read, "platform-health.sql reads no file service meter"
     assert read <= exported, (
         f"{sorted(read - exported)} are read by platform-health.sql but exported by no meter of {METERS.name}"
