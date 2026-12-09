@@ -1010,6 +1010,7 @@
         "type": "object",
         "required": [
           "pages",
+          "unreadable",
           "text",
           "transcribed",
           "drawings",
@@ -1062,6 +1063,11 @@
             "minimum": 0
           },
           "transcription_failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unreadable": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -2470,7 +2476,8 @@
           "over_limit",
           "too_large",
           "upload_broke_off",
-          "unavailable"
+          "unavailable",
+          "internal"
         ]
       },
       "Refused": {

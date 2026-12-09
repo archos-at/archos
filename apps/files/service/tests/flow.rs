@@ -8,7 +8,9 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{Condition, CountPointsBuilder, Filter, ScrollPointsBuilder};
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
+use service::domain::Org;
 use service::index::Collection;
+use service::store::TenantBuckets;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::io::{Cursor, Write};
@@ -159,6 +161,8 @@ struct World {
     http: Client,
     base: String,
     bucket_at: String,
+    endpoint: String,
+    tenant_buckets: TenantBuckets,
     qdrant: Qdrant,
     database: String,
     outside: Outside,
@@ -182,6 +186,8 @@ impl World {
         forget_buckets(&http, &endpoint).await?;
         let bucket = format!("flow-{run}");
         let bucket_at = format!("{endpoint}/{bucket}");
+        let tenant_prefix = format!("flow-{}-", run.get(..8).ok_or("the run is named by 32 characters")?);
+        let tenant_buckets = TenantBuckets::prefixed(&tenant_prefix).ok_or("the flow prefix is a bucket prefix")?;
         http.put(&bucket_at).send().await?.error_for_status()?;
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let outside_at = format!("http://{}", listener.local_addr()?);
@@ -199,8 +205,9 @@ impl World {
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", AGENT.to_owned()),
-            ("FILES_S3_ENDPOINT", endpoint),
+            ("FILES_S3_ENDPOINT", endpoint.clone()),
             ("FILES_S3_BUCKET", bucket),
+            ("FILES_TENANT_BUCKET_PREFIX", tenant_prefix),
             ("FILES_S3_ACCESS_KEY", "flow".to_owned()),
             ("FILES_S3_SECRET_KEY", "flow".to_owned()),
             ("FILES_LISTEN", format!("127.0.0.1:{port}")),
@@ -218,7 +225,8 @@ impl World {
         let qdrant = Qdrant::from_url(&qdrant_url).skip_compatibility_check().build()?;
         forget_collections(&qdrant).await?;
         let database = format!("{server}/flow_{run}");
-        let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, qdrant, database, outside, service: command.spawn()? };
+        let world =
+            Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, endpoint, tenant_buckets, qdrant, database, outside, service: command.spawn()? };
         let started = Instant::now();
         while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
@@ -735,13 +743,13 @@ async fn flow_an_object_stored_before_the_service_is_moved_under_a_file_once() -
     let _turn = ONE_AT_A_TIME.lock().await;
     let world = World::open().await?;
     let bytes = pdf_of(&PAGES);
-    let old_bucket = format!("{}-org-before", world.bucket_at.rsplit('/').next().ok_or("the bucket has no name")?);
-    let old_at = format!("{}-org-before", world.bucket_at);
+    let office_bucket = world.tenant_buckets.of(&Org::parse(ORG)?);
+    let old_at = format!("{}/{office_bucket}", world.endpoint);
     world.http.put(&old_at).send().await?.error_for_status()?;
-    let before = format!("{old_at}/org/flow/Plan.pdf");
+    let before = format!("{old_at}/org/{ORG}/Plan.pdf");
     world.http.put(&before).body(bytes.clone()).send().await?.error_for_status()?;
     let adopt = async |id: Uuid, more: &str| {
-        let query = format!("&adopt=org/flow/Plan.pdf&adopt_bucket={old_bucket}{more}");
+        let query = format!("&adopt=org/{ORG}/Plan.pdf&adopt_bucket={office_bucket}{more}");
         world.upload_as(id, "project:kinds", &query, "application/pdf", Vec::new()).await
     };
 
@@ -761,12 +769,38 @@ async fn flow_an_object_stored_before_the_service_is_moved_under_a_file_once() -
     assert_eq!((status, text_of(&again, "error").as_str()), (StatusCode::CONFLICT, "already_stored"), "{again}");
     assert_eq!(world.http.get(&before).send().await?.status(), StatusCode::NOT_FOUND, "asked again, the move deletes what was left at the old key");
 
+    world.http.put(&before).body(b"other bytes".to_vec()).send().await?.error_for_status()?;
+    let (status, other) = adopt(moved, "").await?;
+    assert_eq!((status, text_of(&other, "error").as_str()), (StatusCode::CONFLICT, "already_stored"), "{other}");
+    assert_eq!(world.http.get(&before).send().await?.status(), StatusCode::OK, "an object of other bytes than the stored file's stays");
+    world.http.delete(&before).send().await?.error_for_status()?;
+
     let (status, missing) = adopt(Uuid::new_v4(), "").await?;
     assert_eq!((status, text_of(&missing, "error").as_str()), (StatusCode::NOT_FOUND, "no_such_file"), "{missing}");
     let (status, both) = adopt(Uuid::new_v4(), &format!("&from={moved}")).await?;
     assert_eq!((status, text_of(&both, "error").as_str()), (StatusCode::BAD_REQUEST, "bad_request"), "{both}");
-    let (status, misnamed) = world.upload_as(Uuid::new_v4(), "project:kinds", "&adopt=Plan.pdf&adopt_bucket=../Other", "application/pdf", Vec::new()).await?;
-    assert_eq!((status, text_of(&misnamed, "error").as_str()), (StatusCode::BAD_REQUEST, "bad_request"), "{misnamed}");
+
+    let other_office = world.tenant_buckets.of(&Org::parse("org_other")?);
+    world.http.put(format!("{}/{other_office}", world.endpoint)).send().await?.error_for_status()?;
+    let foreign = format!("{}/{other_office}/org/org_other/Plan.pdf", world.endpoint);
+    world.http.put(&foreign).body(bytes.clone()).send().await?.error_for_status()?;
+    for refused in [
+        format!("&adopt=org/org_other/Plan.pdf&adopt_bucket={other_office}"),
+        format!("&adopt=org/org_other/Plan.pdf&adopt_bucket={office_bucket}"),
+        format!("&adopt=org/{ORG}/Plan.pdf&adopt_bucket={other_office}"),
+        format!("&adopt=org/{ORG}/../../org/org_other/Plan.pdf&adopt_bucket={office_bucket}"),
+        format!("&adopt=org/{ORG}//Plan.pdf&adopt_bucket={office_bucket}"),
+        format!("&adopt=org/{ORG}"),
+        "&adopt=base-corpus/Plan.pdf".to_owned(),
+        "&adopt=Plan.pdf&adopt_bucket=../Other".to_owned(),
+        format!("&adopt_bucket={office_bucket}"),
+    ] {
+        let (status, refusal) = world.upload_as(Uuid::new_v4(), "project:kinds", &refused, "application/pdf", Vec::new()).await?;
+        assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::BAD_REQUEST, "bad_request"), "{refused}: {refusal}");
+    }
+    assert_eq!(world.http.get(&foreign).send().await?.status(), StatusCode::OK, "another office's object stays where it is");
+    world.http.delete(&foreign).send().await?.error_for_status()?;
+    world.http.delete(format!("{}/{other_office}", world.endpoint)).send().await?.error_for_status()?;
     world.http.delete(&old_at).send().await?.error_for_status()?;
 
     let listing = world.http.get(format!("{}?list-type=2", world.bucket_at)).send().await?.error_for_status()?.text().await?;
@@ -780,6 +814,38 @@ async fn flow_an_object_stored_before_the_service_is_moved_under_a_file_once() -
     );
     let still = world.ask(Method::GET, &format!("/v1/files/{moved}/bytes")).send().await?.bytes().await?;
     assert_eq!(still.as_ref(), bytes.as_slice());
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_a_row_that_no_longer_decodes_and_bytes_gone_from_the_store_are_answered_as_defects_not_outages() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let file = world.stored("application/pdf", pdf_of(&PAGES)).await?;
+    let (broken, whole) = (Uuid::new_v4(), Uuid::new_v4());
+    for document in [broken, whole] {
+        world
+            .declare(document, json!({ "file": file, "scope": scope, "name": "Plan.pdf", "wanted": "kept", "reading": { "screening": { "check": "off" } } }))
+            .await?;
+        world.settled(document, "kept").await?;
+    }
+    let database = PgPool::connect(&world.database).await?;
+    sqlx::query("UPDATE files.document SET learned = '{\"coverage\": \"written by no version\"}' WHERE id = $1").bind(broken).execute(&database).await?;
+    database.close().await;
+
+    let (status, refusal) = world.answer(world.ask(Method::GET, &format!("/v1/documents/{broken}"))).await?;
+    assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::INTERNAL_SERVER_ERROR, "internal"), "{refusal}");
+    let (status, states) = world.answer(world.ask(Method::POST, "/v1/documents/states").json(&json!({ "documents": [broken, whole] }))).await?;
+    let told: Vec<String> = states.get("documents").and_then(Value::as_array).into_iter().flatten().map(|document| text_of(document, "id")).collect();
+    assert_eq!((status, told), (StatusCode::OK, vec![whole.to_string()]), "the states of the other documents are still told");
+
+    let listing = world.http.get(format!("{}?list-type=2", world.bucket_at)).send().await?.error_for_status()?.text().await?;
+    for key in named(&listing, "Key").into_iter().filter(|key| key.contains(&file.to_string())) {
+        world.http.delete(format!("{}/{key}", world.bucket_at)).send().await?.error_for_status()?;
+    }
+    let (status, refusal) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/bytes"))).await?;
+    assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::INTERNAL_SERVER_ERROR, "internal"), "{refusal}");
     world.closed().await
 }
 

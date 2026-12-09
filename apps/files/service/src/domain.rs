@@ -265,7 +265,7 @@ pub enum Outcome {
     Later(Waiting),
     Failed(Failure),
     Held(Verdict),
-    Released,
+    Released { attempt_spent: bool },
 }
 
 impl Outcome {
@@ -278,7 +278,7 @@ impl Outcome {
             Self::Later(_) => "waiting",
             Self::Failed(_) => "failed",
             Self::Held(_) => "held",
-            Self::Released => "released",
+            Self::Released { .. } => "released",
         }
     }
 }

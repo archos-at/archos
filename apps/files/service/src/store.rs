@@ -1,8 +1,9 @@
-use crate::domain::Digest;
+use crate::domain::{Digest, Org};
 use bytes::Bytes;
 use futures::{Stream, StreamExt};
 use object_store::aws::AmazonS3Builder;
 use object_store::buffered::BufWriter;
+use object_store::client::{HttpClient, HttpConnector, ReqwestConnector};
 use object_store::path::Path;
 use object_store::{ClientOptions, GetOptions, GetRange, ObjectStore, ObjectStoreExt, RetryConfig};
 use sha2::{Digest as _, Sha256};
@@ -17,12 +18,27 @@ const QUICK_RETRIES: usize = 2;
 const STALLED_AFTER: Duration = Duration::from_secs(30);
 const RESUMED_WITHIN: Duration = Duration::from_secs(30 * 60);
 const ROOM_UNIT: u64 = 1 << 20;
+const LONGEST_BUCKET_NAME: usize = 63;
+const HASH_CHARACTERS: usize = 32;
+const LONGEST_TENANT_PREFIX: usize = LONGEST_BUCKET_NAME - HASH_CHARACTERS - 2;
+pub const DEFAULT_TENANT_PREFIX: &str = "grid-org-";
 
 #[derive(Debug, Clone)]
 pub struct Store {
     objects: Arc<dyn ObjectStore>,
     room: Arc<Semaphore>,
     units: u32,
+    bucket: Bucket,
+    connections: Connections,
+}
+
+#[derive(Debug, Clone)]
+struct Connections(HttpClient);
+
+impl HttpConnector for Connections {
+    fn connect(&self, _: &ClientOptions) -> object_store::Result<HttpClient> {
+        Ok(self.0.clone())
+    }
 }
 
 #[derive(Debug)]
@@ -55,6 +71,31 @@ pub struct Bucket {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TenantBuckets(String);
+
+impl TenantBuckets {
+    pub fn prefixed(prefix: &str) -> Option<Self> {
+        let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let named = (2..=LONGEST_TENANT_PREFIX).contains(&prefix.len())
+            && prefix.chars().all(allowed)
+            && prefix.ends_with('-')
+            && !prefix.starts_with('-')
+            && !prefix.starts_with("xn--");
+        named.then(|| Self(prefix.to_owned()))
+    }
+
+    pub fn of(&self, org: &Org) -> String {
+        let hash = hex::encode(Sha256::digest(org.as_str().as_bytes()));
+        let hash = hash.get(..HASH_CHARACTERS).unwrap_or(&hash);
+        let lowered = org.as_str().to_lowercase();
+        let slug = lowered.split(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit())).filter(|run| !run.is_empty()).collect::<Vec<_>>().join("-");
+        let room = LONGEST_BUCKET_NAME - self.0.len() - 1 - HASH_CHARACTERS;
+        let slug = slug.get(..room.min(slug.len())).unwrap_or_default().trim_end_matches('-');
+        if slug.is_empty() { format!("{}{hash}", self.0) } else { format!("{}{slug}-{hash}", self.0) }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Kept {
     pub size: i64,
     pub sha256: Digest,
@@ -70,8 +111,40 @@ pub enum StoreError {
     TooLarge(u64),
 }
 
+impl StoreError {
+    pub fn is_defect(&self) -> bool {
+        matches!(
+            self,
+            Self::Objects(
+                object_store::Error::NotFound { .. }
+                    | object_store::Error::InvalidPath { .. }
+                    | object_store::Error::PermissionDenied { .. }
+                    | object_store::Error::Unauthenticated { .. }
+            )
+        )
+    }
+}
+
 impl Store {
     pub fn s3(bucket: &Bucket, room: u64) -> Result<Self, StoreError> {
+        let options = ClientOptions::new().with_allow_http(bucket.endpoint.starts_with("http://")).with_timeout_disabled().with_read_timeout(STALLED_AFTER);
+        let connections = Connections(ReqwestConnector::default().connect(&options)?);
+        let units = u32::try_from(room.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX >> 4).clamp(1, u32::MAX >> 4);
+        Self::opened(bucket.clone(), connections, Arc::new(Semaphore::new(units as usize)), units)
+    }
+
+    pub fn bucket(&self) -> &str {
+        &self.bucket.name
+    }
+
+    pub fn in_bucket(&self, name: &str) -> Result<Self, StoreError> {
+        if name == self.bucket.name {
+            return Ok(self.clone());
+        }
+        Self::opened(Bucket { name: name.to_owned(), ..self.bucket.clone() }, self.connections.clone(), Arc::clone(&self.room), self.units)
+    }
+
+    fn opened(bucket: Bucket, connections: Connections, room: Arc<Semaphore>, units: u32) -> Result<Self, StoreError> {
         let objects = AmazonS3Builder::new()
             .with_endpoint(&bucket.endpoint)
             .with_bucket_name(&bucket.name)
@@ -79,13 +152,11 @@ impl Store {
             .with_access_key_id(&bucket.access_key)
             .with_secret_access_key(&bucket.secret_key)
             .with_virtual_hosted_style_request(false)
-            .with_client_options(
-                ClientOptions::new().with_allow_http(bucket.endpoint.starts_with("http://")).with_timeout_disabled().with_read_timeout(STALLED_AFTER),
-            )
+            .with_allow_http(bucket.endpoint.starts_with("http://"))
+            .with_http_connector(connections.clone())
             .with_retry(RetryConfig { max_retries: QUICK_RETRIES, retry_timeout: RESUMED_WITHIN, ..RetryConfig::default() })
             .build()?;
-        let units = u32::try_from(room.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX >> 4).clamp(1, u32::MAX >> 4);
-        Ok(Self { objects: Arc::new(objects), room: Arc::new(Semaphore::new(units as usize)), units })
+        Ok(Self { objects: Arc::new(objects), room, units, bucket, connections })
     }
 
     pub async fn keep<E: std::fmt::Display>(&self, key: &str, mut body: impl Stream<Item = Result<Bytes, E>> + Unpin, limit: u64) -> Result<Kept, StoreError> {
@@ -111,7 +182,7 @@ impl Store {
             return Err(broken);
         }
         upload.shutdown().await.map_err(|error| object_store::Error::Generic { store: "S3", source: error.into() })?;
-        Ok(Kept { size: size as i64, sha256: Digest(hash.finalize().to_vec()) })
+        Ok(Kept { size: i64::try_from(size).map_err(|_| StoreError::TooLarge(limit))?, sha256: Digest(hash.finalize().to_vec()) })
     }
 
     pub async fn held(&self, key: &str) -> Result<Held, StoreError> {
@@ -123,6 +194,15 @@ impl Store {
 
     pub async fn stream(&self, key: &str) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
         Ok(self.objects.get(&Path::from(key)).await?.into_stream())
+    }
+
+    pub async fn digest(&self, key: &str) -> Result<Digest, StoreError> {
+        let mut read = self.stream(key).await?;
+        let mut hash = Sha256::new();
+        while let Some(piece) = read.next().await {
+            hash.update(piece?);
+        }
+        Ok(Digest(hash.finalize().to_vec()))
     }
 
     pub async fn part(&self, key: &str, bytes: Range<u64>) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
@@ -227,6 +307,22 @@ mod tests {
         let bucket =
             Bucket { endpoint, name: "bucket".to_owned(), region: "us-east-1".to_owned(), access_key: "key".to_owned(), secret_key: "secret".to_owned() };
         Ok(Store::s3(&bucket, room)?)
+    }
+
+    #[test]
+    fn an_office_s_bucket_is_named_as_the_web_app_named_it() -> Outcome {
+        let buckets = TenantBuckets::prefixed(DEFAULT_TENANT_PREFIX).ok_or("the default prefix is a bucket prefix")?;
+        for (org, bucket) in [
+            ("org_01H8XYZABCDEF", "grid-org-org-01h8xyzabcdef-795cb936469f4dd1b453acfff15ff81e"),
+            ("___", "grid-org-bda251550bf0478f4172a8aeb291d654"),
+            ("Org_A-very_long_organisation_name_that_goes_on", "grid-org-org-a-very-long-organ-3ed69735b22d0a72e00d55386a57aec0"),
+        ] {
+            assert_eq!(buckets.of(&Org::parse(org)?), bucket);
+        }
+        for prefix in ["", "Grid-", "grid", "-grid-", "xn--grid-", "a-very-long-prefix-of-thirty-chars-"] {
+            assert_eq!(TenantBuckets::prefixed(prefix), None, "{prefix}");
+        }
+        Ok(())
     }
 
     #[tokio::test]

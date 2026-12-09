@@ -114,6 +114,7 @@
       "learned": {
         "coverage": {
           "pages": 3,
+          "unreadable": 0,
           "text": 2,
           "transcribed": 0,
           "drawings": 1,

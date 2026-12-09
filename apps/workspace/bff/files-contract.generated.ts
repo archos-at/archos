@@ -50,7 +50,7 @@ export type FilesProgress = z.infer<typeof filesProgressSchema>
 export const filesFailureSchema = z.enum(["encrypted", "unreadable", "unsupported", "bytes_missing", "refused", "crashed", "gave_up"])
 export type FilesFailure = z.infer<typeof filesFailureSchema>
 
-export const filesCoverageSchema = z.object({"drawings": z.number().int(), "drawings_read": z.number().int(), "not_read": z.number().int(), "pages": z.number().int(), "render_cap": z.number().int(), "text": z.number().int(), "transcribed": z.number().int(), "transcription_cap": z.number().int(), "transcription_failed": z.number().int(), "vision_failed": z.number().int()})
+export const filesCoverageSchema = z.object({"drawings": z.number().int(), "drawings_read": z.number().int(), "not_read": z.number().int(), "pages": z.number().int(), "render_cap": z.number().int(), "text": z.number().int(), "transcribed": z.number().int(), "transcription_cap": z.number().int(), "transcription_failed": z.number().int(), "unreadable": z.number().int(), "vision_failed": z.number().int()})
 export type FilesCoverage = z.infer<typeof filesCoverageSchema>
 
 export const filesNoticeKindSchema = z.enum(["approval", "information_request", "refusal", "other"])
@@ -242,7 +242,7 @@ export type FilesPageWords = z.infer<typeof filesPageWordsSchema>
 export const filesPagesSchema = z.object({"count": z.number().int().nullable().optional(), "pages": z.array(filesPageTextSchema)})
 export type FilesPages = z.infer<typeof filesPagesSchema>
 
-export const filesRefusalCodeSchema = z.enum(["not_allowed", "bad_request", "no_such_file", "no_such_document", "no_such_form", "already_stored", "id_in_use", "over_limit", "too_large", "upload_broke_off", "unavailable"])
+export const filesRefusalCodeSchema = z.enum(["not_allowed", "bad_request", "no_such_file", "no_such_document", "no_such_form", "already_stored", "id_in_use", "over_limit", "too_large", "upload_broke_off", "unavailable", "internal"])
 export type FilesRefusalCode = z.infer<typeof filesRefusalCodeSchema>
 
 export const filesRefusedSchema = z.object({"error": filesRefusalCodeSchema, "file": filesFileSchema.nullable().optional(), "limit": z.number().int().nullable().optional(), "message": z.string(), "used": z.number().int().nullable().optional()})

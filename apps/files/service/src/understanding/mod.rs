@@ -16,9 +16,9 @@ use reader::{Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock};
-use std::time::Duration;
 use title_block::{Frame, TitleBlock};
 use tokio::sync::Semaphore;
+use tracing::{error, warn};
 use transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
 use utoipa::ToSchema;
 
@@ -31,15 +31,13 @@ pub struct Limits {
     pub transcribed_pages: usize,
     pub at_once: usize,
     pub look_long_side: u32,
-    pub slow_down: Duration,
 }
 
 pub const PAGES_AT_ONCE: usize = 32;
-const ROUNDS_WHEN_BUSY: u32 = 3;
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { described_pages: 20, transcribed_pages: 500, at_once: PAGES_AT_ONCE, look_long_side: LOOK_LONG_SIDE, slow_down: Duration::from_secs(5) }
+        Self { described_pages: 20, transcribed_pages: 500, at_once: PAGES_AT_ONCE, look_long_side: LOOK_LONG_SIDE }
     }
 }
 
@@ -67,6 +65,9 @@ pub struct PageRead {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Coverage {
     pub pages: u32,
+    #[serde(default)]
+    #[schema(required)]
+    pub unreadable: u32,
     pub text: u32,
     pub transcribed: u32,
     pub drawings: u32,
@@ -120,8 +121,9 @@ pub struct SheetFacts {
 }
 
 impl Understanding {
-    pub fn learned(self) -> Learned {
-        Learned { coverage: self.coverage(), sheet: self.sheet_facts(), document: self.document, permit: self.permit }
+    pub fn learned(self, unreadable: u32) -> Learned {
+        let coverage = Coverage { unreadable, ..self.coverage() };
+        Learned { coverage, sheet: self.sheet_facts(), document: self.document, permit: self.permit }
     }
 
     pub fn coverage(&self) -> Coverage {
@@ -130,6 +132,7 @@ impl Understanding {
         let failed = |reason: NotRead| count(&|page| page.not_read == Some(reason));
         Coverage {
             pages: count(&|_| true),
+            unreadable: 0,
             text: count(&|page| page.look.is_some_and(|look| look.reading == Reading::None)),
             transcribed: count(&|page| page.transcript.is_some()),
             drawings: count(&|page| reading(page) == Reading::Describe),
@@ -169,11 +172,11 @@ pub enum Pictures {
 }
 
 impl Pictures {
-    fn draw(&self, number: u32, long_side: u32) -> Option<Raster> {
+    fn draw(&self, number: u32, long_side: u32) -> Result<Raster, Undrawn> {
         match self {
-            Self::Pdf(pdf) => pdf.render(number, long_side).ok(),
-            Self::Picture(picture) => (number == 1).then(|| picture.fitted(long_side)),
-            Self::None => None,
+            Self::Pdf(pdf) => Ok(pdf.render(number, long_side)?),
+            Self::Picture(picture) if number == 1 => Ok(picture.fitted(long_side)),
+            Self::Picture(_) | Self::None => Err(Undrawn::NoPicture),
         }
     }
 
@@ -183,15 +186,35 @@ impl Pictures {
         let drawing = tokio::task::spawn_blocking(move || {
             let raster = pictures.draw(number, READ_LONG_SIDE)?;
             let look = match look_long_side {
-                Some(side) => raster.fitted(side).jpeg(LOOK_JPEG_QUALITY).ok()?,
+                Some(side) => raster.fitted(side).jpeg(LOOK_JPEG_QUALITY)?,
                 None => Vec::new(),
             };
-            let read = raster.jpeg(READ_JPEG_QUALITY).ok()?;
+            let read = raster.jpeg(READ_JPEG_QUALITY)?;
             drop(turn);
-            Some(Drawn { look, read })
+            Ok::<_, Undrawn>(Drawn { look, read })
         });
-        drawing.await.ok().flatten()
+        match drawing.await {
+            Ok(Ok(drawn)) => Some(drawn),
+            Ok(Err(error)) => {
+                warn!(page = number, %error, "a page could not be drawn for the models");
+                None
+            }
+            Err(error) => {
+                error!(page = number, %error, "drawing a page for the models stopped before it finished");
+                None
+            }
+        }
     }
+}
+
+#[derive(Debug, thiserror::Error)]
+enum Undrawn {
+    #[error("there is no picture of this page")]
+    NoPicture,
+    #[error(transparent)]
+    Page(#[from] reader::PageError),
+    #[error("the drawn page could not be written as JPEG: {0}")]
+    Jpeg(#[from] reader::ImageError),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -216,49 +239,23 @@ pub struct Understander {
 #[derive(Debug)]
 struct Pace {
     slots: Semaphore,
-    allowed: AtomicUsize,
-    stop: AtomicBool,
-    pause: Duration,
+    stopped: AtomicBool,
 }
 
 impl Pace {
-    fn new(at_once: usize, pause: Duration) -> Self {
-        Self { slots: Semaphore::new(at_once), allowed: AtomicUsize::new(at_once), stop: AtomicBool::new(false), pause }
+    fn new(at_once: usize) -> Self {
+        Self { slots: Semaphore::new(at_once), stopped: AtomicBool::new(false) }
     }
 
-    async fn ask<T, Asking>(&self, asking: impl Fn() -> Asking) -> Option<Asked<T>>
-    where
-        Asking: Future<Output = Asked<T>>,
-    {
-        let mut observed = Vec::new();
-        let mut pause = self.pause;
-        for round in 1..=ROUNDS_WHEN_BUSY {
-            if self.stop.load(Ordering::Relaxed) {
-                return None;
-            }
-            let slot = self.slots.acquire().await.ok()?;
-            let asked = asking().await;
-            drop(slot);
-            observed.extend(asked.observed);
-            let unpaid = matches!(asked.outcome, Err(AskError::RefusedPayment(_)));
-            self.stop.fetch_or(unpaid, Ordering::Relaxed);
-            let busy = !unpaid && asked.outcome.as_ref().is_err_and(AskError::worth_asking_again_later);
-            if !busy || round == ROUNDS_WHEN_BUSY {
-                return Some(Asked { outcome: asked.outcome, observed });
-            }
-            self.slow_down().await;
-            tokio::time::sleep(pause).await;
-            pause = pause.saturating_mul(2);
+    async fn ask<T>(&self, asking: impl Future<Output = Asked<T>>) -> Option<Asked<T>> {
+        let slot = self.slots.acquire().await.ok()?;
+        if self.stopped.load(Ordering::Relaxed) {
+            return None;
         }
-        None
-    }
-
-    async fn slow_down(&self) {
-        let halved = self.allowed.try_update(Ordering::SeqCst, Ordering::SeqCst, |allowed| (allowed > 1).then_some(allowed / 2));
-        let Ok(was) = halved else { return };
-        if let Ok(shed) = self.slots.acquire_many(u32::try_from(was - was / 2).unwrap_or(u32::MAX)).await {
-            shed.forget();
-        }
+        let asked = asking.await;
+        drop(slot);
+        self.stopped.fetch_or(asked.outcome.as_ref().is_err_and(AskError::worth_asking_again_later), Ordering::Relaxed);
+        Some(asked)
     }
 }
 
@@ -316,7 +313,7 @@ impl Understander {
         let allowed = |most: usize, holds: &dyn Fn(&PageRead) -> bool| Allowance(AtomicUsize::new(most.saturating_sub(done(holds))));
         let transcripts = allowed(self.limits.transcribed_pages, &|page| page.transcript.is_some());
         let descriptions = allowed(self.limits.described_pages, &|page| page.depiction.is_some());
-        let pace = Pace::new(self.limits.at_once.max(1), self.limits.slow_down);
+        let pace = Pace::new(self.limits.at_once.max(1));
         let wanted: Vec<(&Page, PageRead)> =
             pages.iter().filter(|page| self.wants(page)).filter_map(|page| Some((read.iter().find(|own| own.number == page.page)?, page.clone()))).collect();
         let (pictures, pace, transcripts, descriptions) = (&pictures, &pace, &transcripts, &descriptions);
@@ -360,7 +357,7 @@ impl Understander {
             };
             step.drawn += 1;
             let text = own.text();
-            let looking = || look::look(&self.asker, &self.models.decision, own, &text, drawn.look.clone());
+            let looking = look::look(&self.asker, &self.models.decision, own, &text, drawn.look.clone());
             let Some(asked) = pace.ask(looking).await else { return (page, step) };
             let described = matches!(pictures, Pictures::Picture(_));
             let looked = step.took(asked, &mut page, NotRead::VisionFailed, |page, mut seen| {
@@ -401,12 +398,12 @@ impl Understander {
             },
         };
         let read = if reading == Some(Reading::Transcribe) {
-            let transcribing = || transcribe::transcribe(&self.asker, &self.models.transcription, picture.clone());
+            let transcribing = transcribe::transcribe(&self.asker, &self.models.transcription, picture.clone());
             let Some(asked) = pace.ask(transcribing).await else { return (page, step) };
             step.took(asked, &mut page, NotRead::TranscriptionFailed, |page, text| page.transcript = Some(text.unwrap_or_default()))
         } else {
             let lettered = look::OwnText::of(own).usable();
-            let describing = || describe::describe(&self.asker, &self.models.vision, own, lettered, picture.clone());
+            let describing = describe::describe(&self.asker, &self.models.vision, own, lettered, picture.clone());
             let Some(asked) = pace.ask(describing).await else { return (page, step) };
             step.took(asked, &mut page, NotRead::VisionFailed, |page, depiction| page.depiction = Some(depiction))
         };
@@ -485,5 +482,14 @@ mod understand_coverage {
         let understanding = Understanding { pages: vec![page(1, Some(Reading::None)), page(2, None)], document: None, permit: None };
         let coverage = understanding.coverage();
         assert_eq!((coverage.pages, coverage.text, coverage.not_read), (2, 1, 1));
+    }
+
+    #[test]
+    fn what_an_older_read_kept_in_its_row_still_decodes() -> Result<(), serde_json::Error> {
+        let kept = r#"{"coverage": {"pages": 3, "text": 2, "transcribed": 0, "drawings": 1, "drawings_read": 1, "not_read": 0, "render_cap": 0,
+            "vision_failed": 0, "transcription_failed": 0, "transcription_cap": 0}, "sheet": null, "document": null, "permit": null}"#;
+        let learned: Learned = serde_json::from_str(kept)?;
+        assert_eq!(learned.coverage, Coverage { pages: 3, text: 2, drawings: 1, drawings_read: 1, ..Coverage::default() });
+        Ok(())
     }
 }

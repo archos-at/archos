@@ -8,7 +8,7 @@ use crate::form::{FormError, Forms, Original};
 use crate::index::Collection;
 use crate::link::{LONGEST_SECONDS, Served, Signer};
 use crate::picture::{self, PictureError};
-use crate::store::{Bucket, Kept, Store, StoreError};
+use crate::store::{Kept, Store, StoreError, TenantBuckets};
 use crate::words;
 use crate::zip::{self, Entry, LARGEST_ENTRY};
 use axum::body::Body;
@@ -25,7 +25,7 @@ use std::sync::Arc;
 use subtle::ConstantTimeEq;
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Notify;
-use tracing::error;
+use tracing::{error, warn};
 use utoipa::OpenApi;
 use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt};
 use utoipa_axum::routes;
@@ -36,6 +36,10 @@ const ORGANISATION: &str = "x-organization-id";
 const UNKNOWN_MEDIA: &str = "application/octet-stream";
 const LONGEST_NAME: usize = 255;
 const PLATFORM: &str = "platform";
+const LEGACY_OFFICE_KEYS: &str = "org";
+const LEGACY_CORPUS_KEYS: &str = "base-corpus";
+const OFFICE_SHELVES: [&str; 2] = ["archiv_", "office_shelf_"];
+const PERSONAL_SHELF: &str = "personal_";
 const MOST_AT_ONCE: usize = 1000;
 const PAGES_AT_ONCE: i32 = 200;
 const PDF: &str = "application/pdf";
@@ -49,7 +53,7 @@ const LONGEST_PATH: usize = 1024;
 pub struct App {
     pub db: Db,
     pub store: Store,
-    pub bucket: Bucket,
+    pub tenant_buckets: TenantBuckets,
     pub wake: Arc<Notify>,
     pub callers: Callers,
     pub max_bytes: u64,
@@ -132,7 +136,7 @@ pub enum Refusal {
     BadName(#[from] BadName),
     #[error("the document name must be 1 to 255 characters without control characters")]
     BadDocumentName,
-    #[error("only the platform declares into the shared corpus; an office's scope starts with one of its prefixes")]
+    #[error("only the platform declares into the shared corpus, and an office declares only into its own shelves and projects")]
     CorpusScope,
     #[error("at most {MOST_AT_ONCE} documents fit in one request")]
     TooMany,
@@ -142,7 +146,9 @@ pub enum Refusal {
     ReleasedOtherBytes,
     #[error("no such file")]
     NoSuchFile,
-    #[error("a file comes from at most one of from and adopt, adopt names an object no file of this service holds, in a bucket named as S3 names one")]
+    #[error(
+        "a file comes from at most one of from and adopt, and adopt names an object of the calling office that no file of this service holds, in the shared bucket or the office's own"
+    )]
     BadSource,
     #[error("no such document")]
     NoSuchDocument,
@@ -192,12 +198,15 @@ impl IntoResponse for Refusal {
             Self::Form(form) | Self::Picture(PictureError::Form(form)) => match form {
                 FormError::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
                 FormError::Refused => (StatusCode::UNPROCESSABLE_ENTITY, RefusalCode::NoSuchForm),
+                FormError::Db(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
+                FormError::Store(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
                 FormError::NoConverter(_) | FormError::Unreachable(_) | FormError::Store(_) | FormError::Db(_) => {
                     (StatusCode::SERVICE_UNAVAILABLE, RefusalCode::Unavailable)
                 }
             },
             Self::Picture(PictureError::NoSuchPage(_)) => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
-            Self::Picture(PictureError::Undrawable) => (StatusCode::UNPROCESSABLE_ENTITY, RefusalCode::NoSuchForm),
+            Self::Picture(PictureError::Undrawable | PictureError::TooSlow(_)) => (StatusCode::UNPROCESSABLE_ENTITY, RefusalCode::NoSuchForm),
+            Self::Picture(PictureError::Stopped(_)) => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
             Self::NoSuchFile => (StatusCode::NOT_FOUND, RefusalCode::NoSuchFile),
             Self::NoSuchDocument => (StatusCode::NOT_FOUND, RefusalCode::NoSuchDocument),
             Self::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
@@ -206,9 +215,11 @@ impl IntoResponse for Refusal {
             Self::OverLimit { .. } => (StatusCode::INSUFFICIENT_STORAGE, RefusalCode::OverLimit),
             Self::Store(StoreError::TooLarge(_)) => (StatusCode::PAYLOAD_TOO_LARGE, RefusalCode::TooLarge),
             Self::Store(StoreError::Upload(_)) => (StatusCode::BAD_REQUEST, RefusalCode::UploadBrokeOff),
+            Self::Db(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
+            Self::Store(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
             Self::Store(StoreError::Objects(_)) | Self::Db(_) => (StatusCode::SERVICE_UNAVAILABLE, RefusalCode::Unavailable),
         };
-        if status == StatusCode::SERVICE_UNAVAILABLE {
+        if status.is_server_error() {
             error!(error = %self, "request failed");
         }
         let message = self.to_string();
@@ -270,21 +281,16 @@ async fn upload(
     }
     let id = FileId(id);
     let home = Home::parse(&wanted.home)?;
-    let elsewhere = match wanted.adopt_bucket.as_deref() {
-        Some(name) if name != app.bucket.name => Some(Store::s3(&Bucket { name: bucket_named(name)?.to_owned(), ..app.bucket.clone() }, app.max_bytes)?),
-        _ => None,
+    let adopted = match (&wanted.adopt, wanted.from, wanted.adopt_bucket.as_deref()) {
+        (None, _, None) => None,
+        (Some(key), None, bucket) => Some(adoptable(&app, &caller.org, key, bucket).await?),
+        _ => return Err(Refusal::BadSource),
     };
-    let old_store = elsewhere.as_ref().unwrap_or(&app.store);
     if let Some(refusal) = held(&app, &caller.org, id).await? {
-        if let (Some(adopted), Refusal::AlreadyStored(_)) = (&wanted.adopt, &refusal) {
-            old_store.discard(adopted).await?;
+        if let (Some(adopted), Refusal::AlreadyStored(stored)) = (&adopted, &refusal) {
+            adopted.discard_if_holding(&stored.sha256).await;
         }
         return Err(refusal);
-    }
-    if let Some(adopted) = &wanted.adopt
-        && (wanted.from.is_some() || (elsewhere.is_none() && owned(&app, adopted).await?))
-    {
-        return Err(Refusal::BadSource);
     }
     let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
     let announced = header(CONTENT_LENGTH).and_then(|length| length.parse::<i64>().ok()).unwrap_or(0);
@@ -296,14 +302,14 @@ async fn upload(
     }
     let key = format!("{}/{}/{}", caller.org.as_str(), id.0, Uuid::new_v4());
     let announced_media = || header(CONTENT_TYPE).unwrap_or(UNKNOWN_MEDIA).to_owned();
-    let (kept, media) = match (wanted.from, &wanted.adopt) {
+    let (kept, media) = match (wanted.from, &adopted) {
         (Some(source), _) => {
             let source = app.db.file(&caller.org, FileId(source)).await?.ok_or(Refusal::NoSuchFile)?;
             app.store.copy(&source.key, &key).await?;
             (Kept { size: source.size, sha256: source.sha256 }, source.media)
         }
         (None, Some(adopted)) => {
-            let old = match old_store.stream(adopted).await {
+            let old = match adopted.store.stream(&adopted.key).await {
                 Err(StoreError::Objects(object_store::Error::NotFound { .. })) => return Err(Refusal::NoSuchFile),
                 other => other?,
             };
@@ -314,8 +320,8 @@ async fn upload(
     let admission = Admission { id, org: caller.org, home, media, size: kept.size, sha256: kept.sha256, key, limit: wanted.limit };
     let refused = match app.db.admit(&admission).await {
         Ok(Admitted::New(file)) => {
-            if let Some(adopted) = &wanted.adopt {
-                old_store.discard(adopted).await?;
+            if let Some(adopted) = &adopted {
+                adopted.discard().await;
             }
             return Ok((StatusCode::CREATED, Json(file)));
         }
@@ -323,15 +329,57 @@ async fn upload(
         Ok(Admitted::OverLimit { used }) => Refusal::OverLimit { used, limit: wanted.limit.unwrap_or(used) },
         Err(error) => error.into(),
     };
-    app.store.discard(&admission.key).await?;
+    if let Err(left) = app.store.discard(&admission.key).await {
+        warn!(key = admission.key, error = %left, "a copy of a file that was not admitted stays in the store");
+    }
     Err(refused)
 }
 
-fn bucket_named(name: &str) -> Result<&str, Refusal> {
-    let fits = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.';
-    let ends = |c: Option<char>| c.is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
-    let named = (3..=63).contains(&name.len()) && name.chars().all(fits) && ends(name.chars().next()) && ends(name.chars().last());
-    if named { Ok(name) } else { Err(Refusal::BadSource) }
+#[derive(Debug)]
+struct Adopted {
+    store: Store,
+    key: String,
+}
+
+impl Adopted {
+    async fn discard(&self) {
+        if let Err(left) = self.store.discard(&self.key).await {
+            warn!(bucket = self.store.bucket(), key = self.key, error = %left, "an adopted object stays where it was");
+        }
+    }
+
+    async fn discard_if_holding(&self, sha256: &domain::Digest) {
+        match self.store.digest(&self.key).await {
+            Ok(held) if held == *sha256 => self.discard().await,
+            Ok(_) => warn!(bucket = self.store.bucket(), key = self.key, "an object adopted into a stored file holds other bytes, so it stays"),
+            Err(StoreError::Objects(object_store::Error::NotFound { .. })) => {}
+            Err(unread) => warn!(bucket = self.store.bucket(), key = self.key, error = %unread, "an adopted object could not be read, so it stays"),
+        }
+    }
+}
+
+async fn adoptable(app: &App, org: &Org, key: &str, bucket: Option<&str>) -> Result<Adopted, Refusal> {
+    let segments: Vec<&str> = key.split('/').collect();
+    let inside = segments.iter().all(|segment| !matches!(*segment, "" | "." | ".."));
+    let office_s = match segments.as_slice() {
+        [LEGACY_OFFICE_KEYS, owner, _, ..] => *owner == org.as_str(),
+        [LEGACY_CORPUS_KEYS, _, ..] => org.as_str() == PLATFORM,
+        _ => false,
+    };
+    if !(inside && office_s) {
+        return Err(Refusal::BadSource);
+    }
+    let shared = app.store.bucket();
+    let store = match bucket {
+        None => app.store.clone(),
+        Some(named) if named == shared => app.store.clone(),
+        Some(named) if named == app.tenant_buckets.of(org) => app.store.in_bucket(named)?,
+        Some(_) => return Err(Refusal::BadSource),
+    };
+    if store.bucket() == shared && owned(app, key).await? {
+        return Err(Refusal::BadSource);
+    }
+    Ok(Adopted { store, key: key.to_owned() })
 }
 
 async fn owned(app: &App, key: &str) -> Result<bool, DbError> {
@@ -373,7 +421,7 @@ async fn bytes(
 ) -> Result<Response, Refusal> {
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
     let (key, media) = form_of(&app, &file, wanted.form).await?;
-    let size = if key == file.key { file.size as u64 } else { app.store.size(&key).await?.ok_or(FormError::NoSuchForm)? };
+    let size = if key == file.key { u64::try_from(file.size).unwrap_or_default() } else { app.store.size(&key).await?.ok_or(FormError::NoSuchForm)? };
     let asked = headers.get(RANGE).and_then(|value| value.to_str().ok());
     let Some(part) = asked.and_then(|asked| range(asked, size)) else {
         let whole = app.store.stream(&key).await?;
@@ -456,7 +504,7 @@ async fn page_words(
 ) -> Result<Json<PageWords>, Refusal> {
     let part = part.shares()?;
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
-    let read = words::page(&app.forms, &app.db, &app.store, Original::from(&file), page_number(number)?, part).await?;
+    let read = words::page(app.drawing(), Original::from(&file), page_number(number)?, part).await?;
     Ok(Json(read.into()))
 }
 
@@ -482,7 +530,7 @@ async fn link(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>,
 #[utoipa::path(post, path = "/v1/pdf", params(PdfWanted), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = Vec<u8>, content_type = "application/pdf"), (status = "default", body = Refused)))]
 async fn pdf(State(app): State<Arc<App>>, _: Caller, Query(wanted): Query<PdfWanted>, headers: HeaderMap, body: Body) -> Result<Response, Refusal> {
     let media = headers.get(CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or(UNKNOWN_MEDIA).to_owned();
-    let bytes = axum::body::to_bytes(body, LOOSE_MOST).await.map_err(|_| StoreError::TooLarge(LOOSE_MOST as u64))?;
+    let bytes = async { axum::body::to_bytes(body, LOOSE_MOST).await.map_err(|_| Refusal::from(StoreError::TooLarge(LOOSE_MOST as u64))) };
     let pdf = app.forms.loose(&wanted.name, &media, bytes).await?;
     Ok(([(CONTENT_TYPE, PDF)], pdf).into_response())
 }
@@ -504,8 +552,8 @@ async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<Zip
     if found.len() != ids.len() {
         return Err(Refusal::NoSuchFile);
     }
-    if let Some(large) = found.iter().find(|file| file.size as u64 > LARGEST_ENTRY) {
-        return Err(StoreError::TooLarge(large.size as u64).into());
+    if found.iter().any(|file| u64::try_from(file.size).is_ok_and(|size| size > LARGEST_ENTRY)) {
+        return Err(StoreError::TooLarge(LARGEST_ENTRY).into());
     }
     let key_of = |id: FileId| found.iter().find(|file| file.id == id).map(|file| file.key.clone()).unwrap_or_default();
     let entries = wanted.entries.into_iter().map(|entry| Entry { key: key_of(entry.file), path: entry.path }).collect();
@@ -534,6 +582,21 @@ async fn usage(State(app): State<Arc<App>>, caller: Caller) -> Result<Json<Usage
     Ok(Json(Usage { bytes: homes.iter().map(|home| home.bytes).sum(), homes }))
 }
 
+fn open_to(scope: &Scope, org: &Org) -> bool {
+    let scope = scope.as_str();
+    let office: String = org.as_str().chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect();
+    if Collection::of(scope) == Collection::Corpus {
+        return org.as_str() == PLATFORM;
+    }
+    if let Some(shelf) = OFFICE_SHELVES.iter().find_map(|prefix| scope.strip_prefix(prefix)) {
+        return shelf == office;
+    }
+    match scope.strip_prefix(PERSONAL_SHELF) {
+        Some(shelf) => shelf.strip_prefix(&office).and_then(|person| person.strip_prefix("__")).is_some_and(|person| !person.is_empty()),
+        None => true,
+    }
+}
+
 async fn declared(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Result<Document, Refusal> {
     if wanted.name.is_empty() || wanted.name.chars().count() > LONGEST_NAME || wanted.name.chars().any(char::is_control) {
         return Err(Refusal::BadDocumentName);
@@ -549,7 +612,7 @@ async fn declared(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Res
         Screening::Off => {}
     }
     let scope = Scope::parse(&wanted.scope)?;
-    if Collection::of(scope.as_str()) == Collection::Corpus && org.as_str() != PLATFORM {
+    if !open_to(&scope, org) {
         return Err(Refusal::CorpusScope);
     }
     let declaration = Declaration {
@@ -624,6 +687,23 @@ mod tests {
     use uuid::Uuid;
 
     type Outcome = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn an_office_declares_only_into_its_own_shelves_and_only_the_platform_into_the_corpus() -> Outcome {
+        let office = crate::domain::Org::parse("org_01H8.A")?;
+        let platform = crate::domain::Org::parse(super::PLATFORM)?;
+        let open = |scope: &str, org: &crate::domain::Org| Scope::parse(scope).map(|scope| super::open_to(&scope, org));
+        for own in ["archiv_org_01H8_A", "office_shelf_org_01H8_A", "personal_org_01H8_A__user_1", "proj_0f9e", "s_chat"] {
+            assert!(open(own, &office)?, "{own}");
+        }
+        for foreign in
+            ["archiv_org_other", "office_shelf_org_01H8_AB", "personal_org_other__user_1", "personal_org_01H8_A__", "personal_org_01H8_A_user", "oib"]
+        {
+            assert!(!open(foreign, &office)?, "{foreign}");
+        }
+        assert!(open("oib", &platform)?);
+        Ok(())
+    }
 
     fn committed(file: &str, described: &str) -> Outcome {
         let path = format!("{}/{file}", env!("CARGO_MANIFEST_DIR"));

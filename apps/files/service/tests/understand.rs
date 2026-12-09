@@ -231,7 +231,7 @@ async fn understand_tells_busy_from_unpaid_from_rejected_from_unreachable() -> F
     };
     let busy = ask("busy").await?;
     assert!(matches!(busy.outcome, Err(AskError::Busy(_))), "{:?}", busy.outcome);
-    assert_eq!(stand_in.requests.swap(0, Ordering::SeqCst), 3);
+    assert_eq!(stand_in.requests.swap(0, Ordering::SeqCst), 4, "asked once and three times again");
     assert!(ask("busy-once").await?.outcome.is_ok());
     assert_eq!(stand_in.requests.swap(0, Ordering::SeqCst), 2);
     let unpaid = ask("unpaid").await?;
@@ -322,7 +322,7 @@ fn reading_plans(base: &str, decides: &str, sees: &str, at_once: usize) -> Falli
     models.decision = endpoint(base, "/decisions", decides);
     models.vision = endpoint(base, "/chat/completions", sees);
     models.transcription = models.vision.clone();
-    let limits = Limits { at_once, slow_down: Duration::from_millis(1), ..Limits::default() };
+    let limits = Limits { at_once, ..Limits::default() };
     Ok(Understander { asker: asker()?, models, limits })
 }
 
@@ -345,7 +345,7 @@ async fn understand_describes_a_page_as_soon_as_its_own_look_returns_and_draws_i
 }
 
 #[tokio::test]
-async fn understand_slows_a_file_down_when_the_provider_is_busy_and_still_reads_every_page() -> Fallible<()> {
+async fn understand_asks_a_busy_provider_again_and_still_reads_every_page() -> Fallible<()> {
     let (base, stand_in) = stand_in().await?;
     let (pdf, read) = two_plans()?;
     let understander = reading_plans(&base, "sees-a-plan", "busy-thrice", 1)?;
@@ -353,6 +353,17 @@ async fn understand_slows_a_file_down_when_the_provider_is_busy_and_still_reads_
     assert_eq!(read.stopped, None, "a busy answer for one page stops no page");
     assert!(read.pages.iter().all(|page| page.depiction.is_some()), "{:?}", read.pages);
     assert_eq!(stand_in.chats.load(Ordering::SeqCst), 5, "three busy answers, then each page once");
+    Ok(())
+}
+
+#[tokio::test]
+async fn understand_stops_a_file_whose_provider_stays_busy_after_one_round_of_asking_again() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let (pdf, read) = two_plans()?;
+    let understander = reading_plans(&base, "sees-a-plan", "busy", 1)?;
+    let read = understander.pages(Pictures::Pdf(pdf), &read, Vec::new()).await;
+    assert!(matches!(read.stopped, Some(AskError::Busy(_))), "{:?}", read.stopped);
+    assert_eq!(stand_in.chats.load(Ordering::SeqCst), 4, "the first page is asked four times, and the second page never");
     Ok(())
 }
 

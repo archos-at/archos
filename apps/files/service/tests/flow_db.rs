@@ -1,6 +1,7 @@
 use service::api::{Reading, Screening};
 use service::db::Db;
 use service::domain::{Admission, Admitted, Declaration, Declared, Digest, Document, DocumentId, FileId, Home, Org, Outcome, Scope, Waiting, Wanted};
+use service::spend::Spending;
 use sqlx::{AssertSqlSafe, PgPool};
 use std::time::Duration;
 use uuid::Uuid;
@@ -116,7 +117,7 @@ async fn flow_db_a_released_read_is_due_again_and_counts_no_attempt() -> Fallibl
     world.declared("org_owner", document, file, "Plan.pdf").await?;
     let claimed = world.claimed(document).await?;
 
-    assert!(world.db.settle(&claimed, &Outcome::Released).await?);
+    assert!(world.db.settle(&claimed, &Outcome::Released { attempt_spent: false }).await?);
 
     let after: (Option<bool>, i16, bool, i64) =
         sqlx::query_as("SELECT lease_until IS NULL, attempts, due <= now(), revision FROM files.document WHERE id = $1")
@@ -127,6 +128,10 @@ async fn flow_db_a_released_read_is_due_again_and_counts_no_attempt() -> Fallibl
     assert!(after.3 > claimed.revision, "the listener hears that the read was given back");
     let again = world.claimed(document).await?;
     assert_eq!(again.attempts, 1, "the next claim is a first attempt");
+
+    assert!(world.db.settle(&again, &Outcome::Released { attempt_spent: true }).await?);
+    let third = world.claimed(document).await?;
+    assert_eq!(third.attempts, 2, "a read given back after it ran longer than its lease counts as an attempt");
     Ok(())
 }
 
@@ -161,5 +166,41 @@ async fn flow_db_a_document_remembers_when_it_began_to_wait_until_it_is_read() -
     assert!(claimed.waited_too_long(), "more than a day of waiting is too long");
     world.db.settle(&claimed, &Outcome::Placed).await?;
     assert_eq!(since().await?, None, "a read that ends forgets the wait");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_usage_one_replica_is_booking_is_neither_seen_nor_booked_by_another() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+    let org = Org::parse("org_owner")?;
+    for generation in ["first", "second"] {
+        let spending = Spending {
+            role: "vision",
+            requested: "model".to_owned(),
+            model: "model".to_owned(),
+            generation: generation.to_owned(),
+            input_tokens: 10,
+            cached_tokens: 0,
+            output_tokens: 5,
+            cost_usd: None,
+            own_key: false,
+        };
+        world.db.spend(&org, document, &spending).await?;
+    }
+    let ids = |spent: &[service::spend::Spent]| spent.iter().map(|one| one.id).collect::<Vec<_>>();
+
+    let (mut booking, taken) = world.db.unbooked(1).await?;
+    let (other, seen_meanwhile) = world.db.unbooked(10).await?;
+    assert_eq!((taken.len(), seen_meanwhile.len()), (1, 1), "the second replica sees only what the first is not booking");
+    assert!(ids(&taken).iter().all(|id| !ids(&seen_meanwhile).contains(id)));
+    booking.booked(&ids(&taken)).await?;
+    booking.done().await?;
+    drop(other);
+
+    let (_, left) = world.db.unbooked(10).await?;
+    assert_eq!(ids(&left), ids(&seen_meanwhile), "what a replica took but did not book is there to book again");
     Ok(())
 }

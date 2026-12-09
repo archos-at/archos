@@ -404,6 +404,7 @@ pub enum RefusalCode {
     TooLarge,
     UploadBrokeOff,
     Unavailable,
+    Internal,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
