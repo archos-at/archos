@@ -277,7 +277,7 @@ describe('declareDocuments', () => {
     expect(enqueueJob).toHaveBeenCalledWith({
       kind: 'bim_extract',
       organizationId: ORG,
-      payload: { projectId: null, documentId: 'doc-1', filename: 'haus.ifc', fileId: FILE_ID },
+      payload: { projectId: null, documentId: 'doc-1', filename: 'haus.ifc', fileId: FILE_ID, priority: 'normal' },
     })
     expect(setDocumentBackgroundJob).toHaveBeenCalledWith('doc-1', ORG, 'job-ifc')
 

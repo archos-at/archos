@@ -5,6 +5,7 @@ import { forgetBlobs, readBlob, storeBlob } from '@/lib/files/blobs'
 import { fileOf } from '@/lib/documents/file-of'
 import { files } from '@/lib/files/client'
 import { declareDocuments } from '@/lib/files/declaration'
+import type { FilesPriority } from '@/lib/files-contract/types.generated'
 import { completeBimModel, failBimModel, startBimModel, type BimModelFiles } from './extraction-repository'
 import { IfcArchiveError, unwrapIfcArchive } from './ifc-archive'
 import { isIfcFilename, maxIfcBytesFrom, type ElementBounds } from './types'
@@ -27,6 +28,7 @@ export interface BimExtractionInput {
   documentId: string
   filename: string
   fileId: string
+  priority: FilesPriority
 }
 
 export interface BimExtractionOutcome {
@@ -127,7 +129,7 @@ export async function runBimExtraction(input: BimExtractionInput): Promise<BimEx
       return { modelId, status: 'superseded', elementCount: 0 }
     }
 
-    await declareDocuments(organizationId, [input.documentId]).catch((error: unknown) =>
+    await declareDocuments(organizationId, [input.documentId], { priority: input.priority }).catch((error: unknown) =>
       console.warn('[bim extraction] the model’s document was not declared on its digest:', error)
     )
 

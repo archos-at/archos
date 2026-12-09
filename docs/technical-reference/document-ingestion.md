@@ -6,7 +6,7 @@ The file service (`apps/files`) stores every file and reads every file kind. The
 web app stores the bytes there, declares the document, and hears its state back;
 it holds no object store client and starts no ingest job. An IFC model is the one
 exception in the web app: the `bim_extract` job extracts it, and its digest is
-what gets declared.
+what gets declared, at the priority the read of the model was asked at.
 
 ---
 
@@ -104,7 +104,7 @@ For each document the web app sends (`FilesDeclaredAs`):
 | `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under |
 | `wanted` | `searchable`, or `kept` for a document that must not be in the index: archived, in the bin, a BCF file, an agent's document with no published version, a text held by the office's licence guard, a read a person stopped |
 | `round` | A counter that grows by one when a person asks for the file to be read again |
-| `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, the sweep) |
+| `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, „Alle erneut lesen“, the organization's re-read of failed documents, the copy job, the sweep). An IFC model's `bim_extract` job carries the priority in its payload, and the digest is declared at it |
 | `reading.facts` | What the reader needs to know and cannot find in the bytes: the office shelf's licence mark, the project's facts, whether it is filed mail, who wrote an agent's document |
 | `reading.screening` | The organization's upload screening policy, or `off` |
 
