@@ -625,8 +625,8 @@ jobs:
       - run: task infra:types
       - name: Install otelcol-contrib (config validation)
         env:
-          OTELCOL_VERSION: "0.165.0"
-          OTELCOL_SHA256: "bd6e73d94bf3359ad6fac25529a8ee308adb9b0b8a0e8af034ed3891fbe5aa33"
+          OTELCOL_VERSION: "0.166.0"
+          OTELCOL_SHA256: "928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391"
         run: |
           curl -sSfL -o "$RUNNER_TEMP/otelcol.tar.gz" \
             "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${OTELCOL_VERSION}/otelcol-contrib_${OTELCOL_VERSION}_linux_amd64.tar.gz"
