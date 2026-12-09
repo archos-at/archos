@@ -10,13 +10,8 @@ import { storedFilingChoice } from '../documents/filing-choice'
 import { personFactsOf } from '../documents/person-facts'
 import { resolveDocumentFolderPath } from '../documents/folder-path'
 import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
-import {
-  listDeclarableDocuments,
-  markDocumentIngestFailed,
-  markDocumentWithoutFile,
-  stampDeclarations,
-  type DeclarableDocument,
-} from '../documents/repository/ingest-state'
+import { markDocumentIngestFailed, markDocumentWithoutFile } from '../documents/repository/failing'
+import { listDeclarableDocuments, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
 import { agentProvenance } from '../documents/version-ingest'
 import { findPublishedVersion } from '../documents/version-repository'
 import { enqueueJob } from '../jobs-queue/enqueue'

@@ -1,6 +1,7 @@
 import 'server-only'
 import { withSystemReader } from '@/lib/db/tenant-context'
-import { listStuckExtractions, markDocumentIngestFailed, type StuckExtraction } from './repository/ingest-state'
+import { markDocumentIngestFailed } from './repository/failing'
+import { listStuckExtractions, type StuckExtraction } from './repository/ingest-state'
 
 export const STUCK_AFTER_MINUTES = 15
 

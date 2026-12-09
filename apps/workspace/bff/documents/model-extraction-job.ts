@@ -2,7 +2,8 @@ import 'server-only'
 import { runBimExtraction } from '@/lib/bim/service'
 import type { BimExtractPayload, JobAttempt } from '@/lib/jobs-queue/types'
 import { internalRead } from './document-reader'
-import { findDocumentInOrg, markDocumentIngestFailed } from './repository'
+import { findDocumentInOrg } from './repository'
+import { markDocumentIngestFailed } from './repository/failing'
 
 function backgroundJobOf(metadata: unknown): string | null {
   if (!metadata || typeof metadata !== 'object') return null

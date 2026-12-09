@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 const STATUS_WRITERS: Record<string, string> = {
   'bff/documents/repository/reconcile.ts#applyFilesState':
     "A state the file service told, mapped by `changeOf`. Not the lifecycle: the row's `files_revision` must be older than the told revision, under `FOR UPDATE`, so a push repeated or arriving late writes nothing; and `changeOf` drops a state about a file the row no longer names.",
-  'bff/documents/repository/ingest-state.ts#markFailed':
+  'bff/documents/repository/failing.ts#markFailed':
     "`failed`, on the BFF's own word, for `markDocumentIngestFailed` and `markDocumentWithoutFile` (a row that names no file, which no read can cure; the declaration and the copy job of the switch both find one). From its own background work (an IFC extraction), not the lifecycle: still `processing` with the same `bffJobId`, so work that lost the row fails nothing. From a caller that has just read the row (a declaration refused, the allowance spent, no file), the lifecycle: `statusAccepts('fail')`. Each row it fails is announced as `document_ingest_finished` with the caller's `FailedBy` as `settled_by`, as the reading path announces the rows the file service settles.",
   'bff/documents/repository/ingest-state.ts#markDocumentCancelled':
     "`cancelled`, a person stops a read. Not the lifecycle: only a row still `pending` or `processing`; the declaration that follows tells the service to keep the file only.",

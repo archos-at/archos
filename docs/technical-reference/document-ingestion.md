@@ -150,7 +150,7 @@ refused `no_such_file` fails `bytes_missing`, one refused `bad_request` fails
 
 Every row the web app fails on its own word, without a read (no file, a
 refusal, the allowance spent, a failed IFC extraction, the copy job), goes
-through `markFailed` (`documents/repository/ingest-state.ts`), which announces
+through `markFailed` (`documents/repository/failing.ts`), which announces
 it as `document_ingest_finished` with `settled_by` naming where it was found
 (`declaration`, `extraction`, `sweep`, `copy_job`), as the reading path
 announces the rows the service settles. The `bytes_missing` incident row reads
