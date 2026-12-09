@@ -1,13 +1,13 @@
 import 'server-only'
 import type { InboundMailRow } from '@/lib/db/schema/inbound-mail'
 import { databaseUnavailableCode } from '@/lib/db/errors'
+import { FilesRefusal } from '@/lib/files/client'
 import { loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
 import { asciiLower } from './address'
 import { MailReadRefusedError, readMail, unreadableRead, type MailRead } from './read-client'
 import { claimsMemberName } from './sender-risk'
-import { stagedObjectUrlForBackend } from './staging'
 
-export const RECEIVE_DEPENDENCIES = ['directory', 'write_check', 'dkim_dns', 'reader', 'object_store', 'database'] as const
+export const RECEIVE_DEPENDENCIES = ['directory', 'write_check', 'dkim_dns', 'reader', 'file_service', 'database'] as const
 export type ReceiveDependency = (typeof RECEIVE_DEPENDENCIES)[number]
 
 export class DependencyFaultError extends Error {
@@ -53,12 +53,12 @@ export function dependencyOf(error: unknown): ReceiveDependency | null {
   return databaseUnavailableCode(error) ? 'database' : null
 }
 
-export async function fromObjectStore<T>(run: () => Promise<T>): Promise<T> {
+export async function fromFileService<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (error) {
-    if (!isObjectStoreFault(error)) throw error
-    throw new DependencyFaultError('object_store', error)
+    if (!isFileServiceFault(error)) throw error
+    throw new DependencyFaultError('file_service', error)
   }
 }
 
@@ -83,12 +83,11 @@ const NETWORK_ERROR_CODES = new Set([
 
 const TIMEOUT_ERROR_NAMES = new Set(['TimeoutError', 'RequestTimeout', 'RequestTimeoutException'])
 
-export function isObjectStoreFault(error: unknown): boolean {
+export function isFileServiceFault(error: unknown): boolean {
   let current: unknown = error
   for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth += 1) {
-    const candidate = current as { name?: unknown; code?: unknown; cause?: unknown; $metadata?: { httpStatusCode?: unknown } }
-    const status = candidate.$metadata?.httpStatusCode
-    if (typeof status === 'number') return status >= 500 || status === 408 || status === 429
+    if (current instanceof FilesRefusal) return current.status >= 500 || current.status === 408 || current.status === 429
+    const candidate = current as { name?: unknown; code?: unknown; cause?: unknown }
     if (typeof candidate.code === 'string' && NETWORK_ERROR_CODES.has(candidate.code)) return true
     if (typeof candidate.name === 'string' && TIMEOUT_ERROR_NAMES.has(candidate.name)) return true
     current = candidate.cause
@@ -129,11 +128,11 @@ export async function senderIdentityFor(
 const READER_FAULT_REASONS: ReadonlySet<MailRead['unreadableReasons'][number]> = new Set(['timeout', 'failed'])
 
 export async function readHeldText(
-  mail: Pick<InboundMailRow, 'id' | 'stagingBucket' | 'rawStorageKey'>,
+  mail: Pick<InboundMailRow, 'id' | 'organizationId' | 'rawFileId'>,
   degraded: boolean,
 ): Promise<{ read: MailRead; readerFault: boolean }> {
   try {
-    const read = await readMail(await stagedObjectUrlForBackend(mail.stagingBucket, mail.rawStorageKey as string))
+    const read = await readMail({ organizationId: mail.organizationId, fileId: mail.rawFileId as string })
     return { read, readerFault: read.unreadableReasons.some((reason) => READER_FAULT_REASONS.has(reason)) }
   } catch (error) {
     if (error instanceof MailReadRefusedError) {

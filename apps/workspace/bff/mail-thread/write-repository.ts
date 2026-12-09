@@ -291,7 +291,7 @@ async function writeAppend(tx: DbTransaction, commit: AppendCommit): Promise<'co
       .update(inboundMails)
       .set({ originalMovePendingAt: new Date(), updatedAt: new Date() })
       .where(
-        and(eq(inboundMails.id, commit.mailId), sql`${inboundMails.rawStorageKey} IS NOT NULL`)
+        and(eq(inboundMails.id, commit.mailId), sql`${inboundMails.rawFileId} IS NOT NULL`)
       )
   }
   return 'committed'
@@ -365,8 +365,7 @@ export async function recordEntryOriginal(
   entryId: string,
   original: Pick<
     MailThreadEntryRow,
-    | 'originalBucket'
-    | 'originalStorageKey'
+    | 'originalFileId'
     | 'originalSha256'
     | 'originalBytes'
     | 'originalScanStatus'
@@ -376,13 +375,13 @@ export async function recordEntryOriginal(
   await getDb()
     .update(mailThreadEntries)
     .set(original)
-    .where(and(eq(mailThreadEntries.id, entryId), isNull(mailThreadEntries.originalStorageKey)))
+    .where(and(eq(mailThreadEntries.id, entryId), isNull(mailThreadEntries.originalFileId)))
 }
 
 export async function forgetMovedRaw(mailId: string): Promise<void> {
   await getDb()
     .update(inboundMails)
-    .set({ rawStorageKey: null, originalMovePendingAt: null, updatedAt: new Date() })
+    .set({ rawFileId: null, originalMovePendingAt: null, updatedAt: new Date() })
     .where(eq(inboundMails.id, mailId))
 }
 

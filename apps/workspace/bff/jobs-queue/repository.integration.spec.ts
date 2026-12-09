@@ -248,7 +248,7 @@ describe.skipIf(!url)('bff_job_queue reads and writes from the BFF', () => {
 
   it('queues a failed attempt behind its backoff, and makes the last one dead with ids only', async () => {
     const jobId = await context.withTenant({ organizationId: ORG_A }, () =>
-      repo.insertJob({ kind: 'bim_extract', organizationId: ORG_A, priority: 0, payload: { projectId: 'p-fail', storageKey: 'k/plan.ifc' } }),
+      repo.insertJob({ kind: 'bim_extract', organizationId: ORG_A, priority: 0, payload: { projectId: 'p-fail', fileId: 'file-plan' } }),
     )
     await platform(() => repo.takeJob(jobId, 'run-1/0', { staleSeconds: 600 }))
     expect(await platform(() => repo.failJob(jobId, 'run-1/0', new Error('blip'), { maxAttempts: 2, retryInSeconds: 0 }))).toBe('queued')

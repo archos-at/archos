@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const files = vi.hoisted(() => ({ upload: vi.fn(), copy: vi.fn(), forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/version-effects', () => ({ runEffects: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
+vi.mock('@/lib/documents/forget', () => ({
+  forgetDocumentOrKeepRow: vi.fn().mockResolvedValue(undefined),
+}))
+
 vi.mock('@/lib/documents/version-repository', () => ({
   DOCUMENT_VERSION_LIST_LIMIT: 200,
   insertDocumentVersion: vi.fn(async (values: Record<string, unknown>) => ({
@@ -21,26 +30,16 @@ vi.mock('@/lib/documents/version-repository', () => ({
   compareAndSwapVersionState: vi.fn().mockResolvedValue(null),
   promoteVersionToPublished: vi.fn().mockResolvedValue(null),
   setDocumentLifecycle: vi.fn(),
-  listDocumentVersionObjects: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('@/lib/storage/service', () => ({
   assertWithinStorageQuota: vi.fn().mockResolvedValue(undefined),
+  getStorageQuotaBytes: vi.fn().mockResolvedValue(50_000),
+  STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
 }))
 
 vi.mock('@/lib/authz/organizations', () => ({
   canManageOfficeShelf: vi.fn(),
-}))
-
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn().mockResolvedValue(undefined) },
-  bucketAdminS3Client: { send: vi.fn().mockResolvedValue(undefined) },
-  bucketName: 'test-bucket',
-}))
-
-vi.mock('@/lib/backend-proxy', () => ({
-  getBackendUrl: vi.fn().mockReturnValue('http://backend:8000'),
 }))
 
 vi.mock('@/lib/organizations/service', () => ({
@@ -53,10 +52,6 @@ vi.mock('@/lib/audit/service', () => ({
 
 vi.mock('@/lib/documents/upload-type', () => ({ assertUploadTypeAllowed: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn().mockResolvedValue({ jobId: 'job-1', status: 'pending' }),
-}))
-
 vi.mock('@/lib/documents/reconcile-status', () => ({
   reconcileDocumentStatuses: vi.fn(),
 }))
@@ -70,15 +65,9 @@ vi.mock('@/lib/documents/repository', () => ({
   findDocumentInOrg: vi.fn(async (id: string) =>
     (await import('@/test-utils/db-fixtures')).makeDocument({ id, projectId: null, scope: 'office_shelf' }),
   ),
-}))
-
-vi.mock('@/lib/storage/admission', () => ({
-  admitOrDiscard: vi.fn().mockResolvedValue(undefined),
-  admitReplacementOrDiscard: vi.fn().mockResolvedValue(undefined),
-}))
-
-vi.mock('@/lib/documents/object-cleanup', () => ({
-  eraseDocumentObjectsOrKeepRow: vi.fn().mockResolvedValue({ versionsLeft: 0 }),
+  findFreeDocumentName: vi.fn(),
+  insertDocument: vi.fn().mockResolvedValue(undefined),
+  replaceDocumentFile: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/lib/compliance/repository', () => ({
@@ -102,16 +91,20 @@ vi.mock('./repository', () => ({
 }))
 
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
-import { dispatchDocument } from '@/lib/documents/document-dispatch'
 import { assertUploadTypeAllowed } from '@/lib/documents/upload-type'
 import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
-import { eraseDocumentObjectsOrKeepRow } from '@/lib/documents/object-cleanup'
-import { s3Client } from '@/lib/s3'
-import { admitOrDiscard, admitReplacementOrDiscard } from '@/lib/storage/admission'
-import { findDocumentInOrg, findFolderPathInOfficeShelf, findLiveDocumentByFilename } from '@/lib/documents/repository'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
+import { declareDocuments } from '@/lib/files/declaration'
+import {
+  findDocumentInOrg,
+  findFolderPathInOfficeShelf,
+  findLiveDocumentByFilename,
+  insertDocument,
+  replaceDocumentFile,
+} from '@/lib/documents/repository'
 import { LiveFilenameTakenError, ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
 import {
   listOfficeShelfDocumentLevel,
@@ -149,20 +142,24 @@ const session: AuthorizedSession = {
   featureFlags: null,
 }
 
-const makeFile = (name = 'plan.pdf') =>
-  ({
-    name,
-    size: 1024,
-    type: 'application/pdf',
-    arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(8)),
-  }) as unknown as File
+const SHA = 'ab'.repeat(32)
+
+const makeFile = (name = 'plan.pdf') => new File([new Uint8Array(8)], name, { type: 'application/pdf' })
+
+const storedIds = (): string[] => files.upload.mock.calls.map(([, fileId]) => fileId as string)
 
 const request = new Request('http://localhost/api/office-shelf/documents/upload')
 
 beforeEach(() => {
-  if (typeof globalThis.crypto?.randomUUID !== 'function') {
-    vi.stubGlobal('crypto', { ...globalThis.crypto, randomUUID: () => 'doc-uuid' })
-  }
+  files.upload.mockImplementation(async (_organizationId: string, id: string, sent: { home: string; contentType: string }) => ({
+    id,
+    home: sent.home,
+    media: sent.contentType,
+    size: 8,
+    sha256: SHA,
+    created: '2026-12-08T00:00:00Z',
+  }))
+  files.forgetFile.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -203,14 +200,7 @@ describe('listOfficeShelf', () => {
     const reconciled: Array<ReconcilableDocument & DocumentMetadata> = [
       {
         id: 'd1',
-        filename: 'a.pdf',
         status: 'completed',
-        collectionName: 'archiv_org-1',
-        authoredBy: 'user',
-        authoredByProducer: null,
-        publishedVersionId: null,
-        errorMessage: null,
-        metadata: { ingestJobId: 'secret' },
         summary: 's',
       },
     ]
@@ -271,35 +261,34 @@ describe('uploadOfficeShelfDocument', () => {
     vi.mocked(canManageOfficeShelf).mockReturnValue(false)
 
     await expect(uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace' })).rejects.toBeInstanceOf(ForbiddenError)
-    expect(admitOrDiscard).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
     expect(assertUploadTypeAllowed).not.toHaveBeenCalled()
   })
 
-  it('stores, records, dispatches ingest, and audits on the happy path', async () => {
+  it('stores the bytes in the home of the office, writes the row, declares the document, audits, and answers the row as declared', async () => {
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) => makeDocument({ id, projectId: null, scope: 'office_shelf', status: 'pending' }))
 
     const result = await uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace' })
 
     expect(assertUploadTypeAllowed).toHaveBeenCalledWith(session, 'plan.pdf')
-    expect(admitOrDiscard).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.any(String),
-      expect.objectContaining({ organizationId: 'org-1', scope: 'office_shelf', projectId: null, collectionName: 'archiv_org-1' }),
-    )
-    expect(dispatchDocument).toHaveBeenCalledWith(
+    expect(files.upload).toHaveBeenCalledWith('org-1', storedIds()[0], expect.objectContaining({ home: 'office', limit: 50_000 }))
+    expect(insertDocument).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: 'org-1',
+        scope: 'office_shelf',
         projectId: null,
-        filename: 'plan.pdf',
         collectionName: 'archiv_org-1',
-        storageKey: expect.stringMatching(/^org\/org-1\/office_shelf\/doc\/[^/]+\/plan\.pdf$/),
-        storageBucket: 'test-bucket',
+        fileId: storedIds()[0],
+        contentHash: `sha256:${SHA}`,
       }),
     )
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'normal' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.uploaded', organizationId: 'org-1' }),
     )
-    expect(result).toMatchObject({ jobId: 'job-1', status: 'pending', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf' })
   })
 
   describe('into a folder', () => {
@@ -307,7 +296,7 @@ describe('uploadOfficeShelfDocument', () => {
       vi.mocked(canManageOfficeShelf).mockReturnValue(true)
     })
 
-    it('files the document in an Archiv folder and tells the backend its PATH', async () => {
+    it('files the document in an Archiv folder, with the path it came from', async () => {
       vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Normen/Brandschutz')
 
       await uploadOfficeShelfDocument(session, makeFile(), request, {
@@ -317,9 +306,7 @@ describe('uploadOfficeShelfDocument', () => {
       })
 
       expect(findFolderPathInOfficeShelf).toHaveBeenCalledWith('folder-1', 'org-1')
-      expect(admitOrDiscard).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.stringMatching(/^org\/org-1\/office_shelf\/Normen\/Brandschutz\/doc\/[^/]+\/plan\.pdf$/),
+      expect(insertDocument).toHaveBeenCalledWith(
         expect.objectContaining({
           scope: 'office_shelf',
           projectId: null,
@@ -327,22 +314,19 @@ describe('uploadOfficeShelfDocument', () => {
           originPath: 'Normen/Brandschutz/plan.pdf',
         }),
       )
-      expect(dispatchDocument).toHaveBeenCalledWith(
-        expect.objectContaining({ folderPath: 'Normen/Brandschutz', collectionName: 'archiv_org-1' }),
-      )
     })
 
     it('is a 404 for a folder that is not on this organization\u2019s Archiv shelf', async () => {
       await expect(
         uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace', folderId: 'folder-elsewhere' }),
       ).rejects.toBeInstanceOf(NotFoundError)
-      expect(admitOrDiscard).not.toHaveBeenCalled()
-      expect(s3Client.send).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
+      expect(files.upload).not.toHaveBeenCalled()
     })
 
     it('files the same name in a different folder as a document of its own, and leaves the other where it is', async () => {
       vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Pläne')
-      const atRoot = makeLiveDocumentMatch({ id: 'archiv-doc-1', folderId: null, status: 'ready' })
+      const atRoot = makeLiveDocumentMatch({ id: 'archiv-doc-1', folderId: null, status: 'completed' })
       vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, place) => (place.folderId === null ? atRoot : null))
 
       const result = await uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace', folderId: 'folder-2' })
@@ -352,29 +336,26 @@ describe('uploadOfficeShelfDocument', () => {
         collectionName: 'archiv_org-1',
       })
       expect(result.documentId).not.toBe('archiv-doc-1')
-      expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
-      expect(admitOrDiscard).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ folderId: 'folder-2' }))
+      expect(replaceDocumentFile).not.toHaveBeenCalled()
+      expect(insertDocument).toHaveBeenCalledWith(expect.objectContaining({ folderId: 'folder-2' }))
     })
 
     it('does nothing when the same bytes are already filed where this upload would file them', async () => {
-      const { contentDigest } = await import('@/lib/documents/content-digest')
-      const digest = contentDigest(Buffer.from(new ArrayBuffer(8)))
       vi.mocked(findLiveDocumentByFilename).mockResolvedValue(makeLiveDocumentMatch({
         filename: 'plan.pdf',
         id: 'archiv-doc-1',
-        storageKey: 'org/org-1/archiv/doc/archiv-doc-1/plan.pdf',
-        storageBucket: 'test-bucket',
         fileSize: 8,
-        contentHash: digest,
+        contentHash: `sha256:${SHA}`,
         folderId: null,
         status: 'completed',
       }))
 
       const result = await uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace' })
 
-      expect(result).toMatchObject({ documentId: 'archiv-doc-1', unchanged: true, jobId: null })
-      expect(s3Client.send).not.toHaveBeenCalled()
-      expect(dispatchDocument).not.toHaveBeenCalled()
+      expect(result).toMatchObject({ documentId: 'archiv-doc-1', unchanged: true })
+      expect(files.forgetFile).toHaveBeenCalledWith('org-1', storedIds()[0])
+      expect(replaceDocumentFile).not.toHaveBeenCalled()
+      expect(declareDocuments).not.toHaveBeenCalled()
       expect(recordAuditEvent).not.toHaveBeenCalled()
     })
   })
@@ -395,161 +376,64 @@ describe('deleteOfficeShelfDocument', () => {
     await expect(deleteOfficeShelfDocument(session, 'missing', request)).rejects.toBeInstanceOf(NotFoundError)
   })
 
-  it('purges chunks, deletes the row, and audits', async () => {
-    vi.mocked(canManageOfficeShelf).mockReturnValue(true)
-    vi.mocked(findOfficeShelfDocument).mockResolvedValue(
-      makeDocument({
-        id: 'd1',
-        scope: 'office_shelf',
-        projectId: null,
-        collectionName: 'archiv_org-1',
-        storageKey: 'org/org-1/archiv/doc/d1/plan.pdf',
-      }),
-    )
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchSpy)
-
-    await deleteOfficeShelfDocument(session, 'd1', request)
-
-    expect(fetchSpy).toHaveBeenCalledWith(
-      'http://backend:8000/v1/collections/archiv_org-1/documents',
-      expect.objectContaining({ method: 'DELETE' }),
-    )
-    const deletes = fetchSpy.mock.calls.filter(([, init]) => (init as RequestInit)?.method === 'DELETE')
-    expect(deletes).toHaveLength(2)
-    for (const [, init] of deletes) {
-      expect(JSON.parse(String((init as RequestInit).body))).toEqual({
-        file_ids: ['plan.pdf'],
-        documents: [{ id: 'd1', file_name: 'plan.pdf' }],
-        permanent: true,
-      })
-    }
-    expect(deleteOfficeShelfDocumentRow).toHaveBeenCalledWith('d1', 'org-1')
-    expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'office_shelf.document.deleted' }),
-    )
-  })
-
-  it('purges the chunks again once the row is gone, and a failure there is not surfaced', async () => {
-    const doc = makeDocument({
-      id: 'd1',
-      scope: 'office_shelf',
-      projectId: null,
-      collectionName: 'archiv_org-1',
-      storageKey: 'org/org-1/archiv/doc/d1/plan.pdf',
-    })
+  it('forgets the document in the file service, then deletes the row, and audits', async () => {
+    const doc = makeDocument({ id: 'd1', scope: 'office_shelf', projectId: null, collectionName: 'archiv_org-1' })
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
     vi.mocked(findOfficeShelfDocument).mockResolvedValue(doc)
     const order: string[] = []
-    let purges = 0
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        order.push('purge')
-        purges += 1
-        if (purges === 2) throw new Error('backend down')
-        return { ok: true }
-      }),
-    )
-    vi.mocked(eraseDocumentObjectsOrKeepRow).mockImplementationOnce(async () => {
-      order.push('objects')
-      return { versionsLeft: 0 }
+    vi.mocked(forgetDocumentOrKeepRow).mockImplementationOnce(async () => {
+      order.push('files')
     })
     vi.mocked(deleteOfficeShelfDocumentRow).mockImplementationOnce(async () => {
       order.push('row')
     })
 
-    await deleteOfficeShelfDocument(session, 'd1', request)
+    const removal = await deleteOfficeShelfDocument(session, 'd1', request)
 
-    expect(order).toEqual(['purge', 'objects', 'row', 'purge'])
+    expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('d1', 'org-1')
+    expect(deleteOfficeShelfDocumentRow).toHaveBeenCalledWith('d1', 'org-1')
+    expect(order).toEqual(['files', 'row'])
+    expect(removal).toEqual({ database: 'removed', search: 'removed', objects: 'removed' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'office_shelf.document.deleted',
-        metadata: expect.objectContaining({ chunksPurged: true }),
-      }),
+      expect.objectContaining({ action: 'office_shelf.document.deleted' }),
     )
   })
 
-  it('refuses a held document with a 409 before erasing anything', async () => {
+  it('refuses a held document with a 409 before forgetting anything', async () => {
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
-    vi.mocked(findOfficeShelfDocument).mockResolvedValue(
-      makeDocument({
-        id: 'd1',
-        scope: 'office_shelf',
-        projectId: null,
-        collectionName: 'archiv_org-1',
-        storageKey: 'org/org-1/archiv/doc/d1/plan.pdf',
-      }),
-    )
+    vi.mocked(findOfficeShelfDocument).mockResolvedValue(makeDocument({ id: 'd1', scope: 'office_shelf', projectId: null }))
     vi.mocked(isCoveredByActiveHold).mockResolvedValueOnce(true)
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchSpy)
-    vi.mocked(s3Client.send).mockClear()
 
     const error = await deleteOfficeShelfDocument(session, 'd1', request).catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ConflictError)
     expect((error as ConflictError).details).toEqual({ reason: 'legal_hold', entityType: 'document' })
     expect(isCoveredByActiveHold).toHaveBeenCalledWith('org-1', 'document', 'd1')
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(s3Client.send).not.toHaveBeenCalled()
-    expect(eraseDocumentObjectsOrKeepRow).not.toHaveBeenCalled()
+    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
     expect(deleteOfficeShelfDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.deleted' }),
     )
   })
 
-  it('erases every stored object through the shared cleanup, and keeps the row when it fails', async () => {
-    const doc = makeDocument({
-      id: 'd1',
-      scope: 'office_shelf',
-      projectId: null,
-      collectionName: 'archiv_org-1',
-      storageKey: 'org/org-1/archiv/doc/d1/plan.pdf',
-    })
+  it('keeps the row when the file service does not confirm it forgot the document', async () => {
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
-    vi.mocked(findOfficeShelfDocument).mockResolvedValue(doc)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
-    vi.mocked(eraseDocumentObjectsOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
+    vi.mocked(findOfficeShelfDocument).mockResolvedValue(makeDocument({ id: 'd1', scope: 'office_shelf', projectId: null }))
+    vi.mocked(forgetDocumentOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
 
     await expect(deleteOfficeShelfDocument(session, 'd1', request)).rejects.toBeInstanceOf(UpstreamError)
 
-    expect(eraseDocumentObjectsOrKeepRow).toHaveBeenCalledWith(doc, 'org-1')
     expect(deleteOfficeShelfDocumentRow).not.toHaveBeenCalled()
-  })
-
-  it('purges no chunks for a machine-authored row, and still deletes it', async () => {
-    vi.mocked(canManageOfficeShelf).mockReturnValue(true)
-    vi.mocked(findOfficeShelfDocument).mockResolvedValue(
-      makeDocument({
-        id: 'd1',
-        scope: 'office_shelf',
-        projectId: null,
-        authoredBy: 'agent',
-        collectionName: 'archiv_org-1',
-        storageKey: 'org/org-1/archiv/doc/d1/plan.pdf',
-      }),
-    )
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchSpy)
-
-    await deleteOfficeShelfDocument(session, 'd1', request)
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(deleteOfficeShelfDocumentRow).toHaveBeenCalledWith('d1', 'org-1')
   })
 
   it('replaces an Archiv document of the same name instead of ghosting it', async () => {
     vi.mocked(findLiveDocumentByFilename).mockResolvedValue(makeLiveDocumentMatch({
       filename: 'norm.pdf',
       id: 'archiv-doc-1',
-      storageKey: 'org/org-1/archiv/archiv-doc-1/norm.pdf',
-      storageBucket: 'test-bucket',
       fileSize: 500,
       contentHash: null,
       folderId: null,
-      status: 'ready',
+      status: 'completed',
     }))
 
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
@@ -557,8 +441,8 @@ describe('deleteOfficeShelfDocument', () => {
     const result = await uploadOfficeShelfDocument(session, makeFile('norm.pdf'), request, { onConflict: 'replace' })
 
     expect(result.documentId).toBe('archiv-doc-1')
-    expect(admitOrDiscard).not.toHaveBeenCalled()
-    expect(admitReplacementOrDiscard).toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
+    expect(replaceDocumentFile).toHaveBeenCalledWith('org-1', 'archiv-doc-1', expect.objectContaining({ fileId: storedIds()[0] }))
   })
 
   it('files a re-upload whose document was just deleted as a first upload', async () => {
@@ -566,28 +450,24 @@ describe('deleteOfficeShelfDocument', () => {
       .mockResolvedValueOnce(makeLiveDocumentMatch({
         filename: 'norm.pdf',
         id: 'archiv-deleted',
-        storageKey: 'org/org-1/archiv/doc/archiv-deleted/norm.pdf',
-        storageBucket: 'test-bucket',
         fileSize: 500,
         contentHash: null,
         folderId: null,
-        status: 'ready',
+        status: 'completed',
       }))
       .mockResolvedValueOnce(null)
-    vi.mocked(admitReplacementOrDiscard).mockRejectedValueOnce(
-      new ReplacedDocumentGoneError('archiv-deleted'),
-    )
+    vi.mocked(replaceDocumentFile).mockRejectedValueOnce(new ReplacedDocumentGoneError('archiv-deleted'))
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
 
     const result = await uploadOfficeShelfDocument(session, makeFile('norm.pdf'), request, { onConflict: 'replace' })
 
-    const inserted = vi.mocked(admitOrDiscard).mock.calls.at(-1)
-    expect(inserted?.[2]).toMatchObject({ scope: 'office_shelf', filename: 'norm.pdf' })
+    const inserted = vi.mocked(insertDocument).mock.calls.at(-1)?.[0]
+    expect(inserted).toMatchObject({ scope: 'office_shelf', filename: 'norm.pdf' })
     expect(result.documentId).not.toBe('archiv-deleted')
-    expect(result.documentId).toBe(inserted?.[2].id)
+    expect(result.documentId).toBe(inserted?.id)
   })
 
-  it('answers 409 and dispatches nothing when the document is deleted before its version is recorded', async () => {
+  it('answers 409 and declares nothing when the document is deleted before its version is recorded', async () => {
     vi.mocked(findDocumentInOrg)
       .mockResolvedValueOnce(makeDocument({ id: 'archiv-doc-1', projectId: null, scope: 'office_shelf' }))
       .mockResolvedValueOnce(null)
@@ -597,7 +477,7 @@ describe('deleteOfficeShelfDocument', () => {
       status: 409,
       details: { reason: 'deleted_during_upload' },
     })
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
@@ -605,23 +485,21 @@ describe('deleteOfficeShelfDocument', () => {
     const winner = makeLiveDocumentMatch({
       filename: 'norm.pdf',
       id: 'archiv-winner',
-      storageKey: 'org/org-1/archiv/doc/archiv-winner/norm.pdf',
-      storageBucket: 'test-bucket',
       fileSize: 500,
       contentHash: null,
       folderId: null,
       status: 'uploaded',
     })
     vi.mocked(findLiveDocumentByFilename).mockResolvedValueOnce(null).mockResolvedValueOnce(winner)
-    vi.mocked(admitOrDiscard).mockRejectedValueOnce(new LiveFilenameTakenError('norm.pdf'))
+    vi.mocked(insertDocument).mockRejectedValueOnce(new LiveFilenameTakenError('norm.pdf'))
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
 
     const result = await uploadOfficeShelfDocument(session, makeFile('norm.pdf'), request, { onConflict: 'replace' })
 
     expect(result.documentId).toBe('archiv-winner')
-    const replaced = vi.mocked(admitReplacementOrDiscard).mock.calls.at(-1)
-    expect(replaced?.[3]).toBe('archiv-winner')
-    expect(replaced?.[1]).toMatch(/\/doc\/archiv-winner\/v\d+\/[0-9a-f]{12}\/norm\.pdf$/)
+    expect(files.upload).toHaveBeenCalledTimes(1)
+    expect(replaceDocumentFile).toHaveBeenCalledWith('org-1', 'archiv-winner', expect.objectContaining({ fileId: storedIds()[0] }))
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 })
 
@@ -724,12 +602,10 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
     const norm = makeLiveDocumentMatch({
       filename: 'Brandschutz-Richtlinie.pdf',
       id: 'norm-1',
-      storageKey: 'org/org-1/office_shelf/doc/norm-1/Brandschutz-Richtlinie.pdf',
-      storageBucket: 'test-bucket',
       fileSize: 8,
       contentHash: null,
       folderId: 'folder-fire',
-      status: 'ready',
+      status: 'completed',
     })
 
     afterEach(() => {
@@ -740,7 +616,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
       vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, place, filename) =>
         place.folderId === norm.folderId && names.includes(filename) ? { ...norm, filename } : null,
       )
-    const storedName = () => vi.mocked(admitOrDiscard).mock.calls[0]?.[2].filename
+    const storedName = () => vi.mocked(insertDocument).mock.calls[0]?.[0].filename
 
     it('never replaces a norm by its name, even filed into its own folder: it takes the next free numbered name', async () => {
       vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Grundlagen des Büros/Brandschutz')
@@ -750,7 +626,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
 
       expect(result.documentId).not.toBe('norm-1')
       expect(storedName()).toBe('Brandschutz-Richtlinie (3).pdf')
-      expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
+      expect(replaceDocumentFile).not.toHaveBeenCalled()
     })
 
     it('skips, rather than numbers, a file its folder in the standards tree holds when the person said skip', async () => {
@@ -760,8 +636,8 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
       const result = await uploadOfficeShelfDocument(standardsOn, makeFile('Brandschutz-Richtlinie.pdf'), request, { onConflict: 'skip', folderId: 'folder-fire' })
 
       expect(result).toMatchObject({ skipped: true, existingDocumentId: 'norm-1' })
-      expect(admitOrDiscard).not.toHaveBeenCalled()
-      expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
+      expect(replaceDocumentFile).not.toHaveBeenCalled()
     })
   })
 
@@ -780,15 +656,15 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
       const refusal = uploadOfficeShelfDocument(standardsOn, makeFile('Brandschutz-Richtlinie_v2.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans', revisionOf: NORM_ID })
 
       await expect(refusal).rejects.toBeInstanceOf(UnprocessableError)
-      expect(s3Client.send).not.toHaveBeenCalled()
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(files.upload).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
     })
 
     it('is refused under the standards tree when it names an Ordner file', async () => {
       await expect(
         uploadOfficeShelfDocument(standardsOn, makeFile('Brandschutz-Richtlinie.pdf'), request, { onConflict: 'replace', folderId: 'folder-fire', revisionOf: PLAN_ID }),
       ).rejects.toBeInstanceOf(UnprocessableError)
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
     })
 
     it('is left to the upload when both lie in the Ordner, or the office has no standards of its own', async () => {
@@ -797,7 +673,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
       await uploadOfficeShelfDocument(standardsOn, makeFile('Plan_v2.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans', revisionOf: PLAN_ID })
       await uploadOfficeShelfDocument(session, makeFile('Plan_v3.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans', revisionOf: NORM_ID })
 
-      expect(admitOrDiscard).toHaveBeenCalledTimes(2)
+      expect(insertDocument).toHaveBeenCalledTimes(2)
     })
   })
 

@@ -7,24 +7,25 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { AI_PROVENANCE_PROPERTIES } from '@/lib/ai-provenance'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { s3Client } from '@/lib/s3'
-import { assertWithinStorageQuota } from '@/lib/storage/service'
-import { discardObject } from '@/lib/storage/discard'
+import { FilesRefusal } from '@/lib/files/client'
+import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { getAccessibleDocument } from './access'
 import { swapVersionContent } from './version-repository'
 import { maySeeHeld } from '@/lib/upload-screening/quarantine-reviewers'
-import {
-  admitVersionBytes,
-  newVersionWriteId,
-  renderVersionBytes,
-  versionMirrorsItem,
-  versionWriteKey,
-  writeVersionContent,
-} from './version-content'
+import { bytesReleasedByRewriting, renderVersionBytes, versionMirrorsItem, writeVersionContent } from './version-content'
 import { agentDocument, document, version } from './version-content.fixtures'
 
+const files = vi.hoisted(() => ({ bytes: vi.fn(), upload: vi.fn(), forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('./reingest', () => ({ cancelDocumentIngest: vi.fn() }))
+vi.mock('./version-ingest', () => ({
+  ingestPublishedUpload: vi.fn(),
+  purgeSupersededChunks: vi.fn(),
+  agentProvenance: vi.fn(),
+  redispatchPublishedVersion: vi.fn(),
+}))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
   findDocumentVersion: vi.fn(),
@@ -32,7 +33,6 @@ vi.mock('./version-repository', () => ({
   setDocumentLifecycle: vi.fn(),
   swapVersionContent: vi.fn(),
 }))
-vi.mock('@/lib/storage/discard', () => ({ discardObject: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({ findConversationInOrg: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/conversations/restricted-use', () => ({ admitRestrictedUse: vi.fn() }))
@@ -44,65 +44,18 @@ vi.mock('@/lib/organizations/service', () => ({
   getOrganizationDisplayName: vi.fn().mockResolvedValue('Büro Nord ZT GmbH'),
 }))
 vi.mock('@/lib/storage/service', () => ({
-  assertWithinStorageQuota: vi.fn(),
   getStorageQuotaBytes: vi.fn().mockResolvedValue(10_000),
   STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
-}))
-vi.mock('@/lib/storage/bucket', () => ({
-  ensureTenantBucketChecked: vi.fn().mockResolvedValue('grid-org-1'),
-  resolveDocumentBucket: () => 'grid-org-1',
 }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/download-log/service', () => ({ recordDocumentAccess: vi.fn(async () => undefined) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ maySeeHeld: vi.fn() }))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
-vi.mock('./collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn().mockResolvedValue(true),
-}))
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn() },
-  bucketAdminS3Client: { send: vi.fn() },
-}))
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(getAccessibleDocument).mockResolvedValue(document)
   vi.mocked(maySeeHeld).mockResolvedValue(false)
-})
-
-describe('versionWriteKey', () => {
-  it('gives every re-upload a directory of its own, even when the number reads 1', () => {
-    expect(versionWriteKey('org/o/session/s_1/doc/d/plan.pdf', 1, 'a1b2c3d4e5f6')).toBe( // pragma: allowlist secret (a write-id fixture, not a credential)
-      'org/o/session/s_1/doc/d/v1/a1b2c3d4e5f6/plan.pdf',
-    )
-  })
-
-  it('never hands two overlapping re-uploads the same key, although both read the same number', () => {
-    const base = 'org/o/project/p/doc/d/plan.pdf'
-    const first = versionWriteKey(base, 3, newVersionWriteId())
-    const second = versionWriteKey(base, 3, newVersionWriteId())
-    expect(first).not.toBe(second)
-    expect(first).toMatch(/\/doc\/d\/v3\/[0-9a-f]{12}\/plan\.pdf$/)
-  })
-
-  it('replaces an earlier version segment rather than nesting inside it', () => {
-    expect(
-      versionWriteKey('org/o/project/p/doc/d/v3/a1b2c3d4e5f6/plan.md', 5, 'ffffffffffff'),
-    ).toBe('org/o/project/p/doc/d/v5/ffffffffffff/plan.md')
-    expect(versionWriteKey('org/o/archiv/doc/d/v2/plan.md', 2, 'ffffffffffff')).toBe(
-      'org/o/archiv/doc/d/v2/ffffffffffff/plan.md',
-    )
-  })
-
-  it('still gives a key that predates the shelf layout a directory of its own', () => {
-    expect(versionWriteKey('legacy/plan.md', 2, 'ffffffffffff')).toBe(
-      'legacy/v2/ffffffffffff/plan.md',
-    )
-    expect(versionWriteKey('plan.md', 2, 'ffffffffffff')).toBe('v2/ffffffffffff/plan.md')
-  })
 })
 
 describe('renderVersionBytes — the marking survives an update', () => {
@@ -123,221 +76,170 @@ describe('renderVersionBytes — the marking survives an update', () => {
   })
 })
 
-describe('admitVersionBytes', () => {
-  const published = makeDocument({
-    ...document,
-    storageKey: 'org/org_1/project/proj_1/doc/doc_1/plan.md',
-    publishedVersionId: 'ver_published',
+const PUBLISHED_FILE = '00000000-0000-4000-8000-0000000000b1'
+const DRAFT_FILE = '00000000-0000-4000-8000-0000000000b2'
+const SHA = 'cd'.repeat(32)
+
+describe('bytesReleasedByRewriting', () => {
+  const published = makeDocument({ ...document, fileId: PUBLISHED_FILE, publishedVersionId: 'ver_published' })
+
+  it('releases nothing for a freshly forked draft, because the published bytes stay', () => {
+    expect(bytesReleasedByRewriting(published, version({ id: 'ver_draft', fileId: PUBLISHED_FILE, fileSize: 1_000 }))).toBe(0)
   })
 
-  it('charges a freshly forked draft the FULL size, because the published bytes stay', async () => {
-    const fork = version({ id: 'ver_draft', storageKey: published.storageKey, fileSize: 1_000 })
-    await admitVersionBytes('org_1', published, fork, 1_600)
-    expect(assertWithinStorageQuota).toHaveBeenCalledWith('org_1', 1_600)
+  it('releases the size of a draft that has a file of its own', () => {
+    expect(bytesReleasedByRewriting(published, version({ id: 'ver_draft', fileId: DRAFT_FILE, fileSize: 1_000 }))).toBe(1_000)
   })
 
-  it('charges the DELTA for a draft that owns its previous object', async () => {
-    const written = version({
-      id: 'ver_draft',
-      storageKey: 'org/org_1/project/proj_1/doc/doc_1/v2/aaaaaaaaaaaa/plan.md',
-      fileSize: 1_000,
-    })
-    await admitVersionBytes('org_1', published, written, 1_600)
-    expect(assertWithinStorageQuota).toHaveBeenCalledWith('org_1', 600)
-  })
-
-  it('charges the DELTA for the version that IS the item’s bytes', async () => {
+  it('releases the size of the version that IS the item’s bytes, whose file nothing else names', () => {
     const item = makeDocument({ ...published, publishedVersionId: null })
-    await admitVersionBytes(
-      'org_1',
-      item,
-      version({ versionNumber: 1, storageKey: item.storageKey, fileSize: 1_000 }),
-      1_600,
-    )
-    expect(assertWithinStorageQuota).toHaveBeenCalledWith('org_1', 600)
-  })
-
-  it('asks nothing when a draft of its own shrinks', async () => {
-    await admitVersionBytes(
-      'org_1',
-      published,
-      version({ id: 'ver_draft', storageKey: 'k/own', fileSize: 1_000 }),
-      400,
-    )
-    expect(assertWithinStorageQuota).not.toHaveBeenCalled()
-  })
-
-  it('lets a refusal through, so nothing is written or swapped', async () => {
-    vi.mocked(assertWithinStorageQuota).mockRejectedValueOnce(new Error('no room'))
-    await expect(admitVersionBytes('org_1', published, version(), 10_000)).rejects.toThrow(
-      /no room/,
-    )
+    expect(bytesReleasedByRewriting(item, version({ versionNumber: 1, fileId: PUBLISHED_FILE, fileSize: 1_000 }))).toBe(1_000)
   })
 })
 
-describe('writeVersionContent — one object per write, swapped only if unchanged', () => {
+describe('writeVersionContent — one file per write, swapped only if unchanged', () => {
   const rendered = {
     bytes: Buffer.from('# neu', 'utf8'),
     contentType: 'text/markdown',
-    contentHash: 'sha256:neu',
+    contentHash: 'sha256:local',
   }
-  const draftKey = 'org/org_1/project/proj_1/doc/doc_1/v2/aaaaaaaaaaaa/plan.md'
-  const read = version({
-    id: 'ver_draft',
-    versionNumber: 2,
-    storageKey: draftKey,
-    contentHash: 'sha256:alt',
-  })
-  const item = makeDocument({
-    ...agentDocument,
-    storageKey: 'org/org_1/project/proj_1/doc/doc_1/plan.md',
-    publishedVersionId: 'ver_published',
-  })
+  const read = version({ id: 'ver_draft', versionNumber: 2, fileId: DRAFT_FILE, fileSize: 40, contentHash: 'sha256:alt' })
+  const item = makeDocument({ ...agentDocument, fileId: PUBLISHED_FILE, publishedVersionId: 'ver_published' })
+  const input = { organizationId: 'org_1', document: item, version: read, rendered, stamp: {} }
 
-  function putKeys(): string[] {
-    return vi
-      .mocked(s3Client.send)
-      .mock.calls.map(([command]) => (command as unknown as { input: { Key: string } }).input.Key)
-  }
+  const storedIds = (): string[] => files.upload.mock.calls.map(([, fileId]) => fileId as string)
 
   beforeEach(() => {
-    vi.mocked(swapVersionContent).mockImplementation(async (input) => ({
+    files.upload.mockImplementation(async (_org: string, id: string) => ({
+      id,
+      home: 'project.proj_1',
+      media: 'text/markdown',
+      size: 5,
+      sha256: SHA,
+      created: '2026-12-08T00:00:00Z',
+    }))
+    files.forgetFile.mockResolvedValue(undefined)
+    vi.mocked(swapVersionContent).mockImplementation(async (swap) => ({
       ok: true,
-      version: { ...read, ...input.patch } as DocumentVersion,
-      previousKeyOrphaned: true,
+      version: { ...read, ...swap.patch } as DocumentVersion,
+      previousFileUnnamed: true,
     }))
   })
 
-  it('stores the bytes under a fresh key BEFORE the swap, and swaps on what it read', async () => {
+  it('stores the bytes as a new file BEFORE the swap, and swaps on what it read', async () => {
     const order: string[] = []
-    vi.mocked(s3Client.send as (command: unknown) => Promise<object>).mockImplementation(async () => {
-      order.push('put')
-      return {}
+    files.upload.mockImplementationOnce(async (_org: string, id: string) => {
+      order.push('store')
+      return { id, home: 'project.proj_1', media: 'text/markdown', size: 5, sha256: SHA, created: '2026-12-08T00:00:00Z' }
     })
-    vi.mocked(swapVersionContent).mockImplementationOnce(async (input) => {
+    vi.mocked(swapVersionContent).mockImplementationOnce(async (swap) => {
       order.push('swap')
-      return { ok: true, version: { ...read, ...input.patch } as DocumentVersion, previousKeyOrphaned: false }
+      return { ok: true, version: { ...read, ...swap.patch } as DocumentVersion, previousFileUnnamed: false }
     })
 
-    const swapped = await writeVersionContent({
+    const swapped = await writeVersionContent({ ...input, stamp: { state: 'draft' } })
+
+    expect(order).toEqual(['store', 'swap'])
+    const [organizationId, written, sent] = files.upload.mock.calls[0]
+    expect(organizationId).toBe('org_1')
+    expect(written).not.toBe(DRAFT_FILE)
+    expect(sent).toMatchObject({ home: 'project.proj_1', contentType: 'text/markdown' })
+    expect(Buffer.from(sent.body).toString('utf8')).toBe('# neu')
+    expect(swapVersionContent).toHaveBeenCalledWith({
+      versionId: 'ver_draft',
+      documentId: 'doc_1',
       organizationId: 'org_1',
-      document: item,
-      version: read,
-      rendered,
-      stamp: { state: 'draft' },
+      expected: { state: 'draft', fileId: DRAFT_FILE, contentHash: 'sha256:alt' },
+      patch: { state: 'draft', fileId: written, contentType: 'text/markdown', fileSize: 5, contentHash: `sha256:${SHA}` },
+      mirrorsItem: false,
     })
-
-    expect(order).toEqual(['put', 'swap'])
-    const [written] = putKeys()
-    expect(written).toMatch(/\/doc\/doc_1\/v2\/[0-9a-f]{12}\/plan\.md$/)
-    expect(written).not.toBe(draftKey)
-    expect(swapVersionContent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        versionId: 'ver_draft',
-        expected: { state: 'draft', storageKey: draftKey, contentHash: 'sha256:alt' },
-        patch: expect.objectContaining({
-          state: 'draft',
-          storageKey: written,
-          contentHash: 'sha256:neu',
-          fileSize: 5,
-        }),
-        mirrorsItem: false,
-      }),
-    )
-    expect(swapped.storageKey).toBe(written)
+    expect(swapped.fileId).toBe(written)
+    expect(publishShelfChanged).toHaveBeenCalledWith('org_1', { kind: 'project', projectId: 'proj_1' })
   })
 
-  it('never writes two concurrent replaces to one key', async () => {
-    const input = { organizationId: 'org_1', document: item, version: read, rendered, stamp: {} }
+  it('writes the size and the sha256 the service answered onto the row, not what it counted itself', async () => {
+    await writeVersionContent(input)
+
+    expect(vi.mocked(swapVersionContent).mock.calls[0][0].patch).toMatchObject({ fileSize: 5, contentHash: `sha256:${SHA}` })
+  })
+
+  it('never stores two concurrent replaces as one file', async () => {
     await Promise.all([writeVersionContent(input), writeVersionContent(input)])
-    const [first, second] = putKeys()
+    const [first, second] = storedIds()
     expect(first).not.toBe(second)
   })
 
-  it('answers the loser with 409 and deletes the object it wrote — never the winner’s', async () => {
+  it('answers the loser with 409 and forgets the file it stored — never the winner’s', async () => {
     vi.mocked(swapVersionContent).mockResolvedValueOnce({ ok: false, reason: 'conflict' })
 
-    await expect(
-      writeVersionContent({ organizationId: 'org_1', document: item, version: read, rendered, stamp: {} }),
-    ).rejects.toMatchObject({ status: 409 })
+    await expect(writeVersionContent(input)).rejects.toMatchObject({ status: 409 })
 
-    const [written] = putKeys()
-    expect(discardObject).toHaveBeenCalledTimes(1)
-    expect(discardObject).toHaveBeenCalledWith('grid-org-1', written)
+    expect(files.forgetFile).toHaveBeenCalledTimes(1)
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', storedIds()[0])
+    expect(publishShelfChanged).not.toHaveBeenCalled()
   })
 
-  it('deletes the object it wrote when the swap itself fails', async () => {
+  it('forgets the file it stored when the swap itself fails', async () => {
     vi.mocked(swapVersionContent).mockRejectedValueOnce(new Error('connection reset'))
-    await expect(
-      writeVersionContent({ organizationId: 'org_1', document: item, version: read, rendered, stamp: {} }),
-    ).rejects.toThrow('connection reset')
-    expect(discardObject).toHaveBeenCalledWith('grid-org-1', putKeys()[0])
+
+    await expect(writeVersionContent(input)).rejects.toThrow('connection reset')
+
+    expect(files.forgetFile).toHaveBeenCalledTimes(1)
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', storedIds()[0])
   })
 
-  it('deletes the draft’s previous object once nothing names it', async () => {
-    await writeVersionContent({ organizationId: 'org_1', document: item, version: read, rendered, stamp: {} })
-    expect(discardObject).toHaveBeenCalledWith('grid-org-1', draftKey)
+  it('forgets the draft’s previous file once no row names it', async () => {
+    await writeVersionContent(input)
+
+    expect(files.forgetFile).toHaveBeenCalledTimes(1)
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', DRAFT_FILE)
   })
 
-  it('leaves a shared previous object alone — a fresh fork still carries the published key', async () => {
-    vi.mocked(swapVersionContent).mockImplementationOnce(async (input) => ({
+  it('leaves a shared previous file alone — a fresh fork still names the published file', async () => {
+    vi.mocked(swapVersionContent).mockImplementationOnce(async (swap) => ({
       ok: true,
-      version: { ...read, ...input.patch } as DocumentVersion,
-      previousKeyOrphaned: false,
+      version: { ...read, ...swap.patch } as DocumentVersion,
+      previousFileUnnamed: false,
     }))
-    await writeVersionContent({
-      organizationId: 'org_1',
-      document: item,
-      version: { ...read, storageKey: item.storageKey },
-      rendered,
-      stamp: {},
-    })
-    expect(discardObject).not.toHaveBeenCalled()
+
+    await writeVersionContent({ ...input, version: { ...read, fileId: PUBLISHED_FILE } })
+
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 
   it('mirrors onto the item when the version IS the item’s bytes', async () => {
     await writeVersionContent({
-      organizationId: 'org_1',
+      ...input,
       document: makeDocument({ ...agentDocument, publishedVersionId: null }),
       version: version({ versionNumber: 1 }),
-      rendered,
-      stamp: {},
     })
     expect(swapVersionContent).toHaveBeenCalledWith(expect.objectContaining({ mirrorsItem: true }))
   })
 
-  it('hands the swap the organization’s quota, so the ceiling is held under the lock', async () => {
-    await writeVersionContent({ organizationId: 'org_1', document: item, version: read, rendered, stamp: {} })
-    expect(swapVersionContent).toHaveBeenCalledWith(expect.objectContaining({ quotaBytes: 10_000 }))
+  it('stores under the quota raised by what the rewrite releases, so a draft of its own is charged only its growth', async () => {
+    await writeVersionContent(input)
+
+    expect(files.upload.mock.calls[0][2].limit).toBe(10_040)
   })
 
-  it('takes its object back and answers 507 when the locked admission refuses', async () => {
-    vi.mocked(swapVersionContent).mockResolvedValueOnce({
-      ok: false,
-      reason: 'quota',
-      usedBytes: 9_999,
+  it('stores a freshly forked draft under the plain quota, because the published bytes stay', async () => {
+    await writeVersionContent({ ...input, version: { ...read, fileId: PUBLISHED_FILE } })
+
+    expect(files.upload.mock.calls[0][2].limit).toBe(10_000)
+  })
+
+  it('answers 507 and swaps nothing when the service says the quota is reached', async () => {
+    files.upload.mockRejectedValueOnce(
+      new FilesRefusal('upload', 507, { error: 'over_limit', message: 'over the limit', used: 9_999, limit: 10_040 }),
+    )
+
+    await expect(writeVersionContent(input)).rejects.toMatchObject({
+      status: 507,
+      details: { quotaBytes: 10_000, usedBytes: 9_999, requestedBytes: 5 },
     })
 
-    await expect(
-      writeVersionContent({ organizationId: 'org_1', document: item, version: read, rendered, stamp: {} }),
-    ).rejects.toMatchObject({ status: 507 })
-    expect(discardObject).toHaveBeenCalledWith('grid-org-1', putKeys()[0])
-    expect(discardObject).toHaveBeenCalledTimes(1)
-  })
-
-  it('writes and swaps nothing when the quota courtesy check refuses', async () => {
-    vi.mocked(assertWithinStorageQuota).mockRejectedValueOnce(new Error('no room'))
-    await expect(
-      writeVersionContent({
-        organizationId: 'org_1',
-        document: item,
-        version: { ...read, fileSize: 1 },
-        rendered: { ...rendered, bytes: Buffer.alloc(10_000) },
-        stamp: {},
-      }),
-    ).rejects.toThrow(/no room/)
-    expect(s3Client.send).not.toHaveBeenCalled()
     expect(swapVersionContent).not.toHaveBeenCalled()
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 })
 

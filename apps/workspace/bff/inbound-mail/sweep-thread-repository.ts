@@ -31,16 +31,16 @@ const threadDeletable = (now: Date, leaseHolder: string | null = null) => sql`
 export interface OrphanedThread {
   id: string
   organizationId: string
-  originals: Array<{ bucket: string; key: string }>
+  originals: string[]
 }
 
 export async function findOrphanedThreads(now: Date, limit: number): Promise<OrphanedThread[]> {
   const before = new Date(now.getTime() - ORPHANED_THREAD_AFTER_MS).toISOString()
-  const rows = await select<{ id: string; organizationId: string; originals: Array<{ bucket: string; key: string }> | null }>(sql`
+  const rows = await select<{ id: string; organizationId: string; originals: string[] | null }>(sql`
     SELECT t.id, t.organization_id AS "organizationId",
-           (SELECT json_agg(json_build_object('bucket', e.original_bucket, 'key', e.original_storage_key))
+           (SELECT json_agg(e.original_file_id)
               FROM mail_thread_entries e
-             WHERE e.thread_id = t.id AND e.original_storage_key IS NOT NULL) AS originals
+             WHERE e.thread_id = t.id AND e.original_file_id IS NOT NULL) AS originals
       FROM mail_threads t
      WHERE t.created_at < ${before}::timestamptz AND ${threadDeletable(now)}
      ORDER BY t.created_at
@@ -54,14 +54,14 @@ export async function claimOrphanedThread(
   id: string,
   holder: string,
   now: Date,
-): Promise<Array<{ bucket: string; key: string }> | null> {
+): Promise<string[] | null> {
   const until = new Date(now.getTime() + ORPHANED_THREAD_LEASE_MS).toISOString()
-  const rows = await select<{ originals: Array<{ bucket: string; key: string }> | null }>(sql`
+  const rows = await select<{ originals: string[] | null }>(sql`
     UPDATE mail_threads t SET render_lease_holder = ${holder}::uuid, render_lease_until = ${until}::timestamptz
      WHERE t.id = ${id}::uuid AND ${threadDeletable(now)}
-    RETURNING (SELECT json_agg(json_build_object('bucket', e.original_bucket, 'key', e.original_storage_key))
+    RETURNING (SELECT json_agg(e.original_file_id)
                  FROM mail_thread_entries e
-                WHERE e.thread_id = t.id AND e.original_storage_key IS NOT NULL) AS originals`)
+                WHERE e.thread_id = t.id AND e.original_file_id IS NOT NULL) AS originals`)
   const [row] = rows
   return row ? (row.originals ?? []) : null
 }

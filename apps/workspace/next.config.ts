@@ -119,6 +119,13 @@ export const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/api/documents/zip/download',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
         source: VIEW_LIBRARIES_ROUTE,
         headers: [
           { key: 'Access-Control-Allow-Origin', value: '*' },

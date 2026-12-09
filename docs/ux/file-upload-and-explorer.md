@@ -1201,11 +1201,14 @@ overflow). It works the same on the project's Dateien, the Archiv and Meine
 Ablage: `useZipDownload` in `hooks/use-zip-download.ts` names the shelf, and
 `FileWorkspace` hands it to the folder menus through `ZipDownloadContext`.
 
-- **The server packs, the browser waits.** The archive is a BFF job
-  (`documents_zip`, `bff/documents/zip-archive/`), never a loop of downloads in the
-  browser. A toast says the ZIP is being prepared and how many files it holds;
-  `lib/zip-download.ts` asks for its state until it is ready and saves the file
-  from a short-lived link.
+- **The file service packs, the browser saves.** The archive is one streamed
+  answer of `POST /api/documents/zip/download` (`bff/documents/zip-archive/`),
+  packed by the file service, never a loop of downloads in the browser and no
+  background job. `lib/zip-download.ts` first asks `POST /api/documents/zip`
+  what the archive would hold, so a refusal is a toast, then posts a form into a
+  hidden frame: the browser saves the file and shows its own progress. A toast
+  names the archive and how many files it holds; if the answer is no archive
+  after all, the frame loads it and a second toast says so.
 - **What the reader may see, as it sits on the shelf.** Only the documents
   `documentVisibleTo` lets this reader see, active, not quarantined, outside the
   folders hidden from them. A folder keeps its subfolders, empty ones too; a
@@ -1215,8 +1218,8 @@ Ablage: `useZipDownload` in `hooks/use-zip-download.ts` names the shelf, and
   their display names, and a clash in one folder is numbered as the shelf numbers
   one („Plan 2.pdf“).
 - **Refuse, never half-take.** Past 1 000 files or 1 GB the request is refused
-  with a sentence that says the limit, before anything is queued. The archive is
-  kept one hour, then the job that wrote it deletes it.
+  with a sentence that says the limit, before anything is packed. Nothing is
+  stored: the archive exists only as the stream the browser saves.
 
 ### An Outlook archive is uploaded like any file
 

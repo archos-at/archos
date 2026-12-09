@@ -3,19 +3,15 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersions, type DocumentVersion, type NewDocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
-import { lockStorageQuota, readStorageUsage } from '@/lib/storage/repository'
 import type { DocumentVersionState } from '../lifecycle-vocabulary'
 import { LostCompareAndSwap } from './state-swap'
 import type { Transaction } from './transaction'
 
-export type VersionStorageColumns = Pick<
-  DocumentVersion,
-  'storageKey' | 'storageBucket' | 'contentType' | 'fileSize' | 'contentHash'
->
+export type VersionFileColumns = Pick<DocumentVersion, 'fileId' | 'contentType' | 'fileSize' | 'contentHash'>
 
 export interface ExpectedVersionContent {
   state: DocumentVersionState
-  storageKey: string
+  fileId: string
   contentHash: string | null
 }
 
@@ -24,38 +20,19 @@ export interface SwapVersionContentInput {
   documentId: string
   organizationId: string
   expected: ExpectedVersionContent
-  patch: Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>> &
-    VersionStorageColumns
+  patch: Partial<Omit<NewDocumentVersion, 'id' | 'organizationId' | 'documentId'>> & VersionFileColumns
   mirrorsItem: boolean
-  quotaBytes: number | null
 }
 
 export type SwapVersionContentOutcome =
-  | {
-      ok: true
-      version: DocumentVersion
-      previousKeyOrphaned: boolean
-    }
+  | { ok: true; version: DocumentVersion; previousFileUnnamed: boolean }
   | { ok: false; reason: 'conflict' }
-  | { ok: false; reason: 'quota'; usedBytes: number }
 
-class OverQuota extends Error {
-  constructor(readonly usedBytes: number) {
-    super('storage quota exceeded')
-    this.name = 'OverQuota'
-  }
-}
-
-export async function swapVersionContent(
-  input: SwapVersionContentInput,
-): Promise<SwapVersionContentOutcome> {
+export async function swapVersionContent(input: SwapVersionContentInput): Promise<SwapVersionContentOutcome> {
   const db = getDb()
-  const { versionId, documentId, organizationId, expected, patch, quotaBytes } = input
+  const { versionId, documentId, organizationId, expected, patch } = input
   try {
     return await db.transaction(async (tx) => {
-      await lockStorageQuota(tx, organizationId)
-      const usedBefore = quotaBytes === null ? 0 : await readStorageUsage(tx, organizationId)
-
       const [version] = await tx
         .update(documentVersions)
         .set({ ...patch, updatedAt: new Date() })
@@ -65,7 +42,7 @@ export async function swapVersionContent(
             eq(documentVersions.documentId, documentId),
             eq(documentVersions.organizationId, organizationId),
             eq(documentVersions.state, expected.state),
-            eq(documentVersions.storageKey, expected.storageKey),
+            eq(documentVersions.fileId, expected.fileId),
             expected.contentHash === null
               ? isNull(documentVersions.contentHash)
               : eq(documentVersions.contentHash, expected.contentHash),
@@ -78,8 +55,7 @@ export async function swapVersionContent(
         await tx
           .update(documents)
           .set({
-            storageKey: version.storageKey,
-            storageBucket: version.storageBucket,
+            fileId: version.fileId,
             contentType: version.contentType,
             fileSize: version.fileSize,
             contentHash: version.contentHash,
@@ -88,47 +64,29 @@ export async function swapVersionContent(
           .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
       }
 
-      if (quotaBytes !== null) {
-        const usedAfter = await readStorageUsage(tx, organizationId)
-        if (usedAfter > quotaBytes && usedAfter > usedBefore) throw new OverQuota(usedBefore)
-      }
-
-      const previousKeyOrphaned = await keyIsUnnamed(
-        tx,
-        documentId,
-        organizationId,
-        expected.storageKey,
-      )
-      return { ok: true as const, version, previousKeyOrphaned }
+      const previousFileUnnamed = await fileIsUnnamed(tx, documentId, organizationId, expected.fileId)
+      return { ok: true as const, version, previousFileUnnamed }
     })
   } catch (error) {
     if (error instanceof LostCompareAndSwap) return { ok: false, reason: 'conflict' }
-    if (error instanceof OverQuota) {
-      return { ok: false, reason: 'quota', usedBytes: error.usedBytes }
-    }
     throw error
   }
 }
 
-async function keyIsUnnamed(
-  tx: Transaction,
-  documentId: string,
-  organizationId: string,
-  storageKey: string,
-): Promise<boolean> {
+async function fileIsUnnamed(tx: Transaction, documentId: string, organizationId: string, fileId: string): Promise<boolean> {
   const rows = await tx.execute<{ named: boolean | string }>(sql`
     SELECT (
       EXISTS (
         SELECT 1 FROM document_versions v
         WHERE v.document_id = ${documentId}
           AND v.organization_id = ${organizationId}
-          AND v.storage_key = ${storageKey}
+          AND v.file_id = ${fileId}
       )
       OR EXISTS (
         SELECT 1 FROM documents d
         WHERE d.id = ${documentId}
           AND d.organization_id = ${organizationId}
-          AND d.storage_key = ${storageKey}
+          AND d.file_id = ${fileId}
       )
     ) AS named
   `)

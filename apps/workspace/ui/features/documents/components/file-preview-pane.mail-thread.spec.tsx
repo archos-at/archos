@@ -16,7 +16,7 @@ const thread = MAIL_THREAD_VARIANTS['three-messages'].view
 const baseFile = {
   displayName: null,
   fileSize: 4096,
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-10-01T00:00:00.000Z',
   errorMessage: null,

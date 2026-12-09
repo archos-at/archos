@@ -650,11 +650,14 @@ outside the office: they are scanned by ClamAV first and refused unless clean
 (422 `malware`, 503 `unscanned`, ADR-0157), and the table's last CHECK holds
 every guest row to `scan = 'clean'`.
 
-**Where the bytes go.** The document's bucket, under
-`org/<org>/annotation-photos/<document>/`. Removing one's own photo, deleting
-the annotation or the reply, and erasing the document discard them
-(`deleteAnnotationPhotoObjects` in `apps/workspace/bff/documents/object-cleanup.ts`
-for the last).
+**Where the bytes go.** The file service (`apps/files`): a photo and its small
+copy are two files in the home of the document they are on, named by
+`annotation_photos.file_id` and `thumbnail_file_id` (migration 0309). The
+picture of a view is `annotation_viewpoints.snapshot_file_id`, in the same
+home. Removing one's own photo and deleting the annotation or the reply forget
+them by id (`discardPhotoFiles`, `forgetBlobs`); erasing the document forgets
+what `blobsKeptWithDocument` (`apps/workspace/bff/files/kept-with-document.ts`)
+lists for it, read before the document's row goes.
 
 **The UI.** `ui/features/documents/components/review/photos/`: `PhotoButton`
 (the image button in a composer's toolbar), `DraftPhotos` (the unsent photos
@@ -1907,8 +1910,7 @@ the file type, the dimensions and the size itself (`admitSnapshot`). Reading a
 view: `GET …/viewpoint` (`?id=`, `?all=1`) and `GET …/viewpoint/snapshot`; a
 picture asked for by `?id=` is cached as immutable, the newest one is not. The
 bytes live under `org/<org>/annotation-viewpoints/<document>/`, one object per
-attempt, and are discarded with the mark and swept when the document is erased
-(`object-cleanup.ts`).
+attempt, and are discarded with the mark.
 
 **One door for every caller.** A person's viewer captures the camera, the
 section and the picture. An agent sees no screen, so it names the elements it

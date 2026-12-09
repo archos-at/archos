@@ -32,7 +32,6 @@ from .factory_reads import get_superseded_files  # noqa: F401 - the facade's nam
 from .factory_reads import get_superseded_ids  # noqa: F401 - the facade's name
 from .factory_reads import get_topic_vocabulary  # noqa: F401 - the facade's name
 from .factory_reads import list_summary_collections  # noqa: F401 - the facade's name
-from .factory_reconcile import reconcile_collection_summaries  # noqa: F401 - the facade's name
 
 if TYPE_CHECKING:
     from .document_metadata_store import DocumentMetadataStore
@@ -248,47 +247,26 @@ def _get_document_metadata_store() -> DocumentMetadataStore:
     return _document_metadata_store
 
 
-def _mirror_facts(
-    collection: str,
-    file_names: Sequence[str] = (),
-    *,
-    document_ids: Sequence[str] = (),
-    folders_only: bool = False,
-) -> None:
+def _mark_changed(collection: str, file_names: Sequence[str] = (), *, document_ids: Sequence[str] = ()) -> None:
     names, ids = list(dict.fromkeys(file_names)), list(dict.fromkeys(document_ids))
     if not names and not ids:
         return
     from .folder_cards import mark_files
 
     mark_files(collection, names, document_ids=ids)
-    try:
-        from knowledge_layer.vector_store import FOLDER_FACTS
-        from knowledge_layer.vector_store import refresh_facts
-    except ImportError:  # the knowledge layer's store extra is not installed here
-        return
-    refresh_facts(collection, document_ids=ids, file_names=names, fields=FOLDER_FACTS if folders_only else None)
 
 
-def _mirror_documents(collection: str, documents: Iterable[DocumentRef], *, folders_only: bool = False) -> None:
+def _mark_documents(collection: str, documents: Iterable[DocumentRef]) -> None:
     documents = list(documents)
-    _mirror_facts(
+    _mark_changed(
         collection,
         [document.file_name for document in documents if not document.document_id],
         document_ids=[document.document_id for document in documents if document.document_id],
-        folders_only=folders_only,
     )
 
 
-def _mirror_document(collection: str, filename: str, document_id: str | None) -> None:
-    _mirror_documents(collection, [DocumentRef(filename, document_id)])
-
-
-def _rename_points(collection: str, document_id: str, file_name: str, previous_file_name: str | None) -> None:
-    try:
-        from knowledge_layer.vector_store import rewrite_file_name
-    except ImportError:  # the knowledge layer's store extra is not installed here
-        return
-    rewrite_file_name(collection, document_id, file_name, previous_name=previous_file_name)
+def _mark_document(collection: str, filename: str, document_id: str | None) -> None:
+    _mark_documents(collection, [DocumentRef(filename, document_id)])
 
 
 def register_summary(
@@ -304,10 +282,14 @@ def register_summary(
         return
     store = _get_document_metadata_store()
     store.register(collection, filename, summary, tags, topics, document_id=document_id)
-    _mirror_documents(
+    _mark_documents(
         collection,
         [DocumentRef(filename, document_id), *store.documents_linked_to(collection, filename, document_id=document_id)],
     )
+
+
+def adopt_document_id(collection: str, filename: str, document_id: str) -> bool:
+    return _get_document_metadata_store().adopt_document_id(collection, filename, document_id)
 
 
 def update_document_tags(
@@ -315,7 +297,7 @@ def update_document_tags(
 ) -> bool:
     changed = _get_document_metadata_store().update_tags(collection, filename, tags, document_id=document_id)
     if changed:
-        _mirror_document(collection, filename, document_id)
+        _mark_document(collection, filename, document_id)
     return changed
 
 
@@ -324,7 +306,7 @@ def set_document_tags_by_person(
 ) -> bool:
     changed = _get_document_metadata_store().set_tags_by_person(collection, filename, tags, document_id=document_id)
     if changed:
-        _mirror_document(collection, filename, document_id)
+        _mark_document(collection, filename, document_id)
     return changed
 
 
@@ -333,7 +315,7 @@ def set_document_topics_by_person(
 ) -> bool:
     changed = _get_document_metadata_store().set_topics_by_person(collection, filename, topics, document_id=document_id)
     if changed:
-        _mirror_document(collection, filename, document_id)
+        _mark_document(collection, filename, document_id)
     return changed
 
 
@@ -364,7 +346,7 @@ def set_document_reading(
         collection, filename, dossier=dossier, references=references, coverage=coverage, document_id=document_id
     )
     if written:
-        _mirror_document(collection, filename, document_id)
+        _mark_document(collection, filename, document_id)
     return written
 
 
@@ -380,9 +362,8 @@ def set_document_file_name(
     changed = _get_document_metadata_store().set_file_name(
         collection, document_id, file_name, previous_file_name=previous_file_name
     )
-    _rename_points(collection, document_id, file_name, previous_file_name)
     if changed:
-        _mirror_facts(collection, document_ids=[document_id])
+        _mark_changed(collection, document_ids=[document_id])
     return changed
 
 
@@ -398,7 +379,7 @@ def set_document_superseded_by(
         collection, older, newer, document_id=document_id, newer_id=newer_id
     )
     if changed:
-        _mirror_document(collection, older, document_id)
+        _mark_document(collection, older, document_id)
     return changed
 
 
@@ -408,7 +389,7 @@ def link_document_revision(
     outcome = _get_document_metadata_store().link_revision(
         collection, older, newer, older_id=older_id, newer_id=newer_id
     )
-    _mirror_documents(collection, [DocumentRef(older, older_id), DocumentRef(newer, newer_id)])
+    _mark_documents(collection, [DocumentRef(older, older_id), DocumentRef(newer, newer_id)])
     return outcome
 
 
@@ -441,7 +422,7 @@ def set_document_doc_class(
 ) -> bool:
     changed = _get_document_metadata_store().set_doc_class(collection, filename, doc_class, document_id=document_id)
     if changed:
-        _mirror_document(collection, filename, document_id)
+        _mark_document(collection, filename, document_id)
     return changed
 
 
@@ -476,7 +457,7 @@ def set_document_folder_path(
     changed = store.set_folder_path(collection, filename, (folder_path or "").strip() or None, document_id=document_id)
     if changed:
         mark_folders(collection, [left])
-        _mirror_document(collection, filename, document_id)
+        _mark_document(collection, filename, document_id)
     return changed
 
 
@@ -494,7 +475,7 @@ def rewrite_document_folder_paths(collection: str, from_path: str, to_path: str 
         from .folder_cards import mark_folders
 
         mark_folders(collection, [from_path])
-        _mirror_documents(collection, moved, folders_only=True)
+        _mark_documents(collection, moved)
     return count
 
 
@@ -513,7 +494,7 @@ def unregister_summary(
     )
     store.unregister(collection, filename, permanent=permanent, document_id=document_id)
     mark_folders(collection, [left])
-    _mirror_documents(collection, linked)
+    _mark_documents(collection, linked)
 
 
 def clear_collection_summaries(collection: str) -> None:

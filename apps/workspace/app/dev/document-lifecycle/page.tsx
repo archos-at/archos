@@ -150,7 +150,7 @@ function devFile(id: string, filename: string, authoredBy: FileItem['authoredBy'
     displayName: null,
     fileSize: 18_400,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-09-02T07:30:00.000Z',
     errorMessage: null,

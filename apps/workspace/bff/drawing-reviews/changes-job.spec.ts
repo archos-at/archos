@@ -44,7 +44,7 @@ import { revisionItemsOf, type BackendChange, type BackendPage } from './revisio
 const SESSION = { userId: 'anna', organizationId: 'org-1', email: 'anna@office.test' } as AuthorizedSession
 const doc = (id: string, contentType = 'application/pdf') => ({ id, filename: `${id}.pdf`, contentType, publishedVersionId: `${id}-v1` }) as Document
 const version = (id: string, documentId: string, versionNumber: number) =>
-  ({ id, documentId, versionNumber, contentType: 'application/pdf', storageKey: id, storageBucket: null, createdBy: 'anna' }) as unknown as DocumentVersion
+  ({ id, documentId, versionNumber, contentType: 'application/pdf', fileId: id, createdBy: 'anna' }) as unknown as DocumentVersion
 
 const change = (overrides: Partial<BackendChange> = {}): BackendChange => ({
   page: 1,

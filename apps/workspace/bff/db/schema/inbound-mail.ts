@@ -89,9 +89,8 @@ export const inboundMails = pgTable(
     deliveryKey: text('delivery_key'),
     envelopeFrom: text('envelope_from'),
     rawSizeBytes: bigint('raw_size_bytes', { mode: 'number' }),
-    stagingBucket: text('staging_bucket').notNull(),
-    rawStorageKey: text('raw_storage_key'),
-    readStorageKey: text('read_storage_key'),
+    rawFileId: uuid('raw_file_id'),
+    readFileId: uuid('read_file_id'),
     rawScanStatus: text('raw_scan_status').$type<MalwareScanStatus>().notNull().default('pending'),
     rawScanEngine: text('raw_scan_engine'),
     rawScanSignature: text('raw_scan_signature'),
@@ -194,7 +193,7 @@ export const inboundMailParts = pgTable(
     contentType: text('content_type').notNull(),
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     sha256: text('sha256').notNull(),
-    storageKey: text('storage_key'),
+    fileId: uuid('file_id'),
     state: text('state').$type<InboundMailPartState>().notNull().default('waiting'),
     scanStatus: text('scan_status').$type<InboundMailPartScanStatus>().notNull(),
     scanEngine: text('scan_engine'),
@@ -243,7 +242,7 @@ export const inboundMailParts = pgTable(
     claimIdx: index('inbound_mail_parts_claim_idx').on(table.claimExpiresAt).where(sql`${table.state} = 'filing'`),
     endedBytesIdx: index('inbound_mail_parts_ended_bytes_idx')
       .on(table.endedAt)
-      .where(sql`${table.storageKey} IS NOT NULL AND ${table.state} IN ('dismissed', 'expired')`),
+      .where(sql`${table.fileId} IS NOT NULL AND ${table.state} IN ('dismissed', 'expired')`),
     scanFailedIdx: index('inbound_mail_parts_scan_failed_idx')
       .on(table.scannedAt)
       .where(sql`${table.scanStatus} = 'failed'`),

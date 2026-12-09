@@ -46,6 +46,7 @@ export const files = {
     row: {
       queued: 'Waiting',
       uploading: 'Sending',
+      findable: 'Searchable',
       processing: 'Reading',
       ready: 'Citable',
       unchanged: 'Unchanged – already here',
@@ -62,6 +63,7 @@ export const files = {
       stop: 'Stop reading {name}',
       retryAll: 'Retry failed',
       retryFile: 'Try again',
+      open: 'Open',
       dismiss: 'Dismiss {name}',
       dismissAll: 'Dismiss',
     },
@@ -75,7 +77,18 @@ export const files = {
     cancelled: 'Cancelled',
     quarantined: 'Held back',
     unknown: 'Unknown',
-    queuedAhead: '{count, plural, one {Waiting\u00A0· # file ahead} other {Waiting\u00A0· # files ahead}}',
+    queued: 'Waiting',
+    waiting: 'Waiting\u00A0· {reason}',
+    waitingFor: {
+      store_unreachable: 'Storage unreachable',
+      index_unreachable: 'Search index unreachable',
+      provider_busy: 'Reading service busy',
+      provider_refused_payment: 'Reading service account blocked',
+      converter_unreachable: 'Conversion unreachable',
+    },
+    retryAt: 'Tries again at {time}',
+    findable: 'Searchable',
+    findableDetail: 'Can be searched and opened; drawings are still being read',
   },
   toast: {
     ingestionComplete: '“{name}” is now in {productName}’s knowledge — citable',
@@ -234,6 +247,7 @@ export const files = {
       title: 'Read by {productName}',
       documentType: 'Document type',
       pending: '{productName} is still reading this document – its summary and properties appear here once it is done.',
+      findable: '{productName} can already find this document by its text; its drawings are still being read – its summary and properties appear here once it is done.',
     },
     contentTypeNames: {
       text: 'Text',
@@ -362,31 +376,24 @@ export const files = {
     peekFailedAction: 'Details',
   },
   ingestFailure: {
-    rendition_failed: "The PDF preview of this file couldn't be created. Try reading it again, or upload it as a PDF.",
-    drawing_unreadable:
-      "This DXF file couldn't be read or holds no drawing. Export it again as DXF from your CAD program and upload it once more.",
-    download_failed: "The uploaded file couldn't be fetched from storage. Try reading it again, or upload it once more.",
-    interrupted: 'Reading stopped when the service restarted. Read it again to finish.',
-    unreadable_pages:
-      "{failed} of {total} pages couldn't be read. Try reading it again. If that fails too, the PDF is probably damaged.",
-    vision_not_configured:
-      'Scanned pages and images need a vision model, and none is set up. Ask your admins to configure one.',
+    encrypted: 'This file is protected by a password. Save it without the password and upload it again.',
+    unreadable: "This file couldn't be read; it is probably damaged. Export or save it again and upload it once more.",
+    unsupported: "{productName} can't read files of this kind. The file stays stored; upload it as a PDF to make it searchable.",
+    bytes_missing: "The uploaded file couldn't be fetched from storage. Try reading it again, or upload it once more.",
+    refused: 'A service {productName} needs for reading refused this file. Try reading it again; if that fails too, tell support.',
+    crashed: 'Reading this file broke off several times. Try reading it again; if that fails too, tell support.',
+    gave_up: 'Reading this file waited too long for a service that did not answer. Please read it again.',
+    extraction_failed: "This IFC model couldn't be processed. Export it again as IFC from your CAD program and upload it once more.",
     dispatch_failed: "Reading couldn't be started. Try again.",
     allowance_spent:
       "Your office's allowance for reading documents in is used up for this month. The file is stored but not read yet. An admin can raise the monthly limit; then read it again.",
-    timeout: 'Reading took too long and was stopped. Try again. Splitting a very large file helps.',
-    empty: 'No text was found in this file. It may be password-protected, damaged or empty.',
-    deleted: 'The file was deleted while {productName} was reading it.',
     quarantined:
       'This file contains something your office marks as sensitive. {productName} showed it to no model. An office or project admin reviews it and decides whether it stays or is deleted.',
     quarantinedAfterTranscription:
       'This file contains something your office marks as sensitive, found in the text of scanned pages. A vision model read those pages so they could be checked; no other model saw them. An office or project admin reviews it and decides whether it stays or is deleted.',
     quarantinedUnreadable:
       'The content check held this file back. Its reason is not stored or cannot be read. While it is held back, {productName} shows it to no model. An office or project admin reviews it and decides whether it stays or is deleted.',
-    screening_unavailable:
-      "The check for sensitive data couldn't run, so {productName} didn't read this file or show it to any model. Read it again, or an office or project admin decides whether it stays.",
     unknown: "{productName} couldn't read this document, so search can't find it.",
-    details: 'Details',
   },
   screening: {
     reasonTerm: '“{term}” in the text',
@@ -543,7 +550,7 @@ export const files = {
       loadError: 'The access list could not be loaded.',
       savedCustom: '“{name}” now has its own access.',
       savedInherit: '“{name}” now takes the access of its parent folder.',
-      moving: '{count, plural, one {# document is} other {# documents are}} being moved and read again.',
+      moving: '{count, plural, one {# document was} other {# documents were}} moved with the folder’s access.',
       failed:
         '{count, plural, one {# document} other {# documents}} could not be moved yet. Save again to retry.',
       saveError: 'Access could not be changed. Please try again.',
@@ -607,7 +614,7 @@ export const files = {
       project_closed: 'project closed',
       no_write: 'no right to file',
     },
-    restored: '“{name}” is restored. Its documents are being read again.',
+    restored: '“{name}” is restored.',
     restoredToRoot: '“{name}” is restored at the top of the project, because its parent folder is deleted.',
     restoreNameTaken: 'A folder named “{name}” already exists there. Rename it, then restore again.',
     restoreReadOnly: 'It can be restored by someone who could edit the folder.',
@@ -642,7 +649,7 @@ export const files = {
     emptying: '{count, plural, one {# entry is being deleted for good …} other {# entries are being deleted for good …}}',
     emptied: '{count, plural, one {# entry deleted for good.} other {# entries deleted for good.}}',
     restoringMany: '{count, plural, one {# entry is being restored …} other {# entries are being restored …}}',
-    restoredMany: '{count, plural, one {# entry restored.} other {# entries restored.}} Their documents are read again.',
+    restoredMany: '{count, plural, one {# entry restored.} other {# entries restored.}}',
     manyRefused:
       '{count, plural, one {# entry stays} other {# entries stay}} in the bin: a legal hold applies, you lack the right, or a folder of that name already exists there.',
     manyFailed: '{count, plural, one {# entry} other {# entries}} could not be handled. Please try again.',
@@ -3066,8 +3073,7 @@ export const files = {
     more: 'More actions',
     selectionName: 'Selection',
     starting: 'Requesting the ZIP file …',
-    preparing: '{count, plural, one {Preparing a ZIP file with # file …} other {Preparing a ZIP file with # files …}}',
-    ready: '“{name}” is ready and downloading.',
+    downloading: '{count, plural, one {“{name}” with # file is downloading.} other {“{name}” with # files is downloading.}}',
     failed: 'The ZIP file could not be created. Please try again.',
     tooManyFiles: 'Too many files for one ZIP file: at most {max}. Pick fewer files or a subfolder.',
     tooLarge: 'Too large for one ZIP file: at most 1 GB in total. Pick fewer files or a subfolder.',

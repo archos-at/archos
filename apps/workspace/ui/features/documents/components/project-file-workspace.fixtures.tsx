@@ -10,7 +10,7 @@ export const existing: DocumentWireRow = {
   displayName: null,
   fileSize: 10,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-14T09:00:00.000Z',
   errorMessage: null,

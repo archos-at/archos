@@ -27,6 +27,7 @@ import { newThreadLocaleFor } from '@/lib/mail-thread/thread-locale'
 import { readArchivePage, UnreadableArchiveError, type ArchiveItem, type ArchiveRef } from './archive-client'
 import {
   MAIL_IMPORT_PAGE_SIZE,
+  MAIL_IMPORT_PART_BYTES,
   MAIL_IMPORT_RENDER_BUDGET_MS,
   MAIL_IMPORT_RETRY_BACKOFF_MINUTES,
   MAIL_IMPORT_ROOT_FOLDER,
@@ -49,8 +50,7 @@ import {
 } from './filing'
 import { archiveFolderName } from './naming'
 import * as repository from './repository'
-import { discardStaging } from './service'
-import { archiveUrlForBackend } from './staging'
+import { discardStaging, heldParts } from './service'
 import { importBatchWithRoom, openImportBatch, sealImportBatch } from './upload-batch'
 
 class PermanentImportFailure extends Error {
@@ -227,8 +227,9 @@ async function startSlice(
     )
   }
   const archive: ArchiveRef = {
-    key: running.stagingKey,
-    url: await archiveUrlForBackend({ bucket: running.stagingBucket, key: running.stagingKey }),
+    organizationId: running.organizationId,
+    parts: heldParts(running.partFileIds),
+    partSize: MAIL_IMPORT_PART_BYTES,
     size: Number(running.sizeBytes),
   }
   const request = new Request('http://bff-jobs.internal/mail-import', { headers: { 'user-agent': 'piloti-mail-import' } })

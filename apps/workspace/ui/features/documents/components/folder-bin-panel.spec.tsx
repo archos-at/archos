@@ -150,7 +150,7 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     expect(screen.getByTestId('bin-toolbar')).toHaveTextContent('2 selected')
     await userEvent.click(screen.getByTestId('bin-restore-selected'))
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 entries restored. Their documents are read again.', { id: 'run-toast' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 entries restored.', { id: 'run-toast' }))
     expect(fetchSpy.mock.calls[0][0]).toBe('/api/documents/bin-entry-runs')
     expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toEqual({
       scope: 'project',

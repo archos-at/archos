@@ -37,6 +37,7 @@ jobs:
       cms: ${{ steps.filter.outputs.cms || 'false' }}
       infra: ${{ steps.filter.outputs.infra || 'false' }}
       packages: ${{ steps.filter.outputs.packages || 'false' }}
+      files: ${{ steps.filter.outputs.files || 'false' }}
       migrations: ${{ steps.filter.outputs.migrations || 'false' }}
       sast: ${{ steps.filter.outputs.sast || 'false' }}
       runner_e2e: ${{ steps.filter.outputs.runner_e2e || 'false' }}
@@ -305,7 +306,7 @@ jobs:
           semgrep ci --json-output=semgrep.json
           --exclude-rule javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
         env:
-          SEMGREP_RULES: p/default p/javascript p/typescript p/python p/secrets p/github-actions
+          SEMGREP_RULES: p/default p/javascript p/typescript p/python p/rust p/secrets p/github-actions
           GH_TOKEN: ${{ github.token }}
       - name: Findings summary
         if: always()
@@ -710,6 +711,58 @@ jobs:
       - name: code-runner (workerd isolate suite)
         run: task runner:test
 
+  files:
+    name: Files (rustfmt, clippy, tests, index on real stores)
+    needs: changes
+    if: needs.changes.outputs.files == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-task
+      - name: Restore the crates and what they compiled to
+        id: crates
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            apps/files/target
+          key: files-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-${{ hashFiles('apps/files/Cargo.lock') }}
+          restore-keys: |
+            files-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-
+      - name: Install the pinned toolchain and fetch the locked crates
+        run: task files:install
+      - name: Format and lint (rustfmt, clippy with warnings as errors)
+        run: task files:lint
+      - name: Tests that need no store
+        run: task files:test
+      - name: Start the vector store and the cache
+        run: task files:stores:up
+      - name: The search index against the real stores
+        run: task files:test:index
+      - name: Keep the crates for the next run
+        if: github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            apps/files/target
+          key: ${{ steps.crates.outputs.cache-primary-key }}
+
   runner-e2e:
     name: Code runner end to end (execute tool)
     needs: changes
@@ -908,7 +961,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, site, cms, infra, packages, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, site, cms, infra, packages, files, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -966,7 +1019,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, site, cms, infra, infra-preview, packages, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, site, cms, infra, infra-preview, packages, files, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

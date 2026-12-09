@@ -16,7 +16,7 @@ vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }
 vi.mock('@/lib/inbox/repository', () => ({ recipientsHoldingGroup: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn().mockResolvedValue(0) }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), findRevisionCounterparts: vi.fn() }))
-vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn(), refreshCollectionFiles: vi.fn() }))
+vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn(), refreshRevisionLinkNames: vi.fn() }))
 vi.mock('./version-repository', () => ({ findPublishedVersion: vi.fn(), findPreviousVersion: vi.fn() }))
 vi.mock('@/lib/revision-notice/queue', () => ({ planRevisionNotice: vi.fn(), insertRevisionNotice: vi.fn() }))
 vi.mock('@/lib/drawing-reviews/changes-queue', async (importOriginal) => ({
@@ -67,7 +67,7 @@ import {
   notifyNewRevision,
   openMarksFacts,
 } from './revision-notify'
-import { readRevisionLinkNames, refreshCollectionFiles } from './reconcile-status'
+import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import { findDocumentInOrg, findRevisionCounterparts } from './repository'
 import { findPreviousVersion, findPublishedVersion } from './version-repository'
 
@@ -156,8 +156,8 @@ beforeEach(() => {
   vi.mocked(findPreviousVersion).mockReset()
   vi.mocked(readRevisionLinkNames).mockReset()
   vi.mocked(readRevisionLinkNames).mockResolvedValue(null)
-  vi.mocked(refreshCollectionFiles).mockReset()
-  vi.mocked(refreshCollectionFiles).mockResolvedValue(undefined)
+  vi.mocked(refreshRevisionLinkNames).mockReset()
+  vi.mocked(refreshRevisionLinkNames).mockResolvedValue(undefined)
   vi.mocked(findRevisionCounterparts).mockReset()
   vi.mocked(findRevisionCounterparts).mockResolvedValue([])
   committedClaims.length = 0
@@ -746,8 +746,8 @@ describe('announceSettledVersions — a link written at ingestion', () => {
   it('reads the collection listing fresh, once per collection, before it looks at the names', async () => {
     await announceSettledVersions('org-1', ['doc-b', 'doc-b'])
 
-    expect(refreshCollectionFiles).toHaveBeenCalledTimes(1)
-    expect(refreshCollectionFiles).toHaveBeenCalledWith('proj_abc')
+    expect(refreshRevisionLinkNames).toHaveBeenCalledTimes(1)
+    expect(refreshRevisionLinkNames).toHaveBeenCalledWith('proj_abc')
   })
 
   it('says nothing when the backend lists no replaced document, or the name resolves to nothing screened', async () => {

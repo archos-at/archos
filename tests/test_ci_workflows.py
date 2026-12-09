@@ -56,7 +56,7 @@ CI = load("ci.yml")
 JOBS = CI["jobs"]
 PLAN = JOBS["changes"]
 STEPS = {step["id"]: step for step in PLAN["steps"] if "id" in step}
-TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "sast", "skills", "runner_e2e"]
+TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "files", "sast", "skills", "runner_e2e"]
 BUILD = json.dumps([{"name": "backend"}])
 
 
@@ -464,6 +464,31 @@ def test_the_agent_engine_job_runs_when_the_script_it_calls_changes():
     assert "ci/hatchet_engine.sh" in filters["packages"]
 
 
+def test_the_files_job_holds_no_secret_so_no_test_can_reach_a_paid_provider():
+    job = json.dumps(JOBS["files"])
+
+    assert "secrets." not in job
+    assert "_API_KEY" not in job
+    assert JOBS["files"]["permissions"] == {"contents": "read"}
+
+
+def test_the_files_job_runs_the_tasks_a_contributor_runs():
+    runs_tasks = [task for step in JOBS["files"]["steps"] for task in TASK.findall(step.get("run", ""))]
+
+    assert runs_tasks == ["files:install", "files:lint", "files:test", "files:stores:up", "files:test:index"]
+
+
+def test_the_files_job_saves_its_crates_only_after_a_miss_on_a_push():
+    steps = JOBS["files"]["steps"]
+    restore = next(step for step in steps if step.get("id") == "crates")
+    save = next(step for step in steps if "actions/cache/save" in step.get("uses", ""))
+
+    assert save["if"] == "github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'"
+    assert save["with"]["path"] == restore["with"]["path"]
+    assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
+    assert "Cargo.lock" not in restore["with"]["restore-keys"]
+
+
 def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
     steps = JOBS["release-notes"]["steps"]
     lint = next(step for step in steps if step.get("name") == "Release notes (lint)")
@@ -670,6 +695,33 @@ def test_a_pull_request_must_not_take_away_what_a_rollback_reads():
     assert "migration:contract" in step["run"] and "labels" not in step["if"]
     labels = yaml.safe_load((WORKFLOWS.parent / "labels.yml").read_text(encoding="utf-8"))
     assert "migration:contract" in {label["name"] for label in labels}
+
+
+def test_the_pr_workflow_starts_on_pull_request_with_no_third_party_action():
+    workflow = load("pr.yml")
+    assert set(workflow["on"]) == {"pull_request"}
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            assert step.get("uses", "actions/").startswith("actions/"), step["uses"]
+
+
+def test_the_pr_title_must_be_a_conventional_commit():
+    code = load("pr.yml")["jobs"]["title"]["steps"][0]["run"]
+
+    def verdict(title: str) -> bool:
+        import os
+
+        os.environ["TITLE"] = title
+        try:
+            exec(code, {})  # noqa: S102 - our own workflow's script
+        except SystemExit:
+            return False
+        return True
+
+    for good in ("feat: a thing", "fix(ui): a thing", "refactor(be)!: drop x", "ci: a [bracket] in it"):
+        assert verdict(good), good
+    for bad in ("Feat: a thing", "feature: x", "fix:x", "fix: ", "fix(): x", "fix(a b): x", "update stuff", ""):
+        assert not verdict(bad), bad
 
 
 def test_no_pull_request_can_skip_ci_on_its_merge_commit():
@@ -963,6 +1015,7 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
 
     assert hosted == {
         "packages",
+        "files",
         "image",
         "image-push",
         "publish",

@@ -70,7 +70,7 @@ const PREVIEW_FIXTURE: FileItem = {
   displayName: null,
   fileSize: 2_400_000,
   contentType: 'image/png',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2024-01-15T09:00:00Z',
   errorMessage: null,

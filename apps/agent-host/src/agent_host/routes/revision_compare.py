@@ -218,7 +218,7 @@ class RevisionCompareResponse(BaseModel):
 
 
 def _vision_settings(organization_id: str | None) -> ResolvedCredential:
-    from knowledge_layer.ingest import resolve_vlm_credential
+    from knowledge_layer.vision_credentials import resolve_vlm_credential
 
     cred = resolve_vlm_credential(organization_id)
     if not organization_id:

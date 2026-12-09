@@ -9,7 +9,6 @@ from knowledge_layer.sheet import reader
 from knowledge_layer.sheet.reader import DASHED
 from knowledge_layer.sheet.reader import FILL_EDGE
 from knowledge_layer.sheet.reader import SheetTooLarge
-from knowledge_layer.sheet.reader import read_characters
 from knowledge_layer.sheet.reader import read_sheet
 from knowledge_layer.sheet.reader import sheet_format
 from knowledge_layer_testing.pdf_fixtures import build_plan_set_pdf
@@ -57,7 +56,7 @@ def test_a_character_lands_where_the_viewer_shows_it(rotate):
     page.text(200, 100, "7", size=10)
     pdf = build_sheet_pdf([page])
 
-    ((text, origin_x, origin_y, x0, y0, x1, y1, *_),) = read_characters(pdf, 1)["characters"]
+    ((text, origin_x, origin_y, x0, y0, x1, y1, *_),) = read_sheet(pdf, 1)["characters"]
 
     assert text == "7"
     assert (origin_x, origin_y) == pytest.approx(_oracle(pdf, 200, 100), abs=0.02)
@@ -69,7 +68,7 @@ def test_a_characters_direction_follows_the_page_rotation(rotate, expected):
     page = SheetPage(rotate=rotate)
     page.text(200, 100, "7")
 
-    character = read_characters(build_sheet_pdf([page]), 1)["characters"][0]
+    character = read_sheet(build_sheet_pdf([page]), 1)["characters"][0]
 
     assert character[7:9] == pytest.approx(expected, abs=1e-6)
 
@@ -78,7 +77,7 @@ def test_text_that_advances_upward_reads_upward():
     page = SheetPage()
     page.text(200, 100, "7", angle=90)
 
-    character = read_characters(build_sheet_pdf([page]), 1)["characters"][0]
+    character = read_sheet(build_sheet_pdf([page]), 1)["characters"][0]
 
     assert character[7:9] == pytest.approx((0, -1), abs=1e-6)
 
@@ -248,15 +247,6 @@ def test_a_page_over_the_segment_bound_is_refused_with_the_bound(monkeypatch):
     assert refused.value.segments == 10
 
 
-def test_reading_characters_walks_no_path(monkeypatch):
-    page = SheetPage()
-    page.line(10, 10, 50, 10)
-    page.text(100, 100, "A")
-    monkeypatch.setattr(reader, "_walk", lambda *_: pytest.fail("look reads characters only"))
-
-    assert [c[0] for c in read_characters(build_sheet_pdf([page]), 1)["characters"]] == ["A"]
-
-
 def test_a_page_the_document_does_not_have_is_a_value_error():
     with pytest.raises(ValueError, match="page 3"):
         read_sheet(build_sheet_pdf([SheetPage()]), 3)
@@ -301,22 +291,17 @@ def test_a_characters_advance_is_the_glyphs_own_at_any_angle(angle):
     page = SheetPage()
     page.text(400, 400, "8", size=10, angle=angle)
 
-    character = read_characters(build_sheet_pdf([page]), 1)["characters"][0]
+    character = read_sheet(build_sheet_pdf([page]), 1)["characters"][0]
 
     assert character[10] == pytest.approx(5.56, abs=0.8 if angle % 90 == 45 else 0.05)
     assert character[9] == pytest.approx(10.0)
 
 
 def test_a_text_layer_past_the_bound_is_refused_whole(monkeypatch: pytest.MonkeyPatch) -> None:
-    from knowledge_layer.sheet import crop_text
-
     page = SheetPage()
     page.text(50, 400, "12345", size=9)
     pdf = build_sheet_pdf([page])
     monkeypatch.setattr(reader, "MAX_CHARACTERS_PER_PAGE", 4)
 
     with pytest.raises(reader.TextTooLarge):
-        reader.read_characters(pdf, 1)
-    with pytest.raises(reader.TextTooLarge):
         reader.read_sheet(pdf, 1)
-    assert crop_text.read_crop_text(pdf, 1) is None  # a look shows its image and no partial text

@@ -61,8 +61,7 @@ function projectDocument(overrides: Partial<Document> = {}): Document {
     screeningOutcome: 'clean',
     contentHash: 'hash-1',
     screenedHash: 'hash-1',
-    storageKey: 'org-1/project-1/doc-1.pdf',
-    storageBucket: null,
+    fileId: '00000000-0000-4000-8000-0000000000c1',
     contentType: 'application/pdf',
     ...overrides,
   } as unknown as Document

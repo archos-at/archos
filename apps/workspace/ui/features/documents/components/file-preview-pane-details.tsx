@@ -36,6 +36,7 @@ import { AskColleagueButton, HeldReview, ReaderDetails } from './file-preview-re
 import { IfcFileFacts } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 import { MailThreadTab, ThreadRailViews } from './mail-thread'
+import { isFindable } from '../lib/in-flight-wording'
 
 export function FilePreviewDetailsPanel({ controller, detailsLead }: { controller: FilePreviewController; detailsLead?: ReactNode }) {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = controller
@@ -219,7 +220,7 @@ export function FilePreviewDetailsPanel({ controller, detailsLead }: { controlle
                       </>
                     ) : (
                       <p className="text-muted-foreground p-3 text-xs leading-relaxed">
-                        {t('preview.indexed.pending')}
+                        {isFindable(file.inFlight) ? t('preview.indexed.findable') : t('preview.indexed.pending')}
                       </p>
                     )}
                   </InspectorGroup>

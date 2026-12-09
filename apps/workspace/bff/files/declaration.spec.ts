@@ -1,0 +1,310 @@
+/**
+ * @vitest-environment node
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/files/client', async () => {
+  const { FilesRefusal } = await vi.importActual<typeof import('./client')>('./client')
+  return { FilesRefusal, files: { declareMany: vi.fn(), declare: vi.fn() } }
+})
+vi.mock('./changes', () => ({ applyFilesStates: vi.fn().mockResolvedValue([]) }))
+vi.mock('../analytics/ingest-events', () => ({ announceIngestStarted: vi.fn() }))
+vi.mock('../documents/repository/ingest-state', () => ({
+  listDeclarableDocuments: vi.fn(),
+  markDocumentIngestFailed: vi.fn().mockResolvedValue(true),
+  stampDeclarations: vi.fn(),
+}))
+vi.mock('../documents/repository/mutations', () => ({
+  markDocumentProcessing: vi.fn().mockResolvedValue(true),
+  setDocumentBackgroundJob: vi.fn().mockResolvedValue(true),
+}))
+vi.mock('../base-knowledge/text-guard', () => ({
+  heldAmong: vi.fn().mockResolvedValue(new Set()),
+  copyMarkForIngest: vi.fn().mockResolvedValue(null),
+}))
+vi.mock('../budgets/ingest-allowance', () => ({ ingestAllowanceSpent: vi.fn().mockResolvedValue(false) }))
+vi.mock('../cross-project/project-facts-mirror', () => ({ projectFactsForIngest: vi.fn().mockResolvedValue(null) }))
+vi.mock('../documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn().mockResolvedValue('Pläne') }))
+vi.mock('../documents/version-ingest', () => ({ agentProvenance: vi.fn() }))
+vi.mock('../documents/version-repository', () => ({ findPublishedVersion: vi.fn() }))
+vi.mock('../jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job-ifc' }) }))
+vi.mock('../jobs-queue/repository', () => ({ findOpenJobId: vi.fn().mockResolvedValue(null) }))
+vi.mock('../upload-screening/service', () => ({ filesScreeningFor: vi.fn().mockResolvedValue({ check: 'off' }) }))
+
+import type { Document } from '@/lib/db/schema/documents'
+import type { FilesDeclaredAs } from '@/lib/files-contract.generated'
+import { makeDocument } from '@/test-utils/db-fixtures'
+import { heldAmong } from '../base-knowledge/text-guard'
+import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
+import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
+import { announceIngestStarted } from '../analytics/ingest-events'
+import { listDeclarableDocuments, markDocumentIngestFailed, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
+import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
+import { agentProvenance } from '../documents/version-ingest'
+import { findPublishedVersion } from '../documents/version-repository'
+import { enqueueJob } from '../jobs-queue/enqueue'
+import { filesScreeningFor } from '../upload-screening/service'
+import { applyFilesStates } from './changes'
+import { FilesRefusal, files } from './client'
+import { declareDocuments } from './declaration'
+import { FILE_ID, filesDocument } from './files-document.fixtures'
+
+const ORG = 'org-1'
+const DIGEST = '00000000-0000-4000-8000-0000000000d1'
+const PUBLISHED = '00000000-0000-4000-8000-0000000000e1'
+
+function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument, 'document'>> = {}): DeclarableDocument {
+  return {
+    document: makeDocument({
+      id: 'doc-1',
+      fileId: FILE_ID,
+      filename: 'plan.pdf',
+      collectionName: 'proj_one',
+      status: 'uploaded',
+      contentHash: 'sha256:aa',
+      authoredBy: 'user',
+      ...document,
+    }),
+    inTheBin: false,
+    publishedFileId: null,
+    publishedContentHash: null,
+    digestFileId: null,
+    ...extra,
+  }
+}
+
+function declared(): FilesDeclaredAs[] {
+  return vi.mocked(files.declareMany).mock.calls.flatMap(([, documents]) => documents)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(stampDeclarations).mockResolvedValue(new Map())
+  vi.mocked(files.declareMany).mockImplementation(async (_organizationId, documents) =>
+    documents.map((document) => filesDocument(document.id, { state: 'queued' }, { file: document.file }))
+  )
+})
+
+describe('declareDocuments', () => {
+  it('declares an upload searchable, on its own file, in its collection and folder, and applies the answer as a read', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({})])
+
+    const answered = await declareDocuments(ORG, ['doc-1', 'doc-1'])
+
+    expect(listDeclarableDocuments).toHaveBeenCalledWith(ORG, ['doc-1'])
+    expect(declared()).toEqual([
+      {
+        id: 'doc-1',
+        file: FILE_ID,
+        scope: 'proj_one',
+        name: 'plan.pdf',
+        folder: 'Pläne',
+        wanted: 'searchable',
+        round: 0,
+        reading: { priority: 'normal', facts: { filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
+      },
+    ])
+    expect(stampDeclarations).toHaveBeenCalledWith(ORG, [
+      {
+        documentId: 'doc-1',
+        metadata: { filesFile: FILE_ID, filesRound: 0, ingestContentHash: 'sha256:aa', filesReadDeclaredAt: expect.any(String) },
+        reads: true,
+      },
+    ])
+    expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read')
+  })
+
+  it('counts and announces a read the declaration starts, and none for a document only placed or kept', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([
+      row({ id: 'new' }),
+      row({ id: 'read', status: 'completed' }),
+      row({ id: 'archived', lifecycle: 'archived' }),
+    ])
+    vi.mocked(stampDeclarations).mockResolvedValue(new Map([['new', 3]]))
+
+    await declareDocuments(ORG, ['new', 'read', 'archived'])
+
+    expect(
+      vi.mocked(stampDeclarations).mock.calls[0][1].map(({ documentId, reads, metadata }) => ({
+        documentId,
+        reads,
+        timed: 'filesReadDeclaredAt' in metadata,
+      }))
+    ).toEqual([
+      { documentId: 'new', reads: true, timed: true },
+      { documentId: 'read', reads: false, timed: false },
+      { documentId: 'archived', reads: false, timed: false },
+    ])
+    expect(vi.mocked(announceIngestStarted).mock.calls).toEqual([[ORG, { documentId: 'new', filename: 'plan.pdf', attempt: 3, round: 0 }]])
+  })
+
+  it('announces no start for a declaration the file service did not take', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({})])
+    vi.mocked(files.declareMany).mockRejectedValue(new Error('the file service is down'))
+
+    await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow('the file service is down')
+
+    expect(announceIngestStarted).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['archived', row({ lifecycle: 'archived' })],
+    ['in the bin', row({}, { inTheBin: true })],
+    ['a BCF file', row({ filename: 'issues.bcf' })],
+    ['an agent draft never published', row({ authoredBy: 'agent', authoredByProducer: 'agent_document' })],
+    ['stopped', row({ status: 'cancelled' })],
+  ])('declares a document only kept when it is %s', async (_label, declarable) => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([declarable])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared().map((document) => document.wanted)).toEqual(['kept'])
+  })
+
+  it('keeps an office shelf text whose licence holds it, and reads a stopped document again when asked', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'held', scope: 'office_shelf' }), row({ id: 'stopped', status: 'cancelled' })])
+    vi.mocked(heldAmong).mockResolvedValue(new Set(['held']))
+
+    await declareDocuments(ORG, ['held', 'stopped'], { readAgain: true })
+
+    expect(declared().map(({ id, wanted }) => ({ id, wanted }))).toEqual([
+      { id: 'held', wanted: 'kept' },
+      { id: 'stopped', wanted: 'searchable' },
+    ])
+  })
+
+  it('raises the round to read a document again, and only then', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ status: 'completed', metadata: { filesRound: 2 } })])
+
+    await declareDocuments(ORG, ['doc-1'])
+    await declareDocuments(ORG, ['doc-1'], { readAgain: true, priority: 'bulk' })
+
+    expect(declared().map(({ round, reading }) => ({ round, priority: reading.priority }))).toEqual([
+      { round: 2, priority: 'normal' },
+      { round: 3, priority: 'bulk' },
+    ])
+  })
+
+  it('sends the screening the office set, released bytes included', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ screeningReleasedHash: 'sha256:aa' })])
+    vi.mocked(filesScreeningFor).mockResolvedValue({ check: 'released', sha256: 'aa' })
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(filesScreeningFor).toHaveBeenCalledWith(ORG, expect.objectContaining({ contentHash: 'sha256:aa', screeningReleasedHash: 'sha256:aa' }))
+    expect(declared()[0].reading.screening).toEqual({ check: 'released', sha256: 'aa' })
+  })
+
+  it('declares nothing when the screening policy cannot be read, and fails the documents it would have read', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({})])
+    vi.mocked(filesScreeningFor).mockRejectedValueOnce(new Error('settings unreadable'))
+
+    await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow(/settings unreadable/)
+
+    expect(files.declareMany).not.toHaveBeenCalled()
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('doc-1', ORG, 'dispatch_failed')
+  })
+
+  it('fails what would be read once the month’s allowance is spent, and still declares what is only kept', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'new' }), row({ id: 'kept', lifecycle: 'archived' })])
+    vi.mocked(ingestAllowanceSpent).mockResolvedValueOnce(true)
+
+    await declareDocuments(ORG, ['new', 'kept'])
+
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent')
+    expect(declared().map((document) => document.id)).toEqual(['kept'])
+  })
+
+  it('leaves a held document alone: only a release declares it again', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ status: 'quarantined' })])
+
+    await expect(declareDocuments(ORG, ['doc-1'])).resolves.toEqual([])
+    expect(files.declareMany).not.toHaveBeenCalled()
+  })
+
+  it('extracts an IFC model first, and declares its digest once it has one', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValueOnce([row({ filename: 'haus.ifc', projectId: null })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(files.declareMany).not.toHaveBeenCalled()
+    expect(markDocumentProcessing).toHaveBeenCalledWith('doc-1', ORG)
+    expect(enqueueJob).toHaveBeenCalledWith({
+      kind: 'bim_extract',
+      organizationId: ORG,
+      payload: { projectId: null, documentId: 'doc-1', filename: 'haus.ifc', fileId: FILE_ID },
+    })
+    expect(setDocumentBackgroundJob).toHaveBeenCalledWith('doc-1', ORG, 'job-ifc')
+
+    vi.mocked(listDeclarableDocuments).mockResolvedValueOnce([row({ filename: 'haus.ifc', status: 'processing' }, { digestFileId: DIGEST })])
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()).toEqual([expect.objectContaining({ file: DIGEST, wanted: 'searchable' })])
+  })
+
+  it('declares a published agent document on the published file, with its authorship and the hash judged for it', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([
+      row({ authoredBy: 'agent', authoredByProducer: 'agent_document' }, { publishedFileId: PUBLISHED, publishedContentHash: 'sha256:pub' }),
+    ])
+    vi.mocked(findPublishedVersion).mockResolvedValue({ id: 'ver-1' } as Awaited<ReturnType<typeof findPublishedVersion>>)
+    vi.mocked(agentProvenance).mockResolvedValue({ approved_by: 'Maria Huber', approved_at: '2026-12-01T00:00:00.000Z', producer: 'agent_document' })
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0]).toMatchObject({
+      file: PUBLISHED,
+      wanted: 'searchable',
+      reading: { facts: { written_by_agent: { approved_by: 'Maria Huber', producer: 'agent_document' } } },
+    })
+    expect(stampDeclarations).toHaveBeenCalledWith(ORG, [expect.objectContaining({ metadata: expect.objectContaining({ ingestContentHash: 'sha256:pub' }) })])
+  })
+
+  it('tells the service a document was filed from a mail, and the facts of its project', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ projectId: 'proj-1', metadata: { filingChoice: { mailOrigin: { messageId: 'm-1' } } } })])
+    const project = {
+      status: 'active' as const,
+      facts: { federal_state: 'state-1', building_class: [3], construction_method: [], uses: ['residential'], work_type: [] },
+    }
+    vi.mocked(projectFactsForIngest).mockResolvedValue(project)
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0].reading.facts).toEqual({ filed_mail: true, superseded: false, project })
+  })
+
+  it('tells the service what a person decided: tags, topics, the chosen Dokumentart and that a newer Fassung replaced it', async () => {
+    const metadata = {
+      ingestContentHash: 'sha256:aa',
+      personTags: ['Brandschutz'],
+      personTopics: ['Fluchtweg'],
+      supersededBy: 'doc-2',
+      filingChoice: { documentType: 'Grundriss' },
+    }
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ metadata })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0].reading.facts).toMatchObject({
+      tags: ['Brandschutz'],
+      topics: ['Fluchtweg'],
+      type_tag: 'Grundriss',
+      superseded: true,
+    })
+  })
+
+  it('declares one at a time after a refusal, and fails only a document whose bytes the service does not have', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'kept-bytes' }), row({ id: 'lost-bytes' })])
+    vi.mocked(files.declareMany).mockRejectedValueOnce(
+      new FilesRefusal('declare_many', 404, { error: 'no_such_file', message: 'no such file' })
+    )
+    vi.mocked(files.declare).mockImplementation(async (_organizationId, id, document) => {
+      if (id === 'lost-bytes') throw new FilesRefusal('declare', 404, { error: 'no_such_file', message: 'no such file' })
+      return filesDocument(id, { state: 'queued' }, { file: document.file })
+    })
+
+    const answered = await declareDocuments(ORG, ['kept-bytes', 'lost-bytes'])
+
+    expect(answered.map((document) => document.id)).toEqual(['kept-bytes'])
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
+  })
+})

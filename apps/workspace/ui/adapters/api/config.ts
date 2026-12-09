@@ -4,8 +4,6 @@ interface ApiConfig {
   baseUrl: string
   healthUrl: string
   timeout: number
-  documentsBaseUrl: string
-  collectionsUrl: string
 }
 
 const isServer = typeof window === 'undefined'
@@ -25,8 +23,6 @@ export const apiConfig: ApiConfig = {
   baseUrl: getBackendUrl(),
   healthUrl: `${getBackendUrl()}/health`,
   timeout: 30000,
-  documentsBaseUrl: `${getBackendUrl()}/v1`,
-  collectionsUrl: `${getBackendUrl()}/v1/collections`,
 }
 
 export const checkBackendHealth = async (): Promise<boolean> => {

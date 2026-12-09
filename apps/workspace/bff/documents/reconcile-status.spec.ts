@@ -1,456 +1,137 @@
 /**
  * @vitest-environment node
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/db', () => ({
-  getDb: vi.fn(),
-}))
+vi.mock('@/lib/files/client', () => ({ files: { states: vi.fn() } }))
+vi.mock('@/lib/files/changes', () => ({ applyFilesStates: vi.fn() }))
+vi.mock('./repository/reconcile', () => ({ rememberReading: vi.fn().mockResolvedValue(true) }))
 
-vi.mock('@/lib/upload-batches/settle', () => ({ onDocumentsSettled: vi.fn().mockResolvedValue(undefined) }))
+import { applyFilesStates, type AppliedFilesDocument } from '@/lib/files/changes'
+import { files } from '@/lib/files/client'
+import { documentFacts, filesDocument, learned, searchable } from '@/lib/files/files-document.fixtures'
+import { makeDocument } from '@/test-utils/db-fixtures'
+import { reconcileDocumentStatuses } from './reconcile-status'
+import { rememberReading } from './repository/reconcile'
 
-const captureServer = vi.hoisted(() => vi.fn(() => true))
-vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer, getPosthogServer: () => null }))
+const ORG = 'org-1'
 
-vi.mock('./shelf-live', () => ({ publishShelfChanged: vi.fn() }))
-
-vi.mock('@/lib/search/facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(0) }))
-vi.mock('@/lib/search/facets-repository', () => ({ listCollectionDocumentsForProjection: vi.fn().mockResolvedValue([]) }))
-
-const findIngestAnnouncementFacts = vi.hoisted(() => vi.fn(async () => new Map<string, { attempt: number | null; uploadBatchId: string | null }>()))
-vi.mock('./repository', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./repository')>()),
-  findIngestAnnouncementFacts,
-}))
-
-import { makeDbMock, makeRow, mockFetch, batchResponse, collectionResponse } from './reconcile-status.fixtures'
-import { reconcileDocumentStatuses, clearCollectionFilesCache } from './reconcile-status'
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(applyFilesStates).mockResolvedValue([])
+})
 
 describe('reconcileDocumentStatuses', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', mockFetch)
-    mockFetch.mockReset()
-    clearCollectionFilesCache()
-  })
+  it('asks the file service about the rows, applies its answers as the push does, and shows what reading learned', async () => {
+    const read = filesDocument('doc-read', searchable({ learned: learned(documentFacts('Bescheid über die Baubewilligung', 'Bescheid')) }))
+    vi.mocked(files.states).mockResolvedValue([read, filesDocument('doc-queued', { state: 'queued' })])
+    vi.mocked(applyFilesStates).mockResolvedValue([
+      {
+        told: read,
+        before: makeDocument({ id: 'doc-read', status: 'pending' }),
+        after: makeDocument({ id: 'doc-read', status: 'completed', screeningOutcome: 'clean' }),
+      } satisfies AppliedFilesDocument,
+    ])
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.clearAllMocks()
-  })
-
-  it('preserves terminal statuses and never issues a status batch call for them', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(collectionResponse([{ file_name: 'plan.pdf', status: 'success' }]))
-    const rows = [makeRow({ status: 'completed' }), makeRow({ id: 'doc-2', status: 'failed' })]
-
-    const result = await reconcileDocumentStatuses(rows, 'org-1', 'read')
-
-    expect(result.map((r) => r.status)).toEqual(['completed', 'failed'])
-    expect(db.update).not.toHaveBeenCalled()
-    expect(mockFetch).not.toHaveBeenCalledWith(
-      expect.stringContaining('/v1/documents/status/batch'),
-      expect.anything()
-    )
-  })
-
-  it('marks a row completed when the ingestion job completed', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(
-      batchResponse({
-        'job-1': { status: 'completed', file_details: [{ file_name: 'plan.pdf', status: 'success' }] },
-      })
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/v1/documents/status/batch'),
-      expect.objectContaining({ method: 'POST' })
-    )
-    expect(result.status).toBe('completed')
-    expect(result.errorMessage).toBeNull()
-    expect(db.update).toHaveBeenCalledTimes(2)
-    expect(db.set).toHaveBeenNthCalledWith(1, expect.objectContaining({ status: 'completed', errorMessage: null }))
-    expect(db.set).toHaveBeenNthCalledWith(2, { screenedHash: 'sha256:judged' })
-  })
-
-  it('settles a bulk upload larger than the backend takes in one status call', async () => {
-    makeDbMock()
-    const calls: number[] = []
-    mockFetch.mockImplementation(async (url: string, init?: { body?: string }) => {
-      if (!url.includes('/v1/documents/status/batch')) return collectionResponse([])
-      const ids = (JSON.parse(init?.body ?? '{}') as { job_ids: string[] }).job_ids
-      calls.push(ids.length)
-      if (ids.length > 200) return { ok: false, status: 422, json: () => Promise.resolve({}) }
-      return batchResponse(
-        Object.fromEntries(ids.map((id) => [id, { status: 'completed', file_details: [{ file_name: 'plan.pdf', status: 'success' }] }]))
-      )
-    })
-    const rows = Array.from({ length: 309 }, (_, i) =>
-      makeRow({ id: `doc-${i}`, metadata: { ingestJobId: `job-${i}` } })
-    )
-
-    const result = await reconcileDocumentStatuses(rows, 'org-1', 'read')
-
-    expect(Math.max(...calls)).toBeLessThanOrEqual(200)
-    expect(result.filter((r) => r.status === 'completed')).toHaveLength(309)
-  })
-
-  it('settles a row whose job the backend forgot, and which was never indexed, once it is two days old', async () => {
-    const db = makeDbMock()
-    mockFetch.mockImplementation(async (url: string) =>
-      url.includes('/v1/documents/status/batch') ? batchResponse({ 'job-1': null, 'job-2': null }) : collectionResponse([])
-    )
-    const old = new Date(Date.now() - 3 * 24 * 60 * 60_000)
-    const recent = new Date(Date.now() - 60 * 60_000)
-
-    const [lost, waiting] = await reconcileDocumentStatuses(
+    const rows = await reconcileDocumentStatuses(
       [
-        makeRow({ updatedAt: old }),
-        makeRow({ id: 'doc-2', metadata: { ingestJobId: 'job-2' }, updatedAt: recent }),
+        { id: 'doc-read', status: 'pending', screeningOutcome: null },
+        { id: 'doc-queued', status: 'pending', screeningOutcome: null },
       ],
-      'org-1',
+      ORG,
       'read'
     )
 
-    expect(lost.status).toBe('failed')
-    expect(lost.errorMessage).toMatch(/^interrupted:/)
-    expect(waiting.status).toBe('pending')
-    expect(db.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', ingestFailureCategory: 'transient', ingestRetryable: true })
-    )
+    expect(files.states).toHaveBeenCalledWith(ORG, ['doc-read', 'doc-queued'])
+    expect(applyFilesStates).toHaveBeenCalledWith(ORG, [read, expect.objectContaining({ id: 'doc-queued' })], 'read')
+    expect(rows).toEqual([
+      expect.objectContaining({
+        id: 'doc-read',
+        status: 'completed',
+        screeningOutcome: 'clean',
+        summary: 'Bescheid über die Baubewilligung',
+        tags: ['Bescheid'],
+        inFlight: null,
+      }),
+      { id: 'doc-queued', status: 'pending', screeningOutcome: null, inFlight: { stage: 'queued' } },
+    ])
+    expect(rows[0]).not.toHaveProperty('filename')
   })
 
-  it('does not give up an old row while the backend cannot list its collection', async () => {
-    makeDbMock()
-    mockFetch.mockImplementation(async (url: string) =>
-      url.includes('/v1/documents/status/batch')
-        ? batchResponse({ 'job-1': null })
-        : { ok: false, status: 503, json: () => Promise.resolve({}) }
-    )
-    const [row] = await reconcileDocumentStatuses([makeRow({ updatedAt: new Date(Date.now() - 3 * 24 * 60 * 60_000) })], 'org-1', 'read')
-    expect(row.status).toBe('pending')
+  it('answers the rows as they were when the file service cannot be asked', async () => {
+    vi.mocked(files.states).mockRejectedValue(new Error('file service unreachable'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const rows = await reconcileDocumentStatuses([{ id: 'doc-1', status: 'processing' }], ORG, 'read')
+
+    expect(rows).toEqual([{ id: 'doc-1', status: 'processing', inFlight: null }])
+    expect(applyFilesStates).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 
-  it('marks a row failed with the job error message', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(
-      batchResponse({
-        'job-1': { status: 'failed', error_message: 'embedding service unavailable', file_details: [] },
-      })
-    )
+  it('tells what a document in flight waits for, when the service tries again, and whether search finds it already', async () => {
+    const waiting = filesDocument('doc-waiting', { state: 'waiting', reason: 'provider_busy', retry_at: '2026-12-08T10:15:00Z' })
+    vi.mocked(files.states).mockResolvedValue([
+      waiting,
+      filesDocument('doc-reading', { state: 'reading' }),
+      { ...filesDocument('doc-findable', { state: 'reading' }), searchable_passages: 14 },
+    ])
 
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.status).toBe('failed')
-    expect(result.errorMessage).toBe('embedding service unavailable')
-    expect(db.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', errorMessage: 'embedding service unavailable' })
-    )
-  })
-
-  it('marks a row failed when the completed job has a single failed file', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      batchResponse({
-        'job-1': {
-          status: 'completed',
-          file_details: [{ file_name: 'plan.pdf', status: 'failed', error_message: 'unparseable PDF' }],
-        },
-      })
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.status).toBe('failed')
-    expect(result.errorMessage).toBe('unparseable PDF')
-  })
-
-  it('marks a failed re-upload failed although the previous version still lists as indexed', async () => {
-    const db = makeDbMock()
-    mockFetch.mockImplementation(async (url: string) =>
-      url.includes('/v1/documents/status/batch')
-        ? batchResponse({
-            'job-1': {
-              status: 'failed',
-              error_message: '1/1 file(s) failed',
-              file_details: [{ status: 'failed', error_message: 'PDF is encrypted' }],
-            },
-          })
-        : collectionResponse([{ file_name: 'plan.pdf', status: 'success', chunk_count: 12 }])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.status).toBe('failed')
-    expect(db.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', errorMessage: 'PDF is encrypted' })
-    )
-  })
-
-  it('keeps the job message when the run died before any file reported', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(
-      batchResponse({
-        'job-1': {
-          status: 'failed',
-          error_message: 'interrupted: worker stopped',
-          file_details: [{ status: 'ingesting' }],
-        },
-      })
-    )
-
-    await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(db.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', errorMessage: 'interrupted: worker stopped' })
-    )
-  })
-
-  it('leaves a row pending while the job is still in progress', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(batchResponse({ 'job-1': { status: 'processing', file_details: [] } }))
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.status).toBe('pending')
-    expect(db.update).not.toHaveBeenCalled()
-  })
-
-  it('says null once the job is no longer waiting, so a count shown before clears', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      batchResponse({ 'job-1': { status: 'processing', file_details: [], metadata: { queue_ahead: null } } })
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.queueAhead).toBeNull()
-  })
-
-  it('falls back to the collection file list when the job is unknown', async () => {
-    const db = makeDbMock()
-    mockFetch
-      .mockResolvedValueOnce(batchResponse({ 'job-1': null }))
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve([
-            { file_id: 'f-1', file_name: 'plan.pdf', collection_name: 'proj_abc', status: 'success' },
-          ]),
-      })
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(mockFetch).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining('/v1/collections/proj_abc/documents'),
-      expect.any(Object)
-    )
-    expect(result.status).toBe('completed')
-    expect(db.update).toHaveBeenCalledTimes(2)
-  })
-
-  it('uses the collection file list for legacy rows without a job id', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () =>
-        Promise.resolve([
-          { file_id: 'f-1', file_name: 'plan.pdf', collection_name: 'proj_abc', status: 'success' },
-        ]),
-    })
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ metadata: null })], 'org-1', 'read')
-
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/v1/collections/proj_abc/documents'),
-      expect.any(Object)
-    )
-    expect(result.status).toBe('completed')
-  })
-
-  it('fetches each collection file list only once per call', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () =>
-        Promise.resolve([
-          { file_id: 'f-1', file_name: 'plan.pdf', collection_name: 'proj_abc', status: 'success' },
-          { file_id: 'f-2', file_name: 'specs.pdf', collection_name: 'proj_abc', status: 'success' },
-        ]),
-    })
-
-    const rows = [
-      makeRow({ metadata: null }),
-      makeRow({ id: 'doc-2', filename: 'specs.pdf', metadata: null }),
-    ]
-    const result = await reconcileDocumentStatuses(rows, 'org-1', 'read')
-
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-    expect(result.map((r) => r.status)).toEqual(['completed', 'completed'])
-  })
-
-  it('leaves rows untouched when the backend is unreachable', async () => {
-    const db = makeDbMock()
-    mockFetch.mockRejectedValue(new Error('ECONNREFUSED'))
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.status).toBe('pending')
-    expect(db.update).not.toHaveBeenCalled()
-  })
-
-  it('bounds the status batch call with an AbortSignal', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(batchResponse({ 'job-1': { status: 'in_progress' } }))
-
-    await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    const batchCall = mockFetch.mock.calls.find(([url]) => String(url).includes('/v1/documents/status/batch'))
-    expect(batchCall).toBeDefined()
-    expect((batchCall?.[1] as RequestInit).signal).toBeInstanceOf(AbortSignal)
-  })
-
-  it('leaves a legacy row pending when its file is not in the collection yet', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve([]),
-    })
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ metadata: null })], 'org-1', 'read')
-
-    expect(result.status).toBe('pending')
-    expect(db.update).not.toHaveBeenCalled()
-  })
-})
-
-describe('reconcileDocumentStatuses authorship gate on the status pass', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', mockFetch)
-    mockFetch.mockReset()
-    clearCollectionFilesCache()
-  })
-
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.clearAllMocks()
-  })
-
-  it('never resolves a machine-authored row from a colliding entry in the file list', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([
-        { file_id: 'f-1', file_name: 'brandschutz-gutachten-2026-08-20.pdf', status: 'success' },
-      ])
-    )
-
-    const [result] = await reconcileDocumentStatuses(
+    const rows = await reconcileDocumentStatuses(
       [
-        makeRow({
-          status: 'pending',
-          filename: 'brandschutz-gutachten-2026-08-20.pdf',
-          authoredBy: 'agent',
-          metadata: null,
-        }),
+        { id: 'doc-waiting', status: 'processing' },
+        { id: 'doc-reading', status: 'processing' },
+        { id: 'doc-findable', status: 'processing' },
       ],
-      'org-1',
+      ORG,
       'read'
     )
 
-    expect(result.status).toBe('pending')
-    expect(db.update).not.toHaveBeenCalled()
+    expect(rows).toEqual([
+      { id: 'doc-waiting', status: 'processing', inFlight: { stage: 'waiting', waitingFor: 'provider_busy', retryAt: '2026-12-08T10:15:00Z' } },
+      { id: 'doc-reading', status: 'processing', inFlight: { stage: 'reading', findable: false } },
+      { id: 'doc-findable', status: 'processing', inFlight: { stage: 'reading', findable: true } },
+    ])
   })
 
-  it('still resolves a human row with the same filename from the same list', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([
-        { file_id: 'f-1', file_name: 'brandschutz-gutachten-2026-08-20.pdf', status: 'success' },
-      ])
-    )
+  it('tells nothing in flight about a document the service holds as settled', async () => {
+    vi.mocked(files.states).mockResolvedValue([filesDocument('doc-done', { state: 'reading' })])
 
-    const [result] = await reconcileDocumentStatuses(
-      [
-        makeRow({
-          status: 'pending',
-          filename: 'brandschutz-gutachten-2026-08-20.pdf',
-          authoredBy: 'user',
-          metadata: null,
-        }),
-      ],
-      'org-1',
-      'read'
-    )
+    const rows = await reconcileDocumentStatuses([{ id: 'doc-done', status: 'completed' }], ORG, 'read')
 
-    expect(result.status).toBe('completed')
-    expect(db.update).toHaveBeenCalled()
-  })
-})
-
-describe('reconcileDocumentStatuses on a row the BFF is still working on', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', mockFetch)
-    mockFetch.mockReset()
-    clearCollectionFilesCache()
+    expect(rows).toEqual([{ id: 'doc-done', status: 'completed', inFlight: null }])
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.clearAllMocks()
+  it('asks in calls of at most 200 documents', async () => {
+    vi.mocked(files.states).mockResolvedValue([])
+    const rows = Array.from({ length: 450 }, (_, index) => ({ id: `doc-${index}`, status: 'pending' }))
+
+    await reconcileDocumentStatuses(rows, ORG, 'sweep')
+
+    expect(vi.mocked(files.states).mock.calls.map(([, ids]) => ids.length)).toEqual([200, 200, 50])
   })
 
-  it('leaves a processing row without a job id processing, and asks the backend nothing about its status', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(collectionResponse([]))
+  it('answers a settled row from the reading kept on it, without asking the service, also while it is down', async () => {
+    vi.mocked(files.states).mockRejectedValue(new Error('file service unreachable'))
+    const kept = { id: 'doc-kept', status: 'completed', metadata: { filesReading: { summary: 'Einreichplan Erdgeschoss', pageCount: 3 } } }
 
-    const [result] = await reconcileDocumentStatuses(
-      [makeRow({ status: 'processing', filename: 'Bericht.docx', metadata: null })],
-      'org-1',
-      'read'
-    )
+    const rows = await reconcileDocumentStatuses([kept, { id: 'doc-failed', status: 'failed', metadata: {} }], ORG, 'read')
 
-    expect(result.status).toBe('processing')
-    expect(db.update).not.toHaveBeenCalled()
-    expect(mockFetch).not.toHaveBeenCalledWith(
-      expect.stringContaining('/v1/documents/status/batch'),
-      expect.anything()
-    )
+    expect(files.states).not.toHaveBeenCalled()
+    expect(rows).toEqual([
+      { ...kept, summary: 'Einreichplan Erdgeschoss', pageCount: 3, inFlight: null },
+      { id: 'doc-failed', status: 'failed', metadata: {}, inFlight: null },
+    ])
   })
 
-  it('does not adopt the previous version\'s success from the list while a re-ingest converts', async () => {
-    const db = makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([{ file_id: 'f-1', file_name: 'Bericht.docx', status: 'success', chunk_count: 8 }])
-    )
+  it('asks once about a completed row that keeps no reading yet, and keeps the reading it is told on the row', async () => {
+    const read = filesDocument('doc-old', searchable({ learned: learned(documentFacts('Baubeschreibung', 'Bescheid')) }), { revision: 7 })
+    vi.mocked(files.states).mockResolvedValue([read])
 
-    const [result] = await reconcileDocumentStatuses(
-      [makeRow({ status: 'processing', filename: 'Bericht.docx', metadata: null })],
-      'org-1',
-      'read'
-    )
+    const rows = await reconcileDocumentStatuses([{ id: 'doc-old', status: 'completed', metadata: {} }], ORG, 'read')
 
-    expect(result.status).toBe('processing')
-    expect(db.update).not.toHaveBeenCalled()
-  })
-
-  it('ignores the job id a retried row still carries from its failed dispatch', async () => {
-    const db = makeDbMock()
-    mockFetch.mockImplementation(async (url: string) =>
-      url.includes('/v1/documents/status/batch')
-        ? batchResponse({ 'job-1': { status: 'failed', error_message: 'old failure' } })
-        : collectionResponse([])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ status: 'processing' })], 'org-1', 'read')
-
-    expect(result.status).toBe('processing')
-    expect(db.update).not.toHaveBeenCalled()
+    expect(files.states).toHaveBeenCalledWith(ORG, ['doc-old'])
+    expect(rememberReading).toHaveBeenCalledWith(ORG, 'doc-old', 7, expect.objectContaining({ summary: 'Baubeschreibung' }))
+    expect(rows[0]).toMatchObject({ summary: 'Baubeschreibung' })
   })
 })

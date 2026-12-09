@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import StandIn
+from agent_testing.file_service import page
+from agent_testing.file_service import stand_in_file_service
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import EstateBackend
@@ -21,8 +25,10 @@ from knowledge_layer_testing.estate_read import _backend
 from knowledge_layer_testing.estate_read import _capture  # noqa: F401 - autouse fixture
 from knowledge_layer_testing.estate_read import _page_reader
 
+from agent.common import file_service
 from agent.common.citation_collector import collect_citations
 from agent.common.grounding_block import get_grounding_block
+from agent.common.stored_file import StoredFile
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
@@ -153,7 +159,7 @@ class TestTheBlocks:
         assert "Rebuilt from the index; page breaks inside a passage are approximate." in result.text
 
     async def test_a_drawing_page_says_it_is_a_reading_and_not_a_measurement(self) -> None:
-        async def read(collection, file_name, *, wanted=None, document_id=None):
+        async def read(collection, file_name, *, wanted=None, document_id=None, opening=False):
             page = stored_pages.Page(number=1, text="Grundriss EG 1:100", source="vlm_reading")
             return stored_pages.PageText(pages=[page], origin="stored", page_count=1)
 
@@ -190,84 +196,129 @@ class TestPageAddresses:
         assert pages_for_lines(pages, 1, 2) == [1, 2]
 
 
+PAGE_TEXTS = "GET /v1/files/{id}/pages"
+
+
 class TestStoredPages:
-    KEY = "org/o/project/p/doc/d1/v2/w1/Brandschutzkonzept.pdf"
+    @pytest.fixture
+    def service(self, monkeypatch) -> StandIn:
+        service = stand_in_file_service(monkeypatch)
+        service.hold(pages=[page(number, text) for number, text in PAGES.items()])
+        return service
 
-    def _index(self, **file_overrides) -> dict:
-        body, index = _render_pages(PAGES, document_id="d1", version=2)
-        index["file"].update(file_overrides)
-        return index
+    @staticmethod
+    async def _locate(collection, file_name, document_id=None):
+        return StoredFile(ORGANISATION, FILE_ID)
 
-    def _store(self, index: dict) -> tuple:
-        body, _ = _render_pages(PAGES, document_id="d1", version=2)
-        objects = {
-            "org/o/project/p/doc/d1/v2/w1/_text/index.json": json.dumps(index).encode(),
-            "org/o/project/p/doc/d1/v2/w1/_text/pages.md": body,
-        }
-        asked: list = []
+    @staticmethod
+    async def _nothing(collection, file_name, document_id=None):
+        return None
 
-        def fetch(key, bucket, byte_range):
-            asked.append((key, byte_range))
-            data = objects.get(key)
-            if data is None or byte_range is None:
-                return data
-            return data[byte_range[0] : byte_range[1] + 1]
+    async def test_the_pages_of_a_stored_document_are_the_file_services(self, service) -> None:
+        text = await stored_pages.read_stored("proj_a", "B.pdf", locate=self._locate)
 
-        async def resolve(collection, file_name, document_id=None):
-            from knowledge_layer.view_image import StorageLocation
+        assert text is not None and text.origin == "stored" and text.page_count == len(PAGES)
+        assert [(one.number, one.text, one.source) for one in text.pages] == [
+            (number, body, "text_layer") for number, body in PAGES.items()
+        ]
+        assert service.routes == [PAGE_TEXTS]
+        assert service.asked[-1].path == f"/v1/files/{FILE_ID}/pages"
+        assert service.asked[-1].headers["x-organization-id"] == ORGANISATION
+        assert service.off_contract == []
 
-            return StorageLocation(self.KEY, None, "ver-2", "d1")
+    async def test_only_the_wanted_pages_are_asked_for(self, service) -> None:
+        text = await stored_pages.read_stored("proj_a", "B.pdf", wanted={2}, locate=self._locate)
 
-        return resolve, fetch, asked
+        assert text is not None and text.page_count == len(PAGES)
+        assert [(one.number, one.text) for one in text.pages] == [(2, PAGES[2])]
+        assert [asked.query for asked in service.asked_of(PAGE_TEXTS)] == [{"from": "2", "limit": "1"}]
 
-    async def test_the_stored_pages_are_read_by_a_range_over_the_wanted_ones(self) -> None:
-        resolve, fetch, asked = self._store(self._index())
-        text = await stored_pages.read_stored("proj_a", "B.pdf", wanted={2}, resolve=resolve, fetch=fetch)
-        assert text is not None and text.origin == "stored"
-        assert [(page.number, page.text) for page in text.pages] == [(2, PAGES[2])]
-        assert asked[-1][0].endswith("/_text/pages.md") and asked[-1][1] is not None
+    async def test_an_estate_read_without_pages_asks_for_the_opening_window_once(self, service, monkeypatch) -> None:
+        service.hold(pages=[page(number, f"Seite {number}\n" + "Text " * 400) for number in range(1, 452)])
+        monkeypatch.setattr(stored_pages, "_locate", self._locate)
 
-    @pytest.mark.parametrize("override", [{"document_id": "d9"}, {"version": 1}])
-    async def test_an_index_of_another_document_or_version_is_refused(self, override) -> None:
-        resolve, fetch, _asked = self._store(self._index(**override))
-        assert await stored_pages.read_stored("proj_a", "B.pdf", resolve=resolve, fetch=fetch) is None
+        result = await _backend(page_reader=stored_pages.read_pages).read_file(
+            "/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md"
+        )
+        print(f"[measured] estate read: {len(service.asked)} service round trips, {service.sent} bytes")
 
-    async def test_no_index_falls_back_to_the_chunks(self) -> None:
-        async def resolve(collection, file_name, document_id=None):
-            return ("org/o/doc/d1/B.pdf", None)
+        assert result.status == "ok" and "Seite 1" in result.text and "page 1 of 451" in result.text
+        assert [asked.query for asked in service.asked] == [{"from": "1", "limit": str(stored_pages.OPENING_PAGES)}]
+        assert service.sent < 50_000
 
+    async def test_a_long_document_is_read_in_the_services_windows(self, service) -> None:
+        service.hold(pages=[page(number, f"Seite {number}") for number in range(1, 452)])
+
+        text = await stored_pages.read_stored("proj_a", "B.pdf", locate=self._locate)
+
+        assert text is not None and [one.number for one in text.pages] == list(range(1, 452))
+        assert [asked.query for asked in service.asked_of(PAGE_TEXTS)] == [
+            {"from": "1", "limit": "200"},
+            {"from": "201", "limit": "200"},
+            {"from": "401", "limit": "200"},
+        ]
+
+    async def test_what_a_model_read_off_a_page_is_part_of_its_text(self, service) -> None:
+        service.hold(
+            pages=[
+                page(1, "", {"transcript": "Gescanntes Schreiben", "look": {"kind": "text"}}),
+                page(2, "", {"depiction": {"words": "Grundriss EG mit Stiege"}, "look": {"kind": "drawing"}}),
+                page(3, "M 1:100", {"depiction": {"words": "Schnitt A-A"}, "look": {"kind": "drawing"}}),
+                page(4, "Raumbuch", {"look": {"kind": "table"}}),
+            ]
+        )
+
+        text = await stored_pages.read_stored("proj_a", "B.pdf", locate=self._locate)
+
+        assert text is not None
+        assert [(one.text, one.source, one.content_types, one.is_drawing) for one in text.pages] == [
+            ("Gescanntes Schreiben", stored_pages.SOURCE_OCR, (), False),
+            ("Grundriss EG mit Stiege", stored_pages.SOURCE_VLM_READING, ("drawing",), True),
+            ("M 1:100\n\nSchnitt A-A", stored_pages.SOURCE_TEXT_LAYER, ("drawing",), True),
+            ("Raumbuch", stored_pages.SOURCE_TEXT_LAYER, ("table",), False),
+        ]
+
+    async def test_a_file_without_pages_is_read_as_one_in_one_call(self, service) -> None:
+        service.hold(data=b"ISO-10303-21;", media="application/x-step")
+
+        text = await stored_pages.read_stored("proj_a", "Modell.ifc", locate=self._locate)
+
+        assert text is not None and text.pages == [] and text.page_count == 0
+        assert service.routes == [PAGE_TEXTS]
+
+    async def test_a_document_no_file_is_stored_for_is_rebuilt_from_the_chunks(self, service) -> None:
         def chunks(collection, file_name, document_id=None):
             return [(1, "Seite eins", {}), (1, "noch eins", {}), (2, "Seite zwei", {"content_type": "drawing"})]
 
-        text = await stored_pages.read_pages(
-            "proj_a", "B.pdf", resolve=resolve, fetch=lambda *a: None, read_chunks=chunks
-        )
+        text = await stored_pages.read_pages("proj_a", "B.pdf", locate=self._nothing, read_chunks=chunks)
+
         assert text is not None and text.rebuilt
         assert [(p.number, p.text) for p in text.pages] == [(1, "Seite eins\n\nnoch eins"), (2, "Seite zwei")]
         assert text.pages[1].is_drawing
+        assert service.asked == []
 
-    def test_the_key_names_its_version(self) -> None:
-        assert stored_pages.key_version(self.KEY) == 2
-        assert stored_pages.key_version("org/o/doc/d1/B.pdf") is None
-        assert stored_pages.text_prefix(self.KEY) == "org/o/project/p/doc/d1/v2/w1/_text/"
+    async def test_a_file_service_that_is_down_is_an_outage_and_never_the_chunks(self, service) -> None:
+        service.down = True
+        rebuilt: list[str] = []
 
+        def chunks(collection, file_name, document_id=None):
+            rebuilt.append(file_name)
+            return [(1, "Seite eins", {})]
 
-def _render_pages(pages: dict[int, str], *, document_id: str, version: int) -> tuple[bytes, dict]:
-    body = bytearray()
-    entries = []
-    for number in range(1, max(pages) + 1):
-        body += f"<!-- page {number} -->\n".encode()
-        encoded = (pages[number] + "\n").encode()
-        entries.append(
-            {"page": number, "offset": len(body), "length": len(encoded), "lines": 1, "source": "text_layer"}
+        with pytest.raises(file_service.FileServiceRefusedError):
+            await stored_pages.read_pages("proj_a", "B.pdf", locate=self._locate, read_chunks=chunks)
+        assert rebuilt == []
+
+    async def test_the_reader_says_the_outage_instead_of_an_empty_document(self, service, monkeypatch) -> None:
+        service.down = True
+        monkeypatch.setattr(stored_pages, "_locate", self._locate)
+
+        result = await _backend(page_reader=stored_pages.read_pages).read_file(
+            "/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1"
         )
-        body += encoded
-    index = {
-        "schema_version": 1,
-        "file": {"document_id": document_id, "version": version, "page_count": max(pages), "failed_pages": []},
-        "pages": entries,
-    }
-    return bytes(body), index
+
+        assert result.status == "error"
+        assert service.routes == [PAGE_TEXTS]
 
 
 async def _async(value):

@@ -1,0 +1,58 @@
+import 'server-only'
+import type { DocumentMetadata } from '../documents/reconcile-status/reading-metadata'
+import { parseDossier, parseReadingCoverage } from '../documents/dossier'
+import { parseRevisionFacts } from '../documents/revision-facts'
+import type { FilesDocument, FilesLearned } from '../files-contract.generated'
+
+export type Searchable = Extract<FilesDocument, { state: 'searchable' }>
+
+export function isSearchable(document: FilesDocument): document is Searchable {
+  return document.state === 'searchable' && document.wanted === 'searchable'
+}
+
+export function metadataOfLearned(document: Searchable): DocumentMetadata {
+  const meta: DocumentMetadata = {}
+  if (document.pages > 0) meta.pageCount = document.pages
+  if (document.passages > 0) meta.chunkCount = document.passages
+  const learned = document.learned
+  const facts = learned?.document?.facts
+  if (facts?.summary) meta.summary = facts.summary
+  const declared = document.reading.facts ?? {}
+  const topics = declared.topics ?? facts?.topics ?? []
+  if (topics.length > 0) meta.topics = topics
+  if (declared.tags) meta.tags = declared.tags
+  else if (facts) meta.tags = [facts.tag]
+  const dossier = parseDossier(facts)
+  if (dossier) meta.dossier = dossier
+  const revisionFacts = parseRevisionFacts(learned?.sheet)
+  if (revisionFacts) meta.revisionFacts = revisionFacts
+  const coverage = learned ? coverageOf(learned) : null
+  if (coverage) meta.coverage = coverage
+  const contentTypes = learned ? contentTypesOf(learned) : []
+  if (contentTypes.length > 0) meta.contentTypes = contentTypes
+  return meta
+}
+
+export function supersededOf(document: FilesDocument): boolean {
+  return document.reading.facts?.superseded ?? false
+}
+
+function contentTypesOf({ coverage }: FilesLearned): string[] {
+  return [
+    ...(coverage.text + coverage.transcribed > 0 ? ['text'] : []),
+    ...(coverage.drawings_read > 0 ? ['drawing'] : []),
+  ]
+}
+
+function coverageOf(learned: FilesLearned): DocumentMetadata['coverage'] | null {
+  const { coverage } = learned
+  return parseReadingCoverage({
+    ...coverage,
+    reasons: {
+      render_cap: coverage.render_cap,
+      vision_failed: coverage.vision_failed,
+      transcription_failed: coverage.transcription_failed,
+      transcription_cap: coverage.transcription_cap,
+    },
+  })
+}

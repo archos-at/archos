@@ -12,7 +12,7 @@ vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: vi.fn(async () => ({ displayName: null, defaultLocale: 'de', settings: {} })),
   getOrganizationDisplayName: vi.fn(async () => 'Musterbüro ZT GmbH'),
 }))
-vi.mock('./lifecycle', () => ({ createDocumentVersion: vi.fn() }))
+vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
 
@@ -21,7 +21,7 @@ import { PLATFORM_DOCUMENT_BRANDING, resolveDocumentBranding } from './branding'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { fileGeneratedDocument } from './generated'
-import { createDocumentVersion } from './lifecycle'
+import { createDocumentVersion } from './version-creation'
 import { findDocumentInOrg } from './repository'
 import { findOpenVersion, findPublishedVersion } from './version-repository'
 import {

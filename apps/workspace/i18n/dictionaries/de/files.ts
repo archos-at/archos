@@ -48,6 +48,7 @@ export const files: typeof en.files = {
     row: {
       queued: 'Wartet',
       uploading: 'Wird gesendet',
+      findable: 'Durchsuchbar',
       processing: 'Wird gelesen',
       ready: 'Zitierbar',
       unchanged: 'Unverändert – bereits vorhanden',
@@ -64,6 +65,7 @@ export const files: typeof en.files = {
       stop: 'Lesen von {name} abbrechen',
       retryAll: 'Fehlgeschlagene wiederholen',
       retryFile: 'Erneut versuchen',
+      open: 'Öffnen',
       dismiss: '{name} ausblenden',
       dismissAll: 'Ausblenden',
     },
@@ -77,7 +79,18 @@ export const files: typeof en.files = {
     cancelled: 'Abgebrochen',
     quarantined: 'Zurückgehalten',
     unknown: 'Unbekannt',
-    queuedAhead: '{count, plural, one {Wartet\u00A0· # Datei davor} other {Wartet\u00A0· # Dateien davor}}',
+    queued: 'Wartet',
+    waiting: 'Wartet\u00A0· {reason}',
+    waitingFor: {
+      store_unreachable: 'Ablage nicht erreichbar',
+      index_unreachable: 'Suchindex nicht erreichbar',
+      provider_busy: 'Lesedienst ausgelastet',
+      provider_refused_payment: 'Konto des Lesedienstes gesperrt',
+      converter_unreachable: 'Umwandlung nicht erreichbar',
+    },
+    retryAt: 'Neuer Versuch um {time}',
+    findable: 'Durchsuchbar',
+    findableDetail: 'Lässt sich schon suchen und öffnen; die Zeichnungen werden noch gelesen',
   },
   toast: {
     ingestionComplete: '„{name}“ ist jetzt in {productName}s Wissen – zitierbar',
@@ -239,6 +252,7 @@ export const files: typeof en.files = {
       title: 'Von {productName} gelesen',
       documentType: 'Dokumenttyp',
       pending: '{productName} liest das Dokument noch – Zusammenfassung und Merkmale erscheinen hier, sobald es fertig ist.',
+      findable: '{productName} findet das Dokument schon über seinen Text; die Zeichnungen werden noch gelesen – Zusammenfassung und Merkmale erscheinen hier, sobald es fertig ist.',
     },
     contentTypeNames: {
       text: 'Text',
@@ -369,33 +383,24 @@ export const files: typeof en.files = {
     peekFailedAction: 'Details',
   },
   ingestFailure: {
-    rendition_failed:
-      'Die PDF-Vorschau dieser Datei ließ sich nicht erzeugen. Erneut lesen oder die Datei als PDF hochladen.',
-    drawing_unreadable:
-      'Diese DXF-Datei ließ sich nicht lesen oder enthält keine Zeichnung. Exportieren Sie sie im CAD-Programm erneut als DXF und laden Sie sie noch einmal hoch.',
-    download_failed:
-      'Die hochgeladene Datei war im Speicher nicht erreichbar. Erneut lesen oder die Datei noch einmal hochladen.',
-    interrupted: 'Das Lesen wurde durch einen Neustart des Dienstes unterbrochen. Erneut lesen, um es abzuschließen.',
-    unreadable_pages:
-      '{failed} von {total} Seiten ließen sich nicht lesen. Erneut lesen. Klappt es wieder nicht, ist die PDF vermutlich beschädigt.',
-    vision_not_configured:
-      'Für gescannte Seiten und Bilder braucht {productName} ein Bildmodell, und es ist keins eingerichtet. Bitte die Admins, eins zu konfigurieren.',
+    encrypted: 'Diese Datei ist mit einem Passwort geschützt. Speichern Sie sie ohne Passwort und laden Sie sie noch einmal hoch.',
+    unreadable: 'Diese Datei ließ sich nicht lesen, sie ist vermutlich beschädigt. Speichern oder exportieren Sie sie neu und laden Sie sie noch einmal hoch.',
+    unsupported: 'Dateien dieser Art kann {productName} nicht lesen. Die Datei bleibt gespeichert; als PDF hochgeladen wird sie durchsuchbar.',
+    bytes_missing: 'Die hochgeladene Datei war im Speicher nicht erreichbar. Erneut lesen oder die Datei noch einmal hochladen.',
+    refused: 'Ein Dienst, den {productName} zum Lesen braucht, hat diese Datei abgelehnt. Erneut lesen; klappt es wieder nicht, melden Sie es bitte dem Support.',
+    crashed: 'Das Lesen dieser Datei ist mehrmals abgebrochen. Erneut lesen; klappt es wieder nicht, melden Sie es bitte dem Support.',
+    gave_up: 'Das Lesen dieser Datei hat zu lange auf einen Dienst gewartet, der nicht antwortete. Bitte erneut lesen.',
+    extraction_failed: 'Dieses IFC-Modell ließ sich nicht verarbeiten. Exportieren Sie es im CAD-Programm erneut als IFC und laden Sie es noch einmal hoch.',
     dispatch_failed: 'Das Lesen ließ sich nicht starten. Bitte erneut lesen.',
     allowance_spent:
       'Das Kontingent Ihres Büros für das Einlesen ist für diesen Monat aufgebraucht. Die Datei ist gespeichert, aber noch nicht gelesen. Ihre Administration kann das Monatslimit erhöhen; danach erneut lesen.',
-    timeout: 'Das Lesen hat zu lange gedauert und wurde abgebrochen. Erneut lesen. Sehr große Dateien besser aufteilen.',
-    empty: 'In dieser Datei war kein Text zu finden. Sie ist vielleicht passwortgeschützt, beschädigt oder leer.',
-    deleted: 'Die Datei wurde gelöscht, während {productName} sie las.',
     quarantined:
       'Diese Datei enthält etwas, das Ihr Büro als sensibel eingestuft hat. {productName} hat sie keinem Modell gezeigt. Die Büro- oder Projektadministration prüft sie und entscheidet, ob sie bleibt oder gelöscht wird.',
     quarantinedAfterTranscription:
       'Diese Datei enthält etwas, das Ihr Büro als sensibel eingestuft hat, gefunden im Text gescannter Seiten. Diese Seiten hat ein Bildmodell gelesen, damit sie geprüft werden konnten; kein anderes Modell hat sie gesehen. Die Büro- oder Projektadministration prüft sie und entscheidet, ob sie bleibt oder gelöscht wird.',
     quarantinedUnreadable:
       'Die Inhaltsprüfung hat diese Datei zurückgehalten. Der Grund ist nicht gespeichert oder nicht lesbar. Solange sie zurückgehalten ist, zeigt {productName} sie keinem Modell. Die Büro- oder Projektadministration prüft sie und entscheidet, ob sie bleibt oder gelöscht wird.',
-    screening_unavailable:
-      'Die Prüfung auf sensible Daten ließ sich nicht durchführen, daher hat {productName} diese Datei nicht gelesen und keinem Modell gezeigt. Erneut lesen, oder die Büro- oder Projektadministration entscheidet, ob sie bleibt.',
     unknown: '{productName} konnte dieses Dokument nicht lesen, daher findet die Suche es nicht.',
-    details: 'Details',
   },
   screening: {
     reasonTerm: '„{term}“ im Text',
@@ -552,7 +557,7 @@ export const files: typeof en.files = {
       loadError: 'Die Zugriffsliste konnte nicht geladen werden.',
       savedCustom: '„{name}“ hat jetzt eigene Zugriffsrechte.',
       savedInherit: '„{name}“ übernimmt jetzt den Zugriff des übergeordneten Ordners.',
-      moving: '{count, plural, one {# Dokument wird} other {# Dokumente werden}} verschoben und neu eingelesen.',
+      moving: '{count, plural, one {# Dokument wurde} other {# Dokumente wurden}} mit dem Zugriff des Ordners verschoben.',
       failed:
         '{count, plural, one {# Dokument konnte} other {# Dokumente konnten}} noch nicht verschoben werden. Speichern Sie erneut, um es noch einmal zu versuchen.',
       saveError: 'Der Zugriff konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
@@ -616,7 +621,7 @@ export const files: typeof en.files = {
       project_closed: 'Projekt abgeschlossen',
       no_write: 'ohne Recht abzulegen',
     },
-    restored: '„{name}“ ist wiederhergestellt. Die Dokumente werden neu eingelesen.',
+    restored: '„{name}“ ist wiederhergestellt.',
     restoredToRoot:
       '„{name}“ ist wiederhergestellt, und zwar direkt im Projekt: Sein übergeordneter Ordner ist gelöscht.',
     restoreNameTaken: 'Hier gibt es schon einen Ordner „{name}“. Benennen Sie ihn um und stellen Sie dann wieder her.',
@@ -652,7 +657,7 @@ export const files: typeof en.files = {
     emptying: '{count, plural, one {# Eintrag wird endgültig gelöscht …} other {# Einträge werden endgültig gelöscht …}}',
     emptied: '{count, plural, one {# Eintrag endgültig gelöscht.} other {# Einträge endgültig gelöscht.}}',
     restoringMany: '{count, plural, one {# Eintrag wird wiederhergestellt …} other {# Einträge werden wiederhergestellt …}}',
-    restoredMany: '{count, plural, one {# Eintrag wiederhergestellt.} other {# Einträge wiederhergestellt.}} Die Dokumente werden neu eingelesen.',
+    restoredMany: '{count, plural, one {# Eintrag wiederhergestellt.} other {# Einträge wiederhergestellt.}}',
     manyRefused:
       '{count, plural, one {# Eintrag bleibt} other {# Einträge bleiben}} im Papierkorb: Eine Aufbewahrungspflicht gilt, Ihnen fehlt das Recht, oder dort gibt es schon einen Ordner dieses Namens.',
     manyFailed: '{count, plural, one {# Eintrag konnte} other {# Einträge konnten}} nicht bearbeitet werden. Bitte versuchen Sie es erneut.',
@@ -3094,8 +3099,7 @@ export const files: typeof en.files = {
     more: 'Weitere Aktionen',
     selectionName: 'Auswahl',
     starting: 'ZIP-Datei wird angefragt …',
-    preparing: '{count, plural, one {ZIP-Datei mit # Datei wird vorbereitet …} other {ZIP-Datei mit # Dateien wird vorbereitet …}}',
-    ready: '„{name}“ ist fertig und wird heruntergeladen.',
+    downloading: '{count, plural, one {„{name}“ mit # Datei wird heruntergeladen.} other {„{name}“ mit # Dateien wird heruntergeladen.}}',
     failed: 'Die ZIP-Datei konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
     tooManyFiles: 'Zu viele Dateien für eine ZIP-Datei: höchstens {max}. Wählen Sie weniger Dateien oder einen Unterordner.',
     tooLarge: 'Zu groß für eine ZIP-Datei: höchstens 1 GB zusammen. Wählen Sie weniger Dateien oder einen Unterordner.',

@@ -720,6 +720,10 @@
     "de": "Ein Link zu einem Chat öffnet diesen nun, ohne dass der Chat kurzzeitig aus der URL verschwindet und die Seite neu geladen wird. Auf langsamen Smartphones konnte der Chat aus der URL verschwunden bleiben, sodass Zurückgehen oder Teilen des Links nicht mehr zu diesem Chat führte."
   },
   {
+    "en": "A link to a file in „Meine Ablage“ that {productName} hands to another assistant now opens it in „Meine Ablage“, not on the office shelf, where it could not be found.",
+    "de": "Ein Link zu einer Datei in „Meine Ablage“, den {productName} an eine andere Assistenz weitergibt, öffnet die Datei jetzt in „Meine Ablage“ statt in der Büroablage, wo sie nicht gefunden werden konnte."
+  },
+  {
     "en": "A link to a project you cannot open, because it was deleted or is not shared with you, now shows the \"page not found\" page instead of an error.",
     "de": "Ein Link zu einem Projekt, das Sie nicht öffnen können, weil es gelöscht wurde oder nicht für Sie freigegeben ist, führt jetzt zur Seite „Seite nicht gefunden“ statt zu einer Fehlermeldung."
   },
@@ -1838,6 +1842,10 @@
   {
     "en": "An upload to a project or the office shelf now shows as read the moment reading finishes, instead of up to five seconds later. The same holds for a filing suggestion on a fresh upload, an IFC model becoming ready in a project, and the progress of a mail import while its dialog is open.",
     "de": "Ein Upload in ein Projekt oder in die Büroablage wird jetzt direkt nach Abschluss des Einlesens als gelesen angezeigt, statt erst bis zu fünf Sekunden später. Dasselbe gilt für einen Ablagevorschlag bei einem neuen Upload, ein IFC-Modell, sobald es in einem Projekt bereitsteht, und den Fortschritt eines Mail-Imports, solange der Dialog geöffnet ist."
+  },
+  {
+    "en": "An uploaded document can be searched within seconds, while its drawings and scans are still being read, and the upload list shows when that point is reached. Long plans and scanned documents are read many times faster than before.",
+    "de": "Ein hochgeladenes Dokument lässt sich innerhalb von Sekunden durchsuchen, während seine Zeichnungen und Scans noch eingelesen werden. Die Upload-Liste zeigt an, sobald dieser Punkt erreicht ist. Lange Pläne und gescannte Dokumente werden um ein Vielfaches schneller als bisher eingelesen."
   },
   {
     "en": "An uploaded file now reaches colleagues only once its check for sensitive data has passed. Until then only the person who uploaded it and those who may release quarantined files see it.",

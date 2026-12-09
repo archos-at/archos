@@ -28,7 +28,6 @@ export function bffJobsEnv(w: AppWiring): EnvVar[] {
     { name: "BFF_JOBS_CONCURRENCY", value: String(cfg.bffJobs.concurrency) },
     { name: "BFF_JOBS_DRAIN_SECONDS", value: String(cfg.bffJobs.drainSeconds) },
     { name: "BFF_JOBS_MAX_PER_ORG", value: String(cfg.bffJobs.maxPerOrg) },
-    { name: "GOTENBERG_MAX_CONCURRENCY", value: String(cfg.bffJobs.renditionConcurrency) },
     { name: "SHUTDOWN_DRAIN_MS", value: "5000" },
     { name: "SKILL_RUNS_RETENTION_DAYS", value: String(APP_DEFAULTS.skillRunsRetentionDays) },
     ...(cfg.langfuse.enabled

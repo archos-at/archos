@@ -7,8 +7,7 @@ from dataclasses import dataclass
 
 from agent import project_context
 from agent.common import bff_http
-from agent.common import seaweed_s3  # noqa: F401 - patched by the tests through this module
-from agent.common.stored_file import DOCUMENT_FILE_PATH  # noqa: F401 - the route the tests assert on
+from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
@@ -89,15 +88,15 @@ def _site(
     building_layers: tuple[str, ...],
     document_id: str | None = None,
 ) -> Site:
-    bucket, key = _locate(collection, file_name, headers, document_id)
-    cache_key = (bucket, key, tuple(layer.upper() for layer in building_layers))
+    stored = _locate(collection, file_name, headers, document_id)
+    cache_key = (stored.organization_id, stored.file_id, tuple(layer.upper() for layer in building_layers))
     with _CACHE_LOCK:
         parsing = _PARSING.setdefault(cache_key, threading.Lock())
     with parsing:
         cached = _cached(cache_key)
         if cached is not None:
             return cached
-        data = _read(bucket, key)
+        data = _read(stored)
         try:
             site = build_site(read_dxf(data), building_layers)
         except UnreadableDrawingError as exc:
@@ -129,23 +128,24 @@ _REASONS = {
     "refused": "'{name}' is not a file this conversation may read.",
     "unreachable": "The document service could not be reached; try again shortly.",
     "missing": "'{name}' has no stored file yet.",
-    "no_store": "This deployment cannot read stored files (no object-store credential).",
+    "no_store": "This deployment cannot read stored files (the file service is not configured).",
+    "no_organization": "This run names no office, so no stored file can be read.",
     "too_large": "The DXF is larger than 150 MB; ask for an extract of the area in question.",
     "read_failed": "The stored DXF could not be read; try again shortly.",
     "ambiguous": ambiguous_name_message("{name}"),
 }
 
 
-def _locate(collection: str, file_name: str, headers: dict[str, str], document_id: str | None) -> tuple[str, str]:
+def _locate(collection: str, file_name: str, headers: dict[str, str], document_id: str | None) -> StoredFile:
     try:
         return locate_stored_file(collection, file_name, headers, document_id=document_id)
     except StoredFileUnavailable as exc:
         raise SiteUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
 
-def _read(bucket: str, key: str) -> bytes:
+def _read(stored: StoredFile) -> bytes:
     try:
-        return read_stored_file(bucket, key, MAX_DXF_BYTES)
+        return read_stored_file(stored, MAX_DXF_BYTES)
     except StoredFileUnavailable as exc:
         raise SiteUnavailableError(_REASONS[exc.reason]) from exc
 

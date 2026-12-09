@@ -22,7 +22,7 @@ vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisions: mocks.list
 vi.mock('@/lib/drawing-reviews/repository', () => ({ listReviews: mocks.listReviews }))
 vi.mock('@/lib/drawing-reviews/service', () => ({ reviewView: (record: ReviewRecord) => ({ id: record.id, closedAt: record.closedAt?.toISOString() ?? null }) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: mocks.loadOrganizationDirectory }))
-vi.mock('./document-dispatch', () => ({ uploadDocument: mocks.uploadDocument }))
+vi.mock('./shelf-upload', () => ({ uploadDocument: mocks.uploadDocument }))
 vi.mock('./revision-title-block', () => ({
   currentTitleBlock: mocks.currentTitleBlock,
   stampedReading: (row: RevisionRow) => ({ code: row.titleBlockCode, issuedOn: row.titleBlockIssuedOn }),

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import type { Document } from '@/lib/db/schema/documents'
 import { NotFoundError } from '@/lib/api/errors'
-import { s3Client } from '@/lib/s3'
+import { FilesRefusal } from '@/lib/files/client'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { getAccessibleDocument } from './access'
 import { findDocumentVersion } from './version-repository'
@@ -14,8 +14,16 @@ import { maySeeHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { streamVersionFile } from './version-content'
 import { document, session, version } from './version-content.fixtures'
 
+const files = vi.hoisted(() => ({ bytes: vi.fn(), upload: vi.fn(), forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('./reingest', () => ({ cancelDocumentIngest: vi.fn() }))
+vi.mock('./version-ingest', () => ({
+  ingestPublishedUpload: vi.fn(),
+  purgeSupersededChunks: vi.fn(),
+  agentProvenance: vi.fn(),
+  redispatchPublishedVersion: vi.fn(),
+}))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
   findDocumentVersion: vi.fn(),
@@ -23,7 +31,6 @@ vi.mock('./version-repository', () => ({
   setDocumentLifecycle: vi.fn(),
   swapVersionContent: vi.fn(),
 }))
-vi.mock('@/lib/storage/discard', () => ({ discardObject: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({ findConversationInOrg: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/conversations/restricted-use', () => ({ admitRestrictedUse: vi.fn() }))
@@ -35,28 +42,13 @@ vi.mock('@/lib/organizations/service', () => ({
   getOrganizationDisplayName: vi.fn().mockResolvedValue('Büro Nord ZT GmbH'),
 }))
 vi.mock('@/lib/storage/service', () => ({
-  assertWithinStorageQuota: vi.fn(),
   getStorageQuotaBytes: vi.fn().mockResolvedValue(10_000),
   STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
-}))
-vi.mock('@/lib/storage/bucket', () => ({
-  ensureTenantBucketChecked: vi.fn().mockResolvedValue('grid-org-1'),
-  resolveDocumentBucket: () => 'grid-org-1',
 }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/download-log/service', () => ({ recordDocumentAccess: vi.fn(async () => undefined) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ maySeeHeld: vi.fn() }))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
-vi.mock('./collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn().mockResolvedValue(true),
-}))
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn() },
-  bucketAdminS3Client: { send: vi.fn() },
-}))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -66,14 +58,14 @@ beforeEach(() => {
 
 describe('streamVersionFile — an earlier upload under the same name, as bytes', () => {
   const pdfDocument: Document = makeDocument({ id: 'doc_1', projectId: 'proj_1', filename: 'Werkvertrag Ä.pdf', contentType: 'application/pdf' })
-  const bytes = () => ({ transformToWebStream: () => new Response('%PDF-1.7 v1').body })
+  const FILE = '00000000-0000-4000-8000-0000000000c1'
 
   beforeEach(() => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(pdfDocument)
     vi.mocked(findDocumentVersion).mockResolvedValue(
-      version({ state: 'superseded', contentType: 'application/pdf', storageKey: 'org/o/doc/d/v1/a/Werkvertrag.pdf' }),
+      version({ state: 'superseded', contentType: 'application/pdf', fileId: FILE }),
     )
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: bytes() } as never)
+    files.bytes.mockImplementation(async () => new Response('%PDF-1.7 v1'))
     vi.mocked(maySeeHeld).mockResolvedValue(true)
   })
 
@@ -83,7 +75,7 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     await expect(streamVersionFile(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
 
     expect(maySeeHeld).toHaveBeenCalledWith(session, pdfDocument)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
@@ -110,7 +102,7 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     expect(await response.text()).toBe('%PDF-1.7 v1')
   })
 
-  it('streams the version’s own object, inline for a PDF, and records the hand-over', async () => {
+  it('streams the version’s own file, inline for a PDF, and records the hand-over', async () => {
     const response = await streamVersionFile(session, 'doc_1', 'ver_1')
 
     expect(await response.text()).toBe('%PDF-1.7 v1')
@@ -118,8 +110,7 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     expect(response.headers.get('Content-Disposition')).toMatch(/^inline; filename="Werkvertrag _\.pdf"/)
     expect(response.headers.get('Cache-Control')).toBe('private, max-age=300')
     expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
-    const command = vi.mocked(s3Client.send).mock.calls[0]?.[0] as { input: { Bucket: string; Key: string } }
-    expect(command.input).toEqual({ Bucket: 'grid-org-1', Key: 'org/o/doc/d/v1/a/Werkvertrag.pdf' })
+    expect(files.bytes).toHaveBeenCalledWith('org_1', FILE)
     expect(recordDocumentAccess).toHaveBeenCalledWith(session, pdfDocument, 'version', { versionId: 'ver_1' })
   })
 
@@ -145,7 +136,7 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     await expect(streamVersionFile(session, 'doc_2', 'ver_1')).rejects.toMatchObject({ status: 404 })
 
     expect(findDocumentVersion).toHaveBeenCalledWith('ver_1', 'doc_2', 'org_1')
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
@@ -156,7 +147,7 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
 
       await expect(streamVersionFile(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
 
-      expect(s3Client.send).not.toHaveBeenCalled()
+      expect(files.bytes).not.toHaveBeenCalled()
     },
   )
 
@@ -166,11 +157,11 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     await expect(streamVersionFile(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
 
     expect(findDocumentVersion).not.toHaveBeenCalled()
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 
-  it('answers 404 when the object is gone from the store', async () => {
-    vi.mocked(s3Client.send).mockRejectedValue(new Error('NoSuchKey'))
+  it('answers 404 when the service no longer holds the file', async () => {
+    files.bytes.mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'no such file' }))
 
     await expect(streamVersionFile(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
     expect(recordDocumentAccess).not.toHaveBeenCalled()

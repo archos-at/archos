@@ -138,7 +138,7 @@ describe('FilePreviewPane', () => {
       await waitFor(() => expect(detailsCalls).toBe(1))
       expect(screen.queryByTestId('page-readings')).toBeNull()
 
-      rerender(<FilePreviewPane file={{ ...reading, status: 'ready' }} projectId="proj-1" />)
+      rerender(<FilePreviewPane file={{ ...reading, status: 'completed' }} projectId="proj-1" />)
 
       expect(await screen.findByText('Ein Grundriss.')).toBeInTheDocument()
       expect(detailsCalls).toBe(2)
@@ -175,7 +175,7 @@ describe('FilePreviewPane', () => {
       expect(screen.queryByText('Fire safety')).toBeNull()
 
       rerender(
-        <FilePreviewPane file={{ ...mockFile, status: 'ready', tags: ['Brandschutz'] }} projectId="proj-1" />
+        <FilePreviewPane file={{ ...mockFile, status: 'completed', tags: ['Brandschutz'] }} projectId="proj-1" />
       )
 
       expect(within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` })).getByText('Fire safety')).toBeInTheDocument()
@@ -187,6 +187,14 @@ describe('FilePreviewPane', () => {
 
       expect(screen.getByText(/still reading this document/i)).toBeInTheDocument()
       expect(screen.queryByText(/automatically detected on upload/i)).toBeNull()
+    })
+
+    it('says search finds the document already while its drawings are still being read', () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
+      render(<FilePreviewPane file={{ ...mockFile, status: 'processing', inFlight: { stage: 'reading', findable: true } }} projectId="proj-1" />)
+
+      expect(screen.getByText(/can already find this document by its text; its drawings are still being read/i)).toBeInTheDocument()
+      expect(screen.queryByText(/still reading this document/i)).toBeNull()
     })
 
     it('shows no indexed heading or caption under a failed document', () => {
@@ -205,7 +213,7 @@ describe('FilePreviewPane', () => {
       )
       rerender(
         <FilePreviewPane
-          file={{ ...mockFile, status: 'ready', summary: 'Ein Brandschutzkonzept.' }}
+          file={{ ...mockFile, status: 'completed', summary: 'Ein Brandschutzkonzept.' }}
           projectId="proj-1"
         />
       )

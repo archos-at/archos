@@ -55,7 +55,7 @@ export async function dropMail(
       droppedReason: input.reason,
       envelopeFrom: null,
       receiveProgress: null,
-      rawStorageKey: input.erasureDeferred ? inboundMails.rawStorageKey : null,
+      rawFileId: input.erasureDeferred ? inboundMails.rawFileId : null,
       erasureDeferredAt: input.erasureDeferred ? now : null,
       updatedAt: now,
     })
@@ -287,7 +287,7 @@ export type HeldMailFields = HeldMailColumns & { senderClass: InboundMailSenderC
 
 type HeldMailColumns = Pick<
   NewInboundMailRow,
-  | 'readStorageKey'
+  | 'readFileId'
   | 'messageId'
   | 'inReplyTo'
   | 'referenceIds'

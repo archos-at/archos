@@ -210,4 +210,4 @@ by page, which is the follow-up named under Consequences.
 `GOTENBERG_URL` is listed in
 [`environment-variables.md`](../deployment/environment-variables.md). How office
 text is extracted for retrieval since ADR-0071:
-[`visual-ingestion.md`](../architecture/visual-ingestion.md).
+`visual-ingestion.md`.

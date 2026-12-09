@@ -262,7 +262,7 @@ describe('a question', () => {
   })
 
   it("does not make a file that is merely open in a peek the turn's focus", () => {
-    const file = { id: 'doc-1', filename: 'Museum-Grundriss.pdf', displayName: null, fileSize: 1, contentType: 'application/pdf', status: 'ready', folderId: null, createdAt: '2026-01-01T00:00:00.000Z', errorMessage: null, summary: null, pageCount: null, chunkCount: null } as unknown as FileItem
+    const file = { id: 'doc-1', filename: 'Museum-Grundriss.pdf', displayName: null, fileSize: 1, contentType: 'application/pdf', status: 'completed', folderId: null, createdAt: '2026-01-01T00:00:00.000Z', errorMessage: null, summary: null, pageCount: null, chunkCount: null } as unknown as FileItem
     act(() => useFilePreviewStore.getState().open(file, 'peek'))
     const { result } = open(conversationOf(CONVERSATION))
 

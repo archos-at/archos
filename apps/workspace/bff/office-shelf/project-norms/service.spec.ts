@@ -101,8 +101,7 @@ function normRow(id: string, filename: string, contentHash = 'h'): ProjectNormRo
     contentHash,
     screenedHash: contentHash,
     createdBy: 'user-1',
-    storageBucket: null,
-    storageKey: `org-1/${id}`,
+    fileId: `file-${id}`,
     contentType: 'application/pdf',
     fileSize: 1000,
   }

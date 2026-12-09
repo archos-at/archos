@@ -1,0 +1,58 @@
+[package]
+name = "service"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "files"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8.9", features = ["macros"] }
+base64 = "0.23.1"
+bpe-openai = "0.3.3"
+bytes = "1.12.2"
+calamine = "0.40.0"
+caseless = "0.2.2"
+encoding_rs = "0.8.44"
+fancy-regex = "0.19.2"
+crc32fast = "1.5.6"
+futures = "0.3.34"
+hex = "0.4.3"
+hmac = "0.13.0"
+object_store = { version = "0.14.2", features = ["aws"] }
+qdrant-client = { version = "1.20.0", default-features = false, features = ["serde"] }
+quick-xml = "0.42.0"
+reader = { path = "../reader" }
+redis = { version = "1.8.4", default-features = false, features = ["tokio-comp", "script", "connection-manager"] }
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "multipart"] }
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "time", "json", "macros", "migrate"] }
+subtle = "2.6.1"
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["serde", "formatting"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "io-util"] }
+tonic = { version = "0.14.9", default-features = false }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["json"] }
+unicode-normalization = "0.1.26"
+unicode-properties = "0.1.5"
+utoipa = { version = "6.0.0", features = ["uuid", "time"] }
+utoipa-axum = "0.3.0"
+uuid = { version = "1.29.3", features = ["v4", "v5", "serde"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
+tokio = { version = "1.54.1", features = ["process", "fs", "net", "io-util", "test-util"] }
+zip = { version = "9.9.0", default-features = false }

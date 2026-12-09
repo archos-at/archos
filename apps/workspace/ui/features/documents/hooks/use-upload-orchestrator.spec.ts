@@ -12,6 +12,7 @@ vi.mock('@/features/realtime/connection', async (original) => ({
 }))
 
 const CHANGED = { kind: 'shelf.changed', folders: false }
+const READING = { id: 'row-1', fileName: 'plan.pdf', fileSize: 1, status: 'ingesting', progress: 0, serverFileId: 'doc-1' } as const
 let askNow: MockInstance<() => void>
 
 beforeEach(() => {
@@ -20,12 +21,12 @@ beforeEach(() => {
   askNow = vi.spyOn(UploadOrchestrator, 'askNow').mockImplementation(() => undefined)
   vi.spyOn(UploadOrchestrator, 'handleSessionChange').mockResolvedValue(undefined)
   vi.spyOn(UploadOrchestrator, 'loadFilesForSession').mockResolvedValue(undefined)
-  useDocumentsStore.setState({ isPolling: true, trackedFiles: [] })
+  useDocumentsStore.setState({ trackedFiles: [READING] })
 })
 afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
-  useDocumentsStore.setState({ isPolling: false, trackedFiles: [] })
+  useDocumentsStore.setState({ trackedFiles: [] })
 })
 
 describe('useUploadOrchestrator', () => {
@@ -53,7 +54,7 @@ describe('useUploadOrchestrator', () => {
   })
 
   it('opens no channel while nothing is being read', () => {
-    useDocumentsStore.setState({ isPolling: false })
+    useDocumentsStore.setState({ trackedFiles: [] })
     renderHook(() => useUploadOrchestrator({ collectionName: 'col-1', projectId: 'proj-1' }))
     expect(live.current!.open()).toEqual([])
   })

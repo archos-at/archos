@@ -34,7 +34,7 @@ flowchart LR
     E[Envoy route app-signed<br/>Content-Length at most 27 MiB]
   end
   subgraph BFF
-    R[POST /api/internal/signed/inbound-mail<br/>receive.ts] --> S[(staging<br/>_inbound-mail/mail/raw.eml)]
+    R[POST /api/internal/signed/inbound-mail<br/>receive.ts] --> S[(staging<br/>the raw message,<br/>a file of the file service)]
     R --> Q1[[inbound_mail_receive<br/>system]]
     Q1 --> H[(waiting mail + parts)]
     Q1 --> Q2[[inbound_mail_suggest<br/>system, metadata only]]
@@ -48,7 +48,7 @@ flowchart LR
     Q3 --> U[upload path<br/>quiet batch]
     U --> V[E-Mail-Verlauf<br/>Fassung N+1]
     U --> A[attachment documents]
-    Q3 --> O[(_mail-originals/entry.eml)]
+    Q3 --> O[(the entry's original:<br/>the raw file, handed over)]
   end
   W --> E --> R
   Q1 -.-> PY[agent_host POST /v1/mail/read]
@@ -60,7 +60,7 @@ Legend: rounded boxes `[[…]]` are BFF jobs: each a row in `bff_job_queue`
 holding its payload, run as one `bff-job` run per slice on Hatchet (ADR-0150),
 whose input carries the job's id, kind, organization and priority only, and
 fair across organizations by its concurrency key; cylinders are
-objects in the organization's bucket or rows, dashed arrows are calls that make
+files of the file service (`apps/files`) or rows, dashed arrows are calls that make
 no model call. Nothing left of „decision rows“ can file: the webhook, the
 receive job, the suggest job and the sweeps import no filing code
 (`review-first.spec.ts`); the receive job queues the sender's filing by its
@@ -205,8 +205,11 @@ streams the body. In order, before a byte of the body is read:
 
 then:
 
-8. a `receiving` row naming the bucket and the exact key (ADR-0043);
-9. the body streamed to `raw.eml`, counted and hashed;
+8. a `receiving` row naming the file id the raw message will be stored under
+   (`raw_file_id`, a new UUID; the id is on the row before the first byte is
+   sent, so a reception that dies is erased by it);
+9. the body streamed to the file service under that id, in the project's home
+   (`project.<id>`), counted and hashed;
 10. the byte count must equal the signed length (else 503 `body-truncated`) and
     the bytes must hash to the signed digest (else 401 `bad-digest`);
 11. the delivery key (`deliveryKey` in `mime.ts`: the authored headers, every
@@ -253,8 +256,8 @@ as `unavailable` and neither side recorded why.
    and repeated, or malware);
 3. drop auto-replies, delivery reports and loops (`dropped`, raw erased); mark
    list and bulk mail `automatic`. A drop is audited and sent to PostHog
-   first, marked `dropped` with its raw key kept as a deferred erasure, and
-   only then is the key taken and the object erased (`receive-drop.ts`, the
+   first, marked `dropped` with its raw file id kept as a deferred erasure, and
+   only then is the id taken and the file erased (`receive-drop.ts`, the
    same take as sweep 10): a run that dies in between leaves a dropped mail
    for sweep 10, never a `received` one with nothing left to read, which the
    last attempt used to hold as an empty unreadable mail. A legal hold, or a
@@ -365,8 +368,8 @@ the reader, and 0197 freezes the verdict a hold writes: a member's mail held on
 an unreadable directory became a stranger's, discarded after 14 days, and a
 writer's mail with an unanswered write check became read-only. Now a directory
 read, a write check (`userHoldsProjectPermissionStrict`), a transient DKIM
-verdict, the reader, an object store that does not answer (a network error, a
-timeout, a 5xx, 408 or 429: `isObjectStoreFault`) or an unreachable database
+verdict, the reader, a file service that does not answer (a network error, a
+timeout, a 5xx, 408 or 429: `isFileServiceFault`) or an unreachable database
 gives the claim back (`notBefore`, the attempt not spent) and the job tries again after
 1, 2, 4, 8, 16 and 32 minutes, then hourly: about six hours. Before it gives
 the claim back, a run keeps what it learned on the row (`receive_progress`,
@@ -404,7 +407,7 @@ the mail is held with what was not learned, said, never guessed:
   nothing about the mail. Sweep 15 records whatever the next read answers, so
   such a text is read once more, not every 15 minutes.
 
-Any other failure is a bug and retries through the queue: an object store that
+Any other failure is a bug and retries through the queue: a file service that
 answers 4xx, or a request Node refuses to send, fails the same on every try, so
 waiting six hours for it only re-ran every scan (R1 of the second review). For
 the same reason the Content-Type an attachment is staged with is the sender's
@@ -429,11 +432,16 @@ outsider's 14.
 | A part | `inbound_mail_parts` (`message` or `attachment`) | `waiting` → `filing` → `filed`; `waiting` again with `last_failure`; `dismissed` / `expired` → `waiting` (restore, 7 days; the mail's end moved at least seven days out, `inbound_mail.waiting` told again and its expiry notice owed again) |
 | A decision | `inbound_mail_decisions` (append-only) | `file`, `dismiss`, `restore`; `via` `app`, `agent`, `agent_proposal`, `follow`, `sender` |
 
-Staged objects: `org/<org>/project/<project>/_inbound-mail/<mailId>/raw.eml`,
-`…/read.json` and `…/<position>` per attachment. A filed message's original:
-`org/<org>/project/<project>/_mail-originals/<entryId>.eml`. Both segments are
-reserved in `lib/s3.ts`, and erasure is by the exact keys on rows; only the
-project purge deletes by prefix.
+Staged bytes are files of the file service (`apps/files`), each stored under
+a new UUID in the project's home (`project.<id>`) and named on its row:
+`inbound_mails.raw_file_id` (the raw message), `read_file_id` (the read, JSON)
+and `inbound_mail_parts.file_id` per attachment (`lib/inbound-mail/staging.ts`).
+A file id is never written twice, so a run that stores again (a retry of the
+receive job, a re-read) stores under new ids and forgets the ones it replaces
+or did not get to record. A filed message's original is
+`mail_thread_entries.original_file_id`: the raw file itself, handed from the
+mail to the entry. Erasure is by the exact file ids on rows; only the project
+purge forgets a whole home.
 
 ### Sender trust
 
@@ -602,11 +610,11 @@ finish a stopped original move; each attachment (claim renewed, bytes read and
 SHA-256 checked, re-scanned when the verdict is older than 24 h, folder resolved
 as the person, the upload path with the person's chosen type and `mail_origin`,
 then the part marked filed, compare-and-set on its claim, with its bytes still
-owed an erasure, and only then the bytes erased and the key forgotten; a hold or
+owed an erasure, and only then the bytes erased and the file id forgotten; a hold or
 a failed erasure leaves `erasure_deferred_at` for sweep 10);
 then the text (`lib/mail-thread/append.ts`); then any attachment filed after
 its text is linked to the entry's `pending` row; then settle once every part is
-filed (staged objects erased by key, the row scrubbed to ids) and tell. A
+filed (staged files erased by id, the row scrubbed to ids) and tell. A
 failure a retry would repeat becomes the part's `last_failure` and the part
 waits again; `inbound_mail.filing_failed` tells the decider. Staged bytes that
 are gone are `unavailable` (an attachment) or `unreadable` (the text), not a
@@ -649,8 +657,8 @@ nothing, and the run tries again in 15 s:
    entry's own subject differs from the Verlauf's name (render version 4);
 4. the upload, same name, `documentType: 'correspondence'`, in the quiet append
    batch: the next Fassung; `first_version_id` set on every entry that had none;
-5. the original moved: copied to `_mail-originals/<entryId>.eml`, read back,
-   SHA-256 checked, recorded on the entry, and only then the staged raw erased
+5. the original handed over: the raw file's id, its SHA-256 and its size
+   recorded on the entry, and only then forgotten on the mail, without a copy
    (`lib/mail-thread/originals.ts`; `original_move_pending_at` makes it
    retry-safe, sweep 13 finishes it).
 
@@ -685,7 +693,7 @@ signature covers the forward, not what it quotes, RT-S2), and the line
 „Weitergeleitet von“ names the sender by the usual rule. An attachment's
 `mail_origin` does the same: `from_*` and `sent_at` are the author's,
 `forwarded_by_name`, `forwarded_by_domain` and `forwarded_at` the forwarder's
-(`ingest-facts.ts`, `agent_host/models/mail_facts.py`, printed by
+(`ingest-facts.ts`, printed by
 `agent/knowledge/mail_facts.py`). The document's „kam mit der E-Mail“ line in
 the UI (`mail-origins.ts`, `MailOriginView`) still names the sender, whose
 trust it shows.
@@ -883,20 +891,20 @@ In the order they run:
 
 | # | Name | What | Window | Legal hold |
 |---|---|---|---|---|
-| 1 | `staleReceptions` | `receiving` untouched: its raw key taken first, under the find's whole condition with the hold (`takeStaleReceptionKey`), then the object erased by key and the row deleted; a key the store kept goes back and the row stays | 15 min | project hold: skipped |
+| 1 | `staleReceptions` | `receiving` untouched: its raw file id taken first, under the find's whole condition with the hold (`takeStaleReceptionFile`), then the file erased by id and the row deleted; an id the store kept goes back and the row stays | 15 min | project hold: skipped |
 | 2 | `orphanedReceptions` | `received` with no job row: queued again (its run started at once). One whose job is dead is not listed: the row went `dead` after `BFF_JOBS_MAX_ATTEMPTS` failed attempts, or when its worker was lost on the last one (`bff/jobs-queue/task-run.ts`), the pod logged it once (`[bff-jobs] … now dead`), and the mail is queued again once `purgeDeadJobs` deletes the row after `BFF_JOBS_DEAD_RETENTION_DAYS` (14). A job that fails on its last attempt does not normally die with the mail `received`: `runInboundMailReceive` first holds it unreadable (`holdAfterFailure`, also when its raw message cannot be read), so the mail is `waiting`, visible to a person, and ends by its window; only a failure to hold it at all (the database down) leaves it `received`, and then the re-queue after the purge is the retry. A Hatchet run that ends without touching the row (out of its retries, its worker gone) leaves it `queued` or held, and the dispatch sweep starts a run for it (`dispatchStrandedJobs`), so that mail has a job and is no orphan. Throughout, the mail keeps its staged message. Listing dead ones first let fifty fill every batch and logged an error for each every run (R11 of the second review) | 5 min | — |
 | 5 | `lapsedClaims` | `filing` past its claim: waits again (`unavailable`), the decider told | the claim (5 min) | — |
-| 13 | `stalledMoves` | an original's move that stopped: finished (copy proven, then raw erased); entry gone: the raw key and the pending move taken first, still with no entry and no hold (`takeStalledMoveRaw`), then the raw erased; a key the store kept goes back with its pending move | 15 min | the move erases nothing unproven; the entry-gone branch skips a project or custodian hold |
+| 13 | `stalledMoves` | an original's move that stopped: finished (the raw file recorded on the entry, then forgotten on the mail); entry gone: the raw file id and the pending move taken first, still with no entry and no hold (`takeStalledMoveRaw`), then the raw erased; an id the store kept goes back with its pending move | 15 min | the move erases nothing unproven; the entry-gone branch skips a project or custodian hold |
 | 11 | `audits` | decisions with `audited_at IS NULL`: sent to the trail, marked | 1 min | — |
 | 3 | `expired` | `waiting` past `expires_at`: waiting parts `expired` (restorable 7 days, an outsider's too, since the amendment of 2026-11-19), audited; the member it came from told (`inbound_mail.expired`); a Verlauf row of a part whose end is now final decided | 30 days; an outsider's 14 | — (no erasure) |
 | 4 | `expiring` | five days left: `inbound_mail.expiring`, once per mail; a restore, which moves the mail's end at least seven days out, clears it, so a restored mail is told again before it runs out | day 25; an outsider's day 9 | — |
-| 6 | `endedParts` | dismissed and expired parts past 7 days (every one keeps its 7 days whoever sent the mail, since the amendments of 2026-11-19): the part's key taken first, under the find's whole condition (still ended, past restoring, no hold), then the bytes erased, so a restore or hold that landed since erases nothing; a failed erasure puts the key back; a mail nothing of which waits is settled and scrubbed, its keys taken by the settle under the hold, and only then its staged objects erased; what the store kept goes back deferred, for sweep 10; the Verlauf rows of its ended attachments decided | 7 days | project or custodian hold: erasure deferred (`erasure_deferred_at`), the mail still settles |
+| 6 | `endedParts` | dismissed and expired parts past 7 days (every one keeps its 7 days whoever sent the mail, since the amendments of 2026-11-19): the part's file id taken first, under the find's whole condition (still ended, past restoring, no hold), then the bytes erased, so a restore or hold that landed since erases nothing; a failed erasure puts the id back; a mail nothing of which waits is settled and scrubbed, its file ids taken by the settle under the hold, and only then its staged files erased; what the store kept goes back deferred, for sweep 10; the Verlauf rows of its ended attachments decided | 7 days | project or custodian hold: erasure deferred (`erasure_deferred_at`), the mail still settles |
 | 7 | `rescans` | failed scans of waiting parts and held raw messages, hourly, up to 24 attempts; when one turns `clean` on a `verified_writer` mail, its sender filing is queued again by name (nothing of it could be filed directly while a scan was not clean) | 1 h | — |
-| 15 | `rereads` | texts the reader did not answer for (`reader_fault_at`, migration 0199), the mail waiting and within its window, the text part waiting: leased first (`leaseReread` moves `reader_fault_at` to now, compare-and-set, so a run beside it (a run past its execution timeout runs on, and Hatchet delivers at least once) never reads the same text), five a run and within 45 s, each read given only what is left (R3 of the second review); then read again, redacted and checked, `read.json` and the part written in one compare-and-set on the lease; a verified writer's mail gets its sender filing queued again by name; a reader still down leaves the lease as the time it was last tried | 15 min | — |
-| 10 | `releasedErasures` | erasures a hold deferred, once no hold covers them: the row's keys and deferral taken first, under the find's whole condition (still deferred, the same keys, no hold), then the objects erased, so a hold placed since erases nothing; the keys the store kept, and the deferral, come back for the next tick | — | only rows no hold covers |
+| 15 | `rereads` | texts the reader did not answer for (`reader_fault_at`, migration 0199), the mail waiting and within its window, the text part waiting: leased first (`leaseReread` moves `reader_fault_at` to now, compare-and-set, so a run beside it (a run past its execution timeout runs on, and Hatchet delivers at least once) never reads the same text), five a run and within 45 s, each read given only what is left (R3 of the second review); then read again, redacted and checked, the read stored as a new file and the row and the part written in one compare-and-set on the lease, after which the read it replaces is forgotten; a verified writer's mail gets its sender filing queued again by name; a reader still down leaves the lease as the time it was last tried | 15 min | — |
+| 10 | `releasedErasures` | erasures a hold deferred, once no hold covers them: the row's file ids and deferral taken first, under the find's whole condition (still deferred, the same ids, no hold), then the files erased, so a hold placed since erases nothing; the ids the store kept, and the deferral, come back for the next tick | — | only rows no hold covers |
 | 8 | `keptMails` | settled mails 30 days after settling with no filed part's document alive, dropped mails 30 days after receipt; nothing left to erase, nothing unaudited: deleted | 30 days | project or custodian hold: skipped; trigger `GLH01` backstop |
 | 12 | `follows` | running follows past `expires_at` end `expired`, those whose document is gone end `document_gone`, those in a closed project end `project_closed`; five days before the end `mail_thread.follow_expiring`, once per end: a filing that extends the follow re-arms it | 60 days after the last mail filed into the Verlauf (or the start or renewal), five days before that | — |
-| 9 | `threads` | threads whose document is deleted (a binned one keeps its row), over an hour old, no lease, no running follow, nothing unaudited, not waiting for a first archive render: the thread's render lease taken under that whole condition (the hold included), then every original erased by key, then the thread deleted (cascade: entries, attachment rows, Message-IDs, ended follows, their audited decisions and the parts those filed) | 1 h | project hold: skipped; triggers backstop |
+| 9 | `threads` | threads whose document is deleted (a binned one keeps its row), over an hour old, no lease, no running follow, nothing unaudited, not waiting for a first archive render: the thread's render lease taken under that whole condition (the hold included), then every original erased by file id, then the thread deleted (cascade: entries, attachment rows, Message-IDs, ended follows, their audited decisions and the parts those filed) | 1 h | project hold: skipped; triggers backstop |
 | 14 | `caps` | addresses at 80% or 100% of their own or their organization's staged-bytes cap: `inbound_mail.cap_reached` to the managers once per rise; settled below 80% or when revoked | — | — |
 
 Order matters: 11 before 8 and 9 (they wait for the trail, RT-S8); 12 before 9

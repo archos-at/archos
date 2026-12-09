@@ -30,7 +30,7 @@ function doc(filename: string, overrides: Partial<FileItem> = {}): FileItem {
     displayName: null,
     fileSize: 100,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,

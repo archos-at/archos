@@ -27,7 +27,7 @@ const file = (id: string, folderId: string | null, filename = `${id}.pdf`): File
   displayName: null,
   fileSize: 1,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId,
   createdAt: '2026-01-01T00:00:00Z',
   errorMessage: null,

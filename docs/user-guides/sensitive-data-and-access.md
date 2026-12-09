@@ -309,9 +309,8 @@ out:
 A list with **Alle Projektmitglieder dürfen lesen** keeps the folder readable
 by everyone, so its documents stay in the project's own index; such a list only
 decides who may edit. Every other own list moves the folder's documents into
-their own index and reads them again when it is saved; for a large folder that
-takes a few minutes, and the documents show „Wird gelesen" meanwhile. Changing
-only who may edit moves nothing.
+their own index when it is saved. Nothing is read again: search follows within
+moments. Changing only who may edit moves nothing.
 
 Someone taken off a list stops opening the folder within a minute, usually at
 once.
@@ -453,9 +452,8 @@ does not say which folder.
 read: who deleted each, when, what it holds and when it will be deleted for
 good. For 14 days (your operator may set up to 23) a folder can be
 **restored**, with its access list, its subfolders and its documents, by anyone
-who could edit it. Its documents are read into the search index again, which
-takes a few minutes for a large folder. Tick several entries to restore them
-together. If the folder it was in has been
+who could edit it. Its documents are found by search again at once; nothing
+is read again. Tick several entries to restore them together. If the folder it was in has been
 deleted meanwhile, it comes back at the top of the project, and ARCHOS says so.
 If a folder with the same name exists there now, rename that one first.
 

@@ -1,7 +1,6 @@
 import crypto from 'crypto'
 import { createElement } from 'react'
 import { beforeAll, afterEach, afterAll, vi } from 'vitest'
-import { resetDatabase } from '../../tests/mocks/database'
 import { refuseNetwork } from './network-guard'
 import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 
@@ -269,7 +268,6 @@ beforeAll(() => {
 
 afterEach(() => {
   server?.resetHandlers()
-  resetDatabase()
   resetHoverPopovers()
 })
 

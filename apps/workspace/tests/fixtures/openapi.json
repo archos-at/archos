@@ -8282,7 +8282,7 @@
       "post": {
         "operationId": "session-document-upload",
         "summary": "Attach a file to a conversation",
-        "description": "Stores one file privately on one conversation, outside every project shelf, and ingests it there. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). Returns `{ documentId, jobId, status, filename }`; follow ingestion with document-status.",
+        "description": "Stores one file privately on one conversation, outside every project shelf, and ingests it there. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). Returns `{ documentId, status, filename, collectionName }`; follow the reading with document-status.",
         "tags": [
           "documents"
         ],
@@ -23011,7 +23011,7 @@
       "get": {
         "operationId": "conversation-draft-rendition-get",
         "summary": "Read a Word, Excel or PowerPoint draft as a PDF",
-        "description": "The PDF of one Word, Excel, PowerPoint or PDF file in the conversation’s working directory, converted for reading, as an attached resource (base64 `blob`) up to 5 MiB. 422 for any other type; 503 when no converter is configured.",
+        "description": "The PDF of one Word, Excel, PowerPoint or PDF file in the conversation’s working directory, converted for reading, as an attached resource (base64 `blob`) up to 5 MiB. 422 for any other type; 503 when no PDF can be made right now.",
         "tags": [
           "conversations"
         ],
@@ -48286,8 +48286,8 @@
     "/api/platform/maintenance/reconcile-vectors": {
       "post": {
         "operationId": "platform-vectors-reconcile",
-        "summary": "Delete orphaned vector chunks",
-        "description": "Deletes vector-store chunks whose owning document row no longer exists, the residue of past deletes. The deleted chunks cannot be restored. Returns the counts.",
+        "summary": "Declare every document to the file service again",
+        "description": "Declares every document of every organization to the file service again, as the document catalog has it, so what is searchable agrees with the catalog. Deletes nothing and reads no file again. Returns the counts.",
         "tags": [
           "platform"
         ],
@@ -48317,9 +48317,9 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Delete orphaned vector chunks",
+          "title": "Declare every document to the file service again",
           "readOnlyHint": false,
-          "destructiveHint": true,
+          "destructiveHint": false,
           "idempotentHint": false,
           "openWorldHint": false
         }

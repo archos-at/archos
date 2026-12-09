@@ -348,7 +348,7 @@ describe("with the Langfuse tier enabled", () => {
       ]);
     });
 
-    it("names the purger and bff-jobs as the only API callers, on the web port", async () => {
+    it("names the purger, bff-jobs and the file service as the only API callers, on the web port", async () => {
       const spec = (await resolve(
         find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-workers-to-langfuse").inputs.spec,
       )) as any;
@@ -356,7 +356,7 @@ describe("with the Langfuse tier enabled", () => {
       expect(spec.podSelector.matchLabels["app.kubernetes.io/name"]).toBe("langfuse-web");
       expect(
         (spec.ingress[0].from as any[]).map((f) => f.podSelector.matchLabels["app.kubernetes.io/name"]).sort(),
-      ).toEqual(["bff-jobs", "purger"]);
+      ).toEqual(["bff-jobs", "files", "purger"]);
       expect(spec.ingress[0].ports).toEqual([{ protocol: "TCP", port: 3000 }]);
     });
   });
@@ -457,8 +457,8 @@ describe("with the Langfuse tier enabled", () => {
       ["agent-worker", "kubernetes:apps/v1:Deployment"],
     ];
 
-    it("withholds the keys from the ingest worker, which writes no score", async () => {
-      const env = await containerEnv("ingest-worker");
+    it("withholds the keys from the folder-cards worker, which writes no score", async () => {
+      const env = await containerEnv("folder-cards-worker");
 
       expect(Object.keys(env).filter((k) => k.startsWith("LANGFUSE_"))).toEqual([]);
     });
@@ -479,7 +479,7 @@ describe("with the Langfuse tier enabled", () => {
         const frontend = await podChecksum("frontend");
 
         expect(await podChecksum(name, type)).toBe(frontend);
-        expect(await podChecksum("ingest-worker")).not.toBe(frontend);
+        expect(await podChecksum("folder-cards-worker")).not.toBe(frontend);
       },
     );
   });

@@ -126,7 +126,7 @@ def chunk_specs(project: FilesProject, file: FixtureFile) -> list[dict[str, Any]
 
 
 def markdown_chunk_specs(project: FilesProject, file: FixtureFile) -> list[dict[str, Any]]:
-    from knowledge_layer.ingest import markdown_documents
+    from oib_retrieval.chunking.text_formats import markdown_documents
 
     from agent.common.source_kinds import MAIL_SOURCE_FORMAT
 
@@ -151,8 +151,8 @@ def markdown_chunk_specs(project: FilesProject, file: FixtureFile) -> list[dict[
 
 
 def _ingested_specs(project: FilesProject, file: FixtureFile, digest: str) -> list[dict[str, Any]]:
-    from knowledge_layer.ingest import text_chunks_for_pages
     from llama_index.core.schema import MetadataMode
+    from oib_retrieval.chunking.text_chunks import text_chunks_for_pages
 
     pages = [{"page_number": number, "text": text} for number, text in enumerate(file.pages, start=1)]
     size = len("\n".join(file.pages).encode("utf-8"))

@@ -141,7 +141,7 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
-    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand]
+    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand, files-toggle-expanded, uploads-cancel-all, uploads-retry-all, uploads-dismiss-all, uploads-row-retry, uploads-row-stop, uploads-row-cancel, uploads-row-dismiss, uploads-row-open]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek

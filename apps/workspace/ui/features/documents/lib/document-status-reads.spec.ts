@@ -120,12 +120,16 @@ describe('trackedPatchFromStatus', () => {
     expect(trackedPatchFromStatus('quarantined', verdict)).toEqual({ status: 'held', errorMessage: verdict })
   })
 
-  it.each(['uploaded', 'stored'])('settles a never-read %s document as stored, never as citable', (status) => {
-    expect(trackedPatchFromStatus(status)).toEqual({ status: 'stored', progress: 100 })
+  it('settles a never-read stored document as stored, never as citable', () => {
+    expect(trackedPatchFromStatus('stored')).toEqual({ status: 'stored', progress: 100 })
   })
 
-  it('settles every spelling of a failure as failed', () => {
-    expect(trackedPatchFromStatus('error', 'Kaputt')).toEqual({ status: 'failed', errorMessage: 'Kaputt' })
+  it('keeps following a document stored before its declaration, which the sweep declares', () => {
+    expect(trackedPatchFromStatus('uploaded')).toBeNull()
+  })
+
+  it('settles a failure as failed and a quarantine as held', () => {
+    expect(trackedPatchFromStatus('failed', 'Kaputt')).toEqual({ status: 'failed', errorMessage: 'Kaputt' })
     expect(trackedPatchFromStatus('quarantined')).toEqual({ status: 'held' })
     expect(trackedPatchFromStatus('failed')).toEqual({ status: 'failed' })
   })

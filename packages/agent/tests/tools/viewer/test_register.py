@@ -10,6 +10,7 @@ from agent_testing.canvas import answering
 from agent import project_context
 from agent.common import turn_status
 from agent.common.client_tools import set_turn_client_tools
+from agent.common.stored_file import StoredFile
 from agent.common.wire_v2 import ViewerActionBody
 from agent.common.wire_v2 import ViewerActionName
 from agent.tools.canvas.client import CanvasRequestError
@@ -22,7 +23,7 @@ GLOBAL_ID = "1kTvQ9x8n5RfBW2$hK0aZq"
 
 @pytest.fixture(autouse=True)
 def no_base_corpus(monkeypatch):
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
 
 
 @pytest.fixture(autouse=True)
@@ -136,10 +137,9 @@ class TestADocumentThePersonMayNotSee:
 
         assert "no signed session credential" in result and calls == [] and lookups == [] and sent == []
 
-    async def test_a_platform_corpus_file_has_no_viewer_of_the_office(self, monkeypatch, calls, sent, tmp_path) -> None:
-        pdf = tmp_path / "OIB-RL2.pdf"
-        pdf.write_bytes(b"%PDF-1.4")
-        monkeypatch.setattr(view, "_find_pdf", lambda name: str(pdf) if name == "OIB-RL2.pdf" else None)
+    async def test_a_platform_corpus_file_has_no_viewer_of_the_office(self, monkeypatch, calls, sent) -> None:
+        corpus_file = StoredFile("platform", "a-base-corpus-file")
+        monkeypatch.setattr(view, "_corpus_file", lambda name: corpus_file if name == "OIB-RL2.pdf" else None)
 
         result = await run_show_in_viewer("open_document", "OIB-RL2.pdf")
 

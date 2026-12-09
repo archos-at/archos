@@ -16,26 +16,16 @@ import { sql } from 'drizzle-orm'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { personalShelf } from '@/lib/documents/shelf'
 
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(async () => true),
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/forget', () => ({
+  forgetDocumentOrKeepRow: vi.fn(async () => undefined),
 }))
-vi.mock('@/lib/documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn(async () => null) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
-vi.mock('@/lib/documents/object-cleanup', () => ({ eraseDocumentObjectsOrKeepRow: vi.fn(async () => undefined) }))
 vi.mock('@/lib/collaboration/cleanup', () => ({ purgeResourceCollaboration: vi.fn(async () => undefined) }))
 vi.mock('@/lib/assignments/repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/assignments/repository')>()),
   deleteAssignmentsForResource: vi.fn(async () => undefined),
-}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({ INGEST_DISPATCH_FAILED_MESSAGE: 'dispatch failed', BACKEND_FETCH_TIMEOUT_MS: 1000 }))
-vi.mock('@/lib/documents/lifecycle', () => ({
-  redispatchPublishedVersion: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
 }))
 vi.mock('@/lib/organizations/deleted-folder-content', () => ({ getDeletedFolderContentPolicy: vi.fn(async () => 'unchanged') }))
 
@@ -81,7 +71,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
   let access: typeof import('@/lib/documents/access')
   let runs: typeof import('@/lib/projects/bin-entry-runs/service')
   let runJob: typeof import('@/lib/projects/bin-entry-runs/job')
-  let objects: typeof import('@/lib/documents/object-cleanup')
+  let forgetting: typeof import('@/lib/documents/forget')
 
   const as = <T>(userId: string | null, run: () => PromiseLike<T>): Promise<T> => withTenant({ organizationId: ORG, userId }, run)
   const rows = async <R>(userId: string | null, query: ReturnType<typeof sql>): Promise<R[]> =>
@@ -109,8 +99,8 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
   async function insertDocument(filename: string, folderId: string | null): Promise<string> {
     const [row] = await rows<{ id: string }>(
       OWNER,
-      sql`INSERT INTO documents (organization_id, scope, owner_user_id, created_by, filename, storage_key, collection_name, status, folder_id)
-          VALUES (${ORG}, 'personal', ${OWNER}, ${OWNER}, ${filename}, ${`k/${filename}`}, ${COLLECTION}, 'completed', ${folderId}::uuid)
+      sql`INSERT INTO documents (organization_id, scope, owner_user_id, created_by, filename, file_id, collection_name, status, folder_id)
+          VALUES (${ORG}, 'personal', ${OWNER}, ${OWNER}, ${filename}, gen_random_uuid(), ${COLLECTION}, 'completed', ${folderId}::uuid)
           RETURNING id`
     )
     return String(row.id)
@@ -152,12 +142,12 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
     access = await import('@/lib/documents/access')
     runs = await import('@/lib/projects/bin-entry-runs/service')
     runJob = await import('@/lib/projects/bin-entry-runs/job')
-    objects = await import('@/lib/documents/object-cleanup')
+    forgetting = await import('@/lib/documents/forget')
   })
 
   beforeEach(async () => {
     await wipe()
-    vi.mocked(objects.eraseDocumentObjectsOrKeepRow).mockClear()
+    vi.mocked(forgetting.forgetDocumentOrKeepRow).mockClear()
     folder.contests = await insertFolder('Wettbewerbe', null, 'Wettbewerbe')
     folder.sketches = await insertFolder('Skizzen', folder.contests, 'Wettbewerbe/Skizzen')
     doc.loose = await insertDocument('Lose.pdf', null)
@@ -252,7 +242,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
       status: 409,
       details: { reason: 'legal_hold' },
     })
-    expect(objects.eraseDocumentObjectsOrKeepRow).not.toHaveBeenCalled()
+    expect(forgetting.forgetDocumentOrKeepRow).not.toHaveBeenCalled()
     await withPlatformAccess('test: release the hold', () =>
       db.execute(sql`UPDATE legal_holds SET released_at = now() WHERE organization_id = ${ORG}`)
     )
@@ -261,7 +251,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
       counts: { documents: 2, folders: 2 },
     })
     expect((await folderRow(folder.sketches))?.purged_at).not.toBeNull()
-    expect(objects.eraseDocumentObjectsOrKeepRow).toHaveBeenCalledTimes(2)
+    expect(forgetting.forgetDocumentOrKeepRow).toHaveBeenCalledTimes(2)
     expect(await rows(OWNER, sql`SELECT id FROM documents WHERE id IN (${doc.contest}::uuid, ${doc.sketch}::uuid)`)).toEqual([])
   })
 

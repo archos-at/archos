@@ -14,7 +14,7 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { CURRENT_INGEST_READER_VERSION, canRetryRow } from './retry-policy'
+import { canRetryRow } from './retry-policy'
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -27,7 +27,6 @@ interface Seed {
   status: string
   category?: string | null
   retryable?: boolean | null
-  reader?: string | null
   contentHash?: string | null
   dispatchedHash?: string | null
 }
@@ -38,29 +37,13 @@ const SEEDS: Record<string, Seed> = {
   transient: { status: 'failed', category: 'transient', retryable: true },
   configuration: { status: 'failed', category: 'configuration', retryable: true },
   quarantined: { status: 'failed', category: 'quarantined', retryable: false },
-  'before-the-column': { status: 'failed' },
+  'quarantined-new-bytes': { status: 'failed', category: 'quarantined', retryable: true, contentHash: 'b', dispatchedHash: 'a' },
+  'web-app-failure': { status: 'failed' },
   'flag-only-no': { status: 'failed', retryable: false },
-  'deterministic-same': { status: 'failed', category: 'deterministic', retryable: false, reader: CURRENT_INGEST_READER_VERSION },
-  'deterministic-older-reader': { status: 'failed', category: 'deterministic', retryable: false, reader: '2026.9.4' },
-  'deterministic-newer-reader': { status: 'failed', category: 'deterministic', retryable: false, reader: '2099.1.1' },
-  'deterministic-no-reader': { status: 'failed', category: 'deterministic', retryable: false },
-  'deterministic-odd-reader': { status: 'failed', category: 'deterministic', retryable: false, reader: 'dev' },
-  'deterministic-new-bytes': {
-    status: 'failed',
-    category: 'deterministic',
-    retryable: false,
-    reader: CURRENT_INGEST_READER_VERSION,
-    contentHash: 'b',
-    dispatchedHash: 'a',
-  },
-  'deterministic-same-bytes': {
-    status: 'failed',
-    category: 'deterministic',
-    retryable: false,
-    reader: CURRENT_INGEST_READER_VERSION,
-    contentHash: 'a',
-    dispatchedHash: 'a',
-  },
+  'deterministic-read-again': { status: 'failed', category: 'deterministic', retryable: true },
+  'deterministic-not-again': { status: 'failed', category: 'deterministic', retryable: false },
+  'deterministic-new-bytes': { status: 'failed', category: 'deterministic', retryable: false, contentHash: 'b', dispatchedHash: 'a' },
+  'deterministic-same-bytes': { status: 'failed', category: 'deterministic', retryable: false, contentHash: 'a', dispatchedHash: 'a' },
 }
 
 describe.skipIf(!url)('the retry rule in SQL against live Postgres', () => {
@@ -89,12 +72,12 @@ describe.skipIf(!url)('the retry rule in SQL against live Postgres', () => {
         const metadata = seed.dispatchedHash ? JSON.stringify({ ingestContentHash: seed.dispatchedHash }) : null
         const rows = await db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
-             metadata, content_hash, ingest_failure_category, ingest_retryable, ingest_reader_version)
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
+             metadata, content_hash, ingest_failure_category, ingest_retryable)
           VALUES
-            (${ORG}, ${USER}, ${name + '.pdf'}, ${'k/' + name}, 'coll_retry', ${seed.status}, 'project',
+            (${ORG}, ${USER}, ${name + '.pdf'}, gen_random_uuid(), 'coll_retry', ${seed.status}, 'project',
              ${PROJECT}::uuid, ${metadata}::jsonb, ${seed.contentHash ?? null}, ${seed.category ?? null},
-             ${seed.retryable ?? null}, ${seed.reader ?? null})
+             ${seed.retryable ?? null})
           RETURNING id
         `)
         ids[name] = String(Array.from(rows)[0].id)
@@ -119,7 +102,6 @@ describe.skipIf(!url)('the retry rule in SQL against live Postgres', () => {
       status: seed.status,
       ingestFailureCategory: seed.category ?? null,
       ingestRetryable: seed.retryable ?? null,
-      ingestReaderVersion: seed.reader ?? null,
       contentHash: seed.contentHash ?? null,
       metadata: seed.dispatchedHash ? { ingestContentHash: seed.dispatchedHash } : null,
     })
@@ -132,7 +114,7 @@ describe.skipIf(!url)('the retry rule in SQL against live Postgres', () => {
   })
 
   it('refuses what the rule exists to refuse', () => {
-    expect(canRetryRow({ status: 'failed', ingestFailureCategory: 'deterministic', ingestReaderVersion: CURRENT_INGEST_READER_VERSION })).toBe(false)
+    expect(canRetryRow({ status: 'failed', ingestFailureCategory: 'deterministic', ingestRetryable: false })).toBe(false)
     expect(canRetryRow({ status: 'failed', ingestFailureCategory: 'quarantined' })).toBe(false)
   })
 })
