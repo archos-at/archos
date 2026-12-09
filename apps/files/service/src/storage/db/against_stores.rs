@@ -1,6 +1,7 @@
 use super::{Db, MOST_RECUT_ATTEMPTS, NotRecut, Recut};
 use crate::api::wire::{Reading, Screened, Screening};
 use crate::domain::{Admission, Admitted, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted};
+use crate::outside::changes::Listener;
 use crate::outside::guard::spend::Spending;
 use crate::read::understanding::{Coverage, Learned};
 use sqlx::{AssertSqlSafe, PgPool};
@@ -121,6 +122,28 @@ async fn flow_db_forgetting_a_file_under_another_office_drops_none_of_its_docume
     assert!(!forgotten, "another office's file is not known to the stranger");
     let kept = world.seen("org_owner", document).await?;
     assert!(!kept.gone, "the owner's document is still there");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_declared_again_after_its_forgotten_life_was_told_outranks_every_revision_of_that_life() -> Fallible<()> {
+    let world = World::open().await?;
+    let org = Org::parse("org_owner")?;
+    let model = world.read("Modell.ifc").await?;
+    assert!(world.db.forget_file(&org, world.seen("org_owner", model).await?.file).await?);
+    let gone = world.claimed(model).await?;
+    assert!(world.db.settle(&gone, &Outcome::Dropped).await?, "the forgotten document is dropped");
+    let forgotten = world.db.forgotten(Listener::WebApp, 100).await?;
+    let last = forgotten.iter().find(|tombstone| tombstone.id == model).ok_or("the dropped document is told as forgotten")?.revision;
+    for listener in [Listener::WebApp, Listener::AgentHost] {
+        world.db.told(listener, &[(model, last)]).await?;
+    }
+    assert!(world.db.forgotten(Listener::WebApp, 100).await?.iter().all(|tombstone| tombstone.id != model), "both listeners heard it");
+
+    let digest = world.stored("org_owner").await?;
+    let again = world.declared("org_owner", model, digest, "Modell.ifc").await?;
+
+    assert!(again.revision > last, "the new life starts at {} although the listeners hold {last}", again.revision);
     Ok(())
 }
 

@@ -41,7 +41,7 @@ macro_rules! cut_by_an_older_version {
 
 const FORGET_WHAT_A_READ_LEARNED: &str = "UPDATE files.document SET learned = NULL, progress = NULL, held = NULL, screened = NULL, screened_with = NULL,
      failed = NULL, waiting = NULL, waiting_since = NULL, shown_file = NULL, shown_round = NULL, lease_until = NULL, attempts = 0, due = now(),
-     revision = revision + 1, changed = now()
+     revision = nextval('files.revision'), changed = now()
      WHERE id = ANY($1)";
 const FORGET_DOCUMENTS: &str =
     "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, due = now(), changed = now()";

@@ -20,26 +20,20 @@ impl Db {
         if files.iter().any(|file| !stored.contains(file)) {
             return Ok(Err(NotDeclared::NoSuchFile));
         }
-        let earlier: HashMap<Uuid, i64> = sqlx::query_as("DELETE FROM files.forgotten WHERE id = ANY($1) AND org = $2 RETURNING id, revision")
-            .bind(&ids)
-            .bind(org)
-            .fetch_all(&mut *change)
-            .await?
-            .into_iter()
-            .collect();
+        sqlx::query("DELETE FROM files.forgotten WHERE id = ANY($1) AND org = $2").bind(&ids).bind(org).execute(&mut *change).await?;
         let wanted = |new: &Declaration| match new.wanted {
             Wanted::Searchable => "searchable",
             Wanted::Kept => "kept",
         };
         sqlx::query(
-            "INSERT INTO files.document AS d (id, org, file, scope, name, folder, wanted, round, reading, bulk, revision)
-             SELECT n.id, $2, n.file, n.scope, n.name, n.folder, n.wanted, n.round, n.reading, n.bulk, n.revision
-             FROM unnest($1::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::integer[], $9::jsonb[], $10::boolean[], $11::bigint[])
-                 AS n (id, file, scope, name, folder, wanted, round, reading, bulk, revision)
+            "INSERT INTO files.document AS d (id, org, file, scope, name, folder, wanted, round, reading, bulk)
+             SELECT n.id, $2, n.file, n.scope, n.name, n.folder, n.wanted, n.round, n.reading, n.bulk
+             FROM unnest($1::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::integer[], $9::jsonb[], $10::boolean[])
+                 AS n (id, file, scope, name, folder, wanted, round, reading, bulk)
              ON CONFLICT (id) DO UPDATE SET file = EXCLUDED.file, scope = EXCLUDED.scope, name = EXCLUDED.name,
                  folder = EXCLUDED.folder, wanted = EXCLUDED.wanted, round = EXCLUDED.round, reading = EXCLUDED.reading,
                  bulk = EXCLUDED.bulk, gone = false, asked = d.asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, delays = 0,
-                 due = now(), revision = d.revision + 1, changed = now()
+                 due = now(), revision = nextval('files.revision'), changed = now()
              WHERE d.org = EXCLUDED.org
                AND (d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone)
                    IS DISTINCT FROM (EXCLUDED.file, EXCLUDED.scope, EXCLUDED.name, EXCLUDED.folder, EXCLUDED.wanted, EXCLUDED.round, EXCLUDED.reading, false)",
@@ -54,7 +48,6 @@ impl Db {
         .bind(all.iter().map(|new| new.round).collect::<Vec<_>>())
         .bind(all.iter().map(|new| Json(&new.reading)).collect::<Vec<_>>())
         .bind(all.iter().map(|new| new.reading.priority == Priority::Bulk).collect::<Vec<_>>())
-        .bind(all.iter().map(|new| earlier.get(&new.id.0).map_or(1, |revision| revision + 1)).collect::<Vec<_>>())
         .execute(&mut *change)
         .await?;
         let found =

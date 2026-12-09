@@ -195,7 +195,10 @@ lost push or a failed declaration cost minutes and never strand a row.
 The service decides what is read and when. It screens the text against the
 declared policy before the first model call, reads the file by its kind, and
 writes the passages to the search index. A document moves through these states,
-each with a `revision` that only grows:
+each with a `revision` that only grows. Every revision is drawn from one sequence
+(`files.revision`), so a document forgotten and declared again under the same id
+starts its new life above every revision of the old one, even after the old
+life's tombstone was told and deleted:
 
 | State | Meaning |
 |---|---|
