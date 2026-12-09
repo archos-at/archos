@@ -161,11 +161,15 @@ pub(super) async fn refused_in_the_contract(response: Response) -> Response {
 mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode, header::CONTENT_TYPE};
-    use serde_json::{Value, json};
+    #[derive(Debug, serde::Deserialize)]
+    struct Said {
+        error: String,
+        message: String,
+    }
 
     type Outcome = Result<(), Box<dyn std::error::Error>>;
 
-    async fn asked(method: &str, uri: &str, body: &'static str) -> Result<(StatusCode, Value), Box<dyn std::error::Error>> {
+    async fn asked(method: &str, uri: &str, body: &'static str) -> Result<(StatusCode, Said), Box<dyn std::error::Error>> {
         let mut router = axum::Router::new()
             .route("/v1/documents", axum::routing::put(|axum::Json(_): axum::Json<crate::api::wire::DeclaredMany>| async {}))
             .route("/v1/stalled", axum::routing::get(|| async { StatusCode::SERVICE_UNAVAILABLE }))
@@ -182,19 +186,19 @@ mod tests {
         let without_a_file = r#"{"documents":[{"id":"dcd1635f-f285-400e-9327-9add06576a6b","file":null,"scope":"archiv_org_a","name":"Übersicht.jpg","wanted":"searchable","reading":{"screening":{"check":"off"}}}]}"#;
         let (status, refused) = asked("PUT", "/v1/documents", without_a_file).await?;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(refused["error"], "bad_request");
-        assert!(refused["message"].as_str().is_some_and(|message| message.contains("null")), "{refused}");
+        assert_eq!(refused.error, "bad_request");
+        assert!(refused.message.contains("null"), "{refused:?}");
         Ok(())
     }
 
     #[tokio::test]
     async fn every_answer_outside_2xx_is_a_refused_even_one_no_handler_wrote() -> Outcome {
         let (status, refused) = asked("GET", "/v1/stalled", "").await?;
-        assert_eq!((status, &refused["error"]), (StatusCode::SERVICE_UNAVAILABLE, &json!("unavailable")));
+        assert_eq!((status, refused.error.as_str()), (StatusCode::SERVICE_UNAVAILABLE, "unavailable"));
         let (status, refused) = asked("GET", "/v1/nowhere", "").await?;
-        assert_eq!((status, &refused["error"]), (StatusCode::NOT_FOUND, &json!("bad_request")));
+        assert_eq!((status, refused.error.as_str()), (StatusCode::NOT_FOUND, "bad_request"));
         let (status, refused) = asked("PUT", "/v1/documents", "{").await?;
-        assert_eq!((status, &refused["error"]), (StatusCode::BAD_REQUEST, &json!("bad_request")));
+        assert_eq!((status, refused.error.as_str()), (StatusCode::BAD_REQUEST, "bad_request"));
         Ok(())
     }
 }
