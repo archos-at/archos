@@ -760,6 +760,10 @@
     "de": "Eine lange Antwort friert die Seite beim Eintreffen nicht mehr ein, und ihre Karten erscheinen, sobald sie fertig sind, statt lange nach dem Text."
   },
   {
+    "en": "A long document is now divided for search at the end of a sentence or a line, never after an abbreviation such as „z. B.“, „gem.“ or „Abs.“, so a passage the agent finds and cites holds whole sentences and whole table rows. Documents read before this change get the new division when they are read again.",
+    "de": "Ein langes Dokument wird für die Suche nun am Satz- oder Zeilenende aufgeteilt, nie nach einer Abkürzung wie „z. B.“, „gem.“ oder „Abs.“, sodass eine Passage, die der Agent findet und zitiert, vollständige Sätze und ganze Tabellenzeilen enthält. Dokumente, die vor dieser Änderung gelesen wurden, werden beim erneuten Lesen neu aufgeteilt."
+  },
+  {
     "en": "A long research that reports nothing for a while is no longer cut off as if it had died.",
     "de": "Eine lange Recherche, die eine Weile nichts meldet, wird nicht mehr getrennt, als wäre sie abgestürzt."
   },
