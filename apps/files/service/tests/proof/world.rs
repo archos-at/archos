@@ -87,7 +87,8 @@ fn made(&(name, pages): &(&'static str, i32)) -> Sample {
     let written: Vec<String> = (1..=pages)
         .map(|page| format!("{name}\nSeite {page} von {pages}\nDie Waende sind aus Ziegel, die Decken aus Stahlbeton.\nRaum {page}.01 Buero"))
         .collect();
-    let shown: Vec<(&str, usize)> = written.iter().map(|text| (text.as_str(), 0)).collect();
+    let strokes = if name.contains("plan") { DRAWN_ON_A_PLAN } else { 0 };
+    let shown: Vec<(&str, usize)> = written.iter().map(|text| (text.as_str(), strokes)).collect();
     Sample { name, pages, bytes: testing::pdf::of(&shown).into() }
 }
 
@@ -100,6 +101,7 @@ pub struct Sent {
 
 const SMALLER_IN_THE_GATE: usize = 8;
 const LIGHT_PAGES: i32 = 20;
+const DRAWN_ON_A_PLAN: usize = 3000;
 const LIGHT_BYTES: usize = 4 << 20;
 const PATIENCE_IN_THE_GATE: f64 = 0.02;
 
