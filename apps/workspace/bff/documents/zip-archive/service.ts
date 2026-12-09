@@ -1,10 +1,9 @@
 import 'server-only'
-import { BadRequestError, isApiError } from '@/lib/api/errors'
+import { BadRequestError, FileMissingError, isApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { Document } from '@/lib/db/schema/documents'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { files } from '@/lib/files/client'
-import type { FilesZipWanted } from '@/lib/files-contract.generated'
+import type { FilesZipWanted } from '@/lib/files-contract/types.generated'
 import { getAccessibleDocument } from '../access'
 import { contentDisposition } from '../content-disposition'
 import { answered, passedOn } from '../file-answers'
@@ -29,17 +28,18 @@ export function zipRequestIn(form: FormData): ZipRequest {
   return parsed.data
 }
 
-async function zipEntryOf(session: AuthorizedSession, documentId: string): Promise<Document> {
+async function zipEntryOf(session: AuthorizedSession, documentId: string): Promise<string | null> {
   const document = await getAccessibleDocument(session, documentId)
+  if (document.fileId === null) return null
   await recordDocumentAccess(session, document, 'download')
-  return document
+  return document.fileId
 }
 
-async function zipEntryIfReadable(session: AuthorizedSession, documentId: string): Promise<Document | null> {
+async function zipEntryIfReadable(session: AuthorizedSession, documentId: string): Promise<string | null | 'unreadable'> {
   try {
     return await zipEntryOf(session, documentId)
   } catch (error) {
-    if (isApiError(error) && error.status === 404) return null
+    if (isApiError(error) && error.status === 404) return 'unreadable'
     throw error
   }
 }
@@ -47,10 +47,13 @@ async function zipEntryIfReadable(session: AuthorizedSession, documentId: string
 export async function streamZipDownload(session: AuthorizedSession, request: ZipRequest, signal?: AbortSignal): Promise<Response> {
   const plan = await planZip(session, request)
   const entries: FilesZipWanted['entries'] = []
+  let missing = 0
   for (const entry of plan.entries) {
-    const document = await zipEntryIfReadable(session, entry.documentId)
-    if (document) entries.push({ file: document.fileId, path: entry.path })
+    const file = await zipEntryIfReadable(session, entry.documentId)
+    if (file === null) missing += 1
+    else if (file !== 'unreadable') entries.push({ file, path: entry.path })
   }
+  if (entries.length === 0 && missing > 0) throw new FileMissingError()
   if (entries.length === 0) throw new ZipRefusedError('nothing-to-download', 'There is no file here to download')
 
   const archive = await answered(files.zip(session.organizationId, { entries, directories: plan.directories }, signal))

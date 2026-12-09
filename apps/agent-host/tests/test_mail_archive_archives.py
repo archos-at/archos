@@ -147,7 +147,7 @@ def test_the_route_reads_the_archive_it_was_given_as_the_office_it_was_given(fak
         return response.status_code
 
     assert ask(OFFICE) == 200
-    assert ask("org_b") == 502
+    assert ask("org_b") == 410
     assert ask(OFFICE) == 200
 
     assert len(fake_open) == 1

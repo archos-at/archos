@@ -2,7 +2,7 @@ import 'server-only'
 import type { DocumentMetadata } from '../documents/reconcile-status/reading-metadata'
 import { parseDossier, parseReadingCoverage } from '../documents/dossier'
 import { parseRevisionFacts } from '../documents/revision-facts'
-import type { FilesDocument, FilesLearned } from '../files-contract.generated'
+import type { FilesDocument, FilesLearned } from '../files-contract/types.generated'
 
 export type Searchable = Extract<FilesDocument, { state: 'searchable' }>
 
@@ -48,7 +48,10 @@ function coverageOf(learned: FilesLearned): DocumentMetadata['coverage'] | null 
   const { coverage } = learned
   return parseReadingCoverage({
     ...coverage,
+    pages: coverage.pages + coverage.unreadable,
+    not_read: coverage.not_read + coverage.unreadable,
     reasons: {
+      unreadable: coverage.unreadable,
       render_cap: coverage.render_cap,
       vision_failed: coverage.vision_failed,
       transcription_failed: coverage.transcription_failed,

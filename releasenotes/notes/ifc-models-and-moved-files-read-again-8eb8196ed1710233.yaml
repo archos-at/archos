@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    IFC models are read again. Since the move to the new file reading, every
+    uploaded model stopped with "Lesen fehlgeschlagen".

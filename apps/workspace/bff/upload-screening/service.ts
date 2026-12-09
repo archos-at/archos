@@ -1,5 +1,5 @@
 import 'server-only'
-import type { FilesScreening } from '@/lib/files-contract.generated'
+import type { FilesScreening } from '@/lib/files-contract/types.generated'
 import { ApiError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'

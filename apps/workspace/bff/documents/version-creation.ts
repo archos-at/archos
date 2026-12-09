@@ -1,5 +1,6 @@
 import 'server-only'
 import { ConflictError, ForbiddenError } from '@/lib/api/errors'
+import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
@@ -78,7 +79,8 @@ export async function createDocumentVersion(
   return version
 }
 
-export type UploadedBytes = Pick<DocumentVersion, 'fileId' | 'contentType' | 'fileSize' | 'contentHash'> & {
+export type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | 'contentHash'> & {
+  fileId: string
   originConversationId?: string | null
 }
 
@@ -143,7 +145,7 @@ export async function forkDraftVersion(
     projectId: document.projectId,
     state: 'draft',
     origin: 'draft',
-    fileId: source.fileId,
+    fileId: fileOf(source),
     contentType: source.contentType,
     fileSize: source.fileSize,
     contentHash: source.contentHash,

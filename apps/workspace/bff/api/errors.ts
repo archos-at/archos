@@ -164,3 +164,15 @@ export class ServiceUnavailableError extends ApiError {
     super(503, 'SERVICE_UNAVAILABLE', message, details)
   }
 }
+
+export class FilesUnavailableError extends ApiError {
+  constructor() {
+    super(503, 'FILES_UNAVAILABLE', 'The file service could not answer right now. Try again shortly.', { reason: 'files-unavailable' })
+  }
+}
+
+export class FileMissingError extends ApiError {
+  constructor() {
+    super(410, 'FILE_MISSING', 'The file of this document is missing from storage. Upload it again.', { reason: 'file-missing' })
+  }
+}

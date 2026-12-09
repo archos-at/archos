@@ -290,4 +290,5 @@ module.exports = {
   reapStranded,
   releaseHeld,
   MAX_ATTEMPTS,
+  STALE_CLAIM_MINUTES,
 }

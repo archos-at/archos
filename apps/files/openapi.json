@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "file service",
-    "description": "",
+    "description": "Every answer outside 2xx is a Refused; a request the contract does not allow is refused with bad_request.",
     "license": {
       "name": "LicenseRef-Proprietary",
       "identifier": "LicenseRef-Proprietary"
@@ -10,6 +10,94 @@
     "version": "1"
   },
   "paths": {
+    "/v1/adoptable": {
+      "get": {
+        "operationId": "adoptable_object",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "it is there"
+          },
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/documents": {
       "put": {
         "operationId": "declare_many",
@@ -25,6 +113,7 @@
         },
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -33,7 +122,98 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the id is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "the body or a file it names is larger than the service takes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "a JSON body without the media type application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -60,6 +240,7 @@
         },
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -68,7 +249,78 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "the body or a file it names is larger than the service takes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "a JSON body without the media type application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -96,6 +348,7 @@
         ],
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -104,7 +357,58 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -140,6 +444,7 @@
         },
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -148,7 +453,98 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the id is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "the body or a file it names is larger than the service takes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "a JSON body without the media type application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -173,8 +569,61 @@
           }
         ],
         "responses": {
-          "204": {},
-          "default": {
+          "204": {
+            "description": "forgotten"
+          },
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -202,6 +651,7 @@
         ],
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -210,7 +660,58 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -238,7 +739,8 @@
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
             }
           },
           {
@@ -280,12 +782,8 @@
           "content": {
             "application/octet-stream": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
-                }
+                "type": "string",
+                "format": "binary"
               }
             }
           },
@@ -293,6 +791,7 @@
         },
         "responses": {
           "201": {
+            "description": "stored",
             "content": {
               "application/json": {
                 "schema": {
@@ -301,7 +800,98 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "the body stopped arriving",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the id is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "the body or a file it names is larger than the service takes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -326,8 +916,61 @@
           }
         ],
         "responses": {
-          "204": {},
-          "default": {
+          "204": {
+            "description": "forgotten"
+          },
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -367,7 +1010,6 @@
           {
             "name": "range",
             "in": "header",
-            "description": "one range of bytes, e.g. bytes=0-1023",
             "required": false,
             "schema": {
               "type": [
@@ -379,34 +1021,99 @@
         ],
         "responses": {
           "200": {
+            "description": "the whole file, in its own media type",
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
           "206": {
+            "description": "the asked range of the file, in its own media type",
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "the asked range is not within the file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -444,6 +1151,7 @@
         },
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -452,7 +1160,88 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "the body or a file it names is larger than the service takes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "a JSON body without the media type application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -498,6 +1287,7 @@
         ],
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -506,7 +1296,58 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -537,12 +1378,15 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 1
             }
           }
         ],
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -551,7 +1395,58 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -582,7 +1477,9 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 1
             }
           },
           {
@@ -634,20 +1531,78 @@
         ],
         "responses": {
           "200": {
+            "description": "the picture, as JPEG",
             "content": {
               "image/jpeg": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -678,7 +1633,9 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 1
             }
           },
           {
@@ -720,6 +1677,7 @@
         ],
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -728,7 +1686,68 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -756,20 +1775,78 @@
         ],
         "responses": {
           "200": {
+            "description": "the picture, as JPEG",
             "content": {
               "image/jpeg": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -790,13 +1867,57 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
             }
           }
         ],
         "responses": {
-          "204": {},
-          "default": {
+          "204": {
+            "description": "forgotten"
+          },
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -825,12 +1946,8 @@
           "content": {
             "application/octet-stream": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
-                }
+                "type": "string",
+                "format": "binary"
               }
             }
           },
@@ -838,20 +1955,98 @@
         },
         "responses": {
           "200": {
+            "description": "the PDF",
             "content": {
               "application/pdf": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "the body stopped arriving",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "the body or a file it names is larger than the service takes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -868,6 +2063,7 @@
         "operationId": "usage",
         "responses": {
           "200": {
+            "description": "what was asked for",
             "content": {
               "application/json": {
                 "schema": {
@@ -876,7 +2072,48 @@
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -903,20 +2140,98 @@
         },
         "responses": {
           "200": {
+            "description": "the ZIP, streamed as it is packed",
             "content": {
               "application/zip": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
-          "default": {
+          "400": {
+            "description": "the request breaks a rule of the contract its schema cannot state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "the internal token is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "this caller may not do that",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such file, document, form or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "the body or a file it names is larger than the service takes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "a JSON body without the media type application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "a defect of the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "a store or a converter is unavailable, or the answer took too long; ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -1004,12 +2319,14 @@
         }
       },
       "Country": {
-        "type": "string"
+        "type": "string",
+        "pattern": "^[A-Z]{2}$"
       },
       "Coverage": {
         "type": "object",
         "required": [
           "pages",
+          "unreadable",
           "text",
           "transcribed",
           "drawings",
@@ -1066,6 +2383,11 @@
             "format": "int32",
             "minimum": 0
           },
+          "unreadable": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "vision_failed": {
             "type": "integer",
             "format": "int32",
@@ -1104,6 +2426,13 @@
           }
         }
       },
+      "Declarations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DeclaredAs"
+        },
+        "maxItems": 1000
+      },
       "Declared": {
         "type": "object",
         "required": [
@@ -1121,7 +2450,7 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "$ref": "#/components/schemas/DocumentName"
           },
           "reading": {
             "$ref": "#/components/schemas/Reading"
@@ -1131,7 +2460,7 @@
             "format": "int32"
           },
           "scope": {
-            "type": "string"
+            "$ref": "#/components/schemas/Scope"
           },
           "wanted": {
             "$ref": "#/components/schemas/Wanted"
@@ -1163,10 +2492,7 @@
         ],
         "properties": {
           "documents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DeclaredAs"
-            }
+            "$ref": "#/components/schemas/Declarations"
           }
         }
       },
@@ -1392,6 +2718,19 @@
       "DocumentId": {
         "type": "string",
         "format": "uuid"
+      },
+      "DocumentIds": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DocumentId"
+        },
+        "maxItems": 1000
+      },
+      "DocumentName": {
+        "type": "string",
+        "maxLength": 255,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
       },
       "DocumentType": {
         "type": "string",
@@ -1624,7 +2963,7 @@
             "format": "date-time"
           },
           "home": {
-            "type": "string"
+            "$ref": "#/components/schemas/Home"
           },
           "id": {
             "$ref": "#/components/schemas/FileId"
@@ -1709,6 +3048,10 @@
           }
         }
       },
+      "Home": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
+      },
       "HomeUsage": {
         "type": "object",
         "required": [
@@ -1726,7 +3069,7 @@
             "format": "int64"
           },
           "home": {
-            "type": "string"
+            "$ref": "#/components/schemas/Home"
           }
         }
       },
@@ -1795,6 +3138,12 @@
           }
         }
       },
+      "LinkSeconds": {
+        "type": "integer",
+        "format": "int32",
+        "maximum": 604800,
+        "minimum": 1
+      },
       "LinkWanted": {
         "type": "object",
         "required": [
@@ -1812,9 +3161,7 @@
             "type": "string"
           },
           "seconds": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "$ref": "#/components/schemas/LinkSeconds"
           }
         }
       },
@@ -1885,9 +3232,15 @@
             "$ref": "#/components/schemas/FileId"
           },
           "path": {
-            "type": "string"
+            "$ref": "#/components/schemas/PackedPath"
           }
         }
+      },
+      "PackedPath": {
+        "type": "string",
+        "maxLength": 1024,
+        "minLength": 1,
+        "pattern": "^(?:\\.{0,2}[^/\\\\.\\x00-\\x1F\\x7F-\\x9F][^/\\\\\\x00-\\x1F\\x7F-\\x9F]*|\\.{3,}[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*)(?:/(?:\\.{0,2}[^/\\\\.\\x00-\\x1F\\x7F-\\x9F][^/\\\\\\x00-\\x1F\\x7F-\\x9F]*|\\.{3,}[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*))*$"
       },
       "PageKind": {
         "type": "string",
@@ -2470,7 +3823,8 @@
           "over_limit",
           "too_large",
           "upload_broke_off",
-          "unavailable"
+          "unavailable",
+          "internal"
         ]
       },
       "Refused": {
@@ -2625,6 +3979,10 @@
           "author",
           "other"
         ]
+      },
+      "Scope": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
       },
       "Screened": {
         "type": "string",
@@ -2933,10 +4291,7 @@
         ],
         "properties": {
           "documents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentId"
-            }
+            "$ref": "#/components/schemas/DocumentIds"
           }
         }
       },
@@ -3116,7 +4471,7 @@
           "directories": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PackedPath"
             }
           },
           "entries": {
@@ -3127,6 +4482,19 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "caller": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "signed by the BFF with EdDSA: aud files, org the office, actor web, agent or maintenance, exp"
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "caller": []
+    }
+  ]
 }

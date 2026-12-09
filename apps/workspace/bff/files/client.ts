@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { internalServiceHeaders } from '../internal-auth'
+import { InternalServiceUnavailableError } from '../internal-auth'
+import { FilesDestinationUnsafe, filesCallerHeaders } from '../../workers/files-caller-token'
 import {
-  FILES_ROUTES,
   filesChangedSchema,
   filesDocumentSchema,
   filesFileSchema,
@@ -10,20 +10,24 @@ import {
   filesPagesSchema,
   filesRefusedSchema,
   filesUsageSchema,
-  type FilesDeclared,
-  type FilesDeclaredAs,
-  type FilesDocument,
-  type FilesFile,
-  type FilesForm,
-  type FilesLink,
-  type FilesLinkWanted,
-  type FilesPageText,
-  type FilesRefused,
-  type FilesUsage,
-  type FilesZipWanted,
-} from '../files-contract.generated'
+} from '../files-contract/zod.generated'
+import type {
+  FilesDeclared,
+  FilesDeclaredAs,
+  FilesDocument,
+  FilesFile,
+  FilesForm,
+  FilesLink,
+  FilesLinkWanted,
+  FilesPageText,
+  FilesRefused,
+  FilesUsage,
+  FilesZipWanted,
+} from '../files-contract/types.generated'
+import { FilesContractBroken, FilesRefusal } from './refusal'
+import { FILES_ROUTES } from './routes'
 
-const ORGANIZATION_HEADER = 'x-organization-id'
+export { FilesContractBroken, FilesRefusal }
 
 const SECOND = 1000
 
@@ -35,6 +39,7 @@ export const FILES_PATIENCE_MS = {
   pages: 10 * SECOND,
   page_words: 10 * SECOND,
   usage: 5 * SECOND,
+  adoptable_object: 10 * SECOND,
   link: 5 * SECOND,
   declare: 15 * SECOND,
   declare_many: 30 * SECOND,
@@ -53,17 +58,6 @@ const ANSWERED_IN_BYTES: ReadonlySet<Route> = new Set<Route>(['bytes', 'thumbnai
 
 type Route = keyof typeof FILES_ROUTES
 type Query = Record<string, string | number | undefined>
-
-export class FilesRefusal extends Error {
-  constructor(
-    readonly route: Route,
-    readonly status: number,
-    readonly refused: FilesRefused
-  ) {
-    super(`the file service refused ${route}: ${refused.error} (${refused.message})`)
-    this.name = 'FilesRefusal'
-  }
-}
 
 export function filesUrl(): string {
   return (process.env.FILES_URL || 'http://localhost:8700').replace(/\/$/, '')
@@ -85,12 +79,17 @@ interface Asked {
   signal?: AbortSignal
 }
 
+async function credentials(organizationId: string): Promise<Record<string, string>> {
+  const headers = await filesCallerHeaders({ organizationId, actor: 'web', filesUrl: filesUrl(), retiringToken: process.env.FILES_TOKEN }).catch((error: unknown) => {
+    if (error instanceof FilesDestinationUnsafe) throw new InternalServiceUnavailableError('unsafe_destination', error.message)
+    throw error
+  })
+  if (Object.keys(headers).length === 0) throw new InternalServiceUnavailableError('token_missing', 'neither FILES_SIGNING_KEY nor FILES_TOKEN is configured')
+  return headers
+}
+
 async function ask(organizationId: string, route: Route, asked: Asked = {}): Promise<Response> {
-  const headers: Record<string, string> = {
-    ...internalServiceHeaders(filesUrl(), 'FILES_TOKEN'),
-    [ORGANIZATION_HEADER]: organizationId,
-    ...asked.headers,
-  }
+  const headers: Record<string, string> = { ...(await credentials(organizationId)), ...asked.headers }
   let body: BodyInit | undefined
   if (asked.json !== undefined) {
     headers['content-type'] = 'application/json'
@@ -116,12 +115,19 @@ async function ask(organizationId: string, route: Route, asked: Asked = {}): Pro
   if (ANSWERED_IN_BYTES.has(route)) clearTimeout(timer)
   if (response.ok) return response
   clearTimeout(timer)
-  const refused = filesRefusedSchema.safeParse(await response.json().catch(() => null))
-  throw new FilesRefusal(
-    route,
-    response.status,
-    refused.success ? refused.data : { error: 'unavailable', message: `the file service answered ${response.status}` }
-  )
+  const said = await response.text().catch(() => '')
+  const refused = filesRefusedSchema.safeParse(parsedOrNull(said))
+  if (refused.success) throw new FilesRefusal(route, response.status, refused.data)
+  if (response.status < 500) throw new FilesContractBroken(route, response.status, said)
+  throw new FilesRefusal(route, response.status, { error: 'unavailable', message: `the file service answered ${response.status}` })
+}
+
+function parsedOrNull(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
 }
 
 async function read<T>(schema: z.ZodType<T>, response: Promise<Response>): Promise<T> {
@@ -172,6 +178,10 @@ export const files = {
       if (error.refused.error === 'no_such_file') return false
       throw error
     }
+  },
+
+  async adoptable(organizationId: string, old: { key: string; bucket: string | null }): Promise<boolean> {
+    return (await orNone(ask(organizationId, 'adoptable_object', { query: { key: old.key, bucket: old.bucket ?? undefined } }), 'no_such_file')) !== null
   },
 
   file(organizationId: string, id: string): Promise<FilesFile | null> {

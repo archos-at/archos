@@ -151,7 +151,7 @@ describe('moveDocumentToFolder', () => {
 
     expect(result.ok).toBe(true)
     expect(db.updates[0].folderId).toBe('folder-1')
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
     expect(writesAtDeclare).toEqual([1])
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -213,7 +213,7 @@ describe('moveDocumentToFolder', () => {
 
     expect(result.ok).toBe(true)
     expect(db.updates[0].folderId).toBeNull()
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
   })
 
   it('refuses a folder that belongs to another project', async () => {
@@ -248,7 +248,7 @@ describe('moveDocumentToFolder', () => {
 
     expect(result.ok).toBe(true)
     expect(db.updates[0].folderId).toBe('folder-1')
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
   })
 
   it('still moves the document when the file service was not told: the row is the durable one', async () => {
@@ -494,7 +494,7 @@ describe('moveDocumentToFolder on the Archiv shelf', () => {
     expect(result.ok).toBe(true)
     expect(db.updates[0].folderId).toBe('folder-1')
     expect(requireProjectAccess).not.toHaveBeenCalled()
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
   })
 
   it('takes org:office_shelf:manage, not a project permission', async () => {
@@ -582,7 +582,7 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
 
     expect(result).toMatchObject({ ok: true, changed: true })
     expect(db.updates[0]).toMatchObject({ folderId: 'folder-1', filename: 'Fluchtwegplan 2.pdf', displayName: null })
-    expect(vi.mocked(declareDocuments).mock.calls).toEqual([['org-1', ['doc-1']]])
+    expect(vi.mocked(declareDocuments).mock.calls).toEqual([['org-1', ['doc-1'], {}]])
   })
 
   it('„Beide behalten“ on a renamed document makes the free name its only name', async () => {
@@ -596,7 +596,7 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
 
     expect(findFreeDocumentName).toHaveBeenLastCalledWith('org-1', { folderId: 'folder-1' }, 'Fluchtweg.pdf')
     expect(db.updates[0]).toMatchObject({ filename: 'Fluchtweg 2.pdf', displayName: null })
-    expect(vi.mocked(declareDocuments).mock.calls).toEqual([['org-1', ['doc-1']]])
+    expect(vi.mocked(declareDocuments).mock.calls).toEqual([['org-1', ['doc-1'], {}]])
   })
 
   it('„Ersetzen“ files the moved document’s bytes as the next Fassung of the one there, and bins the moved one', async () => {

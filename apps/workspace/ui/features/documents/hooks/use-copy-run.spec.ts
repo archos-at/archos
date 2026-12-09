@@ -135,6 +135,15 @@ describe('useCopyRun', () => {
     expect(copyRefusalCopy([{ id: 'a', reason: 'licensed' }], t as Parameters<typeof copyRefusalCopy>[1])).toEqual(['copyRun.refusedLicensed:1'])
   })
 
+  it('says a document whose stored file is missing has to be uploaded again', () => {
+    const t = (key: string, values?: { count?: number }) => `${key}:${values?.count ?? ''}`
+    const refused = [
+      { id: 'a', reason: 'file_missing' as const },
+      { id: 'b', reason: 'file_missing' as const },
+    ]
+    expect(copyRefusalCopy(refused, t as Parameters<typeof copyRefusalCopy>[1])).toEqual(['copyRun.refusedFileMissing:2'])
+  })
+
   it('asks about the names the target holds and sends the answers to the run', async () => {
     vi.mocked(startDocumentCopyRun).mockResolvedValue(run({ conflicts: [{ documentId: 'a', conflict }] }))
     vi.mocked(resolveDocumentCopyRun).mockResolvedValue(run({ copied: [{ id: 'a', copyId: 'held', filename: 'a.pdf', replaced: true }] }))

@@ -194,10 +194,11 @@ describe('GET /api/internal/document-versions/[versionId]/content', () => {
       })
     })
 
-    it('404s when the file service no longer holds the file', async () => {
+    it('says the file is missing when the file service no longer holds it', async () => {
       versionExistsInOrg1()
       files.bytes.mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'gone' }))
-      expect((await GET(request(), params)).status).toBe(404)
+      const response = await GET(request(), params)
+      expect([response.status, (await response.json()).code]).toEqual([410, 'FILE_MISSING'])
     })
   })
 })

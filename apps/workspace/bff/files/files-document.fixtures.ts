@@ -5,7 +5,7 @@ import type {
   FilesState,
   FilesTypeTag,
   FilesVerdict,
-} from '../files-contract.generated'
+} from '../files-contract/types.generated'
 
 export const FILE_ID = '00000000-0000-4000-8000-000000000065'
 export const SHA = 'ab'.repeat(32)
@@ -57,6 +57,7 @@ export function learned(facts: FilesDocumentFacts | null = null): FilesLearned {
       vision_failed: 0,
       transcription_failed: 0,
       transcription_cap: 0,
+      unreadable: 0,
     },
     document: facts
       ? {

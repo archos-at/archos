@@ -2,6 +2,7 @@ import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
+import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import {
@@ -203,7 +204,7 @@ export async function recordUploadedVersion(
     return await createDocumentVersion(session, {
       document,
       op: 'upload',
-      fileId: bytes.fileId,
+      fileId: fileOf(bytes),
       contentType: bytes.contentType,
       fileSize: bytes.fileSize,
       contentHash: bytes.contentHash,
@@ -216,10 +217,10 @@ export async function recordUploadedVersion(
   }
 }
 
-type UploadedBytes = Pick<
-  DocumentVersion,
-  'fileId' | 'contentType' | 'fileSize' | 'contentHash'
-> & { originConversationId?: string | null }
+type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | 'contentHash'> & {
+  fileId: string
+  originConversationId?: string | null
+}
 
 export async function recordUploadedVersionOrDiscard(
   session: AuthorizedSession,

@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { documents, DOCUMENT_SCOPES, type DocumentScope } from '@/lib/db/schema/documents'
 import { files } from '@/lib/files/client'
-import type { FilesHomeUsage } from '@/lib/files-contract.generated'
+import type { FilesHomeUsage } from '@/lib/files-contract/types.generated'
 
 export type { DbTransaction } from '@/lib/db/executor'
 

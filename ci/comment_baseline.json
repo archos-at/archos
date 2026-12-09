@@ -2,7 +2,7 @@
   ".github/dependabot.yml": 92,
   ".github/filters.yml": 144,
   ".gitleaks.toml": 71,
-  ".trivyignore.yaml": 119,
+  ".trivyignore.yaml": 112,
   "apps/cms/scripts/lib/blog-posts.mjs": 20,
   "apps/cms/scripts/lib/lexical.mjs": 18,
   "apps/cms/scripts/lib/mdx-post.mjs": 20,

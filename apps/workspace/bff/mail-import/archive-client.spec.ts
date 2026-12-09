@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://aiq-api' }))
 
 import { INTERNAL_TOKEN_HEADER } from '@/lib/internal-auth'
-import { AttachmentTooLargeError, readArchiveAttachment, readArchivePage, UnreadableArchiveError, type ArchiveRef } from './archive-client'
+import {
+  ArchiveMissingError,
+  AttachmentTooLargeError,
+  readArchiveAttachment,
+  readArchivePage,
+  UnreadableArchiveError,
+  type ArchiveRef,
+} from './archive-client'
 
 const ARCHIVE: ArchiveRef = { organizationId: 'org_one', parts: ['part-1', 'part-2'], partSize: 32, size: 40 }
 const ON_WIRE = { organization_id: 'org_one', parts: ['part-1', 'part-2'], part_size: 32, size: 40 }
@@ -51,5 +58,13 @@ describe('the archive reader', () => {
 
     fetchMock.mockResolvedValueOnce(new Response('', { status: 413 }))
     await expect(readArchiveAttachment(ARCHIVE, 0, 0)).rejects.toBeInstanceOf(AttachmentTooLargeError)
+  })
+
+  it('tells an archive whose part the file service no longer holds from one it could not reach', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ detail: 'A part of the archive is missing from storage.' }, { status: 410 }))
+    await expect(readArchivePage(ARCHIVE, 0, 10)).rejects.toBeInstanceOf(ArchiveMissingError)
+
+    fetchMock.mockResolvedValueOnce(Response.json({ detail: 'The archive could not be read from storage.' }, { status: 502 }))
+    await expect(readArchiveAttachment(ARCHIVE, 0, 0)).rejects.not.toBeInstanceOf(ArchiveMissingError)
   })
 })

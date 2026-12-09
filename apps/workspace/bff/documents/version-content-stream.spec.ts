@@ -160,10 +160,10 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     expect(files.bytes).not.toHaveBeenCalled()
   })
 
-  it('answers 404 when the service no longer holds the file', async () => {
+  it('says the file is missing when the service no longer holds it', async () => {
     files.bytes.mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'no such file' }))
 
-    await expect(streamVersionFile(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
+    await expect(streamVersionFile(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 410, code: 'FILE_MISSING' })
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 

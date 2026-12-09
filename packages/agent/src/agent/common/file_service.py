@@ -8,13 +8,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
 from typing import Any
+from typing import TypeAliasType
 
 import httpx
 from pydantic import BaseModel
+from pydantic import TypeAdapter
 from pydantic import ValidationError
 
-from agent.common.files_contract import ALREADY_STORED
-from agent.common.files_contract import NO_SUCH_FILE
+from agent.common import files_grant
 from agent.common.files_contract import Declared
 from agent.common.files_contract import Document
 from agent.common.files_contract import File
@@ -22,11 +23,14 @@ from agent.common.files_contract import Form
 from agent.common.files_contract import Pages
 from agent.common.files_contract import PageText
 from agent.common.files_contract import PageWords
+from agent.common.files_contract import RefusalCode
+from agent.common.files_contract import Refused
 
 URL_ENV = "FILES_URL"
 TOKEN_ENV = "FILES_TOKEN"
 TOKEN_HEADER = "x-internal-token"
 ORGANISATION_HEADER = "x-organization-id"
+AUTHORIZATION_HEADER = "authorization"
 
 PAGES_AT_ONCE = 200
 PDF_MEDIA = "application/pdf"
@@ -70,13 +74,21 @@ def base_url() -> str | None:
     return os.environ.get(URL_ENV, "").strip().rstrip("/") or None
 
 
-def _configured() -> tuple[str, str]:
-    url, token = base_url(), os.environ.get(TOKEN_ENV) or None
+def _credentials(organization_id: str) -> dict[str, str]:
+    token, retiring = files_grant.granted(organization_id), os.environ.get(TOKEN_ENV) or None
+    if token is None and retiring is None:
+        raise FileServiceNotConfiguredError(f"the BFF granted no file service grant and {TOKEN_ENV} is not configured")
+    headers = {TOKEN_HEADER: retiring, ORGANISATION_HEADER: organization_id} if retiring else {}
+    if token is not None:
+        headers[AUTHORIZATION_HEADER] = f"Bearer {token}"
+    return headers
+
+
+def _configured() -> str:
+    url = base_url()
     if not url:
         raise FileServiceNotConfiguredError(f"{URL_ENV} is not configured")
-    if not token:
-        raise FileServiceNotConfiguredError(f"{TOKEN_ENV} is not configured")
-    return url, token
+    return url
 
 
 @cache
@@ -84,28 +96,22 @@ def _tls() -> ssl.SSLContext:
     return httpx.create_ssl_context(trust_env=False)
 
 
-_pools: dict[tuple[str, str], httpx.Client] = {}
+_pools: dict[str, httpx.Client] = {}
 _pools_lock = threading.Lock()
 
 
-def _pool(url: str, token: str) -> httpx.Client:
+def _pool(url: str) -> httpx.Client:
     with _pools_lock:
-        pool = _pools.get((url, token))
+        pool = _pools.get(url)
         if pool is None:
-            pool = httpx.Client(
-                base_url=url,
-                headers={TOKEN_HEADER: token},
-                trust_env=False,
-                follow_redirects=False,
-                verify=_tls(),
-            )
-            _pools[(url, token)] = pool
+            pool = httpx.Client(base_url=url, trust_env=False, follow_redirects=False, verify=_tls())
+            _pools[url] = pool
         return pool
 
 
 @contextmanager
 def _client(organization_id: str, timeout: float) -> Iterator[_Asking]:
-    asking = _Asking(_pool(*_configured()), {ORGANISATION_HEADER: organization_id}, timeout)
+    asking = _Asking(_pool(_configured()), organization_id, timeout)
     try:
         yield asking
     except httpx.HTTPError as exc:
@@ -113,38 +119,50 @@ def _client(organization_id: str, timeout: float) -> Iterator[_Asking]:
 
 
 class _Asking:
-    def __init__(self, pool: httpx.Client, headers: dict[str, str], timeout: float) -> None:
+    def __init__(self, pool: httpx.Client, organization_id: str, timeout: float) -> None:
         self._pool = pool
-        self._headers = headers
+        self._organization_id = organization_id
+        self._headers = _credentials(organization_id)
         self._timeout = timeout
 
     def _with(self, headers: dict[str, str] | None) -> dict[str, str]:
         return {**self._headers, **(headers or {})}
 
+    def _renewed(self, response: httpx.Response) -> bool:
+        if response.status_code != httpx.codes.UNAUTHORIZED or AUTHORIZATION_HEADER not in self._headers:
+            return False
+        files_grant.forget(self._organization_id)
+        self._headers = _credentials(self._organization_id)
+        return True
+
     def request(self, method: str, path: str, **asked: Any) -> httpx.Response:
-        headers = self._with(asked.pop("headers", None))
-        return self._pool.request(method, path, headers=headers, timeout=self._timeout, **asked)
+        headers = asked.pop("headers", None)
+        response = self._pool.request(method, path, headers=self._with(headers), timeout=self._timeout, **asked)
+        if self._renewed(response):
+            response = self._pool.request(method, path, headers=self._with(headers), timeout=self._timeout, **asked)
+        return response
 
     def get(self, path: str, **asked: Any) -> httpx.Response:
         return self.request("GET", path, **asked)
 
     @contextmanager
     def stream(self, method: str, path: str, **asked: Any) -> Iterator[httpx.Response]:
-        headers = self._with(asked.pop("headers", None))
-        with self._pool.stream(method, path, headers=headers, timeout=self._timeout, **asked) as response:
+        headers = asked.pop("headers", None)
+        with self._pool.stream(method, path, headers=self._with(headers), timeout=self._timeout, **asked) as response:
+            if not self._renewed(response):
+                yield response
+                return
+        with self._pool.stream(method, path, headers=self._with(headers), timeout=self._timeout, **asked) as response:
             yield response
 
 
 def _refusal(response: httpx.Response) -> FileServiceRefusedError:
     try:
-        body: Any = response.json()
-    except ValueError:
-        body = None
-    code = body.get("error") if isinstance(body, dict) else None
+        code: RefusalCode | None = Refused.model_validate_json(response.content).error
+    except ValidationError:
+        code = None
     return FileServiceRefusedError(
-        f"the file service refused the call ({response.status_code})",
-        status=response.status_code,
-        code=code if isinstance(code, str) else None,
+        f"the file service refused the call ({response.status_code})", status=response.status_code, code=code
     )
 
 
@@ -154,9 +172,14 @@ def _answered(response: httpx.Response) -> httpx.Response:
     return response
 
 
-def _parsed[Shape: BaseModel](shape: type[Shape], response: httpx.Response) -> Shape:
+@cache
+def _reader(shape: type[BaseModel] | TypeAliasType) -> TypeAdapter[Any]:
+    return TypeAdapter(shape)
+
+
+def _parsed[Shape](shape: type[Shape] | TypeAliasType, response: httpx.Response) -> Shape:
     try:
-        return shape.model_validate_json(_answered(response).content)
+        return _reader(shape).validate_json(_answered(response).content)
     except ValidationError as exc:
         raise FileServiceMalformedError(
             f"the file service answered with something that is no {shape.__name__}", status=response.status_code
@@ -271,9 +294,18 @@ def store_file(organization_id: str, file_id: str, home: str, content: bytes, *,
         response = client.request(
             "PUT", f"/v1/files/{file_id}", params={"home": home}, content=content, headers={"content-type": media}
         )
-    if response.status_code == 409 and _refusal(response).code == ALREADY_STORED:
+    if response.status_code == 409 and _refusal(response).code == RefusalCode.already_stored:
         return
     _parsed(File, response)
+
+
+def object_waits(organization_id: str, key: str) -> bool:
+    with _client(organization_id, CALL_TIMEOUT_SECONDS) as client:
+        response = client.get("/v1/adoptable", params={"key": key})
+    if response.status_code == 404 and _refusal(response).code == RefusalCode.no_such_file:
+        return False
+    _answered(response)
+    return True
 
 
 def adopt_object(organization_id: str, file_id: str, home: str, key: str, *, media: str) -> bool:
@@ -285,9 +317,9 @@ def adopt_object(organization_id: str, file_id: str, home: str, key: str, *, med
             content=b"",
             headers={"content-type": media},
         )
-    if response.status_code == 409 and _refusal(response).code == ALREADY_STORED:
+    if response.status_code == 409 and _refusal(response).code == RefusalCode.already_stored:
         return True
-    if response.status_code == 404 and _refusal(response).code == NO_SUCH_FILE:
+    if response.status_code == 404 and _refusal(response).code == RefusalCode.no_such_file:
         return False
     _parsed(File, response)
     return True
@@ -295,7 +327,9 @@ def adopt_object(organization_id: str, file_id: str, home: str, key: str, *, med
 
 def declare(organization_id: str, document_id: str, declared: Declared) -> Document:
     with _client(organization_id, CALL_TIMEOUT_SECONDS) as client:
-        response = client.request("PUT", f"/v1/documents/{document_id}", json=declared.model_dump(mode="json"))
+        response = client.request(
+            "PUT", f"/v1/documents/{document_id}", json=declared.model_dump(mode="json", exclude_none=True)
+        )
     return _parsed(Document, response)
 
 

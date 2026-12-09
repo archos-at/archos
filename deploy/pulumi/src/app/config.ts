@@ -2,7 +2,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
 import { APP_DEFAULTS, LANGFUSE, PORT, QDRANT } from "../constants";
-import { APP_DB, CHECKPOINTS_DB, FILES_DB, FILES_ROLE, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
+import { APP_DB, CHECKPOINTS_DB, FILES_DB, FILES_ROLE, FILES_RUNTIME_ROLE, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
 import { FRONTEND_DRAIN_SECONDS, secretChecksum } from "../platform/rollout";
 import { frontendLangfuseEnv, LANGFUSE_SECRETS_NAME, LANGFUSE_SECRET_KEYS } from "../platform/langfuse";
 import { logicalName, objectName } from "../names";
@@ -87,6 +87,9 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     CORPUS_EXPORT_TOKEN: cfg.internal.corpusExportToken,
     FILES_WEB_TOKEN: cfg.internal.filesWebToken,
     FILES_AGENT_TOKEN: cfg.internal.filesAgentToken,
+    FILES_SIGNING_KEY: cfg.internal.filesCallerKeys.privateKey,
+    FILES_GRANT_TOKEN: cfg.internal.filesGrantToken,
+    FILES_CALLBACK_TOKEN: cfg.internal.filesCallbackToken,
     INBOUND_MAIL_SIGNING_KEYS: cfg.inboundMail.signingKeys,
     JOB_PAYLOAD_KEK: cfg.internal.jobPayloadKek,
     WEB_PUSH_VAPID_PRIVATE_KEY: cfg.webPush.privateKey,
@@ -107,7 +110,12 @@ export function buildSecrets(w: AppWiring): AppSecrets {
       as: { user: RUNTIME_ROLE, password: cfg.postgres.runtimePassword },
     }),
     APP_MIGRATION_DATABASE_URL: w.dsn({ db: APP_DB, via: "direct" }),
-    FILES_DATABASE_URL: w.dsn({ db: FILES_DB, via: "direct", as: { user: FILES_ROLE, password: cfg.postgres.filesPassword } }),
+    FILES_DATABASE_URL: w.dsn({
+      db: FILES_DB,
+      via: "direct",
+      as: { user: FILES_RUNTIME_ROLE, password: cfg.postgres.filesRuntimePassword },
+    }),
+    FILES_MIGRATION_DATABASE_URL: w.dsn({ db: FILES_DB, via: "direct", as: { user: FILES_ROLE, password: cfg.postgres.filesPassword } }),
     QDRANT_API_KEY: cfg.qdrant.apiKey,
   };
 
@@ -135,10 +143,14 @@ export const BACKEND_URL = `http://${API_TIER}:${PORT.backend}`;
 
 export const BACKEND_CHAT_URL = `http://${CHAT_TIER}:${PORT.backend}`;
 
-export type FilesCaller = "web" | "agent";
+export type FilesCaller = "web" | "agent" | "maintenance";
 
 export function filesCallerEnv(caller: FilesCaller): EnvVar[] {
-  return [...filesUrlEnv(), srefAs("FILES_TOKEN", caller === "web" ? "FILES_WEB_TOKEN" : "FILES_AGENT_TOKEN")];
+  const retiring = srefAs("FILES_TOKEN", caller === "agent" ? "FILES_AGENT_TOKEN" : "FILES_WEB_TOKEN");
+  const grant = sref("FILES_GRANT_TOKEN");
+  if (caller === "web") return [...filesUrlEnv(), retiring, sref("FILES_SIGNING_KEY"), grant];
+  if (caller === "maintenance") return [...filesUrlEnv(), retiring, grant, { name: "FILES_ACTOR", value: "maintenance" }];
+  return [...filesUrlEnv(), retiring, grant];
 }
 
 export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workload: ModelWorkload = "chat"): EnvVar[] {
@@ -186,6 +198,7 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     { name: "EMBED_BASE_URL", value: cfg.llm.embedBaseUrl },
     { name: "VLM_MODEL", value: cfg.llm.vlmModel },
     { name: "VLM_BASE_URL", value: cfg.llm.vlmBaseUrl },
+    { name: "BYOK_ALLOW_PRIVATE_BASE_URLS", value: "false" },
     { name: "PROVIDER_LIMIT_CEILING", value: String(cfg.providerLimits.limitCeiling) },
     { name: "PROVIDER_MODEL_LIMIT_CEILING", value: String(cfg.providerLimits.modelLimitCeiling) },
     { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },
@@ -223,6 +236,7 @@ export function apiEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "backend-api").filter((e) => !(typeof e.name === "string" && CHAT_ONLY_ENV.has(e.name))),
     ...filesCallerEnv("agent"),
+    sref("FILES_CALLBACK_TOKEN"),
     { name: "PROCESS_ROLE", value: "api" },
   ];
 }
@@ -266,6 +280,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "FRONTEND_REPLICAS", value: String(cfg.frontend.minReplicas) },
     sref("APP_DATABASE_URL"),
     sref("INTERNAL_API_TOKEN"),
+    sref("FILES_CALLBACK_TOKEN"),
     ...filesCallerEnv("web"),
     sref("ADMIN_TOKEN"),
     sref("CORPUS_EXPORT_TOKEN"),
@@ -334,6 +349,8 @@ export function langfuseApiEnv(cfg: DeployConfig): EnvVar[] {
   ];
 }
 
+export const PURGER_LIVENESS_FILE = "/tmp/purger.alive";
+
 export function purgerEnv(w: AppWiring): EnvVar[] {
   const { cfg } = w;
   return [
@@ -345,6 +362,7 @@ export function purgerEnv(w: AppWiring): EnvVar[] {
     sref("WORKOS_API_KEY"),
     ...langfuseApiEnv(cfg),
     { name: "PURGER_POLL_INTERVAL_MS", value: String(APP_DEFAULTS.purgerPollMs) },
+    { name: "WORKER_LIVENESS_FILE", value: PURGER_LIVENESS_FILE },
     ...(cfg.observability.enabled
       ? [
           { name: "OTEL_SERVICE_NAME", value: "grid-purger" },

@@ -11,8 +11,11 @@ vi.mock('./changes', () => ({ applyFilesStates: vi.fn().mockResolvedValue([]) })
 vi.mock('../analytics/ingest-events', () => ({ announceIngestStarted: vi.fn() }))
 vi.mock('../documents/repository/ingest-state', () => ({
   listDeclarableDocuments: vi.fn(),
-  markDocumentIngestFailed: vi.fn().mockResolvedValue(true),
   stampDeclarations: vi.fn(),
+}))
+vi.mock('../documents/repository/failing', () => ({
+  markDocumentIngestFailed: vi.fn().mockResolvedValue(true),
+  markDocumentWithoutFile: vi.fn().mockResolvedValue(true),
 }))
 vi.mock('../documents/repository/mutations', () => ({
   markDocumentProcessing: vi.fn().mockResolvedValue(true),
@@ -32,13 +35,14 @@ vi.mock('../jobs-queue/repository', () => ({ findOpenJobId: vi.fn().mockResolved
 vi.mock('../upload-screening/service', () => ({ filesScreeningFor: vi.fn().mockResolvedValue({ check: 'off' }) }))
 
 import type { Document } from '@/lib/db/schema/documents'
-import type { FilesDeclaredAs } from '@/lib/files-contract.generated'
+import type { FilesDeclaredAs } from '@/lib/files-contract/types.generated'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { heldAmong } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
 import { announceIngestStarted } from '../analytics/ingest-events'
-import { listDeclarableDocuments, markDocumentIngestFailed, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
+import { markDocumentIngestFailed, markDocumentWithoutFile } from '../documents/repository/failing'
+import { listDeclarableDocuments, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
 import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
 import { agentProvenance } from '../documents/version-ingest'
 import { findPublishedVersion } from '../documents/version-repository'
@@ -202,7 +206,7 @@ describe('declareDocuments', () => {
     await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow(/settings unreadable/)
 
     expect(files.declareMany).not.toHaveBeenCalled()
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('doc-1', ORG, 'dispatch_failed')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('doc-1', ORG, 'dispatch_failed', 'declaration')
   })
 
   it('fails what would be read once the month’s allowance is spent, and still declares what is only kept', async () => {
@@ -211,8 +215,49 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['new', 'kept'])
 
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent', 'declaration')
     expect(declared().map((document) => document.id)).toEqual(['kept'])
+  })
+
+  it('keeps a read document as it is when the allowance is spent and the declaring says so, and still fails an unread one', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'read', status: 'completed' }), row({ id: 'new' })])
+    vi.mocked(ingestAllowanceSpent).mockResolvedValueOnce(true)
+
+    await declareDocuments(ORG, ['read', 'new'], { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
+
+    expect(markDocumentIngestFailed).toHaveBeenCalledTimes(1)
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent', 'declaration')
+    expect(files.declareMany).not.toHaveBeenCalled()
+  })
+
+  it('keeps a read IFC model as it is when the allowance is spent and the declaring says so, without extracting it again', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'model', filename: 'haus.ifc', status: 'completed' }, { digestFileId: 'digest-1' })])
+    vi.mocked(ingestAllowanceSpent).mockResolvedValueOnce(true)
+
+    await declareDocuments(ORG, ['model'], { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
+
+    expect(enqueueJob).not.toHaveBeenCalled()
+    expect(markDocumentIngestFailed).not.toHaveBeenCalled()
+  })
+
+  it('fails only what it still meant to read when screening breaks after the allowance ran out', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'read', status: 'completed' }), row({ id: 'archived', lifecycle: 'archived' })])
+    vi.mocked(ingestAllowanceSpent).mockResolvedValueOnce(true)
+    vi.mocked(filesScreeningFor).mockRejectedValueOnce(new Error('settings unreadable'))
+
+    await expect(
+      declareDocuments(ORG, ['read', 'archived'], { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
+    ).rejects.toThrow(/settings unreadable/)
+
+    expect(markDocumentIngestFailed).not.toHaveBeenCalled()
+  })
+
+  it('reads a read document again when the declaring asks, even though its status alone would not', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'read', status: 'completed' })])
+
+    await declareDocuments(ORG, ['read'], { readAgain: true, priority: 'bulk' })
+
+    expect(declared().map((document) => [document.id, document.reading.priority])).toEqual([['read', 'bulk']])
   })
 
   it('leaves a held document alone: only a release declares it again', async () => {
@@ -305,6 +350,41 @@ describe('declareDocuments', () => {
     const answered = await declareDocuments(ORG, ['kept-bytes', 'lost-bytes'])
 
     expect(answered.map((document) => document.id)).toEqual(['kept-bytes'])
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing', 'declaration')
+  })
+
+  it('fails a lone document whose bytes the service does not have, as it fails one of many, and says the declaration found it', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'lost-bytes' })])
+    const refused = new FilesRefusal('declare', 404, { error: 'no_such_file', message: 'no such file' })
+    vi.mocked(files.declareMany).mockRejectedValueOnce(refused)
+    vi.mocked(files.declare).mockRejectedValueOnce(refused)
+
+    await expect(declareDocuments(ORG, ['lost-bytes'])).resolves.toEqual([])
+
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing', 'declaration')
+  })
+
+  it('fails a document whose bytes never reached the file service as bytes_missing, found by the declaration, and sends the service no declaration without a file', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'gone-before-the-switch', status: 'completed', fileId: null }), row({ id: 'stored' })])
+
+    const answered = await declareDocuments(ORG, ['gone-before-the-switch', 'stored'], { readAgain: true })
+
+    expect(declared().map((document) => document.id)).toEqual(['stored'])
+    expect(answered.map((document) => document.id)).toEqual(['stored'])
+    expect(markDocumentWithoutFile).toHaveBeenCalledWith('gone-before-the-switch', ORG, 'declaration')
+  })
+
+  it('fails only the document the service refuses as a bad request, as refused, and declares the rest', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'fine' }), row({ id: 'malformed' })])
+    vi.mocked(files.declareMany).mockRejectedValueOnce(new FilesRefusal('declare_many', 422, { error: 'bad_request', message: 'documents[1]: invalid' }))
+    vi.mocked(files.declare).mockImplementation(async (_organizationId, id, document) => {
+      if (id === 'malformed') throw new FilesRefusal('declare', 422, { error: 'bad_request', message: 'invalid' })
+      return filesDocument(id, { state: 'queued' }, { file: document.file })
+    })
+
+    const answered = await declareDocuments(ORG, ['fine', 'malformed'])
+
+    expect(answered.map((document) => document.id)).toEqual(['fine'])
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('malformed', ORG, 'refused', 'declaration')
   })
 })

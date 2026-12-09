@@ -1,6 +1,7 @@
 import * as pulumi from "@pulumi/pulumi";
 import { bool, num } from "../config/readers";
 import { derivedScalerPassword } from "./postgres";
+import { type SigningKeyPair, derivedEd25519Key, ed25519KeyPair } from "./signing-keys";
 
 // The provider answers 402 to every caller of a key once its in-flight requests could exceed the balance (2026-11-02).
 export type ModelWorkload = "chat" | "research" | "ingest";
@@ -44,6 +45,9 @@ export interface InternalConfig {
   jobPayloadKek: pulumi.Output<string>;
   filesWebToken: pulumi.Output<string>;
   filesAgentToken: pulumi.Output<string>;
+  filesCallerKeys: SigningKeyPair;
+  filesGrantToken: pulumi.Output<string>;
+  filesCallbackToken: pulumi.Output<string>;
 }
 
 export interface WebPushConfig {
@@ -110,6 +114,12 @@ export function loadAppServices(
       jobPayloadKek: jobPayloadKek ?? pulumi.output(""),
       filesWebToken: cfg.getSecret("filesWebToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-web"),
       filesAgentToken: cfg.getSecret("filesAgentToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-agent"),
+      filesCallerKeys: ed25519KeyPair(
+        cfg.getSecret("filesSigningKey") ?? derivedEd25519Key(cfg.requireSecret("pgAppPassword"), "files-caller"),
+        cfg.getSecret("filesAcceptedSigningKey"),
+      ),
+      filesGrantToken: cfg.getSecret("filesGrantToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-grant"),
+      filesCallbackToken: cfg.getSecret("filesCallbackToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-callback"),
     },
     webPush: {
       publicKey: cfg.get("webPushVapidPublicKey") ?? "",

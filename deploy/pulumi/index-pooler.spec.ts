@@ -37,6 +37,7 @@ const EXPECTED_HOSTS: Record<string, string> = {
   "grid-secrets/LOCK_DB_URL": DIRECT,
   "grid-secrets/APP_MIGRATION_DATABASE_URL": DIRECT,
   [`${SECRET_NAME}/FILES_DATABASE_URL`]: DIRECT,
+  [`${SECRET_NAME}/FILES_MIGRATION_DATABASE_URL`]: DIRECT,
   "pg-init-dsns/JOBS_DSN": DIRECT,
   "pg-init-dsns/CHECKPOINTS_DSN": DIRECT,
   "pg-init-dsns/SEAWEED_FILER_DSN": DIRECT,

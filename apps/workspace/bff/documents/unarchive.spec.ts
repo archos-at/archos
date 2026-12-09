@@ -48,7 +48,7 @@ describe('unarchiveDocument', () => {
     const result = await unarchiveDocument(session, 'd1')
 
     expect(setDocumentLifecycle).toHaveBeenCalledWith('d1', 'org-1', 'active')
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['d1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['d1'], {})
     expect(activeAtDeclare).toEqual([true])
     expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.unarchived' }))
     expect(result).toEqual({ documentId: 'd1', lifecycle: 'active', ingest: 'queued' })

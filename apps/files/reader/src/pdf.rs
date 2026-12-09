@@ -24,23 +24,23 @@ const UTF16_MARK: [u8; 2] = [0xFE, 0xFF];
 
 #[derive(Debug, Clone)]
 pub(crate) struct Glyph {
-    pub text: String,
-    pub x: f32,
-    pub y: f32,
-    pub advance: f32,
-    pub size: f32,
-    pub turn: i16,
-    pub bold: bool,
+    pub(crate) text: String,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) advance: f32,
+    pub(crate) size: f32,
+    pub(crate) turn: i16,
+    pub(crate) bold: bool,
 }
 
 impl Glyph {
-    pub fn middle(&self) -> (f32, f32) {
+    pub(crate) fn middle(&self) -> (f32, f32) {
         let turned = Turned::by(self.turn);
         let (u, v) = turned.local(self.x, self.y);
         turned.page(u + self.advance / 2.0, v - MIDDLE_RISE * self.size)
     }
 
-    pub fn leads_into(&self, next: &Self) -> bool {
+    pub(crate) fn leads_into(&self, next: &Self) -> bool {
         let turned = Turned::by(self.turn);
         let (u, v) = turned.local(self.x, self.y);
         let (next_u, next_v) = turned.local(next.x, next.y);
@@ -55,19 +55,19 @@ impl Glyph {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Edge {
-    pub at: f32,
-    pub lo: f32,
-    pub hi: f32,
+    pub(crate) at: f32,
+    pub(crate) lo: f32,
+    pub(crate) hi: f32,
 }
 
 #[derive(Debug)]
 pub(crate) struct Contents {
-    pub width: f32,
-    pub height: f32,
-    pub glyphs: Vec<Glyph>,
-    pub horizontal: Vec<Edge>,
-    pub vertical: Vec<Edge>,
-    pub ink: Ink,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) glyphs: Vec<Glyph>,
+    pub(crate) horizontal: Vec<Edge>,
+    pub(crate) vertical: Vec<Edge>,
+    pub(crate) ink: Ink,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]

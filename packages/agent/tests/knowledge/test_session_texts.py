@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from agent.common import files_contract
 from agent.knowledge import session_texts
 from tests.file_service_fakes import install as install_file_service
 
@@ -37,7 +38,9 @@ def test_a_fetched_text_is_stored_in_the_home_of_its_chat_and_declared_searchabl
         "RIS_Gesetz_NOR1.txt",
         "searchable",
     )
-    assert declared.reading.screening == {"check": "off"} and declared.reading.priority == "normal"
+    assert (
+        declared.reading.screening == files_contract.ScreeningOff(check="off") and declared.reading.priority == "normal"
+    )
     stored = service.files[declared.file]
     assert (stored.organization_id, stored.home, stored.media) == ("org-1", f"chat.{CONVERSATION}", "text/plain")
     assert stored.content == b"Source: https://www.ris.bka.gv.at/d\n\n\xc2\xa7 1 Scope"

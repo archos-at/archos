@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import GRANT
 from agent_testing.file_service import JPEG
 from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import TOKEN
@@ -12,6 +13,7 @@ from agent_testing.file_service import word
 from agent_testing.file_service import words
 
 from agent.common import file_service
+from agent.common import files_grant
 from agent.common import stored_file
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
@@ -36,6 +38,69 @@ def test_bytes_are_asked_of_the_service_as_the_office_with_the_internal_token(se
     assert asked.headers["x-internal-token"] == TOKEN
     assert asked.headers["x-organization-id"] == ORGANISATION
     assert service.off_contract == []
+
+
+def test_a_call_proves_its_office_by_the_token_the_bff_granted_and_the_retiring_one_while_it_lasts(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: GRANT)
+    service.hold(data=b"%PDF-1.7 plan")
+
+    stored_file.read_stored_file(STORED, 1024)
+
+    (sent,) = service.asked
+    assert sent.headers["authorization"] == f"Bearer {GRANT}"
+    assert (sent.headers["x-internal-token"], sent.headers["x-organization-id"]) == (TOKEN, ORGANISATION)
+
+
+def test_a_granted_call_needs_no_retiring_token(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: GRANT)
+    monkeypatch.delenv(file_service.TOKEN_ENV)
+    service.hold(data=b"%PDF-1.7 plan")
+
+    assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
+
+    (sent,) = service.asked
+    assert sent.headers["authorization"] == f"Bearer {GRANT}"
+    assert "x-internal-token" not in sent.headers
+    assert "x-organization-id" not in sent.headers
+
+
+def test_a_grant_the_service_refuses_is_dropped_and_asked_for_again_once(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handed = iter(["ended", GRANT])
+    forgotten: list[str] = []
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: next(handed))
+    monkeypatch.setattr(files_grant, "forget", forgotten.append)
+    service.hold(data=b"%PDF-1.7 plan")
+
+    assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
+
+    assert forgotten == [ORGANISATION]
+    assert [sent.headers["authorization"] for sent in service.asked] == ["Bearer ended", f"Bearer {GRANT}"]
+
+
+def test_a_grant_refused_again_is_not_asked_for_a_third_time(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: "ended")
+    service.hold(data=b"%PDF-1.7 plan")
+
+    with pytest.raises(file_service.FileServiceRefusedError) as refused:
+        file_service.stored_file(ORGANISATION, FILE_ID, timeout=5)
+
+    assert refused.value.status == 401
+    assert len(service.asked) == 2
+
+
+def test_a_call_with_neither_a_grant_nor_the_retiring_token_is_not_configured(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(file_service.TOKEN_ENV)
+
+    with pytest.raises(file_service.FileServiceNotConfiguredError):
+        file_service.stored_file(ORGANISATION, FILE_ID, timeout=5)
+
+    assert service.asked == []
 
 
 def test_the_pdf_form_of_an_office_file_is_asked_by_name(service: StandIn) -> None:
@@ -120,14 +185,7 @@ def test_wanted_pages_ask_only_for_the_windows_that_hold_them(service: StandIn) 
 
 
 def test_what_a_model_read_on_a_page_arrives_typed(service: StandIn) -> None:
-    read = {
-        "page": 1,
-        "title_block": {},
-        "transcript": "Abgeschrieben",
-        "depiction": {"words": "Grundriss Erdgeschoss", "regions": []},
-        "look": {"needs_looking": 0.9, "settled_by": "model", "reading": "describe", "kind": "drawing"},
-    }
-    service.hold(pages=[page(1, "", read)])
+    service.hold(pages=[page(1, "", kind="drawing", transcript="Abgeschrieben", depicted="Grundriss Erdgeschoss")])
 
     (served,) = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5).pages
 
@@ -254,3 +312,17 @@ def test_the_calls_of_one_process_share_one_pooled_connection(service: StandIn) 
     print(f"[measured] {len(service.asked)} sequential calls: {service.connections} TCP connections")
 
     assert len(service.asked) == 5 and service.connections == 1
+
+
+def test_an_object_under_an_old_key_is_asked_after_as_the_office_and_a_gone_one_is_told_apart(service: StandIn) -> None:
+    service.waiting.add("base-corpus/oib-rl_1.pdf")
+
+    assert file_service.object_waits(ORGANISATION, "base-corpus/oib-rl_1.pdf") is True
+    assert file_service.object_waits(ORGANISATION, "base-corpus/oib-rl_9.pdf") is False
+    assert [asked.query for asked in service.asked_of("GET /v1/adoptable")] == [
+        {"key": "base-corpus/oib-rl_1.pdf"},
+        {"key": "base-corpus/oib-rl_9.pdf"},
+    ]
+    service.down = True
+    with pytest.raises(file_service.FileServiceError):
+        file_service.object_waits(ORGANISATION, "base-corpus/oib-rl_1.pdf")

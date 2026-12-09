@@ -21,7 +21,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { Document } from '@/lib/db/schema/documents'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { files, FilesRefusal } from '@/lib/files/client'
-import type { FilesRefusalCode } from '@/lib/files-contract.generated'
+import type { FilesRefusalCode } from '@/lib/files-contract/types.generated'
 import { buildDocumentImageUrl } from '@/lib/images/signed-image-url'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import {
@@ -132,9 +132,9 @@ describe('getDocumentDownload', () => {
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
-  it('is not found when the service holds no such file, and 503 when it cannot be reached', async () => {
+  it('says the file is missing when the service holds no such file, and 503 when it cannot be reached', async () => {
     vi.mocked(files.link).mockRejectedValue(refusal('link', 404, 'no_such_file'))
-    await expect(getDocumentDownload(session, 'doc-1')).rejects.toBeInstanceOf(NotFoundError)
+    await expect(getDocumentDownload(session, 'doc-1')).rejects.toMatchObject({ status: 410, code: 'FILE_MISSING' })
 
     vi.mocked(files.link).mockRejectedValue(refusal('link', 503, 'unavailable'))
     await expect(getDocumentDownload(session, 'doc-1')).rejects.toMatchObject({ status: 503 })
@@ -316,11 +316,11 @@ describe('getDocumentTextPreview', () => {
     expect(result.text).not.toContain('Ã')
   })
 
-  it('404s a document whose file the service does not hold', async () => {
+  it('says the file is missing for a document whose file the service does not hold', async () => {
     holds(text('text/plain'))
     vi.mocked(files.bytes).mockRejectedValue(refusal('bytes', 404, 'no_such_file'))
 
-    await expect(getDocumentTextPreview(session, 'doc-text')).rejects.toBeInstanceOf(NotFoundError)
+    await expect(getDocumentTextPreview(session, 'doc-text')).rejects.toMatchObject({ status: 410, code: 'FILE_MISSING' })
   })
 })
 
@@ -410,7 +410,7 @@ describe('the download log records what leaves', () => {
     await expect(streamDocumentFile(session, 'doc-bin')).rejects.toMatchObject({ status: 415 })
 
     vi.mocked(files.link).mockRejectedValue(refusal('link', 404, 'no_such_file'))
-    await expect(getDocumentDownload(session, 'doc-bin')).rejects.toBeInstanceOf(NotFoundError)
+    await expect(getDocumentDownload(session, 'doc-bin')).rejects.toMatchObject({ status: 410, code: 'FILE_MISSING' })
 
     vi.mocked(requireProjectAccess).mockRejectedValue(new ForbiddenError())
     await expect(getDocumentDownload(session, 'doc-1')).rejects.toBeInstanceOf(ForbiddenError)

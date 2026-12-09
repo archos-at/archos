@@ -31,7 +31,7 @@ their own namespaces.
 | `gotenberg` (office → PDF, ADR-0070; required to index Word, presentation, `.xls` and `.ods` files, ADR-0071; `gotenbergEnabled`, default on) | Deployment | `gotenbergReplicas` (sized to the `bff-jobs` pool's conversion ceiling, prod 2; §6.3c) | — | n/a (stateless. A conversion it drops fails that ingest retryably, so a rollout drains for up to 120s) |
 | `code-runner` (the agent's `execute` tool: one fresh isolate per run, no network, nothing kept; [`agent-code-execution.md`](../design/agent-code-execution.md); `codeRunnerEnabled`, default off, set per stack in its `Pulumi.<stack>.yaml` by [`code-runner-runbook.md`](code-runner-runbook.md); CI publishes its image `code-runner` with the others) | Deployment + KEDA ScaledObject + PDB | `codeRunnerMinReplicas`→`codeRunnerMaxReplicas` (default 2→10; dev 1→3) | memory-backed emptyDir `/run/code-runner/do` (1 Gi, a run's files while it runs) and an emptyDir `/tmp`; nothing durable | Horizontally, on CPU utilisation through metrics-server (`codeRunnerCpuTargetPercent` 70); not on memory, which workerd does not hand back after a run. A rollout waits up to 200 s, so a run of the 180 s maximum finishes |
 | `browser-renderer` (headless Chromium for Puppeteer in a code-runner run: one sandboxed process per run, no egress, only the code runner may reach it; [`apps/browser-renderer/README.md`](../../apps/browser-renderer/README.md); `browserRendererEnabled`, default off, needs `codeRunnerEnabled` and nodes that allow unprivileged user namespaces, [the runbook](code-runner-runbook.md#the-browser-puppeteer-in-a-run)) | Deployment + KEDA ScaledObject, no PDB | `browserRendererMinReplicas`→`browserRendererMaxReplicas` (default 1→3), 2 browsers per pod (`browserRendererSessionsPerPod`) | memory-backed emptyDir `/tmp` (512 Mi, a run's profile); nothing durable | Horizontally, on CPU and memory utilisation (`browserRendererCpuTargetPercent` 70, `browserRendererMemoryTargetPercent` 80); 500m CPU and 512 Mi requested, 2 CPU and 1.5 Gi limit |
-| `files` (the file service, `apps/files`: stores, reads and indexes an office's files; internal only, the `files-callers-only` NetworkPolicy admits `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` and the deploy's backfills (`app-backfill`) on 8700; every stack runs it; CI publishes its image `files` with the others) | Deployment + PDB | `filesReplicas` (default 2) | — (its tables are schema `files` in its own database `files`, which its own role `files` owns and nothing else can reach; its objects in the documents bucket) | n/a (it migrates its own schema at start; on SIGTERM a pod claims nothing more and gives back what it is reading at once, without counting an attempt; a pod that is killed gives its work back when the lease of 30 s runs out) |
+| `files` (the file service, `apps/files`: stores, reads and indexes an office's files; internal only, the `files-callers-only` NetworkPolicy admits `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` and the deploy's backfills (`app-backfill`) on 8700, and `files-egress` lets it reach only the in-cluster stores and services it uses and public addresses on 443; every stack runs it; CI publishes its image `files` with the others) | Deployment + PDB | `filesReplicas` (default 2) | — (its tables are schema `files` in its own database `files`, which its own role `files` owns and nothing else can reach; its objects in the documents bucket) | n/a (it migrates its own schema at start; on SIGTERM a pod claims nothing more and gives back what it is reading at once, without counting an attempt; a pod that is killed gives its work back when the lease of 30 s runs out) |
 | `clamav` (clamd and freshclam, the malware scanner for what strangers send, ADR-0157; `malwareScanEnabled`, default off) | Deployment | 1 | emptyDir `/var/lib/clamav` (signatures, seeded from the image, then freshclam's) | n/a (fail closed: while no pod is ready every scan fails and is retried; ready only while its signatures are under 48 h old) |
 | `qdrant` (the vector store, ADR-0115; always deployed) | StatefulSet (`Parallel`) + PDB + `qdrant-snapshot` CronJob | `qdrantReplicas` (default 3, one per node; 1 runs without cluster mode) | RWO PVC `/qdrant/storage` per peer, `Retain` | Peers by hand, shards moved by the runbook ([`qdrant-runbook.md`](qdrant-runbook.md)) |
 | `seaweedfs` (filer + S3 gateway) | StatefulSet | 1 (`single`) / N (`split`) | RWO PVC `/data` (unused under the Postgres filer store) | See §4 |
@@ -1271,8 +1271,10 @@ schema.
   lost cluster leaves last night's archive, not a point in time after it. For
   continuous offsite PITR, point `pgBackupEndpoint` (+ `pgBackupBucket`,
   `pgBackupAccessKey`/`pgBackupSecretKey`) at an external S3.
-  Tune with `pgBackupRetention` (default `30d`) and `pgBackupSchedule` (6-field
-  cron, default `0 0 2 * * *`). Restore is `kubectl cnpg` / a bootstrap
+  Tune with `pgBackupRetention` (default `30d`; prod `7d`, since Velero keeps
+  30 nightly copies of the volumes and the archive is only the point-in-time
+  window, which at 30 days held 46 GB of the 211 GB SeaweedFS disk on
+  2026-12-09) and `pgBackupSchedule` (6-field cron, default `0 0 2 * * *`). Restore is `kubectl cnpg` / a bootstrap
   `recovery` from the same object store.
 
   **The archive is not encrypted by default, and on the in-cluster destination
@@ -1517,7 +1519,7 @@ Two refusals hold the move in place:
    ```
 
 5. Keep the old SeaweedFS `grid-pg-backups` bucket until the new archive is
-   older than `pgBackupRetention` (30 days); it is the only recovery point before
+   older than `pgBackupRetention` (7 days on prod); it is the only recovery point before
    the move.
 
 **Restore drill (do it after the move, then quarterly).** Restore into a new
@@ -2334,7 +2336,7 @@ incident.
 | `container-resources-bounded` | mandatory | a container missing CPU/memory requests or limits (autoscaler prerequisite, §1) |
 | `moving-tag-must-repull` | mandatory | a `latest`/untagged image without `imagePullPolicy: Always` |
 | `prefer-immutable-image-tags` | advisory | any moving tag (currently: the app images on the stack default, SeaweedFS, Dragonfly) |
-| `workload-health-probes` | advisory | a container with no probe at all (the purger is the accepted exception) |
+| `workload-health-probes` | advisory | a container with no probe at all (a port-less worker proves its loop with a liveness file, as the purger and folder-cards-worker do) |
 
 A `mandatory` violation fails the plan **before anything touches the cluster**.
 Helm-rendered charts (cert-manager, Envoy Gateway, CNPG) arrive as a single

@@ -10,7 +10,7 @@ use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder};
 use reader::Raster;
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
-use service::index::Collection;
+use service::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -23,8 +23,8 @@ use tokio::process::{Child, Command};
 use tokio::sync::Mutex as Turn;
 use uuid::Uuid;
 
-mod stand_in;
-use stand_in::pdf_of;
+use service::{SCORES_PATH, SPANS_PATH};
+use testing::{pdf, provider, trace_store};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -62,7 +62,7 @@ fn setting(name: &str) -> Fallible<String> {
 }
 
 fn converted() -> Vec<u8> {
-    pdf_of(&[("Bericht Seite eins", 0), ("Bericht Seite zwei", 0)])
+    pdf::of(&[("Bericht Seite eins", 0), ("Bericht Seite zwei", 0)])
 }
 
 #[derive(Clone, Default)]
@@ -77,6 +77,8 @@ struct Outside {
     at_once: Arc<Mutex<HashMap<String, (usize, usize)>>>,
     key_down: Arc<AtomicBool>,
     traced: Arc<Mutex<Vec<Value>>>,
+    scored: Arc<Mutex<Vec<Value>>>,
+    refused: Arc<AtomicUsize>,
     trace_posts: Arc<AtomicUsize>,
     describes_after_the_look_is_traced: Arc<AtomicBool>,
     described_before_the_look_was_traced: Arc<AtomicBool>,
@@ -104,6 +106,10 @@ impl Outside {
         self.traced.lock().map(|traced| traced.clone()).unwrap_or_default()
     }
 
+    fn scored(&self) -> Vec<Value> {
+        self.scored.lock().map(|scored| scored.clone()).unwrap_or_default()
+    }
+
     fn most_at_once(&self, key: &str) -> usize {
         self.at_once.lock().map_or(0, |at_once| at_once.get(&format!("Bearer {key}")).map_or(0, |(_, most)| *most))
     }
@@ -127,7 +133,7 @@ impl Outside {
             return;
         }
         let started = Instant::now();
-        while !self.traced().iter().any(|event| event.pointer("/body/name") == Some(&json!("file.look"))) {
+        while !self.traced().iter().any(|span| span.get("name") == Some(&json!("file.look"))) {
             if started.elapsed() > A_TRACE_MAY_TAKE {
                 self.described_before_the_look_was_traced.store(true, Ordering::SeqCst);
                 return;
@@ -147,17 +153,17 @@ fn with_id(mut answer: Value, id: String) -> Value {
 async fn completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
     outside.thinks(&headers).await;
     outside.described(&body).await;
-    Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("platform", &headers)))
+    Json(with_id(provider::chat(&provider::content(&body), "stop"), outside.generation("platform", &headers)))
 }
 
 async fn office_completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
     outside.thinks(&headers).await;
-    Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("office", &headers)))
+    Json(with_id(provider::chat(&provider::content(&body), "stop"), outside.generation("office", &headers)))
 }
 
 async fn decisions(State(outside): State<Outside>, headers: HeaderMap) -> Json<Value> {
     outside.thinks(&headers).await;
-    Json(with_id(stand_in::decision(&stand_in::sees_a_drawing()), outside.generation("decisions", &headers)))
+    Json(with_id(provider::decision(&provider::sees_a_drawing()), outside.generation("decisions", &headers)))
 }
 
 async fn embeddings(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
@@ -188,7 +194,7 @@ async fn convert_drawing(State(outside): State<Outside>, headers: HeaderMap) -> 
     if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
         return (Answered::UNAUTHORIZED, Vec::new());
     }
-    (Answered::OK, pdf_of(&[("Lageplan", 400)]))
+    (Answered::OK, pdf::of(&[("Lageplan", 400)]))
 }
 
 async fn usage(State(outside): State<Outside>, headers: HeaderMap, Json(batch): Json<Value>) -> Answered {
@@ -228,16 +234,35 @@ async fn allowance(headers: HeaderMap, query: axum::extract::RawQuery) -> (Answe
     (Answered::OK, Json(json!({ "spent": query.0.as_deref() == Some(&format!("organizationId={SPENT_ORG}")) })))
 }
 
-async fn ingestion(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Answered {
+fn trace_store_admits(headers: &HeaderMap) -> bool {
     let shown = format!("Basic {}", STANDARD.encode(format!("{TRACE_PUBLIC_KEY}:{TRACE_SECRET_KEY}")));
-    if headers.get("authorization").and_then(|value| value.to_str().ok()) != Some(&shown) {
+    headers.get("authorization").and_then(|value| value.to_str().ok()) == Some(&shown)
+}
+
+async fn exported(State(outside): State<Outside>, headers: HeaderMap, export: Bytes) -> Answered {
+    if !trace_store_admits(&headers) {
         return Answered::UNAUTHORIZED;
     }
     outside.trace_posts.fetch_add(1, Ordering::SeqCst);
-    if let (Ok(mut traced), Some(events)) = (outside.traced.lock(), body.get("batch").and_then(Value::as_array)) {
-        traced.extend(events.iter().cloned());
+    match (trace_store::spans(&export), outside.traced.lock()) {
+        (Ok(spans), Ok(mut traced)) => {
+            traced.extend(spans);
+            Answered::OK
+        }
+        _ => Answered::BAD_REQUEST,
     }
-    Answered::MULTI_STATUS
+}
+
+async fn ingestion(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> (Answered, Json<Value>) {
+    if !trace_store_admits(&headers) {
+        return (Answered::UNAUTHORIZED, Json(Value::Null));
+    }
+    let answer = trace_store::ingested(&body);
+    outside.refused.fetch_add(answer.get("errors").and_then(Value::as_array).map_or(0, Vec::len), Ordering::SeqCst);
+    if let (Ok(mut scored), Some(events)) = (outside.scored.lock(), body.get("batch").and_then(Value::as_array)) {
+        scored.extend(events.iter().cloned());
+    }
+    (Answered::MULTI_STATUS, Json(answer))
 }
 
 async fn changed(State(outside): State<Outside>, Json(body): Json<Value>) -> Answered {
@@ -283,7 +308,8 @@ impl World {
             .route("/api/internal/usage", post(usage))
             .route("/api/internal/llm-credential", get(credential))
             .route("/api/internal/ingest-allowance", get(allowance))
-            .route("/api/public/ingestion", post(ingestion))
+            .route(SPANS_PATH, post(exported))
+            .route(SCORES_PATH, post(ingestion))
             .route("/changed", post(changed))
             .with_state(outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
@@ -293,9 +319,10 @@ impl World {
         let more: Vec<_> = more.iter().map(|(name, value)| (*name, value.replace(OUTSIDE, &outside_at))).collect();
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
-            ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", "delivery-agent".to_owned()),
+            ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
             ("FILES_S3_ENDPOINT", endpoint),
             ("FILES_S3_BUCKET", bucket),
             ("FILES_S3_ACCESS_KEY", "delivery".to_owned()),
@@ -310,6 +337,7 @@ impl World {
             ("DECISIONS_URL", format!("{outside_at}/api/alpha/decisions")),
             ("FILES_CHANGES_URL", format!("{outside_at}/changed")),
             ("FRONTEND_INTERNAL_URL", outside_at.clone()),
+            ("BYOK_ALLOW_PRIVATE_BASE_URLS", "true".to_owned()),
             ("GOTENBERG_URL", outside_at.clone()),
             ("BACKEND_URL", outside_at),
         ];
@@ -317,7 +345,7 @@ impl World {
         command.env_clear().envs(settings).envs(more).stdout(written.try_clone()?).stderr(written).kill_on_drop(true);
         let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, database, log, outside, _service: command.spawn()? };
         let started = Instant::now();
-        while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
+        while !world.http.get(format!("{}/readyz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
             tokio::time::sleep(LOOK).await;
         }
@@ -401,7 +429,7 @@ fn long_side(jpeg: &[u8]) -> Fallible<u32> {
 async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> Fallible<()> {
     let world = World::open(&[]).await?;
     let (pdf, docx, drawing, notes) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
-    let bytes = pdf_of(&PAGES);
+    let bytes = pdf::of(&PAGES);
     let size = bytes.len();
     world.upload(ORG, pdf, "application/pdf", bytes.clone()).await?;
     world.upload(ORG, docx, DOCX, b"PK\x03\x04 a word file".to_vec()).await?;
@@ -431,7 +459,7 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
     assert_eq!(named, "attachment; filename=\"Grundri_ EG.pdf\"; filename*=UTF-8''Grundri%C3%9F%20EG.pdf");
     assert_eq!(fetched.bytes().await?.as_ref(), bytes.as_slice(), "a link fetched without any header returns the file");
     let (status, error) = world.refusal(world.ask(Method::POST, &format!("/v1/files/{pdf}/link")).json(&json!({ "name": "x", "seconds": 0 }))).await?;
-    assert_eq!((status, error.as_str()), (StatusCode::BAD_REQUEST, "bad_request"));
+    assert_eq!((status, error.as_str()), (StatusCode::UNPROCESSABLE_ENTITY, "bad_request"));
 
     let twice = [docx, docx].map(|id| world.ask(Method::GET, &format!("/v1/files/{id}/bytes?form=pdf")).send());
     let [first, second] = twice;
@@ -534,7 +562,7 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
         .await?;
     assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_file"), "a ZIP holds only files of the calling organisation");
     let (status, error) = world.refusal(world.ask(Method::POST, "/v1/zip").json(&json!({ "entries": [{ "file": pdf, "path": "../a.pdf" }] }))).await?;
-    assert_eq!((status, error.as_str()), (StatusCode::BAD_REQUEST, "bad_request"));
+    assert_eq!((status, error.as_str()), (StatusCode::UNPROCESSABLE_ENTITY, "bad_request"));
 
     world.close().await
 }
@@ -550,7 +578,7 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
     let declared = |file: Uuid| json!({ "file": file, "scope": scope, "name": "Baubeschreibung.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
 
     let (file, document) = (Uuid::new_v4(), Uuid::new_v4());
-    world.upload(ORG, file, "application/pdf", pdf_of(&PAGES)).await?;
+    world.upload(ORG, file, "application/pdf", pdf::of(&PAGES)).await?;
     world.ask(Method::PUT, &format!("/v1/documents/{document}")).json(&declared(file)).send().await?.error_for_status()?;
     world.settled(ORG, document, "searchable").await?;
     let platform_calls: BTreeSet<String> = world.outside.asked().into_iter().map(|(_, _, generation)| generation).collect();
@@ -584,7 +612,7 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
 
     let before = world.outside.asked().len();
     let (own_file, own_document) = (Uuid::new_v4(), Uuid::new_v4());
-    world.upload(OWN_KEY_ORG, own_file, "application/pdf", pdf_of(&PAGES)).await?;
+    world.upload(OWN_KEY_ORG, own_file, "application/pdf", pdf::of(&PAGES)).await?;
     world.ask_as(OWN_KEY_ORG, Method::PUT, &format!("/v1/documents/{own_document}")).json(&declared(own_file)).send().await?.error_for_status()?;
     world.settled(OWN_KEY_ORG, own_document, "searchable").await?;
     let asked: Vec<(String, String, String)> = world.outside.asked().into_iter().skip(before).collect();
@@ -659,7 +687,7 @@ async fn flow_delivery_a_word_file_and_a_dxf_become_passages_through_their_pdf_f
 }
 
 fn photo() -> Fallible<Vec<u8>> {
-    Ok(reader::Pdf::open(pdf_of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
+    Ok(reader::Pdf::open(pdf::of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
 }
 
 fn sent_by(asked: &[(String, String, String)], route: &str) -> Vec<String> {
@@ -674,56 +702,60 @@ async fn flow_delivery_every_model_call_is_traced_as_it_finishes_with_its_office
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     world.outside.describes_after_the_look_is_traced.store(true, Ordering::SeqCst);
-    let document = world.read(ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let document = world.read(ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     world.settled(ORG, document, "searchable").await?;
     assert!(
         !world.outside.described_before_the_look_was_traced.load(Ordering::SeqCst),
         "the look at a page is in the trace store before the description of that page is answered"
     );
     let calls = world.outside.asked().len();
-    let of = |kind: &str| -> Vec<Value> {
-        world.outside.traced().into_iter().filter(|event| event.get("type") == Some(&json!(kind))).filter_map(|event| event.get("body").cloned()).collect()
+    let said = |span: &Value, key: &str| span.get("attributes").and_then(|said| said.get(key)).cloned().unwrap_or(Value::Null);
+    let traced_calls =
+        || -> Vec<Value> { world.outside.traced().into_iter().filter(|span| said(span, "langfuse.observation.type") == json!("generation")).collect() };
+    let reads = |outcome: &str| -> Vec<Value> {
+        let read = |span: &Value| span.get("name") == Some(&json!("file-read")) && said(span, "langfuse.trace.metadata.outcome") == json!(outcome);
+        world.outside.traced().into_iter().filter(read).collect()
     };
     world
-        .until("every model call and the outcome of the read are traced", async || {
-            Ok(of("generation-create").len() == calls
-                && of("trace-create").iter().any(|trace| trace.pointer("/metadata/outcome") == Some(&json!("searchable"))))
-        })
+        .until("every model call and the outcome of the read are traced", async || Ok(traced_calls().len() == calls && !reads("searchable").is_empty()))
         .await?;
-    let generations = of("generation-create");
+    let (generations, read) = (traced_calls(), reads("searchable").into_iter().next().ok_or("no read")?);
     let names: BTreeSet<&str> = generations.iter().filter_map(|generation| generation.get("name").and_then(Value::as_str)).collect();
     assert_eq!(names, BTreeSet::from(["file.embed", "file.look", "file.describe", "file.understand"]), "embedding is a generation like the others");
     let traces: BTreeSet<&str> = generations.iter().filter_map(|generation| generation.get("traceId").and_then(Value::as_str)).collect();
-    assert_eq!(traces.len(), 1, "one trace per read: {traces:?}");
+    assert_eq!(traces, BTreeSet::from([read.get("traceId").and_then(Value::as_str).unwrap_or_default()]), "one trace per read");
+    assert!(generations.iter().all(|generation| generation.get("parentSpanId") == read.get("spanId")), "every call is under its read");
     for generation in &generations {
-        let said = |field: &str| generation.pointer(&format!("/metadata/{field}")).cloned().unwrap_or(Value::Null);
+        let metadata = |field: &str| said(generation, &format!("langfuse.observation.metadata.{field}"));
         assert_eq!(
-            (said("organization_id"), said("processing_location"), said("subprocessor"), said("processing_location_compliant")),
+            (metadata("organization_id"), metadata("processing_location"), metadata("subprocessor"), metadata("processing_location_compliant")),
             (json!(ORG), json!("unknown"), json!("unknown"), json!(false)),
             "a call names its office and where it was processed, and a stand-in address is placed nowhere: {generation}"
         );
+        assert_eq!(said(generation, "langfuse.trace.metadata.organization_id"), json!(ORG));
     }
-    let scored = of("score-create");
+    let scored = world.outside.scored();
     assert_eq!(scored.len(), 1, "one residency score per endpoint and trace: {scored:?}");
-    assert!(scored.iter().all(|score| score.get("name") == Some(&json!("processing-location-compliant")) && score.get("value") == Some(&json!(0))));
-    let opened = of("trace-create");
-    assert!(opened.iter().all(|trace| trace.get("id").and_then(Value::as_str) == traces.first().copied()), "{opened:?}");
-    assert!(opened.iter().all(|trace| trace.pointer("/metadata/organization_id") == Some(&json!(ORG))), "{opened:?}");
-    let closed = opened.iter().find(|trace| trace.pointer("/metadata/outcome").is_some()).ok_or("no outcome")?;
-    assert_eq!(closed.pointer("/metadata/model_calls"), Some(&json!(calls)));
+    assert!(
+        scored
+            .iter()
+            .all(|score| score.pointer("/body/name") == Some(&json!("processing-location-compliant")) && score.pointer("/body/value") == Some(&json!(0)))
+    );
+    assert!(scored.iter().all(|score| score.pointer("/body/traceId") == read.get("traceId")), "{scored:?}");
+    assert_eq!(world.outside.refused.load(Ordering::SeqCst), 0, "the trace store, like Langfuse v4, takes scores only at its ingestion endpoint");
+    assert_eq!(said(&read, "langfuse.trace.metadata.model_calls"), json!(calls));
     assert!(world.outside.trace_posts.load(Ordering::SeqCst) >= 2, "a read is traced in more than one request");
-    assert!(!serde_json::to_string(&world.outside.traced())?.contains(PLATFORM_KEY), "no key reaches the trace store");
+    let traced = serde_json::to_string(&(world.outside.traced(), world.outside.scored()))?;
+    assert!(!traced.contains(PLATFORM_KEY), "no key reaches the trace store");
+    for line in PAGES.iter().flat_map(|(text, _)| text.lines()) {
+        assert!(!traced.contains(line), "a call names its file and never carries a page's text: {line}");
+    }
     let (told, embeds) =
-        (world.settled(ORG, document, "searchable").await?, |of: &[Value]| of.iter().filter(|seen| seen.get("name") == Some(&json!("file.embed"))).count());
+        (world.settled(ORG, document, "searchable").await?, || traced_calls().iter().filter(|seen| seen.get("name") == Some(&json!("file.embed"))).count());
     let renamed = json!({ "file": told.get("file"), "scope": told.get("scope"), "name": "Baubeschreibung Mai.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
     world.ask_as(ORG, Method::PUT, &format!("/v1/documents/{document}")).json(&renamed).send().await?.error_for_status()?;
-    let searchable = |trace: &&Value| trace.pointer("/metadata/outcome") == Some(&json!("searchable"));
-    let (traced, embedded) = (of("trace-create").iter().filter(searchable).count(), embeds(&of("generation-create")));
-    world
-        .until("a rename's embedding is traced in a read of its own", async || {
-            Ok(of("trace-create").iter().filter(searchable).count() > traced && embeds(&of("generation-create")) > embedded)
-        })
-        .await?;
+    let (traced, embedded) = (reads("searchable").len(), embeds());
+    world.until("a rename's embedding is traced in a read of its own", async || Ok(reads("searchable").len() > traced && embeds() > embedded)).await?;
     forget_collections(&qdrant).await?;
     world.close().await
 }
@@ -735,7 +767,7 @@ async fn flow_delivery_an_office_key_that_cannot_be_fetched_waits_and_is_never_r
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     world.outside.key_down.store(true, Ordering::SeqCst);
-    let document = world.read(KEY_DOWN_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let document = world.read(KEY_DOWN_ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     let waiting = world.settled(KEY_DOWN_ORG, document, "waiting").await?;
     assert_eq!(waiting.get("reason"), Some(&json!("key_unreachable")), "{waiting}");
     assert_eq!(world.outside.asked(), Vec::new(), "no model is asked while the office's key is unknown");
@@ -756,7 +788,7 @@ async fn flow_delivery_an_office_without_a_decision_model_has_its_scans_transcri
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     let scan = world.read(OWN_KEY_ORG, "Scan.jpg", "image/jpeg", photo()?).await?;
-    let plans = world.read(OWN_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let plans = world.read(OWN_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     let covered = |document: &Value| -> Vec<Value> {
         ["pages", "text", "transcribed", "drawings", "drawings_read", "not_read"]
             .iter()
@@ -780,7 +812,7 @@ async fn flow_delivery_model_calls_on_one_key_are_capped_however_many_pages_ask(
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     let plans = [("Grundriss", 2000); 8];
-    let document = world.read(ORG, "Plaene.pdf", "application/pdf", pdf_of(&plans)).await?;
+    let document = world.read(ORG, "Plaene.pdf", "application/pdf", pdf::of(&plans)).await?;
     world.settled(ORG, document, "searchable").await?;
     assert!(sent_by(&world.outside.asked(), "decisions").len() >= 8, "eight pages were looked at");
     assert_eq!(world.outside.most_at_once(PLATFORM_KEY), 2, "the cap is reached and never passed");
@@ -794,7 +826,7 @@ async fn flow_delivery_an_office_whose_allowance_is_spent_is_not_read_until_it_h
     let world = World::open(&[]).await?;
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
-    let document = world.read(SPENT_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let document = world.read(SPENT_ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     let waiting = world.settled(SPENT_ORG, document, "waiting").await?;
     assert_eq!(waiting.get("reason"), Some(&json!("allowance_spent")), "{waiting}");
     assert_eq!(world.outside.asked(), Vec::new(), "no model and no embedding is paid for an office without allowance");

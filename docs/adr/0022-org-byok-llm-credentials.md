@@ -92,7 +92,9 @@ Provider presets: `openrouter` (reference), `openai`, `azure-openai`,
 `custom` (any OpenAI-compatible gateway, e.g. LiteLLM/Azure APIM). Custom
 base URLs must be HTTPS and pass an SSRF guard (private/loopback hosts
 rejected unless `GRID_BYOK_ALLOW_PRIVATE_BASE_URLS=true` for self-hosted
-gateways). All routes are gated by `org:models:manage` **and** the
+gateways; amended 2026-12-09: the BFF verifies the key over a connection pinned
+to the addresses it checked, and the file service and the Python agent check
+again at connect time, against each resolved address). All routes are gated by `org:models:manage` **and** the
 `byok-llm` feature flag; key material is never returned to any client.
 
 ### 3. Delivery: just-in-time pull, not header push

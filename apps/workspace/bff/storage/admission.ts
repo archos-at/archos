@@ -7,7 +7,7 @@ import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { files, FilesRefusal } from '@/lib/files/client'
 import { homeOf, type Housed } from '@/lib/files/home'
-import type { FilesFile } from '@/lib/files-contract.generated'
+import type { FilesFile } from '@/lib/files-contract/types.generated'
 import { getStorageQuotaBytes, STORAGE_QUOTA_EXCEEDED_MESSAGE } from './service'
 
 export interface StoredFile {
@@ -83,7 +83,9 @@ export async function forgetFile(organizationId: string, fileId: string): Promis
   await bestEffort(`forgetting file ${fileId}, which no row names`, () => files.forgetFile(organizationId, fileId))
 }
 
-export async function admitDocument(values: NewDocument): Promise<void> {
+export type AdmittedDocument = NewDocument & { fileId: string }
+
+export async function admitDocument(values: AdmittedDocument): Promise<void> {
   await insertDocument(values)
   publishShelfChanged(
     values.organizationId,
@@ -91,7 +93,7 @@ export async function admitDocument(values: NewDocument): Promise<void> {
   )
 }
 
-export async function admitOrForget(values: NewDocument): Promise<void> {
+export async function admitOrForget(values: AdmittedDocument): Promise<void> {
   try {
     await admitDocument(values)
   } catch (error) {

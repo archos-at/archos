@@ -13,8 +13,11 @@ use serde::Serialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 const DRAWING: f32 = 2.0;
+pub const MOST_PAGES: usize = 10_000;
+pub const LARGEST_CONTENT: usize = 64 << 20;
 
 pub use geometry::{Rect, SMALLEST_PART};
+pub use image::ImageError;
 pub use pdf::{Linework, Stroke};
 pub use render::Raster;
 
@@ -24,6 +27,8 @@ pub enum OpenError {
     Encrypted,
     #[error("the file is not a readable PDF")]
     Invalid,
+    #[error("the PDF has {0} pages, more than the {MOST_PAGES} a file may have to be read")]
+    TooManyPages(usize),
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -34,6 +39,8 @@ pub enum PageError {
     Unreadable { page: u32, reason: String },
     #[error("page {0} is too large to draw at this size")]
     TooLarge(u32),
+    #[error("page {0} holds more than {LARGEST_CONTENT} bytes of drawing instructions")]
+    TooMuchContent(u32),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -163,6 +170,7 @@ impl Pdf {
     pub fn open(bytes: impl AsRef<[u8]> + Send + Sync + 'static) -> Result<Self, OpenError> {
         let shared = std::sync::Arc::new(bytes);
         match catch_unwind(AssertUnwindSafe(|| Parsed::new(shared))) {
+            Ok(Ok(parsed)) if parsed.pages().len() > MOST_PAGES => Err(OpenError::TooManyPages(parsed.pages().len())),
             Ok(Ok(parsed)) => Ok(Self { parsed }),
             Ok(Err(LoadPdfError::Decryption(_))) => Err(OpenError::Encrypted),
             Ok(Err(_)) | Err(_) => Err(OpenError::Invalid),
@@ -233,7 +241,12 @@ impl Pdf {
 
     fn source(&self, number: u32) -> Result<&hayro::hayro_syntax::page::Page<'_>, PageError> {
         let index = usize::try_from(number).ok().and_then(|n| n.checked_sub(1));
-        index.and_then(|index| self.parsed.pages().get(index)).ok_or(PageError::OutOfRange(number))
+        let page = index.and_then(|index| self.parsed.pages().get(index)).ok_or(PageError::OutOfRange(number))?;
+        let content = guarded(number, || page.page_stream().map_or(0, <[u8]>::len))?;
+        if content > LARGEST_CONTENT {
+            return Err(PageError::TooMuchContent(number));
+        }
+        Ok(page)
     }
 }
 

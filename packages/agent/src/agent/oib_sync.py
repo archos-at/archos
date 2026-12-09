@@ -185,7 +185,9 @@ def _declaration(row: corpus_store.FileRow, doc_class: str | None) -> files_cont
         name=row.file_name,
         wanted="searchable",
         round=round_of(row),
-        reading=files_contract.Reading(priority="bulk", facts=facts, screening={"check": "off"}),
+        reading=files_contract.Reading(
+            priority="bulk", facts=facts, screening=files_contract.ScreeningOff(check="off")
+        ),
     )
 
 
@@ -306,7 +308,7 @@ def sync() -> SyncResult:
             except LookupError:
                 logger.info("%s left the corpus before its job was queued", name)
             except file_service.FileServiceError as error:
-                if error.code != files_contract.NO_SUCH_FILE:
+                if error.code != files_contract.RefusalCode.no_such_file:
                     raise
                 logger.error("%s is listed in the base corpus, but the file service holds no bytes for it", name)
                 failed += 1

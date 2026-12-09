@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const files = vi.hoisted(() => ({ bytes: vi.fn() }))
 vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
 
-import { NotFoundError } from '@/lib/api/errors'
+import { FileMissingError } from '@/lib/api/errors'
 import { FilesRefusal } from '@/lib/files/client'
 import { storedFileOf } from './stored-copy'
 
@@ -32,16 +32,21 @@ describe('storedFileOf', () => {
     expect((await storedFileOf(stored(null), 'plan.pdf')).type).toBe('application/pdf')
   })
 
-  it('reports a file the service does not hold as not found', async () => {
+  it('reports a file the service does not hold as missing', async () => {
     files.bytes.mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'no such file' }))
 
-    await expect(storedFileOf(stored('application/pdf'), 'plan.pdf')).rejects.toBeInstanceOf(NotFoundError)
+    await expect(storedFileOf(stored('application/pdf'), 'plan.pdf')).rejects.toBeInstanceOf(FileMissingError)
   })
 
-  it('lets any other refusal through as it is', async () => {
-    const down = new FilesRefusal('bytes', 503, { error: 'unavailable', message: 'down' })
-    files.bytes.mockRejectedValue(down)
+  it('reports a document that names no file as missing, without asking the service', async () => {
+    await expect(storedFileOf({ ...stored('application/pdf'), fileId: null }, 'plan.pdf')).rejects.toBeInstanceOf(FileMissingError)
+    expect(files.bytes).not.toHaveBeenCalled()
+  })
 
-    await expect(storedFileOf(stored('application/pdf'), 'plan.pdf')).rejects.toBe(down)
+  it('lets a refusal that is no missing file through as it is', async () => {
+    const refused = new FilesRefusal('bytes', 400, { error: 'bad_request', message: 'no such range' })
+    files.bytes.mockRejectedValue(refused)
+
+    await expect(storedFileOf(stored('application/pdf'), 'plan.pdf')).rejects.toBe(refused)
   })
 })

@@ -173,6 +173,7 @@ tasks:
     desc: Everything CI runs for the workspace tier
     cmds:
       - task: workspace:cards:check
+      - task: files:clients:check
       - task: workspace:lint
       - task: workspace:types
       - task: workspace:blast-radius

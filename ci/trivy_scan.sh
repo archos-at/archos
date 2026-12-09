@@ -2,6 +2,7 @@
 # Scan pinned third-party images with trivy; fail on a fixable HIGH or CRITICAL.
 #
 # Usage: trivy_scan.sh <file with one image@sha256:... per line>
+#        trivy_scan.sh --archive <image tar under the working directory, from docker save>
 # Environment: TRIVY_VERSION (the aquasec/trivy image tag); NO_DOCKER=true runs the
 # trivy on the PATH instead, as a runner without a Docker daemon must (ADR-0184).
 # Reads .trivyignore.yaml from the working directory, and caches in .trivy-cache.
@@ -23,15 +24,23 @@
 # pins (#1102, #1104), so the check failed without reporting anything.
 set -euo pipefail
 
-pins="${1:?usage: trivy_scan.sh <pins file>}"
+archive=""
+if [ "${1:-}" = --archive ]; then
+  archive="${2:?usage: trivy_scan.sh --archive <image tar under the working directory>}"
+  [ -s "$archive" ] || { echo "::error::no image archive at $archive"; exit 1; }
+else
+  pins="${1:?usage: trivy_scan.sh <pins file>}"
+  [ -s "$pins" ] || { echo "no images to scan"; exit 0; }
+fi
 : "${TRIVY_VERSION:?}"
-[ -s "$pins" ] || { echo "no images to scan"; exit 0; }
 
 cache="$PWD/.trivy-cache"
 mkdir -p "$cache"
 ignorefile=/config/.trivyignore.yaml
+work=/work
 if [ "${NO_DOCKER:-false}" = true ]; then
   ignorefile="$PWD/.trivyignore.yaml"
+  work="$PWD"
   trivy() { command trivy --cache-dir "$cache" "$@"; }
 else
   trivy() {
@@ -40,6 +49,7 @@ else
       --env HOME=/tmp \
       -v "$cache:/cache" \
       -v "$PWD/.trivyignore.yaml:/config/.trivyignore.yaml:ro" \
+      -v "$PWD:/work:ro" \
       "aquasec/trivy:${TRIVY_VERSION}" \
       --cache-dir /cache \
       "$@"
@@ -58,14 +68,24 @@ for attempt in 1 2 3 4 5; do
 done
 [ "$downloaded" -eq 1 ] || { echo "::error::trivy DB download failed after retries"; exit 1; }
 
-failed=0
-while read -r image; do
-  [ -n "$image" ] || continue
-  echo "=== trivy: $image"
+scan() {
   trivy image \
     --scanners vuln \
     --skip-db-update \
     --ignorefile "$ignorefile" \
-    --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image" || failed=1
+    --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$@"
+}
+
+if [ -n "$archive" ]; then
+  echo "=== trivy: $archive"
+  scan --input "$work/$archive"
+  exit
+fi
+
+failed=0
+while read -r image; do
+  [ -n "$image" ] || continue
+  echo "=== trivy: $image"
+  scan "$image" || failed=1
 done < "$pins"
 exit "$failed"

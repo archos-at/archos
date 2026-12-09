@@ -22,7 +22,12 @@ const service = vi.hoisted(() => ({
   stored: new Map<string, { home: string; contentType: string; bucket: string | null; key: string }>(),
   forgotten: [] as string[],
   declared: [] as string[],
+  declaring: [] as unknown[],
 }))
+
+const captureServer = vi.hoisted(() => vi.fn(() => true))
+
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer, getPosthogServer: () => null }))
 
 vi.mock('@/lib/files/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/files/client')>()
@@ -37,6 +42,7 @@ vi.mock('@/lib/files/client', async (importOriginal) => {
         service.stored.set(id, adopted)
         return true
       }),
+      adoptable: vi.fn(async (_organizationId: string, old: { key: string; bucket: string | null }) => service.held.has(`${old.bucket}/${old.key}`)),
       forgetFile: vi.fn(async (_organizationId: string, id: string) => {
         service.forgotten.push(id)
         service.stored.delete(id)
@@ -46,8 +52,9 @@ vi.mock('@/lib/files/client', async (importOriginal) => {
 })
 
 vi.mock('@/lib/documents/declare-changed', () => ({
-  declareOrLeaveToReconcile: vi.fn(async (_organizationId: string, ids: readonly string[]) => {
+  declareOrLeaveToReconcile: vi.fn(async (_organizationId: string, ids: readonly string[], _what: string, declaring: unknown) => {
     service.declared.push(...ids)
+    service.declaring.push(declaring)
     return true
   }),
 }))
@@ -94,11 +101,18 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
       VALUES (${ORG}, ${projectId}::uuid, ${STAMP.replace(/[^a-z2-7]/g, 'a').padEnd(12, 'q').slice(-12)}, ${USER}) RETURNING id::text AS id`))
   })
 
+  const announcedFailures = (document: string) =>
+    captureServer.mock.calls
+      .map((call) => (call as unknown as [{ event: string; organizationId: string; properties: Record<string, unknown> }])[0])
+      .filter((sent) => sent.event === 'document_ingest_finished' && sent.properties.document_id === document)
+
   beforeEach(() => {
+    captureServer.mockClear()
     service.held.clear()
     service.stored.clear()
     service.forgotten.length = 0
     service.declared.length = 0
+    service.declaring.length = 0
   })
 
   afterAll(async () => {
@@ -131,17 +145,61 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     expect(await one(sql`SELECT file_id::text, storage_key FROM documents WHERE id = ${document}::uuid`)).toEqual({ file_id: fileId, storage_key: null })
     expect(await one(sql`SELECT file_id::text, storage_key FROM document_versions WHERE id = ${version}::uuid`)).toEqual({ file_id: fileId, storage_key: null })
     expect(service.declared).toEqual([document])
+    expect(service.declaring).toEqual([adopting.READ_BY_THE_SERVICE])
+    expect(service.declaring[0]).toMatchObject({ readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
     expect(await left()).toEqual([])
   })
 
-  it('lets go of the key of an object that is no longer stored, so the next deploy finds nothing', async () => {
+  it('lets go of the key of an object that is no longer stored, fails the document as bytes_missing and announces it as found by the copy job', async () => {
     const document = await seedDocument(keyed('lost.pdf'))
 
     const counts = await adopting.adoptStoredObjects()
 
     expect(counts.find((count) => count.store === 'documents.storage_key')).toMatchObject({ gone: 1, after: 0 })
-    expect(await one(sql`SELECT file_id, storage_key FROM documents WHERE id = ${document}::uuid`)).toEqual({ file_id: null, storage_key: null })
+    expect(
+      await one(sql`SELECT file_id, storage_key, status, error_message, ingest_failure_category, ingest_retryable FROM documents WHERE id = ${document}::uuid`),
+    ).toEqual({
+      file_id: null,
+      storage_key: null,
+      status: 'failed',
+      error_message: 'bytes_missing',
+      ingest_failure_category: 'deterministic',
+      ingest_retryable: false,
+    })
+    expect(announcedFailures(document)).toEqual([
+      expect.objectContaining({
+        organizationId: ORG,
+        properties: expect.objectContaining({ status: 'failed', error_reason: 'bytes_missing', settled_by: 'copy_job' }),
+      }),
+    ])
     expect(await left()).toEqual([])
+  })
+
+  it('leaves a held document with its reviewer when its object is gone', async () => {
+    const document = await seedDocument(keyed('held.pdf'))
+    await run(sql`UPDATE documents SET status = 'quarantined' WHERE id = ${document}::uuid`)
+
+    await adopting.adoptStoredObjects()
+
+    expect(await one(sql`SELECT storage_key, status FROM documents WHERE id = ${document}::uuid`)).toEqual({ storage_key: null, status: 'quarantined' })
+    expect(announcedFailures(document)).toEqual([])
+  })
+
+  it('counts the gone objects of a store page by page without moving or changing anything', async () => {
+    const there = keyed('there.pdf')
+    service.held.add(`${BUCKET}/${there}`)
+    const documents = [await seedDocument(there), await seedDocument(keyed('gone-1.pdf')), await seedDocument(keyed('gone-2.pdf'))]
+    const store = adopting.storeNamed('documents.storage_key')
+    if (!store) throw new Error('the documents store is not named documents.storage_key')
+
+    const first = await adopting.probeStoredObjects(store, null, 2)
+    const second = await adopting.probeStoredObjects(store, first.after, 2)
+
+    expect([first.probed + second.probed, first.gone + second.gone, second.after]).toEqual([3, 2, null])
+    expect(service.held.has(`${BUCKET}/${there}`)).toBe(true)
+    const rows = await run<{ waiting: boolean }>(sql`SELECT storage_key IS NOT NULL AS waiting FROM documents WHERE id = ANY(${`{${documents.join(',')}}`}::uuid[])`)
+    expect(rows.every((row) => row.waiting)).toBe(true)
+    await adopting.adoptStoredObjects()
   })
 
   it('erases the object of a mail that ended before the move, because an ended mail holds no bytes', async () => {

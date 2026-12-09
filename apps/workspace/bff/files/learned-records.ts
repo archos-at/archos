@@ -3,7 +3,7 @@ import { storePermitRecord } from '../permits/service'
 import { storePermitRecordRequestSchema } from '../permits/types'
 import { storePageMap } from '../sheets/service'
 import { MAX_MAPPED_PAGES, mappedPageSchema, type MappedPage } from '../sheets/sheet-wire'
-import type { FilesFrame, FilesPageText, FilesTypeTag } from '../files-contract.generated'
+import type { FilesFrame, FilesPageText, FilesTypeTag } from '../files-contract/types.generated'
 import { files } from './client'
 import type { Searchable } from './learned'
 

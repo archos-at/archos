@@ -35,7 +35,7 @@ export async function bcfBytesOf(
     throw refused('The upload screening holds this file back. Bring it onto the model once it is released.', 'held')
   }
   if ((file.fileSize ?? 0) > maxBytes) throw new PayloadTooLargeError(maxBytes)
-  const bytes = await readBlob(session.organizationId, file.fileId)
-  if (!bytes) throw refused('The BCF file is no longer stored.', 'gone')
+  const bytes = file.fileId ? await readBlob(session.organizationId, file.fileId) : null
+  if (!bytes) throw refused('The BCF file is missing from storage. Upload it again.', 'gone')
   return { name: file.filename, bytes }
 }

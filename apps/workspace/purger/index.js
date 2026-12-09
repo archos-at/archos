@@ -18,6 +18,7 @@
  *                           - Langfuse API, to delete an erased chat's traces
  *                             (all three, or the step is a logged no-op)
  *   PURGER_POLL_INTERVAL_MS - poll interval (default 60000)
+ *   WORKER_LIVENESS_FILE    - file the loop touches for the liveness probe (`./liveness.js`)
  */
 
 const { WorkOS } = require('@workos-inc/node')
@@ -40,6 +41,7 @@ const { initOtelMetrics } = require('../observability/otel-metrics')
 const { createConversationTraceEraser, readLangfuseConfig } = require('../workers/langfuse-traces')
 const { withPlatformScope } = require('../workers/platform-scope')
 const { createFailureStreak, databaseOutage, escalationTicks } = require('../workers/failure-streak')
+const { livenessFile, touch } = require('./liveness')
 
 /** @typedef {import('./types').PurgeDeps} PurgeDeps */
 /** @typedef {import('postgres').Sql} Sql */
@@ -75,9 +77,13 @@ function logQueueWriteFailure(what, error) {
  * a WARN and retries on the next poll, a streak of about five minutes logs one
  * ERROR, and the first good tick after logs the recovery.
  *
- * @param {{ sql: Sql, deps: PurgeDeps, streak: FailureStreak }} context
+ * `alive` runs after each claimed row and each finished tick: a tick that
+ * hangs stops calling it, and the liveness probe restarts the pod
+ * (`./liveness.js`).
+ *
+ * @param {{ sql: Sql, deps: PurgeDeps, streak: FailureStreak, alive?: () => void }} context
  */
-function createPurger({ sql, deps, streak }) {
+function createPurger({ sql, deps, streak, alive = () => {} }) {
   async function processOne() {
     const claimed = await withPlatformScope(sql, (tx) => claimNext(tx))
     if (!claimed) return false
@@ -145,7 +151,7 @@ function createPurger({ sql, deps, streak }) {
         console.warn(`[purger] reaped ${reaped} row(s) stranded in 'purging' → 'failed' (see last_error)`)
       }
       while (await processOne()) {
-        /* keep going */
+        alive()
       }
       outage = undefined
     } catch (error) {
@@ -154,6 +160,7 @@ function createPurger({ sql, deps, streak }) {
       else console.error('[purger] tick failed, retrying on the next poll:', error)
     } finally {
       running = false
+      alive()
     }
     if (outage) streak.failed(outage)
     else streak.succeeded()
@@ -182,10 +189,14 @@ function main() {
     }),
   }
 
+  const aliveFile = livenessFile(process.env)
+  touch(aliveFile)
+
   const { tick } = createPurger({
     sql: createSql(),
     deps,
     streak: createFailureStreak({ label: '[purger] queue', escalateAfter: escalationTicks(pollIntervalMs) }),
+    alive: () => touch(aliveFile),
   })
 
   const langfuse = readLangfuseConfig(process.env)

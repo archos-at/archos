@@ -10,13 +10,15 @@ from fastapi import Body
 from fastapi import Header
 from fastapi import HTTPException
 from fastapi import Request
+from pydantic import TypeAdapter
 from pydantic import ValidationError
 
 from agent.common.files_contract import Document
 
-from .internal_auth import _require_internal_token
+from .internal_auth import require_files_callback_token
 
 logger = logging.getLogger(__name__)
+DOCUMENT = TypeAdapter(Document)
 
 LEARNED_PATH = "/v1/documents/learned"
 NOT_WRITTEN = "not_written"
@@ -25,7 +27,7 @@ REFUSED = "refused"
 
 def read_one(raw: Any) -> Document | str | None:
     try:
-        return Document.model_validate(raw)
+        return DOCUMENT.validate_python(raw)
     except ValidationError as exc:
         told_id = raw.get("id") if isinstance(raw, dict) else None
         logger.warning("A told document does not fit the contract (%d errors): %s", exc.error_count(), told_id)
@@ -33,8 +35,15 @@ def read_one(raw: Any) -> Document | str | None:
 
 
 def readable(told: list[Any]) -> tuple[list[Document], list[str]]:
-    read = [read_one(raw) for raw in told]
-    return [one for one in read if isinstance(one, Document)], [one for one in read if isinstance(one, str)]
+    documents: list[Document] = []
+    unreadable: list[str] = []
+    for raw in told:
+        one = read_one(raw)
+        if isinstance(one, str):
+            unreadable.append(one)
+        elif one is not None:
+            documents.append(one)
+    return documents, unreadable
 
 
 def apply_changes(documents: list[Document], organization_id: str | None = None) -> tuple[dict[str, int], list[str]]:
@@ -57,7 +66,7 @@ def add_documents_learned_routes(router: APIRouter) -> None:
     async def documents_learned(
         request: Request, body: Any = Body(...), x_organization_id: str | None = Header(default=None)
     ) -> dict[str, Any]:
-        _require_internal_token(request)
+        require_files_callback_token(request)
         told = body.get("documents") if isinstance(body, dict) else None
         if not isinstance(told, list):
             raise HTTPException(status_code=422, detail="The body is not a Changed push of the file service")

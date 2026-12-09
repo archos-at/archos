@@ -130,6 +130,7 @@ export const files: typeof en.files = {
     loadFailed:
       'Die Vorschau konnte nicht geladen werden. Sie können die Datei unten trotzdem herunterladen.',
     gone: 'Dieses Dokument ist nicht mehr verfügbar. Es wurde möglicherweise gelöscht, oder Sie haben keinen Zugriff mehr darauf.',
+    fileMissing: 'Die gespeicherte Datei dieses Dokuments fehlt. Bitte laden Sie sie erneut hoch.',
     goneAction: 'Nicht mehr danach fragen',
     goneCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     goneUndo: 'Rückgängig',
@@ -386,7 +387,7 @@ export const files: typeof en.files = {
     encrypted: 'Diese Datei ist mit einem Passwort geschützt. Speichern Sie sie ohne Passwort und laden Sie sie noch einmal hoch.',
     unreadable: 'Diese Datei ließ sich nicht lesen, sie ist vermutlich beschädigt. Speichern oder exportieren Sie sie neu und laden Sie sie noch einmal hoch.',
     unsupported: 'Dateien dieser Art kann {productName} nicht lesen. Die Datei bleibt gespeichert; als PDF hochgeladen wird sie durchsuchbar.',
-    bytes_missing: 'Die hochgeladene Datei war im Speicher nicht erreichbar. Erneut lesen oder die Datei noch einmal hochladen.',
+    bytes_missing: 'Die gespeicherte Datei dieses Dokuments fehlt. Bitte laden Sie sie erneut hoch.',
     refused: 'Ein Dienst, den {productName} zum Lesen braucht, hat diese Datei abgelehnt. Erneut lesen; klappt es wieder nicht, melden Sie es bitte dem Support.',
     crashed: 'Das Lesen dieser Datei ist mehrmals abgebrochen. Erneut lesen; klappt es wieder nicht, melden Sie es bitte dem Support.',
     gave_up: 'Das Lesen dieser Datei hat zu lange auf einen Dienst gewartet, der nicht antwortete. Bitte erneut lesen.',
@@ -825,6 +826,7 @@ export const files: typeof en.files = {
     error: 'Die Dateien konnten nicht kopiert werden. Bitte versuchen Sie es erneut.',
     refusedReadOnly: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Den Zielordner dürfen Sie nur lesen.',
     refusedGone: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Es gibt sie oder den Zielordner nicht mehr.',
+    refusedFileMissing: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Die gespeicherte Datei fehlt. Bitte laden Sie {count, plural, one {sie} other {sie}} erneut hoch.',
     refusedHeld: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: {count, plural, one {Sie wird} other {Sie werden}} zur Prüfung zurückgehalten.',
     refusedFailed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht kopiert werden. Bitte versuchen Sie es erneut.',
     refusedIntoItself: '{count, plural, one {# Ordner wurde} other {# Ordner wurden}} nicht kopiert: Ein Ordner kann nicht in sich selbst kopiert werden.',
@@ -1114,6 +1116,8 @@ export const files: typeof en.files = {
     },
     resume: 'Weiter senden',
     resumeNamed: '„{name}“ weiter senden',
+    reimport: 'Erneut importieren',
+    reimportNamed: '„{name}“ erneut importieren',
     resumeHint: 'Wählen Sie „{name}“ erneut, um dort weiterzusenden, wo es abgebrochen ist.',
     resumeMismatch: 'Das ist nicht dieselbe Datei. Wählen Sie „{name}“ ({size}).',
     resumeChanged:
@@ -1164,6 +1168,8 @@ export const files: typeof en.files = {
       stopped: 'Der Import wurde nach wiederholten Fehlern abgebrochen.',
       stalled: 'Der Import ist stehen geblieben, ohne fertig zu werden.',
       upload_expired: 'Das Outlook-Archiv wurde nicht innerhalb von zwei Tagen vollständig gesendet.',
+      archive_missing:
+        'Das Outlook-Archiv ist nicht mehr gespeichert, daher konnte der Import nicht weiterlaufen. Importieren Sie es erneut; was bis dahin importiert war, bleibt.',
     },
     reasons: {
       embedded_message: 'angehängte E-Mail',

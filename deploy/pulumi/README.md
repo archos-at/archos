@@ -89,6 +89,37 @@ What each secret is for, and which are required:
   (`allowUnauthenticatedRedis=true` opts out). The two must differ: every app
   pod holds the cache password in its `REDIS_URL`, and sharing it would let the
   app tier flush the edge rate-limit counters.
+- `filesSigningKey` is the Ed25519 key the BFF tiers sign the file service's
+  caller tokens with, as PKCS#8 DER in base64
+  (`openssl genpkey -algorithm ed25519 -outform DER | base64 -w0`). The file
+  service gets only its public half. Unset, the stack derives one from
+  `pgAppPassword` ([ADR-0217](../../docs/adr/0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md)).
+  The tiers roll independently, so a rotation from the old key K1 to a new
+  key K2 takes three deploys, and every files pod accepts a key before any
+  tier signs with it:
+  1. Keep `filesSigningKey` at K1 (when it was derived, set it to the value
+     `FILES_SIGNING_KEY` holds in the app secret), set `filesAcceptedSigningKey`
+     to K2, and deploy. Every files pod then accepts both keys; the BFF tiers
+     still sign with K1.
+  2. Set `filesSigningKey` to K2 and `filesAcceptedSigningKey` to K1, and
+     deploy. The BFF tiers sign with K2; K1's tokens are still accepted.
+  3. Once no pod signs with K1 any more, wait three hours, the longest an
+     agent run's grant lasts. Then remove `filesAcceptedSigningKey` and deploy.
+- `filesAcceptedSigningKey` is a second signing key, in the same form, whose
+  tokens the file service accepts beside those of `filesSigningKey`. Only the
+  public half reaches the file service, and nothing signs with it. Set only
+  during a rotation.
+- `filesGrantToken` is the token the agent tiers and the backfills show to ask
+  the BFF for a file service grant (`GET /api/internal/files/grant`). The file
+  service pod never gets it. Unset, the stack derives one from `pgAppPassword`.
+- `filesCallbackToken` is the token the file service shows when it calls the
+  BFF and the agent host; only the routes it calls accept it (four on
+  `frontend`, two on `api`), and the files pod holds no `INTERNAL_API_TOKEN`.
+  Unset, the stack derives one from `pgAppPassword`. The files Deployment
+  waits for the `frontend` and `api` rollouts (`index.ts`,
+  `index-rollout-order.spec.ts`). Changing the value, the old files pods are
+  refused from when `frontend` and `api` hold the new one until files has
+  rolled.
 - `seaweedfsFilerDbPassword` is the login of the `seaweedfs_filer` role that
   owns the filer namespace, required with `seaweedfsTopology=split` and
   `seaweedfsFilerStore=postgres`, both defaults on a new stack.
@@ -271,6 +302,8 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `pgBackupSchedule` | `0 0 2 * * *` | 6-field CNPG cron (sec min hour …) |
 | `pgBackupEncryption` | unset | Server-side encryption on the PITR archive: `AES256` or `aws:kms`, written to `barmanObjectStore.{wal,data}.encryption`. **Refused against the in-cluster SeaweedFS**, which has no SSE and would answer 200 while storing plaintext — use it only with an external S3 that documents SSE. Unset (the default) means the archive is unencrypted and `pulumi up` warns. See `docs/deployment/kubernetes.md` §7e |
 | 🔒 `pgScalerPassword` | derived from `pgAppPassword` | Password of `keda_scaler` on the app cluster, still kept by the rename Jobs. Nothing reads through it any more: the worker tiers scale on Hatchet's backlog (below), and the grants it held on the claim-queue tables are gone with them |
+| 🔒 `pgFilesPassword` | derived from `pgAppPassword` | Password of `files`, the owner of the database `files`: only the Job `files-migrate-*` logs in as it |
+| 🔒 `pgFilesRuntimePassword` | derived from `pgAppPassword` | Password of `files_rw`, the role the file service's pods log in as: the rows of its schema, no table |
 | **Background work: Hatchet (ADR-0150)** | | Always deployed, in the `background-work` namespace: the `hatchet-ha` chart (API, gRPC engine, controllers, scheduler, two replicas each with PDBs; the dashboard behind a ClusterIP Caddy, no route), the `background-work-pg` CloudNativePG cluster (database and role `hatchet`), a three-node `RabbitmqCluster` from the RabbitMQ Cluster Operator as Hatchet's message queue, the `hatchet-token-sync` Job that copies the worker token into `hatchet-client-token` in the app namespace, the namespace's NetworkPolicies and the `background-work-alert-rules` ConfigMap. Runbook: [`hatchet.md`](../../docs/deployment/hatchet.md) |
 | `hatchetChartVersion` | `0.21.0` | The `hatchet-ha` chart from `https://hatchet-dev.github.io/hatchet-charts`. Move it with `hatchetImageTag`, on dev first |
 | `hatchetImageTag` | `v0.114.2` | Hatchet's image tag for every component (the chart's `sharedConfig.image.tag`); also the Compose `hatchet-lite` pin |
@@ -299,7 +332,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | 🔒 `qdrantApiKey` / 🔒 `qdrantReadOnlyApiKey` | — | REQUIRED, and must differ. In the `qdrant-credentials` Secret (rolls the peers on rotation); the read-write key also reaches the backend tiers as `QDRANT_API_KEY` through `grid-secrets` |
 | `qdrantS3AccessKey` / 🔒 `qdrantS3SecretKey` | `grid-qdrant` / — | The snapshot identity: object CRUD on `qdrant-snapshots` and nothing else. The secret is REQUIRED and must differ from every other SeaweedFS secret |
 | `qdrantSnapshotSchedule` | `30 1 * * *` | 5-field cron for `qdrant-snapshot`: first `GET /aliases` recorded as `aliases/aliases-<timestamp>.json` (aliases are in no snapshot), then every collection snapshotted on every peer (a collection snapshot holds that peer's shards only) and uploaded to `qdrant-snapshots`. Restoring from them: the runbook |
-| `qdrantSnapshotRetentionDays` | `7` | The same CronJob deletes snapshots and alias records older than this, by the timestamp in their names |
+| `qdrantSnapshotRetentionDays` | `7` | The same CronJob deletes snapshots and alias records older than this, by the timestamp in their names: through Qdrant for each collection, then, after a run in which every snapshot succeeded, every `*.snapshot` key in the bucket, so a dropped collection's snapshots go too. Prod sets `2`: Velero keeps 30 nightly copies of the qdrant volumes |
 | `qdrantQuotaMemoryPercent` / `qdrantQuotaDiskPercent` | `90` / `85` | Qdrant's quotas: above either share of the memory limit or of the data volume, a peer refuses writes with HTTP 507 and reports `quota_exceeded{resource}` (the alert `QdrantQuotaExceeded`), instead of an OOM kill or a full disk. Whole percentages 1-99. They seed the quota manager on a cluster's first start only; on a running cluster change them with `PUT /quotas` too (the runbook's "Quotas") |
 | 🔒 `qdrantAltApiKey` | — | Unset outside a key rotation. While set, every peer also accepts it as a read-write key, on the API and on p2p, so `qdrantApiKey` can be rotated in three deploys without a refused write (the runbook's "Rotate the API key"). Its arrival and its removal each roll the peers. Must differ from `qdrantReadOnlyApiKey` |
 | `qdrantLowMemoryMode` | — | `no_resident` or `no_populate`: Qdrant's `storage.low_memory_mode` on every peer, to get one that OOMs while loading its segments back up (the runbook's "OOM crash loop"). Recovery only: remove it once the peer is up. Anything else is refused, because Qdrant refuses it at start |
@@ -411,7 +444,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | **`otelOidcIssuer`** | — | Issuer of the platform WorkOS **Connect** application (the environment's AuthKit domain, `https://<tenant>.authkit.app`). Read by Langfuse alone now, which is deployed only when all three `otelOidc*` keys are set |
 | **`otelOidcClientId`** | — | Client id of that Connect application (confidential client) |
 | 🔒 `otelOidcClientSecret` | — | Its client secret. The Gateway SecurityPolicy exchanges the code with `client_secret_basic`, so a public/PKCE-only client cannot be used |
-| `collectorImage` | digest-pinned `otel/opentelemetry-collector-contrib@sha256:…` (0.165.0) | OTel Collector image (single OTLP ingestion point); override only for a deliberate upgrade |
+| `collectorImage` | digest-pinned `otel/opentelemetry-collector-contrib@sha256:…` (0.166.0) | OTel Collector image (single OTLP ingestion point); override only for a deliberate upgrade |
 | **Langfuse** (ADR-0044) — durable LLM observability, self-hosted **free/OSS** build. No licence key is set anywhere; the visible cost is that data-retention policies are an Enterprise feature, so trace data never expires and `clickhouseStorageSize` is a number to watch (the server's own system logs self-clean after 14 days). Full operator guide: [`docs/deployment/kubernetes.md` §9b](../../docs/deployment/kubernetes.md) | | |
 | `langfuseEnabled` | `true` | Feature flag. Deployed only when the flag is on **AND** every 🔒 key below is set **AND** `observabilityEnabled` is not `false` **AND** the `otelOidc*` Connect application is set (its UI signs in against it) — Langfuse has no receiver of its own, the collector feeds it, and Langfuse is what brings the collector up on a stack with no dashboard. Otherwise `preview` warns naming what is missing and nothing is provisioned (no workloads, no `https-langfuse` listener, no collector exporter, no identity attributes). Default-**on**, so setting the 🔒 keys is all a stack needs; set the flag to `false` to opt out of four workloads and a PVC that grows |
 | `langfuseDomain` | `langfuse.<baseDomain>` | Public host. Register `https://<host>/oauth2/callback` as a redirect URI on the **same** WorkOS Connect application as `otelOidc*` — not a second one |
@@ -455,7 +488,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `browserRendererSessionsPerPod` | `2` | Browsers one pod runs at once; the next run is answered `busy` |
 | `browserRendererCpuTargetPercent` / `browserRendererMemoryTargetPercent` | `70` / `80` | Utilisation the ScaledObject scales on |
 | `filesImage` | `<imageRegistry>/files:<imageTag>` | A full image reference instead of the commit's own build; the staging deploy sets it to the ref it resolved |
-| `filesReplicas` | `2` | Pods of the file service (`apps/files`), which every stack runs: its Deployment, Service, PDB and the `files-callers-only` NetworkPolicy (ingress from `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` on 8700). Those tiers get its address as `FILES_URL` (`src/app/files-address.ts`). It connects to the app database directly as its owner and migrates its schema `files` at start; each replica and one surge replica count its pool of 5 (`FILES_DB_CONNECTIONS`) in the Postgres budget (`src/config/pg-connection-budget.ts`) |
+| `filesReplicas` | `2` | Pods of the file service (`apps/files`), which every stack runs: its Deployment, Service, PDB and the `files-callers-only` NetworkPolicy (ingress from `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` on 8700) and the `files-egress` NetworkPolicy, which lets its pods reach DNS, its database, SeaweedFS, Qdrant, Dragonfly, the frontend, `api`, Gotenberg and Langfuse in the cluster and public addresses on 443 for the model providers, and nothing else. Its destinations are the table in `src/app/files-egress.ts`; `files.spec.ts` holds each to a row of the data-flow register (`configs/subprocessors/`) and every address `filesEnv` gives the pod to a destination, so a new host needs a register row first. Not by FQDN: an office's own key may name any public HTTPS host, which the service itself checks (`BYOK_ALLOW_PRIVATE_BASE_URLS`). Those tiers get its address as `FILES_URL` (`src/app/files-address.ts`). It connects to the app database directly as its owner and migrates its schema `files` at start; each replica and one surge replica count its pool of 5 (`FILES_DB_CONNECTIONS`) in the Postgres budget (`src/config/pg-connection-budget.ts`) |
 | `filesAtOnce` | `8` | Files one pod works on at once (`FILES_AT_ONCE`) |
 | **CI runners** (ADR-0184): actions-runner-controller and one runner scale set for CI jobs, in `arc-systems` and `arc-runners`. Dev stack only; while the repository is public, only with approval required for every outside contributor's workflow run. Off by default | | |
 | `ciRunnersEnabled` | `false` | Install the controller, the scale set, its NetworkPolicy and the `ci-runner` PriorityClass. On, it needs `networkPolicies`, the three GitHub App keys and a digest-pinned `ciRunnersImage`, or the plan fails naming the missing one |

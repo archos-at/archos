@@ -1,22 +1,36 @@
-use crate::api::{Reading, Screened, Screening, Verdict};
-use crate::understanding::{Learned, PageRead, Progress};
+use crate::api::wire::{Reading, Screened, Screening};
+use crate::read::understanding::{Learned, PageRead, Progress};
+use lazy_regex::{Lazy, Regex, lazy_regex};
+use screening::Verdict;
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::Json;
 use time::OffsetDateTime;
-use utoipa::ToSchema;
+use utoipa::openapi::RefOr;
+use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
+use utoipa::{PartialSchema, ToSchema};
 use uuid::Uuid;
 
-pub const WAITING_AT_MOST: time::Duration = time::Duration::days(1);
+pub(crate) const WAITING_AT_MOST: time::Duration = time::Duration::days(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[sqlx(transparent)]
 #[serde(transparent)]
-pub struct FileId(pub Uuid);
+pub(crate) struct FileId(pub Uuid);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[sqlx(transparent)]
 #[serde(transparent)]
-pub struct DocumentId(pub Uuid);
+pub(crate) struct DocumentId(pub Uuid);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, sqlx::Type)]
+#[sqlx(transparent)]
+pub(crate) struct Cut(pub(crate) i32);
+
+impl Cut {
+    pub(crate) fn current() -> Self {
+        Self(i32::from(passages::CUT_VERSION))
+    }
+}
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error("{what} must be 1 to 200 letters, digits, '_', '-', '.' or ':'")]
@@ -24,37 +38,68 @@ pub struct BadName {
     what: &'static str,
 }
 
+static PLAIN_NAME: Lazy<Regex> = lazy_regex!("^[A-Za-z0-9_.:-]{1,200}$");
+
 fn named(what: &'static str, text: &str) -> Result<String, BadName> {
-    let plain = |c: char| c.is_ascii_alphanumeric() || "_-.:".contains(c);
-    if (1..=200).contains(&text.len()) && text.chars().all(plain) { Ok(text.to_owned()) } else { Err(BadName { what }) }
+    if PLAIN_NAME.is_match(text) { Ok(text.to_owned()) } else { Err(BadName { what }) }
 }
 
 macro_rules! name {
-    ($name:ident, $what:literal) => {
-        #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, sqlx::Type)]
+    ($vis:vis $name:ident, $what:literal) => {
+        #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
         #[sqlx(transparent)]
-        #[serde(transparent)]
-        pub struct $name(String);
+        #[serde(try_from = "String", into = "String")]
+        $vis struct $name(String);
 
         impl $name {
-            pub fn parse(text: &str) -> Result<Self, BadName> {
+            $vis fn parse(text: &str) -> Result<Self, BadName> {
                 named($what, text).map(Self)
             }
+        }
 
-            pub fn as_str(&self) -> &str {
-                &self.0
+        impl TryFrom<String> for $name {
+            type Error = BadName;
+
+            fn try_from(text: String) -> Result<Self, BadName> {
+                Self::parse(&text)
             }
         }
+
+        impl From<$name> for String {
+            fn from(name: $name) -> Self {
+                name.0
+            }
+        }
+
+        impl PartialSchema for $name {
+            fn schema() -> RefOr<Schema> {
+                ObjectBuilder::new().schema_type(Type::String).pattern(Some(PLAIN_NAME.as_str())).into()
+            }
+        }
+
+        impl ToSchema for $name {}
     };
 }
 
-name!(Org, "organisation");
-name!(Home, "home");
-name!(Scope, "scope");
+name!(pub Org, "organisation");
+name!(pub(crate) Home, "home");
+name!(pub(crate) Scope, "scope");
+
+impl Org {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Scope {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
-pub struct Digest(pub Vec<u8>);
+pub(crate) struct Digest(pub Vec<u8>);
 
 impl Serialize for Digest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -62,18 +107,25 @@ impl Serialize for Digest {
     }
 }
 
+impl AsRef<[u8]> for Digest {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
-pub enum Wanted {
+pub(crate) enum Wanted {
     Searchable,
     Kept,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type, ToSchema, strum::EnumIter, strum::IntoStaticStr)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
-pub enum Waiting {
+#[strum(serialize_all = "snake_case")]
+pub(crate) enum Waiting {
     StoreUnreachable,
     IndexUnreachable,
     ProviderBusy,
@@ -87,7 +139,7 @@ pub enum Waiting {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, ToSchema)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
-pub enum Failure {
+pub(crate) enum Failure {
     Encrypted,
     Unreadable,
     Unsupported,
@@ -98,7 +150,7 @@ pub enum Failure {
 }
 
 impl Failure {
-    pub fn read_again(self) -> bool {
+    pub(crate) fn read_again(self) -> bool {
         match self {
             Self::Encrypted | Self::Unreadable | Self::Unsupported => false,
             Self::BytesMissing | Self::Refused | Self::Crashed | Self::GaveUp => true,
@@ -107,157 +159,153 @@ impl Failure {
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
-pub struct File {
-    pub id: FileId,
-    #[serde(skip)]
-    pub org: Org,
+pub(crate) struct File {
+    pub(crate) id: FileId,
+    pub(crate) home: Home,
+    pub(crate) media: String,
+    pub(crate) size: i64,
     #[schema(value_type = String)]
-    pub home: Home,
-    pub media: String,
-    pub size: i64,
-    #[schema(value_type = String)]
-    pub sha256: Digest,
+    pub(crate) sha256: Digest,
     #[serde(skip)]
-    pub key: String,
-    pub pages: Option<i32>,
+    pub(crate) key: String,
+    pub(crate) pages: Option<i32>,
     #[serde(with = "time::serde::rfc3339")]
-    pub created: OffsetDateTime,
+    pub(crate) created: OffsetDateTime,
 }
 
 #[derive(Debug, Clone)]
-pub struct Admission {
-    pub id: FileId,
-    pub org: Org,
-    pub home: Home,
-    pub media: String,
-    pub size: i64,
-    pub sha256: Digest,
-    pub key: String,
-    pub limit: Option<i64>,
+pub(crate) struct Admission {
+    pub(crate) id: FileId,
+    pub(crate) org: Org,
+    pub(crate) home: Home,
+    pub(crate) media: String,
+    pub(crate) size: i64,
+    pub(crate) sha256: Digest,
+    pub(crate) key: String,
+    pub(crate) limit: Option<i64>,
 }
 
 #[derive(Debug)]
-pub enum Admitted {
+pub(crate) enum Admitted {
     New(File),
     IdTaken,
     OverLimit { used: i64 },
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
-pub struct Document {
-    pub id: DocumentId,
-    pub org: Org,
-    pub file: FileId,
-    pub scope: Scope,
-    pub name: String,
-    pub folder: String,
-    pub wanted: Wanted,
-    pub round: i32,
-    pub reading: Json<Reading>,
-    pub gone: bool,
-    pub asked: i64,
-    pub done: i64,
-    pub shown: Option<Scope>,
-    pub shown_file: Option<FileId>,
-    pub shown_round: Option<i32>,
-    pub shown_label: Option<String>,
-    pub pages: Option<i32>,
-    pub passages: Option<i32>,
-    pub learned: Option<Json<Learned>>,
-    pub progress: Option<Json<Progress>>,
-    pub claim: i64,
-    pub attempts: i16,
-    pub due: OffsetDateTime,
-    pub active: bool,
-    pub waiting: Option<Waiting>,
-    pub waiting_since: Option<OffsetDateTime>,
-    pub failed: Option<Failure>,
-    pub held: Option<Json<Verdict>>,
-    pub screened: Option<Screened>,
-    pub screened_with: Option<Json<Screening>>,
-    pub revision: i64,
-    pub changed: OffsetDateTime,
-    pub media: String,
-    pub size: i64,
-    pub sha256: Digest,
-    pub key: String,
+pub(crate) struct Document {
+    pub(crate) id: DocumentId,
+    pub(crate) org: Org,
+    pub(crate) file: FileId,
+    pub(crate) scope: Scope,
+    pub(crate) name: String,
+    pub(crate) folder: String,
+    pub(crate) wanted: Wanted,
+    pub(crate) round: i32,
+    pub(crate) reading: Json<Reading>,
+    pub(crate) gone: bool,
+    pub(crate) asked: i64,
+    pub(crate) done: i64,
+    pub(crate) shown: Option<Scope>,
+    pub(crate) shown_file: Option<FileId>,
+    pub(crate) shown_round: Option<i32>,
+    pub(crate) shown_label: Option<String>,
+    pub(crate) shown_cut: Option<Cut>,
+    pub(crate) pages: Option<i32>,
+    pub(crate) passages: Option<i32>,
+    pub(crate) learned: Option<Json<Learned>>,
+    pub(crate) progress: Option<Json<Progress>>,
+    pub(crate) claim: i64,
+    pub(crate) attempts: i16,
+    pub(crate) due: OffsetDateTime,
+    pub(crate) active: bool,
+    pub(crate) waiting: Option<Waiting>,
+    pub(crate) waiting_since: Option<OffsetDateTime>,
+    pub(crate) failed: Option<Failure>,
+    pub(crate) held: Option<Json<Verdict>>,
+    pub(crate) screened: Option<Screened>,
+    pub(crate) screened_with: Option<Json<Screening>>,
+    pub(crate) revision: i64,
+    pub(crate) changed: OffsetDateTime,
+    pub(crate) media: String,
+    pub(crate) size: i64,
+    pub(crate) sha256: Digest,
+    pub(crate) key: String,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
-pub struct Forgotten {
-    pub id: DocumentId,
-    pub org: Org,
-    pub file: FileId,
-    pub scope: Scope,
-    pub name: String,
-    pub folder: String,
-    pub wanted: Wanted,
-    pub round: i32,
-    pub reading: Json<Reading>,
-    pub revision: i64,
-    pub changed: OffsetDateTime,
+pub(crate) struct Forgotten {
+    pub(crate) id: DocumentId,
+    pub(crate) org: Org,
+    pub(crate) file: FileId,
+    pub(crate) scope: Scope,
+    pub(crate) name: String,
+    pub(crate) folder: String,
+    pub(crate) wanted: Wanted,
+    pub(crate) round: i32,
+    pub(crate) reading: Json<Reading>,
+    pub(crate) revision: i64,
+    pub(crate) changed: OffsetDateTime,
 }
 
 impl Document {
-    pub fn searchable(&self) -> bool {
+    pub(crate) fn searchable(&self) -> bool {
         !self.gone && self.wanted == Wanted::Searchable
     }
 
-    pub fn shows_these_bytes(&self) -> bool {
+    pub(crate) fn shows_these_bytes(&self) -> bool {
         self.shown.as_ref() == Some(&self.scope) && self.shown_file == Some(self.file) && self.shown_round == Some(self.round)
     }
 
-    pub fn shows_this_file(&self) -> bool {
+    pub(crate) fn shows_this_file(&self) -> bool {
         self.shown.as_ref() == Some(&self.scope) && self.shown_file == Some(self.file)
     }
 
-    pub fn fully_read(&self) -> bool {
+    pub(crate) fn fully_read(&self) -> bool {
         self.shows_these_bytes() && self.learned.is_some()
     }
 
-    pub fn label(&self) -> String {
+    pub(crate) fn label(&self) -> String {
         format!("{}\u{1f}{}", self.name, self.reading.0.facts.doc_class.as_deref().unwrap_or_default())
     }
 
-    pub fn shows_this_label(&self) -> bool {
-        self.shown_label.as_deref() == Some(self.label().as_str())
+    pub(crate) fn shows_this_cut(&self) -> bool {
+        self.shown_label.as_deref() == Some(self.label().as_str()) && self.shown_cut == Some(Cut::current())
     }
 
-    pub fn read_before(&self) -> bool {
+    pub(crate) fn read_before(&self) -> bool {
         self.learned.is_some() && self.shown_file == Some(self.file) && self.shown_round == Some(self.round)
     }
 
-    pub fn waited_too_long(&self) -> bool {
+    pub(crate) fn waited_too_long(&self) -> bool {
         self.waiting_since.is_some_and(|since| OffsetDateTime::now_utc() - since > WAITING_AT_MOST)
     }
 
-    pub fn passages_shown(&self) -> i32 {
+    pub(crate) fn passages_shown(&self) -> i32 {
         self.shown.as_ref().and(self.passages).unwrap_or(0)
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct Declaration {
-    pub id: DocumentId,
-    pub org: Org,
-    pub file: FileId,
-    pub scope: Scope,
-    pub name: String,
-    pub folder: String,
-    pub wanted: Wanted,
-    pub round: i32,
-    pub reading: Reading,
+pub(crate) struct Declaration {
+    pub(crate) id: DocumentId,
+    pub(crate) file: FileId,
+    pub(crate) scope: Scope,
+    pub(crate) name: String,
+    pub(crate) folder: String,
+    pub(crate) wanted: Wanted,
+    pub(crate) round: i32,
+    pub(crate) reading: Reading,
 }
 
-#[derive(Debug)]
-pub enum Declared {
-    Known(Box<Document>),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NotDeclared {
     NoSuchFile,
     IdTaken,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Outcome {
+pub(crate) enum Outcome {
     Searchable { pages: i32, passages: i32, screened: Screened, learned: Box<Learned> },
     Placed,
     Kept,
@@ -265,11 +313,11 @@ pub enum Outcome {
     Later(Waiting),
     Failed(Failure),
     Held(Verdict),
-    Released,
+    Released { attempt_spent: bool },
 }
 
 impl Outcome {
-    pub fn name(&self) -> &'static str {
+    pub(crate) fn name(&self) -> &'static str {
         match self {
             Self::Searchable { .. } => "searchable",
             Self::Placed => "placed",
@@ -278,25 +326,24 @@ impl Outcome {
             Self::Later(_) => "waiting",
             Self::Failed(_) => "failed",
             Self::Held(_) => "held",
-            Self::Released => "released",
+            Self::Released { .. } => "released",
         }
     }
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
-pub struct PageText {
-    pub number: i32,
-    pub width: f32,
-    pub height: f32,
-    pub text: String,
+pub(crate) struct PageText {
+    pub(crate) number: i32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) text: String,
     #[schema(value_type = Option<PageRead>)]
-    pub read: Option<Json<PageRead>>,
+    pub(crate) read: Option<Json<PageRead>>,
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
-pub struct HomeUsage {
-    #[schema(value_type = String)]
-    pub home: Home,
-    pub files: i64,
-    pub bytes: i64,
+pub(crate) struct HomeUsage {
+    pub(crate) home: Home,
+    pub(crate) files: i64,
+    pub(crate) bytes: i64,
 }

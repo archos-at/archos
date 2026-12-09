@@ -2,9 +2,12 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FILES_PATIENCE_MS, FilesRefusal, files } from './client'
+import { importJWK, jwtVerify } from 'jose'
+import { FILES_PATIENCE_MS, FilesContractBroken, FilesRefusal, files } from './client'
 
 const ORGANIZATION = 'org_one'
+const SIGNING_KEY = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
+const VERIFYING_KEY = { crv: 'Ed25519', x: 'IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE', kty: 'OKP' }
 const FILE = '00000000-0000-0000-0000-000000000065'
 const stored = { id: FILE, home: 'project.one', media: 'application/pdf', size: 3, sha256: 'ab', pages: null, created: '1970-01-01T00:00:00Z' }
 
@@ -42,6 +45,24 @@ describe('the file service client', () => {
     expect(file).toEqual(stored)
   })
 
+  it('proves the organisation by a token it signs for the call, beside the retiring token while that is set', async () => {
+    vi.stubEnv('FILES_SIGNING_KEY', SIGNING_KEY)
+    const fetched = answering(200, stored)
+
+    await files.file(ORGANIZATION, FILE)
+    vi.stubEnv('FILES_TOKEN', '')
+    await files.file(ORGANIZATION, FILE)
+
+    const [both, only] = fetched.mock.calls.map(([, init]) => init.headers as Record<string, string>)
+    expect(both).toMatchObject({ 'x-internal-token': 'token-one', 'x-organization-id': ORGANIZATION })
+    expect(only).not.toHaveProperty('x-internal-token')
+    expect(only).not.toHaveProperty('x-organization-id')
+    for (const sent of [both, only]) {
+      const { payload } = await jwtVerify(sent.authorization.replace(/^Bearer /, ''), await importJWK(VERIFYING_KEY, 'EdDSA'), { audience: 'files' })
+      expect(payload).toMatchObject({ org: ORGANIZATION, actor: 'web' })
+    }
+  })
+
   it('answers null for a file the service does not hold', async () => {
     answering(404, { error: 'no_such_file', message: 'no such file' })
 
@@ -74,13 +95,40 @@ describe('the file service client', () => {
     await expect(files.adopt(ORGANIZATION, FILE, adopted)).rejects.toBeInstanceOf(FilesRefusal)
   })
 
-  it('reports an answer that is no refusal of the service as unavailable', async () => {
+  it('asks whether an object waits under an old key without moving it, and tells a gone one apart', async () => {
+    const old = { key: 'org/one/project/p/plan.pdf', bucket: 'grid-org-one' }
+    const fetched = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetched)
+
+    expect(await files.adoptable(ORGANIZATION, old)).toBe(true)
+    const [url, init] = fetched.mock.calls[0]
+    expect(url).toBe('http://files.internal:8700/v1/adoptable?key=org%2Fone%2Fproject%2Fp%2Fplan.pdf&bucket=grid-org-one')
+    expect(init.method).toBe('GET')
+
+    answering(404, { error: 'no_such_file', message: 'no such file' })
+    expect(await files.adoptable(ORGANIZATION, { ...old, bucket: null })).toBe(false)
+    answering(400, { error: 'bad_request', message: 'adopt names an object no file of this service holds' })
+    await expect(files.adoptable(ORGANIZATION, old)).rejects.toBeInstanceOf(FilesRefusal)
+  })
+
+  it('reports a server error that is no refusal of the service as unavailable', async () => {
     answering(502, '<html>bad gateway</html>')
 
     const refusal = await files.usage(ORGANIZATION).catch((error: unknown) => error)
 
     expect((refusal as FilesRefusal).status).toBe(502)
     expect((refusal as FilesRefusal).refused.error).toBe('unavailable')
+  })
+
+  it('reports a 4xx that is no refusal as a broken contract with its status and body, never as unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('documents[0].file: invalid type: null, expected a UUID', { status: 422 })))
+
+    const broken = await files.declareMany(ORGANIZATION, []).catch((error: unknown) => error)
+
+    expect(broken).toBeInstanceOf(FilesContractBroken)
+    expect(broken).not.toBeInstanceOf(FilesRefusal)
+    expect((broken as FilesContractBroken).status).toBe(422)
+    expect((broken as FilesContractBroken).message).toContain('documents[0].file: invalid type: null')
   })
 
   it('gives up on a service that does not answer, as unavailable', async () => {

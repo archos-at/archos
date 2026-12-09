@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { load } from "js-yaml";
 import { join } from "node:path";
 import { FILES_AGENT_CHANGES_PATH, FILES_CHANGES_PATH } from "./files";
@@ -38,6 +38,8 @@ function resolve<T>(value: pulumi.Input<T>): Promise<T> {
 const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SERVICE = "kubernetes:core/v1:Service";
+const CONFIG_MAP = "kubernetes:core/v1:ConfigMap";
+const JOB = "kubernetes:batch/v1:Job";
 const ROUTE = "kubernetes:gateway.networking.k8s.io/v1:HTTPRoute";
 type EnvVar = { name: string; value?: string; valueFrom?: { secretKeyRef: { name: string; key: string } } };
 
@@ -84,12 +86,14 @@ describe("files", () => {
     installNetworkPolicies(cfg, provider, "grid");
     await new Promise((done) => files.service.id.apply(done));
     await new Promise((done) => files.pdb.id.apply(done));
+    await new Promise((done) => files.alerts.id.apply(done));
+    await new Promise((done) => files.migrate.id.apply(done));
     const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
     env = await resolve(spec.template.spec.containers[0].env);
   });
 
-  it("runs from the registry the app images come from, with a pool of five connections per replica", async () => {
-    const { loadFiles, filesPgConnections } = await import("../config/files");
+  it("runs from the registry the app images come from, with a pool that holds every conversion and three more connections", async () => {
+    const { loadFiles, filesDbConnections, filesPgConnections } = await import("../config/files");
     const images = { registry: "ghcr.io/archos-at", tag: "sha-abc", commits: {} };
     const config = (values: Record<string, string>) =>
       ({
@@ -101,8 +105,36 @@ describe("files", () => {
     const files = loadFiles(config({}), images);
     expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8 });
     expect(loadFiles(config({ filesImage: "r/x@sha256:1" }), images).image).toBe("r/x@sha256:1");
+    expect(filesDbConnections()).toBe(2 + 3);
     expect(filesPgConnections(files)).toBe((2 + 1) * 5);
     expect(env.find((e) => e.name === "FILES_DB_CONNECTIONS")?.value).toBe("5");
+  });
+
+  it("migrates its schema in a Job as the owning role, which grants the pods' role its rows and nothing more", async () => {
+    const { filesMigrateJobName } = await import("./files");
+    const job = await resolve(find(JOB, filesMigrateJobName()).inputs.spec);
+    const c = job.template.spec.containers[0];
+
+    expect(c.command).toEqual(["/usr/local/bin/files", "migrate"]);
+    expect(c.env).toEqual([
+      { name: "FILES_DATABASE_URL", valueFrom: { secretKeyRef: { name: secretName, key: "FILES_MIGRATION_DATABASE_URL" } } },
+      { name: "FILES_RUNTIME_ROLE", value: "files_rw" },
+    ]);
+    expect(c.securityContext.readOnlyRootFilesystem).toBe(true);
+    expect(env.find((e) => e.name === "FILES_MIGRATES_AT_START")?.value).toBe("false");
+    expect(env.find((e) => e.name === "FILES_DATABASE_URL")?.valueFrom?.secretKeyRef.key).toBe("FILES_DATABASE_URL");
+  });
+
+  it("names its migration Job by the migrations, so a new one runs only when they change", async () => {
+    const { filesMigrateJobName } = await import("./files");
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(join(tmpdir(), "files-migrations-"));
+    writeFileSync(join(dir, "first"), "one change");
+    const before = filesMigrateJobName(dir);
+    expect(filesMigrateJobName(dir)).toBe(before);
+    writeFileSync(join(dir, "second"), "another change");
+    expect(filesMigrateJobName(dir)).not.toBe(before);
   });
 
   it("runs as the image's non-root user with a read-only root, no token and no service links", async () => {
@@ -123,15 +155,15 @@ describe("files", () => {
     expect(pod.imagePullSecrets).toEqual([{ name: "pull" }]);
   });
 
-  it("answers its health route on 8700, and gets five minutes to migrate its schema before the first probe counts", async () => {
+  it("is restarted only when its process or work loop is stuck, taken out of the Service while its database or store is unreachable, and gets five minutes to migrate its schema before the first probe counts", async () => {
     const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
     const c = spec.template.spec.containers[0];
     const svc = await resolve(find(SERVICE, "files").inputs.spec);
 
     expect(c.ports).toEqual([{ containerPort: 8700, name: "http" }]);
-    for (const probe of [c.startupProbe, c.readinessProbe, c.livenessProbe]) {
-      expect(probe.httpGet).toEqual({ path: "/healthz", port: 8700 });
-    }
+    expect(c.startupProbe.httpGet).toEqual({ path: "/livez", port: 8700 });
+    expect(c.livenessProbe.httpGet).toEqual({ path: "/livez", port: 8700 });
+    expect(c.readinessProbe.httpGet).toEqual({ path: "/readyz", port: 8700 });
     expect(c.startupProbe.periodSeconds * c.startupProbe.failureThreshold).toBe(300);
     expect(svc.ports).toEqual([{ port: 8700, targetPort: 8700, name: "http" }]);
     expect(svc.type).toBeUndefined();
@@ -155,6 +187,23 @@ describe("files", () => {
 
     expect(spec.template.spec.containers[0].resources).toEqual(scaledCpuRequest(FILES.resources));
     expect(FILES.resources.limits.memory).toBe("2Gi");
+    expect(FILES.resources.requests.memory).toBe(FILES.resources.limits.memory);
+  });
+
+  it("is scraped for its work gauges on its own port, and ships the rules that alert on a stale queue and failing reads", async () => {
+    const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
+    const annotations = spec.template.metadata.annotations;
+    const { FILES_ALERT_RULES, filesAlertRules } = await import("./files-alerts");
+    const { objectName } = await import("../names");
+    const rules = await resolve(find(CONFIG_MAP, FILES_ALERT_RULES).inputs.data);
+
+    expect(annotations["prometheus.io/scrape"]).toBe("true");
+    expect(annotations["prometheus.io/port"]).toBe("8700");
+    expect(annotations["prometheus.io/path"]).toBe("/metrics");
+    expect(rules["files.rules.yaml"]).toBe(filesAlertRules(objectName("namespace")));
+    expect(rules["files.rules.yaml"]).toContain("alert: FilesQueueStale");
+    expect(rules["files.rules.yaml"]).toContain('expr: "max(files_queue_oldest_seconds) > 1800"');
+    expect(rules["files.rules.yaml"]).toContain("alert: FilesReadsFailing");
   });
 
   it("takes no file larger than a quarter of its memory, which is also the most file bytes its reads and pictures hold at once", async () => {
@@ -175,7 +224,7 @@ describe("files", () => {
     const names = env.map((e) => e.name);
     for (const required of [
       "FILES_DATABASE_URL",
-      "INTERNAL_API_TOKEN",
+      "FILES_CALLBACK_TOKEN",
       "FILES_S3_ENDPOINT",
       "FILES_S3_BUCKET",
       "FILES_S3_ACCESS_KEY",
@@ -203,7 +252,6 @@ describe("files", () => {
     expect(value("FILES_S3_ENDPOINT")?.value).toBe("http://seaweedfs:8333");
     expect(value("FILES_S3_BUCKET")?.value).toBe("grid-documents");
     expect(value("FILES_S3_SECRET_KEY")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "SEAWEED_SECRET_KEY" });
-    expect(value("INTERNAL_API_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "INTERNAL_API_TOKEN" });
   });
 
   it("gets the vector store, cache and embedding settings the Python tiers get, with the ingest tier's provider key", async () => {
@@ -246,6 +294,50 @@ describe("files", () => {
     expect(RESOURCES.filter((r) => r.type === ROUTE)).toEqual([]);
   });
 
+  it("verifies its callers' tokens by the public key alone, which the tiers that sign them hold the private half of", async () => {
+    const { createPublicKey } = await import("node:crypto");
+    const x = await resolve(env.find((e) => e.name === "FILES_CALLER_KEY")!.value!);
+    expect(createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x }, format: "jwk" }).asymmetricKeyType).toBe("ed25519");
+    expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "FILES_SIGNING_KEY")).toBe(false);
+    const signs = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_SIGNING_KEY" && e.valueFrom?.secretKeyRef?.key === "FILES_SIGNING_KEY");
+    expect(Object.keys(callerEnv).filter(signs).sort()).toEqual(["bff-jobs", "frontend", "purger"]);
+  });
+
+  it("holds no token that asks the BFF for a grant, which the tiers that call it do", async () => {
+    expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "FILES_GRANT_TOKEN")).toBe(false);
+    const asks = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_GRANT_TOKEN" && e.valueFrom?.secretKeyRef?.key === "FILES_GRANT_TOKEN");
+    expect(Object.keys(callerEnv).filter((tier) => !asks(tier))).toEqual([]);
+  });
+
+  it("calls the BFF and the agent host by its own token, which only those two check, never by the internal token", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(env.filter((e) => e.name === "INTERNAL_API_TOKEN" || e.valueFrom?.secretKeyRef?.key === "INTERNAL_API_TOKEN")).toEqual([]);
+    expect(value("FILES_CALLBACK_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_CALLBACK_TOKEN" });
+    const checks = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_CALLBACK_TOKEN" && e.valueFrom?.secretKeyRef?.key === "FILES_CALLBACK_TOKEN");
+    expect(Object.keys(callerEnv).filter(checks).sort()).toEqual(["api", "frontend"]);
+  });
+
+  it("accepts the tokens of a second signing key beside the signing key's while a rotation is staged", async () => {
+    const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
+    const current = derivedEd25519Key(pulumi.output("pg-secret"), "files-caller");
+    const accepted = derivedEd25519Key(pulumi.output("pg-other"), "files-caller");
+    const [x, other] = await Promise.all([resolve(ed25519KeyPair(current).publicKey), resolve(ed25519KeyPair(accepted).publicKey)]);
+    expect(await resolve(ed25519KeyPair(current).acceptedPublicKeys)).toBe(x);
+    expect(await resolve(ed25519KeyPair(current, accepted).acceptedPublicKeys)).toBe(`${x},${other}`);
+    expect(await resolve(ed25519KeyPair(current, current).acceptedPublicKeys)).toBe(x);
+  });
+
+  it("derives the signing key from the stack's own secret, so a stack without one set still has a pair", async () => {
+    const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
+    const { createPrivateKey, createPublicKey, sign, verify } = await import("node:crypto");
+    const pair = ed25519KeyPair(derivedEd25519Key(pulumi.output("pg-secret"), "files-caller"));
+    const [privateKey, x] = await Promise.all([resolve(pair.privateKey), resolve(pair.publicKey)]);
+    expect(await resolve(derivedEd25519Key(pulumi.output("pg-secret"), "files-caller"))).toBe(privateKey);
+    expect(await resolve(derivedEd25519Key(pulumi.output("pg-other"), "files-caller"))).not.toBe(privateKey);
+    const signed = sign(null, Buffer.from("files"), createPrivateKey({ key: Buffer.from(privateKey, "base64"), format: "der", type: "pkcs8" }));
+    expect(verify(null, Buffer.from("files"), createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x }, format: "jwk" }), signed)).toBe(true);
+  });
+
   it("hands its address to every tier that calls it", async () => {
     const address = (tier: string) => callerEnv[tier].find((e) => e.name === "FILES_URL")?.value;
     const svc = await resolve(find(SERVICE, "files").inputs.spec);
@@ -270,6 +362,65 @@ describe("files", () => {
   it("may reach the vector store, which admits named callers only", async () => {
     const { QDRANT_CALLERS } = await import("../platform/network-policies");
     expect(QDRANT_CALLERS).toContain("files");
+  });
+
+  it("reaches only the destinations its egress table names, each one a row of the data-flow register", async () => {
+    const { FILES_EGRESS, IN_CLUSTER, filesEgress } = await import("./files-egress");
+    const { loadConfig } = await import("../config");
+    const register = join(__dirname, "..", "..", "..", "..", "configs", "subprocessors");
+    type Row = { id?: string; status?: string; env?: string[] | Record<string, string> };
+    const rows = new Map<string, Row>();
+    for (const file of readdirSync(register).filter((name) => name.endsWith(".yaml"))) {
+      const row = load(readFileSync(join(register, file), "utf8")) as Row;
+      rows.set(row.id ?? file.replace(/\.yaml$/, ""), row);
+    }
+    const claimed = (id: string, variable: string) => {
+      const listed = rows.get(id)?.env ?? [];
+      return Array.isArray(listed) ? listed.includes(variable) : variable in listed;
+    };
+    for (const destination of FILES_EGRESS.filter((d) => d.register.length > 0)) {
+      for (const id of destination.register) {
+        expect(rows.has(id), `${destination.what}: ${id} is no file of configs/subprocessors`).toBe(true);
+        expect(["active", "conditional", undefined], `${destination.what}: ${id} is latent`).toContain(rows.get(id)?.status);
+      }
+      for (const variable of destination.env) {
+        expect(destination.register.some((id) => claimed(id, variable)), `${destination.what}: no row it names lists ${variable}`).toBe(true);
+      }
+    }
+    expect(rows.get(IN_CLUSTER)).toBeDefined();
+
+    const NOT_REACHED: Record<string, string> = {
+      FILES_S3_PUBLIC_ENDPOINT: "the browser's address of the object store, which the service signs links for and never connects to",
+    };
+    const reached = filesEgress(loadConfig()).flatMap((d) => d.env);
+    const addresses = env.map((e) => e.name).filter((name) => /_(URL|HOST|ENDPOINT|DSN)$/.test(name) && !(name in NOT_REACHED));
+    expect(addresses.filter((name) => !reached.includes(name)), "an address the pod is given and no egress row claims").toEqual([]);
+    expect(reached.filter((name) => !env.some((e) => e.name === name)), "an egress row whose address the pod is not given").toEqual([]);
+  });
+
+  it("is denied every other egress: DNS, the stores, the web app, the agent host and the converter in the cluster, and the model providers on public addresses and 443 alone", async () => {
+    const { filesEgress } = await import("./files-egress");
+    const { loadConfig } = await import("../config");
+    const { CLUSTER_PRIVATE_RANGES } = await import("../platform/ci-runners");
+    const pol = await resolve(find(NETPOL, "files-egress").inputs.spec);
+    expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "files" } });
+    expect(pol.policyTypes).toEqual(["Egress"]);
+    expect(pol.egress).toHaveLength(filesEgress(loadConfig()).length);
+    const blocks = pol.egress.flatMap((rule: { to: Array<{ ipBlock?: { cidr: string; except: string[] } }> }) => rule.to).filter((peer: { ipBlock?: unknown }) => peer.ipBlock);
+    expect(blocks.map((peer: { ipBlock: { cidr: string } }) => peer.ipBlock.cidr).sort()).toEqual(["0.0.0.0/0", "::/0"]);
+    for (const range of CLUSTER_PRIVATE_RANGES) {
+      expect(blocks[0].ipBlock.except, range).toContain(range);
+    }
+    const open = pol.egress.find((rule: { to: Array<{ ipBlock?: unknown }> }) => rule.to.some((peer) => peer.ipBlock));
+    expect(open.ports).toEqual([{ protocol: "TCP", port: 443 }]);
+    expect(pol.egress[0]).toEqual({
+      to: [{ namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "kube-system" } } }],
+      ports: [
+        { protocol: "UDP", port: 53 },
+        { protocol: "TCP", port: 53 },
+      ],
+    });
+    expect(env.find((e) => e.name === "BYOK_ALLOW_PRIVATE_BASE_URLS")?.value).toBe("false");
   });
 
   it("tells the listeners at the same paths Compose does", () => {

@@ -1,13 +1,13 @@
 import 'server-only'
-import { declareDocuments } from '@/lib/files/declaration'
+import { declareDocuments, type Declaring } from '@/lib/files/declaration'
 import { listDocumentIdsUnderPaths, listOrganizationDocumentIds, listShelfDocumentIds } from './declare-repository'
 import type { DocumentShelf } from './shelf'
 
 export const DECLARED_AT_ONCE = 500
 
-export async function declareAll(organizationId: string, documentIds: readonly string[]): Promise<void> {
+export async function declareAll(organizationId: string, documentIds: readonly string[], declaring: Declaring = {}): Promise<void> {
   for (let from = 0; from < documentIds.length; from += DECLARED_AT_ONCE) {
-    await declareDocuments(organizationId, documentIds.slice(from, from + DECLARED_AT_ONCE))
+    await declareDocuments(organizationId, documentIds.slice(from, from + DECLARED_AT_ONCE), declaring)
   }
 }
 
@@ -15,9 +15,10 @@ export async function declareOrLeaveToReconcile(
   organizationId: string,
   documentIds: readonly string[],
   what: string,
+  declaring: Declaring = {},
 ): Promise<boolean> {
   try {
-    await declareAll(organizationId, documentIds)
+    await declareAll(organizationId, documentIds, declaring)
     return true
   } catch (error) {
     console.error(

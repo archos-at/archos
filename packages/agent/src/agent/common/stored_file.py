@@ -15,6 +15,8 @@ AMBIGUOUS_NAME = "ambiguous_name"
 
 READ_TIMEOUT_SECONDS = 30.0
 
+MISSING_FILE_MESSAGE = "The file of '{name}' is missing from storage; ask the person to upload it again."
+
 Reason = Literal[
     "refused", "unreachable", "missing", "no_store", "no_organization", "too_large", "read_failed", "ambiguous"
 ]

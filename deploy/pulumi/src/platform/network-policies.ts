@@ -10,6 +10,8 @@ import { API_TIER, CHAT_TIER } from "../app/tier-names";
 import { PUBLIC_SOURCE_FETCHER } from "../app/public-source-fetcher";
 import { BROWSER_RENDERER } from "../app/browser-renderer";
 import { FILES } from "../app/files";
+import { filesEgress } from "../app/files-egress";
+import { CNPG_INSTANCE_LABEL, CNPG_POOLER_LABEL } from "../data/cnpg";
 import { CODE_RUNNER } from "../app/code-runner";
 import { LOG_SHIPPER } from "../config/observability";
 import { HEALTH_PORT, OTLP_GRPC_PORT, OTLP_HTTP_PORT, SHIPPER_OTLP_PORT } from "./collector-config";
@@ -21,10 +23,6 @@ const CLICKHOUSE = LANGFUSE.clickhouse;
 
 const OTEL_COLLECTOR = "otel-collector";
 const OTEL_AGENT_POD = { podSelector: { matchLabels: { "app.kubernetes.io/name": "otel-agent" } } };
-
-export const CNPG_INSTANCE_LABEL = "cnpg.io/cluster";
-
-export const CNPG_POOLER_LABEL = "cnpg.io/poolerName";
 
 export const LANGFUSE_BACKEND_CALLERS = [CHAT_TIER, API_TIER, "agent-worker"] as const;
 
@@ -292,12 +290,24 @@ export function installNetworkPolicies(
     policyTypes: ["Ingress"],
     ingress: [
       {
-        from: FILES.callers.map((name) => ({
-          podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
-        })),
+        from: [
+          ...FILES.callers.map((name) => ({
+            podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+          })),
+          ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
+        ],
         ports: [{ protocol: "TCP", port: FILES.port }],
       },
     ],
+  });
+
+  const filesOut = mk("files-egress", {
+    podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } },
+    policyTypes: ["Egress"],
+    egress: filesEgress(cfg).map(({ to, ports }) => ({
+      to: [...to],
+      ports: ports.flatMap(({ port, protocols }) => protocols.map((protocol) => ({ protocol, port }))),
+    })),
   });
 
   const kedaOperator = [{ ...nsLabel(KEDA_NAMESPACE), podSelector: { matchLabels: { ...KEDA_OPERATOR_LABEL } } }];
@@ -457,6 +467,7 @@ export function installNetworkPolicies(
     ...(codeRunner ? [codeRunner] : []),
     ...(browserRenderer ? [browserRenderer] : []),
     ...(files ? [files] : []),
+    filesOut,
     ...(clamav ? [clamav] : []),
     appToQdrant,
     qdrantPeers,

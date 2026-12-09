@@ -4,6 +4,14 @@
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
   {
+    "en": "\"Erneut lesen\" on a document whose file was lost before the move to the new file storage no longer answers that reading is busy. The document is marked as missing its file, so you can upload it once more.",
+    "de": "Bei einem Dokument, dessen Datei vor der Umstellung auf den neuen Dateispeicher verloren gegangen ist, meldet „Erneut lesen“ nicht mehr, dass der Lesevorgang gerade läuft. Stattdessen wird das Dokument als Datei fehlend markiert, sodass Sie es erneut hochladen können."
+  },
+  {
+    "en": "\"Erneut lesen\" on a single document no longer ends in an error page. A document whose file is gone is marked as such, and when reading is busy you are asked to try again shortly.",
+    "de": "„Erneut lesen“ bei einem einzelnen Dokument führt nicht mehr zu einer Fehlerseite. Fehlt die Datei eines Dokuments, wird dies entsprechend gekennzeichnet. Ist das Einlesen gerade ausgelastet, werden Sie gebeten, es in Kürze erneut zu versuchen."
+  },
+  {
     "en": "\"For me\" now holds everything new or waiting on you, so the number on the inbox matches what you find inside; opening an entry moves it out, and \"u\" brings it back.",
     "de": "„Für mich“ enthält jetzt alles Neue und alles, bei dem Ihre Rückmeldung aussteht, sodass die Zahl im Posteingang mit den Einträgen darin übereinstimmt; wenn Sie einen Eintrag öffnen, wird er daraus entfernt, und mit „u“ holen Sie ihn zurück."
   },
@@ -376,6 +384,18 @@
     "de": "Ein Dokument, dessen Lesen unterbrochen und später doch abgeschlossen wurde, wird jetzt als gelesen angezeigt, statt weiterhin als fehlgeschlagen markiert zu sein und einen erneuten Versuch anzubieten."
   },
   {
+    "en": "A document whose stored file is missing no longer offers \"Erneut lesen\", which could only fail again. Upload the file again to have it read.",
+    "de": "Ein Dokument, dessen gespeicherte Datei fehlt, bietet „Erneut lesen“ nicht mehr an, da dies nur erneut fehlschlagen würde. Führen Sie einen erneuten Upload der Datei durch, damit sie gelesen wird."
+  },
+  {
+    "en": "A document whose stored file was lost now says so and asks you to upload it again, instead of failing to open or download with a server error.",
+    "de": "Ein Dokument weist jetzt darauf hin, wenn seine gespeicherte Datei verloren gegangen ist, und fordert Sie zum erneuten Upload auf, statt beim Öffnen oder Herunterladen einen Serverfehler auszulösen."
+  },
+  {
+    "en": "A document's \"…\" menu no longer offers \"Erneut lesen\" for a file that would fail the same way again; it now agrees with the preview, which asks you to upload a new version instead.",
+    "de": "Für eine Datei, bei der derselbe Fehler erneut auftreten würde, bietet das Menü „…“ eines Dokuments nicht mehr „Erneut lesen“ an; es stimmt nun mit der Vorschau überein, die Sie stattdessen zum Upload einer neuen Version auffordert."
+  },
+  {
     "en": "A document's revisions and their approval now use one word each, everywhere: every state of a document is a revision, numbered \"Revision 3 of 5\", and a revision sent back reads \"Changes requested\", matching the button.",
     "de": "Fassungen und Freigabe heißen jetzt überall gleich: Jeder Stand eines Dokuments ist eine Fassung, nummeriert als „Fassung 3 von 5“, und eine zurückgegebene Fassung heißt „Änderungen angefordert“, wie die Schaltfläche."
   },
@@ -526,6 +546,10 @@
   {
     "en": "A file whose reading failed before the check (an IFC model too large to read, for example) waits in Organization → Quarantine, marked as not checked, until someone who may release files releases or deletes it. The person who uploaded it can ask for the release.",
     "de": "Eine Datei, deren Lesen vor der Prüfung fehlgeschlagen ist (etwa ein IFC-Modell, das zu groß zum Lesen ist), wartet unter Organisation → Quarantäne mit dem Vermerk „Nicht geprüft“, bis jemand, der Dateien freigeben darf, sie freigibt oder löscht. Wer sie hochgeladen hat, kann die Freigabe anfragen."
+  },
+  {
+    "en": "A file whose reading stopped on a fault of ours is no longer marked unreadable for good, and a file that hangs while it is read now gives up after an hour instead of blocking its office's other files.",
+    "de": "Eine Datei, deren Lesevorgang aufgrund eines Fehlers unsererseits abgebrochen wurde, wird nicht mehr dauerhaft als unlesbar markiert. Hängt sich das Lesen einer Datei auf, wird es nun nach einer Stunde abgebrochen, statt die übrigen Dateien des Büros zu blockieren."
   },
   {
     "en": "A file whose reading was cut short by an interruption now shows as failed, with a retry, instead of staying in progress and being impossible to read again.",
@@ -734,6 +758,10 @@
   {
     "en": "A long answer no longer freezes the page while it arrives, and its cards land when they are ready instead of long after the text.",
     "de": "Eine lange Antwort friert die Seite beim Eintreffen nicht mehr ein, und ihre Karten erscheinen, sobald sie fertig sind, statt lange nach dem Text."
+  },
+  {
+    "en": "A long document is now divided for search at the end of a sentence or a line, never after an abbreviation such as „z. B.“, „gem.“ or „Abs.“, so a passage the agent finds and cites holds whole sentences and whole table rows. Documents read before this change get the new division when they are read again.",
+    "de": "Ein langes Dokument wird für die Suche nun am Satz- oder Zeilenende aufgeteilt, nie nach einer Abkürzung wie „z. B.“, „gem.“ oder „Abs.“, sodass eine Passage, die der Agent findet und zitiert, vollständige Sätze und ganze Tabellenzeilen enthält. Dokumente, die vor dieser Änderung gelesen wurden, werden beim erneuten Lesen neu aufgeteilt."
   },
   {
     "en": "A long research that reports nothing for a while is no longer cut off as if it had died.",
@@ -1566,6 +1594,10 @@
   {
     "en": "An Outlook archive import no longer creates a folder named after the archive's own root, such as „Top of Personal Folders“, above Inbox and Sent Items. With the office's upload screening on, that folder's name could hold back every attachment of the archive.",
     "de": "Beim Import eines Outlook-Archivs wird oberhalb von Posteingang und Gesendete Elemente kein Ordner mehr angelegt, der nach dem Stammordner des Archivs benannt ist, etwa „Top of Personal Folders“. Bei aktivierter Upload-Prüfung des Büros kann der Ordnername sämtliche Anhänge des Archivs zurückhalten."
+  },
+  {
+    "en": "An Outlook import whose archive was lost from storage now says so and offers to import the archive again, instead of reporting that the file is not an Outlook archive or stopping after repeated errors.",
+    "de": "Ein Outlook-Import, dessen Archiv im Speicher verloren gegangen ist, meldet dies jetzt und bietet an, das Archiv erneut zu importieren, statt zu melden, dass es sich nicht um ein Outlook-Archiv handelt, oder nach wiederholten Fehlern abzubrechen."
   },
   {
     "en": "An address typed when creating a project, rather than chosen from the search, now waits for your confirmation instead of counting as confirmed.",
@@ -3216,6 +3248,10 @@
     "de": "Wie viel ARCHOS gelesen hat, steht jetzt in der letzten Zeile der Liste. Nur wenn es etwas nicht lesen konnte, sagt das zusätzlich eine Zeile über den Dateien, mit „Ansehen“."
   },
   {
+    "en": "IFC models are read again. Since the move to the new file reading, every uploaded model stopped with \"Lesen fehlgeschlagen\".",
+    "de": "IFC-Modelle werden wieder eingelesen. Seit der Umstellung auf das neue Dateieinlesen brach jedes hochgeladene Modell mit „Lesen fehlgeschlagen“ ab."
+  },
+  {
     "en": "IFC models, Word and presentation files and finished research reports now survive an interruption, and none of them stays at “Reading” any more. A large folder of office files no longer slows other offices down, and a report whose PDF failed is tried again instead of being lost.",
     "de": "IFC-Modelle, Word- und Präsentationsdateien sowie fertige Recherche-Berichte überstehen jetzt eine Unterbrechung, und keines davon bleibt mehr bei „Wird gelesen“ hängen. Ein großer Ordner mit Büro-Dateien verlangsamt nicht mehr andere Büros, und ein Bericht, dessen PDF fehlgeschlagen ist, wird erneut versucht, statt verloren zu gehen."
   },
@@ -4598,6 +4634,10 @@
   {
     "en": "Questions now reach Piloti with everything it can do, so “zeig mir die Grundrisse” or “was weißt du über das Projekt” can show and read files instead of answering from the project description alone.",
     "de": "Fragen erreichen Piloti jetzt mit allem, was es kann, sodass „zeig mir die Grundrisse“ oder „was weißt du über das Projekt“ Dateien zeigen und lesen kann, statt nur aus der Projektbeschreibung zu antworten."
+  },
+  {
+    "en": "Questions on a regulation whose paragraphs have no headings, such as the Wiener Bautechnikverordnung, can now be answered from the paragraph that says it, with its source. Before, the law lookup saw only bare paragraph numbers and came back without a source.",
+    "de": "Fragen zu Vorschriften, deren Paragraphen keine Überschriften haben, wie der Wiener Bautechnikverordnung, können jetzt anhand des Paragraphen beantwortet werden, in dem die Regelung steht – inklusive Quelle. Bisher erkannte die Gesetzessuche nur bloße Paragraphennummern und lieferte keine Quelle."
   },
   {
     "en": "Questions on fire safety for garages, covered parking and parking decks are now answered from OIB-Richtlinie 2.2 and its explanatory notes. Before, Piloti missed this Richtlinie and returned excerpts from its list of changes.",

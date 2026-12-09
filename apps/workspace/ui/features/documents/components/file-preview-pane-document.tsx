@@ -29,7 +29,7 @@ import { IfcFilePreview } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewDocumentPanel({ controller }: { controller: FilePreviewController }) {
-  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, scope, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
+  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewMissing, previewText, previewUrl, projectId, reader, review, scope, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
   const bcfProject = isBcfFilename(file.filename) && showModels && scope !== 'officeShelf' ? projectId : null
   return (
     <>
@@ -169,7 +169,9 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                   caption={
                     previewGone
                       ? t('preview.gone')
-                      : previewFailed
+                      : previewMissing
+                        ? t('preview.fileMissing')
+                        : previewFailed
                         ? isHeld
                           ? t('preview.heldNoPreview')
                           : t('preview.loadFailed')
@@ -192,7 +194,7 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                         <X className="size-3.5" aria-hidden />
                         {t('preview.goneAction')}
                       </Button>
-                    ) : previewFailed && isHeld ? // No retry: a held file's bytes stay withheld until it is released, so it meets the same refusal.
+                    ) : previewMissing ? null : previewFailed && isHeld ? // No retry: a held file's bytes stay withheld until it is released, so it meets the same refusal.
                     null : previewFailed && (canPreview || isTextual) ? (
                       <Button
                         type="button"

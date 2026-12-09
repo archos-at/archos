@@ -41,20 +41,67 @@ tasks:
       - cargo fmt --all --check
       - cargo clippy --locked --workspace --all-targets -- -D warnings
 
+  files:deny:
+    desc: 'apps/files: refuse a crate with a security advisory, a license outside deny.toml, or a source other than crates.io (needs cargo-deny; CI pins its version)'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    preconditions:
+      - sh: command -v cargo-deny
+        msg: 'cargo-deny is not on PATH. Install it: cargo install --locked cargo-deny@0.22.1'
+    cmds:
+      - cargo deny --locked check advisories bans licenses sources
+
   files:test:
-    desc: 'apps/files: the tests that need no store (the reader; the service''s unit, passage and understanding tests)'
+    desc: 'apps/files: the tests that need no store (the reader, the passages and the screening; the service''s unit tests but those against_stores)'
     deps: [files:toolchain]
     dir: '{{.FILES}}'
     cmds:
-      - cargo test --locked -p reader
-      - cargo test --locked -p service --lib --bins --test 'passage*' --test 'understand*'
+      - cargo test --locked -p reader -p passages -p screening
+      - cargo test --locked -p service --lib --bins -- --skip against_stores
 
   files:contract:
-    desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read, the web app''s files-contract.generated.ts)'
+    desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'
     deps: [files:toolchain]
     cmds:
-      - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib http::tests'
+      - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
+      - task: files:clients
+
+  files:contract:from-ci:
+    desc: 'apps/files: put in place the contract and fixture a CI run wrote because the committed ones differ (the artifact files-contract), then the clients: task files:contract:from-ci -- <run-id>'
+    vars:
+      FETCHED: '{{.FILES}}/target/contract-from-ci'
+    preconditions:
+      - sh: test -n "{{.CLI_ARGS}}"
+        msg: 'name the run: task files:contract:from-ci -- <run-id>'
+    cmds:
+      - rm -rf {{.FETCHED}}
+      - gh run download {{.CLI_ARGS}} -n files-contract -D {{.FETCHED}}
+      - cp -R {{.FETCHED}}/. .
+      - task: files:clients
+
+  files:clients:
+    desc: 'apps/files: generate the clients from apps/files/openapi.json: the agent''s pydantic models (datamodel-code-generator, [tool.datamodel-codegen] in pyproject.toml) and the BFF''s types and zod schemas (@hey-api/openapi-ts, apps/files/clients)'
+    cmds:
       - '{{.PY}} scripts/generate_files_contract.py'
+
+  files:clients:typescript:
+    desc: 'apps/files: generate the BFF''s types and zod schemas (apps/workspace/bff/files-contract/) from apps/files/openapi.json'
+    dir: '{{.FILES}}/clients'
+    cmds:
+      - bun install --frozen-lockfile
+      - bun run generate
+
+  files:clients:check:
+    desc: 'apps/files: the committed BFF types and zod schemas still match apps/files/openapi.json (the files-contract hook checks the agent''s models)'
+    cmds:
+      - task: files:clients:typescript
+      - cmd: |
+          stale="$(git status --porcelain -- apps/workspace/bff/files-contract)"
+          if [ -n "$stale" ]; then
+            echo "$stale"
+            echo "the file service's TypeScript clients are stale: run task generate and commit what it lists"
+            exit 1
+          fi
 
   files:stores:up:
     desc: 'apps/files: start the stores the index and flow tests run against (vector store, cache, Postgres, object store), in production''s versions, on local ports (needs Docker)'
@@ -76,14 +123,27 @@ tasks:
       FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
       FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
     cmds:
-      - cargo test --locked -p service --test 'flow*' --test 'index*' {{.CLI_ARGS}}
+      - cargo test --locked -p service --test 'flow*' {{.CLI_ARGS}}
+      - cargo test --locked -p service --lib against_stores {{.CLI_ARGS}}
+
+  files:test:contract:
+    desc: 'apps/files: Schemathesis property-tests every operation of apps/files/openapi.json against the running binary on the test stores and fails on any answer the contract does not allow, a 5xx included (NEEDS task files:stores:up, uv)'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    env:
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+    cmds:
+      - service/tests/contract.sh {{.CLI_ARGS}}
 
   files:test:proof:
-    desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker and FILES_PROOF_PDFS, the folder of test PDFs; up to an hour)'
+    desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker; up to an hour). It reads the real PDFs from FILES_PROOF_PDFS (<name>/doc.pdf, the names: PAGES in apps/files/service/tests/proof/world.rs), which the repository does not carry, and makes PDFs of the same names and page counts without it'
     deps: [files:toolchain]
     preconditions:
-      - sh: '[ -d "${FILES_PROOF_PDFS:-}" ]'
-        msg: 'Set FILES_PROOF_PDFS to the folder that holds the test PDFs as <name>/doc.pdf (the names: PAGES in apps/files/service/tests/proof/world.rs). The repository does not carry them.'
+      - sh: '[ -z "${FILES_PROOF_PDFS:-}" ] || [ -d "$FILES_PROOF_PDFS" ]'
+        msg: 'FILES_PROOF_PDFS names no folder. Set it to the folder that holds the test PDFs as <name>/doc.pdf, or unset it for the PDFs the proof makes.'
     cmds:
       - '{{.FILES}}/service/tests/proof.sh {{.CLI_ARGS}}'
 
