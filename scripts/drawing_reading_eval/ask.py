@@ -5,6 +5,8 @@ import json
 import os
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,8 +15,11 @@ from agent.common.openrouter import pinned_http_client
 from scripts.drawing_reading_eval import source
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
+DECISIONS_URL = source.string_constant(source.MODEL, "DEFAULT_DECISIONS_URL")
+DECISION_MODEL = source.string_constant(source.MODEL, "DEFAULT_DECISION_MODEL")
 PREFERRED = source.string_array(source.PROVIDER, "DEFAULT_PREFERRED_PROVIDERS")
 PINNED = {"zdr": True, "data_collection": "deny", "only": PREFERRED, "allow_fallbacks": False}
+ROUTED = {"zdr": True, "data_collection": "deny", "order": PREFERRED, "allow_fallbacks": True}
 DESCRIBE_TOKENS = int(source.number_constant(source.DESCRIBE, "MOST_TOKENS"))
 TRANSCRIBE_TOKENS = int(source.number_constant(source.TRANSCRIBE, "MOST_TOKENS"))
 NO_TEXT = source.string_constant(source.TRANSCRIBE, "NO_TEXT")
@@ -59,23 +64,39 @@ class Asker:
         self.max_cost = max_cost
         self.spend: dict[str, Spend] = {}
         self.lock = threading.Lock()
+        self.tabs = threading.local()
 
     def total(self) -> float:
         return sum(spent.cost_usd for spent in self.spend.values())
 
-    def _book(self, model: str, usage: dict[str, Any]) -> None:
-        with self.lock:
-            spent = self.spend.setdefault(model, Spend())
-            spent.calls += 1
-            spent.input_tokens += int(usage.get("prompt_tokens") or 0)
-            spent.output_tokens += int(usage.get("completion_tokens") or 0)
-            spent.cost_usd += float(usage.get("cost") or 0.0)
+    @contextmanager
+    def tab(self) -> Iterator[Spend]:
+        self.tabs.open = Spend()
+        try:
+            yield self.tabs.open
+        finally:
+            self.tabs.open = None
 
-    def complete(self, body: dict[str, Any]) -> tuple[str, str]:
+    def _book(self, model: str, usage: dict[str, Any]) -> None:
+        spent_here = Spend(
+            1,
+            int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0),
+            int(usage.get("completion_tokens") or usage.get("output_tokens") or 0),
+            float(usage.get("cost") or 0.0),
+        )
+        with self.lock:
+            for spent in (self.spend.setdefault(model, Spend()), getattr(self.tabs, "open", None)):
+                if spent is not None:
+                    spent.calls += spent_here.calls
+                    spent.input_tokens += spent_here.input_tokens
+                    spent.output_tokens += spent_here.output_tokens
+                    spent.cost_usd += spent_here.cost_usd
+
+    def post(self, url: str, body: dict[str, Any]) -> dict[str, Any]:
         if self.total() >= self.max_cost:
             raise SpendStopped(f"spent USD {self.total():.2f} of --max-cost {self.max_cost}")
         for attempt in range(ATTEMPTS):
-            reply = self.client.post(URL, json=body)
+            reply = self.client.post(url, json=body)
             if reply.status_code < 500 and reply.status_code != 429:
                 break
             time.sleep(2 * (attempt + 1))
@@ -83,6 +104,10 @@ class Asker:
             raise RuntimeError(f"{body['model']} answered {reply.status_code}: {reply.text[:300]}")
         answer = reply.json()
         self._book(body["model"], answer.get("usage") or {})
+        return answer
+
+    def complete(self, body: dict[str, Any]) -> tuple[str, str]:
+        answer = self.post(URL, body)
         choice = answer["choices"][0]
         return choice["message"].get("content") or "", choice.get("finish_reason") or ""
 
@@ -142,6 +167,11 @@ def transcribe(asker: Asker, model: str, jpeg: bytes) -> str | None:
         )
     text = text.strip()
     return None if text == NO_TEXT else text
+
+
+def look(asker: Asker, model: str, jpeg: bytes) -> dict[str, Any]:
+    body = {"model": model, "state": [_picture(jpeg)], "questions": source.look_questions(), "provider": ROUTED}
+    return asker.post(DECISIONS_URL, body)["answers"]
 
 
 def judge(asker: Asker, model: str, read: str, claims: dict[str, str]) -> dict[str, bool]:

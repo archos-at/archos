@@ -12,7 +12,9 @@ DESCRIBE = UNDERSTANDING / "describe.rs"
 TRANSCRIBE = UNDERSTANDING / "transcribe.rs"
 LOOK = UNDERSTANDING / "look.rs"
 TITLE_BLOCK = UNDERSTANDING / "title_block.rs"
+MODEL = UNDERSTANDING / "model.rs"
 PROVIDER = SERVICE / "outside" / "provider.rs"
+STRING = r'"((?:[^"\\]|\\.)*)"'
 
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "'": "'", "\\": "\\", "0": "\0"}
 
@@ -48,6 +50,40 @@ def string_constant(path: Path, name: str) -> str:
     return _decoded(found.group(1))
 
 
+def regex_constant(path: Path, name: str) -> re.Pattern[str]:
+    found = re.search(
+        rf'static {re.escape(name)}: Lazy<Regex> =\s*lazy_regex!\(\s*r"(.*?)"\s*\);',
+        path.read_text(encoding="utf-8"),
+        re.S,
+    )
+    if found is None:
+        raise LookupError(f"no regex {name} in {path}")
+    return re.compile(found.group(1))
+
+
+def look_questions() -> dict[str, Any]:
+    body = _block(LOOK, "pub(crate) fn questions() ")
+    questions: dict[str, Any] = {}
+    for name, instructions, criteria in re.findall(rf'"(\w+)": choice\({STRING}, &\[(.*?)\]\)', body, re.S):
+        pairs = re.findall(rf"\({STRING}, {STRING}\)", criteria)
+        questions[name] = {
+            "type": "choice",
+            "instructions": _decoded(instructions),
+            "criteria": {_decoded(key): _decoded(meaning) for key, meaning in pairs},
+        }
+    for name, instructions, yes, no in re.findall(
+        rf'"(\w+)": yes_or_no\(\s*{STRING},\s*{STRING},\s*{STRING},?\s*\)', body, re.S
+    ):
+        questions[name] = {
+            "type": "noul",
+            "instructions": _decoded(instructions),
+            "criteria": {"true": _decoded(yes), "false": _decoded(no)},
+        }
+    if not questions:
+        raise LookupError(f"no Look questions in {LOOK}")
+    return questions
+
+
 def number_constant(path: Path, name: str) -> float:
     found = re.search(rf"const {re.escape(name)}: \w+ = ([0-9_.]+);", path.read_text(encoding="utf-8"))
     if found is None:
@@ -75,8 +111,8 @@ def _snake(name: str) -> str:
     return re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", name).lower()
 
 
-def enum_variants(path: Path, name: str) -> list[str]:
-    variants: list[str] = []
+def enum_names(path: Path, name: str) -> dict[str, str]:
+    names: dict[str, str] = {}
     renamed: str | None = None
     for line in _block(path, f"pub(crate) enum {name} ").splitlines():
         line = line.strip()
@@ -84,9 +120,34 @@ def enum_variants(path: Path, name: str) -> list[str]:
         if rename:
             renamed = rename.group(1)
         elif re.match(r"^[A-Z]\w*,$", line):
-            variants.append(renamed or _snake(line[:-1]))
+            names[line[:-1]] = renamed or _snake(line[:-1])
             renamed = None
-    return variants
+    return names
+
+
+def enum_variants(path: Path, name: str) -> list[str]:
+    return list(enum_names(path, name).values())
+
+
+def variant_array(path: Path, name: str) -> list[str]:
+    found = re.search(
+        rf"const {re.escape(name)}: \[(\w+); \d+\] =\s*\[(.*?)\];", path.read_text(encoding="utf-8"), re.S
+    )
+    if found is None:
+        raise LookupError(f"no variant array {name} in {path}")
+    names = enum_names(path, found.group(1))
+    return [names[variant] for variant in re.findall(rf"{found.group(1)}::(\w+)", found.group(2))]
+
+
+def storey_words() -> dict[str, str]:
+    names = enum_names(LOOK, "Storey")
+    body = _block(LOOK, "pub(crate) fn abbreviated(")
+    words: dict[str, str] = {}
+    for spelled, variant in re.findall(r'((?:"[^"]+"\s*\|\s*)*"[^"]+")\s*=>\s*Some\(Self::(\w+)\)', body):
+        words |= {word: names[variant] for word in re.findall(r'"([^"]+)"', spelled)}
+    if not words:
+        raise LookupError(f"no storey words in {LOOK}")
+    return words
 
 
 @dataclass(frozen=True)

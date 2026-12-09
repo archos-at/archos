@@ -9,6 +9,7 @@ const SAME_LINE_HEIGHTS: f32 = 0.6;
 const RIGHT_REACH_HEIGHTS: f32 = 14.0;
 const BELOW_REACH_HEIGHTS: f32 = 3.0;
 const LONGEST_VALUE_CHARS: usize = 120;
+const TITLE_WORDS: usize = 8;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub(crate) struct TitleBlock {
@@ -80,10 +81,17 @@ static SCALE: Lazy<Regex> = lazy_regex!(r"\b1\s*:\s*\d{1,5}(?:[.,]\d+)?\b");
 static NUMBER_VALUE: Lazy<Regex> = lazy_regex!(r"^[A-Za-z0-9ÄÖÜäöü][A-Za-z0-9ÄÖÜäöü._/\-]*$");
 static INDEX_VALUE: Lazy<Regex> = lazy_regex!(r"^(?:[A-Za-z]|\d{1,3})$");
 static DATE: Lazy<Regex> = lazy_regex!(r"\b(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})\b");
-static FLOOR_PLAN: Lazy<Regex> = lazy_regex!(r"(?i)grundriss|floor\s*plan");
+static VIEW_TITLE: Lazy<Regex> = lazy_regex!(r"(?i)grundriss|schnitt|ansicht|plan\b|detail|elevation|section");
+static NOT_TO_SCALE: Lazy<Regex> = lazy_regex!(r"(?i)nicht\s+ma(?:ß|ss)st(?:ä|ae)blich|not\s+to\s+scale|ohne\s+ma(?:ß|ss)stab|\bo\.\s*M\.");
+static FLOOR_PLAN: Lazy<Regex> = lazy_regex!(r"(?i)grundriss|floor\s*plan|\wplan\b");
+static STOREY_LABEL: Lazy<Regex> = lazy_regex!(r"(?i)(?:^|[^\w-])(?:gescho(?:ss|ß)|ebene|etage|stockwerk)\b\.?\s*:?");
+static STOREY_TITLE: Lazy<Regex> = lazy_regex!(
+    r"(?i)^(?:\d\s*\.\s*)?(?:erdgescho(?:ss|ß)|kellergescho(?:ss|ß)|untergescho(?:ss|ß)|obergescho(?:ss|ß)|dachgescho(?:ss|ß)|tiefparterre|hochparterre|parterre|souterrain)$"
+);
 static UPPER_STOREY: Lazy<Regex> = lazy_regex!(r"(?i)(?:^|[^\w.])(\d)\s*\.?\s*(?:OG|Obergescho(?:ss|ß))\b");
-static NAMED_STOREY: Lazy<Regex> =
-    lazy_regex!(r"(?i)(?:^|[^\w.])(EG|Erdgescho(?:ss|ß)|KG|Kellergescho(?:ss|ß)|UG|Untergescho(?:ss|ß)|DG|Dachgescho(?:ss|ß))\b");
+static NAMED_STOREY: Lazy<Regex> = lazy_regex!(
+    r"(?i)(?:^|[^\w.])(EG|Erdgescho(?:ss|ß)|KG|Kellergescho(?:ss|ß)|UG|Untergescho(?:ss|ß)|OG|Obergescho(?:ss|ß)|DG|Dachgescho(?:ss|ß)|Tiefparterre|Hochparterre|Parterre|Souterrain|ground\s+floor|basement)\b"
+);
 
 fn fits(pattern: &Regex, text: &str) -> bool {
     pattern.is_match(text)
@@ -97,7 +105,7 @@ pub(crate) fn printed(page: &Page) -> Printed {
         used.push(bounds);
         Some(text)
     };
-    let number = value(&NUMBER_LABEL, &|text| first_word(text).filter(|word| fits(&NUMBER_VALUE, word) && word.chars().any(|c| c.is_ascii_digit())));
+    let number = value(&NUMBER_LABEL, &sheet_number_in);
     let revision = value(&INDEX_LABEL, &|text| first_word(text).filter(|word| fits(&INDEX_VALUE, word)));
     let labelled_scale = value(&SCALE_LABEL, &scale_in);
     let date = value(&DATE_LABEL, &date_in);
@@ -113,23 +121,52 @@ pub(crate) fn printed(page: &Page) -> Printed {
     Printed { title_block, frame }
 }
 
-pub(crate) fn storey_named(page_text: &str) -> Option<Storey> {
+pub(crate) fn names_a_drawing(page: &Page) -> bool {
+    let titles: Vec<&str> = printed_lines(page).into_iter().map(str::trim).filter(|line| is_title(line)).collect();
+    let titled = titles.iter().any(|line| fits(&VIEW_TITLE, line));
+    let scaled = titles.iter().any(|line| fits(&SCALE, line) || fits(&NOT_TO_SCALE, line));
+    (titled && scaled) || labelled(&figures(page), &NUMBER_LABEL, &sheet_number_in).is_some()
+}
+
+pub(crate) fn storey_named(page: &Page) -> Option<Storey> {
+    let figures = figures(page);
+    let field = labelled(&figures, &STOREY_LABEL, &|text| only(storeys_in(text)).map(|_| text.to_owned())).and_then(|(text, _)| only(storeys_in(&text)));
+    let titled = |pattern: &Regex| only(figures.iter().filter(|figure| fits(pattern, &figure.text)).flat_map(|figure| storeys_in(&figure.text)).collect());
+    field.or_else(|| titled(&FLOOR_PLAN)).or_else(|| titled(&STOREY_TITLE))
+}
+
+fn storeys_in(text: &str) -> Vec<Storey> {
     let (numbered, worded) = (&*UPPER_STOREY, &*NAMED_STOREY);
+    let upper = numbered.captures_iter(text).filter_map(|found| Storey::upper(found.get(1)?.as_str().parse().ok()?));
+    let rest = numbered.replace_all(text, " ");
+    let words = worded.captures_iter(&rest).filter_map(|found| Storey::abbreviated(found.get(1)?.as_str()));
     let mut named: Vec<Storey> = Vec::new();
-    for line in page_text.lines().filter(|line| fits(&FLOOR_PLAN, line)) {
-        let upper = numbered.captures_iter(line).filter_map(|found| Storey::upper(found.get(1)?.as_str().parse().ok()?));
-        let rest = numbered.replace_all(line, " ");
-        let words = worded.captures_iter(&rest).filter_map(|found| Storey::abbreviated(found.get(1)?.as_str()));
-        for storey in upper.chain(words) {
-            if !named.contains(&storey) {
-                named.push(storey);
-            }
+    for storey in upper.chain(words) {
+        if !named.contains(&storey) {
+            named.push(storey);
         }
     }
-    match named.as_slice() {
-        [only] => Some(*only),
-        _ => None,
+    named
+}
+
+fn only(storeys: Vec<Storey>) -> Option<Storey> {
+    let first = *storeys.first()?;
+    storeys.iter().all(|storey| *storey == first).then_some(first)
+}
+
+fn is_title(line: &str) -> bool {
+    !line.is_empty() && line.split_whitespace().count() <= TITLE_WORDS && !line.ends_with(['.', ',', ';'])
+}
+
+fn printed_lines(page: &Page) -> Vec<&str> {
+    let mut lines = Vec::new();
+    for block in &page.blocks {
+        match block {
+            Block::Text(text) => lines.extend(text.lines.iter().map(|line| line.text.as_str())),
+            Block::Table(table) => lines.extend(table.rows.iter().flatten().flatten().map(String::as_str)),
+        }
     }
+    lines
 }
 
 fn figures(page: &Page) -> Vec<Figure> {
@@ -188,6 +225,10 @@ fn labelled(figures: &[Figure], label: &Regex, accept: &dyn Fn(&str) -> Option<S
 
 fn clean(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").trim_matches([' ', ':', ';', ',']).to_owned()
+}
+
+fn sheet_number_in(text: &str) -> Option<String> {
+    first_word(text).filter(|word| fits(&NUMBER_VALUE, word) && word.chars().any(|c| c.is_ascii_digit()))
 }
 
 fn first_word(text: &str) -> Option<String> {
@@ -273,12 +314,39 @@ mod understand_title_block {
         assert_eq!(printed(&page).frame, None);
     }
 
+    fn lines(shown: &[&str]) -> Page {
+        sheet(vec![text(shown.iter().enumerate().map(|(at, words)| line(words, 50.0, 40.0 + 20.0 * at as f32)).collect())])
+    }
+
     #[test]
-    fn one_storey_named_by_the_floor_plan_title_is_taken_and_two_are_not() {
-        assert_eq!(storey_named("Grundriss Erdgeschoss M 1:100"), Some(Storey::Ground));
-        assert_eq!(storey_named("Grundriss 2. OG"), Some(Storey::Upper2));
-        assert_eq!(storey_named("Grundriss Kellergeschoss"), Some(Storey::Basement));
-        assert_eq!(storey_named("Grundriss EG und 1.OG"), None);
-        assert_eq!(storey_named("Schnitt A-A durch das Erdgeschoss"), None);
+    fn one_storey_named_by_a_geschoss_field_a_plan_title_or_a_storey_title_is_taken_and_two_are_not() {
+        let storey = |shown: &[&str]| storey_named(&lines(shown));
+        assert_eq!(storey(&["Grundriss Erdgeschoss M 1:100"]), Some(Storey::Ground));
+        assert_eq!(storey(&["Grundriss 2. OG"]), Some(Storey::Upper2));
+        assert_eq!(storey(&["Grundriss Kellergeschoss"]), Some(Storey::Basement));
+        assert_eq!(storey(&["Grundriss EG und 1.OG"]), None);
+        assert_eq!(storey(&["Schnitt A-A durch das Erdgeschoss"]), None);
+        assert_eq!(storey(&["Planinhalt: Elektroplan Erdgeschoss", "Plan-Nr.: E-EG-301", "Geschoss: EG"]), Some(Storey::Ground));
+        assert_eq!(storey(&["Durchbruchsplan Erdgeschoss", "Plannummer: TWP-EG-201", "Erdgeschoss"]), Some(Storey::Ground));
+        assert_eq!(storey(&["Floor plan ground floor", "Index B", "1:100"]), Some(Storey::Ground));
+        assert_eq!(storey(&["AK aussenkant DG durchgehend", "1. Untergeschoss"]), Some(Storey::LowerGround));
+        assert_eq!(storey(&["TIEFPARTERRE"]), Some(Storey::LowerGround));
+        assert_eq!(storey(&["HOCHPARTERRE"]), Some(Storey::Ground));
+        assert_eq!(storey(&["OBERGESCHOSS"]), Some(Storey::Upper1));
+        assert_eq!(storey(&["Grundriss EG", "OG"]), Some(Storey::Ground));
+        assert_eq!(storey(&["EG", "OG"]), None);
+    }
+
+    #[test]
+    fn a_page_names_a_drawing_by_its_sheet_number_or_by_a_view_title_beside_a_scale() {
+        let named = |shown: &[&str]| names_a_drawing(&lines(shown));
+        assert!(named(&["Planinhalt: Grundriss Erdgeschoss", "Plan-Nr.: A-EG-101", "Index: B"]));
+        assert!(named(&["Durchbruchsplan Erdgeschoss", "Plannummer: TWP-EG-201", "M 1:100"]));
+        assert!(named(&["Note: all dimensions in m, check on site", "Floor plan ground floor", "Index B", "1:100"]));
+        assert!(named(&["DG Dachpavillon", "Schemaschnitt quer zur Straße, nicht maßstäblich"]));
+        assert!(!named(&["Testprojekt - Grundriss EG, Index A", "Testdokument fuer die Projekt-E-Mail, 2026-11-05."]));
+        assert!(!named(&["III. Abschnitt", "ein Lageplan im Maßstab 1:1000 (zweifach),"]));
+        assert!(!named(&["Vorbemessung Decke ueber EG", "Tragwerksplanung, Wohnhaus Lindengasse, Stand 05.11.2026"]));
+        assert!(!named(&["Die Grundrisse und Schnitte werden im Maßstab 1:100 eingereicht."]));
     }
 }

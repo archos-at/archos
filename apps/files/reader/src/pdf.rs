@@ -116,6 +116,7 @@ struct Seen {
     vertical: Vec<Edge>,
     strokes: Vec<Stroke>,
     picture_area: f32,
+    largest_picture: f32,
     ink: Ink,
 }
 
@@ -133,6 +134,7 @@ impl Seen {
             vertical: Vec::new(),
             strokes: Vec::new(),
             picture_area: 0.0,
+            largest_picture: 0.0,
             ink: Ink::default(),
         }
     }
@@ -161,8 +163,7 @@ impl Seen {
     }
 
     fn clip(&mut self, bounds: kurbo::Rect) {
-        let bounds = Rect { x0: bounds.x0 as f32, y0: bounds.y0 as f32, x1: bounds.x1 as f32, y1: bounds.y1 as f32 };
-        self.clips.push(bounds.clipped_to(self.shown()));
+        self.clips.push(rect(bounds).clipped_to(self.shown()));
     }
 
     fn rule(&mut self, p: (f32, f32), q: (f32, f32)) {
@@ -183,6 +184,10 @@ fn printed(unicode: BfString) -> String {
     .chars()
     .filter(|one| !one.is_control())
     .collect()
+}
+
+fn rect(bounds: kurbo::Rect) -> Rect {
+    Rect { x0: bounds.x0 as f32, y0: bounds.y0 as f32, x1: bounds.x1 as f32, y1: bounds.y1 as f32 }
 }
 
 fn at(transform: Affine, point: Point) -> (f32, f32) {
@@ -325,18 +330,21 @@ impl<'a> Device<'a> for Seen {
         }
     }
 
-    fn draw_image(&mut self, _: Image<'a, '_>, props: ImageDrawProps<'a>) {
+    fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
         if self.every_stroke {
             return;
         }
-        let corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
-        let bounds = Rect::around(corners.map(|(x, y)| at(props.transform, Point::new(x, y))));
-        let bounds = bounds.clipped_to(self.shown());
+        let pixels = kurbo::Rect::new(0.0, 0.0, f64::from(image.width()), f64::from(image.height()));
+        let bounds = rect(props.transform.transform_rect_bbox(pixels)).clipped_to(self.shown());
         if bounds.x1 <= bounds.x0 || bounds.y1 <= bounds.y0 {
             return;
         }
         self.ink.pictures += 1;
         self.picture_area += bounds.area();
+        if bounds.area() > self.largest_picture {
+            self.largest_picture = bounds.area();
+            self.ink.largest_picture_long_side = image.width().max(image.height());
+        }
     }
 
     fn push_clip_path(&mut self, clip: &ClipPath) {

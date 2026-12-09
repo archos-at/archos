@@ -548,6 +548,19 @@ For every page with a picture fact, the eval scores three reads:
 | `<model>, same gate` | Each model asked afresh, counted only where prod read the page. |
 | `<model>, every page read` | Each model asked afresh on every labelled page. |
 
+`--replay` adds a fourth: the gate of this checkout, replayed on every labelled
+page. `gate.py` mirrors `look.rs` and `title_block.rs`, and reads their
+thresholds, regexes, storey words and Look's questions from the source. It counts
+a page's pictures and linework with pdfium. Look is asked, the way the service
+asks it, only where the replayed rule sends a page the stored read settled by
+rule. A page whose reading changes is read again with prod's model, and the
+others keep their stored read. The report sets this beside the stored read per
+page kind, lists every page whose gate changed, and says what the reads cost per
+document. Each other model is scored on Describe: it describes the pages the gate
+describes, and transcription stays with prod's model. `--looking-from` and
+`--picture-kinds` try another Look threshold or another set of kinds always
+described, without a change to the service.
+
 The defaults are `luna` (`openai/gpt-6-luna`) and `terra`
 (`openai/gpt-6.1-terra`). A fresh read sends what the service sends:
 
@@ -573,6 +586,8 @@ It reads two inputs, both from dev, and keeps both outside the repository:
 task be:eval:drawing-reading -- --fetch --pod grid/grid-pg-1 --documents /tmp/drawing_docs --key-file ~/code/archos/.env
 task be:eval:drawing-reading -- --stored /tmp/drawing_reading_eval/<time>/stored.jsonl --documents /tmp/drawing_docs --out /tmp/drawing_reading_eval/<time>
 task be:eval:drawing-reading -- --model sol=openai/gpt-6.1-sol --only 76deb675 bb17c13b
+task be:eval:drawing-reading -- --stored <stored.jsonl> --documents /tmp/drawing_docs --replay   # this checkout's gate
+task be:eval:drawing-reading -- --stored <stored.jsonl> --documents /tmp/drawing_docs --replay --looking-from 0.7 --picture-kinds
 task be:eval:drawing-reading -- --report /tmp/drawing_reading_eval/<time>/results.json   # re-render, no model
 ```
 
@@ -580,7 +595,8 @@ It needs `OPENROUTER_API_KEY` or a `--key-file` with that line or
 `OPENROUTER_KEY`. Without one it prints `SKIPPED` and exits 2.
 
 A full run is about 100 reads and 105 judge calls, and cost USD 0.34–0.64 on
-2026-12-09. `--max-cost` (default USD 10) stops the next call once spent.
+2026-12-09; `--replay` added 13 Look calls (USD 0.001) and read only the pages
+the stored run had not. `--max-cost` (default USD 10) stops the next call once spent.
 
 Reads and verdicts are cached under `--out`. A second run with the same `--out`
 asks only for what changed. Delete the folder after use: it holds office text.

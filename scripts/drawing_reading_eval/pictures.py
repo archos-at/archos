@@ -17,7 +17,7 @@ PDFIUM_IS_NOT_THREAD_SAFE = threading.Lock()
 def document(documents: Path, doc: str) -> Path:
     held = documents / doc
     if held.is_dir():
-        files = sorted(path for path in held.iterdir() if path.is_file() and not path.name.endswith(".jpg"))
+        files = sorted(path for path in held.iterdir() if path.is_file())
         if files:
             return files[0]
     named = sorted(documents.glob(f"{doc}.*"))
@@ -34,10 +34,13 @@ def fitted(picture: Image.Image, long_side: int) -> Image.Image:
     return picture.resize((width, height), Image.Resampling.BILINEAR)
 
 
-def page_jpeg(path: Path, number: int, long_side: int = READ_LONG_SIDE, quality: int = READ_JPEG_QUALITY) -> bytes:
+def is_pdf(path: Path) -> bool:
     with path.open("rb") as held:
-        is_pdf = held.read(4) == PDF_MAGIC
-    if is_pdf:
+        return held.read(4) == PDF_MAGIC
+
+
+def page_jpeg(path: Path, number: int, long_side: int = READ_LONG_SIDE, quality: int = READ_JPEG_QUALITY) -> bytes:
+    if is_pdf(path):
         import pypdfium2
 
         with PDFIUM_IS_NOT_THREAD_SAFE:
