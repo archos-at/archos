@@ -240,7 +240,11 @@ impl World {
     }
 
     fn ask_as(&self, token: &str, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", token).header("x-organization-id", ORG)
+        self.ask_for(token, ORG, method, path)
+    }
+
+    fn ask_for(&self, token: &str, org: &str, method: Method, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", token).header("x-organization-id", org)
     }
 
     async fn answer(&self, request: RequestBuilder) -> Fallible<(StatusCode, Value)> {
@@ -846,6 +850,81 @@ async fn flow_a_row_that_no_longer_decodes_and_bytes_gone_from_the_store_are_ans
     }
     let (status, refusal) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/bytes"))).await?;
     assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::INTERNAL_SERVER_ERROR, "internal"), "{refusal}");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_another_office_reaches_none_of_an_office_s_files_or_documents_by_their_ids() -> Fallible<()> {
+    const OTHER: &str = "org_elsewhere";
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let bytes = pdf_of(&PAGES);
+    let file = world.stored("application/pdf", bytes.clone()).await?;
+    let document = Uuid::new_v4();
+    world
+        .declare(document, json!({ "file": file, "scope": scope, "name": "Plan.pdf", "wanted": "kept", "reading": { "screening": { "check": "off" } } }))
+        .await?;
+    world.settled(document, "kept").await?;
+
+    let link = json!({ "name": "Plan.pdf", "seconds": 60 });
+    let declared = json!({ "file": file, "scope": "proj_elsewhere", "name": "Plan.pdf", "wanted": "kept", "reading": { "screening": { "check": "off" } } });
+    let asked: Vec<(Method, String, Option<Value>)> = vec![
+        (Method::GET, format!("/v1/files/{file}"), None),
+        (Method::GET, format!("/v1/files/{file}/bytes"), None),
+        (Method::GET, format!("/v1/files/{file}/pages"), None),
+        (Method::GET, format!("/v1/files/{file}/pages/1"), None),
+        (Method::GET, format!("/v1/files/{file}/pages/1/picture"), None),
+        (Method::GET, format!("/v1/files/{file}/pages/1/words"), None),
+        (Method::GET, format!("/v1/files/{file}/thumbnail"), None),
+        (Method::POST, format!("/v1/files/{file}/link"), Some(link)),
+        (Method::POST, "/v1/zip".to_owned(), Some(json!({ "entries": [{ "file": file, "path": "Plan.pdf" }] }))),
+        (Method::PUT, format!("/v1/files/{}?home=project:kinds&from={file}", Uuid::new_v4()), None),
+        (Method::GET, format!("/v1/documents/{document}"), None),
+        (Method::PUT, format!("/v1/documents/{}", Uuid::new_v4()), Some(declared)),
+        (
+            Method::PUT,
+            "/v1/documents".to_owned(),
+            Some(
+                json!({ "documents": [{ "id": Uuid::new_v4(), "file": file, "scope": "proj_elsewhere", "name": "Plan.pdf", "wanted": "kept", "reading": { "screening": { "check": "off" } } }] }),
+            ),
+        ),
+        (
+            Method::PUT,
+            format!("/v1/documents/{document}"),
+            Some(
+                json!({ "file": Uuid::new_v4(), "scope": "proj_elsewhere", "name": "Plan.pdf", "wanted": "kept", "reading": { "screening": { "check": "off" } } }),
+            ),
+        ),
+        (Method::DELETE, format!("/v1/documents/{document}"), None),
+        (Method::DELETE, format!("/v1/files/{file}"), None),
+    ];
+    for (method, path, body) in asked {
+        let request = world.ask_for(WEB, OTHER, method.clone(), &path);
+        let request = match body {
+            Some(body) => request.json(&body),
+            None => request,
+        };
+        let (status, answer) = world.answer(request).await?;
+        assert!(
+            matches!(status, StatusCode::NOT_FOUND | StatusCode::NO_CONTENT | StatusCode::CONFLICT),
+            "{method} {path} as another office: {status} {answer}"
+        );
+        assert_ne!(status, StatusCode::OK, "{method} {path} as another office answers nothing of this office's: {answer}");
+    }
+    let (status, states) = world.answer(world.ask_for(WEB, OTHER, Method::POST, "/v1/documents/states").json(&json!({ "documents": [document] }))).await?;
+    assert_eq!((status, states.get("documents").cloned()), (StatusCode::OK, Some(json!([]))), "{states}");
+    let adopt = world.ask_for(WEB, OTHER, Method::PUT, &format!("/v1/files/{}?home=project:kinds&adopt=org/{ORG}/Plan.pdf", Uuid::new_v4()));
+    assert_eq!(world.answer(adopt).await?.0, StatusCode::BAD_REQUEST, "another office adopts no object of this office");
+    assert_eq!(world.ask_for(WEB, OTHER, Method::DELETE, "/v1/homes/project:kinds").send().await?.status(), StatusCode::NO_CONTENT);
+
+    assert_eq!(
+        world.settled(document, "kept").await?.get("id").and_then(Value::as_str),
+        Some(document.to_string().as_str()),
+        "the document is still the office's"
+    );
+    let read = world.ask(Method::GET, &format!("/v1/files/{file}/bytes")).send().await?.bytes().await?;
+    assert_eq!(read.as_ref(), bytes.as_slice(), "the file still holds its bytes");
     world.closed().await
 }
 
