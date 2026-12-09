@@ -34,6 +34,23 @@ export function readinessScript(): string {
   ].join("\n");
 }
 
+function freshclamDirective(key: string): string {
+  const line = clamavConfigFiles()["freshclam.conf"].split("\n").find((l) => l.trim().split(/\s+/)[0] === key);
+  if (!line) throw new Error(`freshclam.conf sets no ${key}`);
+  return line.trim().split(/\s+/).slice(1).join(" ");
+}
+
+export function freshclamMaxSilenceSeconds(): number {
+  return Math.round(((24 * 3600) / Number(freshclamDirective("Checks"))) * 2.5);
+}
+
+export function freshclamLivenessScript(): string {
+  return [
+    `logged=$(stat -c %Y ${freshclamDirective("UpdateLogFile")}) || exit 1`,
+    `[ $(( $(date -u +%s) - logged )) -lt ${freshclamMaxSilenceSeconds()} ]`,
+  ].join("\n");
+}
+
 export function livenessScript(): string {
   return `[ "$(printf 'zPING\\0' | nc -w 5 127.0.0.1 ${CLAMAV.port} | tr -d '\\0')" = "PONG" ]`;
 }
@@ -139,6 +156,13 @@ export function installClamAV(
                 command: ["freshclam", "--daemon", "--foreground", "--stdout", `--config-file=${CLAMAV.configPath}/freshclam.conf`],
                 volumeMounts: mounts,
                 resources: scaledCpuRequest(CLAMAV.freshclamResources),
+                livenessProbe: {
+                  exec: { command: ["sh", "-c", freshclamLivenessScript()] },
+                  initialDelaySeconds: 60,
+                  periodSeconds: 300,
+                  timeoutSeconds: 10,
+                  failureThreshold: 2,
+                },
               },
             ],
             volumes: [
