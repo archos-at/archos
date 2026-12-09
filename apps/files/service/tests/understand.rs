@@ -8,22 +8,21 @@ use reader::{Block, Ink, Line, Page, Rect, TextBlock};
 use serde_json::{Value, json};
 use service::domain::{DocumentId, FileId, Org};
 use service::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
-use service::provider::{AskError, AtOnce, Call, Endpoint, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
-use service::understanding::document::{DocumentType, FactKey, PageWords, TypeTag};
-use service::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
-use service::understanding::model::Models;
-use service::understanding::relate::{Basis, Version};
-use service::understanding::title_block::TitleBlock;
-use service::understanding::{Limits, Pictures, Understander, calls, describe, document, look, relate, transcribe};
+use service::outside::provider::{AskError, AtOnce, Call, Endpoint, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
+use service::read::understanding::document::{DocumentType, FactKey, PageWords, TypeTag};
+use service::read::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
+use service::read::understanding::model::Models;
+use service::read::understanding::relate::{Basis, Version};
+use service::read::understanding::title_block::TitleBlock;
+use service::read::understanding::{Limits, Pictures, Understander, calls, describe, document, look, relate, transcribe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use uuid::Uuid;
 
-mod stand_in;
-mod trace_store;
-use stand_in::{COST_PER_CALL, COST_PER_DECISION, pdf_of};
+use testing::provider::{self, COST_PER_CALL, COST_PER_DECISION};
+use testing::{pdf, trace_store};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -54,7 +53,7 @@ impl StandIn {
 }
 
 fn chat(content: &str, finish: &str) -> (StatusCode, HeaderMap, Json<Value>) {
-    (StatusCode::OK, HeaderMap::new(), Json(stand_in::chat(content, finish)))
+    (StatusCode::OK, HeaderMap::new(), Json(provider::chat(content, finish)))
 }
 
 fn refused(status: StatusCode, message: &str) -> (StatusCode, HeaderMap, Json<Value>) {
@@ -73,7 +72,7 @@ async fn completions(State(stand_in): State<Arc<StandIn>>, headers: HeaderMap, J
     if headers.get(AUTHORIZATION).and_then(|value| value.to_str().ok()) != Some(&format!("Bearer {STAND_IN_KEY}")) {
         return refused(StatusCode::UNAUTHORIZED, "no key");
     }
-    let well = stand_in::content(&body);
+    let well = provider::content(&body);
     match body.get("model").and_then(Value::as_str).unwrap_or_default() {
         "busy" => refused(StatusCode::TOO_MANY_REQUESTS, "rate limited"),
         "busy-once" if nth == 0 => refused(StatusCode::SERVICE_UNAVAILABLE, "overloaded"),
@@ -106,9 +105,9 @@ async fn decisions(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>
             "storey": { "type": "choice", "choice": "none", "probabilities": { "none": 0.99 } },
             "look": { "type": "noul", "noul": 0.04 },
         }),
-        _ => stand_in::sees_a_drawing(),
+        _ => provider::sees_a_drawing(),
     };
-    (StatusCode::OK, HeaderMap::new(), Json(stand_in::decision(&answers)))
+    (StatusCode::OK, HeaderMap::new(), Json(provider::decision(&answers)))
 }
 
 async fn exported(State(stand_in): State<Arc<StandIn>>, export: Bytes) -> StatusCode {
@@ -312,7 +311,7 @@ async fn understand_relates_by_title_block_before_it_asks() -> Fallible<()> {
 }
 
 fn two_plans() -> Fallible<(Arc<reader::Pdf>, Vec<Page>)> {
-    let pdf = Arc::new(reader::Pdf::open(pdf_of(&[("Grundriss EG", 2000), ("Grundriss OG", 2000)]))?);
+    let pdf = Arc::new(reader::Pdf::open(pdf::of(&[("Grundriss EG", 2000), ("Grundriss OG", 2000)]))?);
     let read: Vec<Page> = pdf.pages().into_iter().flatten().collect();
     Ok((pdf, read))
 }
@@ -331,7 +330,7 @@ async fn understand_describes_a_page_as_soon_as_its_own_look_returns_and_draws_i
     let (base, stand_in) = stand_in().await?;
     let (pdf, read) = two_plans()?;
     let told = Mutex::new(Vec::new());
-    let tell = |page: &service::understanding::PageRead| told.lock().iter_mut().for_each(|told| told.push((page.page, page.depiction.is_some())));
+    let tell = |page: &service::read::understanding::PageRead| told.lock().iter_mut().for_each(|told| told.push((page.page, page.depiction.is_some())));
     let understander = reading_plans(&base, "slow-second", "well", 2)?;
     let read = understander.pages_told(Pictures::Pdf(pdf), &read, Vec::new(), &tell).await;
     assert_eq!(read.stopped, None);

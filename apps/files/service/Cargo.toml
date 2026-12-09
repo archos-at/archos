@@ -66,8 +66,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 clap = { version = "4.6.10", features = ["derive"] }
 
 [dev-dependencies]
-opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "trace"] }
-prost = "0.14.6"
 reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
+testing = { path = "../testing" }
 tokio = { version = "1.54.1", features = ["process", "fs", "net", "io-util", "test-util"] }
 zip = { version = "9.9.0", default-features = false }

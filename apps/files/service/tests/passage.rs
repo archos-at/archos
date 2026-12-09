@@ -1,6 +1,6 @@
 use reader::{Block, Ink, Line, Page, Rect, Table, TextBlock};
 use serde_json::json;
-use service::passage::{Drawn, Label, Passage, Source, cut, cut_named, drawings};
+use service::read::passage::{Drawn, Label, Passage, Source, cut, cut_named, drawings};
 use std::error::Error;
 
 type Fallible = Result<(), Box<dyn Error>>;
