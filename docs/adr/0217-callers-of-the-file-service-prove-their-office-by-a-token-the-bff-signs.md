@@ -75,10 +75,14 @@ tries once more. The backend backfills ask the same way, as `maintenance`
 `FILES_CALLER_KEY` on `files`. Pulumi takes `grid-oib:filesSigningKey` or derives
 one from `pgAppPassword`, as it derives the static tokens, and derives
 `FILES_GRANT_TOKEN` the same way unless `grid-oib:filesGrantToken` is set.
-`FILES_CALLER_KEY` is a comma-separated list, so a rotation is staged: set
-`grid-oib:filesRetiringSigningKey` to the old key and `filesSigningKey` to the
-new one, deploy, wait until the old key's tokens have ended (three hours at
-most), then remove the retiring key and deploy again
+`FILES_CALLER_KEY` is a comma-separated list, the public halves of
+`filesSigningKey` and of `grid-oib:filesAcceptedSigningKey` when that is set.
+The tiers roll independently, so a rotation from K1 to K2 takes three deploys,
+and every files pod accepts a key before any tier signs with it: (1) keep
+`filesSigningKey` at K1, set `filesAcceptedSigningKey` to K2, deploy; (2) set
+`filesSigningKey` to K2 and `filesAcceptedSigningKey` to K1, deploy; (3) once
+no pod signs with K1, wait three hours, the longest a grant lives, then remove
+`filesAcceptedSigningKey` and deploy
 ([`deploy/pulumi/README.md`](../../deploy/pulumi/README.md)).
 
 **One release with both.** This release accepts both ways and prefers the
@@ -111,7 +115,7 @@ a files pod of the previous release still admits them during the rollout.
 
 `caller.rs` tests that a token by another key, for another audience, expired,
 without `exp` or naming an unknown actor is refused. `config.rs` refuses to
-start without `FILES_CALLER_KEY`, and `caller.rs` tests that a retiring key's
+start without `FILES_CALLER_KEY`, and `caller.rs` tests that a second listed key's
 token is taken while it is listed. `files.spec.ts` (`deploy/pulumi`) fails when
 the files pod gets the signing key or `FILES_GRANT_TOKEN`, or a BFF tier loses
 the signing key. The grant route's spec fails when it admits

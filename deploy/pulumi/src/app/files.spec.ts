@@ -310,13 +310,13 @@ describe("files", () => {
     expect(Object.keys(callerEnv).filter((tier) => !asks(tier))).toEqual([]);
   });
 
-  it("accepts the retiring signing key's tokens beside the new one's while a rotation is staged", async () => {
+  it("accepts the tokens of a second signing key beside the signing key's while a rotation is staged", async () => {
     const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
     const current = derivedEd25519Key(pulumi.output("pg-secret"), "files-caller");
-    const retiring = derivedEd25519Key(pulumi.output("pg-old"), "files-caller");
-    const [x, old] = await Promise.all([resolve(ed25519KeyPair(current).publicKey), resolve(ed25519KeyPair(retiring).publicKey)]);
+    const accepted = derivedEd25519Key(pulumi.output("pg-other"), "files-caller");
+    const [x, other] = await Promise.all([resolve(ed25519KeyPair(current).publicKey), resolve(ed25519KeyPair(accepted).publicKey)]);
     expect(await resolve(ed25519KeyPair(current).acceptedPublicKeys)).toBe(x);
-    expect(await resolve(ed25519KeyPair(current, retiring).acceptedPublicKeys)).toBe(`${x},${old}`);
+    expect(await resolve(ed25519KeyPair(current, accepted).acceptedPublicKeys)).toBe(`${x},${other}`);
     expect(await resolve(ed25519KeyPair(current, current).acceptedPublicKeys)).toBe(x);
   });
 

@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn a_token_signed_by_the_retiring_key_is_taken_while_files_still_lists_it() -> Outcome {
+    fn a_token_signed_by_a_second_listed_key_is_taken_while_files_lists_it() -> Outcome {
         let later = get_current_timestamp() + 300;
         let token = signed(STRANGER, &claims("files", "agent", later))?;
         let both = CallerKeys::from_public(&format!("{PUBLIC}, {STRANGER_PUBLIC}")).ok_or("two public keys are refused")?;

@@ -18,9 +18,9 @@ function ed25519PublicKey(pkcs8Base64: pulumi.Output<string>): pulumi.Output<str
   });
 }
 
-export function ed25519KeyPair(pkcs8Base64: pulumi.Output<string>, retiring?: pulumi.Output<string>): SigningKeyPair {
+export function ed25519KeyPair(pkcs8Base64: pulumi.Output<string>, alsoAccepted?: pulumi.Output<string>): SigningKeyPair {
   const publicKey = pulumi.unsecret(ed25519PublicKey(pkcs8Base64));
-  const accepted = retiring ? pulumi.all([publicKey, ed25519PublicKey(retiring)]).apply((keys) => [...new Set(keys)].join(",")) : publicKey;
+  const accepted = alsoAccepted ? pulumi.all([publicKey, ed25519PublicKey(alsoAccepted)]).apply((keys) => [...new Set(keys)].join(",")) : publicKey;
   return { privateKey: pulumi.secret(pkcs8Base64), publicKey, acceptedPublicKeys: pulumi.unsecret(accepted) };
 }
 

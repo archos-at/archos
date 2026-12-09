@@ -115,7 +115,7 @@ export function loadAppServices(
       filesAgentToken: cfg.getSecret("filesAgentToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-agent"),
       filesCallerKeys: ed25519KeyPair(
         cfg.getSecret("filesSigningKey") ?? derivedEd25519Key(cfg.requireSecret("pgAppPassword"), "files-caller"),
-        cfg.getSecret("filesRetiringSigningKey"),
+        cfg.getSecret("filesAcceptedSigningKey"),
       ),
       filesGrantToken: cfg.getSecret("filesGrantToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-grant"),
     },

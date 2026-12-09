@@ -94,16 +94,21 @@ What each secret is for, and which are required:
   (`openssl genpkey -algorithm ed25519 -outform DER | base64 -w0`). The file
   service gets only its public half. Unset, the stack derives one from
   `pgAppPassword` ([ADR-0217](../../docs/adr/0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md)).
-  To rotate it in stages, with no caller refused in between:
-  1. Set `filesRetiringSigningKey` to the key in use now (the value
-     `FILES_SIGNING_KEY` holds in the app secret, also when it was derived) and
-     `filesSigningKey` to the new one, then deploy. The file service accepts
-     tokens of both keys; the BFF tiers sign with the new one.
-  2. Wait until every token of the old key has ended: three hours, the longest
-     an agent run's grant lasts.
-  3. Remove `filesRetiringSigningKey` and deploy again.
-- `filesRetiringSigningKey` is the signing key a rotation retires, in the same
-  form. Set, the file service accepts its tokens too; unset outside a rotation.
+  The tiers roll independently, so a rotation from the old key K1 to a new
+  key K2 takes three deploys, and every files pod accepts a key before any
+  tier signs with it:
+  1. Keep `filesSigningKey` at K1 (when it was derived, set it to the value
+     `FILES_SIGNING_KEY` holds in the app secret), set `filesAcceptedSigningKey`
+     to K2, and deploy. Every files pod then accepts both keys; the BFF tiers
+     still sign with K1.
+  2. Set `filesSigningKey` to K2 and `filesAcceptedSigningKey` to K1, and
+     deploy. The BFF tiers sign with K2; K1's tokens are still accepted.
+  3. Once no pod signs with K1 any more, wait three hours, the longest an
+     agent run's grant lasts. Then remove `filesAcceptedSigningKey` and deploy.
+- `filesAcceptedSigningKey` is a second signing key, in the same form, whose
+  tokens the file service accepts beside those of `filesSigningKey`. Only the
+  public half reaches the file service, and nothing signs with it. Set only
+  during a rotation.
 - `filesGrantToken` is the token the agent tiers and the backfills show to ask
   the BFF for a file service grant (`GET /api/internal/files/grant`). The file
   service pod never gets it. Unset, the stack derives one from `pgAppPassword`.
