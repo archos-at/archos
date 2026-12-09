@@ -27,6 +27,7 @@ from agent.common.screen_chars import _digit_touches
 from agent.common.screen_chars import _digits_at
 from agent.common.screen_chars import _is_letter
 from agent.common.screen_chars import _skip_separator
+from agent.common.screen_reading import _BREAK_HYPHENS
 from agent.common.screen_reading import _Reading
 from agent.common.screen_reading import fold
 from agent.common.screen_spans import Span
@@ -126,9 +127,10 @@ def _iban_in_groups(
 
 
 def _joint(text: str, index: int, wraps: frozenset[int]) -> tuple[str | None, int]:
-    after = _skip_separator(text, index, _IBAN_MARKS)
     if index in wraps:
-        return None, after
+        kept_hyphen = index < len(text) and text[index] in _BREAK_HYPHENS
+        return None, index + 1 if kept_hyphen else index
+    after = _skip_separator(text, index, _IBAN_MARKS)
     if after == index:
         return "", index
     return (" " if text[index] in WHITESPACE else text[index]), after
@@ -136,7 +138,9 @@ def _joint(text: str, index: int, wraps: frozenset[int]) -> tuple[str | None, in
 
 def _grouped(joints: dict[int, str | None], width: int) -> bool:
     groups = {joint for position, joint in joints.items() if position % width == 0 and joint is not None}
-    return len(groups) <= 1 and joints[2] in (None, "", *groups)
+    if not groups:
+        return True
+    return len(groups) == 1 and joints[2] in (None, "", *groups)
 
 
 def _iban_char(text: str, index: int, kind: str) -> str | None:

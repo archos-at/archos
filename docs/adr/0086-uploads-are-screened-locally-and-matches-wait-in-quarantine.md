@@ -854,7 +854,10 @@ passes by chance.
   `.`, in groups of four, or of two; the last group may be shorter. In groups
   of four a separator after the country code may stand, and is then the same.
   Where the reading joined a line broken at a hyphen, that boundary counts as
-  whichever separator the others have (`wraps` of the reading).
+  whichever separator the others have (`wraps` of the reading), and the hyphen
+  it kept before a capital is part of the break, whichever of `-`, U+2010 or
+  U+2011 it is. Where every group boundary is such a break, the separator after
+  the country code is the layout's (`AT 61-\n1904-\n…`).
 - **It ends where its word ends.** A digit after an IBAN makes it a longer
   number, as before. A letter after an IBAN that ends in a letter makes it part
   of a word. A label against one that ends in a digit stays outside it
@@ -866,10 +869,11 @@ passes by chance.
 - Good, because a drawing's title block and notes are no longer held. Each of
   the three prod shapes is a case in the shared fixture, built from title-block
   text the old detector held.
-- Good, because no layout a real IBAN is printed in is lost. A valid IBAN of
-  each of the 127 countries, unbroken, in lower case, in groups of four with
+- Good, because the layouts real IBANs are printed in are kept. A valid IBAN
+  of each of the 127 countries, unbroken, in lower case, in groups of four with
   each separator, with a space after the country code, in groups of two, and
-  wrapped at a hyphen, was found in every one of 121,920 generated texts.
+  wrapped at a hyphen, was found in every one of 121,920 generated texts. Only
+  the layouts the next point names are given up.
 - Bad, because an IBAN whose separators differ (`AT61 1904.3002 3457 3201`), an
   unbroken one broken at a line end, and one that ends in a letter and is
   printed against a word (`…000MURBETRAG`) are no longer found. A letter where
@@ -880,7 +884,8 @@ passes by chance.
 
 `test_content_screen.py`, `content-screen.spec.ts` and the screening crate's
 `cases.rs` run the shared cases: the three prod shapes, each rule alone, and
-real IBANs with letters unbroken, in groups of four and joined by hyphens. Each
+real IBANs with letters unbroken, in groups of four and joined by hyphens, and
+wrapped at a Unicode hyphen before a capital or at every group boundary. Each
 holds its registry to the fixture's.
 
 ## Amendment (2026-12-09): an empty file is refused as empty

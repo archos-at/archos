@@ -1,4 +1,5 @@
 import { codePointAt, codePointBefore, isAsciiLetter } from './code-points'
+import { BREAK_HYPHENS } from './hyphenation'
 import { digitAt, digitTouches, type Digit, isWhitespace, skipSeparator } from './screen-chars'
 
 const MASK = '••••'
@@ -70,8 +71,8 @@ function ibanChar(text: string, index: number, kind: string): Digit | null {
 type Joint = string | null
 
 function joint(text: string, index: number, wraps: ReadonlySet<number>): [Joint, number] {
+  if (wraps.has(index)) return [null, BREAK_HYPHENS.includes(text[index]) ? index + 1 : index]
   const after = skipSeparator(text, index, MARKS)
-  if (wraps.has(index)) return [null, after]
   if (after === index) return ['', index]
   return [isWhitespace(text[index]) ? ' ' : text[index], after]
 }
@@ -79,8 +80,9 @@ function joint(text: string, index: number, wraps: ReadonlySet<number>): [Joint,
 function grouped(joints: ReadonlyMap<number, Joint>, width: number): boolean {
   const groups = new Set<Joint>()
   for (const [position, kind] of joints) if (position % width === 0 && kind !== null) groups.add(kind)
+  if (groups.size === 0) return true
   const country = joints.get(2) ?? null
-  return groups.size <= 1 && (country === null || country === '' || groups.has(country))
+  return groups.size === 1 && (country === null || country === '' || groups.has(country))
 }
 
 function runsOn(text: string, end: number, soft: ReadonlySet<number>): boolean {

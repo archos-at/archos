@@ -1,4 +1,5 @@
 use super::chars::{Soft, Wraps, digit_at, digit_touches, digits_at, is_letter, is_space, skip_separator};
+use super::reading::BREAK_HYPHENS;
 use super::{Found, Seen, Span};
 
 const MASK: &str = "••••";
@@ -211,9 +212,12 @@ pub(crate) fn valid_iban(compact: &str) -> bool {
 }
 
 fn joint(text: &[char], index: usize, wraps: &Wraps) -> (Joint, usize) {
+    if wraps.contains(&index) {
+        let kept_hyphen = text.get(index).is_some_and(|sign| BREAK_HYPHENS.contains(sign));
+        return (Joint::Wrapped, index + usize::from(kept_hyphen));
+    }
     let after = skip_separator(text, index, IBAN_MARKS);
     let joint = match text.get(index).copied().filter(|_| after != index) {
-        _ if wraps.contains(&index) => Joint::Wrapped,
         Some(sign) if is_space(sign) => Joint::Mark(' '),
         Some(sign) => Joint::Mark(sign),
         None => Joint::Unbroken,
@@ -223,9 +227,9 @@ fn joint(text: &[char], index: usize, wraps: &Wraps) -> (Joint, usize) {
 
 fn grouped(joints: &[(usize, Joint)], width: usize) -> bool {
     let mut groups = joints.iter().filter(|(position, joint)| position % width == 0 && *joint != Joint::Wrapped).map(|(_, joint)| *joint);
-    let first = groups.next();
+    let Some(layout) = groups.next() else { return true };
     let country = joints.first().map(|(_, joint)| *joint);
-    groups.all(|joint| Some(joint) == first) && (matches!(country, Some(Joint::Wrapped | Joint::Unbroken)) || country == first)
+    groups.all(|joint| joint == layout) && (matches!(country, Some(Joint::Wrapped | Joint::Unbroken)) || country == Some(layout))
 }
 
 fn iban_char(text: &[char], index: usize, kind: char) -> Option<char> {

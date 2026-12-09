@@ -2293,6 +2293,58 @@
           "sample": "MU17 •••• •••• •••• •••• •••• •••• 0MUR"
         }
       ]
+    },
+    {
+      "name": "a Unicode hyphen where a line wraps before a capital stands for the separator too",
+      "terms": [],
+      "detectors": [
+        "iban",
+        "at_svnr",
+        "credit_card"
+      ],
+      "text": "Konto MU17 BOMM 0101 1010 3030 0200 000M\u2010\nUR oder MU17 BOMM 0101 1010 3030 0200 000M\u2011\nUR bitte",
+      "matches": [
+        {
+          "kind": "iban",
+          "text": "MU17 BOMM 0101 1010 3030 0200 000M\u2010\nUR"
+        },
+        {
+          "kind": "iban",
+          "text": "MU17 BOMM 0101 1010 3030 0200 000M\u2011\nUR"
+        }
+      ],
+      "masked": "Konto [IBAN entfernt] oder [IBAN entfernt] bitte",
+      "findings": [
+        {
+          "kind": "iban",
+          "count": 2,
+          "sample": "MU17 •••• •••• •••• •••• •••• •••• 0MUR"
+        }
+      ]
+    },
+    {
+      "name": "an IBAN that wraps at a hyphen between every group takes the separator after its country code",
+      "terms": [],
+      "detectors": [
+        "iban",
+        "at_svnr",
+        "credit_card"
+      ],
+      "text": "Konto AT 61-\n1904-\n3002-\n3457-\n3201 bitte",
+      "matches": [
+        {
+          "kind": "iban",
+          "text": "AT 61-\n1904-\n3002-\n3457-\n3201"
+        }
+      ],
+      "masked": "Konto [IBAN entfernt] bitte",
+      "findings": [
+        {
+          "kind": "iban",
+          "count": 1,
+          "sample": "AT61 •••• •••• •••• 3201"
+        }
+      ]
     }
   ],
   "unicode": {

@@ -56,7 +56,7 @@ fn hashed(text: &str) -> String {
 #[test]
 fn every_shared_case_matches_and_masks_as_python_and_typescript_do() -> Outcome {
     let cases = shared()?.cases;
-    assert_eq!(cases.len(), 109);
+    assert_eq!(cases.len(), 111);
     let mut wrong = Vec::new();
     for case in cases {
         let rules = Rules::build(&case.terms, &case.detectors);

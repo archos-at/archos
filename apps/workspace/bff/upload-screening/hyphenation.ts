@@ -10,7 +10,7 @@ function wordCharAt(text: string, index: number): boolean {
   return LETTER_OR_NUMBER.test(codePointAt(text, index))
 }
 
-const BREAK_HYPHENS = '-\u2010\u2011'
+export const BREAK_HYPHENS = '-\u2010\u2011'
 export const LINE_BREAKS = '\n\v\f\r\x85\u2028\u2029'
 const HORIZONTAL_SPACE = [...SCREENING_WHITESPACE]
   .filter((char) => !LINE_BREAKS.includes(char))

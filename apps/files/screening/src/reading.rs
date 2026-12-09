@@ -2,7 +2,7 @@ use super::chars::{Soft, Wraps, is_horizontal_space, is_line_break, is_mark, is_
 use unicode_normalization::UnicodeNormalization;
 
 const IGNORABLE: [char; 6] = ['\u{ad}', '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{feff}'];
-const BREAK_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{2011}'];
+pub(crate) const BREAK_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{2011}'];
 
 #[derive(Debug)]
 pub(crate) struct Reading {
