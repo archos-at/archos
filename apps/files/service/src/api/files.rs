@@ -1,15 +1,16 @@
+use super::answer::{Answered, Created, Forgotten, Octets, Present};
 use super::caller::{Caller, Who};
 use super::refusal::Refusal;
-use super::wire::{OldObject, Refused, Upload, Usage};
+use super::values::{FileAt, HomeAt};
+use super::wire::{OldObject, Upload, Usage};
 use super::{App, PLATFORM, UNKNOWN_MEDIA};
-use crate::domain::{self, Admission, Admitted, File, FileId, Home, Org};
+use crate::domain::{self, Admission, Admitted, File, FileId, Org};
 use crate::storage::db::DbError;
 use crate::storage::store::{Kept, Store, StoreError};
-use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
 use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE};
-use axum::http::{HeaderMap, StatusCode};
 use std::sync::Arc;
 use tracing::warn;
 use uuid::Uuid;
@@ -17,20 +18,20 @@ use uuid::Uuid;
 const LEGACY_OFFICE_KEYS: &str = "org";
 const LEGACY_CORPUS_KEYS: &str = "base-corpus";
 
-#[utoipa::path(put, path = "/v1/files/{id}", params(("id" = Uuid, Path), Upload), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 201, body = File), (status = "default", body = Refused)))]
+#[utoipa::path(put, path = "/v1/files/{id}", request_body(content = inline(Octets), content_type = "application/octet-stream"))]
 pub(super) async fn upload(
     State(app): State<Arc<App>>,
     caller: Caller,
-    Path(id): Path<Uuid>,
+    Path(at): Path<FileAt>,
     Query(wanted): Query<Upload>,
     headers: HeaderMap,
     body: Body,
-) -> Result<(StatusCode, Json<File>), Refusal> {
+) -> Result<Created<File>, Refusal> {
     if caller.who != Who::Web && (wanted.adopt.is_some() || wanted.adopt_bucket.is_some()) {
         return Err(Refusal::NotThisCaller);
     }
-    let id = FileId(id);
-    let home = Home::parse(&wanted.home)?;
+    let id = at.id;
+    let home = wanted.home;
     let adopted = match (&wanted.adopt, wanted.from, wanted.adopt_bucket.as_deref()) {
         (None, _, None) => None,
         (Some(key), None, bucket) => Some(adoptable(&app, &caller.org, key, bucket).await?),
@@ -73,7 +74,7 @@ pub(super) async fn upload(
             if let Some(adopted) = &adopted {
                 adopted.discard().await;
             }
-            return Ok((StatusCode::CREATED, Json(file)));
+            return Ok(Created(file));
         }
         Ok(Admitted::IdTaken) => held(&app, &admission.org, id).await?.unwrap_or(Refusal::IdInUse),
         Ok(Admitted::OverLimit { used }) => Refusal::OverLimit { used, limit: wanted.limit.unwrap_or(used) },
@@ -85,14 +86,14 @@ pub(super) async fn upload(
     Err(refused)
 }
 
-#[utoipa::path(get, path = "/v1/adoptable", params(OldObject), responses((status = 204), (status = "default", body = Refused)))]
-pub(super) async fn adoptable_object(State(app): State<Arc<App>>, caller: Caller, Query(old): Query<OldObject>) -> Result<StatusCode, Refusal> {
+#[utoipa::path(get, path = "/v1/adoptable")]
+pub(super) async fn adoptable_object(State(app): State<Arc<App>>, caller: Caller, Query(old): Query<OldObject>) -> Result<Present, Refusal> {
     if caller.who != Who::Web {
         return Err(Refusal::NotThisCaller);
     }
     let adopted = adoptable(&app, &caller.org, &old.key, old.bucket.as_deref()).await?;
     match adopted.store.size(&adopted.key).await? {
-        Some(_) => Ok(StatusCode::NO_CONTENT),
+        Some(_) => Ok(Present),
         None => Err(Refusal::NoSuchFile),
     }
 }
@@ -159,29 +160,29 @@ async fn held(app: &App, org: &Org, id: FileId) -> Result<Option<Refusal>, DbErr
     })
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}", params(("id" = Uuid, Path)), responses((status = 200, body = File), (status = "default", body = Refused)))]
-pub(super) async fn file(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>) -> Result<Json<File>, Refusal> {
-    app.db.file(&caller.org, FileId(id)).await?.map(Json).ok_or(Refusal::NoSuchFile)
+#[utoipa::path(get, path = "/v1/files/{id}")]
+pub(super) async fn file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Answered<File>, Refusal> {
+    app.db.file(&caller.org, at.id).await?.map(Answered).ok_or(Refusal::NoSuchFile)
 }
 
-#[utoipa::path(delete, path = "/v1/files/{id}", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = Refused)))]
-pub(super) async fn forget_file(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>) -> Result<StatusCode, Refusal> {
-    if !app.db.forget_file(&caller.org, FileId(id)).await? {
+#[utoipa::path(delete, path = "/v1/files/{id}")]
+pub(super) async fn forget_file(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<FileAt>) -> Result<Forgotten, Refusal> {
+    if !app.db.forget_file(&caller.org, at.id).await? {
         return Err(Refusal::NoSuchFile);
     }
     app.wake.notify_one();
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Forgotten)
 }
 
-#[utoipa::path(delete, path = "/v1/homes/{home}", params(("home" = String, Path)), responses((status = 204), (status = "default", body = Refused)))]
-pub(super) async fn forget_home(State(app): State<Arc<App>>, caller: Caller, Path(home): Path<String>) -> Result<StatusCode, Refusal> {
-    app.db.forget_home(&caller.org, &Home::parse(&home)?).await?;
+#[utoipa::path(delete, path = "/v1/homes/{home}")]
+pub(super) async fn forget_home(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<HomeAt>) -> Result<Forgotten, Refusal> {
+    app.db.forget_home(&caller.org, &at.home).await?;
     app.wake.notify_one();
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Forgotten)
 }
 
-#[utoipa::path(get, path = "/v1/usage", responses((status = 200, body = Usage), (status = "default", body = Refused)))]
-pub(super) async fn usage(State(app): State<Arc<App>>, caller: Caller) -> Result<Json<Usage>, Refusal> {
+#[utoipa::path(get, path = "/v1/usage")]
+pub(super) async fn usage(State(app): State<Arc<App>>, caller: Caller) -> Result<Answered<Usage>, Refusal> {
     let homes = app.db.usage(&caller.org).await?;
-    Ok(Json(Usage { bytes: homes.iter().map(|home| home.bytes).sum(), homes }))
+    Ok(Answered(Usage { bytes: homes.iter().map(|home| home.bytes).sum(), homes }))
 }

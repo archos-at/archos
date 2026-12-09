@@ -1,16 +1,16 @@
-use super::bytes::{LONGEST_PATH, PACKED_AT_ONCE};
-use super::documents::MOST_AT_ONCE;
+use super::answer::{Responses, described_as_json};
+use super::bytes::PACKED_AT_ONCE;
 use super::wire::{BadPart, RefusalCode, Refused};
 use crate::domain::{BadName, File};
 use crate::read::form::FormError;
 use crate::read::picture::PictureError;
 use crate::storage::db::DbError;
-use crate::storage::link::LONGEST_SECONDS;
 use crate::storage::store::StoreError;
 use axum::Json;
 use axum::http::StatusCode;
 use axum::http::header::{CONTENT_RANGE, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
+use strum::IntoEnumIterator;
 use tracing::{error, warn};
 
 const REFUSAL_READ_MOST: usize = 16 << 10;
@@ -25,14 +25,8 @@ pub enum Refusal {
     NoOrganisation,
     #[error(transparent)]
     BadName(#[from] BadName),
-    #[error("the document name must be 1 to 255 characters without control characters")]
-    BadDocumentName,
     #[error("only the platform declares into the shared corpus, and an office declares only into its own shelves and projects")]
     CorpusScope,
-    #[error("at most {MOST_AT_ONCE} documents fit in one request")]
-    TooMany,
-    #[error("a request declares each document once")]
-    Twice,
     #[error(transparent)]
     Unusable(#[from] crate::read::screen::Unusable),
     #[error("a release names the sha256 of other bytes than this file's")]
@@ -45,9 +39,7 @@ pub enum Refusal {
     BadSource,
     #[error("no such document")]
     NoSuchDocument,
-    #[error("a link lives 1 to {LONGEST_SECONDS} seconds")]
-    BadLifetime,
-    #[error("a ZIP holds 1 to {PACKED_AT_ONCE} files, each under its own relative path of at most {LONGEST_PATH} bytes")]
+    #[error("a ZIP holds 1 to {PACKED_AT_ONCE} files and directories, each under a path of its own")]
     BadEntries,
     #[error("the asked range is not within the {size} bytes of this file")]
     NotInRange { size: u64 },
@@ -69,47 +61,133 @@ pub enum Refusal {
     Db(#[from] DbError),
 }
 
-impl IntoResponse for Refusal {
-    fn into_response(self) -> Response {
-        let (status, error) = match &self {
-            Self::NotAllowed => (StatusCode::UNAUTHORIZED, RefusalCode::NotAllowed),
-            Self::NotThisCaller => (StatusCode::FORBIDDEN, RefusalCode::NotAllowed),
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumIter)]
+pub(super) enum RefusalStatus {
+    BadRequest,
+    NotAllowed,
+    NotThisCaller,
+    NotFound,
+    WrongMethod,
+    BodyStalled,
+    Conflict,
+    TooLarge,
+    WrongMedia,
+    NotInRange,
+    Unprocessable,
+    Internal,
+    Unavailable,
+    OverLimit,
+}
+
+impl RefusalStatus {
+    pub(super) const fn status(self) -> StatusCode {
+        match self {
+            Self::BadRequest => StatusCode::BAD_REQUEST,
+            Self::NotAllowed => StatusCode::UNAUTHORIZED,
+            Self::NotThisCaller => StatusCode::FORBIDDEN,
+            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::WrongMethod => StatusCode::METHOD_NOT_ALLOWED,
+            Self::BodyStalled => StatusCode::REQUEST_TIMEOUT,
+            Self::Conflict => StatusCode::CONFLICT,
+            Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::WrongMedia => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::NotInRange => StatusCode::RANGE_NOT_SATISFIABLE,
+            Self::Unprocessable => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+            Self::OverLimit => StatusCode::INSUFFICIENT_STORAGE,
+        }
+    }
+
+    const fn description(self) -> &'static str {
+        match self {
+            Self::BadRequest => "the request breaks a rule of the contract its schema cannot state",
+            Self::NotAllowed => "the internal token is missing or wrong",
+            Self::NotThisCaller => "this caller may not do that",
+            Self::NotFound => "no such file, document, form or page",
+            Self::WrongMethod => "the path does not take this method",
+            Self::BodyStalled => "the body stopped arriving",
+            Self::Conflict => "the id is taken",
+            Self::TooLarge => "the body or a file it names is larger than the service takes",
+            Self::WrongMedia => "a JSON body without the media type application/json",
+            Self::NotInRange => "the asked range is not within the file",
+            Self::Unprocessable => "a body that does not fit its schema, or a file that cannot be read in the asked form",
+            Self::Internal => "a defect of the service",
+            Self::Unavailable => "a store or a converter is unavailable, or the answer took too long; ask again",
+            Self::OverLimit => "the organisation would pass its storage limit",
+        }
+    }
+
+    fn of(status: StatusCode) -> Self {
+        let class = if status.is_client_error() { Self::BadRequest } else { Self::Internal };
+        Self::iter().find(|known| known.status() == status).unwrap_or(class)
+    }
+
+    const fn code(self) -> RefusalCode {
+        match self {
+            Self::TooLarge => RefusalCode::TooLarge,
+            Self::BodyStalled => RefusalCode::UploadBrokeOff,
+            Self::Unavailable => RefusalCode::Unavailable,
+            Self::Internal => RefusalCode::Internal,
+            Self::OverLimit => RefusalCode::OverLimit,
+            Self::NotAllowed | Self::NotThisCaller => RefusalCode::NotAllowed,
+            Self::BadRequest | Self::NotFound | Self::WrongMethod | Self::Conflict | Self::WrongMedia | Self::NotInRange | Self::Unprocessable => {
+                RefusalCode::BadRequest
+            }
+        }
+    }
+}
+
+impl Refusal {
+    fn answered(&self) -> (RefusalStatus, RefusalCode) {
+        match self {
+            Self::NotAllowed => (RefusalStatus::NotAllowed, RefusalCode::NotAllowed),
+            Self::NotThisCaller => (RefusalStatus::NotThisCaller, RefusalCode::NotAllowed),
             Self::NoOrganisation
             | Self::BadName(_)
-            | Self::BadDocumentName
             | Self::CorpusScope
-            | Self::TooMany
-            | Self::Twice
-            | Self::BadLifetime
             | Self::BadEntries
             | Self::BadPart(_)
             | Self::Unusable(_)
             | Self::ReleasedOtherBytes
-            | Self::BadSource => (StatusCode::BAD_REQUEST, RefusalCode::BadRequest),
-            Self::NotInRange { .. } => (StatusCode::RANGE_NOT_SATISFIABLE, RefusalCode::BadRequest),
+            | Self::BadSource => (RefusalStatus::BadRequest, RefusalCode::BadRequest),
+            Self::NotInRange { .. } => (RefusalStatus::NotInRange, RefusalCode::BadRequest),
             Self::Form(form) | Self::Picture(PictureError::Form(form)) => match form {
-                FormError::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
-                FormError::Refused => (StatusCode::UNPROCESSABLE_ENTITY, RefusalCode::NoSuchForm),
-                FormError::Db(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
-                FormError::Store(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
+                FormError::NoSuchForm => (RefusalStatus::NotFound, RefusalCode::NoSuchForm),
+                FormError::Refused => (RefusalStatus::Unprocessable, RefusalCode::NoSuchForm),
+                FormError::Db(error) if error.is_defect() => (RefusalStatus::Internal, RefusalCode::Internal),
+                FormError::Store(error) if error.is_defect() => (RefusalStatus::Internal, RefusalCode::Internal),
                 FormError::NoConverter(_) | FormError::Unreachable(_) | FormError::Store(_) | FormError::Db(_) => {
-                    (StatusCode::SERVICE_UNAVAILABLE, RefusalCode::Unavailable)
+                    (RefusalStatus::Unavailable, RefusalCode::Unavailable)
                 }
             },
-            Self::Picture(PictureError::NoSuchPage(_)) => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
-            Self::Picture(PictureError::Undrawable | PictureError::TooSlow(_)) => (StatusCode::UNPROCESSABLE_ENTITY, RefusalCode::NoSuchForm),
-            Self::Picture(PictureError::Stopped(_)) => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
-            Self::NoSuchFile => (StatusCode::NOT_FOUND, RefusalCode::NoSuchFile),
-            Self::NoSuchDocument => (StatusCode::NOT_FOUND, RefusalCode::NoSuchDocument),
-            Self::AlreadyStored(_) => (StatusCode::CONFLICT, RefusalCode::AlreadyStored),
-            Self::IdInUse => (StatusCode::CONFLICT, RefusalCode::IdInUse),
-            Self::OverLimit { .. } => (StatusCode::INSUFFICIENT_STORAGE, RefusalCode::OverLimit),
-            Self::Store(StoreError::TooLarge(_)) => (StatusCode::PAYLOAD_TOO_LARGE, RefusalCode::TooLarge),
-            Self::Store(StoreError::Upload(_)) => (StatusCode::BAD_REQUEST, RefusalCode::UploadBrokeOff),
-            Self::Db(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
-            Self::Store(error) if error.is_defect() => (StatusCode::INTERNAL_SERVER_ERROR, RefusalCode::Internal),
-            Self::Store(StoreError::Objects(_)) | Self::Db(_) => (StatusCode::SERVICE_UNAVAILABLE, RefusalCode::Unavailable),
-        };
+            Self::Picture(PictureError::NoSuchPage(_)) => (RefusalStatus::NotFound, RefusalCode::NoSuchForm),
+            Self::Picture(PictureError::Undrawable | PictureError::TooSlow(_)) => (RefusalStatus::Unprocessable, RefusalCode::NoSuchForm),
+            Self::Picture(PictureError::Stopped(_)) => (RefusalStatus::Internal, RefusalCode::Internal),
+            Self::NoSuchFile => (RefusalStatus::NotFound, RefusalCode::NoSuchFile),
+            Self::NoSuchDocument => (RefusalStatus::NotFound, RefusalCode::NoSuchDocument),
+            Self::AlreadyStored(_) => (RefusalStatus::Conflict, RefusalCode::AlreadyStored),
+            Self::IdInUse => (RefusalStatus::Conflict, RefusalCode::IdInUse),
+            Self::OverLimit { .. } => (RefusalStatus::OverLimit, RefusalCode::OverLimit),
+            Self::Store(StoreError::TooLarge(_)) => (RefusalStatus::TooLarge, RefusalCode::TooLarge),
+            Self::Store(StoreError::Upload(_)) => (RefusalStatus::BadRequest, RefusalCode::UploadBrokeOff),
+            Self::Db(error) if error.is_defect() => (RefusalStatus::Internal, RefusalCode::Internal),
+            Self::Store(error) if error.is_defect() => (RefusalStatus::Internal, RefusalCode::Internal),
+            Self::Store(StoreError::Objects(_)) | Self::Db(_) => (RefusalStatus::Unavailable, RefusalCode::Unavailable),
+        }
+    }
+}
+
+impl utoipa::IntoResponses for Refusal {
+    fn responses() -> Responses {
+        RefusalStatus::iter().map(|refused| described_as_json::<Refused>(refused.status(), refused.description())).collect()
+    }
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        let (refused, error) = self.answered();
+        let status = refused.status();
         if status.is_server_error() {
             error!(error = %self, "request failed");
         }
@@ -137,13 +215,7 @@ pub(super) async fn refused_in_the_contract(response: Response) -> Response {
     if json || !(status.is_client_error() || status.is_server_error()) {
         return response;
     }
-    let error = match status {
-        StatusCode::PAYLOAD_TOO_LARGE => RefusalCode::TooLarge,
-        StatusCode::REQUEST_TIMEOUT => RefusalCode::UploadBrokeOff,
-        StatusCode::SERVICE_UNAVAILABLE | StatusCode::GATEWAY_TIMEOUT => RefusalCode::Unavailable,
-        status if status.is_client_error() => RefusalCode::BadRequest,
-        _ => RefusalCode::Internal,
-    };
+    let refused = RefusalStatus::of(status);
     let said = axum::body::to_bytes(response.into_body(), REFUSAL_READ_MOST).await.unwrap_or_default();
     let message = match String::from_utf8_lossy(&said).trim() {
         "" => status.canonical_reason().unwrap_or("refused").to_owned(),
@@ -154,7 +226,7 @@ pub(super) async fn refused_in_the_contract(response: Response) -> Response {
     } else {
         error!(%status, message, "request failed before its handler");
     }
-    (status, Json(Refused { error, message, file: None, used: None, limit: None })).into_response()
+    (refused.status(), Json(Refused { error: refused.code(), message, file: None, used: None, limit: None })).into_response()
 }
 
 #[cfg(test)]

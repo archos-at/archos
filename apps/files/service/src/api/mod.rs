@@ -1,3 +1,4 @@
+mod answer;
 mod bytes;
 mod caller;
 mod documents;
@@ -5,6 +6,7 @@ mod files;
 pub mod health;
 mod pages;
 mod refusal;
+mod values;
 pub mod wire;
 mod zip;
 
@@ -76,7 +78,18 @@ pub struct Callers {
         version = "1",
         description = "Every answer outside 2xx is a Refused; a request the contract does not allow is refused with bad_request."
     ),
-    components(schemas(crate::api::wire::Heard))
+    components(schemas(
+        wire::Heard,
+        wire::Refused,
+        wire::Changed,
+        wire::Document,
+        wire::Link,
+        wire::Pages,
+        wire::PageWords,
+        wire::Usage,
+        crate::domain::File,
+        crate::domain::PageText
+    ))
 )]
 struct Contract;
 
@@ -144,6 +157,7 @@ mod tests {
     use crate::domain::{DocumentId, Failure, FileId, Scope, Waiting, Wanted};
     use crate::outside::index::Facts;
     use crate::read::understanding::{Coverage, Learned, Progress};
+    use strum::IntoEnumIterator;
     use time::OffsetDateTime;
     use uuid::Uuid;
 
@@ -170,6 +184,46 @@ mod tests {
     #[test]
     fn the_committed_contract_is_the_one_the_routes_describe() -> Outcome {
         committed("../openapi.json", &format!("{}\n", contract().to_pretty_json()?))
+    }
+
+    fn named_in(described: &serde_json::Value, names: &mut Vec<String>) {
+        match described {
+            serde_json::Value::Object(fields) => {
+                if let Some(serde_json::Value::String(reference)) = fields.get("$ref") {
+                    names.extend(reference.strip_prefix("#/components/schemas/").map(str::to_owned));
+                }
+                fields.values().for_each(|field| named_in(field, names));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|item| named_in(item, names)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn every_schema_the_contract_names_is_in_it() -> Outcome {
+        let described = serde_json::to_value(contract())?;
+        let schemas = described.pointer("/components/schemas").and_then(serde_json::Value::as_object).ok_or("the contract holds no schemas")?;
+        let mut named = Vec::new();
+        named_in(&described, &mut named);
+        let missing: Vec<&String> = named.iter().filter(|name| !schemas.contains_key(name.as_str())).collect();
+        assert!(missing.is_empty(), "the contract names schemas it does not hold, add them to components(schemas(...)) of Contract: {missing:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn every_refusal_answers_with_a_status_the_contract_states() -> Outcome {
+        let described = serde_json::to_value(contract())?;
+        let operations = described.pointer("/paths").and_then(serde_json::Value::as_object).ok_or("the contract holds no paths")?;
+        for (path, methods) in operations {
+            for (method, operation) in methods.as_object().ok_or("a path holds no operations")? {
+                let answers = operation.pointer("/responses").and_then(serde_json::Value::as_object).ok_or("an operation states no answers")?;
+                for refused in super::refusal::RefusalStatus::iter().map(super::refusal::RefusalStatus::status) {
+                    assert!(answers.contains_key(refused.as_str()), "{method} {path} does not state the refusal status {refused}");
+                }
+                assert!(!answers.contains_key("default"), "{method} {path} states a default answer, which hides a status the contract does not name");
+            }
+        }
+        Ok(())
     }
 
     #[test]

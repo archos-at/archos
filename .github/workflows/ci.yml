@@ -765,6 +765,9 @@ jobs:
         run: task files:stores:up
       - name: The search index against the real stores
         run: task files:test:index
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: The service's behaviour against its contract (Schemathesis on the real stores)
+        run: task files:test:contract
       - name: Keep the crates for the next run
         if: github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'
         continue-on-error: true

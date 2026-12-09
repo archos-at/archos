@@ -112,6 +112,18 @@ tasks:
     cmds:
       - cargo test --locked -p service --test 'flow*' --test 'index*' {{.CLI_ARGS}}
 
+  files:test:contract:
+    desc: 'apps/files: Schemathesis property-tests every operation of apps/files/openapi.json against the running binary on the test stores and fails on any answer the contract does not allow, a 5xx included (NEEDS task files:stores:up, uv)'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    env:
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+    cmds:
+      - service/tests/contract.sh {{.CLI_ARGS}}
+
   files:test:proof:
     desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker and FILES_PROOF_PDFS, the folder of test PDFs; up to an hour)'
     deps: [files:toolchain]

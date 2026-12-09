@@ -1,65 +1,47 @@
+use super::answer::{Answered, Binary, FileBytes, Octets, Pdf, Zip};
 use super::caller::Caller;
 use super::refusal::Refusal;
-use super::wire::{Form, InForm, Link, LinkWanted, PdfWanted, Refused, ZipWanted};
+use super::values::{FileAt, RangeAsked};
+use super::wire::{Form, InForm, Link, LinkWanted, PdfWanted, ZipWanted};
 use super::zip::{self, Entry, LARGEST_ENTRY};
 use super::{App, UNKNOWN_MEDIA};
 use crate::domain::{File, FileId};
 use crate::read::form::{FormError, Original};
-use crate::storage::link::{LONGEST_SECONDS, Served};
+use crate::storage::link::Served;
 use crate::storage::store::StoreError;
 use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::http::HeaderMap;
+use axum::http::header::CONTENT_TYPE;
 use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::Arc;
 use time::{Duration, OffsetDateTime};
-use uuid::Uuid;
 
 const PDF: &str = "application/pdf";
-const ZIP: &str = "application/zip";
 const LOOSE_MOST: usize = 64 << 20;
 pub(super) const PACKED_AT_ONCE: usize = 10_000;
-pub(super) const LONGEST_PATH: usize = 1024;
 
-#[utoipa::path(
-    get,
-    path = "/v1/files/{id}/bytes",
-    params(("id" = Uuid, Path), InForm, ("range" = Option<String>, Header, description = "one range of bytes, e.g. bytes=0-1023")),
-    responses(
-        (status = 200, body = Vec<u8>, content_type = "application/octet-stream"),
-        (status = 206, body = Vec<u8>, content_type = "application/octet-stream"),
-        (status = "default", body = Refused),
-    )
-)]
+#[utoipa::path(get, path = "/v1/files/{id}/bytes", params(RangeAsked))]
 pub(super) async fn bytes(
     State(app): State<Arc<App>>,
     caller: Caller,
-    Path(id): Path<Uuid>,
+    Path(at): Path<FileAt>,
     Query(wanted): Query<InForm>,
-    headers: HeaderMap,
-) -> Result<Response, Refusal> {
-    let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
+    asked: RangeAsked,
+) -> Result<FileBytes, Refusal> {
+    let file = app.db.file(&caller.org, at.id).await?.ok_or(Refusal::NoSuchFile)?;
     let (key, media) = form_of(&app, &file, wanted.form).await?;
     let size = if key == file.key { u64::try_from(file.size).unwrap_or_default() } else { app.store.size(&key).await?.ok_or(FormError::NoSuchForm)? };
-    let asked = headers.get(RANGE).and_then(|value| value.to_str().ok());
-    let Some(part) = asked.and_then(|asked| range(asked, size)) else {
+    let Some(part) = asked.range.and_then(|asked| range(&asked, size)) else {
         let whole = app.store.stream(&key).await?;
-        return Ok(([(CONTENT_TYPE, media), (CONTENT_LENGTH, size.to_string()), (ACCEPT_RANGES, "bytes".to_owned())], Body::from_stream(whole)).into_response());
+        return Ok(FileBytes::Whole { media, size, body: Body::from_stream(whole) });
     };
     let part = part.ok_or(Refusal::NotInRange { size })?;
     let (first, last) = (part.start, part.end - 1);
     let piece = app.store.part(&key, part).await?;
-    let described = [
-        (CONTENT_TYPE, media),
-        (CONTENT_LENGTH, (last - first + 1).to_string()),
-        (ACCEPT_RANGES, "bytes".to_owned()),
-        (CONTENT_RANGE, format!("bytes {first}-{last}/{size}")),
-    ];
-    Ok((StatusCode::PARTIAL_CONTENT, described, Body::from_stream(piece)).into_response())
+    Ok(FileBytes::Part { media, first, last, size, body: Body::from_stream(piece) })
 }
 
 fn range(asked: &str, size: u64) -> Option<Option<Range<u64>>> {
@@ -88,36 +70,39 @@ async fn form_of(app: &App, file: &File, form: Form) -> Result<(String, String),
     })
 }
 
-#[utoipa::path(post, path = "/v1/files/{id}/link", params(("id" = Uuid, Path)), request_body = LinkWanted, responses((status = 200, body = Link), (status = "default", body = Refused)))]
-pub(super) async fn link(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>, Json(wanted): Json<LinkWanted>) -> Result<Json<Link>, Refusal> {
-    if !(1..=LONGEST_SECONDS).contains(&wanted.seconds) {
-        return Err(Refusal::BadLifetime);
-    }
-    let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
+#[utoipa::path(post, path = "/v1/files/{id}/link")]
+pub(super) async fn link(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Path(at): Path<FileAt>,
+    Json(wanted): Json<LinkWanted>,
+) -> Result<Answered<Link>, Refusal> {
+    let file = app.db.file(&caller.org, at.id).await?.ok_or(Refusal::NoSuchFile)?;
     let (key, media) = form_of(&app, &file, wanted.form).await?;
     let now = OffsetDateTime::now_utc().replace_nanosecond(0).unwrap_or(OffsetDateTime::now_utc());
-    let served = Served { key: &key, name: &wanted.name, inline: wanted.inline, media: &media, seconds: wanted.seconds };
-    Ok(Json(Link { url: app.signer.link(served).await?.into(), expires: now + Duration::seconds(i64::from(wanted.seconds)) }))
+    let seconds = wanted.seconds.get();
+    let served = Served { key: &key, name: &wanted.name, inline: wanted.inline, media: &media, seconds };
+    Ok(Answered(Link { url: app.signer.link(served).await?.into(), expires: now + Duration::seconds(i64::from(seconds)) }))
 }
 
-#[utoipa::path(post, path = "/v1/pdf", params(PdfWanted), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = Vec<u8>, content_type = "application/pdf"), (status = "default", body = Refused)))]
-pub(super) async fn pdf(State(app): State<Arc<App>>, _: Caller, Query(wanted): Query<PdfWanted>, headers: HeaderMap, body: Body) -> Result<Response, Refusal> {
+#[utoipa::path(post, path = "/v1/pdf", request_body(content = inline(Octets), content_type = "application/octet-stream"))]
+pub(super) async fn pdf(
+    State(app): State<Arc<App>>,
+    _: Caller,
+    Query(wanted): Query<PdfWanted>,
+    headers: HeaderMap,
+    body: Body,
+) -> Result<Binary<Pdf>, Refusal> {
     let media = headers.get(CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or(UNKNOWN_MEDIA).to_owned();
     let bytes = async { axum::body::to_bytes(body, LOOSE_MOST).await.map_err(|_| Refusal::from(StoreError::TooLarge(LOOSE_MOST as u64))) };
-    let pdf = app.forms.loose(&wanted.name, &media, bytes).await?;
-    Ok(([(CONTENT_TYPE, PDF)], pdf).into_response())
+    Ok(Binary::of(app.forms.loose(&wanted.name, &media, bytes).await?))
 }
 
-#[utoipa::path(post, path = "/v1/zip", request_body = ZipWanted, responses((status = 200, body = Vec<u8>, content_type = "application/zip"), (status = "default", body = Refused)))]
-pub(super) async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<ZipWanted>) -> Result<Response, Refusal> {
+#[utoipa::path(post, path = "/v1/zip")]
+pub(super) async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<ZipWanted>) -> Result<Binary<Zip>, Refusal> {
     let mut paths = HashSet::new();
-    let fits = |path: &str| {
-        let parts_fit = path.split('/').all(|part| !part.is_empty() && part != "." && part != "..");
-        path.len() <= LONGEST_PATH && parts_fit && !path.contains('\\') && !path.chars().any(char::is_control)
-    };
-    let files_fit = wanted.entries.iter().all(|entry| fits(&entry.path) && paths.insert(&entry.path));
-    let directories_fit = wanted.directories.iter().all(|directory| fits(directory) && paths.insert(directory));
-    if wanted.entries.is_empty() || wanted.entries.len() + wanted.directories.len() > PACKED_AT_ONCE || !files_fit || !directories_fit {
+    let distinct = wanted.entries.iter().map(|entry| &entry.path).chain(&wanted.directories).all(|path| paths.insert(path));
+    if wanted.entries.is_empty() || wanted.entries.len() + wanted.directories.len() > PACKED_AT_ONCE || !distinct {
         return Err(Refusal::BadEntries);
     }
     let ids: Vec<FileId> = wanted.entries.iter().map(|entry| entry.file).collect::<HashSet<_>>().into_iter().collect();
@@ -129,6 +114,7 @@ pub(super) async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted
         return Err(StoreError::TooLarge(LARGEST_ENTRY).into());
     }
     let key_of = |id: FileId| found.iter().find(|file| file.id == id).map(|file| file.key.clone()).unwrap_or_default();
-    let entries = wanted.entries.into_iter().map(|entry| Entry { key: key_of(entry.file), path: entry.path }).collect();
-    Ok(([(CONTENT_TYPE, ZIP)], Body::from_stream(zip::packed(app.store.clone(), wanted.directories, entries))).into_response())
+    let entries = wanted.entries.into_iter().map(|entry| Entry { key: key_of(entry.file), path: entry.path.into() }).collect();
+    let directories = wanted.directories.into_iter().map(String::from).collect();
+    Ok(Binary::of(Body::from_stream(zip::packed(app.store.clone(), directories, entries))))
 }
