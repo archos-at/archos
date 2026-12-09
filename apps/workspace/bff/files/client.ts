@@ -23,10 +23,10 @@ import type {
   FilesUsage,
   FilesZipWanted,
 } from '../files-contract/types.generated'
-import { FilesRefusal } from './refusal'
+import { FilesContractBroken, FilesRefusal } from './refusal'
 import { FILES_ROUTES } from './routes'
 
-export { FilesRefusal }
+export { FilesContractBroken, FilesRefusal }
 
 const ORGANIZATION_HEADER = 'x-organization-id'
 
@@ -110,12 +110,19 @@ async function ask(organizationId: string, route: Route, asked: Asked = {}): Pro
   if (ANSWERED_IN_BYTES.has(route)) clearTimeout(timer)
   if (response.ok) return response
   clearTimeout(timer)
-  const refused = filesRefusedSchema.safeParse(await response.json().catch(() => null))
-  throw new FilesRefusal(
-    route,
-    response.status,
-    refused.success ? refused.data : { error: 'unavailable', message: `the file service answered ${response.status}` }
-  )
+  const said = await response.text().catch(() => '')
+  const refused = filesRefusedSchema.safeParse(parsedOrNull(said))
+  if (refused.success) throw new FilesRefusal(route, response.status, refused.data)
+  if (response.status < 500) throw new FilesContractBroken(route, response.status, said)
+  throw new FilesRefusal(route, response.status, { error: 'unavailable', message: `the file service answered ${response.status}` })
+}
+
+function parsedOrNull(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
 }
 
 async function read<T>(schema: z.ZodType<T>, response: Promise<Response>): Promise<T> {

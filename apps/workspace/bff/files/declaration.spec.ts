@@ -66,6 +66,7 @@ function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument
       ...document,
     }),
     inTheBin: false,
+    ownFileId: document.fileId ?? FILE_ID,
     publishedFileId: null,
     publishedContentHash: null,
     digestFileId: null,
@@ -358,5 +359,29 @@ describe('declareDocuments', () => {
     await expect(declareDocuments(ORG, ['lost-bytes'])).resolves.toEqual([])
 
     expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
+  })
+
+  it('fails a document whose bytes never reached the file service as bytes_missing, and sends the service no declaration without a file', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'gone-before-the-switch', status: 'completed' }, { ownFileId: null }), row({ id: 'stored' })])
+
+    const answered = await declareDocuments(ORG, ['gone-before-the-switch', 'stored'], { readAgain: true })
+
+    expect(declared().map((document) => document.id)).toEqual(['stored'])
+    expect(answered.map((document) => document.id)).toEqual(['stored'])
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('gone-before-the-switch', ORG, 'bytes_missing')
+  })
+
+  it('fails only the document the service refuses as a bad request, as refused, and declares the rest', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'fine' }), row({ id: 'malformed' })])
+    vi.mocked(files.declareMany).mockRejectedValueOnce(new FilesRefusal('declare_many', 422, { error: 'bad_request', message: 'documents[1]: invalid' }))
+    vi.mocked(files.declare).mockImplementation(async (_organizationId, id, document) => {
+      if (id === 'malformed') throw new FilesRefusal('declare', 422, { error: 'bad_request', message: 'invalid' })
+      return filesDocument(id, { state: 'queued' }, { file: document.file })
+    })
+
+    const answered = await declareDocuments(ORG, ['fine', 'malformed'])
+
+    expect(answered.map((document) => document.id)).toEqual(['fine'])
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('malformed', ORG, 'refused')
   })
 })

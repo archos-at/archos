@@ -115,6 +115,11 @@ The service refuses (`400`) a scope without an office prefix (`proj_`,
 A document whose status is `quarantined` is not declared: only a reviewer's
 release or a re-screen moves it, and both set it to `uploaded` first.
 
+A document whose row names no file is not declared either: its bytes never
+reached the file service (`documents.file_id` is NULL on a row from before the
+switch whose object the copy job found gone, `adopt-stored.ts`). The row fails
+`bytes_missing`, so „Erneut lesen“ on it ends in a failure the person sees.
+
 Before sending, the web app writes on the row which file, round and content hash
 it declared (`metadata.filesFile`, `filesRound`, `ingestContentHash`;
 `stampDeclarations`). A state that comes back for another file is ignored, so an
@@ -129,6 +134,16 @@ state (Step 5). A told document carries its declaration back with the screening
 named only by its kind (`reading.screening.check`), never the office's terms.
 
 ### When a declaration fails
+
+The file service answers everything outside 2xx as a `Refused`; a request its
+contract does not allow (a body, path or query it cannot read) is `bad_request`.
+When it refuses a batch, the web app declares the documents one at a time: one
+refused `no_such_file` fails `bytes_missing`, one refused `bad_request` fails
+`refused` and is logged with the service's message, and the others are read.
+An answer outside 2xx that is no `Refused` is a 5xx the caller may retry
+(`503 FILES_UNAVAILABLE` with `Retry-After`) or, for a 4xx, a broken contract
+(`FilesContractBroken`): an internal error logged with its status and body,
+never reported as the service being unavailable.
 
 The bytes are stored and the row is written before the declaration, so a failed
 declaration loses nothing. The upload answers `uploaded` for that row; the
@@ -301,7 +316,7 @@ the file again can come out differently:
 |---|---|---|
 | `encrypted`, `unreadable`, `unsupported` | `deterministic` | only once the bytes changed (the service answers `read_again: false`) |
 | `bytes_missing`, `crashed`, `gave_up` | `transient` | yes |
-| `refused` (the model provider refused) | `configuration` | yes |
+| `refused` (the model provider, or the file service, refused) | `configuration` | yes |
 | held by the screening | `quarantined` | no: a reviewer decides (ADR-0086) |
 
 A refused „Erneut lesen“ answers 409 with `code: INGEST_WOULD_FAIL_AGAIN`. The

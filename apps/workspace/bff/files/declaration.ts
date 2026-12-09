@@ -27,6 +27,7 @@ import type {
   FilesFacts,
   FilesPriority,
   FilesProject,
+  FilesRefused,
   FilesScreening,
   FilesWanted,
 } from '../files-contract/types.generated'
@@ -43,6 +44,7 @@ export interface Declaring {
 
 const READ_ON_DECLARING: ReadonlySet<string> = new Set(['uploaded', 'failed', 'cancelled', 'stored'])
 const DECLARED_AT_ONCE = 200
+const FAILED_AS: Partial<Record<FilesRefused['error'], ReadingFailure>> = { no_such_file: 'bytes_missing', bad_request: 'refused' }
 
 interface Planned {
   row: DeclarableDocument
@@ -68,7 +70,7 @@ function wantedOf(row: DeclarableDocument, textHeld: boolean, declaring: Declari
   return kept ? 'kept' : 'searchable'
 }
 
-function planOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring): Planned | 'extract' | null {
+function planOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring): Planned | 'extract' | 'no file' | null {
   const { document } = row
   if (document.status === 'quarantined') return null
   const wanted = wantedOf(row, textHeld, declaring)
@@ -76,7 +78,8 @@ function planOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring
   const extract = ifc && wanted === 'searchable' && (declaring.readAgain || document.status === 'uploaded' || row.digestFileId === null)
   if (extract) return 'extract'
   const agentFile = document.authoredBy === 'user' ? null : row.publishedFileId
-  const file = (ifc ? row.digestFileId : null) ?? agentFile ?? document.fileId
+  const file = (ifc ? row.digestFileId : null) ?? agentFile ?? row.ownFileId
+  if (!file) return 'no file'
   const judgedHash = agentFile ? row.publishedContentHash : document.contentHash
   const round = declaredRoundOf(document) + (declaring.readAgain && wanted === 'searchable' ? 1 : 0)
   return { row, wanted, file, judgedHash, round }
@@ -156,8 +159,11 @@ async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promis
     try {
       answered.push(await files.declare(organizationId, one.id, one))
     } catch (error) {
-      if (!(error instanceof FilesRefusal) || error.refused.error !== 'no_such_file') throw error
-      await markDocumentIngestFailed(one.id, organizationId, 'bytes_missing')
+      if (!(error instanceof FilesRefusal)) throw error
+      const failure = FAILED_AS[error.refused.error]
+      if (!failure) throw error
+      if (failure === 'refused') console.error(`[files] declaring document ${one.id} was refused as a bad request: ${error.refused.message}`)
+      await markDocumentIngestFailed(one.id, organizationId, failure)
     }
   }
   return answered
@@ -181,6 +187,8 @@ export async function declareDocuments(
     const plan = planOf(row, textHeld.has(row.document.id), declaring)
     if (plan === 'extract') {
       if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row)
+    } else if (plan === 'no file') {
+      await markDocumentIngestFailed(row.document.id, organizationId, 'bytes_missing')
     } else if (plan) planned.push(plan)
   }
 
