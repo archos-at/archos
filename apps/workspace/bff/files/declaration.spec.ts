@@ -12,6 +12,7 @@ vi.mock('../analytics/ingest-events', () => ({ announceIngestStarted: vi.fn() })
 vi.mock('../documents/repository/ingest-state', () => ({
   listDeclarableDocuments: vi.fn(),
   markDocumentIngestFailed: vi.fn().mockResolvedValue(true),
+  markDocumentWithoutFile: vi.fn().mockResolvedValue(true),
   stampDeclarations: vi.fn(),
 }))
 vi.mock('../documents/repository/mutations', () => ({
@@ -38,7 +39,7 @@ import { heldAmong } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
 import { announceIngestStarted } from '../analytics/ingest-events'
-import { listDeclarableDocuments, markDocumentIngestFailed, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
+import { listDeclarableDocuments, markDocumentIngestFailed, markDocumentWithoutFile, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
 import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
 import { agentProvenance } from '../documents/version-ingest'
 import { findPublishedVersion } from '../documents/version-repository'
@@ -367,7 +368,7 @@ describe('declareDocuments', () => {
 
     expect(declared().map((document) => document.id)).toEqual(['stored'])
     expect(answered.map((document) => document.id)).toEqual(['stored'])
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('gone-before-the-switch', ORG, 'bytes_missing')
+    expect(markDocumentWithoutFile).toHaveBeenCalledWith('gone-before-the-switch', ORG)
   })
 
   it('fails only the document the service refuses as a bad request, as refused, and declares the rest', async () => {

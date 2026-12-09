@@ -118,7 +118,7 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
     expect(await stateOf(documentId)).toEqual({ status: 'pending', job: null, file: digest })
   })
 
-  it('fails a document whose bytes never reached the file service as bytes_missing on reading it again, and declares nothing for it', async () => {
+  it('fails a document whose bytes never reached the file service as bytes_missing that reading again cannot cure, and declares nothing for it', async () => {
     const [{ id }] = await run<{ id: string }>(sql`
       INSERT INTO documents (organization_id, created_by, filename, file_id, storage_key, collection_name, status, scope, content_type)
       VALUES (${ORG}, ${USER}, 'Übersicht_Baurecht_Wien.jpg', NULL, NULL, ${`archiv_${ORG}`}, 'completed', 'office_shelf', 'image/jpeg')
@@ -128,7 +128,9 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
     await tenancy.withSystemReader(ORG, 'ingestion', () => declareDocuments(ORG, [id], { readAgain: true }))
 
     expect(service.declared.slice(before)).toEqual([])
-    const [row] = await run<{ status: string; error_message: string | null }>(sql`SELECT status, error_message FROM documents WHERE id = ${id}::uuid`)
-    expect(row).toEqual({ status: 'failed', error_message: 'bytes_missing' })
+    const [row] = await run<{ status: string; error_message: string | null; ingest_failure_category: string | null; ingest_retryable: boolean | null }>(
+      sql`SELECT status, error_message, ingest_failure_category, ingest_retryable FROM documents WHERE id = ${id}::uuid`,
+    )
+    expect(row).toEqual({ status: 'failed', error_message: 'bytes_missing', ingest_failure_category: 'deterministic', ingest_retryable: false })
   })
 })
