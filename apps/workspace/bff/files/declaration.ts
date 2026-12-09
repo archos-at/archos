@@ -42,6 +42,7 @@ export interface Declaring {
 const READ_ON_DECLARING: ReadonlySet<string> = new Set(['uploaded', 'failed', 'cancelled', 'stored'])
 const DECLARED_AT_ONCE = 200
 const FAILED_AS: Partial<Record<FilesRefused['error'], ReadingFailure>> = { no_such_file: 'bytes_missing', bad_request: 'refused' }
+const CONTROL_CHARACTER = /\p{Cc}/gu
 
 interface Planned {
   row: DeclarableDocument
@@ -211,7 +212,7 @@ export async function declareDocuments(
       id: plan.row.document.id,
       file: plan.file,
       scope: plan.row.document.collectionName,
-      name: plan.row.document.filename,
+      name: plan.row.document.filename.replace(CONTROL_CHARACTER, ''),
       folder: (await resolveDocumentFolderPath(plan.row.document, organizationId)) ?? '',
       wanted: plan.wanted,
       round: plan.round,
