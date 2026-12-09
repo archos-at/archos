@@ -21,7 +21,15 @@ import { findPublishedVersion } from '../documents/version-repository'
 import { enqueueJob } from '../jobs-queue/enqueue'
 import { findOpenJobId } from '../jobs-queue/repository'
 import { filesScreeningFor } from '../upload-screening/service'
-import type { FilesDeclaredAs, FilesDocument, FilesFacts, FilesPriority, FilesProject, FilesScreening, FilesWanted } from '../files-contract/types.generated'
+import type {
+  FilesDeclaredAs,
+  FilesDocument,
+  FilesFacts,
+  FilesPriority,
+  FilesProject,
+  FilesScreening,
+  FilesWanted,
+} from '../files-contract/types.generated'
 import { applyFilesStates } from './changes'
 import { files, FilesRefusal } from './client'
 import type { ReadingFailure } from '../documents/reading-failure'

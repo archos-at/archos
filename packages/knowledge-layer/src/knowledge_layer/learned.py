@@ -7,6 +7,9 @@ from typing import Any
 from agent.common.files_contract import Coverage
 from agent.common.files_contract import Document
 from agent.common.files_contract import DocumentFacts
+from agent.common.files_contract import DocumentFailed
+from agent.common.files_contract import DocumentHeld
+from agent.common.files_contract import DocumentKept
 from agent.common.files_contract import DocumentSearchable
 from agent.knowledge import learned_revisions
 from agent.knowledge.leader_lock import keyed_lock
@@ -15,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 PASSAGES_READ = 4096
 REASONS = ("render_cap", "vision_failed", "transcription_failed", "transcription_cap")
-UNREAD_STATES = frozenset({"held", "failed", "kept"})
+SETTLED_UNREAD = (DocumentHeld, DocumentFailed, DocumentKept)
 
 
 class Outcome(StrEnum):
@@ -82,7 +85,7 @@ def _settled(document: Document) -> Outcome:
     if document.state == "forgotten":
         unregister_summary(document.scope, document.name, permanent=True, document_id=document.id)
         return Outcome.REMOVED
-    if document.state != "searchable" and document.state not in UNREAD_STATES:
+    if not isinstance(document, (DocumentSearchable, *SETTLED_UNREAD)):
         return Outcome.UNSETTLED
     if isinstance(document, DocumentSearchable) and _write(document):
         return Outcome.WRITTEN

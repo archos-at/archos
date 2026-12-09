@@ -66,7 +66,9 @@ class FakeFileService:
                 "the file service refused the call (404)", status=404, code=RefusalCode.no_such_file
             )
         if declared.name in self.refused_names:
-            raise FileServiceRefusedError("the file service refused the call (422)", status=422, code="refused")
+            raise FileServiceRefusedError(
+                "the file service refused the call (422)", status=422, code=RefusalCode.bad_request
+            )
         before = self.documents.get(document_id)
         self.declarations.append((organization_id, document_id, declared))
         told = _told(declared)

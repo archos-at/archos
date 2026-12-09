@@ -120,14 +120,7 @@ def test_wanted_pages_ask_only_for_the_windows_that_hold_them(service: StandIn) 
 
 
 def test_what_a_model_read_on_a_page_arrives_typed(service: StandIn) -> None:
-    read = {
-        "page": 1,
-        "title_block": {},
-        "transcript": "Abgeschrieben",
-        "depiction": {"words": "Grundriss Erdgeschoss", "regions": []},
-        "look": {"needs_looking": 0.9, "settled_by": "model", "reading": "describe", "kind": "drawing"},
-    }
-    service.hold(pages=[page(1, "", read)])
+    service.hold(pages=[page(1, "", kind="drawing", transcript="Abgeschrieben", depicted="Grundriss Erdgeschoss")])
 
     (served,) = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5).pages
 

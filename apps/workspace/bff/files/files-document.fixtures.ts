@@ -1,4 +1,11 @@
-import type { FilesDocument, FilesDocumentFacts, FilesLearned, FilesState, FilesTypeTag, FilesVerdict } from '../files-contract/types.generated'
+import type {
+  FilesDocument,
+  FilesDocumentFacts,
+  FilesLearned,
+  FilesState,
+  FilesTypeTag,
+  FilesVerdict,
+} from '../files-contract/types.generated'
 
 export const FILE_ID = '00000000-0000-4000-8000-000000000065'
 export const SHA = 'ab'.repeat(32)
