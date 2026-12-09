@@ -37,7 +37,7 @@ describe('withholdText', () => {
 
     expect(markDocumentNotIndexed).toHaveBeenCalledWith('doc-1', 'org-1')
     expect(deleteSearchFacets).toHaveBeenCalledWith('org-1', 'doc-1')
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
     expect(rowsAtDeclare).toEqual([2])
   })
 
@@ -63,7 +63,7 @@ describe('declareTextUse', () => {
   it('declares the copy again: a released text, a changed licence mark and a new edition travel in the declaration', async () => {
     expect(await declareTextUse(MANAGER, 'doc-1')).toBe(true)
 
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
     expect(markDocumentNotIndexed).not.toHaveBeenCalled()
   })
 

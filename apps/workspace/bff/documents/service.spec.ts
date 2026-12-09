@@ -734,7 +734,7 @@ describe('renameDocument', () => {
 
     expect(result).toEqual({ id: 'doc-1', filename: 'plan.pdf', displayName: 'Einreichplan.pdf' })
     expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith('org-1', expect.anything(), 'doc-1', 'Einreichplan.pdf', expect.any(String))
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
@@ -768,7 +768,7 @@ describe('renameDocument', () => {
     await renameDocument(session, 'doc-1', null, request())
 
     expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith('org-1', expect.anything(), 'doc-1', null, expect.any(String))
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
   })
 
   it('refuses a name another document in the same folder holds (409 name_conflict), and declares nothing', async () => {
