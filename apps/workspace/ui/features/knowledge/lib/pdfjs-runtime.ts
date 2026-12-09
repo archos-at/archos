@@ -1,18 +1,38 @@
 import type * as PdfjsModule from 'pdfjs-dist'
-import type { PDFPageProxy } from 'pdfjs-dist'
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { RawTextItem } from './pdf-text-chunks'
 
 export type Pdfjs = typeof PdfjsModule
 
 const ASSET_BASE = '/pdfjs/'
 
+const SYNCHRONOUS_METHODS: ReadonlySet<PropertyKey> = new Set(['cachedPageNumber'])
+
+const inertOnceDestroyed = (doc: PDFDocumentProxy): PDFDocumentProxy =>
+  new Proxy(doc, {
+    get(target, property) {
+      const value: unknown = Reflect.get(target, property, target)
+      if (typeof value !== 'function') return value
+      return (...args: unknown[]): unknown =>
+        target.loadingTask.destroyed && !SYNCHRONOUS_METHODS.has(property)
+          ? new Promise<never>(() => {})
+          : Reflect.apply(value, target, args)
+    },
+  })
+
+const openingInertOnceDestroyed = (task: PDFDocumentLoadingTask): PDFDocumentLoadingTask => {
+  const opened = task.promise.then(inertOnceDestroyed)
+  opened.catch(() => {})
+  return Object.defineProperty(task, 'promise', { value: opened })
+}
+
 let runtime: Promise<Pdfjs> | null = null
 
 export const loadPdfjs = (): Promise<Pdfjs> => {
   runtime ??= import('pdfjs-dist/legacy/build/pdf.mjs')
-    .then((pdfjs: Pdfjs) => {
+    .then((pdfjs: Pdfjs): Pdfjs => {
       pdfjs.GlobalWorkerOptions.workerSrc = `${ASSET_BASE}pdf.worker.min.mjs`
-      return pdfjs
+      return { ...pdfjs, getDocument: (source) => openingInertOnceDestroyed(pdfjs.getDocument(source)) }
     })
     .catch((error: unknown) => {
       runtime = null

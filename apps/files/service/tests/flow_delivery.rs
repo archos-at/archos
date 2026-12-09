@@ -736,8 +736,8 @@ async fn flow_delivery_a_word_file_and_a_dxf_become_passages_through_their_pdf_f
     world.close().await
 }
 
-fn photo() -> Fallible<Vec<u8>> {
-    Ok(reader::Pdf::open(pdf::of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
+fn scan() -> Fallible<Vec<u8>> {
+    Ok(reader::Pdf::open(pdf::of(&[("Baustelle", 0)]))?.render(1, 1240)?.jpeg(80)?)
 }
 
 fn sent_by(asked: &[(String, String, String)], route: &str) -> Vec<String> {
@@ -837,7 +837,7 @@ async fn flow_delivery_an_office_without_a_decision_model_has_its_scans_transcri
     let world = World::open(&[]).await?;
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
-    let scan = world.read(OWN_KEY_ORG, "Scan.jpg", "image/jpeg", photo()?).await?;
+    let scan = world.read(OWN_KEY_ORG, "Scan.jpg", "image/jpeg", scan()?).await?;
     let plans = world.read(OWN_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf::of(&PAGES)).await?;
     let covered = |document: &Value| -> Vec<Value> {
         ["pages", "text", "transcribed", "drawings", "drawings_read", "not_read"]

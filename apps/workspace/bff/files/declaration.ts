@@ -16,6 +16,7 @@ import { agentProvenance } from '../documents/version-ingest'
 import { findPublishedVersion } from '../documents/version-repository'
 import { enqueueJob } from '../jobs-queue/enqueue'
 import { findOpenJobId } from '../jobs-queue/repository'
+import type { BimExtractPayload } from '../jobs-queue/types'
 import { filesScreeningFor } from '../upload-screening/service'
 import { fileOf } from '../documents/file-of'
 import type {
@@ -42,6 +43,7 @@ export interface Declaring {
 const READ_ON_DECLARING: ReadonlySet<string> = new Set(['uploaded', 'failed', 'cancelled', 'stored'])
 const DECLARED_AT_ONCE = 200
 const FAILED_AS: Partial<Record<FilesRefused['error'], ReadingFailure>> = { no_such_file: 'bytes_missing', bad_request: 'refused' }
+const CONTROL_CHARACTER = /\p{Cc}/gu
 
 interface Planned {
   row: DeclarableDocument
@@ -80,6 +82,13 @@ function planOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring
   const judgedHash = agentFile ? row.publishedContentHash : document.contentHash
   const round = declaredRoundOf(document) + (declaring.readAgain && wanted === 'searchable' ? 1 : 0)
   return { row, wanted, file, judgedHash, round }
+}
+
+async function releasedSha256Of(organizationId: string, plan: Planned): Promise<string | null> {
+  const { document } = plan.row
+  if (!document.contentHash || document.screeningReleasedHash !== document.contentHash) return null
+  if (plan.file === document.fileId) return document.contentHash.replace(/^sha256:/, '')
+  return (await files.file(organizationId, plan.file))?.sha256 ?? null
 }
 
 function readsOnDeclaring(planned: Planned, declaring: Declaring): boolean {
@@ -122,21 +131,14 @@ async function factsOf(organizationId: string, planned: Planned, projects: Map<s
   return facts
 }
 
-async function startExtraction(organizationId: string, row: DeclarableDocument, fileId: string): Promise<void> {
+async function startExtraction(organizationId: string, row: DeclarableDocument, fileId: string, priority: FilesPriority): Promise<void> {
   const { document } = row
   await markDocumentProcessing(document.id, organizationId)
   await withTenant({ organizationId }, async () => {
     const matching = { documentId: document.id, fileId }
     const open = await findOpenJobId({ kind: 'bim_extract', organizationId, matching })
-    const jobId =
-      open ??
-      (
-        await enqueueJob({
-          kind: 'bim_extract',
-          organizationId,
-          payload: { projectId: document.projectId, documentId: document.id, filename: document.filename, fileId },
-        })
-      ).jobId
+    const payload: BimExtractPayload = { projectId: document.projectId, documentId: document.id, filename: document.filename, fileId, priority }
+    const jobId = open ?? (await enqueueJob({ kind: 'bim_extract', organizationId, payload })).jobId
     await setDocumentBackgroundJob(document.id, organizationId, jobId)
   })
 }
@@ -198,6 +200,7 @@ export async function declareDocuments(
   documentIds: readonly string[],
   declaring: Declaring = {}
 ): Promise<FilesDocument[]> {
+  const priority = declaring.priority ?? 'normal'
   const rows = await listDeclarableDocuments(organizationId, [...new Set(documentIds)])
   const textHeld = await textHeldAmong(organizationId, rows)
 
@@ -209,7 +212,7 @@ export async function declareDocuments(
   for (const row of rows) {
     const plan = planOf(row, textHeld.has(row.document.id), declaring)
     if (plan === 'extract') {
-      if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row, fileOf(row.document))
+      if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row, fileOf(row.document), priority)
     } else if (plan === 'no file') {
       await markDocumentWithoutFile(row.document.id, organizationId, 'declaration')
     } else if (plan) planned.push(plan)
@@ -225,7 +228,7 @@ export async function declareDocuments(
 
   let screening: FilesScreening[]
   try {
-    screening = await Promise.all(planned.map(({ row }) => filesScreeningFor(organizationId, row.document)))
+    screening = await Promise.all(planned.map(async (plan) => filesScreeningFor(organizationId, await releasedSha256Of(organizationId, plan))))
   } catch (error) {
     await failAll(organizationId, reading, 'dispatch_failed')
     throw error
@@ -237,12 +240,12 @@ export async function declareDocuments(
       id: plan.row.document.id,
       file: plan.file,
       scope: plan.row.document.collectionName,
-      name: plan.row.document.filename,
+      name: plan.row.document.filename.replace(CONTROL_CHARACTER, ''),
       folder: (await resolveDocumentFolderPath(plan.row.document, organizationId)) ?? '',
       wanted: plan.wanted,
       round: plan.round,
       reading: {
-        priority: declaring.priority ?? 'normal',
+        priority,
         facts: await factsOf(organizationId, plan, projects),
         screening: screening[index],
       },

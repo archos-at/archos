@@ -1,6 +1,6 @@
 use crate::api::health::Heartbeat;
 use crate::config::Patience;
-use crate::domain::{Document, Failure, Outcome};
+use crate::domain::{Claims, Document, Failure, Outcome};
 use crate::observe::meters;
 use crate::read::attempt::{self, Hands};
 use crate::storage::db::Db;
@@ -18,6 +18,7 @@ pub(crate) struct Runner {
     pub(crate) hands: Hands,
     pub(crate) wake: Arc<Notify>,
     pub(crate) at_once: usize,
+    pub(crate) claims: Claims,
     pub(crate) lease: Duration,
     pub(crate) deadline: Duration,
     pub(crate) patience: Patience,
@@ -30,7 +31,7 @@ impl Runner {
         while !*stop.borrow() {
             self.heartbeat.beat();
             attempt::probe(&self.hands).await;
-            let claimed = match self.hands.db.claim(free.available_permits() as i64, self.lease).await {
+            let claimed = match self.hands.db.claim(free.available_permits() as i64, self.lease, self.claims).await {
                 Ok(claimed) => claimed,
                 Err(error) => {
                     error!(%error, "work could not be claimed");
