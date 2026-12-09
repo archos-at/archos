@@ -7,7 +7,8 @@ use hayro::vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, Tar
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
-use image::{ExtendedColorType, ImageEncoder, ImageError, RgbImage, imageops};
+use image::{ExtendedColorType, ImageEncoder, ImageError, ImageReader, RgbImage, imageops};
+use std::io::Cursor;
 
 const MAX_SIDE: u32 = 16_000;
 const FINEST: f32 = 1200.0 / 72.0;
@@ -62,6 +63,10 @@ fn raster(drawn: &Pixmap) -> Option<Raster> {
 impl Raster {
     pub fn decode(bytes: &[u8]) -> Result<Self, ImageError> {
         image::load_from_memory(bytes).map(|picture| Self { pixels: picture.into_rgb8() })
+    }
+
+    pub fn dimensions(bytes: &[u8]) -> Result<(u32, u32), ImageError> {
+        ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_dimensions()
     }
 
     pub fn width(&self) -> u32 {

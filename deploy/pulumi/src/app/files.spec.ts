@@ -210,6 +210,10 @@ describe("files", () => {
     expect(env.find((e) => e.name === "FILES_MAX_BYTES")?.value).toBe(String(512 * 1024 ** 2));
   });
 
+  it("gives the page drawings another quarter of its memory, beside the file bytes", async () => {
+    expect(env.find((e) => e.name === "FILES_DRAWING_BYTES")?.value).toBe(String(512 * 1024 ** 2));
+  });
+
   it("reserves its pool for each replica and one surge replica in the Postgres connection budget", async () => {
     const { pgConnectionBudget } = await import("../config/pg-connection-budget");
     const { loadConfig } = await import("../config");

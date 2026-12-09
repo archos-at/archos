@@ -12,6 +12,7 @@ use crate::outside::index::Index;
 use crate::outside::office_key::OfficeKeys;
 use crate::outside::provider::Provider;
 use crate::read::attempt::{Hands, Office};
+use crate::read::drawings::Drawings;
 use crate::read::form::{Converters, Forms};
 use crate::read::picture::Opened;
 use crate::read::queue::Runner;
@@ -83,12 +84,18 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let heard: Vec<_> = listeners.iter().filter(|(_, url)| url.is_some()).map(|_| Arc::new(Notify::new())).collect();
     let news = News::to(&heard);
     let breakers = Breakers::new(config.patience);
+    let drawings = Drawings::new(config.drawing_bytes);
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
         embedder: Embedder::new(provider.clone(), config.embedding),
         index: Index::new(config.index)?,
-        understander: Understander { asker: provider, models: config.models, limits: Limits { at_once: config.pages_at_once, ..Limits::default() } },
+        understander: Understander {
+            asker: provider,
+            models: config.models,
+            limits: Limits { at_once: config.pages_at_once, ..Limits::default() },
+            drawings: drawings.clone(),
+        },
         tracer,
         forms: forms.clone(),
         office,
@@ -133,6 +140,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         forms,
         signer,
         opened,
+        drawings,
         heartbeat,
         meters,
     });

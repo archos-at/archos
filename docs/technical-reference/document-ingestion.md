@@ -211,6 +211,9 @@ streams in after it while the state stays `reading`:
 - Every page that is not plain text is drawn once and looked at by the decision
   model; a page whose look asks for it is described or transcribed as soon as
   its own look returns, at most `FILES_PAGES_AT_ONCE` pages of one file at a time.
+  Drawing waits for room in `FILES_DRAWING_BYTES`, sized by the page and its
+  largest picture, and the drawn page keeps a share until its model answers; a
+  page larger than the whole room is `undrawable`.
   A busy provider halves that number for the file and the page is asked again
   later; the file's other pages go on.
 - A described drawing's passages go into the index as each description returns.

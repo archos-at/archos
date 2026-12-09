@@ -26,6 +26,7 @@ type EnvVar = k8s.types.input.core.v1.EnvVar;
 
 const MEMORY_GIB = 2;
 const FILE_BYTES_PER_MEMORY = 1 / 4;
+const DRAWING_BYTES_PER_MEMORY = 1 / 4;
 
 export const FILES_CHANGES_PATH = "/api/internal/files/changed";
 export const FILES_AGENT_CHANGES_PATH = "/v1/documents/learned";
@@ -45,6 +46,7 @@ export const FILES = {
     limits: { cpu: "2", memory: `${MEMORY_GIB}Gi` },
   },
   maxBytes: MEMORY_GIB * 1024 ** 3 * FILE_BYTES_PER_MEMORY,
+  drawingBytes: MEMORY_GIB * 1024 ** 3 * DRAWING_BYTES_PER_MEMORY,
 } as const;
 
 export const FILES_MIGRATIONS_DIR = resolve(__dirname, "../../../../apps/files/service/migrations");
@@ -95,6 +97,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
     { name: "FILES_READ_DEADLINE_SECONDS", value: String(FILES.readDeadlineSeconds) },
     { name: "FILES_MAX_BYTES", value: String(FILES.maxBytes) },
+    { name: "FILES_DRAWING_BYTES", value: String(FILES.drawingBytes) },
     { name: "FILES_PAGES_AT_ONCE", value: String(FILES.pagesAtOnce) },
     { name: "FILES_MODEL_CALLS_AT_ONCE", value: String(FILES.modelCallsAtOnce) },
     { name: "FILES_MODEL_CALLS_PER_KEY", value: String(FILES.modelCallsPerKey) },
