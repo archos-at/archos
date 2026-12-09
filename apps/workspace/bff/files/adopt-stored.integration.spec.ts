@@ -220,6 +220,21 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     expect(await one(sql`SELECT raw_file_id, raw_storage_key FROM inbound_mails WHERE id = ${mail}::uuid`)).toEqual({ raw_file_id: null, raw_storage_key: null })
   })
 
+  it('stops at a file service it cannot reach, leaving every row as it was, rather than counting each as failed', async () => {
+    const { files, FilesUnreachable } = await import('@/lib/files/client')
+    const key = keyed('unreached.pdf')
+    service.held.add(`${BUCKET}/${key}`)
+    const document = await seedDocument(key)
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }) })
+    vi.mocked(files.adopt).mockRejectedValueOnce(new FilesUnreachable('upload', 'ENOTFOUND', fetchFailed))
+
+    await expect(adopting.adoptStoredObjects()).rejects.toBeInstanceOf(FilesUnreachable)
+
+    expect(await one(sql`SELECT file_id, storage_key FROM documents WHERE id = ${document}::uuid`)).toEqual({ file_id: null, storage_key: key })
+    expect(service.declared).toEqual([])
+    await adopting.adoptStoredObjects()
+  })
+
   it('moves nothing twice: a second run finds every row settled', async () => {
     const key = keyed('twice.pdf')
     service.held.add(`${BUCKET}/${key}`)

@@ -6,6 +6,7 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createSql } from './app-database.js'
+import { databaseUnavailableCode } from './database-unavailable.js'
 
 describe('createSql', () => {
   it('refuses to start without the app database', () => {
@@ -16,6 +17,17 @@ describe('createSql', () => {
     const sql = createSql({ APP_DATABASE_URL: 'postgres://app_rw@127.0.0.1:1/app' })
 
     expect(sql.options.prepare).toBe(false)
+    await sql.end()
+  })
+
+  it('names a transaction that could not connect as the database, and a fetch failure as not', async () => {
+    const sql = createSql({ APP_DATABASE_URL: 'postgres://app_rw@127.0.0.1:1/app' })
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8700'), { code: 'ECONNREFUSED' }) })
+
+    const never = await sql.begin(async () => undefined).catch((error) => error)
+
+    expect(databaseUnavailableCode(never)).toBe('ECONNREFUSED')
+    expect(databaseUnavailableCode(fetchFailed)).toBeUndefined()
     await sql.end()
   })
 

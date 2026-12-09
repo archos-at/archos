@@ -6,7 +6,7 @@ import { withPlatformAccess, withSystemReader } from '@/lib/db/tenant-context'
 import { declareOrLeaveToReconcile } from '@/lib/documents/declare-changed'
 import { markDocumentWithoutFile } from '@/lib/documents/repository/failing'
 import { FEEDBACK_HOME, projectHome } from './blobs'
-import { FilesRefusal, files } from './client'
+import { FilesRefusal, FilesUnreachable, files } from './client'
 import type { Declaring } from './declaration'
 import { homeOf, type Housed } from './home'
 
@@ -224,6 +224,7 @@ async function adoptStore(store: ObjectStore, batch: number, declared: Map<strin
         declared.set(row.organization_id, (declared.get(row.organization_id) ?? new Set()).add(row.document_id))
       }
     } catch (error) {
+      if (error instanceof FilesUnreachable) throw error
       count.failed += 1
       console.error(`[files] ${name(store)} of row ${row.id} was not moved:`, error instanceof FilesRefusal ? error.message : error)
     }

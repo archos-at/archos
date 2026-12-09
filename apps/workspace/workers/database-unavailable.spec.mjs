@@ -4,16 +4,18 @@
  */
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  BeginFailed,
   UNAVAILABLE_DRIVER_CODES,
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
   isDatabaseUnavailableCode,
+  namingBeginFailures,
 } from './database-unavailable.js'
 import { databaseUnavailableCode as appDatabaseUnavailableCode } from '../bff/db/errors'
 import { classifyConsoleRecord } from '../observability/otel-logs.js'
-import { parseSource, ts, walk } from '../tests/test-utils/source-ast'
+import { calleeName, callsTo, parseSource, productionSources, ts, walk } from '../tests/test-utils/source-ast'
 import { srcEntries, srcPath } from '../tests/test-utils/source-tree'
 
 const UI_ROOT = path.resolve(__dirname, '..')
@@ -39,6 +41,48 @@ describe('databaseUnavailableCode', () => {
   it('finds it on a worker’s bare postgres.js error', () => {
     const shutdown = Object.assign(new Error('the database system is starting up'), { code: '57P03' })
     expect(databaseUnavailableCode(shutdown)).toBe('57P03')
+  })
+
+  it('finds a socket errno on the error postgres.js rejects a query with, which it marks with the query', () => {
+    const refused = Object.defineProperties(Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' }), {
+      query: { value: 'select 1' },
+      parameters: { value: [] },
+    })
+    expect(databaseUnavailableCode(refused)).toBe('ECONNREFUSED')
+  })
+
+  it('finds a socket errno under a transaction that failed before its body ran', () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
+    expect(databaseUnavailableCode(new BeginFailed(refused))).toBe('ECONNREFUSED')
+  })
+
+  it.each(UNAVAILABLE_ERRNOS)('is undefined for a fetch that failed with %s, which is no database', (code) => {
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error(`getaddrinfo ${code} files`), { code }) })
+    expect(databaseUnavailableCode(fetchFailed)).toBeUndefined()
+    expect(databaseUnavailableCode(Object.assign(new Error(`connect ${code}`), { code }))).toBeUndefined()
+  })
+
+  it('is undefined for a fetch failure thrown inside a transaction body, which began', async () => {
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8700'), { code: 'ECONNREFUSED' }) })
+    const sql = namingBeginFailures({ begin: async (body) => body({}) })
+
+    const thrown = await sql.begin(async () => { throw fetchFailed }).catch((error) => error)
+
+    expect(thrown).toBe(fetchFailed)
+    expect(databaseUnavailableCode(thrown)).toBeUndefined()
+  })
+
+  it('names a transaction that failed before its body ran, and passes the mode on', async () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
+    const begin = vi.fn(async () => { throw refused })
+    const sql = namingBeginFailures({ begin })
+
+    const thrown = await sql.begin('read only', async () => undefined).catch((error) => error)
+
+    expect(begin).toHaveBeenCalledWith('read only', expect.any(Function))
+    expect(thrown).toBeInstanceOf(BeginFailed)
+    expect(thrown.cause).toBe(refused)
+    expect(databaseUnavailableCode(thrown)).toBe('ECONNREFUSED')
   })
 
   it('is undefined for a bad query and for anything that is not an error', () => {
@@ -76,19 +120,30 @@ describe('the log bridge reads the same code set', () => {
   })
 })
 
+const SCRIPT_EXTENSIONS = new Set(['js', 'cjs', 'mjs', 'ts', 'tsx'])
+
+const isScript = (file) => SCRIPT_EXTENSIONS.has(path.extname(file).slice(1)) && !/\.(spec|test)\./.test(file)
+
+function filesUnder(entry) {
+  const full = path.join(UI_ROOT, entry)
+  if (statSync(full).isFile()) return [entry]
+  return readdirSync(full).flatMap((name) => (name === 'node_modules' ? [] : filesUnder(path.join(entry, name))))
+}
+
+describe('every postgres client we run', () => {
+  it('is wrapped in namingBeginFailures, so a transaction that never began reads as the database', () => {
+    const served = [...productionSources(UI_ROOT), ...['purger', 'workers'].flatMap(filesUnder).filter(isScript)]
+    const bare = served.filter((file) =>
+      callsTo(parseSource(file, UI_ROOT), 'postgres').some((call) => !(ts.isCallExpression(call.parent) && calleeName(call.parent) === 'namingBeginFailures')),
+    )
+    expect(bare).toEqual([])
+  })
+})
+
 describe('the code set is spelled once', () => {
   const SPELLED = /CONNECTION_DESTROYED|^57P0\d$|57P0\[|08\[0-9A-Z\]/
-  const SCRIPT_EXTENSIONS = new Set(['js', 'cjs', 'mjs', 'ts', 'tsx'])
   const SCANNED_DIRS = ['purger', 'workers', 'observability']
   const HOME = path.join('workers', 'database-unavailable')
-
-  const isScript = (file) => SCRIPT_EXTENSIONS.has(path.extname(file).slice(1)) && !/\.(spec|test)\./.test(file)
-
-  function filesUnder(entry) {
-    const full = path.join(UI_ROOT, entry)
-    if (statSync(full).isFile()) return [entry]
-    return readdirSync(full).flatMap((name) => (name === 'node_modules' ? [] : filesUnder(path.join(entry, name))))
-  }
 
   function spellings(source) {
     const found = []

@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { importJWK, jwtVerify } from 'jose'
-import { FILES_PATIENCE_MS, FilesContractBroken, FilesRefusal, files } from './client'
+import { FILES_PATIENCE_MS, FilesContractBroken, FilesRefusal, FilesUnreachable, files } from './client'
 
 const ORGANIZATION = 'org_one'
 const SIGNING_KEY = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
@@ -131,7 +131,33 @@ describe('the file service client', () => {
     expect((broken as FilesContractBroken).message).toContain('documents[0].file: invalid type: null')
   })
 
-  it('gives up on a service that does not answer, as unavailable', async () => {
+  it.each([
+    ['ECONNREFUSED', Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8700'), { code: 'ECONNREFUSED' })],
+    ['ENOTFOUND', Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' })],
+    ['UND_ERR_SOCKET', Object.assign(new Error('other side closed'), { name: 'SocketError', code: 'UND_ERR_SOCKET' })],
+  ])('reports a service it cannot reach (%s) as unreachable, with the route and the socket code', async (code, cause) => {
+    const fetchFailed = new TypeError('fetch failed', { cause })
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(fetchFailed)))
+
+    const unreachable = await files.adoptable(ORGANIZATION, { key: 'org/one/plan.pdf', bucket: null }).catch((error: unknown) => error)
+
+    expect(unreachable).toBeInstanceOf(FilesUnreachable)
+    expect(unreachable).toMatchObject({ route: 'adoptable_object', reason: code, cause: fetchFailed })
+  })
+
+  it('passes on a fetch that failed for no transport reason, and one the caller aborted', async () => {
+    const badUrl = new TypeError('Failed to parse URL from http://files internal', { cause: Object.assign(new TypeError('Invalid URL'), { code: 'ERR_INVALID_URL' }) })
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(badUrl)))
+    expect(await files.usage(ORGANIZATION).catch((error: unknown) => error)).toBe(badUrl)
+
+    const stop = new AbortController()
+    stop.abort()
+    const aborted = new DOMException('This operation was aborted', 'AbortError')
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(aborted)))
+    expect(await files.bytes(ORGANIZATION, FILE, { signal: stop.signal }).catch((error: unknown) => error)).toBe(aborted)
+  })
+
+  it('gives up on a service that does not answer, as unreachable', async () => {
     vi.useFakeTimers()
     vi.stubGlobal(
       'fetch',
@@ -146,9 +172,8 @@ describe('the file service client', () => {
     const refusal = await asked
     vi.useRealTimers()
 
-    expect(refusal).toBeInstanceOf(FilesRefusal)
-    expect((refusal as FilesRefusal).status).toBe(504)
-    expect((refusal as FilesRefusal).refused.error).toBe('unavailable')
+    expect(refusal).toBeInstanceOf(FilesUnreachable)
+    expect(refusal).toMatchObject({ route: 'states', reason: 'TIMEOUT' })
   })
 
   it('stops waiting for the bytes once they begin to arrive', async () => {
