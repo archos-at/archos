@@ -140,6 +140,12 @@ describe('documentActionEntries', () => {
     expect(ids({ ...DOCUMENT, status: 'completed' }, { canManage: false })).not.toContain('reingest')
   })
 
+  it('offers no retry of a failure the service said would fail the same way, as the preview does not', () => {
+    expect(reingestOffer({ status: 'failed', retryable: false })).toBeNull()
+    expect(ids({ ...DOCUMENT, status: 'failed', retryable: false })).not.toContain('reingest')
+    expect(reingestOffer({ status: 'failed', retryable: true })).toBe('retry')
+  })
+
   it('keeps agent-authored documents to their own rules', () => {
     expect(ids({ ...DOCUMENT, status: 'completed', authoredBy: 'agent' })).not.toContain('reingest')
     expect(ids({ ...DOCUMENT, status: 'stored', authoredBy: 'agent' })).not.toContain('reingest')
