@@ -9,6 +9,7 @@ mod tables;
 mod text;
 
 use hayro::hayro_interpret::InterpreterCache;
+use hayro::hayro_syntax::object::{Array, Stream};
 use hayro::hayro_syntax::{LoadPdfError, Pdf as Parsed};
 use serde::Serialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -17,6 +18,8 @@ const DRAWING: f32 = 2.0;
 pub const MOST_PAGES: usize = 10_000;
 pub const LARGEST_CONTENT: usize = 64 << 20;
 pub const KEPT_CONTENT: usize = 8 << 20;
+const CONTENT_EXPANSION: u64 = 10;
+const READING_OVERHEAD: u64 = 16 << 20;
 
 pub use footprint::Footprint;
 pub use geometry::{Rect, SMALLEST_PART};
@@ -204,8 +207,19 @@ impl Pdf {
     }
 
     pub fn footprint(&self, number: u32) -> Result<Footprint, PageError> {
+        let parsed = self.parsed_again(number)?;
+        let (page, _) = source(&parsed, number)?;
+        guarded(number, || footprint::measured(page, &InterpreterCache::new()))
+    }
+
+    pub fn reading_bytes(&self) -> u64 {
+        let largest = guarded(0, || self.parsed.pages().iter().map(content_bytes).max().unwrap_or(0)).unwrap_or(LARGEST_CONTENT as u64);
+        KEPT_CONTENT as u64 + largest + READING_OVERHEAD
+    }
+
+    pub fn page_reading_bytes(&self, number: u32) -> Result<u64, PageError> {
         let page = self.parsed.pages().get(index_of(number)?).ok_or(PageError::OutOfRange(number))?;
-        guarded(number, || footprint::of(page))
+        Ok(guarded(number, || content_bytes(page))? + READING_OVERHEAD)
     }
 
     pub fn linework(&self, number: u32) -> Result<Linework, PageError> {
@@ -215,15 +229,21 @@ impl Pdf {
     }
 
     pub fn render(&self, number: u32, long_side: u32) -> Result<Raster, PageError> {
-        let parsed = self.parsed_again(number)?;
-        let (page, _) = source(&parsed, number)?;
-        guarded(number, || render::render(page, long_side))?.ok_or(PageError::TooLarge(number))
+        self.render_measured(number, &self.footprint(number)?, None, long_side)
     }
 
     pub fn render_part(&self, number: u32, shares: Rect, long_side: u32) -> Result<Raster, PageError> {
+        self.render_measured(number, &self.footprint(number)?, Some(shares), long_side)
+    }
+
+    pub fn render_measured(&self, number: u32, footprint: &Footprint, part: Option<Rect>, long_side: u32) -> Result<Raster, PageError> {
         let parsed = self.parsed_again(number)?;
         let (page, _) = source(&parsed, number)?;
-        guarded(number, || render::render_part(page, shares, long_side))?.ok_or(PageError::TooLarge(number))
+        let drawn = match part {
+            None => guarded(number, || render::render(page, footprint, long_side))?,
+            Some(shares) => guarded(number, || render::render_part(page, footprint, shares, long_side))?,
+        };
+        drawn.ok_or(PageError::TooLarge(number))
     }
 
     pub fn words(&self, number: u32, shares: Option<Rect>) -> Result<Words, PageError> {
@@ -294,6 +314,15 @@ fn source(parsed: &Parsed, number: u32) -> Result<(&hayro::hayro_syntax::page::P
         return Err(PageError::TooMuchContent(number));
     }
     Ok((page, content))
+}
+
+fn content_bytes(page: &hayro::hayro_syntax::page::Page<'_>) -> u64 {
+    let page = page.raw();
+    let stored = match page.get::<Stream<'_>>(b"Contents") {
+        Some(stream) => stream.raw_data().len(),
+        None => page.get::<Array<'_>>(b"Contents").map_or(0, |streams| streams.iter::<Stream<'_>>().map(|stream| stream.raw_data().len()).sum()),
+    };
+    u64::try_from(stored).unwrap_or(u64::MAX).saturating_mul(CONTENT_EXPANSION).min(LARGEST_CONTENT as u64)
 }
 
 fn user_unit(page: &hayro::hayro_syntax::page::Page<'_>) -> f32 {

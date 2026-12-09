@@ -7,13 +7,13 @@ use super::{Limits, Pictures, Understander, calls, describe, document, look, rel
 use crate::domain::{DocumentId, FileId, Org};
 use crate::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
 use crate::outside::provider::{AskError, AtOnce, Call, Endpoint, Failed, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
-use crate::read::drawings::Drawings;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::header::{AUTHORIZATION, RETRY_AFTER};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::{Json, Router};
+use memory::Room;
 use reader::{Block, Ink, Line, Page, Rect, TextBlock};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -28,6 +28,7 @@ use testing::{pdf, trace_store};
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 const STAND_IN_KEY: &str = "stand-in-key";
+const DRAWING_ROOM: u64 = 1 << 30;
 
 #[derive(Debug, Default)]
 struct StandIn {
@@ -323,7 +324,11 @@ fn reading_plans(base: &str, decides: &str, sees: &str, at_once: usize) -> Falli
     models.vision = endpoint(base, "/chat/completions", sees);
     models.transcription = models.vision.clone();
     let limits = Limits { at_once, ..Limits::default() };
-    Ok(Understander { asker: asker()?, models, limits, drawings: Drawings::default() })
+    Ok(Understander { asker: asker()?, models, limits, room: room() })
+}
+
+fn room() -> Room {
+    Room::new(DRAWING_ROOM, 2)
 }
 
 #[tokio::test]
@@ -378,7 +383,7 @@ async fn understand_stops_a_file_when_the_provider_wants_payment_and_keeps_what_
     models.decision = endpoint(&base, "/decisions", "unpaid");
     models.vision = endpoint(&base, "/chat/completions", "well");
     models.transcription = models.vision.clone();
-    let mut understander = Understander { asker: asker()?, models, limits: Limits { at_once: 1, ..Limits::default() }, drawings: Drawings::default() };
+    let mut understander = Understander { asker: asker()?, models, limits: Limits { at_once: 1, ..Limits::default() }, room: room() };
     let (answered, mut heard) = tokio::sync::mpsc::unbounded_channel();
     let unpaid = understander.pages_told(Pictures::Pdf(Arc::clone(&pdf)), &read, Vec::new(), &|page| drop(answered.send(page.clone()))).await;
     assert!(matches!(unpaid.stopped, Some(AskError::RefusedPayment(_))), "{:?}", unpaid.stopped);
@@ -409,7 +414,7 @@ async fn understand_routes_a_page_by_rule_where_no_decision_model_is_there() -> 
     models.decision = endpoint(&base, "/decisions", "sees-text");
     models.vision = endpoint(&base, "/chat/completions", "well");
     models.transcription = models.vision.clone();
-    let understander = Understander { asker: asker()?, models, limits: Limits::default(), drawings: Drawings::default() };
+    let understander = Understander { asker: asker()?, models, limits: Limits::default(), room: room() };
     let (answered, _heard) = tokio::sync::mpsc::unbounded_channel();
     let read = understander.pages_told(Pictures::Pdf(pdf), &[scan, sheet], Vec::new(), &|page| drop(answered.send(page.clone()))).await;
     assert_eq!(read.stopped, None);

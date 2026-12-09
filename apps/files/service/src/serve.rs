@@ -12,7 +12,6 @@ use crate::outside::index::Index;
 use crate::outside::office_key::OfficeKeys;
 use crate::outside::provider::Provider;
 use crate::read::attempt::{Hands, Office};
-use crate::read::drawings::Drawings;
 use crate::read::form::{Converters, Forms};
 use crate::read::picture::Opened;
 use crate::read::queue::Runner;
@@ -23,6 +22,7 @@ use crate::storage::erase;
 use crate::storage::link::Signer;
 use crate::storage::store::Store;
 use futures::FutureExt;
+use memory::{Budget, Cgroup, Pressure, Room};
 use std::future::IntoFuture;
 use std::sync::Arc;
 use std::time::Duration;
@@ -84,7 +84,10 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let heard: Vec<_> = listeners.iter().filter(|(_, url)| url.is_some()).map(|_| Arc::new(Notify::new())).collect();
     let news = News::to(&heard);
     let breakers = Breakers::new(config.patience);
-    let drawings = Drawings::new(config.drawing_bytes);
+    let budget = Budget::of(&Cgroup::mounted(), config.max_bytes);
+    let turns = std::thread::available_parallelism().map_or(1, usize::from);
+    let room = Room::new(budget.work, turns).with_pressure(Pressure::new(Cgroup::mounted(), budget.high_water));
+    info!(limit = budget.limit, files = budget.files, work = budget.work, high_water = budget.high_water, turns, "memory is shared out");
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
@@ -94,7 +97,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
             asker: provider,
             models: config.models,
             limits: Limits { at_once: config.pages_at_once, ..Limits::default() },
-            drawings: drawings.clone(),
+            room: room.clone(),
         },
         tracer,
         forms: forms.clone(),
@@ -140,7 +143,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         forms,
         signer,
         opened,
-        drawings,
+        room,
         heartbeat,
         meters,
     });

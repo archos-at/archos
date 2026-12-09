@@ -4,7 +4,6 @@ use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
 use crate::outside::index::Servers;
 use crate::outside::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
 use crate::outside::reach::{self, Reach};
-use crate::read::drawings::DEFAULT_DRAWING_BYTES;
 use crate::read::understanding::PAGES_AT_ONCE;
 use crate::read::understanding::model::Models;
 use crate::storage::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
@@ -34,7 +33,6 @@ pub(crate) struct Config {
     pub(crate) converting_at_once: usize,
     pub(crate) pages_at_once: usize,
     pub(crate) max_bytes: u64,
-    pub(crate) drawing_bytes: u64,
     pub(crate) lease: Duration,
     pub(crate) read_deadline: Duration,
     pub(crate) patience: Patience,
@@ -175,12 +173,6 @@ impl Config {
         let listen = parsed("FILES_LISTEN", DEFAULT_LISTEN.to_owned());
         let at_once = parsed("FILES_AT_ONCE", DEFAULT_AT_ONCE.to_string());
         let max_bytes = parsed("FILES_MAX_BYTES", DEFAULT_MAX_BYTES.to_string());
-        let drawing_bytes = parsed("FILES_DRAWING_BYTES", DEFAULT_DRAWING_BYTES.to_string());
-        let drawing_bytes = drawing_bytes
-            .parse()
-            .ok()
-            .filter(|bytes| *bytes > 0)
-            .ok_or_else(|| wrong.push(format!("FILES_DRAWING_BYTES is not a positive number of bytes: {drawing_bytes}")));
         let pages_at_once = parsed("FILES_PAGES_AT_ONCE", PAGES_AT_ONCE.to_string());
         let pages_at_once = pages_at_once
             .parse()
@@ -240,7 +232,7 @@ impl Config {
             listen,
             at_once,
             pages_at_once,
-            (max_bytes, drawing_bytes),
+            max_bytes,
             (lease, read_deadline),
             patience,
             office_shards,
@@ -253,7 +245,7 @@ impl Config {
                 Ok(listen),
                 Ok(at_once),
                 Ok(pages_at_once),
-                (Ok(max_bytes), Ok(drawing_bytes)),
+                Ok(max_bytes),
                 (Ok(lease), Ok(read_deadline)),
                 Ok(patience),
                 Ok(office_shards),
@@ -273,7 +265,6 @@ impl Config {
                 converting_at_once,
                 pages_at_once,
                 max_bytes,
-                drawing_bytes,
                 lease: Duration::from_secs(lease),
                 read_deadline: Duration::from_secs(read_deadline),
                 patience,
@@ -405,15 +396,6 @@ mod tests {
         assert_eq!(settled(&[])?.read_deadline, Duration::from_secs(3600));
         let refused = settled(&[("FILES_READ_DEADLINE_SECONDS", "30")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
         assert!(refused.contains("FILES_READ_DEADLINE_SECONDS"), "{refused}");
-        Ok(())
-    }
-
-    #[test]
-    fn drawings_share_a_room_of_bytes_beside_the_held_files() -> Result<(), ConfigError> {
-        assert_eq!(settled(&[])?.drawing_bytes, DEFAULT_DRAWING_BYTES);
-        assert_eq!(settled(&[("FILES_DRAWING_BYTES", "805306368")])?.drawing_bytes, 768 << 20);
-        let refused = settled(&[("FILES_DRAWING_BYTES", "0")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
-        assert!(refused.contains("FILES_DRAWING_BYTES is not a positive number of bytes: 0"), "{refused}");
         Ok(())
     }
 

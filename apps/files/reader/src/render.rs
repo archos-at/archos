@@ -1,68 +1,174 @@
+use crate::footprint::Footprint;
 use crate::geometry::Rect;
 use hayro::hayro_interpret::{InterpreterSettings, TransformExt};
 use hayro::hayro_syntax::page::Page;
 use hayro::kurbo::Affine;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit};
-use hayro::{PixmapSettings, RenderCache, RenderSettings};
+use hayro::{RenderCache, RenderSettings};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
-use image::{ExtendedColorType, ImageEncoder, ImageError, ImageReader, RgbImage, imageops};
+use image::{ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, ImageReader, RgbImage, imageops};
+use jpeg_decoder::{CodingProcess, Decoder, PixelFormat};
 use std::io::Cursor;
 
 const MAX_SIDE: u32 = 16_000;
 const FINEST: f32 = 1200.0 / 72.0;
+const RGB_BYTES_PER_PIXEL: u64 = 3;
+const FITTING_BYTES_PER_PIXEL: u64 = 16;
+const SCALED_BYTES_PER_PIXEL: u64 = 8;
+const COEFFICIENT_BYTES_PER_SAMPLE: u64 = 2;
 
 #[derive(Debug, Clone)]
 pub struct Raster {
     pixels: RgbImage,
 }
 
-pub(crate) fn render(page: &Page<'_>, long_side: u32) -> Option<Raster> {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Canvas {
+    pub(crate) region: Rect,
+    pub(crate) scale: f32,
+    pub(crate) width: u16,
+    pub(crate) height: u16,
+}
+
+impl Canvas {
+    pub(crate) fn whole(width: f32, height: f32, long_side: u32) -> Option<Self> {
+        let longest = width.max(height);
+        if longest <= 0.0 || long_side == 0 || long_side > MAX_SIDE {
+            return None;
+        }
+        let scale = long_side as f32 / longest;
+        let side = |points: f32| ((points * scale) as u16).max(1);
+        Some(Self { region: Rect { x0: 0.0, y0: 0.0, x1: width, y1: height }, scale, width: side(width), height: side(height) })
+    }
+
+    pub(crate) fn part(width: f32, height: f32, shares: Rect, long_side: u32) -> Option<Self> {
+        let region = shares.on_page(width, height);
+        let longest = region.width().max(region.height());
+        if longest <= 0.0 || long_side == 0 || long_side > MAX_SIDE {
+            return None;
+        }
+        let scale = (long_side as f32 / longest).min(FINEST);
+        let side = |points: f32| (points * scale).round().clamp(1.0, MAX_SIDE as f32) as u16;
+        Some(Self { region, scale, width: side(region.width()), height: side(region.height()) })
+    }
+}
+
+pub(crate) fn render(page: &Page<'_>, footprint: &Footprint, long_side: u32) -> Option<Raster> {
     let (width, height) = page.render_dimensions();
+    Canvas::whole(width, height, long_side).and_then(|canvas| drawn(page, footprint, canvas))
+}
+
+pub(crate) fn render_part(page: &Page<'_>, footprint: &Footprint, shares: Rect, long_side: u32) -> Option<Raster> {
+    let (width, height) = page.render_dimensions();
+    Canvas::part(width, height, shares, long_side).and_then(|canvas| drawn(page, footprint, canvas))
+}
+
+fn drawn(page: &Page<'_>, footprint: &Footprint, canvas: Canvas) -> Option<Raster> {
+    let band_height = canvas.height.div_ceil(footprint.plan(canvas).bands.max(1));
+    let cache = RenderCache::new();
+    let mut rgb = Vec::with_capacity(usize::from(canvas.width) * usize::from(canvas.height) * 3);
+    let mut top = 0;
+    while top < canvas.height {
+        let rows = band_height.min(canvas.height - top);
+        let moved = Affine::translate((-f64::from(canvas.region.x0 * canvas.scale), -f64::from(canvas.region.y0 * canvas.scale) - f64::from(top)));
+        let placed = moved * Affine::scale(f64::from(canvas.scale)) * page.initial_transform(true).to_kurbo();
+        let mut context = RenderContext::new(canvas.width, rows);
+        hayro::render_into(page, &cache, &InterpreterSettings::default(), &RenderSettings::default(), &mut context, placed);
+        context.flush();
+        let mut band = Pixmap::new(context.width(), context.height());
+        context.render_with(&mut band, &mut Resources::default(), RasterizerSettings { target_init: TargetInit::Clear(WHITE), ..Default::default() });
+        drop(context);
+        rgb.extend(band.data_as_u8_slice().as_chunks::<4>().0.iter().flat_map(|[red, green, blue, _]| [*red, *green, *blue]));
+        top += rows;
+    }
+    RgbImage::from_raw(u32::from(canvas.width), u32::from(canvas.height), rgb).map(|pixels| Raster { pixels })
+}
+
+fn whole_side(width: u32, height: u32, part: Option<Rect>, long_side: u32) -> u32 {
+    let Some(shares) = part else {
+        return long_side;
+    };
+    let shown = (shares.width() * width as f32).max(shares.height() * height as f32);
+    if shown <= 0.0 {
+        return long_side;
+    }
+    (width.max(height) as f32 * long_side as f32 / shown).ceil() as u32
+}
+
+fn scaled(decoder: &mut Decoder<&[u8]>, needed: u32) -> Option<(u16, u16)> {
+    decoder.read_info().ok()?;
+    let info = decoder.info()?;
+    if !matches!(info.pixel_format, PixelFormat::L8 | PixelFormat::RGB24) {
+        return None;
+    }
+    let (width, height) = (u32::from(info.width), u32::from(info.height));
     let longest = width.max(height);
-    if longest <= 0.0 || long_side == 0 || long_side > MAX_SIDE {
+    if longest == 0 || needed >= longest {
         return None;
     }
-    let scale = long_side as f32 / longest;
-    let drawn = hayro::render(
-        page,
-        &RenderCache::new(),
-        &InterpreterSettings::default(),
-        &RenderSettings::default(),
-        &PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE },
-    );
-    raster(&drawn)
+    let side = |stored: u32| u16::try_from((u64::from(stored) * u64::from(needed)).div_ceil(u64::from(longest)).max(1)).ok();
+    decoder.scale(side(width)?, side(height)?).ok()
 }
 
-pub(crate) fn render_part(page: &Page<'_>, shares: Rect, long_side: u32) -> Option<Raster> {
-    let (width, height) = page.render_dimensions();
-    let part = shares.on_page(width, height);
-    let longest = part.width().max(part.height());
-    if longest <= 0.0 || long_side == 0 || long_side > MAX_SIDE {
-        return None;
-    }
-    let scale = (long_side as f32 / longest).min(FINEST);
-    let side = |points: f32| (points * scale).round().clamp(1.0, MAX_SIDE as f32) as u16;
-    let mut context = RenderContext::new(side(part.width()), side(part.height()));
-    let moved = Affine::translate((-f64::from(part.x0 * scale), -f64::from(part.y0 * scale)));
-    let placed = moved * Affine::scale(f64::from(scale)) * page.initial_transform(true).to_kurbo();
-    hayro::render_into(page, &RenderCache::new(), &InterpreterSettings::default(), &RenderSettings::default(), &mut context, placed);
-    context.flush();
-    let mut drawn = Pixmap::new(context.width(), context.height());
-    context.render_with(&mut drawn, &mut Resources::default(), RasterizerSettings { target_init: TargetInit::Clear(WHITE), ..Default::default() });
-    raster(&drawn)
+fn scaled_jpeg(bytes: &[u8], needed: u32) -> Option<RgbImage> {
+    let mut decoder = Decoder::new(bytes);
+    let (width, height) = scaled(&mut decoder, needed)?;
+    let samples = decoder.decode().ok()?;
+    let rgb = match decoder.info()?.pixel_format {
+        PixelFormat::RGB24 => samples,
+        PixelFormat::L8 => samples.iter().flat_map(|grey| [*grey; 3]).collect(),
+        _ => return None,
+    };
+    RgbImage::from_raw(u32::from(width), u32::from(height), rgb)
 }
 
-fn raster(drawn: &Pixmap) -> Option<Raster> {
-    let (width, height) = (u32::from(drawn.width()), u32::from(drawn.height()));
-    let rgb: Vec<u8> = drawn.data_as_u8_slice().as_chunks::<4>().0.iter().flat_map(|[red, green, blue, _]| [*red, *green, *blue]).collect();
-    RgbImage::from_raw(width, height, rgb).map(|pixels| Raster { pixels })
+fn pixels(width: u32, height: u32) -> u64 {
+    u64::from(width) * u64::from(height)
 }
 
 impl Raster {
     pub fn decode(bytes: &[u8]) -> Result<Self, ImageError> {
         image::load_from_memory(bytes).map(|picture| Self { pixels: picture.into_rgb8() })
+    }
+
+    pub fn decode_fitted(bytes: &[u8], part: Option<Rect>, long_side: u32) -> Result<Self, ImageError> {
+        let (width, height) = Self::dimensions(bytes)?;
+        let picture = match scaled_jpeg(bytes, whole_side(width, height, part, long_side)) {
+            Some(pixels) => Self { pixels },
+            None => Self::decode(bytes)?,
+        };
+        Ok(match part {
+            Some(shares) => picture.part(shares).fitted(long_side),
+            None => picture.fitted(long_side),
+        })
+    }
+
+    pub fn drawing_bytes(bytes: &[u8], part: Option<Rect>, long_side: u32) -> Result<u64, ImageError> {
+        let decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_decoder()?;
+        let (width, height) = decoder.dimensions();
+        let native = u64::from(decoder.color_type().bytes_per_pixel());
+        let mut jpeg = Decoder::new(bytes);
+        let (decoded, (decoded_width, decoded_height)) = match scaled(&mut jpeg, whole_side(width, height, part, long_side)) {
+            Some((scaled_width, scaled_height)) => {
+                let progressive = jpeg.info().is_none_or(|info| !matches!(info.coding_process, CodingProcess::DctSequential));
+                let coefficients = if progressive { pixels(width, height).saturating_mul(native * COEFFICIENT_BYTES_PER_SAMPLE) } else { 0 };
+                let (scaled_width, scaled_height) = (u32::from(scaled_width), u32::from(scaled_height));
+                (pixels(scaled_width, scaled_height).saturating_mul(SCALED_BYTES_PER_PIXEL).saturating_add(coefficients), (scaled_width, scaled_height))
+            }
+            None => (pixels(width, height).saturating_mul(native + RGB_BYTES_PER_PIXEL), (width, height)),
+        };
+        let cut = part.map_or(0, |shares| {
+            let shown = shares.on_page(decoded_width as f32, decoded_height as f32);
+            ((f64::from(shown.width()) * f64::from(shown.height())) as u64).saturating_mul(RGB_BYTES_PER_PIXEL)
+        });
+        Ok(decoded.saturating_add(cut).saturating_add(Self::fitting_bytes(decoded_width.max(decoded_height), long_side)))
+    }
+
+    pub fn fitting_bytes(from_long_side: u32, to_long_side: u32) -> u64 {
+        let to = u64::from(to_long_side.min(from_long_side));
+        (u64::from(from_long_side) * to).saturating_mul(FITTING_BYTES_PER_PIXEL).saturating_add((to * to).saturating_mul(RGB_BYTES_PER_PIXEL))
     }
 
     pub fn dimensions(bytes: &[u8]) -> Result<(u32, u32), ImageError> {

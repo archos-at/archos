@@ -52,11 +52,11 @@ tasks:
       - cargo deny --locked check advisories bans licenses sources
 
   files:test:
-    desc: 'apps/files: the tests that need no store (the reader, the passages and the screening; the service''s unit tests but those against_stores)'
+    desc: 'apps/files: the tests that need no store (the reader, the passages, the screening and the memory room, with the peak memory they measured; the service''s unit tests but those against_stores)'
     deps: [files:toolchain]
     dir: '{{.FILES}}'
     cmds:
-      - cargo test --locked -p reader -p passages -p screening
+      - cargo test --locked -p reader -p passages -p screening -p memory -- --show-output
       - cargo test --locked -p service --lib --bins -- --skip against_stores
 
   files:contract:

@@ -14,7 +14,6 @@ mod zip;
 pub(crate) use caller::CallerKeys;
 
 use crate::outside::provider::Secret;
-use crate::read::drawings::Drawings;
 use crate::read::form::Forms;
 use crate::read::picture;
 use crate::storage::db::Db;
@@ -27,6 +26,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use caller::CallerToken;
 use health::Heartbeat;
+use memory::Room;
 use metrics_exporter_prometheus::PrometheusHandle;
 use std::sync::Arc;
 use tokio::sync::Notify;
@@ -60,14 +60,14 @@ pub(crate) struct App {
     pub(crate) forms: Forms,
     pub(crate) signer: Signer,
     pub(crate) opened: picture::Opened,
-    pub(crate) drawings: Drawings,
+    pub(crate) room: Room,
     pub(crate) heartbeat: Heartbeat,
     pub(crate) meters: PrometheusHandle,
 }
 
 impl App {
     fn drawing(&self) -> picture::Drawing<'_> {
-        picture::Drawing { forms: &self.forms, db: &self.db, store: &self.store, opened: &self.opened, drawings: &self.drawings }
+        picture::Drawing { forms: &self.forms, db: &self.db, store: &self.store, opened: &self.opened, room: &self.room }
     }
 }
 

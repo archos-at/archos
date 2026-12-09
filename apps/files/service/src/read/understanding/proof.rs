@@ -3,7 +3,7 @@ use super::model::Models;
 use super::relate::Version;
 use super::{Limits, PageRead, Pictures, Understander, Understanding, transcribe};
 use crate::outside::provider::{AtOnce, Observation, Provider, Step};
-use crate::read::drawings::Drawings;
+use memory::{Budget, Cgroup, Room};
 use reader::{Page, Pdf};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -32,7 +32,8 @@ fn understander() -> Fallible<Understander> {
         models.transcription.model = model;
     }
     let look_long_side = std::env::var("UNDERSTAND_PROOF_LOOK_SIDE").ok().and_then(|side| side.parse().ok()).unwrap_or(Limits::default().look_long_side);
-    Ok(Understander { asker: Provider::new(AtOnce::default())?, models, limits: Limits { look_long_side, ..Limits::default() }, drawings: Drawings::default() })
+    let room = Room::new(Budget::of(&Cgroup::mounted(), 0).work, std::thread::available_parallelism().map_or(1, usize::from));
+    Ok(Understander { asker: Provider::new(AtOnce::default())?, models, limits: Limits { look_long_side, ..Limits::default() }, room })
 }
 
 fn out_dir() -> Fallible<PathBuf> {
