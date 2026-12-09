@@ -33,7 +33,7 @@ pub enum Refusal {
     #[error("a request declares each document once")]
     DeclaredTwice,
     #[error(transparent)]
-    Unusable(#[from] crate::read::screen::Unusable),
+    Unusable(#[from] screening::Unusable),
     #[error("a release names the sha256 of other bytes than this file's")]
     ReleasedOtherBytes,
     #[error("no such file")]

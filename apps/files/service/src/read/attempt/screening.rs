@@ -1,7 +1,7 @@
-use crate::api::wire::{Checked, Screening};
+use crate::api::wire::Screening;
 use crate::domain::{Document, Failure, Outcome};
-use crate::read::screen::{self, Rules};
 use crate::read::understanding::PageRead;
+use screening::{Checked, PageText, Rules};
 use serde_json::Value;
 use tracing::{info, warn};
 
@@ -15,7 +15,7 @@ pub(super) enum Check {
 pub(super) fn check(document: &Document) -> Result<Check, Outcome> {
     match &document.reading.0.screening {
         Screening::Off => Ok(Check::Unchecked),
-        Screening::Released { sha256 } if screen::releases(sha256, &document.sha256) => Ok(Check::Released),
+        Screening::Released { sha256 } if screening::releases(sha256, &document.sha256) => Ok(Check::Released),
         Screening::Released { .. } => Err(Outcome::Failed(Failure::Refused)),
         Screening::Policy(policy) => match Rules::of(policy) {
             Ok(Some(rules)) => Ok(Check::Rules(Box::new(rules))),
@@ -28,20 +28,13 @@ pub(super) fn check(document: &Document) -> Result<Check, Outcome> {
     }
 }
 
-pub(super) fn held(
-    document: &Document,
-    rules: &Rules,
-    stream: &[screen::PageText],
-    beside: &[screen::PageText],
-    checked: Checked,
-    after_model: bool,
-) -> Result<(), Outcome> {
+pub(super) fn held(document: &Document, rules: &Rules, stream: &[PageText], beside: &[PageText], checked: Checked, after_model: bool) -> Result<(), Outcome> {
     let reasons = rules.screen(stream, beside);
     if reasons.is_empty() {
         return Ok(());
     }
     info!(document = %document.id.0, reasons = reasons.len(), after_model, "the file holds what the office screens for and is held");
-    Err(Outcome::Held(screen::verdict(&hex::encode(&document.sha256.0), reasons, checked, after_model)))
+    Err(Outcome::Held(screening::verdict(&hex::encode(&document.sha256.0), reasons, checked, after_model)))
 }
 
 fn strings(value: &Value, out: &mut Vec<String>) {
@@ -53,12 +46,12 @@ fn strings(value: &Value, out: &mut Vec<String>) {
     }
 }
 
-pub(super) fn produced(pages: &[PageRead]) -> (Vec<screen::PageText>, Vec<screen::PageText>) {
-    let transcribed = pages.iter().filter_map(|page| Some(screen::PageText { page: page.page, text: page.transcript.clone()? }));
+pub(super) fn produced(pages: &[PageRead]) -> (Vec<PageText>, Vec<PageText>) {
+    let transcribed = pages.iter().filter_map(|page| Some(PageText { page: page.page, text: page.transcript.clone()? }));
     let described = pages.iter().filter_map(|page| {
         let mut said = Vec::new();
         strings(&serde_json::to_value(page.depiction.as_ref()?).ok()?, &mut said);
-        Some(screen::PageText { page: page.page, text: said.join("\n") })
+        Some(PageText { page: page.page, text: said.join("\n") })
     });
     (transcribed.collect(), described.collect())
 }

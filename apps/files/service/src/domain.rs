@@ -1,6 +1,7 @@
-use crate::api::wire::{Reading, Screened, Screening, Verdict};
+use crate::api::wire::{Reading, Screened, Screening};
 use crate::read::understanding::{Learned, PageRead, Progress};
 use lazy_regex::{Lazy, Regex, lazy_regex};
+use screening::Verdict;
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::Json;
 use time::OffsetDateTime;
@@ -85,6 +86,12 @@ pub struct Digest(pub Vec<u8>);
 impl Serialize for Digest {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&hex::encode(&self.0))
+    }
+}
+
+impl AsRef<[u8]> for Digest {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
     }
 }
 

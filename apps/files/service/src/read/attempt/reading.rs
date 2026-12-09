@@ -3,16 +3,16 @@ use super::opening::{Opened, opened};
 use super::screening::{Check, check, held, produced};
 use super::trouble::{database_trouble, joined, later};
 use super::{Hands, counted};
-use crate::api::wire::{Checked, Screened};
+use crate::api::wire::Screened;
 use crate::domain::{Document, Org, Outcome, PageText};
 use crate::outside::index::Collection;
 use crate::outside::provider::Observation;
-use crate::read::screen;
 use crate::read::understanding::document::{PageWords, PermitRecord, Understood};
 use crate::read::understanding::model::Asked;
 use crate::read::understanding::{PageRead, PagesRead, Understanding, look};
 use crate::storage::db::Db;
 use reader::Page;
+use screening::Checked;
 use sqlx::types::Json;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -27,7 +27,7 @@ pub(super) async fn read(document: &Document, hands: &Hands, own_key: Option<&Or
     let unreadable = u32::try_from(count.saturating_sub(read.len())).unwrap_or(u32::MAX);
     let settled = read.iter().all(|page| look::settled_by_rule(page).is_some());
     if let Check::Rules(rules) = &check {
-        let own: Vec<screen::PageText> = read.iter().map(|page| screen::PageText { page: page.number, text: page.text() }).collect();
+        let own: Vec<screening::PageText> = read.iter().map(|page| screening::PageText { page: page.number, text: page.text() }).collect();
         held(document, rules, &own, &[], if settled { Checked::Full } else { Checked::Partial }, false)?;
     }
     let read = Arc::new(read);

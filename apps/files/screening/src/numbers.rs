@@ -1,6 +1,5 @@
 use super::chars::{Soft, digit_at, digit_touches, digits_at, is_space, skip_separator};
-use super::{Seen, Span};
-use crate::api::wire::Found;
+use super::{Found, Seen, Span};
 
 const MASK: &str = "••••";
 const SVNR_MARKS: &str = "-./";

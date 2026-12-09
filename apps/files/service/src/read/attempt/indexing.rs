@@ -3,9 +3,9 @@ use super::trouble::{database_trouble, embed_trouble, index_trouble, joined};
 use super::{Hands, counted};
 use crate::domain::{Document, Outcome};
 use crate::outside::index::{Collection, Entry, Others};
-use crate::read::passage::{self, Drawn, Label, Passage, Source};
 use crate::read::understanding::{Learned, PageRead, Progress, transcribe};
 use futures::{FutureExt, StreamExt, stream};
+use passages::{Drawn, Label, Passage, Source, cut_named, drawings};
 use reader::Page;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -177,7 +177,7 @@ pub(super) fn drawn(seen: &[PageRead]) -> Vec<Drawn> {
 
 fn drawings_of(document: &Document, page: &PageRead) -> Vec<Passage> {
     let label = Label { file_name: &document.name, doc_class: document.reading.0.facts.doc_class.as_deref() };
-    passage::drawings(drawn(std::slice::from_ref(page)), label)
+    drawings(drawn(std::slice::from_ref(page)), label)
 }
 
 pub(super) async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Result<Vec<Passage>, Outcome> {
@@ -193,8 +193,8 @@ pub(super) async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageR
         let transcribed =
             |(page, transcript): (&Page, &Option<String>)| transcript.as_ref().map_or_else(|| page.clone(), |text| transcribe::as_page(page, text));
         let replaced: Vec<Page> = if transcripts.iter().any(Option::is_some) { read.iter().zip(&transcripts).map(transcribed).collect() } else { Vec::new() };
-        let mut passages = passage::cut_named(if replaced.is_empty() { &read } else { &replaced }, source, label);
-        passages.extend(passage::drawings(drawn, label));
+        let mut passages = cut_named(if replaced.is_empty() { &read } else { &replaced }, source, label);
+        passages.extend(drawings(drawn, label));
         passages
     });
     joined(document, cutting.await)

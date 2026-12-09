@@ -2568,6 +2568,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "passages"
+version = "0.1.0"
+dependencies = [
+ "bpe-openai",
+ "lazy-regex",
+ "reader",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3392,6 +3404,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
+name = "screening"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "unicode-normalization",
+ "unicode-properties",
+ "utoipa",
+]
+
+[[package]]
 name = "secrecy"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3513,7 +3539,6 @@ dependencies = [
  "axum",
  "backon",
  "base64 0.23.1",
- "bpe-openai",
  "bytes",
  "calamine",
  "caseless",
@@ -3534,13 +3559,14 @@ dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "passages",
  "qdrant-client",
  "quick-xml 0.42.0",
  "reader",
  "redis",
- "regex",
  "reqwest",
  "schemars",
+ "screening",
  "secrecy",
  "serde",
  "serde_json",
@@ -3558,8 +3584,6 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
- "unicode-normalization",
- "unicode-properties",
  "utoipa",
  "utoipa-axum",
  "uuid",

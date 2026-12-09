@@ -1,11 +1,11 @@
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
-use crate::read::passage::Passage;
 use crate::read::references::references;
 use crate::read::understanding::Learned;
 use crate::read::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
 use lazy_regex::{Lazy, Regex, lazy_regex};
+use passages::Passage;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::{

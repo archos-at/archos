@@ -1,6 +1,6 @@
+use passages::{Drawn, Label, Passage, Source, cut_named, drawings};
 use reader::{Block, Ink, Line, Page, Rect, Table, TextBlock};
 use serde_json::json;
-use service::read::passage::{Drawn, Label, Passage, Source, cut, cut_named, drawings};
 use std::error::Error;
 
 type Fallible = Result<(), Box<dyn Error>>;
@@ -96,7 +96,7 @@ fn a_page_without_structure_is_one_plain_passage() -> Fallible {
 
 #[test]
 fn a_section_passage_opens_with_its_heading_path() -> Fallible {
-    let passages = cut(&report(), Source::Office);
+    let passages = cut_named(&report(), Source::Office, Label::default());
     let texts: Vec<&str> = passages.iter().map(|passage| passage.text.as_str()).collect();
     assert_eq!(
         texts,
@@ -161,7 +161,7 @@ fn law_text_is_cut_by_numbered_clause_under_the_file_name() -> Fallible {
 #[test]
 fn a_table_without_caption_is_its_own_marked_passage() -> Fallible {
     let pages = vec![page(2, vec![text(60.0, &[("Türliste", false)]), table(200.0, &[&["Tür", "Breite"], &["T1", "90 | 100"], &["T2", "100"]])])];
-    let passages = cut(&pages, Source::Office);
+    let passages = cut_named(&pages, Source::Office, Label::default());
     let found = passages.get(1).ok_or("table passage")?;
     assert_eq!(found.text, "[TABLE from page 2]\n\n| Tür | Breite |\n|---|---|\n| T1 | 90 \\| 100 |\n| T2 | 100 |");
     assert_eq!(place(found)?, json!({"page_label": "2", "content_type": "table", "table_index": 0, "table_part": 1}));
@@ -174,7 +174,7 @@ fn a_long_table_repeats_its_header_in_numbered_parts() -> Fallible {
     let wide = "x".repeat(300);
     let body: Vec<Vec<&str>> = (0..12).map(|_| vec!["Raum", wide.as_str()]).collect();
     let rows: Vec<&[&str]> = std::iter::once(&["Name", "Beschreibung"][..]).chain(body.iter().map(Vec::as_slice)).collect();
-    let passages = cut(&[page(1, vec![table(100.0, &rows)])], Source::Office);
+    let passages = cut_named(&[page(1, vec![table(100.0, &rows)])], Source::Office, Label::default());
     assert_eq!(passages.len(), 3);
     for (at, passage) in passages.iter().enumerate() {
         assert!(passage.text.starts_with(&format!("[TABLE from page 1] (Teil {} von 3)\n\n| Name | Beschreibung |\n|---|---|\n| Raum |", at + 1)));
@@ -194,7 +194,7 @@ fn a_captioned_table_carries_its_caption_and_continues_on_the_next_page() -> Fal
         ],
     ));
     pages.push(page(4, vec![table(60.0, &[&["Wand", "Abstand"], &["F30", "10 m"]]), text(300.0, &[("Weitere Angaben folgen im Anhang.", false)])]));
-    let passages = cut(&pages, Source::Office);
+    let passages = cut_named(&pages, Source::Office, Label::default());
     let found = passages.iter().find(|passage| passage.text.starts_with("Tabelle 2")).ok_or("captioned table")?;
     assert_eq!(found.text, "Tabelle 2: Mindestabstände\n\n| Wand | Abstand |\n|---|---|\n| F90 | 5 m |\n| F30 | 10 m |");
     assert_eq!(
@@ -209,7 +209,7 @@ fn a_captioned_table_carries_its_caption_and_continues_on_the_next_page() -> Fal
 fn an_overlong_page_is_split_with_a_repeated_head() -> Fallible {
     let sentences: Vec<String> = (0..400).map(|at| format!("Satz {at} beschreibt die Anforderung an das Bauteil Nummer {at}.")).collect();
     let lines: Vec<(&str, bool)> = sentences.iter().map(|sentence| (sentence.as_str(), false)).collect();
-    let passages = cut(&[page(1, vec![text(20.0, &lines)])], Source::Office);
+    let passages = cut_named(&[page(1, vec![text(20.0, &lines)])], Source::Office, Label::default());
     assert!(passages.len() > 1);
     for pair in passages.windows(2) {
         let [before, after] = pair else { continue };
