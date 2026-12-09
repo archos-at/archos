@@ -1592,6 +1592,10 @@
     "de": "Beim Import eines Outlook-Archivs wird oberhalb von Posteingang und Gesendete Elemente kein Ordner mehr angelegt, der nach dem Stammordner des Archivs benannt ist, etwa „Top of Personal Folders“. Bei aktivierter Upload-Prüfung des Büros kann der Ordnername sämtliche Anhänge des Archivs zurückhalten."
   },
   {
+    "en": "An Outlook import whose archive was lost from storage now says so and offers to import the archive again, instead of reporting that the file is not an Outlook archive or stopping after repeated errors.",
+    "de": "Ein Outlook-Import, dessen Archiv im Speicher verloren gegangen ist, meldet dies jetzt und bietet an, das Archiv erneut zu importieren, statt zu melden, dass es sich nicht um ein Outlook-Archiv handelt, oder nach wiederholten Fehlern abzubrechen."
+  },
+  {
     "en": "An address typed when creating a project, rather than chosen from the search, now waits for your confirmation instead of counting as confirmed.",
     "de": "Eine bei der Projekterstellung eingegebene statt aus den Suchergebnissen ausgewählte Adresse gilt nun erst nach Ihrer Bestätigung als bestätigt."
   },
