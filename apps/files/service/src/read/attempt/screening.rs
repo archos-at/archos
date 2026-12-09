@@ -1,6 +1,6 @@
-use crate::api::wire::{Checked, Screening};
+use crate::api::wire::Screening;
 use crate::domain::{Document, Failure, Outcome};
-use crate::read::screen::{self, Rules};
+use crate::read::screen::{self, Checked, Rules};
 use crate::read::understanding::PageRead;
 use serde_json::Value;
 use tracing::{info, warn};
@@ -41,7 +41,7 @@ pub(super) fn held(
         return Ok(());
     }
     info!(document = %document.id.0, reasons = reasons.len(), after_model, "the file holds what the office screens for and is held");
-    Err(Outcome::Held(screen::verdict(&hex::encode(&document.sha256.0), reasons, checked, after_model)))
+    Err(Outcome::Held(screen::verdict(&hex::encode(&document.sha256.0), reasons, checked, after_model).into()))
 }
 
 fn strings(value: &Value, out: &mut Vec<String>) {

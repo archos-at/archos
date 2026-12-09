@@ -9,7 +9,7 @@ use leaf::Leaf;
 use reader::Page;
 use serde::{Serialize, Serializer};
 
-pub const PATH_SEPARATOR: &str = " › ";
+const PATH_SEPARATOR: &str = " › ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
@@ -25,7 +25,7 @@ pub struct Label<'a> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Content {
+enum Content {
     #[default]
     Text,
     Table,
@@ -53,7 +53,7 @@ pub struct Caption {
 }
 
 impl Caption {
-    pub fn line(&self) -> String {
+    fn line(&self) -> String {
         if self.title.is_empty() { self.id.clone() } else { format!("{}: {}", self.id, self.title) }
     }
 }
@@ -88,18 +88,18 @@ pub enum Place {
 }
 
 impl Place {
-    pub fn pages(&self) -> Pages {
+    fn pages(&self) -> Pages {
         match self {
             Self::Page { page } | Self::OutsideClauses { page } | Self::Table { page, .. } | Self::Drawing { page, .. } => Pages { first: *page, last: *page },
             Self::Clause { pages, .. } | Self::Section { pages, .. } | Self::CaptionedTable { pages, .. } => *pages,
         }
     }
 
-    pub fn page_label(&self) -> String {
+    fn page_label(&self) -> String {
         self.pages().first.to_string()
     }
 
-    pub fn content(&self) -> Content {
+    fn content(&self) -> Content {
         match self {
             Self::Page { .. } | Self::OutsideClauses { .. } | Self::Clause { .. } | Self::Section { .. } => Content::Text,
             Self::CaptionedTable { .. } | Self::Table { .. } => Content::Table,
@@ -219,10 +219,6 @@ impl Passage {
 struct Draft {
     text: String,
     place: Place,
-}
-
-pub fn cut(pages: &[Page], source: Source) -> Vec<Passage> {
-    cut_named(pages, source, Label::default())
 }
 
 pub fn cut_named(pages: &[Page], source: Source, label: Label<'_>) -> Vec<Passage> {

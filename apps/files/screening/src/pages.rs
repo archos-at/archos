@@ -1,6 +1,6 @@
 use super::chars::{digit_value, is_space};
-use super::{Rules, Span, found_by};
-use crate::api::wire::{Checked, Found, Reason, Verdict};
+use super::{Found, Rules, Span, found_by};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 const MAX_REASON_PAGES: usize = 50;
@@ -8,6 +8,32 @@ const MAX_REASONS: usize = 10;
 const MAX_VERDICT_CHARS: usize = 2000;
 const FURNITURE_PAGE_SHARE: f64 = 0.5;
 const FURNITURE_MIN_PAGES: usize = 3;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reason {
+    pub kind: Found,
+    pub term: Option<String>,
+    pub count: u32,
+    pub pages: Vec<u32>,
+    pub pages_truncated: bool,
+    pub sample: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Checked {
+    Full,
+    Partial,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Verdict {
+    pub sha256: String,
+    pub reasons: Vec<Reason>,
+    pub checked: Checked,
+    pub omitted: u32,
+    pub after_transcription: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageText {

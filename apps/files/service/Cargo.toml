@@ -17,7 +17,6 @@ path = "src/main.rs"
 axum = { version = "0.8.9", features = ["macros"] }
 backon = { version = "1.7.0", default-features = false, features = ["std", "tokio-sleep"] }
 base64 = "0.23.1"
-bpe-openai = "0.3.3"
 bytes = "1.12.2"
 calamine = "0.40.0"
 caseless = "0.2.2"
@@ -37,13 +36,14 @@ metrics = "0.24.6"
 metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
 moka = { version = "0.12.16", features = ["future"] }
 object_store = { version = "0.14.2", features = ["aws"] }
+passages = { path = "../passages" }
 qdrant-client = { version = "1.20.0", default-features = false, features = ["serde"] }
 quick-xml = "0.42.0"
 reader = { path = "../reader" }
 redis = { version = "1.8.4", default-features = false, features = ["tokio-comp", "script", "connection-manager"] }
-regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "multipart"] }
 schemars = "1.2.3"
+screening = { path = "../screening" }
 secrecy = "0.10.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
@@ -58,8 +58,6 @@ tower = "0.5.3"
 tower-http = { version = "0.7.1", features = ["catch-panic", "request-id", "timeout", "trace", "util"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-unicode-normalization = "0.1.26"
-unicode-properties = "0.1.5"
 utoipa = { version = "6.0.0", features = ["uuid", "time"] }
 utoipa-axum = "0.3.0"
 uuid = { version = "1.29.3", features = ["v4", "v5", "serde"] }

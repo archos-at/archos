@@ -52,12 +52,12 @@ tasks:
       - cargo deny --locked check advisories bans licenses sources
 
   files:test:
-    desc: 'apps/files: the tests that need no store (the reader; the service''s unit, passage and understanding tests)'
+    desc: 'apps/files: the tests that need no store (the reader, the passages and the screening; the service''s unit and understanding tests)'
     deps: [files:toolchain]
     dir: '{{.FILES}}'
     cmds:
-      - cargo test --locked -p reader
-      - cargo test --locked -p service --lib --bins --test 'passage*' --test 'understand*'
+      - cargo test --locked -p reader -p passages -p screening
+      - cargo test --locked -p service --lib --bins --test 'understand*'
 
   files:contract:
     desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'

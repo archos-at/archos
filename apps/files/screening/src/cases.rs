@@ -1,5 +1,6 @@
-use super::{IBAN_LENGTHS, KINDS, Rules, WHITESPACE, digit_value, fold, is_letter, is_mark, placeholder};
-use crate::api::wire::{Detector, Found};
+use super::chars::{WHITESPACE, digit_value, is_letter, is_mark, is_word_char};
+use super::numbers::IBAN_LENGTHS;
+use super::{Detector, Found, KINDS, Rules, fold, placeholder};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -119,7 +120,7 @@ fn every_assigned_code_point_is_classed_and_folded_as_python_does() -> Outcome {
     let tables = shared()?.unicode;
     let class = |sign: char| match sign {
         sign if is_letter(sign) => 'L',
-        sign if super::is_word_char(sign) => 'N',
+        sign if is_word_char(sign) => 'N',
         sign if is_mark(sign) => 'M',
         _ => '-',
     };

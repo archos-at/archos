@@ -7,22 +7,45 @@ mod pages;
 mod reading;
 mod terms;
 
-use crate::api::wire::{Detector, Found, Policy};
 use chars::has_word;
+use serde::{Deserialize, Serialize};
 use std::cell::OnceCell;
 
-pub use cards::luhn_valid;
-pub use chars::{WHITESPACE, digit_value, is_letter, is_mark, is_word_char};
-pub use numbers::{IBAN_LENGTHS, valid_iban};
-pub use pages::{PageText, verdict};
+pub use pages::{Checked, PageText, Reason, Verdict, verdict};
 
-pub const MAX_TERMS: usize = 200;
-pub const MAX_TERM_CHARS: usize = 80;
+const MAX_TERMS: usize = 200;
+const MAX_TERM_CHARS: usize = 80;
 const MIN_TERM_CHARS: usize = 2;
 const DETECTORS: [Detector; 5] = [Detector::Iban, Detector::AtSvnr, Detector::CreditCard, Detector::DeSvnr, Detector::DeTaxId];
 const NUMBER_KINDS: [Found; 4] = [Found::AtSvnr, Found::CreditCard, Found::DeSvnr, Found::DeTaxId];
 
-pub fn placeholder(kind: Found) -> &'static str {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Detector {
+    Iban,
+    AtSvnr,
+    CreditCard,
+    DeSvnr,
+    DeTaxId,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Found {
+    Term,
+    Iban,
+    AtSvnr,
+    CreditCard,
+    DeSvnr,
+    DeTaxId,
+}
+
+pub trait Policy {
+    fn content_terms(&self) -> &[String];
+    fn detectors(&self) -> Vec<Detector>;
+}
+
+fn placeholder(kind: Found) -> &'static str {
     match kind {
         Found::Iban => "[IBAN entfernt]",
         Found::AtSvnr => "[SV-Nummer entfernt]",
@@ -36,7 +59,7 @@ pub fn placeholder(kind: Found) -> &'static str {
 const KINDS: [Found; 6] = [Found::Iban, Found::AtSvnr, Found::CreditCard, Found::DeSvnr, Found::DeTaxId, Found::Term];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Span {
+struct Span {
     pub kind: Found,
     pub start: usize,
     pub end: usize,
@@ -70,21 +93,23 @@ pub enum Unusable {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
-    pub terms: Vec<String>,
-    pub detectors: Vec<Detector>,
+    terms: Vec<String>,
+    detectors: Vec<Detector>,
     patterns: Vec<Vec<Vec<char>>>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Finding {
+struct Finding {
     pub kind: Found,
     pub term: Option<String>,
     pub count: u32,
     pub sample: Option<String>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Masked {
+struct Masked {
     pub text: String,
     pub findings: Vec<Finding>,
 }
@@ -95,7 +120,7 @@ fn spaced(term: &str) -> String {
 }
 
 impl Rules {
-    pub fn build(terms: &[String], detectors: &[Detector]) -> Option<Self> {
+    fn build(terms: &[String], detectors: &[Detector]) -> Option<Self> {
         let mut kept: Vec<(Vec<char>, String)> = Vec::new();
         for stripped in terms.iter().map(|term| spaced(term)) {
             let signs: Vec<char> = stripped.chars().collect();
@@ -111,19 +136,20 @@ impl Rules {
         (!terms.is_empty() || !detectors.is_empty()).then_some(Self { terms, detectors, patterns })
     }
 
-    pub fn of(policy: &Policy) -> Result<Option<Self>, Unusable> {
-        if policy.content_terms.len() > MAX_TERMS {
+    pub fn of(policy: &impl Policy) -> Result<Option<Self>, Unusable> {
+        let content_terms = policy.content_terms();
+        if content_terms.len() > MAX_TERMS {
             return Err(Unusable::TooManyTerms);
         }
-        for length in policy.content_terms.iter().map(|term| spaced(term).chars().count()) {
+        for length in content_terms.iter().map(|term| spaced(term).chars().count()) {
             match length {
                 0 => return Err(Unusable::EmptyTerm),
                 length if length > MAX_TERM_CHARS => return Err(Unusable::LongTerm),
                 _ => {}
             }
         }
-        let rules = Self::build(&policy.content_terms, &policy.detectors);
-        if rules.is_none() && !policy.content_terms.is_empty() { Err(Unusable::NothingToFind) } else { Ok(rules) }
+        let rules = Self::build(content_terms, &policy.detectors());
+        if rules.is_none() && !content_terms.is_empty() { Err(Unusable::NothingToFind) } else { Ok(rules) }
     }
 
     fn found(&self, text: &[char]) -> Vec<Span> {
@@ -151,21 +177,24 @@ impl Rules {
         outside_ibans(spans).into_iter().map(in_original).filter(|span| !overlaps(span)).collect()
     }
 
-    pub fn spans(&self, text: &str) -> Vec<Span> {
+    fn spans(&self, text: &str) -> Vec<Span> {
         self.found(&text.chars().collect::<Vec<_>>())
     }
+}
 
-    pub fn matched(&self, text: &str) -> Vec<(Span, String)> {
+#[cfg(test)]
+impl Rules {
+    fn matched(&self, text: &str) -> Vec<(Span, String)> {
         let signs: Vec<char> = text.chars().collect();
         let cut = |span: &Span| signs.get(span.start..span.end).unwrap_or_default().iter().collect::<String>();
         self.found(&signs).into_iter().map(|span| (span.clone(), cut(&span))).collect()
     }
 
-    pub fn term(&self, span: &Span) -> Option<&str> {
+    fn term(&self, span: &Span) -> Option<&str> {
         span.term.and_then(|at| self.terms.get(at)).map(String::as_str)
     }
 
-    pub fn mask(&self, text: &str) -> Masked {
+    fn mask(&self, text: &str) -> Masked {
         let mut current: Vec<char> = text.chars().collect();
         let mut found: Vec<Span> = Vec::new();
         loop {
@@ -199,7 +228,7 @@ impl Rules {
     }
 }
 
-pub fn found_by(detector: Detector) -> Found {
+fn found_by(detector: Detector) -> Found {
     match detector {
         Detector::Iban => Found::Iban,
         Detector::AtSvnr => Found::AtSvnr,
@@ -235,6 +264,7 @@ fn outside_ibans(spans: Vec<Span>) -> Vec<Span> {
     spans.iter().filter(|span| !NUMBER_KINDS.contains(&span.kind) || !inside(span)).cloned().collect()
 }
 
+#[cfg(test)]
 fn merged(spans: &[Span]) -> Vec<Span> {
     let mut ordered: Vec<Span> = spans.to_vec();
     ordered.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
@@ -248,6 +278,7 @@ fn merged(spans: &[Span]) -> Vec<Span> {
     out
 }
 
+#[cfg(test)]
 fn replaced(text: &[char], spans: &[Span]) -> Vec<char> {
     let mut out = Vec::with_capacity(text.len());
     let mut cursor = 0;
@@ -260,10 +291,11 @@ fn replaced(text: &[char], spans: &[Span]) -> Vec<char> {
     out
 }
 
-pub fn releases(released: &str, sha256: &crate::domain::Digest) -> bool {
-    released.eq_ignore_ascii_case(&hex::encode(&sha256.0))
+pub fn releases(released: &str, sha256: impl AsRef<[u8]>) -> bool {
+    released.eq_ignore_ascii_case(&hex::encode(sha256))
 }
 
-pub fn fold(text: &str) -> String {
+#[cfg(test)]
+fn fold(text: &str) -> String {
     reading::fold(&text.chars().collect::<Vec<_>>()).into_iter().collect()
 }
