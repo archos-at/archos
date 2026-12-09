@@ -300,6 +300,7 @@ def stand_in_file_service(monkeypatch: pytest.MonkeyPatch) -> StandIn:
     handler.stand_in = stand_in
     monkeypatch.setenv(file_service.URL_ENV, stand_in.url)
     monkeypatch.setenv(file_service.TOKEN_ENV, TOKEN)
+    file_service.forget_grants()
     monkeypatch.setattr(project_context, "get_organization_id_from_context", lambda: ORGANISATION)
     return stand_in
 

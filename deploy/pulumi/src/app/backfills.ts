@@ -64,6 +64,7 @@ export const BACKEND_BACKFILL_ENV = [
   "INTERNAL_API_TOKEN",
   "FILES_URL",
   "FILES_TOKEN",
+  "FILES_ACTOR",
 ] as const;
 
 function invalid(name: string, why: string): never {
@@ -155,7 +156,7 @@ export const QDRANT_SEQUENCE = 'set -e; "$@"; "$@" --apply; "$@" --check';
 
 function backendBackfillEnv(w: AppWiring): Container["env"] {
   const wanted = new Set<string>(BACKEND_BACKFILL_ENV);
-  return [...backendEnv(w), ...filesCallerEnv("web")].filter((e) => typeof e.name === "string" && wanted.has(e.name));
+  return [...backendEnv(w), ...filesCallerEnv("maintenance")].filter((e) => typeof e.name === "string" && wanted.has(e.name));
 }
 
 function backendImageContainer(w: AppWiring, cfg: DeployConfig, b: QdrantBackfill | BackendBackfill): Container {

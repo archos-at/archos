@@ -2,9 +2,12 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { importJWK, jwtVerify } from 'jose'
 import { FILES_PATIENCE_MS, FilesContractBroken, FilesRefusal, files } from './client'
 
 const ORGANIZATION = 'org_one'
+const SIGNING_KEY = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
+const VERIFYING_KEY = { crv: 'Ed25519', x: 'IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE', kty: 'OKP' }
 const FILE = '00000000-0000-0000-0000-000000000065'
 const stored = { id: FILE, home: 'project.one', media: 'application/pdf', size: 3, sha256: 'ab', pages: null, created: '1970-01-01T00:00:00Z' }
 
@@ -40,6 +43,24 @@ describe('the file service client', () => {
       'content-length': '3',
     })
     expect(file).toEqual(stored)
+  })
+
+  it('proves the organisation by a token it signs for the call, beside the retiring token while that is set', async () => {
+    vi.stubEnv('FILES_SIGNING_KEY', SIGNING_KEY)
+    const fetched = answering(200, stored)
+
+    await files.file(ORGANIZATION, FILE)
+    vi.stubEnv('FILES_TOKEN', '')
+    await files.file(ORGANIZATION, FILE)
+
+    const [both, only] = fetched.mock.calls.map(([, init]) => init.headers as Record<string, string>)
+    expect(both).toMatchObject({ 'x-internal-token': 'token-one', 'x-organization-id': ORGANIZATION })
+    expect(only).not.toHaveProperty('x-internal-token')
+    expect(only).not.toHaveProperty('x-organization-id')
+    for (const sent of [both, only]) {
+      const { payload } = await jwtVerify(sent.authorization.replace(/^Bearer /, ''), await importJWK(VERIFYING_KEY, 'EdDSA'), { audience: 'files' })
+      expect(payload).toMatchObject({ org: ORGANIZATION, actor: 'web' })
+    }
   })
 
   it('answers null for a file the service does not hold', async () => {

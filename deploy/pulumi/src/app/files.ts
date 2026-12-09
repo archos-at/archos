@@ -73,6 +73,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     sref("INTERNAL_API_TOKEN"),
     sref("FILES_WEB_TOKEN"),
     sref("FILES_AGENT_TOKEN"),
+    { name: "FILES_CALLER_KEY", value: cfg.internal.filesCallerKeys.publicKey },
     { name: "FILES_S3_ENDPOINT", value: w.seaweedInternalEndpoint },
     { name: "FILES_S3_BUCKET", value: cfg.seaweedfs.bucket },
     { name: "FILES_TENANT_BUCKET_PREFIX", value: cfg.seaweedfs.tenantBucketPrefix },

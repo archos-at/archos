@@ -414,6 +414,7 @@ impl World {
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", "proof-agent".to_owned()),
+            ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
             ("FILES_S3_ENDPOINT", self.endpoint.clone()),
             ("FILES_S3_BUCKET", self.bucket.clone()),
             ("FILES_S3_ACCESS_KEY", "proof".to_owned()),

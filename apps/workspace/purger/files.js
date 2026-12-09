@@ -1,4 +1,6 @@
 // @ts-check
+const { mintFilesToken } = require('../workers/files-caller-token')
+
 const UNFIT = /[^A-Za-z0-9_.:-]/g
 
 const FORGET_TIMEOUT_MS = 5 * 60_000
@@ -13,17 +15,18 @@ function homeNamed(kind, id) {
 }
 
 /**
- * @param {{ filesUrl: string, filesToken: string, fetchImpl?: typeof fetch }} options
+ * @param {{ filesUrl: string, filesToken: string, fetchImpl?: typeof fetch, env?: NodeJS.ProcessEnv }} options
  * @returns {(organizationId: string, home: string) => Promise<void>}
  */
-function createForgetHome({ filesUrl, filesToken, fetchImpl = fetch }) {
+function createForgetHome({ filesUrl, filesToken, fetchImpl = fetch, env = process.env }) {
   return async function forgetHome(organizationId, home) {
+    const minted = await mintFilesToken({ organizationId, actor: 'maintenance', env })
+    /** @type {Record<string, string>} */
+    const headers = filesToken ? { 'x-internal-token': filesToken, 'x-organization-id': organizationId } : {}
+    if (minted) headers.authorization = `Bearer ${minted.token}`
     const res = await fetchImpl(`${filesUrl}/v1/homes/${encodeURIComponent(home)}`, {
       method: 'DELETE',
-      headers: {
-        'x-internal-token': filesToken,
-        'x-organization-id': organizationId,
-      },
+      headers,
       signal: AbortSignal.timeout(FORGET_TIMEOUT_MS),
     })
     if (!res.ok) {

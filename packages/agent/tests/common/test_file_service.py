@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import pytest
 from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import JPEG
@@ -13,6 +15,8 @@ from agent_testing.file_service import words
 
 from agent.common import file_service
 from agent.common import stored_file
+from agent.common.bff_http import BffNotConfiguredError
+from agent.common.bff_http import BffRefusedError
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 
@@ -36,6 +40,75 @@ def test_bytes_are_asked_of_the_service_as_the_office_with_the_internal_token(se
     assert asked.headers["x-internal-token"] == TOKEN
     assert asked.headers["x-organization-id"] == ORGANISATION
     assert service.off_contract == []
+
+
+def _granting(monkeypatch: pytest.MonkeyPatch, answer: object) -> list[dict[str, str]]:
+    asked: list[dict[str, str]] = []
+
+    def get_json(path: str, *, timeout: float, query: dict[str, str]) -> object:
+        assert path == "/api/internal/files/grant"
+        asked.append(query)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(file_service.bff_http, "get_json", get_json)
+    return asked
+
+
+def test_a_call_proves_its_office_by_the_token_the_bff_granted_for_the_run(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _granting(monkeypatch, {"token": "granted", "expiresAt": time.time() + 2700})
+    service.hold(data=b"%PDF-1.7 plan")
+
+    with file_service.run_until(time.time() + 2700):
+        stored_file.read_stored_file(STORED, 1024)
+        stored_file.read_stored_file(STORED, 1024)
+
+    assert [query.keys() for query in asked] == [{"organizationId", "actor", "until"}]
+    assert asked[0]["organizationId"] == ORGANISATION
+    assert asked[0]["actor"] == "agent"
+    for sent in service.asked:
+        assert sent.headers["authorization"] == "Bearer granted"
+        assert sent.headers["x-internal-token"] == TOKEN
+
+
+def test_a_backfill_asks_as_maintenance(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = _granting(monkeypatch, {"token": "granted", "expiresAt": time.time() + 300})
+    monkeypatch.setenv(file_service.ACTOR_ENV, "maintenance")
+    service.hold(data=b"%PDF-1.7 plan")
+
+    stored_file.read_stored_file(STORED, 1024)
+
+    assert asked == [{"organizationId": ORGANISATION, "actor": "maintenance"}]
+
+
+def test_without_a_grant_a_call_proves_itself_by_the_retiring_token_and_asks_again_only_later(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _granting(monkeypatch, BffRefusedError("refused", status=404, body={}))
+    service.hold(data=b"%PDF-1.7 plan")
+
+    stored_file.read_stored_file(STORED, 1024)
+    stored_file.read_stored_file(STORED, 1024)
+
+    assert len(asked) == 1
+    for sent in service.asked:
+        assert "authorization" not in sent.headers
+        assert (sent.headers["x-internal-token"], sent.headers["x-organization-id"]) == (TOKEN, ORGANISATION)
+
+
+def test_a_call_with_neither_a_grant_nor_the_retiring_token_is_not_configured(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _granting(monkeypatch, BffNotConfiguredError("INTERNAL_API_TOKEN is not configured"))
+    monkeypatch.delenv(file_service.TOKEN_ENV)
+
+    with pytest.raises(file_service.FileServiceNotConfiguredError):
+        file_service.stored_file(ORGANISATION, FILE_ID, timeout=5)
+
+    assert service.asked == []
 
 
 def test_the_pdf_form_of_an_office_file_is_asked_by_name(service: StandIn) -> None:

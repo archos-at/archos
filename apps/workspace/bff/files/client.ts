@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { internalServiceHeaders } from '../internal-auth'
+import { InternalServiceUnavailableError, internalServiceHeaders, isTokenSafeDestination } from '../internal-auth'
+import { mintFilesToken } from '../../workers/files-caller-token'
 import {
   filesChangedSchema,
   filesDocumentSchema,
@@ -80,12 +81,18 @@ interface Asked {
   signal?: AbortSignal
 }
 
-async function ask(organizationId: string, route: Route, asked: Asked = {}): Promise<Response> {
-  const headers: Record<string, string> = {
-    ...internalServiceHeaders(filesUrl(), 'FILES_TOKEN'),
-    [ORGANIZATION_HEADER]: organizationId,
-    ...asked.headers,
+async function credentials(organizationId: string): Promise<Record<string, string>> {
+  const minted = await mintFilesToken({ organizationId, actor: 'web' })
+  const retiring = minted && !process.env.FILES_TOKEN ? {} : { ...internalServiceHeaders(filesUrl(), 'FILES_TOKEN'), [ORGANIZATION_HEADER]: organizationId }
+  if (!minted) return retiring
+  if (!isTokenSafeDestination(filesUrl())) {
+    throw new InternalServiceUnavailableError('unsafe_destination', 'Withholding the file service token: FILES_URL is plain HTTP to a non-internal host')
   }
+  return { ...retiring, authorization: `Bearer ${minted.token}` }
+}
+
+async function ask(organizationId: string, route: Route, asked: Asked = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...(await credentials(organizationId)), ...asked.headers }
   let body: BodyInit | undefined
   if (asked.json !== undefined) {
     headers['content-type'] = 'application/json'

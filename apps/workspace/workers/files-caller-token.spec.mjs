@@ -1,0 +1,45 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+import { importJWK, jwtVerify } from 'jose'
+import { FILES_TOKEN_LONGEST_SECONDS, mintFilesToken } from './files-caller-token.js'
+
+const PRIVATE = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
+const PUBLIC = { crv: 'Ed25519', x: 'IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE', kty: 'OKP' }
+const env = { FILES_SIGNING_KEY: PRIVATE }
+const NOW = Date.UTC(2026, 11, 9, 12) / 1000
+
+async function verified(token) {
+  const { payload, protectedHeader } = await jwtVerify(token, await importJWK(PUBLIC, 'EdDSA'), {
+    audience: 'files',
+    currentDate: new Date(NOW * 1000),
+  })
+  return { payload, protectedHeader }
+}
+
+describe('mintFilesToken', () => {
+  it('signs a token for the file service that names the office, the actor and when it ends', async () => {
+    const minted = await mintFilesToken({ organizationId: 'org_1', actor: 'web', env, now: NOW * 1000 })
+
+    const { payload, protectedHeader } = await verified(minted.token)
+    expect(protectedHeader.alg).toBe('EdDSA')
+    expect(payload).toMatchObject({ aud: 'files', org: 'org_1', actor: 'web', exp: NOW + 300 })
+    expect(minted.expiresAt).toBe(NOW + 300)
+  })
+
+  it('binds a run token to the run deadline, never past the longest life', async () => {
+    const run = await mintFilesToken({ organizationId: 'org_1', actor: 'agent', until: NOW + 2700, env, now: NOW * 1000 })
+    expect((await verified(run.token)).payload.exp).toBe(NOW + 2700)
+
+    const endless = await mintFilesToken({ organizationId: 'org_1', actor: 'agent', until: NOW + 10 ** 6, env, now: NOW * 1000 })
+    expect(endless.expiresAt).toBe(NOW + FILES_TOKEN_LONGEST_SECONDS)
+
+    const past = await mintFilesToken({ organizationId: 'org_1', actor: 'agent', until: NOW - 1, env, now: NOW * 1000 })
+    expect(past.expiresAt).toBe(NOW + 300)
+  })
+
+  it('mints nothing in a process that holds no signing key', async () => {
+    expect(await mintFilesToken({ organizationId: 'org_1', actor: 'maintenance', env: {}, now: NOW * 1000 })).toBeNull()
+  })
+})

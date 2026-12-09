@@ -295,6 +295,26 @@ describe("files", () => {
     expect(RESOURCES.filter((r) => r.type === ROUTE)).toEqual([]);
   });
 
+  it("verifies its callers' tokens by the public key alone, which the tiers that sign them hold the private half of", async () => {
+    const { createPublicKey } = await import("node:crypto");
+    const x = await resolve(env.find((e) => e.name === "FILES_CALLER_KEY")!.value!);
+    expect(createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x }, format: "jwk" }).asymmetricKeyType).toBe("ed25519");
+    expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "FILES_SIGNING_KEY")).toBe(false);
+    const signs = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_SIGNING_KEY" && e.valueFrom?.secretKeyRef?.key === "FILES_SIGNING_KEY");
+    expect(Object.keys(callerEnv).filter(signs).sort()).toEqual(["bff-jobs", "frontend", "purger"]);
+  });
+
+  it("derives the signing key from the stack's own secret, so a stack without one set still has a pair", async () => {
+    const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
+    const { createPrivateKey, createPublicKey, sign, verify } = await import("node:crypto");
+    const pair = ed25519KeyPair(derivedEd25519Key(pulumi.output("pg-secret"), "files-caller"));
+    const [privateKey, x] = await Promise.all([resolve(pair.privateKey), resolve(pair.publicKey)]);
+    expect(await resolve(derivedEd25519Key(pulumi.output("pg-secret"), "files-caller"))).toBe(privateKey);
+    expect(await resolve(derivedEd25519Key(pulumi.output("pg-other"), "files-caller"))).not.toBe(privateKey);
+    const signed = sign(null, Buffer.from("files"), createPrivateKey({ key: Buffer.from(privateKey, "base64"), format: "der", type: "pkcs8" }));
+    expect(verify(null, Buffer.from("files"), createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x }, format: "jwk" }), signed)).toBe(true);
+  });
+
   it("hands its address to every tier that calls it", async () => {
     const address = (tier: string) => callerEnv[tier].find((e) => e.name === "FILES_URL")?.value;
     const svc = await resolve(find(SERVICE, "files").inputs.spec);

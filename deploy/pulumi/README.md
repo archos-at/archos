@@ -89,6 +89,11 @@ What each secret is for, and which are required:
   (`allowUnauthenticatedRedis=true` opts out). The two must differ: every app
   pod holds the cache password in its `REDIS_URL`, and sharing it would let the
   app tier flush the edge rate-limit counters.
+- `filesSigningKey` is the Ed25519 key the BFF tiers sign the file service's
+  caller tokens with, as PKCS#8 DER in base64
+  (`openssl genpkey -algorithm ed25519 -outform DER | base64 -w0`). The file
+  service gets only its public half. Unset, the stack derives one from
+  `pgAppPassword` ([ADR-0217](../../docs/adr/0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md)).
 - `seaweedfsFilerDbPassword` is the login of the `seaweedfs_filer` role that
   owns the filer namespace, required with `seaweedfsTopology=split` and
   `seaweedfsFilerStore=postgres`, both defaults on a new stack.
