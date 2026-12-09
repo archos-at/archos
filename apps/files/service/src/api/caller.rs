@@ -11,6 +11,8 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::Deserialize;
 use std::sync::Arc;
 use tracing::{Span, info};
+use utoipa::Modify;
+use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityRequirement, SecurityScheme};
 
 const ORGANISATION: &str = "x-organization-id";
 const AUDIENCE: &str = "files";
@@ -93,6 +95,23 @@ fn public_key(x: &str) -> Option<DecodingKey> {
         return None;
     }
     DecodingKey::from_ed_components(x).ok()
+}
+
+const SIGNED_BY_THE_BFF: &str = "caller";
+
+#[derive(Debug)]
+pub(super) struct CallerToken;
+
+impl Modify for CallerToken {
+    fn modify(&self, contract: &mut utoipa::openapi::OpenApi) {
+        let token = HttpBuilder::new()
+            .scheme(HttpAuthScheme::Bearer)
+            .bearer_format("JWT")
+            .description(Some("signed by the BFF with EdDSA: aud files, org the office, actor web, agent or maintenance, exp"))
+            .build();
+        contract.components.get_or_insert_with(Default::default).add_security_scheme(SIGNED_BY_THE_BFF, SecurityScheme::Http(token));
+        contract.security = Some(vec![SecurityRequirement::new(SIGNED_BY_THE_BFF, Vec::<String>::new())]);
+    }
 }
 
 #[derive(Debug)]

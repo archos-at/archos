@@ -28,7 +28,9 @@ use time::OffsetDateTime;
 use tokio::sync::OnceCell;
 use tonic::Code;
 use tracing::warn;
-use utoipa::ToSchema;
+use utoipa::openapi::RefOr;
+use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
+use utoipa::{PartialSchema, ToSchema};
 use uuid::Uuid;
 
 const DENSE: &str = "dense";
@@ -181,7 +183,9 @@ pub enum Licence {
     Licensed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+static TWO_CAPITALS: Lazy<Regex> = lazy_regex!("^[A-Z]{2}$");
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Country(String);
 
@@ -189,11 +193,7 @@ impl TryFrom<String> for Country {
     type Error = String;
 
     fn try_from(code: String) -> Result<Self, String> {
-        if code.len() == 2 && code.chars().all(|letter| letter.is_ascii_uppercase()) {
-            Ok(Self(code))
-        } else {
-            Err(format!("{code:?} is not a country of two capital letters"))
-        }
+        if TWO_CAPITALS.is_match(&code) { Ok(Self(code)) } else { Err(format!("{code:?} is not a country of two capital letters")) }
     }
 }
 
@@ -202,6 +202,14 @@ impl From<Country> for String {
         country.0
     }
 }
+
+impl PartialSchema for Country {
+    fn schema() -> RefOr<Schema> {
+        ObjectBuilder::new().schema_type(Type::String).pattern(Some(TWO_CAPITALS.as_str())).into()
+    }
+}
+
+impl ToSchema for Country {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

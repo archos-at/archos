@@ -68,3 +68,25 @@ def test_up_refuses_a_running_ui_in_the_other_mode(tmp_path):
     )
     assert result.returncode != 0
     assert "the running UI is in dev mode, not production" in result.stderr
+
+
+def _backend_llm_key(**env: str) -> str:
+    result = subprocess.run(
+        ["bash", "-c", f'. "{STACK / "defaults.sh"}" && printf %s "$LOCAL_STACK_BACKEND_LLM_KEY"'],
+        env={"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], **env},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout
+
+
+def test_the_backend_starts_on_a_placeholder_key_when_the_shell_has_none():
+    assert _backend_llm_key() == "local-stack-no-llm-key"
+    assert _backend_llm_key(OPENROUTER_API_KEY="") == "local-stack-no-llm-key"
+
+
+def test_the_backend_takes_the_shells_key_before_the_placeholder():
+    assert _backend_llm_key(OPENROUTER_API_KEY="sk-real") == "sk-real"
+    assert _backend_llm_key(OPENROUTER_KEY="sk-other") == "sk-other"
+    assert _backend_llm_key(OPENROUTER_API_KEY="sk-real", OPENROUTER_KEY="sk-other") == "sk-real"

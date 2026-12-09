@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    A document's "…" menu no longer offers "Erneut lesen" for a file that
+    would fail the same way again; it now agrees with the preview, which
+    asks you to upload a new version instead.

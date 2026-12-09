@@ -1,3 +1,5 @@
+mod answer;
+mod body;
 mod bytes;
 mod caller;
 mod documents;
@@ -5,6 +7,7 @@ mod files;
 pub mod health;
 mod pages;
 mod refusal;
+mod values;
 pub mod wire;
 mod zip;
 
@@ -21,6 +24,7 @@ use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, MatchedPath, State};
 use axum::http::StatusCode;
 use axum::routing::get;
+use caller::CallerToken;
 use health::Heartbeat;
 use metrics_exporter_prometheus::PrometheusHandle;
 use std::sync::Arc;
@@ -79,7 +83,19 @@ pub struct Callers {
         version = "1",
         description = "Every answer outside 2xx is a Refused; a request the contract does not allow is refused with bad_request."
     ),
-    components(schemas(crate::api::wire::Heard))
+    modifiers(&CallerToken),
+    components(schemas(
+        wire::Heard,
+        wire::Refused,
+        wire::Changed,
+        wire::Document,
+        wire::Link,
+        wire::Pages,
+        wire::PageWords,
+        wire::Usage,
+        crate::domain::File,
+        crate::domain::PageText
+    ))
 )]
 struct Contract;
 
@@ -108,7 +124,9 @@ fn answered() -> OpenApiRouter<Arc<App>> {
 }
 
 pub fn contract() -> utoipa::openapi::OpenApi {
-    OpenApiRouter::<Arc<App>>::with_openapi(Contract::openapi()).merge(streamed()).merge(answered()).split_for_parts().1
+    let mut contract = OpenApiRouter::<Arc<App>>::with_openapi(Contract::openapi()).merge(streamed()).merge(answered()).split_for_parts().1;
+    refusal::state_what_bodies_refuse(&mut contract);
+    contract
 }
 
 pub fn router(app: Arc<App>) -> Router {
@@ -152,12 +170,27 @@ mod tests {
 
     type Outcome = Result<(), Box<dyn std::error::Error>>;
 
+    const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+    const WRITTEN_APART: &str = "apps/files/target/contract";
+
     fn committed(file: &str, described: &str) -> Outcome {
-        let path = format!("{}/{file}", env!("CARGO_MANIFEST_DIR"));
+        let path = std::path::Path::new(REPOSITORY).join(file);
+        let apart = std::path::Path::new(REPOSITORY).join(WRITTEN_APART).join(file);
         if std::env::var_os("FILES_WRITE_CONTRACT").is_some() {
             std::fs::write(&path, described)?;
         }
-        assert_eq!(std::fs::read_to_string(&path)?, described, "{file} is not what the service writes: run task files:contract and commit the result");
+        let same = std::fs::read_to_string(&path)? == described;
+        if same {
+            std::fs::remove_file(&apart).ok();
+        } else {
+            std::fs::create_dir_all(apart.parent().ok_or("a written file has a directory")?)?;
+            std::fs::write(&apart, described)?;
+        }
+        let fetched = std::env::var("GITHUB_RUN_ID").map_or_else(
+            |_| "task files:contract puts it and the clients in place".to_owned(),
+            |run| format!("task files:contract:from-ci -- {run} puts it in place"),
+        );
+        assert!(same, "{file} is not what the service writes, which is in {WRITTEN_APART}/{file}: {fetched}, then commit it and the clients");
         Ok(())
     }
 
@@ -172,7 +205,87 @@ mod tests {
 
     #[test]
     fn the_committed_contract_is_the_one_the_routes_describe() -> Outcome {
-        committed("../openapi.json", &format!("{}\n", contract().to_pretty_json()?))
+        committed("apps/files/openapi.json", &format!("{}\n", contract().to_pretty_json()?))
+    }
+
+    fn named_in(described: &serde_json::Value, names: &mut Vec<String>) {
+        match described {
+            serde_json::Value::Object(fields) => {
+                if let Some(serde_json::Value::String(reference)) = fields.get("$ref") {
+                    names.extend(reference.strip_prefix("#/components/schemas/").map(str::to_owned));
+                }
+                fields.values().for_each(|field| named_in(field, names));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|item| named_in(item, names)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn every_schema_the_contract_names_is_in_it() -> Outcome {
+        let described = serde_json::to_value(contract())?;
+        let schemas = described.pointer("/components/schemas").and_then(serde_json::Value::as_object).ok_or("the contract holds no schemas")?;
+        let mut named = Vec::new();
+        named_in(&described, &mut named);
+        let missing: Vec<&String> = named.iter().filter(|name| !schemas.contains_key(name.as_str())).collect();
+        assert!(missing.is_empty(), "the contract names schemas it does not hold, add them to components(schemas(...)) of Contract: {missing:?}");
+        Ok(())
+    }
+
+    fn stated_by(operation: &serde_json::Value) -> Vec<&str> {
+        operation.pointer("/responses").and_then(serde_json::Value::as_object).map(|answers| answers.keys().map(String::as_str).collect()).unwrap_or_default()
+    }
+
+    #[test]
+    fn every_operation_states_what_every_layer_refuses_and_never_a_wrong_method() -> Outcome {
+        let described = serde_json::to_value(contract())?;
+        let operations = described.pointer("/paths").and_then(serde_json::Value::as_object).ok_or("the contract holds no paths")?;
+        for (path, methods) in operations {
+            for (method, operation) in methods.as_object().ok_or("a path holds no operations")? {
+                let stated = stated_by(operation);
+                for refused in super::refusal::EVERY_OPERATION.map(super::refusal::RefusalStatus::status) {
+                    assert!(stated.contains(&refused.as_str()), "{method} {path} does not state the refusal status {refused}");
+                }
+                assert!(!stated.contains(&"405"), "{method} {path} states 405, which answers a method that is no operation of the path");
+                assert!(!stated.contains(&"default"), "{method} {path} states a default answer, which hides a status the contract does not name");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn an_operation_states_only_what_its_handler_and_its_body_refuse() -> Outcome {
+        let described = serde_json::to_value(contract())?;
+        let stated = |path: &str, method: &str| described.pointer(&format!("/paths/{}/{method}", path.replace('/', "~1"))).map(stated_by).unwrap_or_default();
+        assert_eq!(stated("/v1/usage", "get"), ["200", "400", "401", "403", "500", "503"]);
+        assert_eq!(stated("/v1/documents", "put"), ["200", "400", "401", "403", "404", "409", "413", "415", "422", "500", "503"]);
+        assert_eq!(stated("/v1/files/{id}", "put"), ["201", "400", "401", "403", "404", "408", "409", "413", "500", "503", "507"]);
+        assert_eq!(stated("/v1/files/{id}/bytes", "get"), ["200", "206", "400", "401", "403", "404", "416", "422", "500", "503"]);
+        Ok(())
+    }
+
+    #[test]
+    fn every_operation_states_each_parameter_of_its_path() -> Outcome {
+        let described = serde_json::to_value(contract())?;
+        let operations = described.pointer("/paths").and_then(serde_json::Value::as_object).ok_or("the contract holds no paths")?;
+        for (path, methods) in operations {
+            let in_path: Vec<&str> = path.split('/').filter_map(|segment| segment.strip_prefix('{')?.strip_suffix('}')).collect();
+            for (method, operation) in methods.as_object().ok_or("a path holds no operations")? {
+                let stated: Vec<&str> = operation
+                    .pointer("/parameters")
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter(|parameter| parameter["in"] == "path")
+                    .filter_map(|parameter| parameter["name"].as_str())
+                    .collect();
+                assert_eq!(
+                    stated, in_path,
+                    "{method} {path} states other path parameters than its path holds: name its Path type in params(...) of #[utoipa::path]"
+                );
+            }
+        }
+        Ok(())
     }
 
     #[test]
@@ -229,6 +342,6 @@ mod tests {
             }
         });
         let changed = Changed { documents: documents.collect() };
-        committed("../../workspace/tests/fixtures/files-changed.json", &format!("{}\n", serde_json::to_string_pretty(&changed)?))
+        committed("apps/workspace/tests/fixtures/files-changed.json", &format!("{}\n", serde_json::to_string_pretty(&changed)?))
     }
 }

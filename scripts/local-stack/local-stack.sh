@@ -188,7 +188,7 @@ backend_up() {
   start "$role" "$REPO_ROOT" env PROCESS_ROLE="$role" APP_ENV=development LOG_LEVEL=INFO PYTHONWARNINGS=ignore \
     DEV_ENV=cli PYTHONPATH="$REPO_ROOT/packages/agent/src" REQUIRE_AUTH=false \
     FRONTEND_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT" INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" \
-    REDIS_URL="$REDIS_URL_LOCAL" OPENROUTER_API_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}" \
+    REDIS_URL="$REDIS_URL_LOCAL" OPENROUTER_API_KEY="$LOCAL_STACK_BACKEND_LLM_KEY" \
     CHECKPOINT_DB="$data/checkpoints.db" NAT_JOB_STORE_DB_URL="sqlite+aiosqlite:///$data/jobs.db" \
     SUMMARY_DB="sqlite+aiosqlite:///$data/summaries.db" \
     "$REPO_ROOT/.venv/bin/nat" serve --config_file "$LOCAL_STACK_BACKEND_CONFIG" --host 127.0.0.1 --port "$port"
