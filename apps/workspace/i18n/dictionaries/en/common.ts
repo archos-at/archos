@@ -127,7 +127,7 @@ export const common = {
     details: 'Details',
     figureLimit: 'Limit',
     caseNotApplies: 'does not apply',
-    caseOverruled: 'The answer wrote „{word}"; by the project profile this case does not apply.',
+    caseOverruled: 'The answer wrote “{word}”; by the project profile this case does not apply.',
     project: {
       missing: 'missing · add',
       assumed: 'Assumption',

@@ -763,7 +763,7 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     const refused = screen.getByTestId('folder-upload-refused')
     expect(refused).toHaveTextContent('1 file will be skipped')
     const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
-    expect(reasons).toEqual(['1 file is empty (0 bytes): upload it again'])
+    expect(reasons).toEqual(['1 file is empty (0 bytes): upload the file again'])
     expect(refused).toHaveTextContent('W/Einreichung/Leer.pdf')
     expect(refused).toHaveTextContent('Empty (0 bytes), upload it again')
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)

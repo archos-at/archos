@@ -26,7 +26,7 @@ describe('AnswerTrailSection („Gelesen“)', () => {
       'Wohnbau Graz',
       'A folder you may not open',
     ])
-    expect(screen.getByTestId('answer-trail-personal-shelf')).toHaveTextContent('Meine Ablage')
+    expect(screen.getByTestId('answer-trail-personal-shelf')).toHaveTextContent('My files')
     expect(screen.getByTestId('answer-trail-personal-memory')).toHaveTextContent('Personal memory')
   })
 

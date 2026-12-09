@@ -51,7 +51,7 @@ describe('the rail switches between Persönlich and Projekt (ADR-0193)', () => {
 
     expect(screen.getByRole('radio', { name: 'Personal' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('link', { name: 'New chat' })).toHaveAttribute('href', NEW_PERSONAL_CHAT_HREF)
-    expect(screen.getByRole('link', { name: 'Meine Ablage' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'My files' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Anfrage Huber' })).toHaveAttribute('href', `${PERSONAL_CHAT_PATH}?session=c1`)
     expect(screen.queryByTestId('project-switcher')).toBeNull()
   })

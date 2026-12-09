@@ -30,9 +30,9 @@ export const chat = {
     loadFailed: 'The source preview could not be loaded. Please try again.',
     bindingLabel: 'Binding effect',
     binding: {
-      binding: 'Bindend',
-      declared_binding: 'Verbindlich erklärt',
-      interpretive: 'Auslegend',
+      binding: 'Binding',
+      declared_binding: 'Declared binding',
+      interpretive: 'Interpretive',
     },
     openAtSite: 'Open on {host}',
     openInSource: 'Open in {label}',
@@ -415,7 +415,7 @@ export const chat = {
       cannotJudge: 'A value is missing: without it the card cannot judge.',
       measureUnknown: 'New build or renovation is not stated: without it the card cannot judge.',
       majorRenovationUndecided:
-        'A major renovation is measured by energy figures (Pkt. 4.3), not by one component’s U-value: the card does not judge it.',
+        'A major renovation is measured by energy figures (Sec. 4.3), not by one component’s U-value: the card does not judge it.',
       inputRejected: 'A value you entered is not admissible: with it the card cannot judge.',
       undefinedResult: 'Divided by zero: the result is not defined.',
       zeroNotPossible: '{quantity} = 0 is not possible.',
@@ -476,12 +476,12 @@ export const chat = {
         surfaceOutside: 'R_se',
         layerResistance: 'R {layer}',
         totalResistance: 'R_T',
-        baseShare: 'Base requirement (Pkt. 9.1.1)',
-        raisedShare: 'Overhang over 1.50 m (Pkt. 9.1.3)',
-        overhangIncrement: 'Overhang over 3.00 m (Pkt. 9.1.3)',
-        overhangIncrementMetres: 'Overhang over 3.00 m: {metres} started m (Pkt. 9.1.3)',
-        depthIncrement: 'Room depth over 5.00 m (Pkt. 9.1.4)',
-        depthIncrementMetres: 'Room depth over 5.00 m: {metres} started m (Pkt. 9.1.4)',
+        baseShare: 'Base requirement (Sec. 9.1.1)',
+        raisedShare: 'Overhang over 1.50 m (Sec. 9.1.3)',
+        overhangIncrement: 'Overhang over 3.00 m (Sec. 9.1.3)',
+        overhangIncrementMetres: 'Overhang over 3.00 m: {metres} started m (Sec. 9.1.3)',
+        depthIncrement: 'Room depth over 5.00 m (Sec. 9.1.4)',
+        depthIncrementMetres: 'Room depth over 5.00 m: {metres} started m (Sec. 9.1.4)',
       },
       line: {
         layerResistance: 'Thermal resistance {layer}',
@@ -503,28 +503,28 @@ export const chat = {
       },
       caveat: {
         uValueNewBuild:
-          'Highest value for a new build (OIB-Richtlinie 6, Pkt. 4.4.1, row {row}). A renovation by single measures follows Pkt. 4.5.',
+          'Highest value for a new build (OIB guideline 6, Sec. 4.4.1, row {row}). A renovation by single measures follows Sec. 4.5.',
         uValueRenovation:
-          'Renovation by single measures without a renovation concept (Pkt. 4.5 b): the highest value of row {row} undercut by at least 24 %. With a concept under Pkt. 4.5 a) the concept sets the value; a major renovation is not covered by Pkt. 4.5.',
+          'Renovation by single measures without a renovation concept (Sec. 4.5 b): the highest value of row {row} undercut by at least 24 %. With a concept under Sec. 4.5 a) the concept sets the value; a major renovation is not covered by Sec. 4.5.',
         uValueMeasureUnknown:
-          'Whether this is a new build (Pkt. 4.4.1) or a renovation (Pkt. 4.5) is not stated; the highest value depends on it.',
+          'Whether this is a new build (Sec. 4.4.1) or a renovation (Sec. 4.5) is not stated; the highest value depends on it.',
         uValueMajorRenovation:
-          'Major renovation: the energy-figure requirements of Pkt. 4.3 apply, not the highest values of single components; the card computes the U-value but does not judge it.',
+          'Major renovation: the energy-figure requirements of Sec. 4.3 apply, not the highest values of single components; the card computes the U-value but does not judge it.',
         uValueScope:
           'Homogeneous layers per ÖNORM EN ISO 6946; air layers, inhomogeneous layers and corrections are not included.',
-        routeFromRoom: 'Measured from the most remote point of the room (Pkt. 5.1.1).',
+        routeFromRoom: 'Measured from the most remote point of the room (Sec. 5.1.1).',
         routeFromDwelling:
-          'Measured from the dwelling’s entrance door (Pkt. 5.1.2): for a dwelling over at most two storeys whose route leads to a stair enclosure or an external stair.',
+          'Measured from the dwelling’s entrance door (Sec. 5.1.2): for a dwelling over at most two storeys whose route leads to a stair enclosure or an external stair.',
         routeOnlyGuideline2:
-          'Only OIB-Richtlinie 2 is modelled. Industrial buildings (2.1), garages and parking decks (2.2) and buildings with an escape level above 22 m (2.3) follow their own provisions.',
+          'Only OIB guideline 2 is modelled. Industrial buildings (2.1), garages and parking decks (2.2) and buildings with an escape level above 22 m (2.3) follow their own provisions.',
         daylightRoomsOnly:
-          'Applies to habitable rooms (Pkt. 9.1.1), not to rooms whose use needs less or no natural light (Pkt. 9.1.6).',
+          'Applies to habitable rooms (Sec. 9.1.1), not to rooms whose use needs less or no natural light (Sec. 9.1.6).',
         daylightAngle:
-          'A free light angle of 45° to the horizontal is assumed, turned sideways by at most 30° (Pkt. 9.1.2); the card does not check it.',
+          'A free light angle of 45° to the horizontal is assumed, turned sideways by at most 30° (Sec. 9.1.2); the card does not check it.',
         daylightOtherLaw:
           'The room-depth increment applies unless other law (such as the workplace regulation) provides otherwise.',
         daylightWinterGarden:
-          'Where a winter garden or a glazed loggia lies in front of the window, the requirement applies to the outer and the inner glazing area (Pkt. 9.1.5); the card checks only one of them.',
+          'Where a winter garden or a glazed loggia lies in front of the window, the requirement applies to the outer and the inner glazing area (Sec. 9.1.5); the card checks only one of them.',
       },
     },
     documentDraft: {
@@ -554,15 +554,15 @@ export const chat = {
       filed: 'Filed in the project',
       open: 'Open in the project',
       personal: {
-        file: 'Save to Meine Ablage',
-        fileConflict: 'A file with this name is already in Meine Ablage.',
+        file: 'Save to My files',
+        fileConflict: 'A file with this name is already in My files.',
         fileAnyway: 'Save under a new name',
-        filed: 'Saved in Meine Ablage',
-        filedIn: 'Saved in Meine Ablage, folder “{folder}”',
-        updated: 'Updated, saved in Meine Ablage',
-        update: 'Update in Meine Ablage',
-        eyebrowFiled: 'In Meine Ablage',
-        open: 'Open in Meine Ablage',
+        filed: 'Saved in My files',
+        filedIn: 'Saved in My files, folder “{folder}”',
+        updated: 'Updated, saved in My files',
+        update: 'Update in My files',
+        eyebrowFiled: 'In My files',
+        open: 'Open in My files',
       },
     },
     viewDraft: {
@@ -635,11 +635,11 @@ export const chat = {
       open: 'Open {document} at p. {page}',
     },
     revisionCompare: {
-      eyebrow: 'Fassungen compared',
+      eyebrow: 'Revisions compared',
       title: '{sheet}, page {page}',
       page: 'Page {page}',
-      older: 'Older Fassung',
-      newer: 'Newer Fassung',
+      older: 'Older revision',
+      newer: 'Newer revision',
       side: '{side}, page {page}',
       open: '{side}, page {page}: open with the changes',
       minor: '{count, plural, one {and # minor change} other {and # minor changes}}',
@@ -988,7 +988,7 @@ export const chat = {
       stair: {
         section: 'SECTION',
         plan: 'PLAN',
-        stepNotation: '{count} Stg · {rise}/{going} cm',
+        stepNotation: '{count, plural, one {# riser} other {# risers}} · {rise}/{going} cm',
         stepCount: '{count, plural, one {# step} other {# steps}}',
       },
     },
@@ -1064,7 +1064,7 @@ export const chat = {
       label: 'Read in',
       withheldProject: 'A project you may not open',
       withheldFolder: 'A folder you may not open',
-      personalShelf: 'Meine Ablage',
+      personalShelf: 'My files',
       personalMemory: 'Personal memory',
     },
   },
