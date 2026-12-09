@@ -281,6 +281,12 @@ JPEG of well over 100 million pixels inside a PDF runs alone and needs its
 decoded size. `reader/tests/peaks.rs` and `memory/tests` measure peak memory for
 the worst pages and a bulk read at full concurrency on every pull request.
 
+The service keeps the system allocator. On that bulk read every allocator
+`memory/tests/resident_*.rs` measures peaks below a third of the pod; jemalloc's
+peak is the lowest by less than a tenth and takes a tenth longer, and mimalloc's
+is the highest. The system allocator keeps what it freed for the next read
+rather than handing it back, which the reserve covers.
+
 ### How a read is cut into passages
 
 **Code**: `apps/files/passages`

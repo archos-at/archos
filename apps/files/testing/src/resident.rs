@@ -27,7 +27,7 @@ pub fn forget_peak() -> std::io::Result<()> {
 const MIB: u64 = 1 << 20;
 const POD: u64 = 2048 * MIB;
 const FILES: u64 = 512 * MIB;
-const POD_TURNS: usize = 2;
+pub const POD_TURNS: usize = 2;
 const SETTLING: Duration = Duration::from_secs(12);
 
 pub fn pod_budget() -> Budget {

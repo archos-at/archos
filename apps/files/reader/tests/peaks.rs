@@ -1,9 +1,7 @@
-use hayro::hayro_interpret::InterpreterSettings;
-use hayro::vello_cpu::color::palette::css::WHITE;
-use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use reader::{Pdf, Raster};
 use testing::bulk::{self, Failure, LOOK_LONG_SIDE, READ_LONG_SIDE};
 use testing::pdf::{Sheet, document, jpeg};
+use testing::today;
 
 #[global_allocator]
 static HEAP: dhat::Alloc = dhat::Alloc;
@@ -31,21 +29,11 @@ fn peak<T>(work: impl FnOnce() -> Result<T, Failure>) -> Result<u64, Failure> {
     done.map(|_| peak)
 }
 
-fn drawn_today(bytes: &[u8]) -> Result<Vec<u8>, Failure> {
-    let parsed = hayro::hayro_syntax::Pdf::new(bytes.to_vec()).map_err(|error| format!("{error:?}"))?;
-    let page = parsed.pages().first().ok_or("the PDF has no page")?;
-    let (width, height) = page.render_dimensions();
-    let scale = READ_LONG_SIDE as f32 / width.max(height);
-    let settings = PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE };
-    let drawn = hayro::render(page, &RenderCache::new(), &InterpreterSettings::default(), &RenderSettings::default(), &settings);
-    Ok(drawn.data_as_u8_slice().as_chunks::<4>().0.iter().flat_map(|[red, green, blue, _]| [*red, *green, *blue]).collect())
-}
-
 fn page_case(name: &'static str, sheet: Sheet, smaller: bool) -> Result<Case, Failure> {
     let bytes = document(&[sheet])?;
     let pdf = Pdf::open(bytes.clone())?;
     let footprint = pdf.footprint(1)?;
-    let before = peak(|| drawn_today(&bytes))?;
+    let before = peak(|| today::drawn(&today::parsed(bytes.clone())?, 1, READ_LONG_SIDE))?;
     let after = peak(|| Ok(pdf.render_measured(1, &footprint, None, READ_LONG_SIDE)?))?;
     let looked = peak(|| Ok(pdf.render_measured(1, &footprint, None, READ_LONG_SIDE)?.fitted(LOOK_LONG_SIDE)))?;
     let estimate = footprint.drawing(READ_LONG_SIDE);

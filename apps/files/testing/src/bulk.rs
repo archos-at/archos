@@ -1,9 +1,11 @@
 use crate::pdf::{Sheet, document};
+use crate::today;
 use futures::stream::{self, StreamExt};
 use memory::Room;
 use reader::{Pdf, Raster};
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Semaphore;
 
 pub type Failure = Box<dyn std::error::Error + Send + Sync>;
 
@@ -62,12 +64,60 @@ pub fn mix() -> Result<Vec<Vec<u8>>, Failure> {
 pub async fn read_together(room: &Room, documents: Vec<Vec<u8>>, answering: Duration) -> Result<Read, Failure> {
     let read: Vec<Result<usize, Failure>> =
         stream::iter(documents).map(|bytes| read_document(room, bytes, answering)).buffer_unordered(FILES_AT_ONCE).collect().await;
+    counted(read)
+}
+
+pub async fn read_as_today(drawing_at_once: usize, documents: Vec<Vec<u8>>, answering: Duration) -> Result<Read, Failure> {
+    let turns = Arc::new(Semaphore::new(drawing_at_once));
+    let read: Vec<Result<usize, Failure>> =
+        stream::iter(documents).map(|bytes| read_document_as_today(&turns, bytes, answering)).buffer_unordered(FILES_AT_ONCE).collect().await;
+    counted(read)
+}
+
+fn counted(read: Vec<Result<usize, Failure>>) -> Result<Read, Failure> {
     let mut together = Read::default();
     for pages in read {
         together.documents += 1;
         together.pages += pages?;
     }
     Ok(together)
+}
+
+struct Shared(Arc<Vec<u8>>);
+
+impl AsRef<[u8]> for Shared {
+    fn as_ref(&self) -> &[u8] {
+        self.0.as_slice()
+    }
+}
+
+async fn read_document_as_today(turns: &Arc<Semaphore>, bytes: Vec<u8>, answering: Duration) -> Result<usize, Failure> {
+    let bytes = Arc::new(bytes);
+    let reading = Shared(Arc::clone(&bytes));
+    let pages = tokio::task::spawn_blocking(move || Pdf::open(reading).map(|pdf| pdf.pages().len())).await??;
+    let pdf = Arc::new(today::parsed(bytes)?);
+    let count = u32::try_from(pdf.pages().len())?;
+    let drawn: Vec<Result<(), Failure>> = stream::iter(1..=count)
+        .map(|number| draw_and_hold_as_today(turns, Arc::clone(&pdf), number, answering))
+        .buffer_unordered(PAGES_AT_ONCE)
+        .collect()
+        .await;
+    for page in drawn {
+        page?;
+    }
+    Ok(pages)
+}
+
+async fn draw_and_hold_as_today(turns: &Arc<Semaphore>, pdf: Arc<hayro::hayro_syntax::Pdf>, number: u32, answering: Duration) -> Result<(), Failure> {
+    let turn = Arc::clone(turns).acquire_owned().await?;
+    let (look, read) = tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, Vec<u8>), Failure> {
+        let raster = today::drawn(&pdf, number, READ_LONG_SIDE)?;
+        let sent = (today::jpeg(&today::fitted(&raster, LOOK_LONG_SIDE), LOOK_QUALITY)?, today::jpeg(&raster, READ_QUALITY)?);
+        drop(turn);
+        Ok(sent)
+    })
+    .await??;
+    held_while_answered(look, read, answering).await
 }
 
 async fn read_document(room: &Room, bytes: Vec<u8>, answering: Duration) -> Result<usize, Failure> {
@@ -99,10 +149,16 @@ async fn draw_and_hold(room: &Room, pdf: Arc<Pdf>, number: u32, answering: Durat
         })
         .await?;
     let (look, read) = drawn?;
+    claim.shrink_to(u64::try_from(look.len() + read.len())? * HELD_PER_SENT_BYTE);
+    held_while_answered(look, read, answering).await?;
+    drop(claim);
+    Ok(())
+}
+
+async fn held_while_answered(look: Vec<u8>, read: Vec<u8>, answering: Duration) -> Result<(), Failure> {
     let sent = u64::try_from(look.len() + read.len())?;
-    claim.shrink_to(sent * HELD_PER_SENT_BYTE);
     let request = vec![0_u8; usize::try_from(sent * (HELD_PER_SENT_BYTE - 1))?];
     tokio::time::sleep(answering).await;
-    drop((request, look, read, claim));
+    drop((request, look, read));
     Ok(())
 }
