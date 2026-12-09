@@ -67,6 +67,7 @@ backend:
   - '.github/actions/setup-task/**'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
   - 'apps/files/openapi.json'
+  - 'apps/files/service/src/observe/meters.rs'
   - 'apps/website/package.json'
   - 'apps/website/public/favicon.svg'
   - 'apps/website/public/media/share-card.png'
