@@ -63,7 +63,7 @@ tasks:
     desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'
     deps: [files:toolchain]
     cmds:
-      - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib http::tests'
+      - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
       - task: files:clients
 
   files:clients:

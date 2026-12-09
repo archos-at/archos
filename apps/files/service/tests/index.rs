@@ -12,14 +12,15 @@ use qdrant_client::qdrant::{Condition, Filter, RetrievedPoint, ScrollPointsBuild
 use reader::Pdf;
 use serde_json::{Value, json};
 use service::domain::{Digest, DocumentId, Org, Scope};
-use service::embedding::{DEFAULT_MODEL, Embedder, Embedding};
-use service::index::{Collection, Country, Entry, Facts, Index, IndexError, Others, Servers, passage_id};
-use service::passage::{Label, Passage, Source, cut_named};
-use service::provider::{AskError, AtOnce, Provider, Secret};
+use service::outside::embedding::{DEFAULT_MODEL, Embedder, Embedding};
+use service::outside::index::{Collection, Country, Entry, Facts, Index, IndexError, Others, Servers, passage_id};
+use service::outside::provider::{AskError, AtOnce, Provider, Secret};
+use service::read::passage::{Label, Passage, Source, cut_named};
 use sha2::{Digest as _, Sha256};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use testing::pdf;
 use tokio::net::TcpListener;
 use uuid::Uuid;
 
@@ -105,7 +106,7 @@ fn servers() -> Fallible<Servers> {
         qdrant_url: setting("FILES_INDEX_QDRANT_URL")?,
         qdrant_key: None,
         redis_url: Secret::from(setting("FILES_INDEX_REDIS_URL")?),
-        embed_base_url: service::provider::DEFAULT_BASE_URL.to_owned(),
+        embed_base_url: service::outside::provider::DEFAULT_BASE_URL.to_owned(),
         embed_model: DEFAULT_MODEL.to_owned(),
         office_shards: 1,
         replication: 1,
@@ -149,36 +150,8 @@ fn a_file(scope: &str, name: &str, folder: &str) -> Fallible<Filed> {
     })
 }
 
-fn pdf_of(pages: &[&str]) -> Vec<u8> {
-    let kids: Vec<String> = (0..pages.len()).map(|at| format!("{} 0 R", 4 + 2 * at)).collect();
-    let mut objects = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-        format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()),
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
-    ];
-    for (at, text) in pages.iter().enumerate() {
-        let lines: Vec<String> = text.lines().map(|line| format!("({line}) Tj T*")).collect();
-        let content = format!("BT /F1 12 Tf 14 TL 72 720 Td {} ET", lines.join(" "));
-        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>", 5 + 2 * at));
-        objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));
-    }
-    let mut pdf = "%PDF-1.4\n".to_owned();
-    let mut offsets = Vec::new();
-    for (at, object) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", at + 1));
-    }
-    let table_at = pdf.len();
-    pdf.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1));
-    for offset in offsets {
-        pdf.push_str(&format!("{offset:010} 00000 n \n"));
-    }
-    pdf.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table_at}\n%%EOF\n", objects.len() + 1));
-    pdf.into_bytes()
-}
-
 fn passages_of(pages: &[&str]) -> Fallible<Vec<Passage>> {
-    let pdf = Pdf::open(pdf_of(pages)).map_err(|error| format!("the test PDF does not open: {error}"))?;
+    let pdf = Pdf::open(pdf::of(&pages.iter().map(|page| (*page, 0)).collect::<Vec<_>>())).map_err(|error| format!("the test PDF does not open: {error}"))?;
     let read: Vec<reader::Page> = pdf.pages().into_iter().collect::<Result<_, _>>().map_err(|error| format!("a test page does not read: {error}"))?;
     let passages = cut_named(&read, Source::Office, Label { file_name: "Brandschutzkonzept.pdf", doc_class: None });
     if passages.len() < pages.len() {

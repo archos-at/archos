@@ -343,9 +343,14 @@ The `qdrant-snapshot` CronJob (daily, `qdrantSnapshotSchedule`) does two things:
    `qdrant/snapshots/<collection>/<collection>-<peer id>-<timestamp>.snapshot`
    (a peer holding none of a collection's shards uploads an 8 KB empty one).
 
-Both expire after `qdrantSnapshotRetentionDays`. A shard snapshot you take by
-hand (below) lands under `qdrant/snapshots/<collection>/shards/<id>/` and the
-next pass expires it as well.
+Both expire after `qdrantSnapshotRetentionDays` (prod: 2 days; Velero keeps 30
+nightly copies of the `data-qdrant-N` volumes). A run expires each collection's
+snapshots through Qdrant, then, if every snapshot of the run succeeded, sweeps
+the bucket by key: any `qdrant/snapshots/…-YYYY-MM-DD-HH-MM-SS.snapshot` older
+than the retention goes, whether Qdrant still lists it or not. That takes the
+snapshots of a dropped collection and a shard snapshot you take by hand (below,
+under `qdrant/snapshots/<collection>/shards/<id>/`). Copy a snapshot out of the
+bucket if you need it longer.
 
 So the unit of restore is **(collection, peer)**: to restore a collection,
 recover each peer's snapshot of it on some peer.

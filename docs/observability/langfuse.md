@@ -327,12 +327,12 @@ carries one.
 
 The file service (`apps/files`) sends one trace `file-read` per file read that
 asked a model, as OpenTelemetry spans over OTLP/HTTP to Langfuse's
-`/api/public/otel/v1/traces` (`service/src/observe.rs`, the `opentelemetry`
+`/api/public/otel/v1/traces` (`service/src/observe/mod.rs`, the `opentelemetry`
 SDK's batch exporter). Langfuse v4 in `events_only` takes nothing else: its
 legacy `/api/public/ingestion` answers `207` and refuses every `trace-create`
 and `generation-create` one by one, which is how the file service's traces were
 lost without a word until the move. Every model
-call goes through one client (`service/src/provider.rs`), which books it and
+call goes through one client (`service/src/outside/provider.rs`), which books it and
 traces it as it returns, so no call is left out: a file of plain text pages asks
 no vision or decision model, but its passages are embedded, and that call is a
 generation too. A rename or a move that cuts the passages again from the kept

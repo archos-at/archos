@@ -261,7 +261,8 @@ export default new PolicyPack("grid-oib-guardrails", {
       description:
         "Advisory: a container with no probe at all is invisible to the rollout gate — " +
         "Kubernetes calls it Ready as soon as the process starts, so minReadySeconds " +
-        "measures nothing. Poll-loop workers with no port are the legitimate exception.",
+        "measures nothing. A poll-loop worker with no port touches a liveness file its probe " +
+        "reads (purger, folder-cards-worker); a sidecar probes what it produces (freshclam's log).",
       enforcementLevel: "advisory",
       validateResource: forEachWorkload((workload, report) => {
         const name = workload.metadata?.name ?? "<unnamed>";

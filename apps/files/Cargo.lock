@@ -3515,9 +3515,7 @@ dependencies = [
  "object_store",
  "opentelemetry",
  "opentelemetry-otlp",
- "opentelemetry-proto",
  "opentelemetry_sdk",
- "prost",
  "qdrant-client",
  "quick-xml 0.42.0",
  "reader",
@@ -3531,6 +3529,7 @@ dependencies = [
  "sha2",
  "sqlx",
  "subtle",
+ "testing",
  "thiserror",
  "time",
  "tokio",
@@ -3966,6 +3965,15 @@ name = "tagptr"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7b2093cf4c8eb1e67749a6762251bc9cd836b6fc171623bd0a9d324d37af2417"
+
+[[package]]
+name = "testing"
+version = "0.1.0"
+dependencies = [
+ "opentelemetry-proto",
+ "prost",
+ "serde_json",
+]
 
 [[package]]
 name = "thiserror"

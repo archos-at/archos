@@ -1,5 +1,5 @@
-use crate::api::{Reading, Screened, Screening, Verdict};
-use crate::understanding::{Learned, PageRead, Progress};
+use crate::api::wire::{Reading, Screened, Screening, Verdict};
+use crate::read::understanding::{Learned, PageRead, Progress};
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::Json;
 use time::OffsetDateTime;

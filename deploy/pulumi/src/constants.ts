@@ -246,6 +246,7 @@ export const QDRANT = {
   headless: "qdrant-headless",
   secret: "qdrant-credentials", // pragma: allowlist secret (Kubernetes Secret resource name, not a credential)
   snapshotJob: "qdrant-snapshot",
+  snapshotsPath: "/qdrant/snapshots",
   aliasesPrefix: "aliases/",
   alertRules: "qdrant-alert-rules",
   opsLabel: "qdrant-ops",

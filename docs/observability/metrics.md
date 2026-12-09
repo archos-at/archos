@@ -89,7 +89,7 @@ both spellings, as the alerts do.
 
 ### The file service
 
-The Rust file service (`apps/files/service/src/meters.rs`) records through the
+The Rust file service (`apps/files/service/src/observe/meters.rs`) records through the
 `metrics` crate and answers them on its own port, beside its API. The gauges are
 sampled from its database every 30 s, so every replica reports the same queue:
 take the `max` across pods, not the `sum`.
