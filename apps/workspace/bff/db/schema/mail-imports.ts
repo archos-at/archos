@@ -36,6 +36,7 @@ export type MailImportErrorCode =
   | 'stopped'
   | 'stalled'
   | 'upload_expired'
+  | 'archive_missing'
 
 export interface MailImportSkippedSample {
   mail: string

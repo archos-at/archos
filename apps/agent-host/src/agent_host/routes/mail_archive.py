@@ -23,6 +23,7 @@ from ..mail_archive.reader import AttachmentInfo
 from ..mail_archive.reader import AttachmentTooLargeError
 from ..mail_archive.reader import UnreadableItemError
 from ..mail_archive.remote_file import ArchiveParts
+from ..mail_archive.remote_file import MissingPartError
 from ..mail_archive.remote_file import RemoteFileError
 from .internal_auth import _require_internal_token
 
@@ -111,6 +112,9 @@ async def _read(operation, ref: ArchiveRef):  # noqa: ANN001, ANN202 - a closure
         raise HTTPException(status_code=409, detail=str(error)) from error
     except ArchiveError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except MissingPartError as error:
+        logger.warning("mail archive of %s: a part is gone from the file service: %s", ref.organization_id, error)
+        raise HTTPException(status_code=410, detail="A part of the archive is missing from storage.") from error
     except RemoteFileError as error:
         logger.warning("mail archive of %s: the file service gave no bytes: %s", ref.organization_id, error)
         raise HTTPException(status_code=502, detail="The archive could not be read from storage.") from error

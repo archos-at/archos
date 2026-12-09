@@ -1116,6 +1116,8 @@ export const files: typeof en.files = {
     },
     resume: 'Weiter senden',
     resumeNamed: '„{name}“ weiter senden',
+    reimport: 'Erneut importieren',
+    reimportNamed: '„{name}“ erneut importieren',
     resumeHint: 'Wählen Sie „{name}“ erneut, um dort weiterzusenden, wo es abgebrochen ist.',
     resumeMismatch: 'Das ist nicht dieselbe Datei. Wählen Sie „{name}“ ({size}).',
     resumeChanged:
@@ -1166,6 +1168,8 @@ export const files: typeof en.files = {
       stopped: 'Der Import wurde nach wiederholten Fehlern abgebrochen.',
       stalled: 'Der Import ist stehen geblieben, ohne fertig zu werden.',
       upload_expired: 'Das Outlook-Archiv wurde nicht innerhalb von zwei Tagen vollständig gesendet.',
+      archive_missing:
+        'Das Outlook-Archiv ist nicht mehr gespeichert, daher konnte der Import nicht weiterlaufen. Importieren Sie es erneut; was bis dahin importiert war, bleibt.',
     },
     reasons: {
       embedded_message: 'angehängte E-Mail',

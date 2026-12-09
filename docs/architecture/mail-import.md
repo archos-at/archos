@@ -305,8 +305,22 @@ far past what a proposal may carry.
 | Ending | When | What the person sees |
 |---|---|---|
 | `completed` | The cursor passed the last item | Inbox: imported, linking to the folder; later, the upload summary |
-| `failed` | Not an archive; quota full; the person lost write access (to the project, or to the `E-Mail-Import` or archive folder) or left; the import's folder went to the Papierkorb; passing failures through every backoff with no mail filed; a job that kept vanishing | Inbox: stopped (its type would mail it after 30 min unread, once the inbox has a sender, `lib/inbox/delivery.ts`; none does today); the dialog words the reason (`error_code`) |
+| `failed` | Not an archive; the archive no longer stored (`archive_missing`, below); quota full; the person lost write access (to the project, or to the `E-Mail-Import` or archive folder) or left; the import's folder went to the Papierkorb; passing failures through every backoff with no mail filed; a job that kept vanishing | Inbox: stopped (its type would mail it after 30 min unread, once the inbox has a sender, `lib/inbox/delivery.ts`; none does today); the dialog words the reason (`error_code`) |
 | `cancelled` | The person (or an org project administrator) cancelled; a send unfinished after 48 h | The dialog |
+
+**An archive no longer stored.** The switch to the file service moved each
+import's archive from its old key into a part file; where the object was gone,
+the copy job (`bff/files/adopt-stored.ts`) cleared `staging_key` and left
+`part_file_ids` empty. A slice that finds parts missing for the archive's size
+ends the import `failed` with `archive_missing` before it reads or makes a
+folder (`startSlice` in `job.ts`), and a part the file service no longer holds
+does the same: the reader answers `410` (`MissingPartError`), the client throws
+`ArchiveMissingError`, and nothing retries, because no retry brings the bytes
+back. Migration 0314 failed the open imports the copy job had settled before.
+The dialog says the archive is no longer stored and offers its starter
+„Erneut importieren“, which picks the archive for a new import; what the old
+one filed stays. An import still `uploading` whose archive was gone lists no
+part as sent, so resuming it sends the archive again.
 
 Each ending seals the upload batch and forgets the archive's part files
 (`discardStaging`; `staging_deleted_at` is set only once the service has
