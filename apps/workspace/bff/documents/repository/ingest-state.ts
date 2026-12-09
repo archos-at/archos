@@ -41,9 +41,9 @@ export async function listDeclarableDocuments(organizationId: string, documentId
       .select({
         document: documents,
         inTheBin: IN_THE_BIN,
-        publishedFileId: sql<string | null>`(SELECT v.file_id::text FROM document_versions v WHERE v.id = ${documents.publishedVersionId})`,
-        publishedContentHash: sql<string | null>`(SELECT v.content_hash FROM document_versions v WHERE v.id = ${documents.publishedVersionId})`,
-        digestFileId: sql<string | null>`(SELECT m.digest_file_id::text FROM bim_models m WHERE m.document_id = ${documents.id})`,
+        publishedFileId: sql<string | null>`(SELECT v.file_id::text FROM document_versions v WHERE v.id = documents.published_version_id)`,
+        publishedContentHash: sql<string | null>`(SELECT v.content_hash FROM document_versions v WHERE v.id = documents.published_version_id)`,
+        digestFileId: sql<string | null>`(SELECT m.digest_file_id::text FROM bim_models m WHERE m.document_id = documents.id)`,
       })
       .from(documents)
       .where(

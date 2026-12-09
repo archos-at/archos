@@ -215,6 +215,47 @@ describe('declareDocuments', () => {
     expect(declared().map((document) => document.id)).toEqual(['kept'])
   })
 
+  it('keeps a read document as it is when the allowance is spent and the declaring says so, and still fails an unread one', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'read', status: 'completed' }), row({ id: 'new' })])
+    vi.mocked(ingestAllowanceSpent).mockResolvedValueOnce(true)
+
+    await declareDocuments(ORG, ['read', 'new'], { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
+
+    expect(markDocumentIngestFailed).toHaveBeenCalledTimes(1)
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent')
+    expect(files.declareMany).not.toHaveBeenCalled()
+  })
+
+  it('keeps a read IFC model as it is when the allowance is spent and the declaring says so, without extracting it again', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'model', filename: 'haus.ifc', status: 'completed' }, { digestFileId: 'digest-1' })])
+    vi.mocked(ingestAllowanceSpent).mockResolvedValueOnce(true)
+
+    await declareDocuments(ORG, ['model'], { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
+
+    expect(enqueueJob).not.toHaveBeenCalled()
+    expect(markDocumentIngestFailed).not.toHaveBeenCalled()
+  })
+
+  it('fails only what it still meant to read when screening breaks after the allowance ran out', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'read', status: 'completed' }), row({ id: 'archived', lifecycle: 'archived' })])
+    vi.mocked(ingestAllowanceSpent).mockResolvedValueOnce(true)
+    vi.mocked(filesScreeningFor).mockRejectedValueOnce(new Error('settings unreadable'))
+
+    await expect(
+      declareDocuments(ORG, ['read', 'archived'], { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
+    ).rejects.toThrow(/settings unreadable/)
+
+    expect(markDocumentIngestFailed).not.toHaveBeenCalled()
+  })
+
+  it('reads a read document again when the declaring asks, even though its status alone would not', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'read', status: 'completed' })])
+
+    await declareDocuments(ORG, ['read'], { readAgain: true, priority: 'bulk' })
+
+    expect(declared().map((document) => [document.id, document.reading.priority])).toEqual([['read', 'bulk']])
+  })
+
   it('leaves a held document alone: only a release declares it again', async () => {
     vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ status: 'quarantined' })])
 
