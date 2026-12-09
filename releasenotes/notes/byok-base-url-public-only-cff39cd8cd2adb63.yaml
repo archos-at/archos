@@ -6,5 +6,5 @@
 security:
   - >
     An organization's own model key is refused when its address points into a private network, or its name resolves
-    there, both when the key is saved and each time documents are read with it. Reading can no longer be aimed at
-    services inside the platform.
+    there, when the key is saved and on every call the assistant or document reading makes with it. Neither can be aimed
+    at services inside the platform.

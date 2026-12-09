@@ -1,5 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
+import { ApiError } from '@/lib/api/api-error'
 import { BadRequestError, ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { getCached } from '@/lib/cache'
@@ -8,13 +9,9 @@ import { getOrgSettings, updateOrgSettings } from '@/lib/organizations/service'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import type { OrgLlmCredential } from '@/lib/db/schema/org-llm-credentials'
-import {
-  assertPublicBaseUrl,
-  assertSafeBaseUrl,
-  isKnownProvider,
-  resolveBaseUrl,
-  type LlmCredentialProvider,
-} from './providers'
+import { fetch, type Dispatcher, type Response } from 'undici'
+import { assertSafeBaseUrl, BaseUrlRefused, publicAgentFor, type Resolve } from './base-url'
+import { isKnownProvider, resolveBaseUrl, type LlmCredentialProvider } from './providers'
 import {
   getActiveCredential,
   getCredential,
@@ -95,14 +92,28 @@ export async function setLlmProviderMode(
   return mode
 }
 
-export async function verifyKeyAgainstProvider(baseUrl: string, apiKey: string): Promise<number> {
-  await assertPublicBaseUrl(baseUrl)
+function refusalAsApiError(error: unknown): unknown {
+  return error instanceof BaseUrlRefused ? new ApiError(400, 'BASE_URL_REFUSED', error.message, { reason: error.reason }) : error
+}
+
+export async function verifyKeyAgainstProvider(baseUrl: string, apiKey: string, resolve?: Resolve): Promise<number> {
+  const dispatcher = await publicAgentFor(baseUrl, resolve).catch((error: unknown) => {
+    throw refusalAsApiError(error)
+  })
+  try {
+    return await modelCountAt(baseUrl, apiKey, dispatcher)
+  } finally {
+    await dispatcher.close()
+  }
+}
+
+async function modelCountAt(baseUrl: string, apiKey: string, dispatcher: Dispatcher): Promise<number> {
   let response: Response
   try {
     response = await fetch(`${baseUrl}/models`, {
+      dispatcher,
       headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
       signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
-      cache: 'no-store',
       redirect: 'manual',
     })
   } catch {
@@ -150,7 +161,11 @@ export async function createCredential(
   } catch (error) {
     throw new BadRequestError(error instanceof Error ? error.message : 'Invalid base URL')
   }
-  assertSafeBaseUrl(baseUrl)
+  try {
+    assertSafeBaseUrl(baseUrl)
+  } catch (error) {
+    throw refusalAsApiError(error)
+  }
 
   if (input.rotatedFrom) {
     const predecessor = await getCredential(session.organizationId, input.rotatedFrom)

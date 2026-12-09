@@ -4,8 +4,6 @@ use std::error::Error;
 use std::net::IpAddr;
 
 pub const SETTING: &str = "BYOK_ALLOW_PRIVATE_BASE_URLS";
-const NAMES_ONLY_A_PRIVATE_NETWORK_KNOWS: [&str; 5] = ["localhost", "local", "localdomain", "internal", "svc"];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Reach {
     #[default]
@@ -87,7 +85,7 @@ fn public_addresses() -> Acl {
 
 fn only_a_private_network_knows(host: &str) -> bool {
     let last_label = host.rsplit('.').next().unwrap_or(host);
-    !host.contains('.') || NAMES_ONLY_A_PRIVATE_NETWORK_KNOWS.iter().any(|name| *name == last_label)
+    !host.contains('.') || matches!(last_label, "localhost" | "local" | "localdomain" | "internal" | "svc")
 }
 
 #[cfg(test)]

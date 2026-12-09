@@ -311,6 +311,7 @@ packages:
     - 'js:ioredis'
     - 'js:postgres'
     - 'js:rate-limiter-flexible'
+    - 'js:undici'
     - 'js:ws'
     - 'py:asyncpg'
     - 'py:hatchet-sdk'
