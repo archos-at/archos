@@ -89,6 +89,7 @@ mod tests {
     use super::{JsonWithoutNul, TextWithoutNul};
     use serde_json::{Value, json};
     use sqlx::Encode;
+    use sqlx::encode::IsNull;
     use sqlx::error::BoxDynError;
     use sqlx::postgres::{PgArgumentBuffer, Postgres};
 
@@ -96,7 +97,7 @@ mod tests {
 
     fn encoded(value: impl Encode<'static, Postgres>) -> Result<Vec<u8>, BoxDynError> {
         let mut buf = PgArgumentBuffer::default();
-        value.encode_by_ref(&mut buf)?;
+        assert!(matches!(value.encode_by_ref(&mut buf)?, IsNull::No));
         Ok(buf.to_vec())
     }
 
