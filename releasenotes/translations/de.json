@@ -4608,6 +4608,10 @@
     "de": "Fragen erreichen Piloti jetzt mit allem, was es kann, sodass „zeig mir die Grundrisse“ oder „was weißt du über das Projekt“ Dateien zeigen und lesen kann, statt nur aus der Projektbeschreibung zu antworten."
   },
   {
+    "en": "Questions on a regulation whose paragraphs have no headings, such as the Wiener Bautechnikverordnung, can now be answered from the paragraph that says it, with its source. Before, the law lookup saw only bare paragraph numbers and came back without a source.",
+    "de": "Fragen zu Vorschriften, deren Paragraphen keine Überschriften haben, wie der Wiener Bautechnikverordnung, können jetzt anhand des Paragraphen beantwortet werden, in dem die Regelung steht – inklusive Quelle. Bisher erkannte die Gesetzessuche nur bloße Paragraphennummern und lieferte keine Quelle."
+  },
+  {
     "en": "Questions on fire safety for garages, covered parking and parking decks are now answered from OIB-Richtlinie 2.2 and its explanatory notes. Before, Piloti missed this Richtlinie and returned excerpts from its list of changes.",
     "de": "Fragen zum Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks werden jetzt aus der OIB-Richtlinie 2.2 und ihren Erläuterungen beantwortet. Bisher übersah Piloti diese Richtlinie und lieferte Auszüge aus ihrer Änderungsübersicht."
   },
