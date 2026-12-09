@@ -24,7 +24,7 @@ interface CameraLessView {
   organizationId: string
   selectionIds: string[]
   modelId: string | null
-  fileId: string
+  fileId: string | null
 }
 
 async function cameraLessPage(afterId: string | null): Promise<CameraLessView[]> {

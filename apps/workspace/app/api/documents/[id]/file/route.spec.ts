@@ -158,10 +158,18 @@ describe('GET /api/documents/[id]/file', () => {
     expect(bytes).not.toHaveBeenCalled()
   })
 
-  it('is 404 when the service holds no such file, and 503 when it cannot be reached', async () => {
+  it('says the file is missing when the row names none, without asking the service', async () => {
+    withRow({ ...PDF_ROW, fileId: null })
+    const response = await call()
+    expect([response.status, (await response.json()).code]).toEqual([410, 'FILE_MISSING'])
+    expect(bytes).not.toHaveBeenCalled()
+    expect(recordDocumentAccess).not.toHaveBeenCalled()
+  })
+
+  it('says the file is missing when the service holds no such file, and 503 when it cannot be reached', async () => {
     withRow(PDF_ROW)
     bytes.mockRejectedValue(refusal(404, 'no_such_file'))
-    expect((await call()).status).toBe(404)
+    expect((await call()).status).toBe(410)
 
     bytes.mockRejectedValue(refusal(503, 'unavailable'))
     expect((await call()).status).toBe(503)

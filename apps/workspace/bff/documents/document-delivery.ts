@@ -12,7 +12,7 @@ import { decodeTextBytes } from '@/lib/text/decode-text'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
-import { answered, firstBytes, passedOn } from './file-answers'
+import { answered, fileOf, firstBytes, passedOn } from './file-answers'
 import { INLINE_PREVIEW_CONTENT_TYPES, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
 
 const PREVIEW_CONTENT_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
@@ -54,7 +54,7 @@ export async function getDocumentDownload(
   const filename = asPdf ? pdfFilename(plain) : plain
 
   const link = await answered(
-    files.link(doc.organizationId, doc.fileId, { form: asPdf ? 'pdf' : 'original', name: filename, seconds: downloadLinkSeconds() }),
+    files.link(doc.organizationId, fileOf(doc), { form: asPdf ? 'pdf' : 'original', name: filename, seconds: downloadLinkSeconds() }),
     unsupported('This file has no PDF form', doc.contentType)
   )
   await recordDocumentAccess(session, doc, 'download', { asPdf })
@@ -91,7 +91,7 @@ export async function getDocumentPreview(
   const name = deliveredFilename(doc.filename)
 
   const link = await answered(
-    files.link(doc.organizationId, doc.fileId, {
+    files.link(doc.organizationId, fileOf(doc), {
       form: asItIs ? 'original' : 'pdf',
       name: asItIs ? name : pdfFilename(name),
       inline: true,
@@ -134,7 +134,7 @@ export async function streamPdfOf(doc: Document, served: () => Promise<unknown>,
   const isPdf = doc.contentType === PDF
   const name = deliveredFilename(doc.filename)
   const bytes = await answered(
-    files.bytes(doc.organizationId, doc.fileId, { form: isPdf ? 'original' : 'pdf', range: range ?? undefined }),
+    files.bytes(doc.organizationId, fileOf(doc), { form: isPdf ? 'original' : 'pdf', range: range ?? undefined }),
     unsupported('Only PDF documents stream from this route', doc.contentType || 'application/octet-stream')
   )
   await releasedAfter(bytes, served)
@@ -175,7 +175,7 @@ export async function getDocumentTextPreview(
     )
   }
 
-  const answer = await answered(files.bytes(doc.organizationId, doc.fileId, { range: `bytes=0-${TEXT_PREVIEW_MAX_BYTES}` }))
+  const answer = await answered(files.bytes(doc.organizationId, fileOf(doc), { range: `bytes=0-${TEXT_PREVIEW_MAX_BYTES}` }))
   const bytes = await firstBytes(answer, TEXT_PREVIEW_MAX_BYTES + 1)
   await recordDocumentAccess(session, doc, 'text')
 
@@ -189,10 +189,10 @@ export async function getDocumentTextPreview(
   return { text, truncated, contentType, filename: doc.filename }
 }
 
-async function thumbnailOf(doc: Pick<Document, 'id' | 'organizationId' | 'fileId'>): Promise<Response | null> {
+async function thumbnailOf(doc: Pick<Document, 'id' | 'organizationId'>, fileId: string): Promise<Response | null> {
   let thumbnail: Response
   try {
-    thumbnail = await files.thumbnail(doc.organizationId, doc.fileId)
+    thumbnail = await files.thumbnail(doc.organizationId, fileId)
   } catch (error) {
     const none = error instanceof FilesRefusal && (error.refused.error === 'no_such_form' || error.refused.error === 'no_such_file')
     if (!none) console.warn(`[documents] no thumbnail of document ${doc.id}:`, error)
@@ -210,7 +210,7 @@ export async function getDocumentThumbnail(
   documentId: string
 ): Promise<{ url: string | null }> {
   const doc = await getAccessibleDocument(session, documentId)
-  if (!hasPassedScreening(doc)) return { url: null }
+  if (!hasPassedScreening(doc) || doc.fileId === null) return { url: null }
 
   return { url: buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb') }
 }
@@ -241,7 +241,8 @@ export async function streamDocumentImage(
   const contentType = variant === 'thumb' ? 'image/jpeg' : doc.contentType || ''
   if (!contentType.startsWith('image/')) throw new NotFoundError()
 
-  const image = variant === 'thumb' ? await thumbnailOf(doc) : await originalImageOf(doc)
+  const fileId = fileOf(doc)
+  const image = variant === 'thumb' ? await thumbnailOf(doc, fileId) : await originalImageOf(doc.organizationId, fileId)
   if (!image) throw new NotFoundError('Image not available')
 
   return passedOn(image, {
@@ -252,8 +253,8 @@ export async function streamDocumentImage(
   })
 }
 
-async function originalImageOf(doc: Pick<Document, 'organizationId' | 'fileId'>): Promise<Response | null> {
-  const image = await answered(files.bytes(doc.organizationId, doc.fileId))
+async function originalImageOf(organizationId: string, fileId: string): Promise<Response | null> {
+  const image = await answered(files.bytes(organizationId, fileId))
   if (image.headers.get('content-length') !== '0') return image
   await image.body?.cancel().catch(() => undefined)
   return null

@@ -1,6 +1,6 @@
 use super::caller::{Caller, Who};
 use super::refusal::Refusal;
-use super::wire::{Refused, Upload, Usage};
+use super::wire::{OldObject, Refused, Upload, Usage};
 use super::{App, PLATFORM, UNKNOWN_MEDIA};
 use crate::domain::{self, Admission, Admitted, File, FileId, Home, Org};
 use crate::storage::db::DbError;
@@ -83,6 +83,18 @@ pub(super) async fn upload(
         warn!(key = admission.key, error = %left, "a copy of a file that was not admitted stays in the store");
     }
     Err(refused)
+}
+
+#[utoipa::path(get, path = "/v1/adoptable", params(OldObject), responses((status = 204), (status = "default", body = Refused)))]
+pub(super) async fn adoptable_object(State(app): State<Arc<App>>, caller: Caller, Query(old): Query<OldObject>) -> Result<StatusCode, Refusal> {
+    if caller.who != Who::Web {
+        return Err(Refusal::NotThisCaller);
+    }
+    let adopted = adoptable(&app, &caller.org, &old.key, old.bucket.as_deref()).await?;
+    match adopted.store.size(&adopted.key).await? {
+        Some(_) => Ok(StatusCode::NO_CONTENT),
+        None => Err(Refusal::NoSuchFile),
+    }
 }
 
 #[derive(Debug)]

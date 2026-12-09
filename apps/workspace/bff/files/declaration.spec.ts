@@ -66,7 +66,6 @@ function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument
       ...document,
     }),
     inTheBin: false,
-    ownFileId: document.fileId ?? FILE_ID,
     publishedFileId: null,
     publishedContentHash: null,
     digestFileId: null,
@@ -362,7 +361,7 @@ describe('declareDocuments', () => {
   })
 
   it('fails a document whose bytes never reached the file service as bytes_missing, and sends the service no declaration without a file', async () => {
-    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'gone-before-the-switch', status: 'completed' }, { ownFileId: null }), row({ id: 'stored' })])
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'gone-before-the-switch', status: 'completed', fileId: null }), row({ id: 'stored' })])
 
     const answered = await declareDocuments(ORG, ['gone-before-the-switch', 'stored'], { readAgain: true })
 

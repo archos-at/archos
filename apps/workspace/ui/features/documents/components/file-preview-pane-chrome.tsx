@@ -35,7 +35,7 @@ import { usePreviewStepsFor } from './preview-steps'
 
 export function FilePreviewChrome({ controller }: { controller: FilePreviewController }) {
   const steps = usePreviewStepsFor(controller.file.id)
-  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
+  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewMissing, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
   return (
     <>
         {/* Peek chrome lives on the host — this header is the modal/expanded one,
@@ -370,7 +370,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 said the document is gone, this says it too, and offers the way
                 out rather than the retry. */}
             <p className="text-destructive text-xs">
-              {previewGone ? t('preview.gone') : t('preview.downloadFailed')}
+              {previewGone ? t('preview.gone') : previewMissing ? t('preview.fileMissing') : t('preview.downloadFailed')}
             </p>
             {previewGone ? (
               <Button
@@ -388,7 +388,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 <X className="size-3.5" aria-hidden />
                 {t('preview.goneAction')}
               </Button>
-            ) : (
+            ) : previewMissing ? null : (
               <Button
                 type="button"
                 variant="secondary"

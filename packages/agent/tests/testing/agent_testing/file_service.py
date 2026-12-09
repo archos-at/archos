@@ -130,6 +130,7 @@ def words(
 class StandIn:
     url: str
     files: dict[str, Held] = field(default_factory=dict)
+    waiting: set[str] = field(default_factory=set)
     asked: list[Asked] = field(default_factory=list)
     off_contract: list[str] = field(default_factory=list)
     down: bool = False
@@ -199,6 +200,10 @@ def _bytes(held: Held, query: dict[str, str], headers: dict[str, str]) -> Answer
 
 
 def _answer(stand_in: StandIn, route: Route, path: str, query: dict[str, str], headers: dict[str, str]) -> Answer:
+    if route.template == "/v1/adoptable":
+        if query["key"] not in stand_in.waiting:
+            return _refused(404, "no_such_file")
+        return Answer(204, "application/json", b"")
     parts = path.split("/")
     held = stand_in.files.get(parts[3])
     if held is None or held.organisation not in (None, headers[file_service.ORGANISATION_HEADER]):

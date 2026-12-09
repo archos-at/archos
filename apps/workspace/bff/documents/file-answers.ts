@@ -1,12 +1,17 @@
 import 'server-only'
-import { ApiError, FilesUnavailableError, NotFoundError } from '@/lib/api/errors'
+import { ApiError, FileMissingError, FilesUnavailableError, NotFoundError } from '@/lib/api/errors'
 import { FilesRefusal } from '@/lib/files/client'
 
 const RANGE_NOT_SATISFIABLE = 416
 
+export function fileOf(held: { fileId: string | null }): string {
+  if (held.fileId === null) throw new FileMissingError()
+  return held.fileId
+}
+
 export function refusalAsApiError(error: unknown, noSuchForm: () => ApiError): unknown {
   if (!(error instanceof FilesRefusal)) return error
-  if (error.refused.error === 'no_such_file') return new NotFoundError('File not available')
+  if (error.refused.error === 'no_such_file') return new FileMissingError()
   if (error.refused.error === 'no_such_form') return noSuchForm()
   if (error.status === RANGE_NOT_SATISFIABLE) {
     return new ApiError(RANGE_NOT_SATISFIABLE, 'RANGE_NOT_SATISFIABLE', 'The file has no such byte range')

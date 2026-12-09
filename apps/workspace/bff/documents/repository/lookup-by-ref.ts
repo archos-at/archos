@@ -79,7 +79,7 @@ export interface LiveDocumentNameHolder {
   id: string
   filename: string
   displayName: string | null
-  fileId: string
+  fileId: string | null
   fileSize: number | null
   contentHash: string | null
   folderId: string | null

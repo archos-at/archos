@@ -7,7 +7,7 @@ import { HTML_VIEW_MAX_BYTES, htmlViewResponse } from '@/lib/html-views/respond'
 import { decodeTextBytes } from '@/lib/text/decode-text'
 import { getAccessibleDocument } from './access'
 import { deliveredFilename } from './agent-namespace'
-import { answered, firstBytes } from './file-answers'
+import { answered, fileOf, firstBytes } from './file-answers'
 import { isHtmlViewSource } from './preview-types'
 
 export async function viewDocumentHtml(session: AuthorizedSession, documentId: string): Promise<Response> {
@@ -18,7 +18,7 @@ export async function viewDocumentHtml(session: AuthorizedSession, documentId: s
     })
   }
 
-  const answer = await answered(files.bytes(doc.organizationId, doc.fileId, { range: `bytes=0-${HTML_VIEW_MAX_BYTES}` }))
+  const answer = await answered(files.bytes(doc.organizationId, fileOf(doc), { range: `bytes=0-${HTML_VIEW_MAX_BYTES}` }))
   const bytes = await firstBytes(answer, HTML_VIEW_MAX_BYTES + 1)
   await recordDocumentAccess(session, doc, 'preview')
 

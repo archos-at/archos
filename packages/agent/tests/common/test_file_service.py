@@ -247,3 +247,17 @@ def test_the_calls_of_one_process_share_one_pooled_connection(service: StandIn) 
     print(f"[measured] {len(service.asked)} sequential calls: {service.connections} TCP connections")
 
     assert len(service.asked) == 5 and service.connections == 1
+
+
+def test_an_object_under_an_old_key_is_asked_after_as_the_office_and_a_gone_one_is_told_apart(service: StandIn) -> None:
+    service.waiting.add("base-corpus/oib-rl_1.pdf")
+
+    assert file_service.object_waits(ORGANISATION, "base-corpus/oib-rl_1.pdf") is True
+    assert file_service.object_waits(ORGANISATION, "base-corpus/oib-rl_9.pdf") is False
+    assert [asked.query for asked in service.asked_of("GET /v1/adoptable")] == [
+        {"key": "base-corpus/oib-rl_1.pdf"},
+        {"key": "base-corpus/oib-rl_9.pdf"},
+    ]
+    service.down = True
+    with pytest.raises(file_service.FileServiceError):
+        file_service.object_waits(ORGANISATION, "base-corpus/oib-rl_1.pdf")

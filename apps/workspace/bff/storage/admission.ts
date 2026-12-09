@@ -83,7 +83,9 @@ export async function forgetFile(organizationId: string, fileId: string): Promis
   await bestEffort(`forgetting file ${fileId}, which no row names`, () => files.forgetFile(organizationId, fileId))
 }
 
-export async function admitDocument(values: NewDocument): Promise<void> {
+export type AdmittedDocument = NewDocument & { fileId: string }
+
+export async function admitDocument(values: AdmittedDocument): Promise<void> {
   await insertDocument(values)
   publishShelfChanged(
     values.organizationId,
@@ -91,7 +93,7 @@ export async function admitDocument(values: NewDocument): Promise<void> {
   )
 }
 
-export async function admitOrForget(values: NewDocument): Promise<void> {
+export async function admitOrForget(values: AdmittedDocument): Promise<void> {
   try {
     await admitDocument(values)
   } catch (error) {

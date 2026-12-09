@@ -24,6 +24,7 @@ ROUTE = "/api/internal/maintenance/adopt-stored-objects"
 CORPUS_STORE = "base corpus (oib_corpus_files)"
 ROUND_SECONDS = 600.0
 COUNT_SECONDS = 60.0
+PROBE_SECONDS = 300.0
 CORPUS_KEY_PREFIX = "base-corpus/"
 
 
@@ -69,7 +70,27 @@ def _stores(body: object) -> list[Count]:
 
 
 def _left() -> list[Count]:
-    return _stores(get_json(ROUTE, timeout=COUNT_SECONDS))
+    counts = _stores(get_json(ROUTE, timeout=COUNT_SECONDS))
+    for count in counts:
+        if count.before:
+            count.gone, count.failed = _probed(count.store)
+    return counts
+
+
+def _probed(store: str) -> tuple[int, int]:
+    gone = failed = 0
+    after: str | None = None
+    while True:
+        query = {"store": store, **({"after": after} if after else {})}
+        body = get_json(ROUTE, timeout=PROBE_SECONDS, query=query)
+        probe = body.get("probe") if isinstance(body, dict) else None
+        if not isinstance(probe, dict):
+            raise BffError(f"{ROUTE} answered a probe of {store} without a probe")
+        gone += int(probe["gone"])
+        failed += int(probe["failed"])
+        after = probe.get("after")
+        if not after:
+            return gone, failed
 
 
 def _rounds() -> list[Count]:
@@ -94,11 +115,12 @@ def _corpus(*, apply: bool) -> Count:
         if _held(row):
             continue
         count.before += 1
-        if not apply:
-            count.after += 1
-            continue
         key = f"{CORPUS_KEY_PREFIX}{name}"
         organization = corpus_store.PLATFORM_ORGANIZATION
+        if not apply:
+            count.after += 1
+            count.gone += 0 if file_service.object_waits(organization, key) else 1
+            continue
         if file_service.adopt_object(organization, row.file_id, oib_sync.HOME, key, media=oib_sync.MEDIA):
             count.moved += 1
         else:

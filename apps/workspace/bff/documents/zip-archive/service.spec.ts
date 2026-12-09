@@ -179,10 +179,34 @@ describe('streamZipDownload', () => {
     await expect(streamZipDownload(session, REQUEST)).rejects.toMatchObject({ status: 503, details: { reason: 'files-unavailable' } })
   })
 
-  it('says 404 when the file service holds one of the files no longer', async () => {
+  it('says the file is missing when the file service holds one of the files no longer', async () => {
     zip.mockRejectedValue(new FilesRefusal('zip', 404, { error: 'no_such_file', message: 'no such file' }))
 
-    await expect(streamZipDownload(session, REQUEST)).rejects.toMatchObject({ status: 404 })
+    await expect(streamZipDownload(session, REQUEST)).rejects.toMatchObject({ status: 410, code: 'FILE_MISSING' })
+  })
+
+  it('leaves out a document that names no file, unrecorded, and packs the rest', async () => {
+    stored.b.fileId = null
+    try {
+      await streamZipDownload(session, REQUEST)
+
+      expect(zip.mock.calls[0]?.[1]).toMatchObject({ entries: [{ file: FILE_A, path: 'Pläne/Grundriss.pdf' }] })
+      expect(vi.mocked(recordDocumentAccess).mock.calls.map(([, document]) => document.id)).toEqual(['a'])
+    } finally {
+      stored.b.fileId = FILE_B
+    }
+  })
+
+  it('says the file is missing when no document of the archive names one, and asks the file service nothing', async () => {
+    stored.a.fileId = null
+    stored.b.fileId = null
+    try {
+      await expect(streamZipDownload(session, REQUEST)).rejects.toMatchObject({ status: 410, code: 'FILE_MISSING' })
+      expect(zip).not.toHaveBeenCalled()
+    } finally {
+      stored.a.fileId = FILE_A
+      stored.b.fileId = FILE_B
+    }
   })
 
   it('stops at an access error that is not a missing document', async () => {

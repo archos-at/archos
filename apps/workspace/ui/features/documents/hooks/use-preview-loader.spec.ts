@@ -57,6 +57,25 @@ describe('a preview that fails to load (usePreviewLoader)', () => {
   })
 })
 
+describe('a document whose stored file is missing (usePreviewLoader)', () => {
+  it('says so instead of failing, and offers no retry that would fail the same way', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ code: 'FILE_MISSING' }), { status: 410 }))
+    const { result } = load()
+    act(() => result.current.loadPreview())
+    await waitFor(() => expect(result.current.previewMissing).toBe(true))
+    expect([result.current.previewFailed, result.current.previewGone, result.current.previewFailures]).toEqual([false, false, 0])
+    expect(capture).not.toHaveBeenCalledWith('document_preview_failed', expect.anything())
+  })
+
+  it('tells a missing file apart from a document that is gone', async () => {
+    fetchMock.mockResolvedValue(new Response('', { status: 404 }))
+    const { result } = load()
+    act(() => result.current.loadPreview())
+    await waitFor(() => expect(result.current.previewGone).toBe(true))
+    expect(result.current.previewMissing).toBe(false)
+  })
+})
+
 describe('a preview that opens (usePreviewLoader)', () => {
   const open = (file: Partial<FileItem>, flags: { isTextual?: boolean; isOfficeRendition?: boolean } = {}) =>
     renderHook(() =>

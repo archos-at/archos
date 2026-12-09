@@ -13,7 +13,7 @@ const WRITE_BATCH = 2_000
 export interface ModelSourceRef {
   modelId: string
   organizationId: string
-  fileId: string
+  fileId: string | null
 }
 
 async function boundsState(modelId: string, organizationId: string): Promise<{ boundsRead: boolean; sourceFileId: string | null }> {

@@ -40,6 +40,7 @@ export const FILES_PATIENCE_MS = {
   pages: 10 * SECOND,
   page_words: 10 * SECOND,
   usage: 5 * SECOND,
+  adoptable_object: 10 * SECOND,
   link: 5 * SECOND,
   declare: 15 * SECOND,
   declare_many: 30 * SECOND,
@@ -173,6 +174,10 @@ export const files = {
       if (error.refused.error === 'no_such_file') return false
       throw error
     }
+  },
+
+  async adoptable(organizationId: string, old: { key: string; bucket: string | null }): Promise<boolean> {
+    return (await orNone(ask(organizationId, 'adoptable_object', { query: { key: old.key, bucket: old.bucket ?? undefined } }), 'no_such_file')) !== null
   },
 
   file(organizationId: string, id: string): Promise<FilesFile | null> {

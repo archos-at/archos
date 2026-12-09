@@ -10,6 +10,41 @@
     "version": "1"
   },
   "paths": {
+    "/v1/adoptable": {
+      "get": {
+        "operationId": "adoptable_object",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/documents": {
       "put": {
         "operationId": "declare_many",

@@ -13,7 +13,7 @@ vi.mock('@/lib/files/client', async (importOriginal) => ({
   files: { bytes },
 }))
 
-import { NotFoundError } from '@/lib/api/errors'
+import { FileMissingError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FilesRefusal } from '@/lib/files/client'
 import { viewDocumentHtml } from './document-html-view'
@@ -92,9 +92,9 @@ describe('viewDocumentHtml', () => {
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
-  it('answers not found when the service holds no such file, and 503 when it cannot be reached', async () => {
+  it('answers that the file is missing when the service holds no such file, and 503 when it cannot be reached', async () => {
     bytes.mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'no such file' }))
-    await expect(viewDocumentHtml(session, 'doc-1')).rejects.toBeInstanceOf(NotFoundError)
+    await expect(viewDocumentHtml(session, 'doc-1')).rejects.toBeInstanceOf(FileMissingError)
 
     bytes.mockRejectedValue(new FilesRefusal('bytes', 503, { error: 'unavailable', message: 'the store is down' }))
     await expect(viewDocumentHtml(session, 'doc-1')).rejects.toMatchObject({ status: 503 })

@@ -1,6 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
+import { fileOf } from './file-answers'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
@@ -95,7 +96,7 @@ export async function recordGeneratedDraft(
   const version = await createDocumentVersion(input.session, {
     document,
     op: input.op,
-    fileId: document.fileId,
+    fileId: fileOf(document),
     contentType: document.contentType,
     fileSize: document.fileSize,
     contentHash: document.contentHash ?? fallbackHash,

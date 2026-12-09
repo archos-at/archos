@@ -11,7 +11,7 @@ export type VersionFileColumns = Pick<DocumentVersion, 'fileId' | 'contentType' 
 
 export interface ExpectedVersionContent {
   state: DocumentVersionState
-  fileId: string
+  fileId: string | null
   contentHash: string | null
 }
 
@@ -42,7 +42,7 @@ export async function swapVersionContent(input: SwapVersionContentInput): Promis
             eq(documentVersions.documentId, documentId),
             eq(documentVersions.organizationId, organizationId),
             eq(documentVersions.state, expected.state),
-            eq(documentVersions.fileId, expected.fileId),
+            expected.fileId === null ? isNull(documentVersions.fileId) : eq(documentVersions.fileId, expected.fileId),
             expected.contentHash === null
               ? isNull(documentVersions.contentHash)
               : eq(documentVersions.contentHash, expected.contentHash),
@@ -64,7 +64,8 @@ export async function swapVersionContent(input: SwapVersionContentInput): Promis
           .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
       }
 
-      const previousFileUnnamed = await fileIsUnnamed(tx, documentId, organizationId, expected.fileId)
+      const previousFileUnnamed =
+        expected.fileId !== null && (await fileIsUnnamed(tx, documentId, organizationId, expected.fileId))
       return { ok: true as const, version, previousFileUnnamed }
     })
   } catch (error) {

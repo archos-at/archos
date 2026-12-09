@@ -37,7 +37,7 @@ export const documentVersions = pgTable(
     versionNumber: integer('version_number').notNull(),
     state: text('state').$type<DocumentVersionState>().notNull().default('draft'),
     origin: text('origin').$type<DocumentVersionOrigin>().notNull().default('draft'),
-    fileId: uuid('file_id').notNull(),
+    fileId: uuid('file_id'),
     contentType: text('content_type'),
     fileSize: integer('file_size'),
     contentHash: text('content_hash'),
