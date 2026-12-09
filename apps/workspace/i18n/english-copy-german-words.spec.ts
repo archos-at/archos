@@ -49,14 +49,14 @@ const GERMAN_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
 ]
 
 const PROPER_NAMES: Record<string, string> = {
-  ÖNORM: 'the name Austrian Standards gives its standards, cited as ÖNORM B 1600',
-  Gebäudeklasse: 'the building class the OIB guidelines define; an Austrian office knows no English name for it',
-  Aufstellfläche: 'the fire-brigade staging area as TRVB F 134 defines it, labelled as the guideline prints it',
+  'ÖNORM': 'the name Austrian Standards gives its standards, cited as ÖNORM B 1600',
+  'Gebäudeklasse': 'the building class the OIB guidelines define; an Austrian office knows no English name for it',
+  'Aufstellfläche': 'the fire-brigade staging area as TRVB F 134 defines it, labelled as the guideline prints it',
   'Erneuerbare-Wärme-Gesetz': 'the title of a federal law',
-  Gründerzeit: 'the name of a building period, used as such in English',
+  'Gründerzeit': 'the name of a building period, used as such in English',
   'Bauordnung für Wien': 'the title of the Vienna building code, an example of what the RIS title search takes',
-  Gesetzesnummer: 'the name of the RIS field a law number is read from, beside its English label',
-  Entwurf: 'a word RIS prints in the title of a draft, an example of what the norm catalog filters out',
+  'Gesetzesnummer': 'the name of the RIS field a law number is read from, beside its English label',
+  'Entwurf': 'a word RIS prints in the title of a draft, an example of what the norm catalog filters out',
 }
 
 const GERMAN_QUOTES = /[„‚]/u
