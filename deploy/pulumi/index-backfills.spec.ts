@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, forProject } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
@@ -51,7 +51,7 @@ const readsStoredData = (r: Recorded) =>
     (c.env ?? []).some((e) => /DATABASE_URL$/.test(e.name) || e.name === "QDRANT_URL"),
   );
 const runsAppImage = (r: Recorded) =>
-  containersOf(r).some((c) => /-(backend|frontend|web):/.test(c.image));
+  containersOf(r).some((c) => /(-(backend|frontend|web)|\/files):/.test(c.image));
 
 describe("the backfill Jobs around the rollout", () => {
   beforeAll(async () => {
@@ -63,6 +63,7 @@ describe("the backfill Jobs around the rollout", () => {
         .filter((v): v is pulumi.Output<unknown> => pulumi.Output.isInstance(v))
         .map((output) => new Promise((resolve) => output.apply(resolve))),
     );
+    await vi.waitFor(() => job(AFTER), { timeout: 30_000 });
   }, 120_000);
 
   it("runs the before-readers backfills after the migrations and before every workload that reads stored data", () => {
@@ -77,11 +78,12 @@ describe("the backfill Jobs around the rollout", () => {
 
   it("runs the after-switch backfills only once every app workload has rolled out", () => {
     const app = workloads().filter(runsAppImage);
-    expect(app.map((r) => r.name)).toEqual(expect.arrayContaining(["frontend", "api", "chat", "purger", "bff-jobs"]));
+    expect(app.map((r) => r.name)).toEqual(expect.arrayContaining(["frontend", "api", "chat", "purger", "bff-jobs", "files"]));
     for (const r of app) {
       expect(graph.waitsOn(JOB, AFTER, r.type, r.name), `${AFTER} waits for ${r.name}`).toBe(true);
     }
     expect(graph.waitsOn(JOB, AFTER, JOB, MIGRATE)).toBe(true);
+    expect(graph.waitsOn(JOB, AFTER, SERVICE, "files"), `${AFTER} waits until the file service answers`).toBe(true);
   });
 
   it("gives each registered backfill one container in its phase's Job, in name order", () => {
