@@ -1,7 +1,7 @@
 version: '3'
 
 vars:
-  FILES: apps/files
+  FILE_SERVICE: apps/files
   NO_RUST: >-
     apps/files is Rust and no cargo is on PATH. Install rustup (https://rustup.rs), then run: task files:install
     (cargo takes the pinned toolchain from apps/files/rust-toolchain.toml)
@@ -16,7 +16,7 @@ tasks:
   files:install:
     desc: 'apps/files: install the pinned Rust toolchain and fetch the locked crates'
     deps: [files:toolchain]
-    dir: '{{.FILES}}'
+    dir: '{{.FILE_SERVICE}}'
     cmds:
       - 'if command -v rustup >/dev/null; then rustup toolchain install --no-self-update; fi'
       - cargo fetch --locked
@@ -29,14 +29,14 @@ tasks:
   files:format:
     desc: 'apps/files: apply rustfmt'
     deps: [files:toolchain]
-    dir: '{{.FILES}}'
+    dir: '{{.FILE_SERVICE}}'
     cmds:
       - cargo fmt --all
 
   files:lint:
     desc: 'apps/files: rustfmt check, then clippy on every target with warnings as errors'
     deps: [files:toolchain]
-    dir: '{{.FILES}}'
+    dir: '{{.FILE_SERVICE}}'
     cmds:
       - cargo fmt --all --check
       - cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -44,7 +44,7 @@ tasks:
   files:deny:
     desc: 'apps/files: refuse a crate with a security advisory, a license outside deny.toml, or a source other than crates.io (needs cargo-deny; CI pins its version)'
     deps: [files:toolchain]
-    dir: '{{.FILES}}'
+    dir: '{{.FILE_SERVICE}}'
     preconditions:
       - sh: command -v cargo-deny
         msg: 'cargo-deny is not on PATH. Install it: cargo install --locked cargo-deny@0.22.1'
@@ -54,7 +54,7 @@ tasks:
   files:test:
     desc: 'apps/files: the tests that need no store (the reader, the passages, the screening and the memory room, with the peak memory they measured; the service''s unit tests but those against_stores)'
     deps: [files:toolchain]
-    dir: '{{.FILES}}'
+    dir: '{{.FILE_SERVICE}}'
     cmds:
       - cargo test --locked -p reader -p passages -p screening -p memory -- --show-output
       - cargo test --locked -p service --lib --bins -- --skip against_stores
@@ -63,13 +63,13 @@ tasks:
     desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'
     deps: [files:toolchain]
     cmds:
-      - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
+      - 'cd {{.FILE_SERVICE}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
       - task: files:clients
 
   files:contract:from-ci:
     desc: 'apps/files: put in place the contract and fixture a CI run wrote because the committed ones differ (the artifact files-contract), then the clients: task files:contract:from-ci -- <run-id>'
     vars:
-      FETCHED: '{{.FILES}}/target/contract-from-ci'
+      FETCHED: '{{.FILE_SERVICE}}/target/contract-from-ci'
     preconditions:
       - sh: test -n "{{.CLI_ARGS}}"
         msg: 'name the run: task files:contract:from-ci -- <run-id>'
@@ -86,7 +86,7 @@ tasks:
 
   files:clients:typescript:
     desc: 'apps/files: generate the BFF''s types and zod schemas (apps/workspace/bff/files-contract/) from apps/files/openapi.json'
-    dir: '{{.FILES}}/clients'
+    dir: '{{.FILE_SERVICE}}/clients'
     cmds:
       - bun install --frozen-lockfile
       - bun run generate
@@ -116,7 +116,7 @@ tasks:
   files:test:index:
     desc: 'apps/files: the search index, and a file''s whole life through the running service, against real stores (NEEDS task files:stores:up)'
     deps: [files:toolchain]
-    dir: '{{.FILES}}'
+    dir: '{{.FILE_SERVICE}}'
     env:
       FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
       FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
@@ -129,7 +129,7 @@ tasks:
   files:test:contract:
     desc: 'apps/files: Schemathesis property-tests every operation of apps/files/openapi.json against the running binary on the test stores and fails on any answer the contract does not allow, a 5xx included (NEEDS task files:stores:up, uv)'
     deps: [files:toolchain]
-    dir: '{{.FILES}}'
+    dir: '{{.FILE_SERVICE}}'
     env:
       FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
       FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
@@ -145,7 +145,7 @@ tasks:
       - sh: '[ -z "${FILES_PROOF_PDFS:-}" ] || [ -d "$FILES_PROOF_PDFS" ]'
         msg: 'FILES_PROOF_PDFS names no folder. Set it to the folder that holds the test PDFs as <name>/doc.pdf, or unset it for the PDFs the proof makes.'
     cmds:
-      - '{{.FILES}}/service/tests/proof.sh {{.CLI_ARGS}}'
+      - '{{.FILE_SERVICE}}/service/tests/proof.sh {{.CLI_ARGS}}'
 
   files:verify:
     desc: 'apps/files: what verify runs for the file service (lint, then the tests that need no store)'
