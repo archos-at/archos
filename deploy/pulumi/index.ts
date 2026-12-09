@@ -230,7 +230,7 @@ const frontend = installFrontend(wiring, cfg, secrets, [
   ...afterBackfills,
 ]);
 
-installFiles(wiring, cfg, secrets, [
+const files = installFiles(wiring, cfg, secrets, [
   migrations,
   ...afterBackfills,
   ...postgres.filesStoreDeps,
@@ -316,6 +316,7 @@ installBackfills(wiring, cfg, secrets, "after-switch", [
   agentWorker.deployment,
   folderCardsWorker.deployment,
   bffJobs.deployment,
+  files.service,
 ]);
 
 if (backendAutoscaled(cfg)) {
