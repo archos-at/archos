@@ -11,6 +11,8 @@ const READS_LOST: &str = "WITH lost AS (UPDATE files.page SET read = NULL WHERE 
                           SELECT count(*) FROM lost";
 const CUTS: &str = "SELECT shown_cut, recut_skipped FROM files.document WHERE id = $1";
 
+type Cuts = (Option<i32>, Option<i32>);
+
 async fn read(world: &World, scope: &str, name: &str) -> Fallible<(Uuid, Value)> {
     let (file, document) = (world.stored("application/pdf", pdf::of(&PAGES)).await?, Uuid::new_v4());
     world.declare(document, searchable(file, scope, name, json!({ "check": "off" }))).await?;
@@ -44,8 +46,7 @@ async fn flow_passages_of_an_older_cut_are_cut_again_from_the_kept_reads_and_onl
 
     world
         .until("the sweep cut the outdated document again and left the one without kept reads alone", async || {
-            let (outdated, unread): ((Option<i32>, Option<i32>), (Option<i32>, Option<i32>)) =
-                (world.row(CUTS, outdated).await?, world.row(CUTS, unread).await?);
+            let (outdated, unread): (Cuts, Cuts) = (world.row(CUTS, outdated).await?, world.row(CUTS, unread).await?);
             Ok(outdated.0 == Some(this_cut) && unread.1 == Some(this_cut))
         })
         .await?;
@@ -61,7 +62,7 @@ async fn flow_passages_of_an_older_cut_are_cut_again_from_the_kept_reads_and_onl
         assert_eq!(number_of(&after, "revision"), number_of(before, "revision"), "{after}");
         assert_eq!(world.points(&scope, document).await?, number_of(before, "passages") as u64, "{after}");
     }
-    let unread_cut: (Option<i32>, Option<i32>) = world.row(CUTS, unread).await?;
+    let unread_cut: Cuts = world.row(CUTS, unread).await?;
     assert_eq!(unread_cut, (Some(this_cut - 1), Some(this_cut)), "a document without kept reads stays on its cut, counted as skipped under this one");
     world.closed().await
 }
