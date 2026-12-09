@@ -9,8 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import httpx
-
+from agent.common.openrouter import pinned_http_client
 from scripts.drawing_reading_eval import source
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -56,7 +55,7 @@ class Spend:
 
 class Asker:
     def __init__(self, key: str, max_cost: float) -> None:
-        self.client = httpx.Client(timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"})
+        self.client = pinned_http_client(timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"})
         self.max_cost = max_cost
         self.spend: dict[str, Spend] = {}
         self.lock = threading.Lock()
