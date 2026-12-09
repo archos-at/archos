@@ -3,6 +3,7 @@ use crate::outside::index::IndexError;
 use crate::outside::provider::AskError;
 use crate::read::form::FormError;
 use crate::storage::db::DbError;
+use memory::Stopped;
 use tracing::{error, warn};
 
 pub(super) fn joined<T>(document: &Document, ended: Result<T, tokio::task::JoinError>) -> Result<T, Outcome> {
@@ -10,6 +11,14 @@ pub(super) fn joined<T>(document: &Document, ended: Result<T, tokio::task::JoinE
         error!(document = %document.id.0, %error, "a part of the read stopped before it finished, and the read fails");
         if error.is_panic() { Outcome::Failed(Failure::Crashed) } else { Outcome::Released { attempt_spent: false } }
     })
+}
+
+pub(super) fn admitted<T>(document: &Document, ended: Result<T, Stopped>) -> Result<T, Outcome> {
+    match ended {
+        Ok(done) => Ok(done),
+        Err(Stopped::Failed(error)) => joined(document, Err(error)),
+        Err(Stopped::Closed) => Err(Outcome::Released { attempt_spent: false }),
+    }
 }
 
 pub(super) fn embed_trouble(document: &Document, error: AskError) -> Outcome {

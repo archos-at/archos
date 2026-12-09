@@ -13,23 +13,24 @@ mod proof;
 mod tests;
 
 use crate::outside::provider::{AskError, Call, Observation, Provider};
+use crate::storage::store::Held;
 use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
 use futures::{FutureExt, StreamExt, stream};
 use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageLook, Reading};
+use memory::{Claim, Room, Stopped};
 use model::{Asked, Models};
-use reader::{Page, Pdf, Raster};
+use reader::{Footprint, Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock};
 use title_block::{Frame, TitleBlock};
 use tokio::sync::Semaphore;
 use tracing::{error, warn};
 use transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
 use utoipa::ToSchema;
 
-pub(crate) static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> =
-    LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
+const HELD_PER_SENT_BYTE: u64 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Limits {
@@ -173,42 +174,73 @@ impl Understanding {
 #[derive(Debug, Clone)]
 pub(crate) enum Pictures {
     Pdf(Arc<Pdf>),
-    Picture(Arc<Raster>),
+    Picture(Arc<Held>),
     None,
 }
 
+enum Source {
+    Page(Arc<Pdf>, Footprint),
+    Picture(Arc<Held>),
+}
+
 impl Pictures {
-    fn draw(&self, number: u32, long_side: u32) -> Result<Raster, Undrawn> {
+    async fn source(&self, room: &Room, number: u32) -> Result<Source, Undrawn> {
         match self {
-            Self::Pdf(pdf) => Ok(pdf.render(number, long_side)?),
-            Self::Picture(picture) if number == 1 => Ok(picture.fitted(long_side)),
+            Self::Pdf(pdf) => {
+                let measuring = Arc::clone(pdf);
+                let (footprint, _) = room.run(pdf.page_reading_bytes(number)?, move || measuring.footprint(number)).await?;
+                Ok(Source::Page(Arc::clone(pdf), footprint?))
+            }
+            Self::Picture(bytes) if number == 1 => Ok(Source::Picture(Arc::clone(bytes))),
             Self::Picture(_) | Self::None => Err(Undrawn::NoPicture),
         }
     }
 
-    async fn drawn(&self, number: u32, look_long_side: Option<u32>) -> Option<Drawn> {
-        let pictures = self.clone();
-        let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await;
-        let drawing = tokio::task::spawn_blocking(move || {
-            let raster = pictures.draw(number, READ_LONG_SIDE)?;
-            let look = match look_long_side {
-                Some(side) => raster.fitted(side).jpeg(LOOK_JPEG_QUALITY)?,
-                None => Vec::new(),
-            };
-            let read = raster.jpeg(READ_JPEG_QUALITY)?;
-            drop(turn);
-            Ok::<_, Undrawn>(Drawn { look, read })
-        });
-        match drawing.await {
-            Ok(Ok(drawn)) => Some(drawn),
-            Ok(Err(error)) => {
-                warn!(page = number, %error, "a page could not be drawn for the models");
-                None
-            }
-            Err(error) => {
+    async fn drawn(&self, room: &Room, number: u32, look_long_side: Option<u32>) -> Option<Drawn> {
+        match self.drawing(room, number, look_long_side).await {
+            Ok(drawn) => Some(drawn),
+            Err(Undrawn::Stopped(error)) => {
                 error!(page = number, %error, "drawing a page for the models stopped before it finished");
                 None
             }
+            Err(error) => {
+                warn!(page = number, %error, "a page could not be drawn for the models");
+                None
+            }
+        }
+    }
+
+    async fn drawing(&self, room: &Room, number: u32, look_long_side: Option<u32>) -> Result<Drawn, Undrawn> {
+        let source = self.source(room, number).await?;
+        let looking = look_long_side.map_or(0, |side| Raster::fitting_bytes(READ_LONG_SIDE, side));
+        let (drawn, mut claim) = room
+            .run(source.drawing_bytes()? + looking, move || {
+                let raster = source.drawn(number)?;
+                let look = match look_long_side {
+                    Some(side) => raster.fitted(side).jpeg(LOOK_JPEG_QUALITY)?,
+                    None => Vec::new(),
+                };
+                Ok::<_, Undrawn>((look, raster.jpeg(READ_JPEG_QUALITY)?))
+            })
+            .await?;
+        let (look, read) = drawn?;
+        claim.shrink_to(u64::try_from(look.len() + read.len()).unwrap_or(u64::MAX).saturating_mul(HELD_PER_SENT_BYTE));
+        Ok(Drawn { look, read, _held: claim })
+    }
+}
+
+impl Source {
+    fn drawing_bytes(&self) -> Result<u64, Undrawn> {
+        match self {
+            Self::Page(_, footprint) => Ok(footprint.drawing(READ_LONG_SIDE)),
+            Self::Picture(bytes) => Ok(Raster::drawing_bytes(bytes, None, READ_LONG_SIDE)?),
+        }
+    }
+
+    fn drawn(&self, number: u32) -> Result<Raster, Undrawn> {
+        match self {
+            Self::Page(pdf, footprint) => Ok(pdf.render_measured(number, footprint, None, READ_LONG_SIDE)?),
+            Self::Picture(bytes) => Ok(Raster::decode_fitted(bytes, None, READ_LONG_SIDE)?),
         }
     }
 }
@@ -219,8 +251,10 @@ enum Undrawn {
     NoPicture,
     #[error(transparent)]
     Page(#[from] reader::PageError),
-    #[error("the drawn page could not be written as JPEG: {0}")]
-    Jpeg(#[from] reader::ImageError),
+    #[error("the picture could not be decoded or written as JPEG: {0}")]
+    Picture(#[from] reader::ImageError),
+    #[error(transparent)]
+    Stopped(#[from] Stopped),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -240,6 +274,7 @@ pub(crate) struct Understander {
     pub(crate) asker: Provider,
     pub(crate) models: Models,
     pub(crate) limits: Limits,
+    pub(crate) room: Room,
 }
 
 #[derive(Debug)]
@@ -300,6 +335,7 @@ impl Step {
 struct Drawn {
     look: Vec<u8>,
     read: Vec<u8>,
+    _held: Claim,
 }
 
 impl Understander {
@@ -357,7 +393,7 @@ impl Understander {
         let mut step = Step::default();
         let mut picture = None;
         if page.look.is_none() {
-            let Some(drawn) = pictures.drawn(page.page, Some(self.limits.look_long_side)).await else {
+            let Some(drawn) = pictures.drawn(&self.room, page.page, Some(self.limits.look_long_side)).await else {
                 page.not_read = Some(NotRead::Undrawable);
                 tell(&page);
                 return (page, step);
@@ -376,7 +412,7 @@ impl Understander {
                 return (page, step);
             }
             tell(&page);
-            picture = Some(drawn.read);
+            picture = Some(drawn);
         }
         let reading = page.look.map(|look| look.reading).filter(|_| page.not_read.is_none());
         let (allowance, over) = match reading {
@@ -391,10 +427,10 @@ impl Understander {
         }
         let picture = match picture {
             Some(picture) => picture,
-            None => match pictures.drawn(page.page, None).await {
+            None => match pictures.drawn(&self.room, page.page, None).await {
                 Some(drawn) => {
                     step.drawn += 1;
-                    drawn.read
+                    drawn
                 }
                 None => {
                     page.not_read = Some(NotRead::Undrawable);
@@ -404,12 +440,12 @@ impl Understander {
             },
         };
         let read = if reading == Some(Reading::Transcribe) {
-            let transcribing = transcribe::transcribe(&self.asker, &self.models.transcription, picture.clone());
+            let transcribing = transcribe::transcribe(&self.asker, &self.models.transcription, picture.read.clone());
             let Some(asked) = pace.ask(transcribing).await else { return (page, step) };
             step.took(asked, &mut page, NotRead::TranscriptionFailed, |page, text| page.transcript = Some(text.unwrap_or_default()))
         } else {
             let lettered = look::OwnText::of(own).usable();
-            let describing = describe::describe(&self.asker, &self.models.vision, own, lettered, picture.clone());
+            let describing = describe::describe(&self.asker, &self.models.vision, own, lettered, picture.read.clone());
             let Some(asked) = pace.ask(describing).await else { return (page, step) };
             step.took(asked, &mut page, NotRead::VisionFailed, |page, depiction| page.depiction = Some(depiction))
         };

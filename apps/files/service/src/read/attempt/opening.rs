@@ -1,4 +1,4 @@
-use super::trouble::{database_trouble, form_trouble, joined};
+use super::trouble::{admitted, database_trouble, form_trouble, joined};
 use super::{Hands, dependency, recovered};
 use crate::domain::{Document, Failure, File, Org, Outcome, Waiting};
 use crate::read::form::Original;
@@ -26,46 +26,52 @@ pub(super) async fn opened(document: &Document, hands: &Hands, own_key: Option<&
         }
     })?;
     let kind = kind::of(&document.media, &document.name, &bytes).ok_or(Outcome::Failed(Failure::Unsupported))?;
-    if let Kind::Form { notes } = kind {
-        let noting = tokio::task::spawn_blocking(move || if notes { kind::notes(&bytes) } else { Vec::new() });
-        let notes = joined(document, noting.await)?;
-        let file = hands.db.file(&document.org, document.file).await.map_err(|error| database_trouble(document, &error))?;
-        let form = pdf_form(hands, own_key, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?;
-        let opening = tokio::task::spawn_blocking(move || opened_pdf(form, notes));
-        return joined(document, opening.await)?.map_err(Outcome::Failed);
+    match kind {
+        Kind::Pdf => opened_pdf(document, hands, bytes, Vec::new()).await,
+        Kind::Form { notes } => {
+            let noting = tokio::task::spawn_blocking(move || if notes { kind::notes(&bytes) } else { Vec::new() });
+            let notes = joined(document, noting.await)?;
+            let file = hands.db.file(&document.org, document.file).await.map_err(|error| database_trouble(document, &error))?;
+            let form = pdf_form(hands, own_key, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?;
+            opened_pdf(document, hands, form, notes).await
+        }
+        Kind::Image => opened_picture(bytes).map_err(Outcome::Failed),
+        Kind::Text => {
+            let name = document.name.clone();
+            unpictured(document, bytes, move |bytes| Ok(kind::text_pages(&name, bytes))).await
+        }
+        Kind::Sheet => unpictured(document, bytes, |bytes| kind::sheet_pages(bytes).ok_or(Failure::Unreadable)).await,
     }
-    let name = document.name.clone();
-    let opening = tokio::task::spawn_blocking(move || opened_as(kind, &name, bytes));
+}
+
+async fn unpictured(document: &Document, bytes: Held, read: impl FnOnce(&[u8]) -> Result<Vec<Page>, Failure> + Send + 'static) -> Result<Opened, Outcome> {
+    let opening =
+        tokio::task::spawn_blocking(move || read(&bytes).map(|pages| Opened { count: pages.len(), pages, pictures: Pictures::None, bytes: Some(bytes) }));
     joined(document, opening.await)?.map_err(Outcome::Failed)
 }
 
-fn opened_as(kind: Kind, name: &str, bytes: Held) -> Result<Opened, Failure> {
-    let unpictured = |pages: Vec<Page>, bytes: Held| Opened { count: pages.len(), pages, pictures: Pictures::None, bytes: Some(bytes) };
-    match kind {
-        Kind::Pdf => opened_pdf(bytes, Vec::new()),
-        Kind::Form { .. } => Err(Failure::Unsupported),
-        Kind::Text => Ok(unpictured(kind::text_pages(name, &bytes), bytes)),
-        Kind::Sheet => kind::sheet_pages(&bytes).map(|pages| unpictured(pages, bytes)).ok_or(Failure::Unreadable),
-        Kind::Image => {
-            let picture = Raster::decode(&bytes).map_err(|_| Failure::Unreadable)?;
-            let ink = Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: picture.width().max(picture.height()), ..Ink::default() };
-            let page = Page { number: 1, width: picture.width() as f32, height: picture.height() as f32, blocks: Vec::new(), ink };
-            Ok(Opened { pages: vec![page], count: 1, pictures: Pictures::Picture(Arc::new(picture)), bytes: Some(bytes) })
-        }
-    }
+fn opened_picture(bytes: Held) -> Result<Opened, Failure> {
+    let (width, height) = Raster::dimensions(&bytes).map_err(|_| Failure::Unreadable)?;
+    let ink = Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: width.max(height), ..Ink::default() };
+    let page = Page { number: 1, width: width as f32, height: height as f32, blocks: Vec::new(), ink };
+    Ok(Opened { pages: vec![page], count: 1, pictures: Pictures::Picture(Arc::new(bytes)), bytes: None })
 }
 
-fn opened_pdf(bytes: Held, notes: Vec<(u32, String)>) -> Result<Opened, Failure> {
-    let pdf = Pdf::open(bytes).map_err(|error| match error {
-        OpenError::Encrypted => Failure::Encrypted,
-        OpenError::Invalid => Failure::Unreadable,
-        OpenError::TooManyPages(_) => Failure::Unsupported,
-    })?;
-    let pages = pdf.pages();
+async fn opened_pdf(document: &Document, hands: &Hands, bytes: Held, notes: Vec<(u32, String)>) -> Result<Opened, Outcome> {
+    let opening = tokio::task::spawn_blocking(move || {
+        Pdf::open(bytes).map_err(|error| match error {
+            OpenError::Encrypted => Failure::Encrypted,
+            OpenError::Invalid => Failure::Unreadable,
+            OpenError::TooManyPages(_) => Failure::Unsupported,
+        })
+    });
+    let pdf = Arc::new(joined(document, opening.await)?.map_err(Outcome::Failed)?);
+    let reading = Arc::clone(&pdf);
+    let (pages, _read) = admitted(document, hands.understander.room.run(pdf.reading_bytes(), move || reading.pages()).await)?;
     let count = pages.len();
     let mut pages: Vec<Page> = pages.into_iter().filter_map(|page| page.inspect_err(|error| warn!(%error, "a page of the PDF cannot be read")).ok()).collect();
     kind::with_notes(&mut pages, notes);
-    Ok(Opened { pages, count, pictures: Pictures::Pdf(Arc::new(pdf)), bytes: None })
+    Ok(Opened { pages, count, pictures: Pictures::Pdf(pdf), bytes: None })
 }
 
 async fn pdf_form(hands: &Hands, own_key: Option<&Org>, file: &File) -> Result<Held, Outcome> {

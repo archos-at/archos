@@ -236,7 +236,8 @@ streams in after it while the state stays `reading`:
 
 - Every page that is not plain text is drawn once and looked at by the decision
   model; a page whose look asks for it is described or transcribed as soon as
-  its own look returns, at most `FILES_PAGES_AT_ONCE` pages of one file at a time.
+  its own look returns, at most `FILES_PAGES_AT_ONCE` pages of one file at a time,
+  each once there is [memory](#memory) for it.
   A busy provider halves that number for the file and the page is asked again
   later; the file's other pages go on.
 - A page is plain text when its text layer reads, it shows no picture and fewer
@@ -261,6 +262,57 @@ streams in after it while the state stays `reading`:
 - `progress` says how far the read has come: `drawings` (pages to describe),
   `drawings_read`, and `summary_pending`. It is pushed as it changes, at most
   about once a second per document, and is `null` once the document settles.
+
+### Memory
+
+**Code**: `apps/files/memory`, `apps/files/reader/src/footprint.rs`
+
+The service fits its work to its pod's memory, whatever mix of files a bulk
+read brings. At start it reads its limit from its cgroup (`memory.max`, or
+`memory.limit_in_bytes` under cgroup v1; the machine's memory outside a
+container) and shares it out: the file bytes get `FILES_MAX_BYTES`, a quarter
+stays in reserve for what nothing claims (the runtime, open connections, the
+allocator's slack), and the rest is the room for reading and drawing pages.
+`memory is shared out` in the log at start names each share.
+
+Work claims room by the bytes it will hold, not by a count, and waits for it
+before it starts, in arrival order:
+
+- Opening a PDF claims what reading its text takes: the content it keeps
+  decompressed (`KEPT_CONTENT`) and the largest page's content stream.
+- A page is measured before it is drawn: its content is interpreted without
+  drawing, and the footprint counts its paths and glyphs by height on the page,
+  each embedded picture by its pixels and how it decodes (a JPEG to its
+  components, a JPEG 2000 or progressive JPEG with its coefficients, a 1-bit
+  scan unpacked to a byte a pixel), and its soft masks. A page whose content
+  would hold more than 48 MiB of drawing state at once is drawn in up to 64
+  horizontal bands, each from the same parsed page; the renderer skips what
+  lies outside a band. Drawing then claims the worst band, the pictures it
+  meets and the drawn page.
+- An uploaded picture is held as its bytes until it is drawn. A grey or RGB
+  JPEG is decoded straight to a half, a quarter or an eighth of its width when
+  that still covers the size it is drawn at; any other picture is decoded whole
+  and claims that.
+- A page drawn for the models keeps four times its JPEGs claimed until the
+  model has answered.
+
+A claim larger than the whole room waits until the room is empty and then runs
+alone: no page is skipped for its size. At most one claim per CPU works at
+once. While the room holds any claim, a new one also waits while the cgroup's
+working set (`memory.current` less inactive file pages) is above seven eighths
+of the limit, so memory no claim counts still cannot push the pod over.
+
+What a footprint does not bound is a single embedded picture larger than the
+pod: the renderer decodes an embedded picture whole before it scales it, so a
+JPEG of well over 100 million pixels inside a PDF runs alone and needs its
+decoded size. `reader/tests/peaks.rs` and `memory/tests` measure peak memory for
+the worst pages and a bulk read at full concurrency on every pull request.
+
+The service keeps the system allocator. On that bulk read every allocator
+`memory/tests/resident_*.rs` measures peaks below a third of the pod; jemalloc's
+peak is the lowest, about a tenth lower, and its read takes about a tenth
+longer; mimalloc's peak is the highest. The system allocator keeps what it
+freed for the next read rather than handing it back, which the reserve covers.
 
 ### How a read is cut into passages
 
