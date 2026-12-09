@@ -218,6 +218,12 @@ deploy costs at most the pages still being asked. A pod asked to stop claims
 nothing more and gives back what it is reading without counting an attempt, so
 a deploy never makes a read `crashed`.
 
+A PDF page's own text is what its fonts map each glyph to, less any control
+character: a glyph a font maps to nothing but control characters (`U+0000`,
+`U+0003`) counts as unmapped like one it maps to nothing, so a page of such
+glyphs goes to the model to be transcribed, and no page text holds a character
+Postgres refuses.
+
 A document is findable long before it is `searchable`. Its text goes into the
 index first, in batches (16 passages, then 64 at a time), and the first batch
 raises `searchable_passages` above 0 and is pushed at once. Everything slower
