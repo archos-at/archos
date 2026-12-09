@@ -354,6 +354,6 @@ mod understand_title_block {
     #[test]
     fn the_rules_that_name_a_plan_s_storey_are_pinned_with_the_version_a_read_again_compares() {
         let rules = [&*STOREY_LABEL, &*FLOOR_PLAN, &*STOREY_TITLE, &*UPPER_STOREY, &*NAMED_STOREY].map(Regex::as_str);
-        assert_eq!(pinned(look::VERSION, &rules), (1, "unpinned".to_owned()), "{RAISE_THE_VERSION}");
+        assert_eq!(pinned(look::VERSION, &rules), (1, "961bedf36506f8d03f23e239211f3a5789d10290a773ae7d6c807a15c3e52c82".to_owned()), "{RAISE_THE_VERSION}");
     }
 }

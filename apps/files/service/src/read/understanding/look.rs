@@ -327,6 +327,10 @@ mod understand_look {
             "{NEEDS_LOOKING_FROM} {KIND_FROM} {VIEW_FROM} {STOREY_FROM} {PICTURE_KINDS:?} {USABLE_TEXT_CHARS} {JUDGEABLE_CHARS} \
              {FEWEST_PIXELS_TO_TRANSCRIBE} {MOST_UNMAPPED} {MOST_REPLACED} {FEWEST_VOWELS} {LETTERS_TO_JUDGE_VOWELS}"
         );
-        assert_eq!(pinned(VERSION, &[asked.as_str(), picture.as_str(), judged_by.as_str()]), (1, "unpinned".to_owned()), "{RAISE_THE_VERSION}");
+        assert_eq!(
+            pinned(VERSION, &[asked.as_str(), picture.as_str(), judged_by.as_str()]),
+            (1, "2dff411e7fbdfdfd6960bf44565509298d2f6f4960780bb22049bc4f6f982bed".to_owned()),
+            "{RAISE_THE_VERSION}"
+        );
     }
 }

@@ -231,6 +231,10 @@ mod understand_describe {
     fn the_prompt_and_the_shape_it_asks_for_are_pinned_with_the_version_a_read_again_compares() {
         let shape = shape_of::<Depiction>().to_string();
         let kept = format!("{READ_LONG_SIDE} {READ_JPEG_QUALITY} {MOST_REGIONS} {MOST_ANNOTATIONS}");
-        assert_eq!(pinned(VERSION, &[INSTRUCTIONS, LETTERED, UNLETTERED, shape.as_str(), kept.as_str()]), (0, "unpinned".to_owned()), "{RAISE_THE_VERSION}");
+        assert_eq!(
+            pinned(VERSION, &[INSTRUCTIONS, LETTERED, UNLETTERED, shape.as_str(), kept.as_str()]),
+            (0, "b07ed7bb995997b340e5c75aae613f1469052d22f02d2dcf9f263b9d10e8b506".to_owned()),
+            "{RAISE_THE_VERSION}"
+        );
     }
 }

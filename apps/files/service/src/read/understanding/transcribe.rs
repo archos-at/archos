@@ -106,6 +106,10 @@ mod understand_transcribe {
     #[test]
     fn the_prompt_is_pinned_with_the_version_a_read_again_compares() {
         let picture = format!("{READ_LONG_SIDE} {READ_JPEG_QUALITY}");
-        assert_eq!(pinned(VERSION, &[INSTRUCTIONS, NO_TEXT, picture.as_str()]), (0, "unpinned".to_owned()), "{RAISE_THE_VERSION}");
+        assert_eq!(
+            pinned(VERSION, &[INSTRUCTIONS, NO_TEXT, picture.as_str()]),
+            (0, "0a77a6dffae633c040f2da1d8b3f916443c42a4f3743d138da09b8359f45f53c".to_owned()),
+            "{RAISE_THE_VERSION}"
+        );
     }
 }
