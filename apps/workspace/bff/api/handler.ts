@@ -14,6 +14,7 @@ import type { LimitRule } from '@/lib/limits/types'
 import {
   ApiError,
   BadRequestError,
+  FilesUnavailableError,
   ForbiddenError,
   NoOrganizationError,
   PayloadTooLargeError,
@@ -153,7 +154,11 @@ export function errorResponse(error: unknown, request: Request): Response {
     const body: Record<string, unknown> = { error: error.message, code: error.code }
     if (error.details !== undefined) body.details = error.details
     const headers =
-      error instanceof TooManyRequestsError ? rateLimitHeaders(error.decision) : undefined
+      error instanceof TooManyRequestsError
+        ? rateLimitHeaders(error.decision)
+        : error instanceof FilesUnavailableError
+          ? { 'Retry-After': String(DATABASE_RETRY_AFTER_S) }
+          : undefined
     if (error instanceof UpstreamError) logUpstreamError(error, requestId)
     return errorPayload(body, error.status, requestId, headers)
   }
@@ -190,12 +195,7 @@ export function errorResponse(error: unknown, request: Request): Response {
   }
   if (error instanceof FilesRefusal && error.refused.error === 'unavailable') {
     console.error(`[files] ${error.route} unavailable (${error.status}): ${error.refused.message} requestId=${requestId}`)
-    return errorPayload(
-      { error: 'The file service could not answer right now. Try again shortly.', code: 'FILES_UNAVAILABLE', details: { reason: 'files-unavailable' } },
-      503,
-      requestId,
-      { 'Retry-After': String(DATABASE_RETRY_AFTER_S) },
-    )
+    return errorResponse(new FilesUnavailableError(), request)
   }
   const url = new URL(request.url)
   const pgCode = findPostgresCode(error)
