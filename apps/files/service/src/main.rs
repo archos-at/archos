@@ -1,3 +1,4 @@
+use clap::{Parser, Subcommand};
 use futures::FutureExt;
 use service::allowance::Allowances;
 use service::breaker::Breakers;
@@ -31,9 +32,21 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
 const DEFAULT_LOG: &str = "info";
-const MIGRATE: &str = "migrate";
 const LAST_TRACES_WITHIN: Duration = Duration::from_secs(10);
 const DRAINED_WITHIN: Duration = Duration::from_secs(40);
+
+#[derive(Parser)]
+#[command(about = "Reads, keeps and serves the files of every office")]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Migrate the schema as its owner, grant the runtime role its rights, and exit
+    Migrate,
+}
 
 enum Ended {
     Asked,
@@ -44,7 +57,7 @@ enum Ended {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().json().with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG))).init();
-    if std::env::args().nth(1).as_deref() == Some(MIGRATE) {
+    if let Some(Command::Migrate) = Cli::parse().command {
         let migration = Migration::from_env()?;
         Db::migrate(migration.database_url.exposed(), migration.runtime_role.as_deref()).await?;
         info!(granted_to = migration.runtime_role.as_deref(), "the schema is migrated");
