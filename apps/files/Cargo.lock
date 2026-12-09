@@ -3179,6 +3179,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "reqwest-ssrf-guard"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c206d62b77fb3dad80c6230d87b02585756f267d7a3662d0025879d3cdb7af46"
+dependencies = [
+ "ipnet",
+ "reqwest",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3540,6 +3552,7 @@ dependencies = [
  "redis",
  "regex",
  "reqwest",
+ "reqwest-ssrf-guard",
  "schemars",
  "secrecy",
  "serde",

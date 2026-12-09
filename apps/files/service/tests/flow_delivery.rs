@@ -337,6 +337,7 @@ impl World {
             ("DECISIONS_URL", format!("{outside_at}/api/alpha/decisions")),
             ("FILES_CHANGES_URL", format!("{outside_at}/changed")),
             ("FRONTEND_INTERNAL_URL", outside_at.clone()),
+            ("BYOK_ALLOW_PRIVATE_BASE_URLS", "true".to_owned()),
             ("GOTENBERG_URL", outside_at.clone()),
             ("BACKEND_URL", outside_at),
         ];

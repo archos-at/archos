@@ -9,6 +9,7 @@ import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import type { OrgLlmCredential } from '@/lib/db/schema/org-llm-credentials'
 import {
+  assertPublicBaseUrl,
   assertSafeBaseUrl,
   isKnownProvider,
   resolveBaseUrl,
@@ -95,12 +96,14 @@ export async function setLlmProviderMode(
 }
 
 export async function verifyKeyAgainstProvider(baseUrl: string, apiKey: string): Promise<number> {
+  await assertPublicBaseUrl(baseUrl)
   let response: Response
   try {
     response = await fetch(`${baseUrl}/models`, {
       headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
       signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
       cache: 'no-store',
+      redirect: 'manual',
     })
   } catch {
     throw new UnprocessableError('Could not reach the provider endpoint to verify the key')
@@ -144,10 +147,10 @@ export async function createCredential(
   let baseUrl: string
   try {
     baseUrl = resolveBaseUrl(provider, input.baseUrl)
-    assertSafeBaseUrl(baseUrl)
   } catch (error) {
     throw new BadRequestError(error instanceof Error ? error.message : 'Invalid base URL')
   }
+  assertSafeBaseUrl(baseUrl)
 
   if (input.rotatedFrom) {
     const predecessor = await getCredential(session.organizationId, input.rotatedFrom)

@@ -28,6 +28,7 @@ env: []
 no_signal: the base URL is entered per organization and stored in the database; no file names a host or a variable
 evidence:
   - apps/workspace/bff/llm-credentials/providers.ts
+  - apps/files/service/src/outside/reach.rs
   - packages/agent/src/agent/common/credential_resolution.py
 agreement:
   entity: Named by the organization (its Azure tenant or its own gateway); we have no contract with it

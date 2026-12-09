@@ -108,6 +108,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "VLM_BASE_URL", value: cfg.llm.vlmBaseUrl },
     ...openrouterKeyEnv("ingest", SECRET_NAME),
     ...langfuseApiEnv(cfg),
+    { name: "BYOK_ALLOW_PRIVATE_BASE_URLS", value: "false" },
     { name: "APP_ENV", value: "production" },
     posthogDeploymentEnv(),
   ];

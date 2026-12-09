@@ -3,6 +3,7 @@ use crate::observe::Sink;
 use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
 use crate::outside::index::Servers;
 use crate::outside::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
+use crate::outside::reach::{self, Reach};
 use crate::read::understanding::PAGES_AT_ONCE;
 use crate::read::understanding::model::Models;
 use crate::storage::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
@@ -46,6 +47,7 @@ pub struct Config {
     pub web_app: Option<Url>,
     pub office_converter: Option<Url>,
     pub drawing_converter: Option<Url>,
+    pub office_reach: Reach,
     pub migrates_at_start: bool,
 }
 
@@ -164,6 +166,7 @@ impl Config {
         let web_app = address("FRONTEND_INTERNAL_URL", setting("FRONTEND_INTERNAL_URL"), &mut wrong);
         let office_converter = address("GOTENBERG_URL", setting("GOTENBERG_URL"), &mut wrong);
         let drawing_converter = address("BACKEND_URL", setting("BACKEND_URL"), &mut wrong);
+        let office_reach = Reach::from_setting(setting(reach::SETTING).as_deref());
         let reached_by_browsers = setting("FILES_S3_PUBLIC_ENDPOINT").map(|url| ("FILES_S3_PUBLIC_ENDPOINT", url));
         let reached = reached_by_browsers.or_else(|| (!bucket.endpoint.is_empty()).then(|| ("FILES_S3_ENDPOINT", bucket.endpoint.clone())));
         let public_endpoint = reached.and_then(|(name, url)| address(name, Some(url), &mut wrong));
@@ -276,6 +279,7 @@ impl Config {
                 web_app,
                 office_converter,
                 drawing_converter,
+                office_reach,
                 migrates_at_start,
             }),
             _ => Err(ConfigError(wrong)),
@@ -347,6 +351,14 @@ mod tests {
         assert_eq!(settled(&[("FILES_CONVERTING_AT_ONCE", "4")])?.db_connections, 7);
         assert_eq!(settled(&[("FILES_AT_ONCE", "30")])?.db_connections, 5);
         assert_eq!(settled(&[("FILES_DB_CONNECTIONS", "6")])?.db_connections, 6);
+        Ok(())
+    }
+
+    #[test]
+    fn an_office_endpoint_must_be_public_unless_the_operator_allows_private_gateways() -> Result<(), ConfigError> {
+        assert_eq!(settled(&[])?.office_reach, Reach::Public);
+        assert_eq!(settled(&[("BYOK_ALLOW_PRIVATE_BASE_URLS", "false")])?.office_reach, Reach::Public);
+        assert_eq!(settled(&[("BYOK_ALLOW_PRIVATE_BASE_URLS", "true")])?.office_reach, Reach::Anywhere);
         Ok(())
     }
 

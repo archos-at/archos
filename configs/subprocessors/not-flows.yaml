@@ -167,6 +167,7 @@ packages:
     - 'js:yaml'
     - 'js:graphql'
     - 'js:jose'
+    - 'js:ipaddr.js'
     - 'js:sharp'
     - 'js:@payloadcms/richtext-lexical'
     - 'js:@payloadcms/translations'

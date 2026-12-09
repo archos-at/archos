@@ -2,6 +2,7 @@ use crate::config::Patience;
 use crate::observe;
 use crate::outside::guard::spend::Paid;
 use crate::outside::guard::{allowance, spend};
+use crate::outside::reach::{self, Reach};
 use backon::{ExponentialBuilder, Retryable};
 use reqwest::header::{HeaderValue, InvalidHeaderValue, RETRY_AFTER};
 use reqwest::{Client, Url};
@@ -395,6 +396,8 @@ pub struct Sent<'a> {
 #[derive(Debug, Clone)]
 pub struct Provider {
     http: Client,
+    office: Client,
+    reach: Reach,
     gate: Gate,
     pub first_pause: Duration,
     pub longest_pause: Duration,
@@ -402,9 +405,12 @@ pub struct Provider {
 
 impl Provider {
     pub fn new(at_once: AtOnce) -> Result<Self, AskError> {
-        let http = Client::builder().connect_timeout(CONNECT_TIMEOUT).build();
-        let http = http.map_err(|error| AskError::Rejected { status: 0, message: format!("no HTTP client could be built: {error}") })?;
-        Ok(Self { http, gate: Gate::new(at_once), first_pause: FIRST_PAUSE, longest_pause: LONGEST_PAUSE })
+        let (http, office) = (client(Reach::Anywhere)?, client(Reach::Public)?);
+        Ok(Self { http, office, reach: Reach::Public, gate: Gate::new(at_once), first_pause: FIRST_PAUSE, longest_pause: LONGEST_PAUSE })
+    }
+
+    pub fn reaching(self, reach: Reach) -> Result<Self, AskError> {
+        Ok(Self { office: client(reach)?, reach, ..self })
     }
 
     #[must_use]
@@ -433,11 +439,22 @@ impl Provider {
 
     async fn send_once(&self, sent: Sent<'_>) -> Result<Value, Refused> {
         let Sent { endpoint, body, shows_images } = sent;
-        let mut request = self.http.post(&endpoint.url).timeout(endpoint.timeout).bearer_auth(endpoint.key.exposed()).json(body);
+        let http = if endpoint.own_key {
+            self.reach.admitted(&endpoint.url).map_err(|refused| Refused::now(out_of_reach(&refused)))?;
+            &self.office
+        } else {
+            &self.http
+        };
+        let mut request = http.post(&endpoint.url).timeout(endpoint.timeout).bearer_auth(endpoint.key.exposed()).json(body);
         if shows_images {
             request = request.header(IMAGE_CONSENT_HEADER, "true");
         }
-        let unreachable = |error: reqwest::Error| Refused::now(AskError::Unreachable(endpoint.key.hidden_in(&error.without_url().to_string())));
+        let unreachable = |error: reqwest::Error| {
+            Refused::now(
+                reach::refusal_in(&error)
+                    .map_or_else(|| AskError::Unreachable(endpoint.key.hidden_in(&error.without_url().to_string())), |refused| out_of_reach(&refused)),
+            )
+        };
         let response = request.send().await.map_err(unreachable)?;
         let status = response.status().as_u16();
         let wait = response.headers().get(RETRY_AFTER).and_then(|value| retry_after(value.to_str().ok()?, SystemTime::now()));
@@ -459,6 +476,15 @@ impl Provider {
         }
         Ok(reply)
     }
+}
+
+fn client(reach: Reach) -> Result<Client, AskError> {
+    let built = reach.client(Client::builder().connect_timeout(CONNECT_TIMEOUT)).build();
+    built.map_err(|error| AskError::Rejected { status: 0, message: format!("no HTTP client could be built: {error}") })
+}
+
+fn out_of_reach(refused: &reach::Refused) -> AskError {
+    AskError::Rejected { status: 0, message: refused.to_string() }
 }
 
 fn retry_after(said: &str, now: SystemTime) -> Option<Duration> {
@@ -678,6 +704,41 @@ mod tests {
         let refused = allowance::watched(Some(&allowances), &org, sent()).await;
         assert_eq!(refused, Err(AskError::AllowanceSpent));
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1, "the call of the read whose allowance is spent never reached the provider");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_call_on_the_office_key_reaches_no_private_address_unless_the_operator_allows_it() -> Result<(), Box<dyn std::error::Error>> {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = Arc::clone(&asked);
+        let provider_route = axum::routing::post(move || {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::future::ready(axum::Json(json!({ "id": "gen-1" })))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/v1/chat", provider_route)).await });
+        let platform = endpoint(&format!("http://{address}/v1/chat"), Routing::Unrestricted);
+        let office = Endpoint { own_key: true, ..platform.clone() };
+        let body = json!({});
+        let asks = || asked.load(std::sync::atomic::Ordering::SeqCst);
+        let provider = Provider::new(AtOnce::default())?;
+        for private in [office.url.clone(), format!("https://{address}/v1/chat"), "https://localhost/v1/chat".to_owned()] {
+            let at_private = Endpoint { url: private.clone(), ..office.clone() };
+            let refused = provider.send(Sent { endpoint: &at_private, body: &body, shows_images: false }, Ok).await;
+            assert!(matches!(refused, Err(AskError::Rejected { status: 0, .. })), "{private}: {refused:?}");
+        }
+        assert_eq!(asks(), 0, "no call on the office's key reached a private address");
+        assert!(
+            provider.send(Sent { endpoint: &platform, body: &body, shows_images: false }, Ok).await.is_ok(),
+            "the platform's own address is the operator's"
+        );
+        let anywhere = Provider::new(AtOnce::default())?.reaching(Reach::Anywhere)?;
+        assert!(
+            anywhere.send(Sent { endpoint: &office, body: &body, shows_images: false }, Ok).await.is_ok(),
+            "BYOK_ALLOW_PRIVATE_BASE_URLS lets a private gateway be reached"
+        );
+        assert_eq!(asks(), 2);
         Ok(())
     }
 
