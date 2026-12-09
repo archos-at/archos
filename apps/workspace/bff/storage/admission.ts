@@ -7,7 +7,7 @@ import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { files, FilesRefusal } from '@/lib/files/client'
 import { homeOf, type Housed } from '@/lib/files/home'
-import type { FilesFile } from '@/lib/files-contract.generated'
+import type { FilesFile } from '@/lib/files-contract/types.generated'
 import { getStorageQuotaBytes, STORAGE_QUOTA_EXCEEDED_MESSAGE } from './service'
 
 export interface StoredFile {

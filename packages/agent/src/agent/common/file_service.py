@@ -8,13 +8,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
 from typing import Any
+from typing import TypeAliasType
 
 import httpx
 from pydantic import BaseModel
+from pydantic import TypeAdapter
 from pydantic import ValidationError
 
-from agent.common.files_contract import ALREADY_STORED
-from agent.common.files_contract import NO_SUCH_FILE
 from agent.common.files_contract import Declared
 from agent.common.files_contract import Document
 from agent.common.files_contract import File
@@ -22,6 +22,8 @@ from agent.common.files_contract import Form
 from agent.common.files_contract import Pages
 from agent.common.files_contract import PageText
 from agent.common.files_contract import PageWords
+from agent.common.files_contract import RefusalCode
+from agent.common.files_contract import Refused
 
 URL_ENV = "FILES_URL"
 TOKEN_ENV = "FILES_TOKEN"
@@ -137,14 +139,11 @@ class _Asking:
 
 def _refusal(response: httpx.Response) -> FileServiceRefusedError:
     try:
-        body: Any = response.json()
-    except ValueError:
-        body = None
-    code = body.get("error") if isinstance(body, dict) else None
+        code: RefusalCode | None = Refused.model_validate_json(response.content).error
+    except ValidationError:
+        code = None
     return FileServiceRefusedError(
-        f"the file service refused the call ({response.status_code})",
-        status=response.status_code,
-        code=code if isinstance(code, str) else None,
+        f"the file service refused the call ({response.status_code})", status=response.status_code, code=code
     )
 
 
@@ -154,9 +153,14 @@ def _answered(response: httpx.Response) -> httpx.Response:
     return response
 
 
-def _parsed[Shape: BaseModel](shape: type[Shape], response: httpx.Response) -> Shape:
+@cache
+def _reader(shape: type[BaseModel] | TypeAliasType) -> TypeAdapter[Any]:
+    return TypeAdapter(shape)
+
+
+def _parsed[Shape](shape: type[Shape] | TypeAliasType, response: httpx.Response) -> Shape:
     try:
-        return shape.model_validate_json(_answered(response).content)
+        return _reader(shape).validate_json(_answered(response).content)
     except ValidationError as exc:
         raise FileServiceMalformedError(
             f"the file service answered with something that is no {shape.__name__}", status=response.status_code
@@ -271,7 +275,7 @@ def store_file(organization_id: str, file_id: str, home: str, content: bytes, *,
         response = client.request(
             "PUT", f"/v1/files/{file_id}", params={"home": home}, content=content, headers={"content-type": media}
         )
-    if response.status_code == 409 and _refusal(response).code == ALREADY_STORED:
+    if response.status_code == 409 and _refusal(response).code == RefusalCode.already_stored:
         return
     _parsed(File, response)
 
@@ -285,9 +289,9 @@ def adopt_object(organization_id: str, file_id: str, home: str, key: str, *, med
             content=b"",
             headers={"content-type": media},
         )
-    if response.status_code == 409 and _refusal(response).code == ALREADY_STORED:
+    if response.status_code == 409 and _refusal(response).code == RefusalCode.already_stored:
         return True
-    if response.status_code == 404 and _refusal(response).code == NO_SUCH_FILE:
+    if response.status_code == 404 and _refusal(response).code == RefusalCode.no_such_file:
         return False
     _parsed(File, response)
     return True
@@ -295,7 +299,9 @@ def adopt_object(organization_id: str, file_id: str, home: str, key: str, *, med
 
 def declare(organization_id: str, document_id: str, declared: Declared) -> Document:
     with _client(organization_id, CALL_TIMEOUT_SECONDS) as client:
-        response = client.request("PUT", f"/v1/documents/{document_id}", json=declared.model_dump(mode="json"))
+        response = client.request(
+            "PUT", f"/v1/documents/{document_id}", json=declared.model_dump(mode="json", exclude_none=True)
+        )
     return _parsed(Document, response)
 
 

@@ -17,6 +17,7 @@ import pytest
 
 from agent import project_context
 from agent.common import file_service
+from agent.common import files_contract
 
 CONTRACT = Path(__file__).resolve().parents[5] / "apps" / "files" / "openapi.json"
 TOKEN = "stand-in-token"
@@ -91,8 +92,21 @@ class Held:
     ignores_range: bool = False
 
 
-def page(number: int, text: str, read: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {"number": number, "width": 595.0, "height": 842.0, "text": text, "read": read}
+def page(
+    number: int, text: str, *, kind: str | None = None, transcript: str | None = None, depicted: str | None = None
+) -> dict[str, Any]:
+    read = None
+    if kind or transcript or depicted:
+        reading = "transcribe" if transcript else "describe" if depicted else "none"
+        read = {
+            "page": number,
+            "title_block": {},
+            "transcript": transcript,
+            "depiction": {"words": depicted, "regions": []} if depicted else None,
+            "look": {"kind": kind, "needs_looking": 0.0, "settled_by": "rule", "reading": reading} if kind else None,
+        }
+    served = {"number": number, "width": 595.0, "height": 842.0, "text": text, "read": read}
+    return files_contract.PageText.model_validate(served).model_dump(mode="json")
 
 
 def word(text: str, x: float, y: float, *, size: float = 10.0, turn: int = 0) -> dict[str, Any]:

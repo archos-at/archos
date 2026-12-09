@@ -1,4 +1,5 @@
-import type { FILES_ROUTES, FilesRefused } from '../files-contract.generated'
+import type { FilesRefused } from '../files-contract/types.generated'
+import type { FILES_ROUTES } from './routes'
 
 export class FilesRefusal extends Error {
   constructor(

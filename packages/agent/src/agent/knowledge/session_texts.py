@@ -58,7 +58,9 @@ def keep(text: str, file_name: str, source_url: str) -> str | None:
         scope=scope,
         name=file_name,
         wanted="searchable",
-        reading=files_contract.Reading(priority="normal", facts=files_contract.Facts(), screening={"check": "off"}),
+        reading=files_contract.Reading(
+            priority="normal", facts=files_contract.Facts(), screening=files_contract.ScreeningOff(check="off")
+        ),
     )
     file_service.declare(organization_id, document_id(scope, file_name), declared)
     logger.info("Declared the fetched text '%s' to the file service in '%s'", file_name, scope)

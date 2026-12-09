@@ -2,7 +2,7 @@ import type { Document, DocumentScreeningOutcome } from '../db/schema/documents'
 import type { DocumentStatus } from '../documents/document-status'
 import type { IngestFailureCategory } from '../documents/retry-policy'
 import type { StoredQuarantineVerdict } from '../upload-screening/quarantine'
-import type { FilesDocument, FilesFailure, FilesVerdict } from '../files-contract.generated'
+import type { FilesDocument, FilesFailure, FilesVerdict } from '../files-contract/types.generated'
 
 export const DECLARED_FILE_KEY = 'filesFile'
 export const DECLARED_ROUND_KEY = 'filesRound'

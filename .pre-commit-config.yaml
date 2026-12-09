@@ -89,11 +89,11 @@ repos:
 
       - id: files-contract
         priority: 10
-        name: the web app's types and schemas of the file service are generated from its contract
+        name: the agent's models and the web app's schemas of the file service are generated from its contract
         entry: .venv/bin/python scripts/generate_files_contract.py
         language: system
         pass_filenames: false
-        files: ^(apps/files/openapi\.json|scripts/generate_files_contract\.py|apps/workspace/bff/files-contract\.generated\.ts)$
+        files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate_files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
 
       - id: tool-declarations
         priority: 10

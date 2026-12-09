@@ -518,6 +518,7 @@ jobs:
         with:
           save-cache: "true"
       - run: task workspace:cards:check
+      - run: task files:clients:check
       - run: task workspace:lint -- --format=github
       - run: task workspace:types
       - run: task workspace:blast-radius

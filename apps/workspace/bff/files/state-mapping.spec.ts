@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Document } from '@/lib/db/schema/documents'
-import type { FilesDocument } from '@/lib/files-contract.generated'
+import type { FilesDocument } from '@/lib/files-contract/types.generated'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { FILE_ID, filesDocument, held, searchable } from './files-document.fixtures'
 import { changeOf } from './state-mapping'

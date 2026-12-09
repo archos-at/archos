@@ -34,7 +34,7 @@ import {
   type ReadableFacts,
 } from './document-reader'
 import { filesDocument, held as heldBy, searchable } from '@/lib/files/files-document.fixtures'
-import type { FilesDocument, FilesState } from '@/lib/files-contract.generated'
+import type { FilesDocument, FilesState } from '@/lib/files-contract/types.generated'
 import { DECLARED_FILE_KEY, DECLARED_HASH_KEY, DECLARED_ROUND_KEY } from '@/lib/files/state-mapping'
 
 

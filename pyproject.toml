@@ -73,6 +73,7 @@ extend-ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "docs/notebooks/*.ipynb" = ["E501", "E402"]
+"packages/agent/src/agent/common/files_contract.py" = ["PLC2401"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
@@ -179,7 +180,23 @@ dev = [
     "tree-sitter>=0.25",
     "tree-sitter-typescript>=0.23",
     "tree-sitter-javascript>=0.23",
+    "datamodel-code-generator==0.99.0",
 ]
+
+[tool.datamodel-codegen]
+input = "apps/files/openapi.json"
+input-file-type = "openapi"
+output = "packages/agent/src/agent/common/files_contract.py"
+output-model-type = "pydantic_v2.BaseModel"
+preset = "standard-py312-20261118"
+naming-strategy = "enclosing-model"
+use-tag-as-union-variant-name = true
+collapse-root-models = false
+use-type-alias = true
+strict-nullable = true
+type-mappings = ["string+uuid=string"]
+formatters = ["ruff-check", "ruff-format"]
+disable-timestamp = true
 
 [tool.uv]
 prerelease = "if-necessary-or-explicit"

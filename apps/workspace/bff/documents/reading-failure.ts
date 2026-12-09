@@ -1,4 +1,4 @@
-import { filesFailureSchema } from '../files-contract.generated'
+import { filesFailureSchema } from '../files-contract/zod.generated'
 
 export const READING_FAILURES = [...filesFailureSchema.options, 'dispatch_failed', 'allowance_spent', 'extraction_failed'] as const
 

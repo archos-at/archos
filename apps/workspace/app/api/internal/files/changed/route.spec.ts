@@ -27,10 +27,10 @@ const push = (body: string, token: string | null = 'test-token') =>
 
 const told = {
   documents: [
-    filesDocument('doc-a', searchable(), { revision: 4 }),
-    filesDocument('doc-b', { state: 'reading' }, { revision: 2 }),
-    filesDocument('doc-c', { state: 'queued' }, { revision: 7 }),
-    filesDocument('doc-gone', { state: 'kept' }, { revision: 1 }),
+    filesDocument('aaaaaaaa-0000-4000-8000-000000000000', searchable(), { revision: 4 }),
+    filesDocument('bbbbbbbb-0000-4000-8000-000000000000', { state: 'reading' }, { revision: 2 }),
+    filesDocument('cccccccc-0000-4000-8000-000000000000', { state: 'queued' }, { revision: 7 }),
+    filesDocument('dddddddd-0000-4000-8000-000000000000', { state: 'kept' }, { revision: 1 }),
   ],
 }
 
@@ -41,9 +41,9 @@ describe('POST /api/internal/files/changed', () => {
     vi.stubEnv('APP_ENV', 'development')
     vi.mocked(organizationsOfDocuments).mockResolvedValue(
       new Map([
-        ['doc-a', 'org-1'],
-        ['doc-b', 'org-2'],
-        ['doc-c', 'org-1'],
+        ['aaaaaaaa-0000-4000-8000-000000000000', 'org-1'],
+        ['bbbbbbbb-0000-4000-8000-000000000000', 'org-2'],
+        ['cccccccc-0000-4000-8000-000000000000', 'org-1'],
       ])
     )
     vi.mocked(applyEachFilesState).mockImplementation(async (_organizationId, documents) => ({
@@ -64,13 +64,13 @@ describe('POST /api/internal/files/changed', () => {
   })
 
   it('asks again only for a document that does not fit the contract, and applies the rest', async () => {
-    const unknown = { ...told.documents[0], id: 'doc-new', state: 'pondering' }
+    const unknown = { ...told.documents[0], id: 'eeeeeeee-0000-4000-8000-000000000000', state: 'pondering' }
     const response = await push(JSON.stringify({ documents: [unknown, told.documents[2]] }))
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ documents: 2, applied: 1, refused: ['doc-new'] })
+    expect(await response.json()).toEqual({ documents: 2, applied: 1, refused: ['eeeeeeee-0000-4000-8000-000000000000'] })
     expect(vi.mocked(applyEachFilesState).mock.calls.map(([organizationId, documents]) => [organizationId, documents.map(({ id }) => id)])).toEqual([
-      ['org-1', ['doc-c']],
+      ['org-1', ['cccccccc-0000-4000-8000-000000000000']],
     ])
   })
 
@@ -83,16 +83,16 @@ describe('POST /api/internal/files/changed', () => {
     const response = await push(JSON.stringify(told))
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ documents: 4, applied: 1, refused: ['doc-a', 'doc-c'] })
+    expect(await response.json()).toEqual({ documents: 4, applied: 1, refused: ['aaaaaaaa-0000-4000-8000-000000000000', 'cccccccc-0000-4000-8000-000000000000'] })
   })
 
   it('passes on the documents the organization could not apply', async () => {
     vi.mocked(applyEachFilesState).mockImplementation(async (_organizationId, documents) => ({
       applied: [],
-      refused: documents.map(({ id }) => id).filter((id) => id === 'doc-b'),
+      refused: documents.map(({ id }) => id).filter((id) => id === 'bbbbbbbb-0000-4000-8000-000000000000'),
     }))
 
-    expect(await (await push(JSON.stringify(told))).json()).toEqual({ documents: 4, applied: 0, refused: ['doc-b'] })
+    expect(await (await push(JSON.stringify(told))).json()).toEqual({ documents: 4, applied: 0, refused: ['bbbbbbbb-0000-4000-8000-000000000000'] })
   })
 
   it('applies each document inside its own organization and skips one no organization holds', async () => {
@@ -106,10 +106,10 @@ describe('POST /api/internal/files/changed', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ documents: 4, applied: 3, refused: [] })
-    expect(organizationsOfDocuments).toHaveBeenCalledWith(['doc-a', 'doc-b', 'doc-c', 'doc-gone'])
+    expect(organizationsOfDocuments).toHaveBeenCalledWith(['aaaaaaaa-0000-4000-8000-000000000000', 'bbbbbbbb-0000-4000-8000-000000000000', 'cccccccc-0000-4000-8000-000000000000', 'dddddddd-0000-4000-8000-000000000000'])
     expect(seen.map(({ organizationId, ids }) => ({ organizationId, ids }))).toEqual([
-      { organizationId: 'org-1', ids: ['doc-a', 'doc-c'] },
-      { organizationId: 'org-2', ids: ['doc-b'] },
+      { organizationId: 'org-1', ids: ['aaaaaaaa-0000-4000-8000-000000000000', 'cccccccc-0000-4000-8000-000000000000'] },
+      { organizationId: 'org-2', ids: ['bbbbbbbb-0000-4000-8000-000000000000'] },
     ])
     expect(seen[0].scope).toMatchObject({ organizationId: 'org-1' })
   })

@@ -30,7 +30,7 @@ import type {
   FilesRefused,
   FilesScreening,
   FilesWanted,
-} from '../files-contract.generated'
+} from '../files-contract/types.generated'
 import { applyFilesStates } from './changes'
 import { files, FilesRefusal } from './client'
 import type { ReadingFailure } from '../documents/reading-failure'

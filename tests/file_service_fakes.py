@@ -4,15 +4,24 @@ import hashlib
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
+from typing import Any
 
 from agent import corpus_store
 from agent import oib_sync
 from agent.common import file_service
 from agent.common.file_service import FileServiceRefusedError
 from agent.common.file_service import FileServiceUnreachableError
-from agent.common.files_contract import NO_SUCH_FILE
 from agent.common.files_contract import Declared
+from agent.common.files_contract import DeclaredTold
 from agent.common.files_contract import Document
+from agent.common.files_contract import DocumentQueued
+from agent.common.files_contract import RefusalCode
+
+
+def _told(declared: Declared) -> dict[str, Any]:
+    told = {"folder": "", "round": 0, **declared.model_dump(mode="json", exclude_none=True)}
+    told["reading"] = {"priority": "normal", "facts": {}, **told["reading"]}
+    return told
 
 
 @dataclass(frozen=True)
@@ -53,15 +62,20 @@ class FakeFileService:
     def declare(self, organization_id: str, document_id: str, declared: Declared) -> Document:
         self._answer()
         if declared.file not in self.files:
-            raise FileServiceRefusedError("the file service refused the call (404)", status=404, code=NO_SUCH_FILE)
+            raise FileServiceRefusedError(
+                "the file service refused the call (404)", status=404, code=RefusalCode.no_such_file
+            )
         if declared.name in self.refused_names:
-            raise FileServiceRefusedError("the file service refused the call (422)", status=422, code="refused")
+            raise FileServiceRefusedError(
+                "the file service refused the call (422)", status=422, code=RefusalCode.bad_request
+            )
         before = self.documents.get(document_id)
         self.declarations.append((organization_id, document_id, declared))
-        if before is not None and Declared(**before.model_dump(include=set(Declared.model_fields))) == declared:
+        told = _told(declared)
+        if before is not None and DeclaredTold.model_validate(before.model_dump()) == DeclaredTold.model_validate(told):
             return before
-        document = Document(
-            **declared.model_dump(),
+        document = DocumentQueued(
+            **told,
             id=document_id,
             revision=(before.revision if before else 0) + 1,
             searchable_passages=0,

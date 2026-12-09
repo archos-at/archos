@@ -32,7 +32,7 @@ vi.mock('../jobs-queue/repository', () => ({ findOpenJobId: vi.fn().mockResolved
 vi.mock('../upload-screening/service', () => ({ filesScreeningFor: vi.fn().mockResolvedValue({ check: 'off' }) }))
 
 import type { Document } from '@/lib/db/schema/documents'
-import type { FilesDeclaredAs } from '@/lib/files-contract.generated'
+import type { FilesDeclaredAs } from '@/lib/files-contract/types.generated'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { heldAmong } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
