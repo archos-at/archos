@@ -121,7 +121,8 @@ describe('GET /api/documents/[id]/preview', () => {
       const response = await call()
 
       expect(response.status).toBe(503)
-      expect((await response.json()).details).toMatchObject({ reason: 'files-unavailable' })
+      expect(response.headers.get('retry-after')).toBe('5')
+      expect(await response.json()).toMatchObject({ code: 'FILES_UNAVAILABLE', details: { reason: 'files-unavailable' } })
     })
 
     it('links to a PDF as it is, marked as no rendition', async () => {

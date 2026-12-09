@@ -14,6 +14,7 @@ import type { LimitRule } from '@/lib/limits/types'
 import {
   ApiError,
   BadRequestError,
+  FilesUnavailableError,
   ForbiddenError,
   NoOrganizationError,
   PayloadTooLargeError,
@@ -25,6 +26,7 @@ import { requestBodyLimitBytes } from '@/shared/config/request-body-limit'
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id'
 import { tagSpanWithBrowserSession } from './trace-session'
 import { databaseUnavailableCode } from '@/lib/db/errors'
+import { FilesRefusal } from '@/lib/files/refusal'
 import { captureUpstreamError, upstreamContext } from '@/lib/analytics/upstream-error'
 import {
   LEGAL_HOLD_MESSAGE,
@@ -152,7 +154,11 @@ export function errorResponse(error: unknown, request: Request): Response {
     const body: Record<string, unknown> = { error: error.message, code: error.code }
     if (error.details !== undefined) body.details = error.details
     const headers =
-      error instanceof TooManyRequestsError ? rateLimitHeaders(error.decision) : undefined
+      error instanceof TooManyRequestsError
+        ? rateLimitHeaders(error.decision)
+        : error instanceof FilesUnavailableError
+          ? { 'Retry-After': String(DATABASE_RETRY_AFTER_S) }
+          : undefined
     if (error instanceof UpstreamError) logUpstreamError(error, requestId)
     return errorPayload(body, error.status, requestId, headers)
   }
@@ -186,6 +192,10 @@ export function errorResponse(error: unknown, request: Request): Response {
       requestId,
       { 'Retry-After': String(DATABASE_RETRY_AFTER_S) },
     )
+  }
+  if (error instanceof FilesRefusal && error.refused.error === 'unavailable') {
+    console.error(`[files] ${error.route} unavailable (${error.status}): ${error.refused.message} requestId=${requestId}`)
+    return errorResponse(new FilesUnavailableError(), request)
   }
   const url = new URL(request.url)
   const pgCode = findPostgresCode(error)
