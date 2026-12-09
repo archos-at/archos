@@ -501,6 +501,94 @@ environment had no credit on 2026-11-11, so there is no baseline and no floor
 beyond the two exit conditions. The first person to run it with a key records
 the numbers here.
 
+## The drawing-reading eval
+
+`task be:eval:drawing-reading` measures how much of what only a page's picture
+shows survives the file service's read (`apps/files/service/src/read/understanding/`).
+It looks at two things:
+
+- The gate: the reader's ink, the rule and Look's `NEEDS_LOOKING_FROM`.
+- The Describe or Transcribe model behind it.
+
+Run it before and after a change to either, or to the model a read uses.
+Results of 2026-12-09:
+[`drawing-reading-fidelity-2026-12.md`](../audit/drawing-reading-fidelity-2026-12.md).
+
+### The labels
+
+The ground truth is
+[`tests/fixtures/drawing_reading/pages.yaml`](../../tests/fixtures/drawing_reading/pages.yaml).
+It labels 56 pages of dev-workspace documents, keyed by document id and page, and
+holds no bytes and no page text. Each page has:
+
+- `category`: the page kind the report groups by.
+- `expect`: Look's acceptable `kind`, `view` and `storey`. A key left out is not scored.
+- `facts`: what the page shows.
+
+A fact is `from: layer` when the PDF's text layer holds it. It is
+`from: picture` when only the image shows it: drawn content, or lettering in a
+raster without a text layer.
+
+`any` settles a fact by string match. Matching folds case, umlauts, ß, dashes,
+quotes and decimal commas. A list inside `any` needs all its parts. A fact
+without `any` goes to the judge (`anthropic/claude-sonnet-5.5`), which reads
+the claim against the read's text. Use the judge only where a string cannot
+decide: layout, counts, what a photo shows.
+
+A layer fact must name its strings. The report flags a layer fact the stored
+text layer lacks, and a picture fact it holds.
+
+### What it compares
+
+For every page with a picture fact, the eval scores three reads:
+
+| read | what it is |
+|---|---|
+| `luna, as prod reads` | The read stored in the dev files database. A page the gate did not read counts as missed. |
+| `<model>, same gate` | Each model asked afresh, counted only where prod read the page. |
+| `<model>, every page read` | Each model asked afresh on every labelled page. |
+
+The defaults are `luna` (`openai/gpt-6-luna`) and `terra`
+(`openai/gpt-6.1-terra`). A fresh read sends what the service sends:
+
+- the same prompt, note and strict `Depiction` schema, read from `describe.rs`,
+  `transcribe.rs` and `title_block.rs` at run time;
+- the same 2048 px JPEG at quality 85;
+- temperature 0 and the token ceiling;
+- zero-retention routing pinned to the service's providers.
+
+Pages are drawn with pdfium, not the service's hayro.
+
+### Running it
+
+It reads two inputs, both from dev, and keeps both outside the repository:
+
+- The stored pages, from the files database through `kubectl`, with KUBECONFIG
+  naming the dev cluster (`--fetch --pod grid/grid-pg-1`), or from an earlier
+  `stored.jsonl`.
+- The documents, one folder each (`--documents <dir>/<document id>/<file>`),
+  downloaded with the workspace's `document-download` operation.
+
+```bash
+task be:eval:drawing-reading -- --fetch --pod grid/grid-pg-1 --documents /tmp/drawing_docs --key-file ~/code/archos/.env
+task be:eval:drawing-reading -- --stored /tmp/drawing_reading_eval/<time>/stored.jsonl --documents /tmp/drawing_docs --out /tmp/drawing_reading_eval/<time>
+task be:eval:drawing-reading -- --model sol=openai/gpt-6.1-sol --only 76deb675 bb17c13b
+task be:eval:drawing-reading -- --report /tmp/drawing_reading_eval/<time>/results.json   # re-render, no model
+```
+
+It needs `OPENROUTER_API_KEY` or a `--key-file` with that line or
+`OPENROUTER_KEY`. Without one it prints `SKIPPED` and exits 2.
+
+A full run is about 100 reads and 105 judge calls, and cost USD 0.34–0.64 on
+2026-12-09. `--max-cost` (default USD 10) stops the next call once spent.
+
+Reads and verdicts are cached under `--out`. A second run with the same `--out`
+asks only for what changed. Delete the folder after use: it holds office text.
+
+It exits 3 when a read or a verdict errored. The scoring, the label rules and
+the source the prompts come from are covered offline by
+[`tests/test_drawing_reading_eval_scoring.py`](../../tests/test_drawing_reading_eval_scoring.py).
+
 ## The loop eval
 
 `task be:eval:loop` measures the **shape** of a chat turn rather than the
