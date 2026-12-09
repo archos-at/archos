@@ -168,7 +168,7 @@ impl Store {
         mut body: impl Stream<Item = Result<Bytes, E>> + Unpin,
         limit: u64,
     ) -> Result<Kept, StoreError> {
-        let mut upload = BufWriter::new(Arc::clone(&self.objects), Path::from(key)).with_max_concurrency(PARTS_IN_FLIGHT);
+        let mut upload = BufWriter::new(Arc::clone(&self.objects), at(key)?).with_max_concurrency(PARTS_IN_FLIGHT);
         let mut hash = Sha256::new();
         let mut size: u64 = 0;
         let written = async {
@@ -195,14 +195,14 @@ impl Store {
     }
 
     pub(crate) async fn held(&self, key: &str) -> Result<Held, StoreError> {
-        let size = self.objects.head(&Path::from(key)).await?.size;
+        let size = self.objects.head(&at(key)?).await?.size;
         let units = u32::try_from(size.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX).clamp(1, self.units);
         let room = Arc::clone(&self.room).acquire_many_owned(units).await.map_err(|_| StoreError::Upload("the service is stopping".to_owned()))?;
-        Ok(Held { bytes: self.objects.get(&Path::from(key)).await?.bytes().await?, _room: room })
+        Ok(Held { bytes: self.objects.get(&at(key)?).await?.bytes().await?, _room: room })
     }
 
     pub(crate) async fn stream(&self, key: &str) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
-        Ok(self.objects.get(&Path::from(key)).await?.into_stream())
+        Ok(self.objects.get(&at(key)?).await?.into_stream())
     }
 
     pub(crate) async fn digest(&self, key: &str) -> Result<Digest, StoreError> {
@@ -220,11 +220,11 @@ impl Store {
         bytes: Range<u64>,
     ) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
         let wanted = GetOptions { range: Some(GetRange::Bounded(bytes)), ..GetOptions::default() };
-        Ok(self.objects.get_opts(&Path::from(key), wanted).await?.into_stream())
+        Ok(self.objects.get_opts(&at(key)?, wanted).await?.into_stream())
     }
 
     pub(crate) async fn size(&self, key: &str) -> Result<Option<u64>, StoreError> {
-        match self.objects.head(&Path::from(key)).await {
+        match self.objects.head(&at(key)?).await {
             Ok(found) => Ok(Some(found.size)),
             Err(object_store::Error::NotFound { .. }) => Ok(None),
             Err(other) => Err(other.into()),
@@ -232,32 +232,44 @@ impl Store {
     }
 
     pub(crate) async fn put(&self, key: &str, bytes: Bytes) -> Result<(), StoreError> {
-        self.objects.put(&Path::from(key), bytes.into()).await?;
+        self.objects.put(&at(key)?, bytes.into()).await?;
         Ok(())
     }
 
     pub(crate) async fn copy(&self, from: &str, to: &str) -> Result<(), StoreError> {
-        Ok(self.objects.copy(&Path::from(from), &Path::from(to)).await?)
+        Ok(self.objects.copy(&at(from)?, &at(to)?).await?)
     }
 
     pub(crate) async fn reachable(&self) -> Result<(), StoreError> {
-        match self.objects.head(&Path::from(REACHABLE_PROBE)).await {
+        match self.objects.head(&at(REACHABLE_PROBE)?).await {
             Ok(_) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(other) => Err(other.into()),
         }
     }
 
     pub(crate) async fn discard(&self, key: &str) -> Result<(), StoreError> {
-        match self.objects.delete(&Path::from(key)).await {
+        match self.objects.delete(&at(key)?).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(other) => Err(other.into()),
         }
     }
 }
 
+fn at(key: &str) -> Result<Path, StoreError> {
+    Path::parse(key).map_err(|bad| StoreError::Objects(bad.into()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_reaches_the_object_named_by_its_very_characters() -> Result<(), StoreError> {
+        let key = "org/org_1/project/p/02 Pläne/doc/d/Grundriss Ä-B.pdf";
+        assert_eq!(at(key)?.as_ref(), key);
+        assert!(at("org/../x").is_err());
+        Ok(())
+    }
     use axum::Router;
     use axum::body::Body;
     use axum::extract::State;
