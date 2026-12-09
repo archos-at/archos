@@ -66,6 +66,19 @@ tasks:
       - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
       - task: files:clients
 
+  files:contract:from-ci:
+    desc: 'apps/files: put in place the contract and fixture a CI run wrote because the committed ones differ (the artifact files-contract), then the clients: task files:contract:from-ci -- <run-id>'
+    vars:
+      FETCHED: '{{.FILES}}/target/contract-from-ci'
+    preconditions:
+      - sh: test -n "{{.CLI_ARGS}}"
+        msg: 'name the run: task files:contract:from-ci -- <run-id>'
+    cmds:
+      - rm -rf {{.FETCHED}}
+      - gh run download {{.CLI_ARGS}} -n files-contract -D {{.FETCHED}}
+      - cp -R {{.FETCHED}}/. .
+      - task: files:clients
+
   files:clients:
     desc: 'apps/files: generate the clients from apps/files/openapi.json: the agent''s pydantic models (datamodel-code-generator, [tool.datamodel-codegen] in pyproject.toml) and the BFF''s types and zod schemas (@hey-api/openapi-ts, apps/files/clients)'
     cmds:
@@ -111,6 +124,18 @@ tasks:
       FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
     cmds:
       - cargo test --locked -p service --test 'flow*' --test 'index*' {{.CLI_ARGS}}
+
+  files:test:contract:
+    desc: 'apps/files: Schemathesis property-tests every operation of apps/files/openapi.json against the running binary on the test stores and fails on any answer the contract does not allow, a 5xx included (NEEDS task files:stores:up, uv)'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    env:
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+    cmds:
+      - service/tests/contract.sh {{.CLI_ARGS}}
 
   files:test:proof:
     desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker; up to an hour). It reads the real PDFs from FILES_PROOF_PDFS (<name>/doc.pdf, the names: PAGES in apps/files/service/tests/proof/world.rs), which the repository does not carry, and makes PDFs of the same names and page counts without it'

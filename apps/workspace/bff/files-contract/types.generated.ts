@@ -46,13 +46,15 @@ export type FilesDated = {
     quote: string;
 };
 
+export type FilesDeclarations = Array<FilesDeclaredAs>;
+
 export type FilesDeclared = {
     file: FilesFileId;
     folder?: string;
-    name: string;
+    name: FilesDocumentName;
     reading: FilesReading;
     round?: number;
-    scope: string;
+    scope: FilesScope;
     wanted: FilesWanted;
 };
 
@@ -61,7 +63,7 @@ export type FilesDeclaredAs = FilesDeclared & {
 };
 
 export type FilesDeclaredMany = {
-    documents: Array<FilesDeclaredAs>;
+    documents: FilesDeclarations;
 };
 
 export type FilesDeclaredTold = {
@@ -110,6 +112,10 @@ export type FilesDocumentFacts = {
 
 export type FilesDocumentId = string;
 
+export type FilesDocumentIds = Array<FilesDocumentId>;
+
+export type FilesDocumentName = string;
+
 export type FilesDocumentType = 'submission_drawing' | 'construction_drawing' | 'site_plan' | 'zoning_plan' | 'building_description' | 'fire_safety_concept' | 'structural_analysis' | 'energy_certificate' | 'building_physics' | 'soil_report' | 'expert_report' | 'permit' | 'application' | 'meeting_minutes' | 'correspondence' | 'offer' | 'invoice' | 'contract' | 'specification' | 'schedule' | 'calculation' | 'photo' | 'legal_text' | 'other';
 
 export type FilesFact = {
@@ -143,7 +149,7 @@ export type FilesFailure = 'encrypted' | 'unreadable' | 'unsupported' | 'bytes_m
 
 export type FilesFile = {
     created: string;
-    home: string;
+    home: FilesHome;
     id: FilesFileId;
     media: string;
     pages?: number | null;
@@ -171,10 +177,12 @@ export type FilesHeard = {
     refused?: Array<FilesDocumentId>;
 };
 
+export type FilesHome = string;
+
 export type FilesHomeUsage = {
     bytes: number;
     files: number;
-    home: string;
+    home: FilesHome;
 };
 
 export type FilesLearned = {
@@ -191,11 +199,13 @@ export type FilesLink = {
     url: string;
 };
 
+export type FilesLinkSeconds = number;
+
 export type FilesLinkWanted = {
     form?: FilesForm;
     inline?: boolean;
     name: string;
-    seconds: number;
+    seconds: FilesLinkSeconds;
 };
 
 export type FilesNotInTheFile = {
@@ -212,8 +222,10 @@ export type FilesNoticeKind = 'approval' | 'information_request' | 'refusal' | '
 
 export type FilesPacked = {
     file: FilesFileId;
-    path: string;
+    path: FilesPackedPath;
 };
+
+export type FilesPackedPath = string;
 
 export type FilesPageKind = 'drawing' | 'text' | 'table' | 'photo' | 'form';
 
@@ -380,6 +392,8 @@ export type FilesRequirementKind = 'condition' | 'information_request' | 'note';
 
 export type FilesRole = 'client' | 'architect' | 'engineer' | 'authority' | 'contractor' | 'author' | 'other';
 
+export type FilesScope = string;
+
 export type FilesScreened = 'clean' | 'partial' | 'unchecked' | 'released';
 
 export type FilesScreening = {
@@ -433,7 +447,7 @@ export type FilesState = {
 };
 
 export type FilesStatesWanted = {
-    documents: Array<FilesDocumentId>;
+    documents: FilesDocumentIds;
 };
 
 export type FilesStorey = 'basement' | 'lower_ground' | 'ground' | 'upper_1' | 'upper_2' | 'upper_3' | 'upper_4' | 'upper_5' | 'attic';
@@ -474,7 +488,7 @@ export type FilesWaiting = 'store_unreachable' | 'index_unreachable' | 'provider
 export type FilesWanted = 'searchable' | 'kept';
 
 export type FilesZipWanted = {
-    directories?: Array<string>;
+    directories?: Array<FilesPackedPath>;
     entries: Array<FilesPacked>;
 };
 
@@ -489,12 +503,38 @@ export type FilesAdoptableObjectData = {
 };
 
 export type AdoptableObjectErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type AdoptableObjectError = AdoptableObjectErrors[keyof AdoptableObjectErrors];
 
 export type AdoptableObjectResponses = {
+    /**
+     * it is there
+     */
     204: void;
 };
 
@@ -508,12 +548,54 @@ export type FilesDeclareManyData = {
 };
 
 export type DeclareManyErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * the id is taken
+     */
+    409: FilesRefused;
+    /**
+     * the body or a file it names is larger than the service takes
+     */
+    413: FilesRefused;
+    /**
+     * a JSON body without the media type application/json
+     */
+    415: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type DeclareManyError = DeclareManyErrors[keyof DeclareManyErrors];
 
 export type DeclareManyResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesChanged;
 };
 
@@ -527,12 +609,46 @@ export type FilesStatesData = {
 };
 
 export type StatesErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * the body or a file it names is larger than the service takes
+     */
+    413: FilesRefused;
+    /**
+     * a JSON body without the media type application/json
+     */
+    415: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type StatesError = StatesErrors[keyof StatesErrors];
 
 export type StatesResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesChanged;
 };
 
@@ -548,12 +664,38 @@ export type FilesForgetDocumentData = {
 };
 
 export type ForgetDocumentErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type ForgetDocumentError = ForgetDocumentErrors[keyof ForgetDocumentErrors];
 
 export type ForgetDocumentResponses = {
+    /**
+     * forgotten
+     */
     204: void;
 };
 
@@ -569,12 +711,38 @@ export type FilesDocumentData = {
 };
 
 export type DocumentErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type DocumentError = DocumentErrors[keyof DocumentErrors];
 
 export type DocumentResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesDocument;
 };
 
@@ -590,12 +758,54 @@ export type FilesDeclareData = {
 };
 
 export type DeclareErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * the id is taken
+     */
+    409: FilesRefused;
+    /**
+     * the body or a file it names is larger than the service takes
+     */
+    413: FilesRefused;
+    /**
+     * a JSON body without the media type application/json
+     */
+    415: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type DeclareError = DeclareErrors[keyof DeclareErrors];
 
 export type DeclareResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesDocument;
 };
 
@@ -611,12 +821,38 @@ export type FilesForgetFileData = {
 };
 
 export type ForgetFileErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type ForgetFileError = ForgetFileErrors[keyof ForgetFileErrors];
 
 export type ForgetFileResponses = {
+    /**
+     * forgotten
+     */
     204: void;
 };
 
@@ -632,19 +868,45 @@ export type FilesFileData = {
 };
 
 export type FileErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type FileError = FileErrors[keyof FileErrors];
 
 export type FileResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesFile;
 };
 
 export type FileResponse = FileResponses[keyof FileResponses];
 
 export type FilesUploadData = {
-    body: Array<number>;
+    body: Blob | File;
     path: {
         id: string;
     };
@@ -659,12 +921,54 @@ export type FilesUploadData = {
 };
 
 export type UploadErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * the body stopped arriving
+     */
+    408: FilesRefused;
+    /**
+     * the id is taken
+     */
+    409: FilesRefused;
+    /**
+     * the body or a file it names is larger than the service takes
+     */
+    413: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
+    /**
+     * the organisation would pass its storage limit
+     */
+    507: FilesRefused;
 };
 
 export type UploadError = UploadErrors[keyof UploadErrors];
 
 export type UploadResponses = {
+    /**
+     * stored
+     */
     201: FilesFile;
 };
 
@@ -673,9 +977,6 @@ export type UploadResponse = UploadResponses[keyof UploadResponses];
 export type FilesBytesData = {
     body?: never;
     headers?: {
-        /**
-         * one range of bytes, e.g. bytes=0-1023
-         */
         range?: string | null;
     };
     path: {
@@ -688,14 +989,51 @@ export type FilesBytesData = {
 };
 
 export type BytesErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * the asked range is not within the file
+     */
+    416: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type BytesError = BytesErrors[keyof BytesErrors];
 
 export type BytesResponses = {
-    200: Array<number>;
-    206: Array<number>;
+    /**
+     * the whole file, in its own media type
+     */
+    200: Blob | File;
+    /**
+     * the asked range of the file, in its own media type
+     */
+    206: Blob | File;
 };
 
 export type BytesResponse = BytesResponses[keyof BytesResponses];
@@ -710,12 +1048,50 @@ export type FilesLinkData = {
 };
 
 export type LinkErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * the body or a file it names is larger than the service takes
+     */
+    413: FilesRefused;
+    /**
+     * a JSON body without the media type application/json
+     */
+    415: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type LinkError = LinkErrors[keyof LinkErrors];
 
 export type LinkResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesLink;
 };
 
@@ -734,12 +1110,38 @@ export type FilesPagesData = {
 };
 
 export type PagesErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type PagesError = PagesErrors[keyof PagesErrors];
 
 export type PagesResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesPages;
 };
 
@@ -756,12 +1158,38 @@ export type FilesPageData = {
 };
 
 export type PageErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type PageError = PageErrors[keyof PageErrors];
 
 export type PageResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesPageText;
 };
 
@@ -784,13 +1212,43 @@ export type FilesPictureData = {
 };
 
 export type PictureErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type PictureError = PictureErrors[keyof PictureErrors];
 
 export type PictureResponses = {
-    200: Array<number>;
+    /**
+     * the picture, as JPEG
+     */
+    200: Blob | File;
 };
 
 export type PictureResponse = PictureResponses[keyof PictureResponses];
@@ -811,12 +1269,42 @@ export type FilesPageWordsData = {
 };
 
 export type PageWordsErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type PageWordsError = PageWordsErrors[keyof PageWordsErrors];
 
 export type PageWordsResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesPageWords;
 };
 
@@ -832,13 +1320,43 @@ export type FilesThumbnailData = {
 };
 
 export type ThumbnailErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type ThumbnailError = ThumbnailErrors[keyof ThumbnailErrors];
 
 export type ThumbnailResponses = {
-    200: Array<number>;
+    /**
+     * the picture, as JPEG
+     */
+    200: Blob | File;
 };
 
 export type ThumbnailResponse = ThumbnailResponses[keyof ThumbnailResponses];
@@ -853,19 +1371,41 @@ export type FilesForgetHomeData = {
 };
 
 export type ForgetHomeErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type ForgetHomeError = ForgetHomeErrors[keyof ForgetHomeErrors];
 
 export type ForgetHomeResponses = {
+    /**
+     * forgotten
+     */
     204: void;
 };
 
 export type ForgetHomeResponse = ForgetHomeResponses[keyof ForgetHomeResponses];
 
 export type FilesPdfData = {
-    body: Array<number>;
+    body: Blob | File;
     path?: never;
     query: {
         name: string;
@@ -874,13 +1414,51 @@ export type FilesPdfData = {
 };
 
 export type PdfErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * the body stopped arriving
+     */
+    408: FilesRefused;
+    /**
+     * the body or a file it names is larger than the service takes
+     */
+    413: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type PdfError = PdfErrors[keyof PdfErrors];
 
 export type PdfResponses = {
-    200: Array<number>;
+    /**
+     * the PDF
+     */
+    200: Blob | File;
 };
 
 export type PdfResponse = PdfResponses[keyof PdfResponses];
@@ -893,12 +1471,34 @@ export type FilesUsageData = {
 };
 
 export type UsageErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type UsageError = UsageErrors[keyof UsageErrors];
 
 export type UsageResponses = {
+    /**
+     * what was asked for
+     */
     200: FilesUsage;
 };
 
@@ -912,13 +1512,51 @@ export type FilesZipData = {
 };
 
 export type ZipErrors = {
-    default: FilesRefused;
+    /**
+     * the request breaks a rule of the contract its schema cannot state
+     */
+    400: FilesRefused;
+    /**
+     * the internal token is missing or wrong
+     */
+    401: FilesRefused;
+    /**
+     * this caller may not do that
+     */
+    403: FilesRefused;
+    /**
+     * no such file, document, form or page
+     */
+    404: FilesRefused;
+    /**
+     * the body or a file it names is larger than the service takes
+     */
+    413: FilesRefused;
+    /**
+     * a JSON body without the media type application/json
+     */
+    415: FilesRefused;
+    /**
+     * a body that does not fit its schema, or a file that cannot be read in the asked form
+     */
+    422: FilesRefused;
+    /**
+     * a defect of the service
+     */
+    500: FilesRefused;
+    /**
+     * a store or a converter is unavailable, or the answer took too long; ask again
+     */
+    503: FilesRefused;
 };
 
 export type ZipError = ZipErrors[keyof ZipErrors];
 
 export type ZipResponses = {
-    200: Array<number>;
+    /**
+     * the ZIP, streamed as it is packed
+     */
+    200: Blob | File;
 };
 
 export type ZipResponse = ZipResponses[keyof ZipResponses];

@@ -1,20 +1,17 @@
+use super::answer::{Answered, Forgotten};
+use super::body::Json;
 use super::caller::Caller;
-use super::refusal::Refusal;
-use super::wire::{Changed, Declared, DeclaredMany, Document, Refused, Screening, StatesWanted};
+use super::refusal::{Conflict, NotFound, Refusal, Refuses};
+use super::values::DocumentAt;
+use super::wire::{Changed, Declared, DeclaredMany, Document, Screening, StatesWanted};
 use super::{App, PLATFORM};
 use crate::domain::{Declaration, DocumentId, NotDeclared, Org, Scope};
 use crate::outside::index::Collection;
-use axum::Json;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
-use std::collections::HashSet;
 use std::sync::Arc;
-use uuid::Uuid;
 
-const LONGEST_NAME: usize = 255;
 const OFFICE_SHELVES: [&str; 2] = ["archiv_", "office_shelf_"];
 const PERSONAL_SHELF: &str = "personal_";
-pub(super) const MOST_AT_ONCE: usize = 1000;
 
 fn open_to(scope: &Scope, org: &Org) -> bool {
     let scope = scope.as_str();
@@ -32,9 +29,6 @@ fn open_to(scope: &Scope, org: &Org) -> bool {
 }
 
 async fn checked(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Result<Declaration, Refusal> {
-    if wanted.name.is_empty() || wanted.name.chars().count() > LONGEST_NAME || wanted.name.chars().any(char::is_control) {
-        return Err(Refusal::BadDocumentName);
-    }
     match &wanted.reading.screening {
         Screening::Policy(policy) => drop(crate::read::screen::Rules::of(policy)?),
         Screening::Released { sha256 } => {
@@ -45,16 +39,15 @@ async fn checked(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Resu
         }
         Screening::Off => {}
     }
-    let scope = Scope::parse(&wanted.scope)?;
-    if !open_to(&scope, org) {
+    if !open_to(&wanted.scope, org) {
         return Err(Refusal::CorpusScope);
     }
     Ok(Declaration {
         id,
         org: org.clone(),
         file: wanted.file,
-        scope,
-        name: wanted.name,
+        scope: wanted.scope,
+        name: wanted.name.into(),
         folder: wanted.folder,
         wanted: wanted.wanted,
         round: wanted.round,
@@ -72,54 +65,51 @@ async fn declared(app: &App, org: &Org, all: &[Declaration]) -> Result<Vec<Docum
     Ok(declared)
 }
 
-#[utoipa::path(put, path = "/v1/documents/{id}", params(("id" = Uuid, Path)), request_body = Declared, responses((status = 200, body = Document), (status = "default", body = Refused)))]
+#[utoipa::path(put, path = "/v1/documents/{id}", params(DocumentAt))]
 pub(super) async fn declare(
     State(app): State<Arc<App>>,
     caller: Caller,
-    Path(id): Path<Uuid>,
+    Path(at): Path<DocumentAt>,
     Json(wanted): Json<Declared>,
-) -> Result<Json<Document>, Refusal> {
-    let declaration = checked(&app, &caller.org, DocumentId(id), wanted).await?;
-    declared(&app, &caller.org, &[declaration]).await?.pop().map(Json).ok_or(Refusal::IdInUse)
+) -> Result<Answered<Document>, Refuses<(NotFound, Conflict)>> {
+    let declaration = checked(&app, &caller.org, at.id, wanted).await?;
+    Ok(declared(&app, &caller.org, &[declaration]).await?.pop().map(Answered).ok_or(Refusal::IdInUse)?)
 }
 
-#[utoipa::path(put, path = "/v1/documents", request_body = DeclaredMany, responses((status = 200, body = Changed), (status = "default", body = Refused)))]
-pub(super) async fn declare_many(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<DeclaredMany>) -> Result<Json<Changed>, Refusal> {
-    if wanted.documents.len() > MOST_AT_ONCE {
-        return Err(Refusal::TooMany);
+#[utoipa::path(put, path = "/v1/documents")]
+pub(super) async fn declare_many(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Json(wanted): Json<DeclaredMany>,
+) -> Result<Answered<Changed>, Refuses<(NotFound, Conflict)>> {
+    if !wanted.documents.each_once() {
+        return Err(Refusal::DeclaredTwice.into());
     }
-    let mut ids = HashSet::new();
-    let mut all = Vec::with_capacity(wanted.documents.len());
+    let mut all = Vec::new();
     for one in wanted.documents {
-        if !ids.insert(one.id) {
-            return Err(Refusal::Twice);
-        }
         all.push(checked(&app, &caller.org, one.id, one.declared).await?);
     }
-    Ok(Json(Changed { documents: declared(&app, &caller.org, &all).await? }))
+    Ok(Answered(Changed { documents: declared(&app, &caller.org, &all).await? }))
 }
 
-#[utoipa::path(get, path = "/v1/documents/{id}", params(("id" = Uuid, Path)), responses((status = 200, body = Document), (status = "default", body = Refused)))]
-pub(super) async fn document(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>) -> Result<Json<Document>, Refusal> {
-    app.db.document(&caller.org, DocumentId(id)).await?.map(Document::from).map(Json).ok_or(Refusal::NoSuchDocument)
+#[utoipa::path(get, path = "/v1/documents/{id}", params(DocumentAt))]
+pub(super) async fn document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Answered<Document>, Refuses<NotFound>> {
+    Ok(app.db.document(&caller.org, at.id).await?.map(Document::from).map(Answered).ok_or(Refusal::NoSuchDocument)?)
 }
 
-#[utoipa::path(post, path = "/v1/documents/states", request_body = StatesWanted, responses((status = 200, body = Changed), (status = "default", body = Refused)))]
-pub(super) async fn states(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<StatesWanted>) -> Result<Json<Changed>, Refusal> {
-    if wanted.documents.len() > MOST_AT_ONCE {
-        return Err(Refusal::TooMany);
-    }
-    let found = app.db.documents(&caller.org, &wanted.documents).await?;
-    Ok(Json(Changed { documents: found.into_iter().map(Document::from).collect() }))
+#[utoipa::path(post, path = "/v1/documents/states")]
+pub(super) async fn states(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<StatesWanted>) -> Result<Answered<Changed>, Refuses<()>> {
+    let found = app.db.documents(&caller.org, wanted.documents.as_ref()).await?;
+    Ok(Answered(Changed { documents: found.into_iter().map(Document::from).collect() }))
 }
 
-#[utoipa::path(delete, path = "/v1/documents/{id}", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = Refused)))]
-pub(super) async fn forget_document(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>) -> Result<StatusCode, Refusal> {
-    if !app.db.forget_document(&caller.org, DocumentId(id)).await? {
-        return Err(Refusal::NoSuchDocument);
+#[utoipa::path(delete, path = "/v1/documents/{id}", params(DocumentAt))]
+pub(super) async fn forget_document(State(app): State<Arc<App>>, caller: Caller, Path(at): Path<DocumentAt>) -> Result<Forgotten, Refuses<NotFound>> {
+    if !app.db.forget_document(&caller.org, at.id).await? {
+        return Err(Refusal::NoSuchDocument.into());
     }
     app.wake.notify_one();
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Forgotten)
 }
 
 #[cfg(test)]

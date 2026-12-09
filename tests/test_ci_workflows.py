@@ -482,6 +482,7 @@ def test_the_files_job_runs_the_tasks_a_contributor_runs():
         "files:test",
         "files:stores:up",
         "files:test:index",
+        "files:test:contract",
     ]
 
 

@@ -45,8 +45,10 @@ regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "multipart"] }
 schemars = "1.2.3"
 secrecy = "0.10.3"
+strum = { version = "0.28.0", features = ["derive"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
+serde_path_to_error = "0.1.20"
 sha2 = "0.11.3"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "time", "json", "macros", "migrate"] }
 subtle = "2.6.1"
@@ -60,7 +62,7 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 unicode-normalization = "0.1.26"
 unicode-properties = "0.1.5"
-utoipa = { version = "6.0.0", features = ["uuid", "time"] }
+utoipa = { version = "6.0.0", features = ["uuid", "time", "axum_extras", "auto_into_responses"] }
 utoipa-axum = "0.3.0"
 uuid = { version = "1.29.3", features = ["v4", "v5", "serde"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }

@@ -16,7 +16,7 @@ export const filesCountedSchema = z.object({
     parties: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
-export const filesCountrySchema = z.string();
+export const filesCountrySchema = z.string().regex(/^[A-Z]{2}$/);
 
 export const filesCoverageSchema = z.object({
     drawings: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -78,6 +78,10 @@ export const filesDocumentClassSchema = z.enum([
 ]);
 
 export const filesDocumentIdSchema = z.guid();
+
+export const filesDocumentIdsSchema = z.array(filesDocumentIdSchema).max(1000);
+
+export const filesDocumentNameSchema = z.string().min(1).max(255).regex(/^[^\x00-\x1F\x7F-\x9F]*$/);
 
 export const filesDocumentTypeSchema = z.enum([
     'submission_drawing',
@@ -146,16 +150,6 @@ export const filesFailureSchema = z.enum([
 
 export const filesFileIdSchema = z.guid();
 
-export const filesFileSchema = z.object({
-    created: z.iso.datetime({ offset: true }),
-    home: z.string(),
-    id: filesFileIdSchema,
-    media: z.string(),
-    pages: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
-    sha256: z.string(),
-    size: z.int()
-});
-
 export const filesFormSchema = z.enum(['original', 'pdf']);
 
 export const filesFoundSchema = z.enum([
@@ -181,10 +175,22 @@ export const filesHeardSchema = z.object({
     refused: z.array(filesDocumentIdSchema).optional()
 });
 
+export const filesHomeSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,200}$/);
+
+export const filesFileSchema = z.object({
+    created: z.iso.datetime({ offset: true }),
+    home: filesHomeSchema,
+    id: filesFileIdSchema,
+    media: z.string(),
+    pages: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    sha256: z.string(),
+    size: z.int()
+});
+
 export const filesHomeUsageSchema = z.object({
     bytes: z.int(),
     files: z.int(),
-    home: z.string()
+    home: filesHomeSchema
 });
 
 export const filesLicenceSchema = z.enum([
@@ -198,11 +204,13 @@ export const filesLinkSchema = z.object({
     url: z.string()
 });
 
+export const filesLinkSecondsSchema = z.int().gte(1).lte(604800);
+
 export const filesLinkWantedSchema = z.object({
     form: filesFormSchema.optional(),
     inline: z.boolean().optional(),
     name: z.string(),
-    seconds: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+    seconds: filesLinkSecondsSchema
 });
 
 export const filesNotInTheFileSchema = z.object({
@@ -228,9 +236,11 @@ export const filesNoticeKindSchema = z.enum([
     'other'
 ]);
 
+export const filesPackedPathSchema = z.string().min(1).max(1024).regex(/^(?:\.{0,2}[^\/\\.\x00-\x1F\x7F-\x9F][^\/\\\x00-\x1F\x7F-\x9F]*|\.{3,}[^\/\\\x00-\x1F\x7F-\x9F]*)(?:\/(?:\.{0,2}[^\/\\.\x00-\x1F\x7F-\x9F][^\/\\\x00-\x1F\x7F-\x9F]*|\.{3,}[^\/\\\x00-\x1F\x7F-\x9F]*))*$/);
+
 export const filesPackedSchema = z.object({
     file: filesFileIdSchema,
-    path: z.string()
+    path: filesPackedPathSchema
 });
 
 export const filesPageKindSchema = z.enum([
@@ -428,6 +438,8 @@ export const filesPartySchema = z.object({
     role: filesRoleSchema
 });
 
+export const filesScopeSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,200}$/);
+
 export const filesScreenedSchema = z.enum([
     'clean',
     'partial',
@@ -475,7 +487,7 @@ export const filesReadingToldSchema = z.object({
 export const filesSettledBySchema = z.enum(['rule', 'model']);
 
 export const filesStatesWantedSchema = z.object({
-    documents: z.array(filesDocumentIdSchema)
+    documents: filesDocumentIdsSchema
 });
 
 export const filesStoreySchema = z.enum([
@@ -656,10 +668,10 @@ export const filesWantedSchema = z.enum(['searchable', 'kept']);
 export const filesDeclaredSchema = z.object({
     file: filesFileIdSchema,
     folder: z.string().optional(),
-    name: z.string(),
+    name: filesDocumentNameSchema,
     reading: filesReadingSchema,
     round: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
-    scope: z.string(),
+    scope: filesScopeSchema,
     wanted: filesWantedSchema
 });
 
@@ -667,8 +679,10 @@ export const filesDeclaredAsSchema = filesDeclaredSchema.and(z.object({
     id: filesDocumentIdSchema
 }));
 
+export const filesDeclarationsSchema = z.array(filesDeclaredAsSchema).max(1000);
+
 export const filesDeclaredManySchema = z.object({
-    documents: z.array(filesDeclaredAsSchema)
+    documents: filesDeclarationsSchema
 });
 
 export const filesDeclaredToldSchema = z.object({
@@ -694,6 +708,6 @@ export const filesChangedSchema = z.object({
 });
 
 export const filesZipWantedSchema = z.object({
-    directories: z.array(z.string()).optional(),
+    directories: z.array(filesPackedPathSchema).optional(),
     entries: z.array(filesPackedSchema)
 });
