@@ -878,6 +878,27 @@ async fn flow_a_row_that_no_longer_decodes_and_bytes_gone_from_the_store_are_ans
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn flow_declaring_again_a_document_whose_reading_no_longer_decodes_reads_it_again() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let file = world.stored("application/pdf", pdf_of(&PAGES)).await?;
+    let document = Uuid::new_v4();
+    let declared = json!({ "file": file, "scope": scope, "name": "Plan.pdf", "wanted": "kept", "reading": { "screening": { "check": "off" } } });
+    world.declare(document, declared.clone()).await?;
+    world.settled(document, "kept").await?;
+    let database = PgPool::connect(&world.database).await?;
+    sqlx::query("UPDATE files.document SET learned = '{\"coverage\": \"written by no version\"}' WHERE id = $1").bind(document).execute(&database).await?;
+    database.close().await;
+
+    world.declare(document, declared).await?;
+    world.settled(document, "kept").await?;
+    let (status, read) = world.answer(world.ask(Method::GET, &format!("/v1/documents/{document}"))).await?;
+    assert_eq!(status, StatusCode::OK, "{read}");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn flow_another_office_reaches_none_of_an_office_s_files_or_documents_by_their_ids() -> Fallible<()> {
     const OTHER: &str = "org_elsewhere";
     let _turn = ONE_AT_A_TIME.lock().await;

@@ -11,7 +11,7 @@ use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, Connection, FromRow, PgPool, Postgres, Row, Transaction};
 use std::collections::HashMap;
 use std::time::Duration;
-use tracing::error;
+use tracing::{error, warn};
 use uuid::Uuid;
 
 const SCHEMA: &str = "files";
@@ -47,6 +47,10 @@ macro_rules! documents {
     };
 }
 
+const FORGET_WHAT_A_READ_LEARNED: &str = "UPDATE files.document SET learned = NULL, progress = NULL, held = NULL, screened = NULL, screened_with = NULL,
+     failed = NULL, waiting = NULL, waiting_since = NULL, shown_file = NULL, shown_round = NULL, lease_until = NULL, attempts = 0, due = now(),
+     revision = revision + 1, changed = now()
+     WHERE id = ANY($1)";
 const USED: &str = "SELECT coalesce(sum(size), 0)::bigint FROM files.file WHERE org = $1 AND NOT gone";
 const FORGET_DOCUMENTS: &str =
     "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, due = now(), changed = now()";
@@ -469,8 +473,27 @@ impl Db {
         let found =
             sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1) AND d.org = $2 AND NOT d.gone"));
         let mut known = HashMap::new();
+        let mut undecodable = Vec::new();
         for (id, document) in decoded(found.bind(&ids).bind(org).fetch_all(&mut *change).await?) {
-            known.insert(id, document?);
+            match document {
+                Ok(document) => {
+                    known.insert(id, document);
+                }
+                Err(error) => {
+                    warn!(document = %id.0, %error, "what an earlier read learned no longer decodes, and is forgotten so the document is read again");
+                    undecodable.push(id);
+                }
+            }
+        }
+        if !undecodable.is_empty() {
+            sqlx::query(FORGET_WHAT_A_READ_LEARNED).bind(&undecodable).execute(&mut *change).await?;
+            let again = sqlx::query(documents!(
+                "SELECT",
+                "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1) AND d.org = $2 AND NOT d.gone"
+            ));
+            for (id, document) in decoded(again.bind(&undecodable).bind(org).fetch_all(&mut *change).await?) {
+                known.insert(id, document?);
+            }
         }
         let Some(declared) = all.iter().map(|new| known.remove(&new.id)).collect::<Option<Vec<_>>>() else {
             return Ok(Err(NotDeclared::IdTaken));
@@ -543,12 +566,27 @@ impl Db {
                 Ok(document) => documents.push(document),
                 Err(error) => {
                     let claim = claimed.iter().find(|(claimed, _)| *claimed == id).map_or(0, |(_, claim)| *claim);
-                    error!(document = %id.0, %error, "a claimed document cannot be read from its row, and its read fails");
-                    self.fail_undecodable(id, claim).await?;
+                    self.forget_or_fail_undecodable(id, claim, &error).await?;
                 }
             }
         }
         Ok(documents)
+    }
+
+    async fn forget_or_fail_undecodable(&self, id: DocumentId, claim: i64, error: &sqlx::Error) -> Result<(), DbError> {
+        let mut change = self.pool.begin().await?;
+        let forgot =
+            sqlx::query(AssertSqlSafe(format!("{FORGET_WHAT_A_READ_LEARNED} AND claim = $2"))).bind(vec![id]).bind(claim).execute(&mut *change).await?;
+        let again = sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = $1"));
+        let decodes = decoded(again.bind(id).fetch_all(&mut *change).await?).into_iter().all(|(_, read)| read.is_ok());
+        if forgot.rows_affected() > 0 && decodes {
+            change.commit().await?;
+            warn!(document = %id.0, %error, "what an earlier read learned no longer decodes, and is forgotten so the document is read again");
+            return Ok(());
+        }
+        change.rollback().await?;
+        error!(document = %id.0, %error, "a claimed document cannot be read from its row, and its read fails");
+        self.fail_undecodable(id, claim).await
     }
 
     async fn fail_undecodable(&self, id: DocumentId, claim: i64) -> Result<(), DbError> {

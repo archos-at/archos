@@ -322,3 +322,20 @@ async fn flow_db_a_statement_that_waits_on_a_lock_gives_up_after_thirty_seconds(
     assert!(refused.contains("statement timeout"), "{refused}");
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_claimed_document_whose_reading_no_longer_decodes_is_queued_to_be_read_again() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+    sqlx::query("UPDATE files.document SET learned = '{\"coverage\": \"written by no version\"}' WHERE id = $1").bind(document).execute(&world.pool).await?;
+
+    let claimed = world.db.claim(100, LEASE).await?;
+
+    assert!(claimed.iter().all(|claimed| claimed.id != document), "a row that does not decode is not handed out");
+    let seen = world.seen("org_owner", document).await?;
+    assert_eq!((seen.learned.is_none(), seen.failed, seen.active), (true, None, false), "{seen:?}");
+    assert_eq!(world.claimed(document).await?.id, document, "the next claim takes it to read it again");
+    Ok(())
+}
