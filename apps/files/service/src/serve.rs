@@ -92,6 +92,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         tracer,
         forms: forms.clone(),
         office,
+        books_usage: usage.is_some(),
         breakers: breakers.clone(),
         news,
     };
