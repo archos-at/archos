@@ -4,6 +4,10 @@
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
   {
+    "en": "\"Erneut lesen\" on a document whose file was lost before the move to the new file storage no longer answers that reading is busy. The document is marked as missing its file, so you can upload it once more.",
+    "de": "Bei einem Dokument, dessen Datei vor der Umstellung auf den neuen Dateispeicher verloren gegangen ist, meldet „Erneut lesen“ nicht mehr, dass der Lesevorgang gerade läuft. Stattdessen wird das Dokument als Datei fehlend markiert, sodass Sie es erneut hochladen können."
+  },
+  {
     "en": "\"Erneut lesen\" on a single document no longer ends in an error page. A document whose file is gone is marked as such, and when reading is busy you are asked to try again shortly.",
     "de": "„Erneut lesen“ bei einem einzelnen Dokument führt nicht mehr zu einer Fehlerseite. Fehlt die Datei eines Dokuments, wird dies entsprechend gekennzeichnet. Ist das Einlesen gerade ausgelastet, werden Sie gebeten, es in Kürze erneut zu versuchen."
   },
