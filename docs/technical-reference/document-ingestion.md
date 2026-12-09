@@ -420,6 +420,38 @@ it as `ingest_retryable` and keeps no reader version of its own. The row keeps
 the reason code itself (`unreadable`, `crashed`, …) as `error_message`, and the
 UI says it in a sentence (`ingestFailureSentence`).
 
+### The operator reads named documents again
+
+A failure marked as one that would repeat stays so after the reader is fixed:
+the office cannot read the document again, and neither can the bulk rescan. The
+platform operator can, in any office, with `scripts/files_read_again.py` in the
+backend image. It asks `POST /api/internal/maintenance/read-again`
+([`bff-routes.md`](../api/bff-routes.md)), which finds each document's
+organization and declares the ones to read there with `readAgain` at `bulk`
+priority (`readDocumentsAgain` in `bff/files/read-again.ts`). It does not ask
+`canRetry`: the operator has decided. It still skips, and says why:
+
+| Reason | Which document |
+|---|---|
+| `quarantined` | held by the screening: a reviewer releases it (ADR-0086) |
+| `being_read` | still pending or being read |
+| `no_file` | its row names no file: uploading it again gives it one |
+| `kept` | one the file service keeps unread: archived, in the Papierkorb, a BCF file, an agent's document with no published version, a text the licence guard holds |
+| `allowance_spent` | every one of an office whose ingest allowance of the month is spent |
+
+Without `--apply` the script only checks: the route answers the same plan
+(`?check=1`) and declares nothing. Each document is one JSON line (`declared`,
+`would_declare`, `skipped` with its reason, or `not_found`), then a total; the
+script exits 1 when one was skipped or not found, 2 when a call failed. It asks
+in calls of 100 ids. Run it in an `agent-worker` pod, which holds
+`FRONTEND_INTERNAL_URL` and `INTERNAL_API_TOKEN` (on dev the tier scales to
+zero; any pod of the backend image holds them too):
+
+```bash
+kubectl -n grid exec deploy/agent-worker -- python /app/scripts/files_read_again.py <document id> <document id>
+kubectl -n grid exec -i deploy/agent-worker -- python /app/scripts/files_read_again.py --apply < document-ids.txt
+```
+
 ---
 
 ## What the backend keeps of a read document
