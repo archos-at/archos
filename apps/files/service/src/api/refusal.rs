@@ -9,9 +9,11 @@ use crate::storage::link::LONGEST_SECONDS;
 use crate::storage::store::StoreError;
 use axum::Json;
 use axum::http::StatusCode;
-use axum::http::header::CONTENT_RANGE;
+use axum::http::header::{CONTENT_RANGE, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
-use tracing::error;
+use tracing::{error, warn};
+
+const REFUSAL_READ_MOST: usize = 16 << 10;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Refusal {
@@ -126,5 +128,73 @@ impl IntoResponse for Refusal {
             response.headers_mut().insert(CONTENT_RANGE, whole);
         }
         response
+    }
+}
+
+pub(super) async fn refused_in_the_contract(response: Response) -> Response {
+    let status = response.status();
+    let json = response.headers().get(CONTENT_TYPE).is_some_and(|kind| kind.as_bytes().starts_with(b"application/json"));
+    if json || !(status.is_client_error() || status.is_server_error()) {
+        return response;
+    }
+    let error = match status {
+        StatusCode::PAYLOAD_TOO_LARGE => RefusalCode::TooLarge,
+        StatusCode::REQUEST_TIMEOUT => RefusalCode::UploadBrokeOff,
+        StatusCode::SERVICE_UNAVAILABLE | StatusCode::GATEWAY_TIMEOUT => RefusalCode::Unavailable,
+        status if status.is_client_error() => RefusalCode::BadRequest,
+        _ => RefusalCode::Internal,
+    };
+    let said = axum::body::to_bytes(response.into_body(), REFUSAL_READ_MOST).await.unwrap_or_default();
+    let message = match String::from_utf8_lossy(&said).trim() {
+        "" => status.canonical_reason().unwrap_or("refused").to_owned(),
+        said => said.to_owned(),
+    };
+    if status.is_client_error() {
+        warn!(%status, message, "request refused before its handler");
+    } else {
+        error!(%status, message, "request failed before its handler");
+    }
+    (status, Json(Refused { error, message, file: None, used: None, limit: None })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode, header::CONTENT_TYPE};
+    use serde_json::{Value, json};
+
+    type Outcome = Result<(), Box<dyn std::error::Error>>;
+
+    async fn asked(method: &str, uri: &str, body: &'static str) -> Result<(StatusCode, Value), Box<dyn std::error::Error>> {
+        let mut router = axum::Router::new()
+            .route("/v1/documents", axum::routing::put(|axum::Json(_): axum::Json<crate::api::wire::DeclaredMany>| async {}))
+            .route("/v1/stalled", axum::routing::get(|| async { StatusCode::SERVICE_UNAVAILABLE }))
+            .layer(axum::middleware::map_response(super::refused_in_the_contract));
+        let request = Request::builder().method(method).uri(uri).header(CONTENT_TYPE, "application/json").body(Body::from(body))?;
+        let response = tower::Service::call(&mut router, request).await?;
+        let status = response.status();
+        let said = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        Ok((status, serde_json::from_slice(&said)?))
+    }
+
+    #[tokio::test]
+    async fn a_document_declared_without_a_file_is_refused_as_bad_request_with_the_field_named() -> Outcome {
+        let without_a_file = r#"{"documents":[{"id":"dcd1635f-f285-400e-9327-9add06576a6b","file":null,"scope":"archiv_org_a","name":"Übersicht.jpg","wanted":"searchable","reading":{"screening":{"check":"off"}}}]}"#;
+        let (status, refused) = asked("PUT", "/v1/documents", without_a_file).await?;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(refused["error"], "bad_request");
+        assert!(refused["message"].as_str().is_some_and(|message| message.contains("null")), "{refused}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn every_answer_outside_2xx_is_a_refused_even_one_no_handler_wrote() -> Outcome {
+        let (status, refused) = asked("GET", "/v1/stalled", "").await?;
+        assert_eq!((status, &refused["error"]), (StatusCode::SERVICE_UNAVAILABLE, &json!("unavailable")));
+        let (status, refused) = asked("GET", "/v1/nowhere", "").await?;
+        assert_eq!((status, &refused["error"]), (StatusCode::NOT_FOUND, &json!("bad_request")));
+        let (status, refused) = asked("PUT", "/v1/documents", "{").await?;
+        assert_eq!((status, &refused["error"]), (StatusCode::BAD_REQUEST, &json!("bad_request")));
+        Ok(())
     }
 }

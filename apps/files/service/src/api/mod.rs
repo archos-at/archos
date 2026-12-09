@@ -70,7 +70,14 @@ pub struct Callers {
 }
 
 #[derive(Debug, OpenApi)]
-#[openapi(info(title = "file service", version = "1"), components(schemas(crate::api::wire::Heard)))]
+#[openapi(
+    info(
+        title = "file service",
+        version = "1",
+        description = "Every answer outside 2xx is a Refused; a request the contract does not allow is refused with bad_request."
+    ),
+    components(schemas(crate::api::wire::Heard))
+)]
 struct Contract;
 
 fn streamed() -> OpenApiRouter<Arc<App>> {
@@ -112,6 +119,7 @@ pub fn router(app: Arc<App>) -> Router {
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(CatchPanicLayer::new());
     api.layer(observed)
+        .layer(axum::middleware::map_response(refusal::refused_in_the_contract))
         .route("/livez", get(|State(app): State<Arc<App>>| async move { health::alive(&app.heartbeat) }))
         .route("/readyz", get(|State(app): State<Arc<App>>| async move { health::ready(&app.db, &app.store).await }))
         .route("/metrics", get(|State(app): State<Arc<App>>| async move { app.meters.render() }))

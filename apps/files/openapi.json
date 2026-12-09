@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "file service",
-    "description": "",
+    "description": "Every answer outside 2xx is a Refused; a request the contract does not allow is refused with bad_request.",
     "license": {
       "name": "LicenseRef-Proprietary",
       "identifier": "LicenseRef-Proprietary"
