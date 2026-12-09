@@ -56,6 +56,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
   let schema: typeof import('@/lib/db/schema')
   let visibility: typeof import('./visibility')
   let repo: typeof import('./repository')
+  let failing: typeof import('./repository/failing')
   let ingestState: typeof import('./repository/ingest-state')
   let reconcile: typeof import('./repository/reconcile')
   let mapping: typeof import('@/lib/files/state-mapping')
@@ -146,6 +147,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     schema = await import('@/lib/db/schema')
     visibility = await import('./visibility')
     repo = await import('./repository')
+    failing = await import('./repository/failing')
     ingestState = await import('./repository/ingest-state')
     reconcile = await import('./repository/reconcile')
     mapping = await import('@/lib/files/state-mapping')
@@ -457,7 +459,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
 
     it('is not moved by a local conversion or a failure either', async () => {
       await repo.markDocumentProcessing(quarantinedId, ORG)
-      await repo.markDocumentIngestFailed(quarantinedId, ORG, 'crashed')
+      await failing.markDocumentIngestFailed(quarantinedId, ORG, 'crashed', 'declaration')
       expect(await statusOf(quarantinedId)).toBe('quarantined')
     })
 
@@ -545,7 +547,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
 
         const failed = await quarantined()
         await repo.markForRescreening(failed.id, ORG, failed.contentHash!)
-        await repo.markDocumentIngestFailed(failed.id, ORG, 'crashed')
+        await failing.markDocumentIngestFailed(failed.id, ORG, 'crashed', 'declaration')
         await expectHeld(failed.id, 'failed')
       })
 

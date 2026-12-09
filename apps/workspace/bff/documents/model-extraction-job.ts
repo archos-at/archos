@@ -2,7 +2,8 @@ import 'server-only'
 import { runBimExtraction } from '@/lib/bim/service'
 import type { BimExtractPayload, JobAttempt } from '@/lib/jobs-queue/types'
 import { internalRead } from './document-reader'
-import { findDocumentInOrg, markDocumentIngestFailed } from './repository'
+import { findDocumentInOrg } from './repository'
+import { markDocumentIngestFailed } from './repository/failing'
 
 function backgroundJobOf(metadata: unknown): string | null {
   if (!metadata || typeof metadata !== 'object') return null
@@ -25,11 +26,11 @@ export async function runBimExtractJob(organizationId: string, payload: BimExtra
       fileId: payload.fileId,
     })
     if (outcome.status === 'failed') {
-      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', owned)
+      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', 'extraction', owned)
     }
   } catch (error) {
     if (attempt.last) {
-      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', owned).catch(() => undefined)
+      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', 'extraction', owned).catch(() => undefined)
     }
     throw error
   }

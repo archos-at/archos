@@ -118,8 +118,10 @@ release or a re-screen moves it, and both set it to `uploaded` first.
 A document whose row names no file is not declared either: its bytes never
 reached the file service (`documents.file_id` is NULL on a row from before the
 switch whose object the copy job found gone, `adopt-stored.ts`). The copy job
-fails the row `bytes_missing` in the same update (migration 0312 for the rows an
-earlier run left), so the list says „Die gespeicherte Datei dieses Dokuments
+fails the row `bytes_missing`, then clears the key: a run that stops between
+the two leaves the key to the next run, which finds the row failed already and
+announces nothing twice (migration 0312 for the rows an earlier run left). The
+list says „Die gespeicherte Datei dieses Dokuments
 fehlt. Bitte laden Sie sie erneut hoch.“, and every read of its bytes answers
 `410 FILE_MISSING` ([`bff-routes.md`](../api/bff-routes.md)). Such a row is
 failed `deterministic` and not retryable (migration 0313 for the rows failed
@@ -145,6 +147,14 @@ contract does not allow (a body, path or query it cannot read) is `bad_request`.
 When it refuses a batch, the web app declares the documents one at a time: one
 refused `no_such_file` fails `bytes_missing`, one refused `bad_request` fails
 `refused` and is logged with the service's message, and the others are read.
+
+Every row the web app fails on its own word, without a read (no file, a
+refusal, the allowance spent, a failed IFC extraction, the copy job), goes
+through `markFailed` (`documents/repository/failing.ts`), which announces
+it as `document_ingest_finished` with `settled_by` naming where it was found
+(`declaration`, `extraction`, `sweep`, `copy_job`), as the reading path
+announces the rows the service settles. The `bytes_missing` incident row reads
+both ([`metrics.md`](../observability/metrics.md#health-rows-for-the-file-service)).
 An answer outside 2xx that is no `Refused` is a 5xx the caller may retry
 (`503 FILES_UNAVAILABLE` with `Retry-After`) or, for a 4xx, a broken contract
 (`FilesContractBroken`): an internal error logged with its status and body,

@@ -1,6 +1,7 @@
 import 'server-only'
 import { withSystemReader } from '@/lib/db/tenant-context'
-import { listStuckExtractions, markDocumentIngestFailed, type StuckExtraction } from './repository/ingest-state'
+import { markDocumentIngestFailed } from './repository/failing'
+import { listStuckExtractions, type StuckExtraction } from './repository/ingest-state'
 
 export const STUCK_AFTER_MINUTES = 15
 
@@ -18,7 +19,7 @@ async function recoverRows(rows: StuckExtraction[]): Promise<StuckProcessingSwee
   for (const row of rows) {
     try {
       const failed = await withSystemReader(row.organizationId, 'ingestion-recovery', () =>
-        markDocumentIngestFailed(row.id, row.organizationId, 'extraction_failed', { backgroundJobId: row.jobId })
+        markDocumentIngestFailed(row.id, row.organizationId, 'extraction_failed', 'sweep', { backgroundJobId: row.jobId })
       )
       result[failed ? 'failed' : 'gone'] += 1
     } catch (error) {

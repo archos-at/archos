@@ -20,7 +20,7 @@ export { findStoredFilesByCollectionAndFilename, findReadableStoredFileById, doc
 export type { StoredDocumentFile, CollectionDocumentId } from './repository/storage'
 export type { ReplacingFile } from './repository/mutations'
 export { insertDocument, replaceDocumentFile, deleteProjectDocument, deleteShelfDocumentRow, setDocumentDisplayNameInFolder, markDocumentNotIndexed, markDocumentProcessing, setDocumentBackgroundJob } from './repository/mutations'
-export { findIngestAnnouncementFacts, markDocumentCancelled, markDocumentIngestFailed } from './repository/ingest-state'
+export { findIngestAnnouncementFacts, markDocumentCancelled } from './repository/ingest-state'
 export type { IngestAnnouncementFacts } from './repository/ingest-state'
 export { findFolderPathsInProject, findFolderPathInProject, findFolderPathInOfficeShelf, findFolderPathOnShelf, countDocumentsByProject, folderIsInBin } from './repository/folders'
 export { applyFilesState, markScreeningReleased } from './repository/reconcile'
