@@ -37,6 +37,35 @@ WHERE event = 'document_ingest_finished' AND timestamp > now() - INTERVAL 1 HOUR
     AND toFloat(properties.duration_ms) > 3600000
 UNION ALL
 SELECT
+    concat('[Ingest] Grund ', reason, ': ', toString(documents), ' verschiedene Dokumente in 1 h fehlgeschlagen (von ', toString(runs), ' Ingest-Läufen)') AS rule,
+    toFloat(documents) AS breach
+FROM (
+    SELECT
+        toString(properties.error_reason) AS reason,
+        uniqExact(toString(properties.document_id)) AS documents,
+        (
+            SELECT count() FROM events
+            WHERE event = 'document_ingest_finished' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
+                AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+        ) AS runs
+    FROM events
+    WHERE event = 'document_ingest_finished' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
+        AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+        AND toString(properties.status) = 'failed'
+        AND toString(properties.error_reason) NOT IN ('encrypted', 'unreadable', 'unsupported', 'allowance_spent', 'bytes_missing')
+    GROUP BY reason
+    HAVING documents >= 3
+)
+UNION ALL
+SELECT
+    concat('[Ingest] bytes_missing außerhalb des Kopierjobs: ', toString(uniqExact(toString(properties.document_id))), ' Dokumente in 1 h, deren gespeicherte Datei fehlt') AS rule,
+    toFloat(uniqExact(toString(properties.document_id))) AS breach
+FROM events
+WHERE event = 'document_ingest_finished' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
+    AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+    AND toString(properties.status) = 'failed' AND toString(properties.error_reason) = 'bytes_missing'
+UNION ALL
+SELECT
     concat('[Budget] Büro gesperrt (budget_blocked in 1 h): ', arrayStringConcat(groupUniqArray(coalesce(toString(properties.organization_name), toString(properties.organization_id))), ', ')) AS rule,
     toFloat(count()) AS breach
 FROM events

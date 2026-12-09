@@ -107,6 +107,27 @@ take the `max` across pods, not the `sum`.
 Its two rules, `FilesQueueStale` and `FilesReadsFailing`, are rendered into the
 ConfigMap `files-alert-rules` (`deploy/pulumi/src/app/files-alerts.ts`).
 
+#### Health rows for the file service
+
+The platform sees these within one check (hourly,
+[Alerts](#alerts)). The two metric rows are in `platform-health.sql` (area
+Hintergrundjobs); the two event rows are in
+[`product-incidents.sql`](../../deploy/posthog/alerts/product-incidents.sql),
+because a query over `events` and `posthog.metrics` is refused
+([`deploy/posthog/README.md`](../../deploy/posthog/README.md#alerts)).
+
+| Row | Reads | Fires when | Why this number |
+|---|---|---|---|
+| `File service reads stuck` | `files_queue_oldest_seconds` | the oldest queued document has waited 30+ min, in every sample of 15 min | A read holds a lease (`FILES_LEASE_SECONDS`, 30 s) that its replica renews as it works, up to `FILES_READ_DEADLINE_SECONDS` (60 min). A read whose replica died, or that no replica claims, lets the lease lapse after 30 s and counts as queued again, so this gauge is the age of a stuck read. It cannot fire at 30 s: a bulk upload queues thousands of documents, each waits for a free reader, and waiting longer than one lease is the normal case. 30 min is `FilesQueueStale`'s limit, and the 15-minute window is the Hintergrundjobs rules' (one sample is not an outage). A read that runs past the deadline is no queue entry but settles as `gave_up`, which the failure rule below counts |
+| `File service stopped asking an outside dependency` | `files_breakers_open` | the breaker was open in at least half of a replica's samples over 15 min | A trip pauses the dependency (store, index, database or model provider) for 15 s, doubling to 120 s while it stays down, and each pause ends with one probe that trips it again if it fails. The gauge is 0 for the instant between a pause and its probe, so a continuous outage does not read 0 in every sample: "every sample" (as `lo15` rules ask) would miss it, "half" catches it, and a blip of one pause (15 s in 15 min, 1 of 30 samples) does not. The gauge has no label for the dependency, so the row names the pod, not the provider |
+| `[Ingest] Grund <reason>` | `document_ingest_finished`, `status = failed` | 3 or more different documents failed with one reason in the last hour | Counted per document: a poison file fails again with every retry and is one failure. Not counted: `encrypted`, `unreadable`, `unsupported` (the file's own content: a flood of them is the overall `[Ingest]` rule's, more than 20 failures or 10 % of 20 or more runs) and `allowance_spent` (the office's own budget). `bytes_missing` has its row below. Every other reason, one added later included, counts: `crashed`, `gave_up`, `refused`, `dispatch_failed`, `extraction_failed`, `unknown`. Three documents is far under the overall rule at ordinary volume, which is what the row is for: one reason failing for several unrelated documents before the total moves |
+| `[Ingest] bytes_missing außerhalb des Kopierjobs` | `document_ingest_finished`, `error_reason = bytes_missing` | 1 document in the last hour | The copy job (`adopt-stored.ts`) fails its rows in SQL and sends no event, so an event with this reason is the file service reporting that the object of a stored file is gone. Nothing legitimate produces one, so one is enough. A refusal at declaration (`no_such_file`) and a row naming no file also write `bytes_missing` straight to the row and send no event: this row does not see them |
+
+`files_documents{state=waiting}` and `files_read_seconds{outcome}` carry no
+reason, so nothing in `posthog.metrics` splits a failure rate by reason or a
+breaker by dependency; the events above are the by-reason source. No PromQL
+alert was added: every signal reachable in Prometheus is reachable here.
+
 ## Adding a metric
 
 **In application code**, measure through the OpenTelemetry API. The process
@@ -170,7 +191,7 @@ days, every stack) was read whole once per reference: 75 GiB a check on
 | Area (prefix, per-area insight) | Rules |
 |---|---|
 | Workloads ([`EHKZOYDv`](https://eu.posthog.com/project/269895/insights/EHKZOYDv)) | A container restarted 3+ times in an hour; a pod Pending or Failed for 15 min, except a Job's pod, which counts only when Pending for the whole hour (a failed Job is Infrastructure incidents' `[Jobs]` rule; a failed kopia maintenance pod kept this firing for four hours on 2026-11-05 after its retry had succeeded); a Deployment, StatefulSet or DaemonSet below its desired count for 15 min; a node not Ready or under memory, disk or PID pressure; a PVC over 85% full; a container above 90% of its memory limit for 15 min |
-| Hintergrundjobs ([`cc8ZCJlX`](https://eu.posthog.com/project/269895/insights/cc8ZCJlX)) | A queue's oldest job waiting 30+ min for 15 min; any job moved to dead; any KEDA ScaledObject error (a trigger it cannot read); an HPA pinned at its maximum for 30 min |
+| Hintergrundjobs ([`cc8ZCJlX`](https://eu.posthog.com/project/269895/insights/cc8ZCJlX)) | A queue's oldest job waiting 30+ min for 15 min; any job moved to dead; any KEDA ScaledObject error (a trigger it cannot read); an HPA pinned at its maximum for 30 min; the file service's oldest queued document waiting 30+ min for 15 min; its breaker open in half the samples of 15 min ([thresholds](#health-rows-for-the-file-service)) |
 | Datenbanken ([`66kuIQ3u`](https://eu.posthog.com/project/269895/insights/66kuIQ3u)) | A Postgres exporter reporting down; a replica 60+ s behind for 15 min; PgBouncer clients waiting for 15 min; a Qdrant peer down for 15 min; the rate-limit or Langfuse Dragonfly over 90% of its memory (the cache evicts by design); the Langfuse queue evicting anything (lost traces) |
 | Anwendung ([`Z7X5CRIF`](https://eu.posthog.com/project/269895/insights/Z7X5CRIF)) | The BFF answering 5%+ with 5xx over an hour of 200+ requests; a Node event loop's p99 delay above 0.5 s for 15 min; 30+ provider 429s in an hour |
 | Telemetrie ([`CFVybMF0`](https://eu.posthog.com/project/269895/insights/CFVybMF0)) | No metric labelled `prod` from `grid-ui`, `grid-bff-jobs` or `grid-purger` in 20 min; one of them silent for 20 min after it had sent in the last 24 h; cluster state silent for 20 min; a node the cluster lists whose agent is silent |
@@ -192,8 +213,10 @@ rows, not only the zeros.
 ## Known gaps
 
 - **The file service's PromQL rules** in `files-alert-rules` are evaluated by
-  nothing yet, like Qdrant's below: they need the same `vmalert`, or rows in
-  the Hintergrundjobs area of `platform-health.sql`.
+  nothing yet, like Qdrant's below: they need the same `vmalert`. Their signals
+  are rows now: `FilesQueueStale` is the Hintergrundjobs row `File service reads
+  stuck`, and a failing share of reads is seen by reason in `product-incidents.sql`
+  ([the rows](#health-rows-for-the-file-service)).
 - **The Qdrant PromQL rules.** PostHog does not evaluate PromQL. The data-store
   alert covers a peer being down; the finer rules in `qdrant-alert-rules`
   (`data/qdrant-alerts.ts`) still need a `vmalert` at `otel-collector:8889`, or
