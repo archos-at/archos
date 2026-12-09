@@ -48,7 +48,7 @@ fn opened_as(kind: Kind, name: &str, bytes: Held) -> Result<Opened, Failure> {
         Kind::Sheet => kind::sheet_pages(&bytes).map(|pages| unpictured(pages, bytes)).ok_or(Failure::Unreadable),
         Kind::Image => {
             let picture = Raster::decode(&bytes).map_err(|_| Failure::Unreadable)?;
-            let ink = Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() };
+            let ink = Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: picture.width().max(picture.height()), ..Ink::default() };
             let page = Page { number: 1, width: picture.width() as f32, height: picture.height() as f32, blocks: Vec::new(), ink };
             Ok(Opened { pages: vec![page], count: 1, pictures: Pictures::Picture(Arc::new(picture)), bytes: Some(bytes) })
         }

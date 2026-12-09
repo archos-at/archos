@@ -105,6 +105,12 @@ async fn decisions(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>
             "storey": { "type": "choice", "choice": "none", "probabilities": { "none": 0.99 } },
             "look": { "type": "noul", "noul": 0.04 },
         }),
+        "sees-a-photo-it-doubts" => json!({
+            "kind": { "type": "choice", "choice": "photo", "probabilities": { "photo": 0.91, "text": 0.09 } },
+            "view": { "type": "choice", "choice": "none", "probabilities": { "none": 0.97 } },
+            "storey": { "type": "choice", "choice": "none", "probabilities": { "none": 0.99 } },
+            "look": { "type": "noul", "noul": 0.69 },
+        }),
         _ => provider::sees_a_drawing(),
     };
     (StatusCode::OK, HeaderMap::new(), Json(provider::decision(&answers)))
@@ -251,7 +257,7 @@ async fn understand_tells_busy_from_unpaid_from_rejected_from_unreachable() -> F
 async fn understand_look_reads_kind_view_and_storey_and_asks_no_box() -> Fallible<()> {
     let (base, _) = stand_in().await?;
     let sheet = page(1, "Grundriss\n1. Obergeschoss", Ink { glyphs: 24, segments: 30_000, ..Ink::default() });
-    let asked = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-a-plan"), &sheet, &sheet.text(), vec![1, 2, 3]).await;
+    let asked = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-a-plan"), &sheet, vec![1, 2, 3]).await;
     let seen = asked.outcome?;
     assert_eq!(
         (seen.kind, seen.view, seen.storey, seen.reading, seen.settled_by),
@@ -259,12 +265,17 @@ async fn understand_look_reads_kind_view_and_storey_and_asks_no_box() -> Fallibl
     );
     assert_eq!(calls(&asked.observed).map(|call| (call.input_tokens, call.cost_usd)).collect::<Vec<_>>(), vec![(1649, Some(COST_PER_DECISION))]);
     assert!(asked.observed.first().is_some_and(|observation| observation.input.contains("[image, 3 bytes, sha256:") && !observation.input.contains("base64")));
-    let scan = page(2, "", Ink { pictures: 1, ..Ink::default() });
-    let scanned = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &scan, "", vec![1]).await.outcome?;
+    let scan = page(2, "", Ink { pictures: 1, largest_picture_long_side: 3508, ..Ink::default() });
+    let scanned = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &scan, vec![1]).await.outcome?;
     assert_eq!((scanned.kind, scanned.reading), (Some(PageKind::Text), Reading::Transcribe));
+    let snapshot = page(2, "", Ink { pictures: 1, largest_picture_long_side: 400, ..Ink::default() });
+    let glanced = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &snapshot, vec![1]).await.outcome?;
+    assert_eq!((glanced.kind, glanced.reading), (Some(PageKind::Text), Reading::Describe), "a picture too coarse to transcribe is described");
     let layered = page(3, &"Die Baubeschreibung nennt alle Bauteile des Hauses. ".repeat(8), Ink { glyphs: 400, pictures: 1, ..Ink::default() });
-    let kept = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &layered, &layered.text(), vec![1]).await.outcome?;
+    let kept = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-text"), &layered, vec![1]).await.outcome?;
     assert_eq!(kept.reading, Reading::None);
+    let board = look::look(&asker()?, &endpoint(&base, "/decisions", "sees-a-photo-it-doubts"), &layered, vec![1]).await.outcome?;
+    assert_eq!((board.kind, board.reading), (Some(PageKind::Photo), Reading::Describe), "a page Look calls a photo is described below the threshold");
     Ok(())
 }
 
@@ -401,7 +412,7 @@ async fn understand_routes_a_page_by_rule_where_no_decision_model_is_there() -> 
     let (base, stand_in) = stand_in().await?;
     let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/understand-two-pages.pdf"))?;
     let pdf = Arc::new(reader::Pdf::open(bytes)?);
-    let scan = page(1, "", Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() });
+    let scan = page(1, "", Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: 3508, ..Ink::default() });
     let sheet = page(2, "Grundriss", Ink { glyphs: 9, segments: 30_000, ..Ink::default() });
     let mut models = Models::openrouter(STAND_IN_KEY);
     models.decides = false;

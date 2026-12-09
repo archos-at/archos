@@ -20,6 +20,82 @@ Fidelity is lost, in two places, and the model is the smaller of them.
 Transcription of a low-resolution photo **invents text** with both models:
 an address block, invoice numbers and line totals that the page does not show.
 
+## After the gate fixes, replayed
+
+Fixes 1, 2, 4, 5 and 6 below are built; Describe stays on luna. The numbers are
+the eval's `--replay` on the same 56 pages, measured before the change reached
+dev: this checkout's gate on each page, Look asked afresh on the 13 pages it now
+sends to Look, and a fresh luna read of the 13 pages whose reading changed. One
+run per model.
+
+| page kind | pages with picture facts | gate misses | picture facts | luna, as prod reads → after | terra on Describe, after | Look kind → after | view → after | storey → after |
+|---|---|---|---|---|---|---|---|---|
+| vector floor plans | 11 | 6 → 0 | 19 | 21 % → 37 % | 26 % | 5/11 → 11/11 | 4/11 → 10/11 | 0/11 → 10/11 |
+| vector sections, elevations, details | 13 | 1 → 0 | 32 | 53 % → 56 % | 72 % | 13/13 → 13/13 | 12/13 → 12/13 | – |
+| vector site and figure-ground plans | 5 | 1 → 0 | 10 | 30 % → 40 % | 60 % | 5/5 → 5/5 | 5/5 → 5/5 | – |
+| scanned or raster plans, no text layer | 7 | 1 → 0 | 32 | 66 % → 84 % | 94 % | 6/7 → 7/7 | 6/7 → 7/7 | 1/2 → 2/2 |
+| photographs | 6 | 0 → 0 | 13 | 77 % → 77 % | 85 % | 6/6 → 6/6 | – | – |
+| text pages with a drawing or pictures | 7 | 6 → 2 | 12 | 8 % → 50 % | 58 % | 1/1 → 0/1 | – | – |
+| tables and schedules | 1 | 0 → 0 | 8 | 38 % → 25 % | 25 % | 2/2 → 2/2 | – | – |
+| forms | 2 | 2 → 2 | 3 | 0 % → 0 % | 0 % | 2/2 → 2/2 | – | – |
+| **all** | **52** | **17 → 4** | **129** | **46 % → 57 %** | **65 %** | **43/50 → 49/50** | **27/36 → 34/36** | **1/13 → 12/13** |
+
+*Terra on Describe*: terra describes the pages the new gate describes;
+transcription stays with luna.
+
+What the gate now reads:
+
+- **The reader counts the pictures it renders.** It measured a picture as one
+  of its pixels: hayro's image transform maps pixels, and the reader mapped the
+  unit square. A picture cropped a point inside its frame, or one whose corner
+  lies off the page, then showed nothing and did not count. `bb17c13b` p2–p8 and `76deb675` p1 now go to
+  Look; `76deb675` p1 gives 6 of its 7 picture facts.
+- **A sparse plan whose text names a drawing goes to Look.** All six floor plans
+  that were settled as `table` or `text` are now described as drawings with view
+  and storey; on dev this lifts 9 of the 5,508 pages settled by rule (8 drawings,
+  1 competition brief).
+- **Look describes every page it calls a drawing or a photo**, and still every
+  other page from 0.8. This adds `c2c52b04` p1, `603e1414` p1 and the three
+  photo boards of `bb17c13b` (0.69). On the 95 pages Look judged on dev, it adds
+  2 describe calls.
+- **Storey**: 12 of 13 floor plans, from a *Geschoss* field, a plan title or a
+  storey title (*Tiefparterre*, *Hochparterre*, *Obergeschoss*).
+- **A picture under 1,000 px is described, not transcribed.** `e3053193` loses
+  one fact (3/8 → 2/8), and the description still misreads the figures it lists:
+  three quantities, a total of 260,60 for 420,60. The floor stops a transcript of
+  invented lines; it does not stop Describe reading figures off a picture too
+  coarse for them.
+
+Still missed: `1a6bb06e` p2 and `bb17c13b` p2 (Look 0.80 and 0.78, no kind
+over 0.6) and the two forms of `26db8caf`.
+
+### Which Look rule
+
+The same replay, Look's rule varied (fixes 1, 2, 5 and 6 in every row). *Dev*
+counts the describe calls the rule adds on the pages Look judged on dev before
+this change.
+
+| rule | gate misses | luna, after | pages read beyond the stored | added describe calls on dev |
+|---|---|---|---|---|
+| from 0.8 | 9 | 53 % | 8 | 0 |
+| from 0.7 | 5 | 55 % | 12 | 3 |
+| **from 0.8, and every drawing or photo** | **4** | **57 %** | **13** | **2** |
+| from 0.7, and every drawing or photo | 2 | 58 % | 15 | 3 |
+
+The third gives the most recall per added call, and adds none on a page Look
+does not take for a picture.
+
+### Cost
+
+| | per read page | per document |
+|---|---|---|
+| Look (`liquid/d1.3-ultra`) | USD 0.00006 | |
+| luna, as prod reads | USD 0.0007 | USD 0.0009 |
+| terra on Describe | USD 0.0073 | USD 0.0086 |
+
+*Per document*: the reads of the labelled pages of 41 documents, divided by 41.
+Terra finds 8 points more picture facts for ten times luna's cost.
+
 ## Picture facts found, per page kind
 
 A picture fact is one only the page image shows: drawn content, or lettering
@@ -104,6 +180,9 @@ The prompt's `[unleserlich]` rule does not hold at this resolution.
 
 ## Fixes, in order of value
 
+Built: 1, 2, 4 (as *every drawing or photo*), 5 and 6, measured in
+[After the gate fixes, replayed](#after-the-gate-fixes-replayed). Open: 3.
+
 1. **Reader: count a placed image that the render shows.** In `draw_image`
    (`apps/files/reader/src/pdf.rs`) a picture counts only if its bounds,
    clipped to the current clip's bounding box, are non-empty. On the pages above that
@@ -132,4 +211,5 @@ The prompt's `[unleserlich]` rule does not hold at this resolution.
 - `134b2ac2-20d1-4816-8c8f-1914a7555199` is not in the dev files database.
 - One judge, `anthropic/claude-sonnet-5.5`, settles 66 of 198 facts: the ones string match cannot decide. Two runs per model.
 - The Python pipeline's own gate no longer runs, so its *every page read* column is the comparison, not a measurement of Python.
-- Model spend for building and running the eval: USD 1.23.
+- Model spend for building and running the eval: USD 1.23. The replay and its variants: USD 0.66.
+- The after numbers are a replay, not a read on dev: pdfium counts the pictures and linework, Python mirrors the rule, and the read of an unchanged page is the stored one.

@@ -239,6 +239,22 @@ streams in after it while the state stays `reading`:
   its own look returns, at most `FILES_PAGES_AT_ONCE` pages of one file at a time.
   A busy provider halves that number for the file and the page is asked again
   later; the file's other pages go on.
+- A page is plain text when its text layer reads, it shows no picture and fewer
+  than 1,500 line segments, and its text names no drawing. A picture counts when
+  any part of it shows on the page, cropped by a clip or reaching past the page
+  edge. Text names a drawing with a sheet number (*Plan-Nr.*) or with a view title
+  (*Grundriss*, *Schnitt*, *Ansicht*, *Detail*) and a scale or *nicht maßstäblich*,
+  each on a line of at most eight words.
+- A page the look calls a drawing or a photo is described, and so is any page it
+  is at least 0.8 sure must be looked at. A page of text is transcribed when its
+  own text is garbled, or when its only lettering is in a picture at least
+  1,000 px on its long side; below that the picture is described, not copied out
+  line by line. Without a decision model
+  the same rules settle the page, and linework or a text naming a drawing is
+  described.
+- A floor plan's storey comes from its own text first: a *Geschoss* field, a plan
+  title (*Grundriss EG*), or a line that is only a storey (*Hochparterre*). Two
+  different storeys name none. Without one, the look's answer counts from 0.8.
 - A described drawing's passages go into the index as each description returns.
 - The document's summary of a file whose every page is plain text is asked
   for as soon as the file is open; any other file's waits for its pages.
