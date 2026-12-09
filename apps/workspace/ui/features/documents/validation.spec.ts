@@ -225,6 +225,18 @@ describe('validation', () => {
         expect(result.fileErrors[0].code).toBe('FILE_TOO_LARGE')
       })
 
+      test('refuses an empty file as empty and lets the others through', () => {
+        const files = [createFile('plan.pdf'), createFile('leer.pdf', 0)]
+
+        const result = validateFileUpload(files)
+
+        expect(result.canUpload).toBe(true)
+        expect(result.validFiles.map((file) => file.name)).toEqual(['plan.pdf'])
+        expect(result.fileErrors.map((error) => [error.file.name, error.code, error.params])).toEqual([
+          ['leer.pdf', 'FILE_EMPTY', { name: 'leer.pdf' }],
+        ])
+      })
+
       test('handles multiple file-level errors in same batch', () => {
         const files = [
           createFile('valid.pdf'),

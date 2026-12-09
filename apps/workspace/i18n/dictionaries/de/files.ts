@@ -1004,6 +1004,8 @@ export const files: typeof en.files = {
       rowType: 'Dateityp {extension} wird nicht angenommen',
       rowImage: 'Bild: keine Bilderkennung eingerichtet',
       rowTooLarge: '{size}, das Limit liegt bei {limit}',
+      empty: '{count, plural, one {# Datei ist} other {# Dateien sind}} leer (0 Byte): bitte erneut hochladen',
+      rowEmpty: 'Leer (0 Byte), bitte erneut hochladen',
     },
     revision: {
       title: '{count, plural, one {# neue Fassung} other {# neue Fassungen}}',
@@ -1175,6 +1177,7 @@ export const files: typeof en.files = {
       embedded_message: 'angehängte E-Mail',
       type: 'Dateityp nicht zugelassen',
       size: 'zu groß',
+      empty: 'leer (0 Byte)',
       unreadable: 'im Outlook-Archiv beschädigt',
       screened: 'von der Namensprüfung nicht hochgeladen',
       access: 'Ordner nur lesbar',
@@ -1211,6 +1214,7 @@ export const files: typeof en.files = {
       duplicateInBatch: '„{name}“ ist mehrfach in dieser Auswahl',
       invalidType: '„{name}“ ist kein unterstützter Dateityp. Zulässig: {accepted}',
       fileTooLarge: '„{name}“ hat {size} — das Limit liegt bei {limit}',
+      fileEmpty: '„{name}“ ist leer (0 Byte). Bitte laden Sie die Datei erneut hoch.',
       totalSizeExceeded: 'Das ergäbe {total}; frei sind nur {available} von {limit}',
       totalSizeExceededFirst: '{total} überschreiten das Limit von {limit}',
       maxFilesExceeded:

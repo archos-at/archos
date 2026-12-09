@@ -129,6 +129,12 @@ export class FileTooLargeError extends ApiError {
   }
 }
 
+export class EmptyFileError extends ApiError {
+  constructor(filename: string) {
+    super(422, 'FILE_EMPTY', `"${filename}" is empty (0 bytes), so it was not uploaded. Upload it again.`, { filename })
+  }
+}
+
 export class InsufficientStorageError extends ApiError {
   constructor(
     message = 'Storage quota exceeded',
