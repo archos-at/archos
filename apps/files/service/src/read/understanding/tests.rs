@@ -1,9 +1,9 @@
 use super::document::{DocumentType, FactKey, PageWords, TypeTag};
-use super::look::{PageKind, Reading, SettledBy, Storey, View};
+use super::look::{PageKind, PageLook, Reading, SettledBy, Storey, View};
 use super::model::Models;
 use super::relate::{Basis, Version};
 use super::title_block::TitleBlock;
-use super::{Limits, Pictures, Understander, calls, describe, document, look, relate, transcribe};
+use super::{Limits, Pictures, Understander, Versions, calls, describe, document, look, relate, transcribe};
 use crate::domain::{DocumentId, FileId, Org};
 use crate::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
 use crate::outside::provider::{AskError, AtOnce, Call, Endpoint, Failed, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
@@ -436,6 +436,34 @@ async fn understand_routes_a_page_by_rule_where_no_decision_model_is_there() -> 
     assert_eq!(read.pages.first().and_then(|page| page.transcript.as_deref()), Some("# Baubeschreibung\n\nDas Gebäude hat drei Geschosse."));
     assert!(read.pages.get(1).is_some_and(|page| page.depiction.is_some() && page.transcript.is_none()));
     assert_eq!(stand_in.requests.load(Ordering::SeqCst), 2, "the page is transcribed, the sheet described, and no decision is asked");
+    Ok(())
+}
+
+#[tokio::test]
+async fn understand_asks_again_only_the_steps_older_rules_answered() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let (pdf, read) = two_plans()?;
+    let asked = || (stand_in.decisions.load(Ordering::SeqCst), stand_in.chats.load(Ordering::SeqCst));
+    let first = reading_plans(&base, "sees-a-plan", "well", 1)?.pages(Pictures::Pdf(Arc::clone(&pdf)), &read, Vec::new()).await;
+    assert_eq!(asked(), (2, 2));
+    assert!(first.pages.iter().all(|page| page.versions == Versions::CURRENT), "{:?}", first.pages);
+
+    let mut earlier = first.pages;
+    if let Some(older) = earlier.first_mut() {
+        older.versions = Versions::default();
+        older.look = older.look.map(|seen| PageLook { kind: Some(PageKind::Text), reading: Reading::None, ..seen });
+        older.depiction = None;
+    }
+    let again = reading_plans(&base, "sees-a-plan", "well", 1)?.pages(Pictures::Pdf(Arc::clone(&pdf)), &read, earlier).await;
+    assert_eq!(asked(), (3, 3), "the page older rules kept as text is looked at again and described; the page answered under the current rules asks nothing");
+    assert!(again.pages.iter().all(|page| page.depiction.is_some() && page.versions == Versions::CURRENT), "{:?}", again.pages);
+
+    let mut earlier = again.pages;
+    earlier.iter_mut().for_each(|older| older.versions.look = 0);
+    let as_text = reading_plans(&base, "sees-text", "well", 1)?.pages(Pictures::Pdf(pdf), &read, earlier).await;
+    assert_eq!(asked(), (5, 3), "both looks are asked again, and a description the new look no longer asks for is dropped, never asked again");
+    let read_as_text = |page: &super::PageRead| page.look.is_some_and(|seen| seen.reading == Reading::None) && page.depiction.is_none();
+    assert!(as_text.pages.iter().all(read_as_text), "{:?}", as_text.pages);
     Ok(())
 }
 

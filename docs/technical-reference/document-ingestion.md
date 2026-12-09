@@ -263,6 +263,42 @@ streams in after it while the state stays `reading`:
   `drawings_read`, and `summary_pending`. It is pushed as it changes, at most
   about once a second per document, and is `null` once the document settles.
 
+### What a read again asks
+
+A read keeps each page's answers (`files.page.read`), and reading the same file
+again („Erneut lesen“, a project's re-index, a read taken up after a crash or a
+deploy) starts from them, so a page whose answers are still current costs no
+model call. Each answer is kept with the version of the step that gave it
+(`versions`), and a read asks again exactly the answers an older version gave:
+
+| Step | Version | Raise it when |
+|---|---|---|
+| Look: the decision model's answer and the rules that judge it (plain text or not, the picture count, the storey, which reading a page gets) | `look::VERSION` | the question, the picture it is sent, or a rule that routes a page or names its storey changes |
+| Transcribe | `transcribe::VERSION` | its prompt or the picture it is sent changes |
+| Describe | `describe::VERSION` | its prompt, the shape it asks for, or the picture it is sent changes |
+
+- What the rules settle (a page of plain text, the printed title block, a
+  storey its own text names) is worked out again on every read, at no cost.
+- A look the model gave is kept while its version is the current one; an older
+  one is asked again (about USD 0.00006 a page).
+- A transcript or a description is kept while its version is current and the
+  page's look still asks for it. An answer the look no longer asks for is
+  dropped, and a page the look now routes to a reading is asked for it (a
+  description about USD 0.0007 a page).
+- An answer stored without a version counts as version 0, older than any raised
+  version. A page that was not read (a failed answer, over the cap, not
+  drawable) is tried again.
+- The passages are cut from the pages as they now read. A passage whose text and
+  header the index already holds for this file, name and `CUT_VERSION` keeps its
+  vector, so only a passage that changed is embedded again.
+- The document's summary is asked again on every read.
+
+Each step's prompt and rule constants are pinned with its version in a unit test
+(`*_pinned_with_the_version_a_read_again_compares`), which fails on a change
+until the version is raised, or, when the answers already stored stay right, the
+digest is pinned again. A change to the code that judges an answer moves no
+constant, so raise the version by hand.
+
 ### Memory
 
 **Code**: `apps/files/memory`, `apps/files/reader/src/footprint.rs`
@@ -338,8 +374,10 @@ whole and repeats no head, so the rows are packed by `table.rs`.
 document's passages were cut by is kept beside it (`files.document.shown_cut`).
 Raise it with any change that cuts the same page reads differently. A document
 read again („Erneut lesen“, a project's re-index, the base corpus's re-ingest)
-is cut the new way with its new read, and one declared again in the same round
-(a move, a rename) is cut again from its kept page reads. Every other document
+is cut the new way from its pages as they now read: the read keeps every page
+answer still current and asks again only what an older version of a step gave
+([What a read again asks](#what-a-read-again-asks)). One declared again in the
+same round (a move, a rename) is cut again from its kept page reads. Every other document
 cut by an older version is cut again by the service's own sweep
 (`read/recut.rs`), so after a deploy that raised it the index holds both cuts
 only until the sweep is through:
@@ -479,7 +517,9 @@ answer is `cancelled`. „Erneut lesen“ reads it again.
 
 `POST /api/documents/{id}/reingest` (`reingestDocument`) declares the document
 with `readAgain`, which raises the `round`. A document still in flight answers
-409 `INGEST_RUNNING`.
+409 `INGEST_RUNNING`. The read keeps the page answers still current and asks
+only those an older version of a step gave
+([What a read again asks](#what-a-read-again-asks)).
 
 ### Which failures are read again
 
