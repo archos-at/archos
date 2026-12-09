@@ -11,6 +11,7 @@ publish = false
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"
+unreachable_pub = "warn"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }

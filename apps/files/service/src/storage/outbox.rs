@@ -10,7 +10,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(1);
 const AFTER_A_FAILURE: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone)]
-pub struct Outbox {
+pub(crate) struct Outbox {
     pub name: &'static str,
     pub at_once: usize,
     pub news: Option<Arc<Notify>>,
@@ -18,7 +18,7 @@ pub struct Outbox {
 }
 
 impl Outbox {
-    pub async fn drain<E, F, Sent>(self, mut stop: watch::Receiver<bool>, mut batch: F)
+    pub(crate) async fn drain<E, F, Sent>(self, mut stop: watch::Receiver<bool>, mut batch: F)
     where
         E: Display,
         F: FnMut() -> Sent,

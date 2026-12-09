@@ -319,7 +319,7 @@ impl World {
         let more: Vec<_> = more.iter().map(|(name, value)| (*name, value.replace(OUTSIDE, &outside_at))).collect();
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
-            ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", "delivery-agent".to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),

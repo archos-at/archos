@@ -76,7 +76,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let forms = Forms::new(Converters {
         office: config.office_converter,
         drawing: config.drawing_converter,
-        token: config.token.clone(),
+        token: config.callback_token.clone(),
         at_once: config.converting_at_once,
     })?;
     let internal = |route: &str| config.web_app.as_ref().map(|web_app| web_app.join(route)).transpose();
@@ -86,9 +86,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         warn!("FRONTEND_INTERNAL_URL is not set: model calls are not booked, no allowance is checked and every read uses the platform's key");
     }
     let office = match (credentials, allowance) {
-        (Some(keys), Some(allowances)) => {
-            Some(Office { keys: OfficeKeys::new(keys, config.token.clone())?, allowances: Allowances::new(allowances, config.token.clone())? })
-        }
+        (Some(keys), Some(allowances)) => Some(Office {
+            keys: OfficeKeys::new(keys, config.callback_token.clone())?,
+            allowances: Allowances::new(allowances, config.callback_token.clone())?,
+        }),
         _ => None,
     };
     let provider = Provider::new(config.calls_at_once)?.patient(config.patience);
@@ -128,11 +129,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     running.spawn(opened.clone().let_idle_files_go(stop.clone()).map(|()| "the loop that closes idle files"));
     running.spawn(meters::sample(db.clone(), breakers, meters.clone(), stop.clone()).map(|()| "the loop that samples the meters"));
     if let Some(route) = usage {
-        running.spawn(Booker { db: db.clone(), route, token: config.token.clone() }.run(stop.clone()).map(|()| "the loop that books usage"));
+        running.spawn(Booker { db: db.clone(), route, token: config.callback_token.clone() }.run(stop.clone()).map(|()| "the loop that books usage"));
     }
     let told = listeners.into_iter().filter_map(|(listener, url)| url.map(|url| (listener, url)));
     for ((listener, url), news) in told.zip(heard) {
-        let teller = Teller { db: db.clone(), listener, url, token: config.token.clone(), news };
+        let teller = Teller { db: db.clone(), listener, url, token: config.callback_token.clone(), news };
         running.spawn(teller.run(stop.clone()).map(|()| "a loop that tells a listener of changes"));
     }
     let signer = Signer::new(&config.bucket, &config.public_endpoint)?;

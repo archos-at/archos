@@ -20,25 +20,47 @@ _DEV_APP_ENVS = {"development", "dev", "local"}
 _TOKEN_HEADERS: tuple[str, ...] = (legacy_name(b"x-internal-token").decode("ascii"), "x-internal-token")
 
 
-def _require_internal_token(request: Request) -> None:
-    token = os.environ.get("INTERNAL_API_TOKEN")
-    if not token:
-        raise HTTPException(status_code=403, detail="Forbidden")
+INTERNAL_TOKEN: tuple[str, ...] = ("INTERNAL_API_TOKEN",)
+FILES_CALLBACK_TOKENS: tuple[str, ...] = ("INTERNAL_API_TOKEN", "FILES_CALLBACK_TOKEN")
+
+
+def _usable_tokens(accepts: tuple[str, ...]) -> list[str]:
     app_env = os.environ.get("APP_ENV", "production").lower()
-    if token == _DEV_DEFAULT_TOKEN and app_env not in _DEV_APP_ENVS:
-        logger.error(
-            "INTERNAL_API_TOKEN is the well-known dev default "
-            "('%s') but APP_ENV=%s is not a dev environment - refusing to "
-            "serve internal requests. Set a real token in the deployment "
-            "environment.",
-            _DEV_DEFAULT_TOKEN,
-            app_env,
-        )
-        raise HTTPException(status_code=503, detail="Internal API disabled")
+    usable: list[str] = []
+    for name in accepts:
+        token = os.environ.get(name)
+        if not token:
+            continue
+        if token == _DEV_DEFAULT_TOKEN and app_env not in _DEV_APP_ENVS:
+            logger.error(
+                "%s is the well-known dev default ('%s') but APP_ENV=%s is not a dev environment - refusing to "
+                "serve internal requests. Set a real token in the deployment environment.",
+                name,
+                _DEV_DEFAULT_TOKEN,
+                app_env,
+            )
+            raise HTTPException(status_code=503, detail="Internal API disabled")
+        usable.append(token)
+    return usable
+
+
+def _require_internal_token(request: Request) -> None:
+    _require_one_of(request, INTERNAL_TOKEN)
+
+
+def require_files_callback_token(request: Request) -> None:
+    _require_one_of(request, FILES_CALLBACK_TOKENS)
+
+
+def _require_one_of(request: Request, accepts: tuple[str, ...]) -> None:
+    tokens = _usable_tokens(accepts)
+    if not tokens:
+        raise HTTPException(status_code=403, detail="Forbidden")
     matched = False
     for name in _TOKEN_HEADERS:
         provided = request.headers.get(name) or ""
-        matched |= hmac.compare_digest(provided, token)
+        for token in tokens:
+            matched |= hmac.compare_digest(provided, token)
     if not matched:
         raise HTTPException(status_code=403, detail="Forbidden")
 

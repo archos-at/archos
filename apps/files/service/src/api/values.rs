@@ -12,9 +12,9 @@ use utoipa::openapi::schema::{ArrayBuilder, KnownFormat, ObjectBuilder, Schema, 
 use utoipa::openapi::{Ref, RefOr};
 use utoipa::{IntoParams, PartialSchema, ToSchema};
 
-pub const LONGEST_NAME: usize = 255;
-pub const LONGEST_PATH: usize = 1024;
-pub const MOST_AT_ONCE: usize = 1000;
+pub(crate) const LONGEST_NAME: usize = 255;
+pub(crate) const LONGEST_PATH: usize = 1024;
+pub(crate) const MOST_AT_ONCE: usize = 1000;
 
 static WITHOUT_CONTROL: Lazy<Regex> = lazy_regex!(r"^[^\x00-\x1F\x7F-\x9F]*$");
 static RELATIVE_PATH: Lazy<Regex> = lazy_regex!(
@@ -125,18 +125,18 @@ impl ToSchema for LinkSeconds {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "i32")]
-pub struct PageNumber(i32);
+pub(crate) struct PageNumber(i32);
 
 #[derive(Debug, thiserror::Error)]
 #[error("pages are numbered from 1")]
-pub struct BadPageNumber;
+pub(crate) struct BadPageNumber;
 
 impl PageNumber {
-    pub const fn row(self) -> i32 {
+    pub(crate) const fn row(self) -> i32 {
         self.0
     }
 
-    pub const fn get(self) -> u32 {
+    pub(crate) const fn get(self) -> u32 {
         self.0.unsigned_abs()
     }
 }
@@ -241,35 +241,35 @@ impl ToSchema for DocumentIds {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-pub struct FileAt {
+pub(crate) struct FileAt {
     #[param(inline)]
-    pub id: FileId,
+    pub(crate) id: FileId,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-pub struct PageAt {
+pub(crate) struct PageAt {
     #[param(inline)]
-    pub id: FileId,
+    pub(crate) id: FileId,
     #[param(inline)]
-    pub number: PageNumber,
+    pub(crate) number: PageNumber,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-pub struct DocumentAt {
+pub(crate) struct DocumentAt {
     #[param(inline)]
-    pub id: DocumentId,
+    pub(crate) id: DocumentId,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-pub struct HomeAt {
+pub(crate) struct HomeAt {
     #[param(inline)]
-    pub home: Home,
+    pub(crate) home: Home,
 }
 
 #[derive(Debug, Default, IntoParams)]
 #[into_params(parameter_in = Header)]
-pub struct RangeAsked {
-    pub range: Option<String>,
+pub(crate) struct RangeAsked {
+    pub(crate) range: Option<String>,
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for RangeAsked {

@@ -1102,6 +1102,8 @@ export const files = {
     },
     resume: 'Continue sending',
     resumeNamed: 'Continue sending “{name}”',
+    reimport: 'Import again',
+    reimportNamed: 'Import “{name}” again',
     resumeHint: 'Choose “{name}” again to continue where sending stopped.',
     resumeMismatch: 'That is not the same file. Choose “{name}” ({size}).',
     resumeChanged:
@@ -1152,6 +1154,7 @@ export const files = {
       stopped: 'The import stopped after repeated errors.',
       stalled: 'The import stopped without finishing.',
       upload_expired: 'The archive was not sent completely within two days.',
+      archive_missing: 'The archive is no longer stored, so the import could not go on. Import it again; what was imported until then stays.',
     },
     reasons: {
       embedded_message: 'attached email',

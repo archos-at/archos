@@ -103,9 +103,10 @@ pub enum Wanted {
     Kept,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type, ToSchema, strum::EnumIter, strum::IntoStaticStr)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum Waiting {
     StoreUnreachable,
     IndexUnreachable,

@@ -74,6 +74,13 @@ export class UnreadableArchiveError extends Error {
   }
 }
 
+export class ArchiveMissingError extends Error {
+  constructor() {
+    super('A part of the archive is missing from storage')
+    this.name = 'ArchiveMissingError'
+  }
+}
+
 export class AttachmentUnreadableError extends Error {
   constructor() {
     super('The attachment could not be read from the archive')
@@ -115,6 +122,7 @@ async function post(path: string, body: unknown): Promise<Response> {
   if (response.ok) return response
   const detail = await response.text().catch(() => '')
   if (response.status === 422) throw new UnreadableArchiveError(detailOf(detail))
+  if (response.status === 410) throw new ArchiveMissingError()
   if (response.status === 413) throw new AttachmentTooLargeError()
   if (response.status === 409) throw new AttachmentUnreadableError()
   throw new Error(`the archive reader answered ${response.status} on ${path}: ${detailOf(detail)}`)

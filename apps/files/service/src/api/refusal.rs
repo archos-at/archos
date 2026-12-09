@@ -19,7 +19,7 @@ use utoipa::openapi::{OpenApi, RefOr};
 const REFUSAL_READ_MOST: usize = 16 << 10;
 
 #[derive(Debug, thiserror::Error)]
-pub enum Refusal {
+pub(crate) enum Refusal {
     #[error("the internal token is missing or wrong")]
     NotAllowed,
     #[error("this caller may not do that")]

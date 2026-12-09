@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { COST_SOURCES, USAGE_ACTIVITIES } from '@/lib/db/schema/budgets'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
+import { FILES_CALLBACK_TOKENS } from '@/lib/internal-auth'
 import { withTenant } from '@/lib/db/tenant-context'
 import { recordUsageEvents } from '@/lib/budgets/service'
 import { announceBudgetThresholds } from '@/lib/budgets/budget-events'
@@ -83,5 +84,5 @@ export const POST = internalApiRoute(
     })
     return skipped > 0 ? { recorded, skipped } : { recorded }
   },
-  { status: 202, tenancy: { fromPayload: 'body.organizationId' } }
+  { status: 202, tokenEnv: FILES_CALLBACK_TOKENS, tenancy: { fromPayload: 'body.organizationId' } }
 )

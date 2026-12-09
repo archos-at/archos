@@ -9,7 +9,7 @@ const SVNR_LABELS: [&str; 9] = ["svnr", "sv-nr", "sv nr", "sv-nummer", "svnummer
 const TAX_ID_LABELS: [&str; 8] =
     ["steuer-id", "steuer id", "steuerid", "steuer-idnr", "steueridentifikationsnummer", "steuerliche identifikationsnummer", "identifikationsnummer", "idnr"];
 
-pub const IBAN_LENGTHS: [(&str, usize); 127] = [
+pub(crate) const IBAN_LENGTHS: [(&str, usize); 127] = [
     ("AD", 24),
     ("AE", 23),
     ("AL", 28),
@@ -171,7 +171,7 @@ fn found_from(starts: Vec<usize>, kind: Found, at: impl Fn(usize) -> Option<(Str
     spans
 }
 
-pub fn valid_iban(compact: &str) -> bool {
+pub(crate) fn valid_iban(compact: &str) -> bool {
     let length = compact.get(..2).and_then(|country| IBAN_LENGTHS.iter().find(|(known, _)| *known == country)).map(|(_, length)| *length);
     if length != Some(compact.len()) || !compact.chars().all(|sign| sign.is_ascii_alphanumeric()) {
         return false;
@@ -210,7 +210,7 @@ fn mask_iban(compact: &str) -> String {
     parts.collect::<Vec<_>>().join(" ")
 }
 
-pub fn iban_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
+pub(crate) fn iban_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
     let text = seen.text;
     let letter = |at: usize| text.get(at).is_some_and(char::is_ascii_alphabetic);
     let after_no_digit = |at: usize| at == 0 || digit_at(text, at - 1).is_none() || soft.contains(&at);
@@ -258,7 +258,7 @@ fn at_svnr_at(seen: &Seen<'_>, start: usize, soft: &Soft) -> Option<(String, usi
     Some((compact, end))
 }
 
-pub fn at_svnr_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
+pub(crate) fn at_svnr_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
     let masked = |compact: &str| format!("{MASK} {MASK}{}", tail(compact, 2));
     found_from(digit_starts(seen.text, soft), Found::AtSvnr, |start| at_svnr_at(seen, start, soft), masked)
 }
@@ -297,7 +297,7 @@ fn de_svnr_at(text: &[char], start: usize, soft: &Soft) -> Option<(String, usize
     (!digit_touches(text, check_at + 1, soft) && valid_de_svnr(&compact)).then_some((compact, check_at + 1))
 }
 
-pub fn de_svnr_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
+pub(crate) fn de_svnr_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
     let masked = |compact: &str| format!("•• •••••• • •{}", tail(compact, 2));
     found_from(digit_starts(seen.text, soft), Found::DeSvnr, |start| de_svnr_at(seen.text, start, soft), masked)
 }
@@ -348,7 +348,7 @@ fn de_tax_id_at(text: &[char], start: usize, soft: &Soft) -> Option<(String, usi
     (!digit_touches(text, end, soft) && valid_de_tax_id(&compact)).then_some((compact, end))
 }
 
-pub fn de_tax_id_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
+pub(crate) fn de_tax_id_spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
     if !seen.says(&TAX_ID_LABELS) {
         return Vec::new();
     }

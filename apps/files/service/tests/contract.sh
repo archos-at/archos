@@ -28,7 +28,7 @@ port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0))
 log="target/$run.log"
 
 env -i PATH="$PATH" \
-  FILES_DATABASE_URL="$server/$run" INTERNAL_API_TOKEN=contract FILES_WEB_TOKEN=contract-web FILES_AGENT_TOKEN=contract-agent FILES_CALLER_KEY="$caller_key" \
+  FILES_DATABASE_URL="$server/$run" FILES_CALLBACK_TOKEN=contract FILES_WEB_TOKEN=contract-web FILES_AGENT_TOKEN=contract-agent FILES_CALLER_KEY="$caller_key" \
   FILES_S3_ENDPOINT="$FILES_FLOW_S3_ENDPOINT" FILES_S3_BUCKET="$bucket" FILES_TENANT_BUCKET_PREFIX="$bucket-" \
   FILES_S3_ACCESS_KEY=contract FILES_S3_SECRET_KEY=contract FILES_LISTEN="127.0.0.1:$port" \
   QDRANT_GRPC_URL="$FILES_INDEX_QDRANT_URL" REDIS_URL="$FILES_INDEX_REDIS_URL" OPENROUTER_API_KEY=contract-key \
