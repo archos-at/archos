@@ -334,6 +334,8 @@ export function langfuseApiEnv(cfg: DeployConfig): EnvVar[] {
   ];
 }
 
+export const PURGER_LIVENESS_FILE = "/tmp/purger.alive";
+
 export function purgerEnv(w: AppWiring): EnvVar[] {
   const { cfg } = w;
   return [
@@ -345,6 +347,7 @@ export function purgerEnv(w: AppWiring): EnvVar[] {
     sref("WORKOS_API_KEY"),
     ...langfuseApiEnv(cfg),
     { name: "PURGER_POLL_INTERVAL_MS", value: String(APP_DEFAULTS.purgerPollMs) },
+    { name: "WORKER_LIVENESS_FILE", value: PURGER_LIVENESS_FILE },
     ...(cfg.observability.enabled
       ? [
           { name: "OTEL_SERVICE_NAME", value: "grid-purger" },

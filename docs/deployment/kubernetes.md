@@ -2334,7 +2334,7 @@ incident.
 | `container-resources-bounded` | mandatory | a container missing CPU/memory requests or limits (autoscaler prerequisite, §1) |
 | `moving-tag-must-repull` | mandatory | a `latest`/untagged image without `imagePullPolicy: Always` |
 | `prefer-immutable-image-tags` | advisory | any moving tag (currently: the app images on the stack default, SeaweedFS, Dragonfly) |
-| `workload-health-probes` | advisory | a container with no probe at all (the purger is the accepted exception) |
+| `workload-health-probes` | advisory | a container with no probe at all (a port-less worker proves its loop with a liveness file, as the purger and folder-cards-worker do) |
 
 A `mandatory` violation fails the plan **before anything touches the cluster**.
 Helm-rendered charts (cert-manager, Envoy Gateway, CNPG) arrive as a single

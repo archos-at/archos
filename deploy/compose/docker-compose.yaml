@@ -877,6 +877,14 @@ services:
       - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       - WORKOS_API_KEY=${WORKOS_API_KEY}
       - PURGER_POLL_INTERVAL_MS=${PURGER_POLL_INTERVAL_MS:-60000}
+    # Unhealthy once the poll loop stops touching /tmp/purger.alive: a tick
+    # that hangs, past the queue's stale-claim window (purger/liveness.js).
+    healthcheck:
+      test: ["CMD", "node", "purger/liveness.js"]
+      interval: 60s
+      timeout: 10s
+      retries: 2
+      start_period: 30s
     networks:
       - app
     depends_on:
