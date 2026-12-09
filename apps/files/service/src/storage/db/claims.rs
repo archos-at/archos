@@ -69,7 +69,7 @@ impl Db {
                  FOR UPDATE SKIP LOCKED
              )
              UPDATE files.document d
-             SET lease_until = now() + make_interval(secs => $2), claim = d.claim + 1, attempts = d.attempts + 1, revision = d.revision + 1, progress = NULL
+             SET lease_until = now() + make_interval(secs => $2), claim = d.claim + 1, attempts = d.attempts + 1, revision = files.next_revision(d.revision), progress = NULL
              FROM mine WHERE d.id = mine.id
              RETURNING d.id, d.claim",
         )
@@ -111,7 +111,7 @@ impl Db {
 
     async fn fail_undecodable(&self, id: DocumentId, claim: i64) -> Result<(), DbError> {
         sqlx::query(
-            "UPDATE files.document SET failed = $3, attempts = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1, changed = now()
+            "UPDATE files.document SET failed = $3, attempts = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = files.next_revision(revision), changed = now()
              WHERE id = $1 AND claim = $2",
         )
         .bind(id)
@@ -134,7 +134,7 @@ impl Db {
     pub(crate) async fn shown_so_far(&self, document: &Document, pages: i32, passages: i32) -> Result<bool, DbError> {
         let shown = sqlx::query(
             "UPDATE files.document SET shown = $3, shown_file = $4, shown_round = $5, pages = $6, passages = $7, learned = NULL,
-                 revision = revision + 1, changed = now()
+                 revision = files.next_revision(revision), changed = now()
              WHERE id = $1 AND claim = $2",
         );
         let shown = shown.bind(document.id).bind(document.claim).bind(&document.scope).bind(document.file).bind(document.round).bind(pages).bind(passages);
@@ -143,7 +143,7 @@ impl Db {
 
     pub(crate) async fn progressed(&self, document: &Document, passages: Option<i32>, progress: &Progress) -> Result<bool, DbError> {
         let progressed = sqlx::query(
-            "UPDATE files.document SET progress = $3, passages = coalesce($4, passages), revision = revision + 1, changed = now()
+            "UPDATE files.document SET progress = $3, passages = coalesce($4, passages), revision = files.next_revision(revision), changed = now()
              WHERE id = $1 AND claim = $2",
         );
         let progressed = progressed.bind(document.id).bind(document.claim).bind(Json(progress)).bind(passages);
@@ -168,7 +168,7 @@ impl Db {
         let settled = match outcome {
             Outcome::Searchable { pages, passages, screened, learned } => sqlx::query(
                 "UPDATE files.document SET done = $3, shown = $4, shown_file = $5, shown_round = $6, pages = $7, passages = $8, learned = $9,
-                     screened = $10, screened_with = $11, shown_label = $12, shown_cut = $13, recut_skipped = NULL, recut_skipped_why = NULL, recut_attempts = 0, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
+                     screened = $10, screened_with = $11, shown_label = $12, shown_cut = $13, recut_skipped = NULL, recut_skipped_why = NULL, recut_attempts = 0, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = files.next_revision(revision),
                      changed = now()
                  WHERE id = $1 AND claim = $2",
             )
@@ -187,7 +187,7 @@ impl Db {
             .bind(Cut::current()),
             Outcome::Placed => sqlx::query(
                 "UPDATE files.document SET done = $3, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL,
-                     revision = revision + 1, changed = now()
+                     revision = files.next_revision(revision), changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
@@ -195,7 +195,7 @@ impl Db {
             .bind(document.asked),
             Outcome::Kept => sqlx::query(
                 "UPDATE files.document SET done = $3, shown = NULL, shown_file = NULL, shown_round = NULL, passages = NULL, learned = NULL,
-                     screened = NULL, screened_with = NULL, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
+                     screened = NULL, screened_with = NULL, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = files.next_revision(revision),
                      changed = now()
                  WHERE id = $1 AND claim = $2",
             )
@@ -208,7 +208,7 @@ impl Db {
                      waiting_since = CASE WHEN asked <> $6 THEN NULL ELSE coalesce(waiting_since, now()) END,
                      due = CASE WHEN asked <> $6 THEN now() ELSE now() + make_interval(secs => least($5, $4 * power(2, delays))) END,
                      delays = CASE WHEN asked <> $6 THEN 0 ELSE least(delays + 1, 30) END,
-                     attempts = 0, lease_until = NULL, revision = revision + 1, changed = now()
+                     attempts = 0, lease_until = NULL, revision = files.next_revision(revision), changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
@@ -219,7 +219,7 @@ impl Db {
             .bind(document.asked),
             Outcome::Released { attempt_spent } => sqlx::query(
                 "UPDATE files.document SET lease_until = NULL, attempts = CASE WHEN $3 THEN attempts ELSE greatest(attempts - 1, 0) END, due = now(),
-                     revision = revision + 1, changed = now()
+                     revision = files.next_revision(revision), changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
@@ -228,7 +228,7 @@ impl Db {
             Outcome::Failed(failure) => sqlx::query(
                 "UPDATE files.document SET failed = CASE WHEN gone OR asked <> $4 THEN NULL ELSE $3 END, shown = NULL, shown_file = NULL,
                      shown_round = NULL, passages = NULL, learned = NULL, screened = NULL, screened_with = NULL, waiting = NULL, waiting_since = NULL, attempts = 0,
-                     lease_until = NULL, revision = revision + 1, changed = now()
+                     lease_until = NULL, revision = files.next_revision(revision), changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
@@ -238,7 +238,7 @@ impl Db {
             Outcome::Held(verdict) => sqlx::query(
                 "UPDATE files.document SET held = CASE WHEN gone OR asked <> $4 THEN NULL ELSE $3 END, shown = NULL, shown_file = NULL,
                      shown_round = NULL, passages = NULL, learned = NULL, screened = NULL, screened_with = NULL, waiting = NULL, waiting_since = NULL, attempts = 0,
-                     lease_until = NULL, revision = revision + 1, changed = now()
+                     lease_until = NULL, revision = files.next_revision(revision), changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
@@ -256,7 +256,7 @@ impl Db {
                  RETURNING id, org, file, scope, name, folder, wanted, round, reading, revision
              )
              INSERT INTO files.forgotten (id, org, file, scope, name, folder, wanted, round, reading, revision)
-             SELECT id, org, file, scope, name, folder, wanted, round, reading, revision + 1 FROM dropped
+             SELECT id, org, file, scope, name, folder, wanted, round, reading, files.next_revision(revision) FROM dropped
              ON CONFLICT (id) DO UPDATE SET org = EXCLUDED.org, file = EXCLUDED.file, scope = EXCLUDED.scope, name = EXCLUDED.name,
                  folder = EXCLUDED.folder, wanted = EXCLUDED.wanted, round = EXCLUDED.round, reading = EXCLUDED.reading,
                  revision = EXCLUDED.revision, changed = now()",
