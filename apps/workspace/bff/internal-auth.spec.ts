@@ -120,12 +120,12 @@ describe('requireInternalToken', () => {
   })
 })
 
-const FILES_SERVICE_CALLS: Record<string, string> = {
-  'app/api/internal/llm-credential/route.ts': 'apps/files/service/src/outside/office_key.rs',
-  'app/api/internal/ingest-allowance/route.ts': 'apps/files/service/src/outside/guard/allowance.rs',
-  'app/api/internal/usage/route.ts': 'apps/files/service/src/outside/guard/spend.rs',
-  'app/api/internal/files/changed/route.ts': 'apps/files/service/src/outside/changes.rs',
-}
+const FILES_SERVICE_CALLS = [
+  'app/api/internal/files/changed/route.ts',
+  'app/api/internal/ingest-allowance/route.ts',
+  'app/api/internal/llm-credential/route.ts',
+  'app/api/internal/usage/route.ts',
+]
 const CALLBACK_LIST = 'FILES_CALLBACK_TOKENS'
 const CALLBACK_ENV = 'FILES_CALLBACK_TOKEN'
 
@@ -148,11 +148,11 @@ describe('the file service token reaches only the routes the file service calls'
   )
   const spelled = files.map((file) => ({ file, ...callbackSpellings(path.join(UI_ROOT, file)) }))
 
-  it('no route but those the Rust callers name accepts FILES_CALLBACK_TOKENS', () => {
+  it('no route but those the file service calls accepts FILES_CALLBACK_TOKENS', () => {
     expect(
       spelled.filter((hit) => hit.list > 0 && hit.file !== PRODUCER).map((hit) => hit.file).sort(),
-      'FILES_CALLBACK_TOKEN is the files pod credential. Add a route here only when apps/files calls it, beside the Rust file that does.'
-    ).toEqual(Object.keys(FILES_SERVICE_CALLS).sort())
+      'FILES_CALLBACK_TOKEN is the files pod credential. Add a route here only when apps/files calls it.'
+    ).toEqual(FILES_SERVICE_CALLS)
   })
 
   it('no file but internal-auth.ts names FILES_CALLBACK_TOKEN', () => {

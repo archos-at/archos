@@ -44,7 +44,15 @@ def _usable_tokens(accepts: tuple[str, ...]) -> list[str]:
     return usable
 
 
-def _require_internal_token(request: Request, accepts: tuple[str, ...] = INTERNAL_TOKEN) -> None:
+def _require_internal_token(request: Request) -> None:
+    _require_one_of(request, INTERNAL_TOKEN)
+
+
+def require_files_callback_token(request: Request) -> None:
+    _require_one_of(request, FILES_CALLBACK_TOKENS)
+
+
+def _require_one_of(request: Request, accepts: tuple[str, ...]) -> None:
     tokens = _usable_tokens(accepts)
     if not tokens:
         raise HTTPException(status_code=403, detail="Forbidden")
