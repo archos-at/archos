@@ -41,6 +41,16 @@ tasks:
       - cargo fmt --all --check
       - cargo clippy --locked --workspace --all-targets -- -D warnings
 
+  files:deny:
+    desc: 'apps/files: refuse a crate with a security advisory, a license outside deny.toml, or a source other than crates.io (needs cargo-deny; CI pins its version)'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    preconditions:
+      - sh: command -v cargo-deny
+        msg: 'cargo-deny is not on PATH. Install it: cargo install --locked cargo-deny@0.22.1'
+    cmds:
+      - cargo deny --locked check advisories bans licenses sources
+
   files:test:
     desc: 'apps/files: the tests that need no store (the reader; the service''s unit, passage and understanding tests)'
     deps: [files:toolchain]
