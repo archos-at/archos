@@ -32,6 +32,7 @@ const PROD_KNOBS = [
   "nodeGroupData",
   "nodeGroupBatch",
   "seaweedfsTopology",
+  "filesBulkMaxReplicas",
 ];
 
 function nodeSelectors(): Record<string, unknown[]> {
@@ -59,7 +60,7 @@ const DATA = [
   "dragonfly-ratelimit",
   "dragonfly-langfuse",
 ];
-const BATCH = ["gotenberg"];
+const BATCH = ["gotenberg", "files-bulk"];
 
 function workloads(): string[] {
   const podMakers = /:(apps\/v1:(Deployment|StatefulSet)|batch\/v1:(Job|CronJob)|postgresql\.cnpg\.io\/v1:(Cluster|Pooler))$/;
@@ -95,7 +96,7 @@ describe("worker-group placement with prod's knobs", () => {
     expect(PROD["grid-oib:nodeGroupBatch"]).toBe("batch");
   });
 
-  it("places every workload, the stores on data and the document converter on batch", () => {
+  it("places every workload, the stores on data and the document converter and the file service's bulk pool on batch", () => {
     const selectors = nodeSelectors();
     // 2026-10-12: an unplaced pod landed on the 32 GB data nodes (frontend tier); a group cannot be tainted.
     const unplaced = workloads().filter((w) => !(w in selectors));

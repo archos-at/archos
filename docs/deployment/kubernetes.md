@@ -28,10 +28,10 @@ their own namespaces.
 | `purger` | Deployment | 1 | — | n/a (SKIP LOCKED-safe) |
 | `postgres` (`jobs`, `checkpoints`, `app`) | CloudNativePG `Cluster` | 1 (→3 HA) | RWO PVC | Add replicas |
 | `dragonfly` (Redis-proto cache) | Deployment | 1 | — (cache) | — |
-| `gotenberg` (office → PDF, ADR-0070; required to index Word, presentation, `.xls` and `.ods` files, ADR-0071; `gotenbergEnabled`, default on) | Deployment | `gotenbergReplicas` (sized to the `bff-jobs` pool's conversion ceiling, prod 2; §6.3c) | — | n/a (stateless. A conversion it drops fails that ingest retryably, so a rollout drains for up to 120s) |
+| `gotenberg` (office → PDF, ADR-0070; required to index Word, presentation, `.xls` and `.ods` files, ADR-0071; `gotenbergEnabled`, default on) | Deployment | `gotenbergReplicas` (sized to the file service's conversion ceiling, its bulk pool's at `filesBulkMaxReplicas`: prod 5, dev 3; §6.3c) | — | n/a (stateless. A conversion it drops fails that ingest retryably, so a rollout drains for up to 120s) |
 | `code-runner` (the agent's `execute` tool: one fresh isolate per run, no network, nothing kept; [`agent-code-execution.md`](../design/agent-code-execution.md); `codeRunnerEnabled`, default off, set per stack in its `Pulumi.<stack>.yaml` by [`code-runner-runbook.md`](code-runner-runbook.md); CI publishes its image `code-runner` with the others) | Deployment + KEDA ScaledObject + PDB | `codeRunnerMinReplicas`→`codeRunnerMaxReplicas` (default 2→10; dev 1→3) | memory-backed emptyDir `/run/code-runner/do` (1 Gi, a run's files while it runs) and an emptyDir `/tmp`; nothing durable | Horizontally, on CPU utilisation through metrics-server (`codeRunnerCpuTargetPercent` 70); not on memory, which workerd does not hand back after a run. A rollout waits up to 200 s, so a run of the 180 s maximum finishes |
 | `browser-renderer` (headless Chromium for Puppeteer in a code-runner run: one sandboxed process per run, no egress, only the code runner may reach it; [`apps/browser-renderer/README.md`](../../apps/browser-renderer/README.md); `browserRendererEnabled`, default off, needs `codeRunnerEnabled` and nodes that allow unprivileged user namespaces, [the runbook](code-runner-runbook.md#the-browser-puppeteer-in-a-run)) | Deployment + KEDA ScaledObject, no PDB | `browserRendererMinReplicas`→`browserRendererMaxReplicas` (default 1→3), 2 browsers per pod (`browserRendererSessionsPerPod`) | memory-backed emptyDir `/tmp` (512 Mi, a run's profile); nothing durable | Horizontally, on CPU and memory utilisation (`browserRendererCpuTargetPercent` 70, `browserRendererMemoryTargetPercent` 80); 500m CPU and 512 Mi requested, 2 CPU and 1.5 Gi limit |
-| `files` (the file service, `apps/files`: stores, reads and indexes an office's files; internal only, the `files-callers-only` NetworkPolicy admits `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` and the deploy's backfills (`app-backfill`) on 8700, and `files-egress` lets it reach only the in-cluster stores and services it uses and public addresses on 443; every stack runs it; CI publishes its image `files` with the others) | Deployment + PDB | `filesReplicas` (default 2) | — (its tables are schema `files` in its own database `files`, which its own role `files` owns and nothing else can reach; its objects in the documents bucket) | n/a (it migrates its own schema at start; on SIGTERM a pod claims nothing more and gives back what it is reading at once, without counting an attempt; a pod that is killed gives its work back when the lease of 30 s runs out) |
+| `files` (the file service, `apps/files`: stores, reads and indexes an office's files; internal only, the `files-callers-only` NetworkPolicy admits `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` and the deploy's backfills (`app-backfill`) on 8700, and `files-egress` lets it reach only the in-cluster stores and services it uses and public addresses on 443; every stack runs it; CI publishes its image `files` with the others. Where `filesBulkMaxReplicas` is above 0 a second Deployment of the same image, `files-bulk`, reads the bulk imports on the batch node group and admits no caller, and `files` reads everything else, §6.3d) | Deployment + PDB; `files-bulk`: Deployment + KEDA ScaledObject + PDB | `filesReplicas` (default 2); `files-bulk` 0→`filesBulkMaxReplicas` (default 0, the pool off; prod 6, dev 2) on the bulk backlog | — (its tables are schema `files` in its own database `files`, which its own role `files` owns and nothing else can reach; its objects in the documents bucket) | n/a (it migrates its own schema at start; on SIGTERM a pod claims nothing more and gives back what it is reading at once, without counting an attempt; a pod that is killed gives its work back when the lease of 30 s runs out) |
 | `clamav` (clamd and freshclam, the malware scanner for what strangers send, ADR-0157; `malwareScanEnabled`, default off) | Deployment | 1 | emptyDir `/var/lib/clamav` (signatures, seeded from the image, then freshclam's) | n/a (fail closed: while no pod is ready every scan fails and is retried; ready only while its signatures are under 48 h old) |
 | `qdrant` (the vector store, ADR-0115; always deployed) | StatefulSet (`Parallel`) + PDB + `qdrant-snapshot` CronJob | `qdrantReplicas` (default 3, one per node; 1 runs without cluster mode) | RWO PVC `/qdrant/storage` per peer, `Retain` | Peers by hand, shards moved by the runbook ([`qdrant-runbook.md`](qdrant-runbook.md)) |
 | `seaweedfs` (filer + S3 gateway) | StatefulSet | 1 (`single`) / N (`split`) | RWO PVC `/data` (unused under the Postgres filer store) | See §4 |
@@ -244,7 +244,8 @@ Every pod template in the program is pinned:
   `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"` on every stack: an
   autoscaler scale-down that evicts a peer is a shard recovery with the PVC
   following the pod. A drain for a node upgrade still moves it.
-- `batch`: Gotenberg and the legacy corpus import.
+- `batch`: Gotenberg, the file service's bulk pool `files-bulk` (§6.3d) and the
+  legacy corpus import.
 - `Node`: everything else, the chat, api and agent-worker tiers, the frontend,
   web, Langfuse, the collector, the workers and every Job.
 
@@ -1765,8 +1766,9 @@ permission was checked when the work was requested, one step each:
 - **The pod's memory limit is 2Gi** because an IFC model is parsed here, up to
   several times its own size. Office conversion is not this pool's: the file
   service converts, and Gotenberg is sized by it (`filesReplicas` times
-  `FILES_CONVERTING_AT_ONCE`, 2, at most two conversions per `gotenbergReplicas`,
-  which defaults to that; `gotenberg.spec.ts` asserts it for both stack files).
+  `FILES_CONVERTING_AT_ONCE`, 2, plus `filesBulkMaxReplicas` times the bulk
+  pool's 1, at most two conversions per `gotenbergReplicas`, which defaults to
+  that; `gotenberg.spec.ts` asserts it for both stack files).
 
 Debugging a stuck job: open the run in the Hatchet dashboard
 ([`hatchet.md`](hatchet.md), "Reaching the dashboard"); every attempt's error is
@@ -1783,9 +1785,9 @@ Fix the cause, then delete the row and run the action again from the UI.
 
 ### 6.3d KEDA across every ScaledObject (ADR-0079)
 
-Four tiers are scaled by KEDA: `folder-cards-worker`, `agent-worker` and `bff-jobs` on
+Five tiers are scaled by KEDA: `folder-cards-worker`, `agent-worker` and `bff-jobs` on
 their Hatchet workflow's backlog (ADR-0150, [`hatchet.md`](hatchet.md)),
-`aiq-agent` on running turns. What they share is one module
+`files-bulk` on the file service's bulk backlog, `aiq-agent` on running turns. What they share is one module
 (`deploy/pulumi/src/app/keda-scaling.ts`), so they cannot drift apart in the
 parts that are not about their own signal, and `keda-scaling.spec.ts` holds it.
 
@@ -1816,8 +1818,32 @@ parts that are not about their own signal, and `keda-scaling.spec.ts` holds it.
   DSN sits in the `background-work-keda-scaler` Secret, which no pod
   references, behind the one TriggerAuthentication `hatchet-queue-auth`. The
   claim-queue depth triggers, their grants Job (`keda-scaler-grants`) and the
-  `grid-keda-scaler` Secret are gone; the app cluster's `keda_scaler` role is
-  still kept by the rename Jobs and reads nothing.
+  `grid-keda-scaler` Secret are gone. On the app cluster `grid-pg` the rename
+  Jobs keep a `keda_scaler` role too, which reads the file service's backlog
+  alone: SELECT on `bulk`, `gone`, `failed`, `held`, `done`, `asked`, `due` and
+  `lease_until` of `files.document` (`FILES_BACKLOG_COLUMNS`), granted by the
+  schema's owner in the Job `files-scaler-grants-<digest>` after each migration,
+  behind the TriggerAuthentication `files-bulk-backlog-auth` and the Secret
+  `files-keda-scaler`.
+- **The file service's bulk imports have a pool of their own.** Where
+  `filesBulkMaxReplicas` is above 0, `files-bulk` runs the file service's image
+  on the batch node group with `FILES_CLAIMS=bulk`, and `files` on the app group
+  with `FILES_CLAIMS=interactive`, so an upload never waits behind an import. A
+  bulk document that is forgotten is the interactive pods' again, so erasure
+  waits behind no import. The pool counts the bulk documents that wait or are
+  being read (`FILES_BULK_BACKLOG_QUERY`: neither parked by a busy provider nor
+  held, failed or settled), one pod per `filesAtOnce`, from 0 up to
+  `filesBulkMaxReplicas`. Its pods tell neither listener: they leave out
+  `FILES_CHANGES_URL` and `FILES_AGENT_CHANGES_URL`, so the interactive pods
+  alone push what changed and no push is sent twice. Each converts one Office
+  file at a time on a pool of 4 connections. The ceiling of 6 on prod is what
+  the shared limits leave room for: grid-pg's budget stands at 187 of 200 with
+  it ((6 + 1) × 4 = 28 connections), Gotenberg runs 5 replicas for the 10
+  conversions of both Deployments, and the ingest key carries at most 6 × 32
+  model calls in flight from the pool (`FILES_MODEL_CALLS_PER_KEY`); a provider
+  that refuses parks the documents it refused, which leave the count, so the
+  pool shrinks while the provider is busy. A pod that leaves gives back the up
+  to 8 reads it held; they are read again from the start by another pod.
 - **A drain is given time to give back.** The grace period of `folder-cards-worker`,
   `agent-worker` and `bff-jobs` is the tier's `…DrainSeconds` plus 30 s
   (`DRAIN_GIVE_BACK_SECONDS`, `agentWorkerRollout`), so the claims a drain did not
@@ -1826,23 +1852,25 @@ parts that are not about their own signal, and `keda-scaling.spec.ts` holds it.
   `providerModelLimitCeiling` reach the Python pods as `PROVIDER_LIMIT_CEILING`
   and `PROVIDER_MODEL_LIMIT_CEILING`: model calls in flight fleet-wide, all
   models together and any one model.
-- **KEDA reaches exactly its triggers' targets.** Two NetworkPolicies admit the
+- **KEDA reaches exactly its triggers' targets.** NetworkPolicies admit the
   KEDA **operator** pod (the metrics server and the webhooks in `keda` poll
-  nothing): Postgres on 5432 when any queue tier runs, and the backend on 8000
-  when the chat tier autoscales. Nothing else in `grid` is open to the `keda`
+  nothing): `background-work-pg` on 5432 when any queue tier runs, `grid-pg` on
+  5432 when the file service's bulk pool runs (`allow-keda-to-postgres`), and the
+  backend on 8000 when the chat tier autoscales. Nothing else in `grid` is open to the `keda`
   namespace. `code-runner` scales on CPU and memory, which KEDA reads from
   metrics-server, so it needs no route to the runner's pods.
 
-- **The scaler login is a direct connection.** KEDA's DSN names
-  `background-work-pg-rw.background-work.svc.cluster.local`, with no pooler in
-  front, and the role's `connectionLimit` (8, `KEDA_SCALER_CONNECTION_LIMIT`) is
-  counted in that cluster's connection budget.
+- **The scaler login is a direct connection.** KEDA's DSNs name
+  `background-work-pg-rw.background-work.svc.cluster.local` and grid-pg's `-rw`
+  Service, with no pooler in front, and the role's connection limit (8,
+  `KEDA_SCALER_CONNECTION_LIMIT`) is counted in each cluster's connection budget.
 
 Debugging a tier that does not scale: `kubectl describe scaledobject <tier>`
 (its conditions say whether the trigger is readable and whether `fallback` is
 active), `kubectl -n keda logs deploy/keda-operator` (a refused login or a
 missing table is named there), and
-`kubectl -n background-work logs job/background-work-pg-grants`.
+`kubectl -n background-work logs job/background-work-pg-grants` or, for
+`files-bulk`, `kubectl logs job/files-scaler-grants-<digest>`.
 
 ### 6.3e One OpenRouter key per workload
 

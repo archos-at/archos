@@ -1,5 +1,5 @@
 use super::{Db, DbError, FORGET_WHAT_A_READ_LEARNED, decoded};
-use crate::domain::{Cut, Document, DocumentId, Failure, Org, Outcome, Waiting};
+use crate::domain::{Claims, Cut, Document, DocumentId, Failure, Org, Outcome, Waiting};
 use crate::read::understanding::Progress;
 use sqlx::AssertSqlSafe;
 use sqlx::types::Json;
@@ -40,7 +40,7 @@ impl Db {
         Ok(woken.rows_affected())
     }
 
-    pub(crate) async fn claim(&self, most: i64, lease: Duration) -> Result<Vec<Document>, DbError> {
+    pub(crate) async fn claim(&self, most: i64, lease: Duration, claims: Claims) -> Result<Vec<Document>, DbError> {
         let claimed = sqlx::query_as::<_, (DocumentId, i64)>(
             "WITH busy AS (
                  SELECT org, count(*) AS running FROM files.document WHERE lease_until > now() GROUP BY org
@@ -53,6 +53,7 @@ impl Db {
                  FROM files.document d LEFT JOIN busy USING (org)
                  WHERE d.failed IS NULL AND d.held IS NULL AND d.done < d.asked AND d.due <= now()
                    AND (d.lease_until IS NULL OR d.lease_until <= now())
+                   AND ($3::boolean IS NULL OR (d.bulk AND NOT d.gone) = $3)
                    AND NOT EXISTS (SELECT FROM files.document worked WHERE worked.file = d.file AND worked.lease_until > now())
              ), ready AS (
                  SELECT id, bulk, turn, due, row_number() OVER (PARTITION BY file ORDER BY bulk, due, id) AS file_turn
@@ -74,6 +75,7 @@ impl Db {
         )
         .bind(most)
         .bind(lease.as_secs_f64())
+        .bind(claims.only_bulk())
         .fetch_all(&self.pool)
         .await?;
         let ids: Vec<DocumentId> = claimed.iter().map(|(id, _)| *id).collect();

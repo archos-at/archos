@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
-import { FILES_CONVERTING_AT_ONCE, filesDbConnections } from "../config/files";
+import { FILES_BULK_CONVERTING_AT_ONCE, FILES_CONVERTING_AT_ONCE, filesBulkPool, filesDbConnections } from "../config/files";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { pullPolicyFor } from "../config/images";
 import { BACKFILL_POD, JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, PORT, QDRANT } from "../constants";
@@ -23,6 +23,10 @@ import { logicalName, objectName } from "../names";
 import { API_TIER, CHAT_TIER } from "./tier-names";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
+type PodTemplate = k8s.types.input.core.v1.PodTemplateSpec;
+type Labels = pulumi.Input<{ [k: string]: string }>;
+
+export type FilesClaims = "all" | "interactive" | "bulk";
 
 const MEMORY_GIB = 2;
 const FILE_BYTES_PER_MEMORY = 1 / 4;
@@ -64,7 +68,15 @@ export const FILES_ROLLOUT: RolloutProfile = {
   endpointDrainSeconds: 5,
 };
 
-export function filesEnv(w: AppWiring): EnvVar[] {
+function tellsListeners(claims: FilesClaims): boolean {
+  return claims !== "bulk";
+}
+
+function convertingAtOnce(claims: FilesClaims): number {
+  return claims === "bulk" ? FILES_BULK_CONVERTING_AT_ONCE : FILES_CONVERTING_AT_ONCE;
+}
+
+export function filesEnv(w: AppWiring, claims: FilesClaims = "all"): EnvVar[] {
   const { cfg } = w;
   return [
     { name: "FILES_LISTEN", value: `0.0.0.0:${FILES.port}` },
@@ -81,17 +93,22 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     srefAs("FILES_S3_SECRET_KEY", "SEAWEED_SECRET_KEY"),
     { name: "FILES_S3_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
     { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
-    { name: "FILES_CHANGES_URL", value: `http://frontend:${PORT.frontend}${FILES_CHANGES_PATH}` },
     { name: "BACKEND_URL", value: BACKEND_URL },
-    { name: "FILES_AGENT_CHANGES_URL", value: `${BACKEND_URL}${FILES_AGENT_CHANGES_PATH}` },
+    ...(tellsListeners(claims)
+      ? [
+          { name: "FILES_CHANGES_URL", value: `http://frontend:${PORT.frontend}${FILES_CHANGES_PATH}` },
+          { name: "FILES_AGENT_CHANGES_URL", value: `${BACKEND_URL}${FILES_AGENT_CHANGES_PATH}` },
+        ]
+      : []),
     ...(w.gotenbergUrl
       ? [
           { name: "GOTENBERG_URL", value: w.gotenbergUrl },
-          { name: "FILES_CONVERTING_AT_ONCE", value: String(FILES_CONVERTING_AT_ONCE) },
+          { name: "FILES_CONVERTING_AT_ONCE", value: String(convertingAtOnce(claims)) },
         ]
       : []),
     { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
-    { name: "FILES_DB_CONNECTIONS", value: String(filesDbConnections()) },
+    { name: "FILES_CLAIMS", value: claims },
+    { name: "FILES_DB_CONNECTIONS", value: String(filesDbConnections(convertingAtOnce(claims))) },
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
     { name: "FILES_READ_DEADLINE_SECONDS", value: String(FILES.readDeadlineSeconds) },
     { name: "FILES_MAX_BYTES", value: String(FILES.maxBytes) },
@@ -114,6 +131,42 @@ export function filesEnv(w: AppWiring): EnvVar[] {
   ];
 }
 
+export function filesPodTemplate(
+  w: AppWiring,
+  secrets: AppSecrets,
+  pod: { labels: Labels; claims: FilesClaims; nodeGroup: string | undefined },
+): PodTemplate {
+  const { port, uid } = FILES;
+  const image = w.cfg.files.image;
+  return {
+    metadata: { labels: pod.labels, annotations: { ...secretChecksumAnnotations(secrets.checksum), ...scrapeAnnotations(port, FILES_PROBES.metrics) } },
+    spec: {
+      enableServiceLinks: false,
+      automountServiceAccountToken: false,
+      imagePullSecrets: w.imagePullSecrets,
+      terminationGracePeriodSeconds: gracefulShutdown(FILES_ROLLOUT).terminationGracePeriodSeconds,
+      securityContext: { runAsNonRoot: true, runAsUser: uid, runAsGroup: uid },
+      topologySpreadConstraints: spreadAcrossNodes(pod.labels),
+      ...onNodeGroup(pod.nodeGroup),
+      containers: [
+        {
+          name: FILES.name,
+          image,
+          imagePullPolicy: pullPolicyFor(image),
+          securityContext: { ...hardenedContainerSecurityContext(), readOnlyRootFilesystem: true },
+          lifecycle: { preStop: { sleep: { seconds: FILES_ROLLOUT.endpointDrainSeconds } } },
+          ports: [{ containerPort: port, name: "http" }],
+          env: filesEnv(w, pod.claims),
+          resources: scaledCpuRequest(FILES.resources),
+          startupProbe: { httpGet: { path: FILES_PROBES.alive, port }, periodSeconds: 5, failureThreshold: 60 },
+          readinessProbe: { httpGet: { path: FILES_PROBES.ready, port }, periodSeconds: 10 },
+          livenessProbe: { httpGet: { path: FILES_PROBES.alive, port }, periodSeconds: 20, failureThreshold: 3 },
+        },
+      ],
+    },
+  };
+}
+
 export interface Files {
   deployment: k8s.apps.v1.Deployment;
   service: k8s.core.v1.Service;
@@ -127,7 +180,6 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
   const { name, port, uid } = FILES;
   const labels = commonLabels(name);
   const image = cfg.files.image;
-  const shutdown = gracefulShutdown(FILES_ROLLOUT);
   const migrate = new k8s.batch.v1.Job(
     filesMigrateJobName(),
     {
@@ -173,33 +225,11 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
         replicas: cfg.files.replicas,
         selector: { matchLabels: labels },
         ...surgeRollout(FILES_ROLLOUT),
-        template: {
-          metadata: { labels, annotations: { ...secretChecksumAnnotations(secrets.checksum), ...scrapeAnnotations(port, FILES_PROBES.metrics) } },
-          spec: {
-            enableServiceLinks: false,
-            automountServiceAccountToken: false,
-            imagePullSecrets: w.imagePullSecrets,
-            terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,
-            securityContext: { runAsNonRoot: true, runAsUser: uid, runAsGroup: uid },
-            topologySpreadConstraints: spreadAcrossNodes(labels),
-            ...onNodeGroup(cfg.nodeGroups.app),
-            containers: [
-              {
-                name,
-                image,
-                imagePullPolicy: pullPolicyFor(image),
-                securityContext: { ...hardenedContainerSecurityContext(), readOnlyRootFilesystem: true },
-                lifecycle: { preStop: { sleep: { seconds: FILES_ROLLOUT.endpointDrainSeconds } } },
-                ports: [{ containerPort: port, name: "http" }],
-                env: filesEnv(w),
-                resources: scaledCpuRequest(FILES.resources),
-                startupProbe: { httpGet: { path: FILES_PROBES.alive, port }, periodSeconds: 5, failureThreshold: 60 },
-                readinessProbe: { httpGet: { path: FILES_PROBES.ready, port }, periodSeconds: 10 },
-                livenessProbe: { httpGet: { path: FILES_PROBES.alive, port }, periodSeconds: 20, failureThreshold: 3 },
-              },
-            ],
-          },
-        },
+        template: filesPodTemplate(w, secrets, {
+          labels,
+          claims: filesBulkPool(cfg.files) ? "interactive" : "all",
+          nodeGroup: cfg.nodeGroups.app,
+        }),
       },
     },
     { provider: w.provider, dependsOn: [secrets.secret, migrate, ...dependsOn] },
