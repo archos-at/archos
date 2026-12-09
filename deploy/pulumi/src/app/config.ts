@@ -198,6 +198,7 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     { name: "EMBED_BASE_URL", value: cfg.llm.embedBaseUrl },
     { name: "VLM_MODEL", value: cfg.llm.vlmModel },
     { name: "VLM_BASE_URL", value: cfg.llm.vlmBaseUrl },
+    { name: "BYOK_ALLOW_PRIVATE_BASE_URLS", value: "false" },
     { name: "PROVIDER_LIMIT_CEILING", value: String(cfg.providerLimits.limitCeiling) },
     { name: "PROVIDER_MODEL_LIMIT_CEILING", value: String(cfg.providerLimits.modelLimitCeiling) },
     { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },

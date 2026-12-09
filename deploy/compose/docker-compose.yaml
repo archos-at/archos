@@ -54,6 +54,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Public sources are read, and their PDFs parsed, only by the fetcher below (ADR-0162).
       PUBLIC_SOURCE_FETCHER_URL: ${PUBLIC_SOURCE_FETCHER_URL:-http://public-source-fetcher:8095}
+      BYOK_ALLOW_PRIVATE_BASE_URLS: ${BYOK_ALLOW_PRIVATE_BASE_URLS:-${GRID_BYOK_ALLOW_PRIVATE_BASE_URLS:-false}}
       # PostHog for the Python roles (fail-open: both empty means no events leave
       # the backend, see packages/agent/src/agent/observability/posthog_client.py). The pair
       # the frontend reads as NEXT_PUBLIC_POSTHOG_* below; the Kubernetes mirror
@@ -1080,6 +1081,7 @@ services:
       LANGFUSE_HOST: ${LANGFUSE_HOST:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      BYOK_ALLOW_PRIVATE_BASE_URLS: ${BYOK_ALLOW_PRIVATE_BASE_URLS:-${GRID_BYOK_ALLOW_PRIVATE_BASE_URLS:-false}}
       APP_ENV: ${APP_ENV:-production}
       GIT_SHA: ${GIT_SHA:-}
     ports:

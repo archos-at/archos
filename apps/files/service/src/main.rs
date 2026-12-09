@@ -87,12 +87,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let office = match (credentials, allowance) {
         (Some(keys), Some(allowances)) => Some(Office {
-            keys: OfficeKeys::new(keys, config.callback_token.clone())?,
+            keys: OfficeKeys::new(keys, config.callback_token.clone(), config.office_reach)?,
             allowances: Allowances::new(allowances, config.callback_token.clone())?,
         }),
         _ => None,
     };
-    let provider = Provider::new(config.calls_at_once)?.patient(config.patience);
+    let provider = Provider::new(config.calls_at_once)?.patient(config.patience).reaching(config.office_reach)?;
     let (tracer, tracing) = config.tracing.map(Tracer::start).transpose()?.unzip();
     let wake = Arc::new(Notify::new());
     let listeners = [(Listener::WebApp, config.changes_to.clone()), (Listener::AgentHost, config.agent_changes_to.clone())];
