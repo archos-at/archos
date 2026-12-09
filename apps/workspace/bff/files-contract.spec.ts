@@ -1,13 +1,17 @@
-// @disk-inputs: tests/fixtures/files-changed.json
+// @disk-inputs: tests/fixtures/files-changed.json, ../files/openapi.json
 /**
  * @vitest-environment node
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { FILES_ROUTES, filesChangedSchema } from './files-contract.generated'
+import { FILES_ROUTES } from './files/routes'
+import { filesChangedSchema } from './files-contract/zod.generated'
 
 const written: unknown = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/files-changed.json'), 'utf8'))
+const contract = JSON.parse(readFileSync(join(process.cwd(), '../files/openapi.json'), 'utf8')) as {
+  paths: Record<string, Record<string, { operationId: string }>>
+}
 
 describe('the file service contract', () => {
   it('reads a document in every state exactly as the service writes it, dropping no key', () => {
@@ -41,8 +45,11 @@ describe('the file service contract', () => {
     expect(filesChangedSchema.safeParse({ documents: [{ ...documents[0], reading: unscreened }] }).success).toBe(false)
   })
 
-  it('names every route by the operation the service gives it', () => {
-    expect(FILES_ROUTES.declare).toEqual({ method: 'PUT', path: '/v1/documents/{id}' })
-    expect(Object.keys(FILES_ROUTES)).toHaveLength(19)
+  it('asks every operation the service serves with its method and path, and no other', () => {
+    const served = Object.entries(contract.paths).flatMap(([path, methods]) =>
+      Object.entries(methods).map(([method, operation]) => [operation.operationId, { method: method.toUpperCase(), path }] as const)
+    )
+
+    expect(FILES_ROUTES).toEqual(Object.fromEntries(served))
   })
 })

@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { sql, type SQL } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { FilesDeclaredAs, FilesDocument } from '@/lib/files-contract.generated'
+import type { FilesDeclaredAs, FilesDocument } from '@/lib/files-contract/types.generated'
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)

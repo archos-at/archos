@@ -60,11 +60,35 @@ tasks:
       - cargo test --locked -p service --lib --bins --test 'passage*' --test 'understand*'
 
   files:contract:
-    desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read, the web app''s files-contract.generated.ts)'
+    desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'
     deps: [files:toolchain]
     cmds:
       - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
+      - task: files:clients
+
+  files:clients:
+    desc: 'apps/files: generate the clients from apps/files/openapi.json: the agent''s pydantic models (datamodel-code-generator, [tool.datamodel-codegen] in pyproject.toml) and the BFF''s types and zod schemas (@hey-api/openapi-ts, apps/files/clients)'
+    cmds:
       - '{{.PY}} scripts/generate_files_contract.py'
+
+  files:clients:typescript:
+    desc: 'apps/files: generate the BFF''s types and zod schemas (apps/workspace/bff/files-contract/) from apps/files/openapi.json'
+    dir: '{{.FILES}}/clients'
+    cmds:
+      - bun install --frozen-lockfile
+      - bun run generate
+
+  files:clients:check:
+    desc: 'apps/files: the committed BFF types and zod schemas still match apps/files/openapi.json (the files-contract hook checks the agent''s models)'
+    cmds:
+      - task: files:clients:typescript
+      - cmd: |
+          stale="$(git status --porcelain -- apps/workspace/bff/files-contract)"
+          if [ -n "$stale" ]; then
+            echo "$stale"
+            echo "the file service's TypeScript clients are stale: run task generate and commit what it lists"
+            exit 1
+          fi
 
   files:stores:up:
     desc: 'apps/files: start the stores the index and flow tests run against (vector store, cache, Postgres, object store), in production''s versions, on local ports (needs Docker)'

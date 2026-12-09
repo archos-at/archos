@@ -11,7 +11,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/jobs-queue/orchestrator', () => ({ triggerBffJob: vi.fn().mockResolvedValue(undefined) }))
-import type { FilesDocument } from '@/lib/files-contract.generated'
+import type { FilesDocument } from '@/lib/files-contract/types.generated'
 import { FILE_ID, filesDocument, held, searchable } from '@/lib/files/files-document.fixtures'
 
 const url = process.env.TEST_DATABASE_URL

@@ -261,10 +261,10 @@ class TestStoredPages:
     async def test_what_a_model_read_off_a_page_is_part_of_its_text(self, service) -> None:
         service.hold(
             pages=[
-                page(1, "", {"transcript": "Gescanntes Schreiben", "look": {"kind": "text"}}),
-                page(2, "", {"depiction": {"words": "Grundriss EG mit Stiege"}, "look": {"kind": "drawing"}}),
-                page(3, "M 1:100", {"depiction": {"words": "Schnitt A-A"}, "look": {"kind": "drawing"}}),
-                page(4, "Raumbuch", {"look": {"kind": "table"}}),
+                page(1, "", kind="text", transcript="Gescanntes Schreiben"),
+                page(2, "", kind="drawing", depicted="Grundriss EG mit Stiege"),
+                page(3, "M 1:100", kind="drawing", depicted="Schnitt A-A"),
+                page(4, "Raumbuch", kind="table"),
             ]
         )
 

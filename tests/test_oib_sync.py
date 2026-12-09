@@ -9,6 +9,7 @@ import pytest
 
 from agent import corpus_store
 from agent import oib_sync
+from agent.common import files_contract
 from agent.common.file_service import FileServiceError
 from agent.common.file_service import FileServiceUnreachableError
 from tests.corpus_fakes import install
@@ -90,7 +91,10 @@ class TestSync:
         assert (organization, document_id) == ("platform", oib_sync.document_id("a.pdf"))
         assert (declared.file, declared.scope, declared.name) == (row.file_id, "test_collection", "a.pdf")
         assert (declared.wanted, declared.round) == ("searchable", oib_sync.round_of(row))
-        assert (declared.reading.priority, declared.reading.screening) == ("bulk", {"check": "off"})
+        assert (declared.reading.priority, declared.reading.screening) == (
+            "bulk",
+            files_contract.ScreeningOff(check="off"),
+        )
         assert declared.reading.facts.doc_class == "other"
         assert declared.reading.facts.country is None and declared.reading.facts.edition is None
 

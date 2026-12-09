@@ -4,10 +4,13 @@ import logging
 from enum import StrEnum
 from typing import Any
 
-from agent.common.files_contract import UNREAD_STATES
 from agent.common.files_contract import Coverage
 from agent.common.files_contract import Document
 from agent.common.files_contract import DocumentFacts
+from agent.common.files_contract import DocumentFailed
+from agent.common.files_contract import DocumentHeld
+from agent.common.files_contract import DocumentKept
+from agent.common.files_contract import DocumentSearchable
 from agent.knowledge import learned_revisions
 from agent.knowledge.leader_lock import keyed_lock
 
@@ -15,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 PASSAGES_READ = 4096
 REASONS = ("render_cap", "vision_failed", "transcription_failed", "transcription_cap")
+SETTLED_UNREAD = (DocumentHeld, DocumentFailed, DocumentKept)
 
 
 class Outcome(StrEnum):
@@ -50,7 +54,7 @@ def apply(document: Document, organization_id: str | None = None) -> Outcome:
             read,
             previous if previous is not None else kept,
         )
-    if outcome is Outcome.WRITTEN and not _is_corpus(document.scope):
+    if isinstance(document, DocumentSearchable) and outcome is Outcome.WRITTEN and not _is_corpus(document.scope):
         _after_read(document, before, organization_id)
     return outcome
 
@@ -64,7 +68,9 @@ def _previous_summary(document: Document, before: learned_revisions.Applied | No
     return next((row.summary for row in rows if (row.summary or "").strip()), None)
 
 
-def _after_read(document: Document, before: learned_revisions.Applied | None, organization_id: str | None) -> None:
+def _after_read(
+    document: DocumentSearchable, before: learned_revisions.Applied | None, organization_id: str | None
+) -> None:
     from knowledge_layer.after_read import after_read
     from knowledge_layer.after_read import start
 
@@ -79,15 +85,15 @@ def _settled(document: Document) -> Outcome:
     if document.state == "forgotten":
         unregister_summary(document.scope, document.name, permanent=True, document_id=document.id)
         return Outcome.REMOVED
-    if document.state != "searchable" and document.state not in UNREAD_STATES:
+    if not isinstance(document, (DocumentSearchable, *SETTLED_UNREAD)):
         return Outcome.UNSETTLED
-    if document.state == "searchable" and _write(document):
+    if isinstance(document, DocumentSearchable) and _write(document):
         return Outcome.WRITTEN
     unregister_summary(document.scope, document.name, document_id=document.id)
     return Outcome.REMOVED
 
 
-def _write(document: Document) -> bool:
+def _write(document: DocumentSearchable) -> bool:
     from agent.knowledge.document_classification import MAX_TAGS
     from agent.knowledge.factory import adopt_document_id
     from agent.knowledge.factory import register_summary

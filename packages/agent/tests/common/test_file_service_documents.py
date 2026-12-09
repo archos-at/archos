@@ -21,7 +21,9 @@ DECLARED = files_contract.Declared(
     wanted="searchable",
     round=DOCUMENT["round"],
     reading=files_contract.Reading(
-        priority="bulk", facts=files_contract.Facts(doc_class="law", country="AT"), screening={"check": "off"}
+        priority="bulk",
+        facts=files_contract.Facts(doc_class="law", country="AT"),
+        screening=files_contract.ScreeningOff(check="off"),
     ),
 )
 
@@ -45,7 +47,14 @@ def service(monkeypatch):
 
 def test_a_file_is_put_under_its_id_and_home_with_its_media_type_as_the_named_organisation(service):
     requests, answers = service
-    stored = {"id": "f-1", "home": "base_corpus", "media": "application/pdf", "size": 3, "sha256": "a" * 64}
+    stored = {
+        "id": "f-1",
+        "home": "base_corpus",
+        "media": "application/pdf",
+        "size": 3,
+        "sha256": "a" * 64,
+        "created": "2026-12-09T08:00:00Z",
+    }
     answers.append(httpx.Response(201, json=stored))
 
     file_service.store_file("platform", "f-1", "base_corpus", b"abc", media="application/pdf")
@@ -60,14 +69,14 @@ def test_a_file_is_put_under_its_id_and_home_with_its_media_type_as_the_named_or
 
 def test_bytes_the_service_already_holds_are_stored_and_any_other_refusal_is_an_error(service):
     _requests, answers = service
-    answers.append(httpx.Response(409, json={"error": "already_stored"}))
-    answers.append(httpx.Response(409, json={"error": "other_bytes"}))
+    answers.append(httpx.Response(409, json={"error": "already_stored", "message": "the file is stored"}))
+    answers.append(httpx.Response(409, json={"error": "id_in_use", "message": "other bytes are stored under this id"}))
 
     file_service.store_file("platform", "f-1", "base_corpus", b"abc", media="application/pdf")
     with pytest.raises(file_service.FileServiceError) as refused:
         file_service.store_file("platform", "f-1", "base_corpus", b"abd", media="application/pdf")
 
-    assert (refused.value.status, refused.value.code) == (409, "other_bytes")
+    assert (refused.value.status, refused.value.code) == (409, "id_in_use")
 
 
 def test_a_declaration_sends_the_whole_declared_object_and_reads_the_document_back(service):
@@ -87,7 +96,7 @@ def test_a_declaration_sends_the_whole_declared_object_and_reads_the_document_ba
 
 def test_a_document_the_service_does_not_know_is_none_and_a_known_one_is_read(service):
     _requests, answers = service
-    answers.append(httpx.Response(404, json={"error": "not_found"}))
+    answers.append(httpx.Response(404, json={"error": "no_such_document", "message": "no such document"}))
     answers.append(httpx.Response(200, json=DOCUMENT))
 
     assert file_service.document("platform", "unknown") is None

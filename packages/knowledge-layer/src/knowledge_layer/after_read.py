@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from agent.common import decisions
-from agent.common.files_contract import Document
+from agent.common.files_contract import DocumentSearchable
 from agent.knowledge.document_revisions import RevisionDocument
 from agent.knowledge.document_revisions import RevisionVerdict
 from agent.knowledge.document_revisions import judge_revision
@@ -51,7 +51,7 @@ class AfterRead(BaseModel):
     drawing: bool = False
 
 
-def after_read(document: Document, before: Applied | None, organization_id: str | None) -> AfterRead | None:
+def after_read(document: DocumentSearchable, before: Applied | None, organization_id: str | None) -> AfterRead | None:
     read_before = before.file if before is not None else None
     if read_before == document.file:
         return None

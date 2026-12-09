@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import type { FilesDocument, FilesLearned } from '../files-contract.generated'
+import type { FilesDocument, FilesLearned } from '../files-contract/types.generated'
 import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
 import { isSearchable, metadataOfLearned } from './learned'
 

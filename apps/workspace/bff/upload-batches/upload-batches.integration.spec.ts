@@ -24,7 +24,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import type { QuarantineCursor } from '@/lib/documents/repository'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { REVIEWER_READER, internalRead } from '@/lib/documents/document-reader'
-import type { FilesFound } from '@/lib/files-contract.generated'
+import type { FilesFound } from '@/lib/files-contract/types.generated'
 import { FILE_ID, filesDocument, held } from '@/lib/files/files-document.fixtures'
 
 

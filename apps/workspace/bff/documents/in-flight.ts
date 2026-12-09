@@ -1,4 +1,4 @@
-import type { FilesDocument, FilesWaiting } from '../files-contract.generated'
+import type { FilesDocument, FilesWaiting } from '../files-contract/types.generated'
 
 export type InFlight =
   | { stage: 'queued' }
