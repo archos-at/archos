@@ -1,8 +1,7 @@
-use super::{Db, DbError, FORGET_DOCUMENTS, FORGET_WHAT_A_READ_LEARNED, decoded, readable};
+use super::{Db, DbError, FORGET_DOCUMENTS, FORGET_WHAT_A_READ_LEARNED, JsonWithoutNul, TextWithoutNul, decoded, readable};
 use crate::api::wire::Priority;
 use crate::domain::{Declaration, Document, DocumentId, NotDeclared, Org, Wanted};
 use sqlx::AssertSqlSafe;
-use sqlx::types::Json;
 use std::collections::HashMap;
 use tracing::warn;
 use uuid::Uuid;
@@ -42,11 +41,11 @@ impl Db {
         .bind(org)
         .bind(&files)
         .bind(all.iter().map(|new| new.scope.as_str()).collect::<Vec<_>>())
-        .bind(all.iter().map(|new| new.name.as_str()).collect::<Vec<_>>())
-        .bind(all.iter().map(|new| new.folder.as_str()).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| TextWithoutNul(&new.name)).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| TextWithoutNul(&new.folder)).collect::<Vec<_>>())
         .bind(all.iter().map(wanted).collect::<Vec<_>>())
         .bind(all.iter().map(|new| new.round).collect::<Vec<_>>())
-        .bind(all.iter().map(|new| Json(&new.reading)).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| JsonWithoutNul(&new.reading)).collect::<Vec<_>>())
         .bind(all.iter().map(|new| new.reading.priority == Priority::Bulk).collect::<Vec<_>>())
         .execute(&mut *change)
         .await?;

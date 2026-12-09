@@ -229,6 +229,16 @@ character: a glyph a font maps to nothing but control characters (`U+0000`,
 glyphs goes to the model to be transcribed, and no page text holds a character
 Postgres refuses.
 
+Postgres `text` and `jsonb` cannot hold `U+0000` at all, whatever a text came
+from: a model's answer, a spreadsheet cell, a mail body, a title block. The file
+service drops it where it writes: every free text and every JSON value it binds
+(page texts and reads, a document's name, folder and reading, what a read
+learned, its progress, a screening verdict, a booked model call) goes through
+`TextWithoutNul` or `JsonWithoutNul` in `storage/db/without_nul.rs`. A `NUL`
+never fails a read; the text is kept without it. Identifiers are not touched:
+an office, home or scope is a plain name, and an object key is minted by the
+service or refused with a control character where it is adopted.
+
 A document is findable long before it is `searchable`. Its text goes into the
 index first, in batches (16 passages, then 64 at a time), and the first batch
 raises `searchable_passages` above 0 and is pushed at once. Everything slower

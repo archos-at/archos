@@ -110,8 +110,10 @@ mod files;
 mod pages;
 mod recut;
 mod spent;
+mod without_nul;
 
 pub(crate) use recut::{MOST_RECUT_ATTEMPTS, NotRecut, Recut};
+use without_nul::{JsonWithoutNul, TextWithoutNul};
 
 impl Db {
     pub(crate) async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
