@@ -33,7 +33,7 @@ memory = { path = "../memory" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client", "internal-logs"] }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
-metrics = "0.24.6"
+metrics = "0.25.1"
 metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
 moka = { version = "0.12.16", features = ["future"] }
 object_store = { version = "0.14.2", features = ["aws"] }
