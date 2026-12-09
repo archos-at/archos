@@ -4,6 +4,10 @@
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
   {
+    "en": "\"Erneut lesen\" on a single document no longer ends in an error page. A document whose file is gone is marked as such, and when reading is busy you are asked to try again shortly.",
+    "de": "„Erneut lesen“ bei einem einzelnen Dokument führt nicht mehr zu einer Fehlerseite. Fehlt die Datei eines Dokuments, wird dies entsprechend gekennzeichnet. Ist das Einlesen gerade ausgelastet, werden Sie gebeten, es in Kürze erneut zu versuchen."
+  },
+  {
     "en": "\"For me\" now holds everything new or waiting on you, so the number on the inbox matches what you find inside; opening an entry moves it out, and \"u\" brings it back.",
     "de": "„Für mich“ enthält jetzt alles Neue und alles, bei dem Ihre Rückmeldung aussteht, sodass die Zahl im Posteingang mit den Einträgen darin übereinstimmt; wenn Sie einen Eintrag öffnen, wird er daraus entfernt, und mit „u“ holen Sie ihn zurück."
   },
