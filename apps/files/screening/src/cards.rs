@@ -43,7 +43,7 @@ struct Card {
     unbroken: bool,
 }
 
-pub fn luhn_valid(digits: &str) -> bool {
+pub(crate) fn luhn_valid(digits: &str) -> bool {
     let doubled = |(index, value): (usize, u32)| {
         let value = value * if index % 2 == 1 { 2 } else { 1 };
         if value > 9 { value - 9 } else { value }
@@ -247,7 +247,7 @@ fn across_lines(seen: &Seen<'_>) -> Vec<Card> {
     cards
 }
 
-pub fn spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
+pub(crate) fn spans(seen: &Seen<'_>, soft: &Soft) -> Vec<Span> {
     let mut found = unwrapped(seen, soft);
     found.sort_by_key(|card| card.start);
     let wrapped: Vec<Card> = across_lines(seen).into_iter().filter(|card| !overlaps(card, &found)).collect();

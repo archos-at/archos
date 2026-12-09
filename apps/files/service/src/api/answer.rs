@@ -12,23 +12,23 @@ use utoipa::openapi::schema::{KnownFormat, ObjectBuilder, Schema, SchemaFormat, 
 use utoipa::openapi::{Ref, RefOr};
 use utoipa::{IntoResponses, PartialSchema, ToSchema};
 
-pub const JSON: &str = "application/json";
-pub const OCTETS: &str = "application/octet-stream";
+pub(crate) const JSON: &str = "application/json";
+pub(crate) const OCTETS: &str = "application/octet-stream";
 const ANY_MEDIA: &str = "*/*";
 
-pub type Responses = BTreeMap<String, RefOr<Described>>;
+pub(crate) type Responses = BTreeMap<String, RefOr<Described>>;
 
-pub fn described(status: StatusCode, description: &str, media: &str, schema: impl Into<RefOr<Schema>>) -> (String, RefOr<Described>) {
+pub(crate) fn described(status: StatusCode, description: &str, media: &str, schema: impl Into<RefOr<Schema>>) -> (String, RefOr<Described>) {
     let content = ContentBuilder::new().schema(Some(schema)).build();
     (status.as_str().to_owned(), ResponseBuilder::new().description(description).content(media, content).into())
 }
 
-pub fn described_as_json<T: ToSchema>(status: StatusCode, description: &str) -> (String, RefOr<Described>) {
+pub(crate) fn described_as_json<T: ToSchema>(status: StatusCode, description: &str) -> (String, RefOr<Described>) {
     described(status, description, JSON, Ref::from_schema_name(T::name()))
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Octets;
+pub(crate) struct Octets;
 
 impl PartialSchema for Octets {
     fn schema() -> RefOr<Schema> {
@@ -39,7 +39,7 @@ impl PartialSchema for Octets {
 impl ToSchema for Octets {}
 
 #[derive(Debug)]
-pub struct Answered<T>(pub T);
+pub(crate) struct Answered<T>(pub(crate) T);
 
 impl<T> Answered<T> {
     const STATUS: StatusCode = StatusCode::OK;
@@ -58,7 +58,7 @@ impl<T: ToSchema> IntoResponses for Answered<T> {
 }
 
 #[derive(Debug)]
-pub struct Created<T>(pub T);
+pub(crate) struct Created<T>(pub(crate) T);
 
 impl<T> Created<T> {
     const STATUS: StatusCode = StatusCode::CREATED;
@@ -77,7 +77,7 @@ impl<T: ToSchema> IntoResponses for Created<T> {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Forgotten;
+pub(crate) struct Forgotten;
 
 impl Forgotten {
     const STATUS: StatusCode = StatusCode::NO_CONTENT;
@@ -96,7 +96,7 @@ impl IntoResponses for Forgotten {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Present;
+pub(crate) struct Present;
 
 impl Present {
     const STATUS: StatusCode = StatusCode::NO_CONTENT;
@@ -114,13 +114,13 @@ impl IntoResponses for Present {
     }
 }
 
-pub trait Media {
+pub(crate) trait Media {
     const TYPE: &'static str;
     const DESCRIPTION: &'static str;
 }
 
 #[derive(Debug)]
-pub enum Jpeg {}
+pub(crate) enum Jpeg {}
 
 impl Media for Jpeg {
     const TYPE: &'static str = "image/jpeg";
@@ -128,7 +128,7 @@ impl Media for Jpeg {
 }
 
 #[derive(Debug)]
-pub enum Pdf {}
+pub(crate) enum Pdf {}
 
 impl Media for Pdf {
     const TYPE: &'static str = "application/pdf";
@@ -136,7 +136,7 @@ impl Media for Pdf {
 }
 
 #[derive(Debug)]
-pub enum Zip {}
+pub(crate) enum Zip {}
 
 impl Media for Zip {
     const TYPE: &'static str = "application/zip";
@@ -144,7 +144,7 @@ impl Media for Zip {
 }
 
 #[derive(Debug)]
-pub struct Binary<M: Media> {
+pub(crate) struct Binary<M: Media> {
     body: Body,
     media: PhantomData<M>,
 }
@@ -152,7 +152,7 @@ pub struct Binary<M: Media> {
 impl<M: Media> Binary<M> {
     const STATUS: StatusCode = StatusCode::OK;
 
-    pub fn of(body: impl Into<Body>) -> Self {
+    pub(crate) fn of(body: impl Into<Body>) -> Self {
         Self { body: body.into(), media: PhantomData }
     }
 }
@@ -170,7 +170,7 @@ impl<M: Media> IntoResponses for Binary<M> {
 }
 
 #[derive(Debug)]
-pub enum FileBytes {
+pub(crate) enum FileBytes {
     Whole { media: String, size: u64, body: Body },
     Part { media: String, first: u64, last: u64, size: u64, body: Body },
 }

@@ -5,14 +5,14 @@ const IGNORABLE: [char; 6] = ['\u{ad}', '\u{200b}', '\u{200c}', '\u{200d}', '\u{
 const BREAK_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{2011}'];
 
 #[derive(Debug)]
-pub struct Reading {
-    pub text: Vec<char>,
+pub(crate) struct Reading {
+    pub(crate) text: Vec<char>,
     starts: Option<Vec<usize>>,
-    pub soft: Soft,
+    pub(crate) soft: Soft,
 }
 
 impl Reading {
-    pub fn original(&self, start: usize, end: usize) -> (usize, usize) {
+    pub(crate) fn original(&self, start: usize, end: usize) -> (usize, usize) {
         let Some(starts) = &self.starts else { return (start, end) };
         let at = |index: usize| starts.get(index).copied();
         (at(start).unwrap_or(start), end.checked_sub(1).and_then(at).map_or(end, |last| last + 1))
@@ -47,7 +47,7 @@ fn hyphenation_end(text: &[char], index: usize, before: Option<char>) -> usize {
     if text.get(broken).copied().is_some_and(is_word_char) { broken } else { index }
 }
 
-pub fn read(text: &[char]) -> Reading {
+pub(crate) fn read(text: &[char]) -> Reading {
     let dropped = |sign: &char| BREAK_HYPHENS.contains(sign) || IGNORABLE.contains(sign);
     if !text.iter().any(dropped) {
         return Reading { text: text.to_vec(), starts: None, soft: Soft::new() };
@@ -112,18 +112,18 @@ fn fold_cluster(cluster: &[char]) -> String {
     folded
 }
 
-pub fn fold(text: &[char]) -> Vec<char> {
+pub(crate) fn fold(text: &[char]) -> Vec<char> {
     clusters(text).flat_map(|(start, end)| fold_cluster(text.get(start..end).unwrap_or_default()).chars().collect::<Vec<_>>()).collect()
 }
 
 #[derive(Debug)]
-pub struct Folded {
-    pub text: Vec<char>,
-    pub starts: Vec<usize>,
-    pub ends: Vec<usize>,
+pub(crate) struct Folded {
+    pub(crate) text: Vec<char>,
+    pub(crate) starts: Vec<usize>,
+    pub(crate) ends: Vec<usize>,
 }
 
-pub fn fold_mapped(text: &[char]) -> Folded {
+pub(crate) fn fold_mapped(text: &[char]) -> Folded {
     let mut folded = Folded { text: Vec::with_capacity(text.len()), starts: Vec::with_capacity(text.len()), ends: Vec::with_capacity(text.len()) };
     for (start, end) in clusters(text) {
         for sign in fold_cluster(text.get(start..end).unwrap_or_default()).chars() {
@@ -135,6 +135,6 @@ pub fn fold_mapped(text: &[char]) -> Folded {
     folded
 }
 
-pub fn split_words(text: &[char]) -> Vec<Vec<char>> {
+pub(crate) fn split_words(text: &[char]) -> Vec<Vec<char>> {
     text.split(|sign| is_space(*sign)).filter(|word| !word.is_empty()).map(<[char]>::to_vec).collect()
 }

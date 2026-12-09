@@ -4,19 +4,19 @@ mod text;
 
 use reader::{Block, Ink, Line, Page, Rect, Table, TextBlock};
 
-pub use notes::notes;
-pub use sheet::sheet_pages;
-pub use text::text_pages;
+pub(crate) use notes::notes;
+pub(crate) use sheet::sheet_pages;
+pub(crate) use text::text_pages;
 
-pub const PAGE_WIDTH: f32 = 595.0;
-pub const PAGE_HEIGHT: f32 = 842.0;
+pub(crate) const PAGE_WIDTH: f32 = 595.0;
+pub(crate) const PAGE_HEIGHT: f32 = 842.0;
 const NOTES_SIZE: f32 = 10.0;
 const NOTES_LEADING: f32 = 14.0;
 const HEADING_SIZE: f32 = 14.0;
 const ROWS_PER_PAGE: usize = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Pdf,
     Text,
     Sheet,
@@ -63,7 +63,7 @@ fn is_image(bytes: &[u8]) -> bool {
     bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(b"\xff\xd8\xff") || webp
 }
 
-pub fn of(media: &str, name: &str, bytes: &[u8]) -> Option<Kind> {
+pub(crate) fn of(media: &str, name: &str, bytes: &[u8]) -> Option<Kind> {
     let (ending, media) = (ending(name), plain_media(media));
     let named = |endings: &[&str], types: &[&str]| endings.contains(&ending.as_str()) || types.contains(&media.as_str());
     if bytes.starts_with(b"%PDF-") {
@@ -91,13 +91,13 @@ pub fn of(media: &str, name: &str, bytes: &[u8]) -> Option<Kind> {
     (!packed && !bytes.starts_with(OLE) && named(&TEXT_ENDINGS, &TEXT_MEDIA)).then_some(Kind::Text)
 }
 
-pub type Rows = Vec<Vec<Option<String>>>;
+pub(crate) type Rows = Vec<Vec<Option<String>>>;
 
-pub fn blank(number: u32) -> Page {
+pub(crate) fn blank(number: u32) -> Page {
     Page { number, width: PAGE_WIDTH, height: PAGE_HEIGHT, blocks: Vec::new(), ink: Ink::default() }
 }
 
-pub fn table_pages(heading: Option<&str>, rows: &Rows, next: &mut u32) -> Vec<Page> {
+pub(crate) fn table_pages(heading: Option<&str>, rows: &Rows, next: &mut u32) -> Vec<Page> {
     let rows: Vec<&Vec<Option<String>>> = rows.iter().filter(|row| row.iter().any(Option::is_some)).collect();
     let width = rows.iter().filter_map(|row| row.iter().rposition(Option::is_some)).max().map_or(0, |last| last + 1);
     let Some((head, body)) = rows.split_first() else { return Vec::new() };
@@ -123,7 +123,7 @@ pub fn table_pages(heading: Option<&str>, rows: &Rows, next: &mut u32) -> Vec<Pa
     pages
 }
 
-pub fn with_notes(pages: &mut [Page], notes: Vec<(u32, String)>) {
+pub(crate) fn with_notes(pages: &mut [Page], notes: Vec<(u32, String)>) {
     for (number, said) in notes {
         let Some(page) = pages.iter_mut().find(|page| page.number == number) else { continue };
         let lines: Vec<&str> = said.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
