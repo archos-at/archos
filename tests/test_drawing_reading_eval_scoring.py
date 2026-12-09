@@ -7,11 +7,13 @@ import pytest
 import yaml
 
 from scripts.drawing_reading_eval import ask
+from scripts.drawing_reading_eval import gate
 from scripts.drawing_reading_eval import labels
 from scripts.drawing_reading_eval import source
 from scripts.drawing_reading_eval import stored
 from scripts.drawing_reading_eval.labels import Fact
 from scripts.drawing_reading_eval.labels import Page
+from scripts.drawing_reading_eval.report import Replay
 from scripts.drawing_reading_eval.report import render
 from scripts.drawing_reading_eval.scoring import PROD
 from scripts.drawing_reading_eval.scoring import PageReads
@@ -174,6 +176,81 @@ class TestTheScore:
         )
         assert "| all pages |" in report
 
+    def test_the_report_sets_the_replayed_gate_beside_the_stored_one(self):
+        before = [_reads(SKIPPED, "settled by rule as text", {PROD: None})]
+        after = [_reads(SKIPPED, None, {PROD: "eine Treppe", "terra": "eine Treppe"})]
+        replays = {
+            SKIPPED.key: Replay({"reading": "describe"}, "Look, asked", True, 0.0001, {"luna": 0.001, "terra": 0.01})
+        }
+        meta = {"models": {"luna": "m", "terra": "t"}, "judge": "j", "stored": "s", "spend": {}, "prod": "luna"}
+        report = render(before, ["luna", "terra"], meta, after, replays)
+        assert "| all pages | 1 | 1 → 0 | 1 | 0% (0/1) → 100% (1/1) | 100% (1/1) |" in report
+        assert "| terra | 1 | 0.0100 | 0.0100 | 0.0100 |" in report
+
+
+SPARSE_PLAN = "| 0.01 Wohnen |  |\n| --- | --- |\n|  | Planinhalt: Grundriss Erdgeschoss |\n|  | Plan-Nr.: A-EG-101 |\n"
+HELD = gate.Ink(pictures=1, largest_picture_long_side=400, drawn=False, text_chars=0)
+
+
+class TestTheReplayedGate:
+    @pytest.mark.parametrize(
+        ("own", "named"),
+        [
+            (SPARSE_PLAN, True),
+            ("Floor plan ground floor\n1:100", True),
+            ("Schemaschnitt\nnicht maßstäblich", True),
+            ("Testprojekt - Grundriss EG, Index A\nTestdokument fuer die Projekt-E-Mail.", False),
+            ("Die Ansicht der Fassade folgt im Maßstab 1:100 in einem späteren Plan des Büros.", False),
+        ],
+    )
+    def test_a_page_names_a_drawing_by_its_sheet_number_or_by_a_view_title_beside_a_scale(self, own: str, named: bool):
+        assert gate.names_a_drawing(own) is named
+
+    @pytest.mark.parametrize(
+        ("own", "storey"),
+        [
+            ("Elektroplan\nGeschoss: EG", "ground"),
+            ("Grundriss 3. Obergeschoss 1:200", "upper_3"),
+            ("TIEFPARTERRE\nBASEMENT", "lower_ground"),
+            ("Grundriss EG\nOG", "ground"),
+            ("EG\nOG", None),
+        ],
+    )
+    def test_one_storey_named_by_a_field_a_plan_title_or_a_storey_title_is_taken(self, own: str, storey: str | None):
+        assert gate.storey_named(own) == storey
+
+    def test_a_coarse_picture_is_described_a_sharp_one_transcribed_and_garbled_text_transcribed(self):
+        sharp = gate.Ink(1, 2480, False, 0)
+        assert [gate.lettering_read("", False, held) for held in (HELD, sharp)] == ["describe", "transcribe"]
+        assert gate.lettering_read("", True, HELD) == "transcribe"
+        assert gate.lettering_read("x" * 300, False, HELD) == "none"
+
+    def test_a_drawing_or_photo_look_doubts_is_described_and_text_beside_it_is_not(self):
+        policy = gate.Policy()
+        doubted = {"kind": "photo", "view": None, "storey": None, "needs_looking": 0.69}
+        assert gate.judged(doubted, "x" * 300, False, HELD, False, policy)["reading"] == "describe"
+        texty = doubted | {"kind": "text"}
+        assert gate.judged(texty, "x" * 300, False, HELD, False, policy)["reading"] == "none"
+        assert gate.judged(texty, "x" * 300, False, HELD, True, policy)["reading"] == "describe"
+        assert (
+            gate.judged(texty | {"kind": None}, "", False, HELD, False, gate.Policy(0.6, ()))["reading"] == "describe"
+        )
+
+    def test_the_decision_answers_become_what_look_keeps(self):
+        answers = {
+            "kind": {"choice": "drawing", "probabilities": {"drawing": 0.97}},
+            "view": {"choice": "none", "probabilities": {"none": 0.9}},
+            "storey": {"choice": "ground", "probabilities": {"ground": 0.7}},
+            "look": {"noul": 0.75},
+        }
+        assert gate.decided(answers) == {"kind": "drawing", "view": None, "storey": None, "needs_looking": 0.75}
+
+    def test_a_page_the_replay_reads_is_read_and_one_it_skips_says_why(self):
+        assert gate.unread({"reading": "describe"}, gate.Policy()) is None
+        assert gate.unread({"reading": "none", "settled_by": "rule", "kind": "text"}, gate.Policy()) == (
+            "settled by rule as text"
+        )
+
 
 class TestTheServiceSource:
     def test_the_prompts_come_from_the_rust_source_resolved(self):
@@ -201,3 +278,11 @@ class TestTheServiceSource:
             "allow_fallbacks": False,
         }
         assert body["reasoning"] == {"effort": "none"} and ask.PREFERRED
+
+    def test_looks_questions_kinds_and_storey_words_come_from_the_rust_source(self):
+        questions = source.look_questions()
+        assert sorted(questions) == ["kind", "look", "storey", "view"]
+        assert questions["look"]["type"] == "noul" and "none" in questions["view"]["criteria"]
+        assert gate.PICTURE_KINDS == ("drawing", "photo")
+        assert source.storey_words()["tiefparterre"] == "lower_ground" and "upper_3" in gate.UPPER_STOREYS
+        assert gate.VIEW_TITLE.search("Ansicht West") and gate.FEWEST_PIXELS_TO_TRANSCRIBE == 1000
