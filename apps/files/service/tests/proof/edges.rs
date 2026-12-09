@@ -76,7 +76,7 @@ async fn uploads_that_must_not_be_kept_leave_nothing_behind() -> Proof {
     let missing = desk.declare(Uuid::new_v4(), &searchable(Uuid::new_v4(), &desk.scope(), "nothing.pdf")).await?;
     assert_eq!((missing.0, missing.1.pointer("/error")), (StatusCode::NOT_FOUND, Some(&"no_such_file".into())), "a document of a file that is not stored");
     let unnamed = desk.declare(Uuid::new_v4(), &searchable(id, &desk.scope(), "")).await?;
-    assert_eq!(unnamed.0, StatusCode::BAD_REQUEST, "a document without a name");
+    assert_eq!(unnamed.0, StatusCode::UNPROCESSABLE_ENTITY, "a document without a name breaks its schema");
     assert_eq!(world.documents().await?.len(), 0, "a refused declaration leaves no row");
 
     let both = [("x-internal-token", WEB), ("x-organization-id", OFFICE)];
