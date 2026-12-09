@@ -1,24 +1,19 @@
-use crate::db::Db;
-use crate::form::{FormError, Forms, Kind, Original};
-use crate::picture::PictureError;
-use crate::store::Store;
+use crate::form::Original;
+use crate::picture::{self, DRAWN_WITHIN, Drawing, PictureError};
 use crate::understanding::DRAWING_AT_ONCE;
-use reader::{PageError, Pdf, Rect, Words};
+use reader::{PageError, Rect, Words};
 use std::sync::Arc;
 
-pub async fn page(forms: &Forms, db: &Db, store: &Store, original: Original<'_>, number: u32, part: Option<Rect>) -> Result<Words, PictureError> {
-    let pdf = match forms.kind(db, original).await? {
-        Kind::Pdf | Kind::Office(_) | Kind::Drawing => forms.pdf(db, store, original).await?,
-        Kind::Picture | Kind::Other => return Err(FormError::NoSuchForm.into()),
-    };
+pub async fn page(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>) -> Result<Words, PictureError> {
+    let pdf = picture::pdf(drawing, original).await?;
     let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await.map_err(|_| PictureError::Undrawable)?;
     let reading = tokio::task::spawn_blocking(move || {
-        let read = Pdf::open(pdf.to_vec()).map_err(|_| PictureError::Undrawable)?.words(number, part).map_err(|error| match error {
+        let read = pdf.words(number, part).map_err(|error| match error {
             PageError::OutOfRange(_) => PictureError::NoSuchPage(number),
-            PageError::Unreadable { .. } | PageError::TooLarge(_) => PictureError::Undrawable,
+            PageError::Unreadable { .. } | PageError::TooLarge(_) | PageError::TooMuchContent(_) => PictureError::Undrawable,
         });
         drop(turn);
         read
     });
-    reading.await.map_err(|_| PictureError::Undrawable)?
+    picture::finished(reading, DRAWN_WITHIN).await
 }

@@ -170,15 +170,19 @@ impl Forms {
         }
     }
 
-    pub async fn loose(&self, name: &str, media: &str, bytes: Bytes) -> Result<Bytes, FormError> {
+    pub async fn loose<E: From<FormError>>(&self, name: &str, media: &str, body: impl Future<Output = Result<Bytes, E>>) -> Result<Bytes, E> {
         match Kind::of(media, Some(name)) {
-            Kind::Pdf if bytes.starts_with(PDF_MAGIC) => Ok(bytes),
-            Kind::Pdf => Err(FormError::Refused),
-            kind @ (Kind::Office(_) | Kind::Drawing) => {
-                let _turn = self.converting.acquire().await.map_err(|_| FormError::Unreachable("the service is stopping".to_owned()))?;
-                self.converted(kind, bytes).await
+            Kind::Pdf => {
+                let bytes = body.await?;
+                if bytes.starts_with(PDF_MAGIC) { Ok(bytes) } else { Err(FormError::Refused.into()) }
             }
-            Kind::Picture | Kind::Other => Err(FormError::NoSuchForm),
+            kind @ (Kind::Office(_) | Kind::Drawing) => {
+                self.converter(kind)?;
+                let _turn = self.converting.acquire().await.map_err(|_| FormError::Unreachable("the service is stopping".to_owned()))?;
+                let bytes = body.await?;
+                Ok(self.converted(kind, bytes).await?)
+            }
+            Kind::Picture | Kind::Other => Err(FormError::NoSuchForm.into()),
         }
     }
 
@@ -279,5 +283,24 @@ mod tests {
         assert_eq!(Kind::of("image/jpeg", None), Kind::Picture);
         assert_eq!(Kind::of("application/octet-stream", Some("foto.jpeg")), Kind::Picture);
         assert_eq!(Kind::of("text/plain", Some("notes.txt")), Kind::Other);
+    }
+
+    #[tokio::test]
+    async fn a_loose_file_is_taken_in_only_once_a_conversion_is_free() -> Result<(), Box<dyn std::error::Error>> {
+        let converters = Converters { office: Url::parse("http://converter.invalid").ok(), drawing: None, token: Secret::from(""), at_once: 1 };
+        let forms = Forms::new(converters)?;
+        let busy = forms.converting.acquire().await?;
+        let taken_in = std::sync::atomic::AtomicBool::new(false);
+        let body = async {
+            taken_in.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok::<_, FormError>(Bytes::from_static(b"PK"))
+        };
+        let waiting = tokio::time::timeout(std::time::Duration::from_millis(50), forms.loose("Plan.docx", "application/octet-stream", body)).await;
+        assert!(waiting.is_err(), "the conversion waits for a free turn");
+        assert!(!taken_in.load(std::sync::atomic::Ordering::SeqCst), "its bytes are not read while it waits");
+        drop(busy);
+        let refused = forms.loose("notes.txt", "text/plain", async { Err::<Bytes, _>(FormError::Refused) }).await;
+        assert!(matches!(refused, Err(FormError::NoSuchForm)), "a file no form is made of is refused before its bytes are read");
+        Ok(())
     }
 }

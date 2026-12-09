@@ -11,6 +11,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
+use tokio::task::{JoinError, JoinHandle};
 
 pub const THUMBNAIL_LONG_SIDE: u32 = 400;
 pub const DEFAULT_LONG_SIDE: u32 = 1600;
@@ -20,6 +21,7 @@ const THUMBNAIL_QUALITY: u8 = 80;
 const PICTURE_QUALITY: u8 = 85;
 const OPEN_AT_MOST: u64 = 4;
 const KEPT_OPEN: Duration = Duration::from_secs(30);
+pub const DRAWN_WITHIN: Duration = Duration::from_secs(60);
 
 #[derive(Debug, thiserror::Error)]
 pub enum PictureError {
@@ -29,6 +31,10 @@ pub enum PictureError {
     NoSuchPage(u32),
     #[error("this page cannot be drawn")]
     Undrawable,
+    #[error("drawing the page stopped before it finished: {0}")]
+    Stopped(Arc<JoinError>),
+    #[error("the page took longer than {0:?} to draw or read")]
+    TooSlow(Duration),
 }
 
 impl From<Arc<PictureError>> for PictureError {
@@ -37,7 +43,15 @@ impl From<Arc<PictureError>> for PictureError {
             Self::Form(form) => Self::Form(form.retold()),
             Self::NoSuchPage(number) => Self::NoSuchPage(*number),
             Self::Undrawable => Self::Undrawable,
+            Self::Stopped(stopped) => Self::Stopped(Arc::clone(stopped)),
+            Self::TooSlow(within) => Self::TooSlow(*within),
         })
+    }
+}
+
+impl From<JoinError> for PictureError {
+    fn from(stopped: JoinError) -> Self {
+        Self::Stopped(Arc::new(stopped))
     }
 }
 
@@ -130,10 +144,21 @@ enum Source {
     Picture(Held),
 }
 
+pub async fn pdf(drawing: Drawing<'_>, original: Original<'_>) -> Result<Arc<Pdf>, PictureError> {
+    let Drawing { forms, db, store, opened: kept } = drawing;
+    match forms.kind(db, original).await? {
+        Kind::Pdf | Kind::Office(_) | Kind::Drawing => kept.pdf(original.id, opened(forms, db, store, original)).await,
+        Kind::Picture | Kind::Other => Err(FormError::NoSuchForm.into()),
+    }
+}
+
+pub async fn finished<T>(work: JoinHandle<Result<T, PictureError>>, within: Duration) -> Result<T, PictureError> {
+    tokio::time::timeout(within, work).await.map_err(|_| PictureError::TooSlow(within))??
+}
+
 async fn opened(forms: &Forms, db: &Db, store: &Store, original: Original<'_>) -> Result<Pdf, PictureError> {
     let held = forms.pdf(db, store, original).await?;
-    let opening = tokio::task::spawn_blocking(move || Pdf::open(held).map_err(|_| PictureError::Undrawable));
-    opening.await.map_err(|_| PictureError::Undrawable)?
+    finished(tokio::task::spawn_blocking(move || Pdf::open(held).map_err(|_| PictureError::Undrawable)), DRAWN_WITHIN).await
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -168,7 +193,7 @@ async fn drawn(drawing: Drawing<'_>, kept_open: bool, original: Original<'_>, as
                 };
                 let drawn = drawn.map_err(|error| match error {
                     PageError::OutOfRange(_) => PictureError::NoSuchPage(number),
-                    PageError::Unreadable { .. } | PageError::TooLarge(_) => PictureError::Undrawable,
+                    PageError::Unreadable { .. } | PageError::TooLarge(_) | PageError::TooMuchContent(_) => PictureError::Undrawable,
                 })?;
                 drawn.fitted(long_side)
             }
@@ -176,7 +201,7 @@ async fn drawn(drawing: Drawing<'_>, kept_open: bool, original: Original<'_>, as
         drop(turn);
         raster.jpeg(quality).map(Bytes::from).map_err(|_| PictureError::Undrawable)
     });
-    drawing.await.map_err(|_| PictureError::Undrawable)?
+    finished(drawing, DRAWN_WITHIN).await
 }
 
 #[cfg(test)]
@@ -257,5 +282,17 @@ mod tests {
         }
         assert_eq!(opened.held().await, OPEN_AT_MOST);
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_page_that_draws_past_its_deadline_is_answered_as_too_slow_and_not_waited_for() {
+        let within = Duration::from_millis(50);
+        let drawing = tokio::task::spawn_blocking(move || {
+            std::thread::sleep(within * 20);
+            Ok(())
+        });
+        let started = tokio::time::Instant::now();
+        assert!(matches!(finished(drawing, within).await, Err(PictureError::TooSlow(_))));
+        assert!(started.elapsed() < within * 10, "the answer does not wait for the drawing");
     }
 }

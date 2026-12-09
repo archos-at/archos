@@ -1,8 +1,7 @@
 use super::leaf::{Leaf, Line, chars, joined, matches};
 use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
-use regex::Regex;
+use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
 const MIN_CLAUSES: usize = 5;
 const MIN_COVERAGE: f64 = 0.60;
@@ -14,23 +13,22 @@ const MAX_FIRST_ID: u32 = 1;
 const MAX_CANDIDATES: usize = 2000;
 const TITLE_KEY_CHARS: usize = 12;
 const SUBJECT_REACH: usize = 4;
-const MONTH: &str = "(?:Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)";
-
-fn edition_footer(lead: &str) -> Option<Regex> {
-    Regex::new(&format!(r"^{lead}Ausgabe\s+{MONTH}\s+[0-9]{{4}}\b(?:\s+Rev\.\s*[0-9.]+)?(?:\s+Seite\s+[0-9]+\s+von\s+[0-9]+)?\s*$")).ok()
-}
-
-static GUIDELINE_NAME: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(r"(?i)^(?:aenderungen_|erlaeuterungen_|(?:(?:erlaeuterungen|aenderungen)-zu-)?oib-(?:rl|richtlinie)_|oib-rl-[0-9])").ok());
-static PUBLISHER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^Österreichisches Institut für Bautechnik\b").ok());
-static FOOTER: LazyLock<Option<Regex>> = LazyLock::new(|| edition_footer(r".{0,90}?\b"));
-static FOOTER_LABEL: LazyLock<Option<Regex>> = LazyLock::new(|| edition_footer(r"(?P<label>\S.{0,88}?)\s+"));
-static SUBJECT_EDITION: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(&format!(r"^Ausgabe:\s*{MONTH}\s*[0-9]{{4}}\s*$")).ok());
-static SUBJECT_STOP: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^(?:-|O\s?ia\b|Erläuternde\b|Bemerkungen\b)").ok());
-static DOT_LEADER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\.{4,}").ok());
-static CONTENTS_ENTRY: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\.{4,}\s*[0-9]+\s*$").ok());
-static CLAUSE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^([0-9]+(?:\.[0-9]+){0,3})\s+(\S.*)$").ok());
-static END_OF_BODY: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^Impressum\s*$").ok());
+static GUIDELINE_NAME: Lazy<Regex> =
+    lazy_regex!(r"(?i)^(?:aenderungen_|erlaeuterungen_|(?:(?:erlaeuterungen|aenderungen)-zu-)?oib-(?:rl|richtlinie)_|oib-rl-[0-9])");
+static PUBLISHER: Lazy<Regex> = lazy_regex!(r"^Österreichisches Institut für Bautechnik\b");
+static FOOTER: Lazy<Regex> = lazy_regex!(
+    r"^.{0,90}?\bAusgabe\s+(?:Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+[0-9]{4}\b(?:\s+Rev\.\s*[0-9.]+)?(?:\s+Seite\s+[0-9]+\s+von\s+[0-9]+)?\s*$"
+);
+static FOOTER_LABEL: Lazy<Regex> = lazy_regex!(
+    r"^(?P<label>\S.{0,88}?)\s+Ausgabe\s+(?:Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+[0-9]{4}\b(?:\s+Rev\.\s*[0-9.]+)?(?:\s+Seite\s+[0-9]+\s+von\s+[0-9]+)?\s*$"
+);
+static SUBJECT_EDITION: Lazy<Regex> =
+    lazy_regex!(r"^Ausgabe:\s*(?:Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s*[0-9]{4}\s*$");
+static SUBJECT_STOP: Lazy<Regex> = lazy_regex!(r"^(?:-|O\s?ia\b|Erläuternde\b|Bemerkungen\b)");
+static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
+static CONTENTS_ENTRY: Lazy<Regex> = lazy_regex!(r"\.{4,}\s*[0-9]+\s*$");
+static CLAUSE: Lazy<Regex> = lazy_regex!(r"^([0-9]+(?:\.[0-9]+){0,3})\s+(\S.*)$");
+static END_OF_BODY: Lazy<Regex> = lazy_regex!(r"^Impressum\s*$");
 
 #[derive(Debug, Clone)]
 struct Opening<'a> {
@@ -92,7 +90,7 @@ fn is_contents(leaf: &Leaf<'_>) -> bool {
 }
 
 fn numbered(text: &str) -> Option<(Vec<u32>, &str, &str)> {
-    let found = CLAUSE.as_ref()?.captures(text)?;
+    let found = CLAUSE.captures(text)?;
     let (id, title) = (found.get(1)?.as_str(), found.get(2)?.as_str());
     let plain = |part: &str| part.len() <= MAX_ID_PART_DIGITS && (part.len() == 1 || !part.starts_with('0'));
     let number = id.split('.').map(|part| if plain(part) { part.parse().ok() } else { None }).collect::<Option<Vec<u32>>>()?;
@@ -100,7 +98,7 @@ fn numbered(text: &str) -> Option<(Vec<u32>, &str, &str)> {
 }
 
 fn title_key(title: &str) -> String {
-    let lead = DOT_LEADER.as_ref().and_then(|dots| dots.split(title).next()).unwrap_or(title);
+    let lead = DOT_LEADER.split(title).next().unwrap_or(title);
     lead.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase().chars().take(TITLE_KEY_CHARS).collect()
 }
 
@@ -237,7 +235,7 @@ fn ancestors(segments: &[Segment<'_>], nth: usize) -> Vec<String> {
 fn document_title(leaves: &[&Leaf<'_>], file_name: &str) -> String {
     let lines: Vec<&str> = leaves.iter().flat_map(|leaf| &leaf.lines).map(|line| line.text).collect();
     let mut labels: Vec<(&str, usize)> = Vec::new();
-    for label in lines.iter().filter_map(|line| FOOTER_LABEL.as_ref()?.captures(line)?.name("label")).map(|label| label.as_str().trim()) {
+    for label in lines.iter().filter_map(|line| FOOTER_LABEL.captures(line)?.name("label")).map(|label| label.as_str().trim()) {
         match labels.iter_mut().find(|(known, _)| *known == label) {
             Some((_, count)) => *count += 1,
             None => labels.push((label, 1)),

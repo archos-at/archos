@@ -256,6 +256,12 @@ pub enum Declared {
     IdTaken,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotDeclared {
+    NoSuchFile,
+    IdTaken,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     Searchable { pages: i32, passages: i32, screened: Screened, learned: Box<Learned> },
@@ -265,7 +271,7 @@ pub enum Outcome {
     Later(Waiting),
     Failed(Failure),
     Held(Verdict),
-    Released,
+    Released { attempt_spent: bool },
 }
 
 impl Outcome {
@@ -278,7 +284,7 @@ impl Outcome {
             Self::Later(_) => "waiting",
             Self::Failed(_) => "failed",
             Self::Held(_) => "held",
-            Self::Released => "released",
+            Self::Released { .. } => "released",
         }
     }
 }

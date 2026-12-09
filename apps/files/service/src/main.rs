@@ -102,11 +102,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         store: store.clone(),
         embedder: Embedder::new(provider.clone(), config.embedding),
         index: Index::new(config.index)?,
-        understander: Understander {
-            asker: provider,
-            models: config.models,
-            limits: Limits { at_once: config.pages_at_once, slow_down: config.patience.waited(Limits::default().slow_down), ..Limits::default() },
-        },
+        understander: Understander { asker: provider, models: config.models, limits: Limits { at_once: config.pages_at_once, ..Limits::default() } },
         tracer,
         forms: forms.clone(),
         office,
@@ -121,6 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         wake: Arc::clone(&wake),
         at_once: config.at_once,
         lease: config.lease,
+        deadline: config.read_deadline,
         patience: config.patience,
         heartbeat: heartbeat.clone(),
     };
@@ -141,7 +138,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Arc::new(App {
         db,
         store,
-        bucket: config.bucket.clone(),
+        tenant_buckets: config.tenant_buckets.clone(),
         wake,
         callers: config.callers,
         max_bytes: config.max_bytes,

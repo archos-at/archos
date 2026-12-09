@@ -1,6 +1,7 @@
 use crate::patience::Patience;
 use crate::spend::Paid;
 use crate::{allowance, observe, spend};
+use backon::{ExponentialBuilder, Retryable};
 use reqwest::header::{HeaderValue, InvalidHeaderValue, RETRY_AFTER};
 use reqwest::{Client, Url};
 use secrecy::{ExposeSecret, SecretString};
@@ -10,7 +11,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use subtle::ConstantTimeEq;
 use time::OffsetDateTime;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -26,7 +27,7 @@ const PLACED: [(&str, &str, &str); 2] = [("openrouter.ai", "openrouter", "US"), 
 const UNPLACED: &str = "unknown";
 const IMAGE_CONSENT_HEADER: &str = "TypeSafe-Danger-Zone-Images";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-const TRIES: u32 = 3;
+const AGAIN: usize = 3;
 const FIRST_PAUSE: Duration = Duration::from_secs(1);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 const SHOWN_REFUSAL_CHARS: usize = 300;
@@ -344,20 +345,19 @@ impl Provider {
         if allowance::spent().await {
             return Err(AskError::AllowanceSpent);
         }
-        let _turn = self.gate.enter(&sent.endpoint.key).await;
-        let mut pause = self.first_pause;
-        for attempt in 1..=TRIES {
-            let answered = self.send_once(sent).await.and_then(|reply| read(reply).map_err(Refused::now));
-            match answered {
-                Err(Refused { error, wait }) if attempt < TRIES && error.worth_asking_again_now() => {
-                    tokio::time::sleep(wait.unwrap_or(pause).min(self.longest_pause)).await;
-                    pause *= 2;
-                }
-                Err(refused) => return Err(refused.error),
-                Ok(answer) => return Ok(answer),
-            }
-        }
-        Err(AskError::Unreachable("no attempt was made".to_owned()))
+        let attempt = || async {
+            let _turn = self.gate.enter(&sent.endpoint.key).await;
+            self.send_once(sent).await.and_then(|reply| read(reply).map_err(Refused::now))
+        };
+        let pauses = ExponentialBuilder::new().with_min_delay(self.first_pause).with_max_delay(self.longest_pause).with_max_times(AGAIN).with_jitter();
+        let longest = self.longest_pause;
+        attempt
+            .retry(pauses)
+            .sleep(tokio::time::sleep)
+            .when(|refused: &Refused| refused.error.worth_asking_again_now())
+            .adjust(|refused, planned| planned.map(|planned| refused.wait.map_or(planned, |asked| asked.min(longest))))
+            .await
+            .map_err(|refused| refused.error)
     }
 
     async fn send_once(&self, sent: Sent<'_>) -> Result<Value, Refused> {
@@ -369,7 +369,7 @@ impl Provider {
         let unreachable = |error: reqwest::Error| Refused::now(AskError::Unreachable(endpoint.key.hidden_in(&error.without_url().to_string())));
         let response = request.send().await.map_err(unreachable)?;
         let status = response.status().as_u16();
-        let wait = response.headers().get(RETRY_AFTER).and_then(|value| value.to_str().ok()?.parse().ok()).map(Duration::from_secs_f64);
+        let wait = response.headers().get(RETRY_AFTER).and_then(|value| retry_after(value.to_str().ok()?, SystemTime::now()));
         let text = response.text().await.map_err(unreachable)?;
         let reply: Value = match serde_json::from_str(&text) {
             Ok(reply) => reply,
@@ -387,6 +387,14 @@ impl Provider {
             return Err(Refused { error: refusal(status, endpoint.key.hidden_in(&text)), wait });
         }
         Ok(reply)
+    }
+}
+
+fn retry_after(said: &str, now: SystemTime) -> Option<Duration> {
+    let said = said.trim();
+    match said.parse::<f64>() {
+        Ok(seconds) => Duration::try_from_secs_f64(seconds).ok(),
+        Err(_) => Some(httpdate::parse_http_date(said).ok()?.duration_since(now).unwrap_or(Duration::ZERO)),
     }
 }
 
@@ -533,6 +541,48 @@ mod tests {
         drop(first);
         assert!(!waits(gate.enter(&office)) && !waits(gate.enter(&platform)), "a finished call frees its turn");
         drop((second, other));
+    }
+
+    #[test]
+    fn a_wait_the_provider_asks_for_is_read_as_seconds_or_a_date_and_never_as_what_cannot_be_waited() {
+        let now = SystemTime::UNIX_EPOCH + Duration::from_secs(784_111_777);
+        assert_eq!(retry_after(" 120 ", now), Some(Duration::from_secs(120)));
+        assert_eq!(retry_after("0.5", now), Some(Duration::from_millis(500)));
+        assert_eq!(retry_after("Sun, 06 Nov 1994 08:49:47 GMT", now), Some(Duration::from_secs(10)));
+        assert_eq!(retry_after("Sun, 06 Nov 1994 08:49:27 GMT", now), Some(Duration::ZERO));
+        for unusable in ["-1", "NaN", "inf", "1e400", "soon", ""] {
+            assert_eq!(retry_after(unusable, now), None, "{unusable}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_waiting_to_ask_again_leaves_its_turn_on_the_key_to_others() -> Result<(), Box<dyn std::error::Error>> {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = Arc::clone(&asked);
+        let provider_route = axum::routing::post(move || {
+            let first = counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+            let busy = (axum::http::StatusCode::TOO_MANY_REQUESTS, [(RETRY_AFTER, "2")], axum::Json(json!({ "error": { "message": "slow down" } })));
+            let answered = (axum::http::StatusCode::OK, [(RETRY_AFTER, "0")], axum::Json(json!({ "id": "gen-1" })));
+            std::future::ready(if first { busy } else { answered })
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/v1/chat", provider_route)).await });
+        let provider = Provider::new(AtOnce { all: 1, per_key: 1 })?;
+        let called = endpoint(&format!("http://{address}/v1/chat"), Routing::Unrestricted);
+        let body = json!({});
+        let sent = || provider.send(Sent { endpoint: &called, body: &body, shows_images: false }, Ok);
+        let started = Instant::now();
+        let (waiting, other) = tokio::join!(sent(), async {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            let answered = sent().await;
+            (answered, started.elapsed())
+        });
+        assert!(waiting.is_ok() && other.0.is_ok());
+        assert!(other.1 < Duration::from_secs(1), "the other call was answered while the first one waited: {:?}", other.1);
+        assert!(started.elapsed() >= Duration::from_secs(2), "the first call waited as long as the provider asked");
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3);
+        Ok(())
     }
 
     #[tokio::test]

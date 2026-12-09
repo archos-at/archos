@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Notify, Semaphore, watch};
 use tokio::time::Instant;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 const BEATS_PER_LEASE: u32 = 3;
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
@@ -21,6 +21,7 @@ pub struct Runner {
     pub wake: Arc<Notify>,
     pub at_once: usize,
     pub lease: Duration,
+    pub deadline: Duration,
     pub patience: Patience,
     pub heartbeat: Heartbeat,
 }
@@ -44,9 +45,10 @@ impl Runner {
             }
             for document in claimed {
                 let Ok(slot) = Arc::clone(&free).acquire_owned().await else { return };
-                let (hands, wake, lease, stop) = (self.hands.clone(), Arc::clone(&self.wake), self.lease, stop.clone());
+                let (hands, wake, timing, stop) =
+                    (self.hands.clone(), Arc::clone(&self.wake), Timing { lease: self.lease, deadline: self.deadline }, stop.clone());
                 tokio::spawn(async move {
-                    carry_out(&document, &hands, lease, stop).await;
+                    carry_out(&document, &hands, timing, stop).await;
                     drop(slot);
                     hands.news.spread();
                     wake.notify_one();
@@ -70,10 +72,24 @@ pub async fn erase(hands: Hands, stop: watch::Receiver<bool>) {
     outbox.drain(stop, || work::erase_forgotten(&hands, ERASED_AT_ONCE)).await;
 }
 
-async fn carry_out(document: &Document, hands: &Hands, lease: Duration, mut stop: watch::Receiver<bool>) {
-    let working =
-        async { if Db::crashed_too_often(document) { work::failed(document, hands, Failure::Crashed).await } else { work::run(document, hands).await } };
-    tokio::pin!(working);
+#[derive(Debug, Clone, Copy)]
+struct Timing {
+    lease: Duration,
+    deadline: Duration,
+}
+
+#[derive(Debug)]
+enum Ended {
+    Worked(Outcome),
+    Stopped,
+    Overran,
+}
+
+async fn carry_out(document: &Document, hands: &Hands, Timing { lease, deadline }: Timing, mut stop: watch::Receiver<bool>) {
+    let started = Instant::now();
+    let mut working = Box::pin(async {
+        if Db::crashed_too_often(document) { work::failed(document, hands, Failure::Crashed).await } else { work::run(document, hands).await }
+    });
     let stopping = async move {
         while !*stop.borrow_and_update() {
             if stop.changed().await.is_err() {
@@ -82,11 +98,13 @@ async fn carry_out(document: &Document, hands: &Hands, lease: Duration, mut stop
         }
     };
     tokio::pin!(stopping);
-    let started = Instant::now();
-    let outcome = loop {
+    let past_deadline = tokio::time::sleep(deadline);
+    tokio::pin!(past_deadline);
+    let ended = loop {
         tokio::select! {
-            outcome = &mut working => break outcome,
-            () = &mut stopping => break Outcome::Released,
+            outcome = &mut working => break Ended::Worked(outcome),
+            () = &mut stopping => break Ended::Stopped,
+            () = &mut past_deadline => break Ended::Overran,
             () = tokio::time::sleep(lease / BEATS_PER_LEASE) => match hands.db.extend(document, lease).await {
                 Ok(true) => {}
                 Ok(false) => {
@@ -95,6 +113,16 @@ async fn carry_out(document: &Document, hands: &Hands, lease: Duration, mut stop
                 }
                 Err(error) => error!(document = %document.id.0, %error, "lease could not be extended"),
             },
+        }
+    };
+    drop(working);
+    let outcome = match ended {
+        Ended::Worked(Outcome::Released { attempt_spent }) => Outcome::Released { attempt_spent: attempt_spent || started.elapsed() > lease },
+        Ended::Worked(outcome) => outcome,
+        Ended::Stopped => Outcome::Released { attempt_spent: started.elapsed() > lease },
+        Ended::Overran => {
+            warn!(document = %document.id.0, seconds = deadline.as_secs(), "the read ran past the longest any read may take, and is given up");
+            work::failed(document, hands, Failure::GaveUp).await
         }
     };
     meters::read_settled(outcome.name(), started.elapsed());

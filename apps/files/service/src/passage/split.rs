@@ -1,10 +1,9 @@
-use regex::Regex;
-use std::sync::LazyLock;
+use lazy_regex::{Lazy, Regex, lazy_regex};
 
 pub(super) const LIMIT: usize = 1024;
 const OVERLAP: usize = 128;
 
-static SENTENCE_END: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[.!?]\s+").ok());
+static SENTENCE_END: Lazy<Regex> = lazy_regex!(r"[.!?]\s+");
 
 #[derive(Debug, Clone, Copy)]
 struct Piece {
@@ -49,7 +48,7 @@ fn pieces_of(text: &str, offset: usize, room: usize, pieces: &mut Vec<Piece>) {
 }
 
 fn finer(text: &str) -> Vec<&str> {
-    let ends: Vec<usize> = SENTENCE_END.as_ref().map(|pattern| pattern.find_iter(text).map(|found| found.end()).collect()).unwrap_or_default();
+    let ends: Vec<usize> = SENTENCE_END.find_iter(text).map(|found| found.end()).collect();
     let sentences = cut_at(text, &ends);
     if sentences.len() > 1 {
         return sentences;

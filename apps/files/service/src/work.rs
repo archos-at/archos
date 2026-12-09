@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Duration, Instant};
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 
 const KNOWN_TOPICS: i64 = 200;
 const FIRST_BATCH: usize = 16;
@@ -83,6 +83,11 @@ pub async fn failed(document: &Document, hands: &Hands, failure: Failure) -> Out
 }
 
 async fn withdrawn(document: &Document, hands: &Hands, outcome: Outcome) -> Outcome {
+    if matches!(outcome, Outcome::Held(_))
+        && let Err(error) = hands.db.forget_pages(document.file).await
+    {
+        return database_trouble(document, &error);
+    }
     let shown_elsewhere = document.shown.as_ref().filter(|shown| **shown != document.scope);
     for scope in [Some(&document.scope), shown_elsewhere].into_iter().flatten() {
         if let Err(error) = hands.index.remove(scope, document.id).await {
@@ -181,7 +186,7 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         let passages = cut(document, Arc::new(read), &seen).await?;
         indexed(document, hands, &passages, None, Some(&learned.0)).await?;
         info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again under its new name, from its kept page reads");
-        Ok(Some(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(learned.0.clone()) }))
+        Ok(Some(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned.0.clone()) }))
     };
     let trace = traced_read(document, hands);
     let outcome = match observe::traced(trace.clone(), relabel).await {
@@ -288,6 +293,7 @@ fn produced(pages: &[PageRead]) -> (Vec<screen::PageText>, Vec<screen::PageText>
 async fn read(document: &Document, hands: &Hands, own_key: Option<&Org>, observed: &mut Vec<Observation>) -> Result<Outcome, Outcome> {
     let check = check(document)?;
     let Opened { pages: read, count, pictures, bytes: _held } = opened(document, hands, own_key).await?;
+    let unreadable = u32::try_from(count.saturating_sub(read.len())).unwrap_or(u32::MAX);
     let settled = read.iter().all(|page| look::settled_by_rule(page).is_some());
     if let Check::Rules(rules) = &check {
         let own: Vec<screen::PageText> = read.iter().map(|page| screen::PageText { page: page.number, text: page.text() }).collect();
@@ -331,14 +337,11 @@ async fn read(document: &Document, hands: &Hands, own_key: Option<&Org>, observe
     observed.extend(summary_seen);
     let PagesRead { pages, stopped, observed: asked, drawn } = pages_read;
     observed.extend(asked);
-    let kept_now = keeping.await.unwrap_or_default();
+    joined(document, keeping.await)?;
     info!(document = %document.id.0, drawn, "pages were drawn for the models");
     let (transcribed, described) = produced(&pages);
-    if let Check::Rules(rules) = &check
-        && let Err(outcome) = held(document, rules, &transcribed, &described, Checked::Partial, true)
-    {
-        hands.db.forget_pages(document.file, &kept_now).await.map_err(|error| database_trouble(document, &error))?;
-        return Err(outcome);
+    if let Check::Rules(rules) = &check {
+        held(document, rules, &transcribed, &described, Checked::Partial, true)?;
     }
     let screened = match check {
         Check::Unchecked => Screened::Unchecked,
@@ -360,9 +363,9 @@ async fn read(document: &Document, hands: &Hands, own_key: Option<&Org>, observe
     };
 
     let passages = cut(document, read, &understanding.pages).await?;
-    let learned = understanding.learned();
+    let learned = understanding.learned(unreadable);
     indexed(document, hands, &passages, Some((shown.passages, shown.vectors)), Some(&learned)).await?;
-    Ok(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(learned) })
+    Ok(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned) })
 }
 
 type Summary = (Option<Understood>, Option<PermitRecord>);
@@ -435,7 +438,7 @@ impl Streaming<'_> {
 
     async fn tell(&self, shown: &Shown) {
         let progress = Progress::of(self.so_far.values(), !*self.summary.borrow());
-        let passages = shown.started.then_some(shown.passages.len() as i32);
+        let passages = shown.started.then_some(counted(shown.passages.len()));
         match self.hands.db.progressed(self.document, passages, &progress).await {
             Ok(_) => self.hands.news.spread(),
             Err(error) => warn!(document = %self.document.id.0, %error, "how far the read has come was not kept"),
@@ -508,8 +511,7 @@ impl Streaming<'_> {
         hands.index.write(entry(document, None), passages, vectors, from, others).await.map_err(|error| index_trouble(document, &error))?;
         if !shown.started {
             shown.started = true;
-            let passages = i32::try_from(passages.len()).unwrap_or(i32::MAX);
-            hands.db.shown_so_far(document, self.count as i32, passages).await.map_err(|error| database_trouble(document, &error))?;
+            hands.db.shown_so_far(document, counted(self.count), counted(passages.len())).await.map_err(|error| database_trouble(document, &error))?;
             hands.news.spread();
         }
         Ok(())
@@ -557,25 +559,29 @@ async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Re
         passages.extend(passage::drawings(drawn, label));
         passages
     });
-    cutting.await.map_err(|_| Outcome::Failed(Failure::Unreadable))
+    joined(document, cutting.await)
+}
+
+fn joined<T>(document: &Document, ended: Result<T, tokio::task::JoinError>) -> Result<T, Outcome> {
+    ended.map_err(|error| {
+        error!(document = %document.id.0, %error, "a part of the read stopped before it finished, and the read fails");
+        if error.is_panic() { Outcome::Failed(Failure::Crashed) } else { Outcome::Released { attempt_spent: false } }
+    })
 }
 
 type Embedded = Vec<Vec<f32>>;
 
-async fn kept_as_answered(db: Db, file: crate::domain::FileId, read: Arc<Vec<Page>>, mut heard: mpsc::UnboundedReceiver<PageRead>) -> Vec<i32> {
-    let mut kept = Vec::new();
+async fn kept_as_answered(db: Db, file: crate::domain::FileId, read: Arc<Vec<Page>>, mut heard: mpsc::UnboundedReceiver<PageRead>) {
     while let Some(seen) = heard.recv().await {
         let Some(page) = read.iter().find(|page| page.number == seen.page) else { continue };
         let understanding = Understanding { pages: vec![seen], document: None, permit: None };
         let words = understanding.words(&read);
         let (Some(seen), Some(words)) = (understanding.pages.first(), words.first()) else { continue };
-        let row = PageText { number: page.number as i32, width: page.width, height: page.height, text: words.text.clone(), read: Some(Json(seen.clone())) };
-        match db.keep_page(file, &row).await {
-            Ok(()) => kept.push(row.number),
-            Err(error) => warn!(file = %file.0, page = row.number, %error, "a page read was not kept as it came, and is kept with the others"),
+        let row = PageText { number: counted(page.number), width: page.width, height: page.height, text: words.text.clone(), read: Some(Json(seen.clone())) };
+        if let Err(error) = db.keep_page(file, &row).await {
+            warn!(file = %file.0, page = row.number, %error, "a page read was not kept as it came, and is kept with the others");
         }
     }
-    kept
 }
 
 fn embed_trouble(document: &Document, error: AskError) -> Outcome {
@@ -622,15 +628,15 @@ async fn opened(document: &Document, hands: &Hands, own_key: Option<&Org>) -> Re
     let kind = kind::of(&document.media, &document.name, &bytes).ok_or(Outcome::Failed(Failure::Unsupported))?;
     if let Kind::Form { notes } = kind {
         let noting = tokio::task::spawn_blocking(move || if notes { kind::notes(&bytes) } else { Vec::new() });
-        let notes = noting.await.map_err(|_| Outcome::Failed(Failure::Unreadable))?;
+        let notes = joined(document, noting.await)?;
         let file = hands.db.file(&document.org, document.file).await.map_err(|error| database_trouble(document, &error))?;
         let form = pdf_form(hands, own_key, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?;
         let opening = tokio::task::spawn_blocking(move || opened_pdf(form, notes));
-        return opening.await.unwrap_or(Err(Failure::Unreadable)).map_err(Outcome::Failed);
+        return joined(document, opening.await)?.map_err(Outcome::Failed);
     }
     let name = document.name.clone();
     let opening = tokio::task::spawn_blocking(move || opened_as(kind, &name, bytes));
-    opening.await.unwrap_or(Err(Failure::Unreadable)).map_err(Outcome::Failed)
+    joined(document, opening.await)?.map_err(Outcome::Failed)
 }
 
 fn opened_as(kind: Kind, name: &str, bytes: Held) -> Result<Opened, Failure> {
@@ -653,20 +659,25 @@ fn opened_pdf(bytes: Held, notes: Vec<(u32, String)>) -> Result<Opened, Failure>
     let pdf = Pdf::open(bytes).map_err(|error| match error {
         OpenError::Encrypted => Failure::Encrypted,
         OpenError::Invalid => Failure::Unreadable,
+        OpenError::TooManyPages(_) => Failure::Unsupported,
     })?;
     let pages = pdf.pages();
     let count = pages.len();
-    let mut pages: Vec<Page> = pages.into_iter().flatten().collect();
+    let mut pages: Vec<Page> = pages.into_iter().filter_map(|page| page.inspect_err(|error| warn!(%error, "a page of the PDF cannot be read")).ok()).collect();
     kind::with_notes(&mut pages, notes);
     Ok(Opened { pages, count, pictures: Pictures::Pdf(Arc::new(pdf)), bytes: None })
 }
 
+fn counted(number: impl TryInto<i32>) -> i32 {
+    number.try_into().unwrap_or(i32::MAX)
+}
+
 fn kept(count: usize, read: &[Page], understanding: &Understanding, words: &[PageWords]) -> Vec<PageText> {
     let unread = |number| PageText { number, width: 0.0, height: 0.0, text: String::new(), read: None };
-    let mut rows: Vec<PageText> = (1..=count as i32).map(unread).collect();
+    let mut rows: Vec<PageText> = (1..=counted(count)).map(unread).collect();
     for ((page, seen), words) in read.iter().zip(&understanding.pages).zip(words) {
-        let row = PageText { number: page.number as i32, width: page.width, height: page.height, text: words.text.clone(), read: Some(Json(seen.clone())) };
-        if let Some(at) = (page.number as usize).checked_sub(1).and_then(|at| rows.get_mut(at)) {
+        let row = PageText { number: counted(page.number), width: page.width, height: page.height, text: words.text.clone(), read: Some(Json(seen.clone())) };
+        if let Some(at) = usize::try_from(page.number).ok().and_then(|number| number.checked_sub(1)).and_then(|at| rows.get_mut(at)) {
             *at = row;
         }
     }
@@ -700,8 +711,20 @@ fn later(document: &Document, error: &AskError) -> Outcome {
 }
 
 fn database_trouble(document: &Document, error: &DbError) -> Outcome {
-    warn!(document = %document.id.0, %error, "what was read could not be kept or fetched");
-    Outcome::Later(Waiting::DatabaseUnreachable)
+    if error.is_defect() {
+        error!(document = %document.id.0, %error, "the database refused what the read keeps or fetches, and the read fails");
+    } else {
+        warn!(document = %document.id.0, %error, "what was read could not be kept or fetched");
+    }
+    after_database(error)
+}
+
+fn after_database(error: &DbError) -> Outcome {
+    match error {
+        DbError::Busy(_) => Outcome::Released { attempt_spent: false },
+        DbError::Unreachable(_) => Outcome::Later(Waiting::DatabaseUnreachable),
+        DbError::Defect(_) | DbError::Migration(_) => Outcome::Failed(Failure::Crashed),
+    }
 }
 
 async fn pdf_form(hands: &Hands, own_key: Option<&Org>, file: &File) -> Result<Held, Outcome> {
@@ -724,7 +747,10 @@ fn form_trouble(file: &File, error: FormError) -> Outcome {
         }
         FormError::Unreachable(_) => Outcome::Later(Waiting::ConverterUnreachable),
         FormError::Store(_) => Outcome::Later(Waiting::StoreUnreachable),
-        FormError::Db(_) => Outcome::Later(Waiting::DatabaseUnreachable),
+        FormError::Db(error) => {
+            warn!(file = %file.id.0, %error, "the PDF form could not be made or found");
+            after_database(&error)
+        }
     }
 }
 
@@ -769,6 +795,11 @@ mod tests {
     use uuid::Uuid;
 
     #[test]
+    fn a_count_past_what_a_column_holds_is_written_as_the_most_it_holds_never_wrapped() {
+        assert_eq!((counted(3_usize), counted(u32::MAX), counted(usize::MAX)), (3, i32::MAX, i32::MAX));
+    }
+
+    #[test]
     fn a_database_that_does_not_answer_is_named_as_the_reason_to_wait() -> Result<(), crate::domain::BadName> {
         let file = File {
             id: FileId(Uuid::new_v4()),
@@ -781,8 +812,16 @@ mod tests {
             pages: None,
             created: OffsetDateTime::UNIX_EPOCH,
         };
-        let trouble = form_trouble(&file, FormError::Db(DbError::Query(sqlx::Error::PoolTimedOut)));
-        assert_eq!(trouble, Outcome::Later(Waiting::DatabaseUnreachable));
+        let unreachable = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
+        assert_eq!(form_trouble(&file, FormError::Db(DbError::from(sqlx::Error::Io(unreachable)))), Outcome::Later(Waiting::DatabaseUnreachable));
         Ok(())
+    }
+
+    #[test]
+    fn a_full_pool_gives_the_read_back_and_a_row_that_cannot_be_decoded_fails_it() {
+        assert_eq!(after_database(&DbError::from(sqlx::Error::PoolTimedOut)), Outcome::Released { attempt_spent: false });
+        let undecodable = DbError::from(sqlx::Error::ColumnDecode { index: "learned".to_owned(), source: "not a coverage".into() });
+        assert_eq!(after_database(&undecodable), Outcome::Failed(Failure::Crashed));
+        assert_eq!(after_database(&DbError::from(sqlx::Error::RowNotFound)), Outcome::Failed(Failure::Crashed));
     }
 }

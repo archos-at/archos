@@ -57,6 +57,7 @@ export function learned(facts: FilesDocumentFacts | null = null): FilesLearned {
       vision_failed: 0,
       transcription_failed: 0,
       transcription_cap: 0,
+      unreadable: 0,
     },
     document: facts
       ? {

@@ -4,7 +4,7 @@ use crate::index::Servers;
 use crate::observe::Sink;
 use crate::patience::Patience;
 use crate::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
-use crate::store::Bucket;
+use crate::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
 use crate::understanding::PAGES_AT_ONCE;
 use crate::understanding::model::Models;
 use reqwest::Url;
@@ -18,6 +18,7 @@ const CONNECTIONS_BESIDE_CONVERSIONS: usize = 3;
 const DEFAULT_CONVERTING_AT_ONCE: usize = 2;
 const DEFAULT_MAX_BYTES: u64 = 1 << 30;
 const DEFAULT_LEASE_SECONDS: u64 = 30;
+const DEFAULT_READ_DEADLINE_SECONDS: u64 = 3600;
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -26,12 +27,14 @@ pub struct Config {
     pub token: Secret,
     pub callers: Callers,
     pub bucket: Bucket,
+    pub tenant_buckets: TenantBuckets,
     pub at_once: usize,
     pub db_connections: u32,
     pub converting_at_once: usize,
     pub pages_at_once: usize,
     pub max_bytes: u64,
     pub lease: Duration,
+    pub read_deadline: Duration,
     pub patience: Patience,
     pub index: Servers,
     pub embedding: Embedding,
@@ -144,6 +147,10 @@ impl Config {
         let parsed = |name: &str, fallback: String| setting(name).unwrap_or(fallback);
         let office_shards = parsed("QDRANT_SHARD_NUMBER", "1".to_owned());
         let replication = parsed("QDRANT_REPLICATION_FACTOR", "1".to_owned());
+        let tenant_prefix = setting("FILES_TENANT_BUCKET_PREFIX").unwrap_or_else(|| DEFAULT_TENANT_PREFIX.to_owned());
+        let tenant_buckets = TenantBuckets::prefixed(&tenant_prefix).ok_or_else(|| {
+            wrong.push(format!("FILES_TENANT_BUCKET_PREFIX is not 2 to 29 lowercase letters, digits or '-' ending in '-': {tenant_prefix}"));
+        });
         let changes_to = address("FILES_CHANGES_URL", setting("FILES_CHANGES_URL"), &mut wrong);
         let agent_changes_to = address("FILES_AGENT_CHANGES_URL", setting("FILES_AGENT_CHANGES_URL"), &mut wrong);
         let web_app = address("FRONTEND_INTERNAL_URL", setting("FRONTEND_INTERNAL_URL"), &mut wrong);
@@ -180,6 +187,14 @@ impl Config {
         let max_bytes = max_bytes.parse().map_err(|_| wrong.push(format!("FILES_MAX_BYTES is not a number: {max_bytes}")));
         let lease =
             lease.parse().ok().filter(|seconds| *seconds > 0).ok_or_else(|| wrong.push(format!("FILES_LEASE_SECONDS is not a positive number: {lease}")));
+        let read_deadline = parsed("FILES_READ_DEADLINE_SECONDS", DEFAULT_READ_DEADLINE_SECONDS.to_string());
+        let read_deadline = match (read_deadline.parse::<u64>(), lease) {
+            (Ok(seconds), Ok(lease)) if seconds > lease => Ok(seconds),
+            _ => {
+                wrong.push(format!("FILES_READ_DEADLINE_SECONDS is not a number of seconds above FILES_LEASE_SECONDS: {read_deadline}"));
+                Err(())
+            }
+        };
         let office_shards = office_shards.parse().map_err(|_| wrong.push(format!("QDRANT_SHARD_NUMBER is not a number: {office_shards}")));
         let replication = replication.parse().map_err(|_| wrong.push(format!("QDRANT_REPLICATION_FACTOR is not a number: {replication}")));
         let ((Ok(all), Ok(per_key)), Ok(db_connections), Ok(converting_at_once)) = (calls_at_once, db_connections, converting_at_once) else {
@@ -201,37 +216,46 @@ impl Config {
         if callers.web == callers.agent || callers.web == token || callers.agent == token {
             wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and INTERNAL_API_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
-        match (listen, at_once, pages_at_once, max_bytes, lease, patience, office_shards, replication, public_endpoint) {
-            (Ok(listen), Ok(at_once), Ok(pages_at_once), Ok(max_bytes), Ok(lease), Ok(patience), Ok(office_shards), Ok(replication), Some(public_endpoint))
-                if wrong.is_empty() =>
-            {
-                Ok(Self {
-                    listen,
-                    database_url,
-                    token,
-                    callers,
-                    bucket,
-                    at_once,
-                    db_connections: db_connections as u32,
-                    converting_at_once,
-                    pages_at_once,
-                    max_bytes,
-                    lease: Duration::from_secs(lease),
-                    patience,
-                    index: Servers { office_shards, replication, ..index },
-                    embedding,
-                    models,
-                    calls_at_once: AtOnce { all, per_key },
-                    tracing,
-                    changes_to,
-                    agent_changes_to,
-                    public_endpoint,
-                    web_app,
-                    office_converter,
-                    drawing_converter,
-                    migrates_at_start,
-                })
-            }
+        match (listen, at_once, pages_at_once, max_bytes, (lease, read_deadline), patience, office_shards, replication, public_endpoint, tenant_buckets) {
+            (
+                Ok(listen),
+                Ok(at_once),
+                Ok(pages_at_once),
+                Ok(max_bytes),
+                (Ok(lease), Ok(read_deadline)),
+                Ok(patience),
+                Ok(office_shards),
+                Ok(replication),
+                Some(public_endpoint),
+                Ok(tenant_buckets),
+            ) if wrong.is_empty() => Ok(Self {
+                listen,
+                database_url,
+                token,
+                callers,
+                bucket,
+                tenant_buckets,
+                at_once,
+                db_connections: db_connections as u32,
+                converting_at_once,
+                pages_at_once,
+                max_bytes,
+                lease: Duration::from_secs(lease),
+                read_deadline: Duration::from_secs(read_deadline),
+                patience,
+                index: Servers { office_shards, replication, ..index },
+                embedding,
+                models,
+                calls_at_once: AtOnce { all, per_key },
+                tracing,
+                changes_to,
+                agent_changes_to,
+                public_endpoint,
+                web_app,
+                office_converter,
+                drawing_converter,
+                migrates_at_start,
+            }),
             _ => Err(ConfigError(wrong)),
         }
     }
@@ -300,6 +324,22 @@ mod tests {
         let refused = settled(&[("FILES_CONVERTING_AT_ONCE", "5"), ("FILES_DB_CONNECTIONS", "5")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
         assert!(refused.contains("FILES_CONVERTING_AT_ONCE (5) must stay below FILES_DB_CONNECTIONS (5)"), "{refused}");
         assert!(settled(&[("FILES_CONVERTING_AT_ONCE", "5"), ("FILES_DB_CONNECTIONS", "8")]).is_ok());
+    }
+
+    #[test]
+    fn a_read_may_run_an_hour_and_never_less_than_its_lease() -> Result<(), ConfigError> {
+        assert_eq!(settled(&[])?.read_deadline, Duration::from_secs(3600));
+        let refused = settled(&[("FILES_READ_DEADLINE_SECONDS", "30")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
+        assert!(refused.contains("FILES_READ_DEADLINE_SECONDS"), "{refused}");
+        Ok(())
+    }
+
+    #[test]
+    fn an_office_s_bucket_starts_with_the_prefix_the_cluster_grants() -> Result<(), ConfigError> {
+        assert_eq!(settled(&[])?.tenant_buckets, TenantBuckets::prefixed("grid-org-").ok_or_else(|| ConfigError(Vec::new()))?);
+        let refused = settled(&[("FILES_TENANT_BUCKET_PREFIX", "Grid_")]).err().map(|wrong| wrong.to_string()).unwrap_or_default();
+        assert!(refused.contains("FILES_TENANT_BUCKET_PREFIX"), "{refused}");
+        Ok(())
     }
 
     #[test]

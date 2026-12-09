@@ -307,7 +307,7 @@ async fn index_embedding_tells_the_outcomes_apart() -> Fallible<()> {
     let text = ["Seite eins.".to_owned()];
     let (busy, asked, _) = stand_in_provider("stand-in/busy").await?;
     assert!(matches!(busy.embed(&text).await, Err(AskError::Busy(message)) if message.contains("Rate limit")));
-    assert_eq!(asked.calls.load(Ordering::SeqCst), 3);
+    assert_eq!(asked.calls.load(Ordering::SeqCst), 4);
     let (busy_once, asked, _) = stand_in_provider("stand-in/busy-once").await?;
     assert_eq!(busy_once.embed(&text).await?.vectors, [stand_in_vector("Seite eins.")]);
     assert_eq!(asked.calls.load(Ordering::SeqCst), 2);

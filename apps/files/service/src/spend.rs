@@ -170,7 +170,7 @@ impl Booker {
     }
 
     async fn book(&self, http: &Client) -> Result<usize, NotBooked> {
-        let unbooked = self.db.unbooked(AT_ONCE).await?;
+        let (mut booking, unbooked) = self.db.unbooked(AT_ONCE).await?;
         let mut reads: BTreeMap<(&str, Uuid), Vec<&Spent>> = BTreeMap::new();
         for spent in &unbooked {
             reads.entry((spent.org.as_str(), spent.document.0)).or_default().push(spent);
@@ -185,11 +185,12 @@ impl Booker {
                     if !answer.status().is_success() {
                         error!(%document, status = answer.status().as_u16(), calls = spent.len(), "the web app refuses this usage for good, and it is dropped");
                     }
-                    self.db.booked(&spent.iter().map(|one| one.id).collect::<Vec<_>>()).await?;
+                    booking.booked(&spent.iter().map(|one| one.id).collect::<Vec<_>>()).await?;
                 }
                 Err(refused) => first_refusal = first_refusal.or(Some(refused.without_url())),
             }
         }
+        booking.done().await?;
         first_refusal.map_or(Ok(unbooked.len()), |refused| Err(refused.into()))
     }
 }

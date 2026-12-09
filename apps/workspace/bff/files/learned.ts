@@ -48,7 +48,10 @@ function coverageOf(learned: FilesLearned): DocumentMetadata['coverage'] | null 
   const { coverage } = learned
   return parseReadingCoverage({
     ...coverage,
+    pages: coverage.pages + coverage.unreadable,
+    not_read: coverage.not_read + coverage.unreadable,
     reasons: {
+      unreadable: coverage.unreadable,
       render_cap: coverage.render_cap,
       vision_failed: coverage.vision_failed,
       transcription_failed: coverage.transcription_failed,

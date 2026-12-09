@@ -1030,6 +1030,7 @@ services:
       FILES_AGENT_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_S3_ENDPOINT: http://seaweedfs:8333
       FILES_S3_BUCKET: ${SEAWEED_BUCKET:-grid-documents}
+      FILES_TENANT_BUCKET_PREFIX: ${SEAWEED_TENANT_BUCKET_PREFIX:-grid-org-}
       FILES_S3_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
       FILES_S3_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
       FILES_S3_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
@@ -1040,6 +1041,7 @@ services:
       GOTENBERG_URL: ${GOTENBERG_URL-http://gotenberg:3000}
       FILES_CONVERTING_AT_ONCE: ${FILES_CONVERTING_AT_ONCE:-2}
       FILES_PAGES_AT_ONCE: ${FILES_PAGES_AT_ONCE:-32}
+      FILES_READ_DEADLINE_SECONDS: ${FILES_READ_DEADLINE_SECONDS:-3600}
       FILES_MODEL_CALLS_AT_ONCE: ${FILES_MODEL_CALLS_AT_ONCE:-64}
       FILES_MODEL_CALLS_PER_KEY: ${FILES_MODEL_CALLS_PER_KEY:-32}
       FILES_PATIENCE: ${FILES_PATIENCE:-1}

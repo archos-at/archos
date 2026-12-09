@@ -1,14 +1,18 @@
 use crate::domain::{
-    Admission, Admitted, Declaration, Declared, Document, DocumentId, File, FileId, Forgotten, Home, HomeUsage, Org, Outcome, PageText, Waiting,
+    Admission, Admitted, Declaration, Declared, Document, DocumentId, Failure, File, FileId, Forgotten, Home, HomeUsage, NotDeclared, Org, Outcome, PageText,
+    Waiting, Wanted,
 };
 use crate::patience::Patience;
 use crate::spend::{Spending, Spent};
 use crate::tell::Listener;
 use crate::understanding::{PageRead, Progress};
-use sqlx::postgres::{PgConnectOptions, PgConnection, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgConnection, PgPoolOptions, PgRow};
 use sqlx::types::Json;
-use sqlx::{AssertSqlSafe, Connection, PgPool, Postgres, Transaction};
+use sqlx::{AssertSqlSafe, Connection, FromRow, PgPool, Postgres, Row, Transaction};
+use std::collections::HashMap;
 use std::time::Duration;
+use tracing::{error, warn};
+use uuid::Uuid;
 
 const SCHEMA: &str = "files";
 const MIGRATIONS_APPLIED: &str = "files._sqlx_migrations";
@@ -24,6 +28,8 @@ const FIRST_DELAY_SECONDS: f64 = 5.0;
 const REFUSED_FIRST: Duration = Duration::from_secs(5);
 const REFUSED_LONGEST: Duration = Duration::from_secs(900);
 const LONGEST_DELAY_SECONDS: f64 = 900.0;
+const TRANSIENT_CLASSES: [&str; 4] = ["08", "53", "57", "58"];
+const TRANSIENT_STATES: [&str; 3] = ["40001", "40P01", "55P03"];
 const ACQUIRE_WITHIN: Duration = Duration::from_secs(10);
 const STATEMENT_TIMEOUT: &str = "30s";
 const WAIT_FOR_A_FORM_MADE_ELSEWHERE: &str = "SET LOCAL statement_timeout = '300s'";
@@ -41,6 +47,10 @@ macro_rules! documents {
     };
 }
 
+const FORGET_WHAT_A_READ_LEARNED: &str = "UPDATE files.document SET learned = NULL, progress = NULL, held = NULL, screened = NULL, screened_with = NULL,
+     failed = NULL, waiting = NULL, waiting_since = NULL, shown_file = NULL, shown_round = NULL, lease_until = NULL, attempts = 0, due = now(),
+     revision = revision + 1, changed = now()
+     WHERE id = ANY($1)";
 const USED: &str = "SELECT coalesce(sum(size), 0)::bigint FROM files.file WHERE org = $1 AND NOT gone";
 const FORGET_DOCUMENTS: &str =
     "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, due = now(), changed = now()";
@@ -67,10 +77,35 @@ pub struct Db {
 
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
-    #[error("database: {0}")]
-    Query(#[from] sqlx::Error),
+    #[error("every database connection of this service is in use: {0}")]
+    Busy(sqlx::Error),
+    #[error("the database cannot be reached now: {0}")]
+    Unreachable(sqlx::Error),
+    #[error("the database refused or returned what this service cannot use: {0}")]
+    Defect(sqlx::Error),
     #[error("database migration: {0}")]
     Migration(#[from] sqlx::migrate::MigrateError),
+}
+
+impl DbError {
+    pub fn is_defect(&self) -> bool {
+        matches!(self, Self::Defect(_) | Self::Migration(_))
+    }
+}
+
+impl From<sqlx::Error> for DbError {
+    fn from(error: sqlx::Error) -> Self {
+        match &error {
+            sqlx::Error::PoolTimedOut => Self::Busy(error),
+            sqlx::Error::Io(_) | sqlx::Error::Tls(_) | sqlx::Error::PoolClosed | sqlx::Error::WorkerCrashed => Self::Unreachable(error),
+            sqlx::Error::Database(refused) if refused.code().is_some_and(|code| transient(&code)) => Self::Unreachable(error),
+            _ => Self::Defect(error),
+        }
+    }
+}
+
+fn transient(sql_state: &str) -> bool {
+    TRANSIENT_CLASSES.iter().any(|class| sql_state.starts_with(class)) || TRANSIENT_STATES.contains(&sql_state)
 }
 
 impl Db {
@@ -289,13 +324,11 @@ impl Db {
         Ok(())
     }
 
-    pub async fn unbooked(&self, most: i64) -> Result<Vec<Spent>, DbError> {
-        Ok(sqlx::query_as::<_, Spent>("SELECT * FROM files.spent ORDER BY id LIMIT $1").bind(most).fetch_all(&self.pool).await?)
-    }
-
-    pub async fn booked(&self, ids: &[i64]) -> Result<(), DbError> {
-        sqlx::query("DELETE FROM files.spent WHERE id = ANY($1)").bind(ids).execute(&self.pool).await?;
-        Ok(())
+    pub async fn unbooked(&self, most: i64) -> Result<(Booking, Vec<Spent>), DbError> {
+        let mut change = self.pool.begin().await?;
+        let unbooked = sqlx::query_as::<_, Spent>("SELECT * FROM files.spent ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED");
+        let spent = unbooked.bind(most).fetch_all(&mut *change).await?;
+        Ok((Booking(change), spent))
     }
 
     pub async fn keep_pages(&self, file: FileId, pages: &[PageText]) -> Result<(), DbError> {
@@ -338,8 +371,8 @@ impl Db {
         Ok(())
     }
 
-    pub async fn forget_pages(&self, file: FileId, numbers: &[i32]) -> Result<(), DbError> {
-        sqlx::query("DELETE FROM files.page WHERE file = $1 AND number = ANY($2)").bind(file).bind(numbers).execute(&self.pool).await?;
+    pub async fn forget_pages(&self, file: FileId) -> Result<(), DbError> {
+        sqlx::query("DELETE FROM files.page WHERE file = $1").bind(file).execute(&self.pool).await?;
         Ok(())
     }
 
@@ -381,24 +414,41 @@ impl Db {
     }
 
     pub async fn declare(&self, new: &Declaration) -> Result<Declared, DbError> {
+        Ok(match self.declare_all(&new.org, std::slice::from_ref(new)).await? {
+            Ok(mut documents) => documents.pop().map_or(Declared::IdTaken, |document| Declared::Known(Box::new(document))),
+            Err(NotDeclared::NoSuchFile) => Declared::NoSuchFile,
+            Err(NotDeclared::IdTaken) => Declared::IdTaken,
+        })
+    }
+
+    pub async fn declare_all(&self, org: &Org, all: &[Declaration]) -> Result<Result<Vec<Document>, NotDeclared>, DbError> {
+        let ids: Vec<Uuid> = all.iter().map(|new| new.id.0).collect();
+        let files: Vec<Uuid> = all.iter().map(|new| new.file.0).collect();
         let mut change = self.pool.begin().await?;
-        let stored = sqlx::query("SELECT FROM files.file WHERE id = $1 AND org = $2 AND NOT gone FOR SHARE")
-            .bind(new.file)
-            .bind(&new.org)
-            .fetch_optional(&mut *change)
+        let stored: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM files.file WHERE id = ANY($1) AND org = $2 AND NOT gone FOR SHARE")
+            .bind(&files)
+            .bind(org)
+            .fetch_all(&mut *change)
             .await?;
-        if stored.is_none() {
-            return Ok(Declared::NoSuchFile);
+        if files.iter().any(|file| !stored.contains(file)) {
+            return Ok(Err(NotDeclared::NoSuchFile));
         }
-        let earlier: Option<i64> = sqlx::query_scalar("DELETE FROM files.forgotten WHERE id = $1 AND org = $2 RETURNING revision")
-            .bind(new.id)
-            .bind(&new.org)
-            .fetch_optional(&mut *change)
-            .await?;
+        let earlier: HashMap<Uuid, i64> = sqlx::query_as("DELETE FROM files.forgotten WHERE id = ANY($1) AND org = $2 RETURNING id, revision")
+            .bind(&ids)
+            .bind(org)
+            .fetch_all(&mut *change)
+            .await?
+            .into_iter()
+            .collect();
+        let wanted = |new: &Declaration| match new.wanted {
+            Wanted::Searchable => "searchable",
+            Wanted::Kept => "kept",
+        };
         sqlx::query(
             "INSERT INTO files.document AS d (id, org, file, scope, name, folder, wanted, round, reading, bulk, revision)
-             SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
-             WHERE EXISTS (SELECT FROM files.file WHERE id = $3 AND org = $2 AND NOT gone)
+             SELECT n.id, $2, n.file, n.scope, n.name, n.folder, n.wanted, n.round, n.reading, n.bulk, n.revision
+             FROM unnest($1::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::integer[], $9::jsonb[], $10::boolean[], $11::bigint[])
+                 AS n (id, file, scope, name, folder, wanted, round, reading, bulk, revision)
              ON CONFLICT (id) DO UPDATE SET file = EXCLUDED.file, scope = EXCLUDED.scope, name = EXCLUDED.name,
                  folder = EXCLUDED.folder, wanted = EXCLUDED.wanted, round = EXCLUDED.round, reading = EXCLUDED.reading,
                  bulk = EXCLUDED.bulk, gone = false, asked = d.asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, delays = 0,
@@ -407,25 +457,49 @@ impl Db {
                AND (d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone)
                    IS DISTINCT FROM (EXCLUDED.file, EXCLUDED.scope, EXCLUDED.name, EXCLUDED.folder, EXCLUDED.wanted, EXCLUDED.round, EXCLUDED.reading, false)",
         )
-        .bind(new.id)
-        .bind(&new.org)
-        .bind(new.file)
-        .bind(&new.scope)
-        .bind(&new.name)
-        .bind(&new.folder)
-        .bind(new.wanted)
-        .bind(new.round)
-        .bind(Json(&new.reading))
-        .bind(new.reading.priority == crate::api::Priority::Bulk)
-        .bind(earlier.map_or(1, |revision| revision + 1))
+        .bind(&ids)
+        .bind(org)
+        .bind(&files)
+        .bind(all.iter().map(|new| new.scope.as_str()).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| new.name.as_str()).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| new.folder.as_str()).collect::<Vec<_>>())
+        .bind(all.iter().map(wanted).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| new.round).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| Json(&new.reading)).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| new.reading.priority == crate::api::Priority::Bulk).collect::<Vec<_>>())
+        .bind(all.iter().map(|new| earlier.get(&new.id.0).map_or(1, |revision| revision + 1)).collect::<Vec<_>>())
         .execute(&mut *change)
         .await?;
+        let found =
+            sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1) AND d.org = $2 AND NOT d.gone"));
+        let mut known = HashMap::new();
+        let mut undecodable = Vec::new();
+        for (id, document) in decoded(found.bind(&ids).bind(org).fetch_all(&mut *change).await?) {
+            match document {
+                Ok(document) => {
+                    known.insert(id, document);
+                }
+                Err(error) => {
+                    warn!(document = %id.0, %error, "what an earlier read learned no longer decodes, and is forgotten so the document is read again");
+                    undecodable.push(id);
+                }
+            }
+        }
+        if !undecodable.is_empty() {
+            sqlx::query(FORGET_WHAT_A_READ_LEARNED).bind(&undecodable).execute(&mut *change).await?;
+            let again = sqlx::query(documents!(
+                "SELECT",
+                "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1) AND d.org = $2 AND NOT d.gone"
+            ));
+            for (id, document) in decoded(again.bind(&undecodable).bind(org).fetch_all(&mut *change).await?) {
+                known.insert(id, document?);
+            }
+        }
+        let Some(declared) = all.iter().map(|new| known.remove(&new.id)).collect::<Option<Vec<_>>>() else {
+            return Ok(Err(NotDeclared::IdTaken));
+        };
         change.commit().await?;
-        Ok(match self.document(&new.org, new.id).await? {
-            Some(document) => Declared::Known(Box::new(document)),
-            None if self.file(&new.org, new.file).await?.is_none() => Declared::NoSuchFile,
-            None => Declared::IdTaken,
-        })
+        Ok(Ok(declared))
     }
 
     pub async fn document(&self, org: &Org, id: DocumentId) -> Result<Option<Document>, DbError> {
@@ -437,11 +511,9 @@ impl Db {
     }
 
     pub async fn documents(&self, org: &Org, ids: &[DocumentId]) -> Result<Vec<Document>, DbError> {
-        let found = sqlx::query_as::<_, Document>(documents!(
-            "SELECT",
-            "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1) AND d.org = $2 AND NOT d.gone"
-        ));
-        Ok(found.bind(ids).bind(org).fetch_all(&self.pool).await?)
+        let found =
+            sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1) AND d.org = $2 AND NOT d.gone"));
+        Ok(readable(found.bind(ids).bind(org).fetch_all(&self.pool).await?))
     }
 
     pub async fn forget_document(&self, org: &Org, id: DocumentId) -> Result<bool, DbError> {
@@ -451,7 +523,7 @@ impl Db {
     }
 
     pub async fn claim(&self, most: i64, lease: Duration) -> Result<Vec<Document>, DbError> {
-        let claimed = sqlx::query_as::<_, Document>(documents!(
+        let claimed = sqlx::query_as::<_, (DocumentId, i64)>(
             "WITH busy AS (
                  SELECT org, count(*) AS running FROM files.document WHERE lease_until > now() GROUP BY org
              ), retried_now AS (
@@ -479,11 +551,55 @@ impl Db {
              )
              UPDATE files.document d
              SET lease_until = now() + make_interval(secs => $2), claim = d.claim + 1, attempts = d.attempts + 1, revision = d.revision + 1, progress = NULL
-             FROM mine, files.file f WHERE d.id = mine.id AND f.id = d.file
-             RETURNING",
-            ""
-        ));
-        Ok(claimed.bind(most).bind(lease.as_secs_f64()).fetch_all(&self.pool).await?)
+             FROM mine WHERE d.id = mine.id
+             RETURNING d.id, d.claim",
+        )
+        .bind(most)
+        .bind(lease.as_secs_f64())
+        .fetch_all(&self.pool)
+        .await?;
+        let ids: Vec<DocumentId> = claimed.iter().map(|(id, _)| *id).collect();
+        let rows = sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1)"));
+        let mut documents = Vec::with_capacity(claimed.len());
+        for (id, read) in decoded(rows.bind(&ids).fetch_all(&self.pool).await?) {
+            match read {
+                Ok(document) => documents.push(document),
+                Err(error) => {
+                    let claim = claimed.iter().find(|(claimed, _)| *claimed == id).map_or(0, |(_, claim)| *claim);
+                    self.forget_or_fail_undecodable(id, claim, &error).await?;
+                }
+            }
+        }
+        Ok(documents)
+    }
+
+    async fn forget_or_fail_undecodable(&self, id: DocumentId, claim: i64, error: &sqlx::Error) -> Result<(), DbError> {
+        let mut change = self.pool.begin().await?;
+        let forgot =
+            sqlx::query(AssertSqlSafe(format!("{FORGET_WHAT_A_READ_LEARNED} AND claim = $2"))).bind(vec![id]).bind(claim).execute(&mut *change).await?;
+        let again = sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = $1"));
+        let decodes = decoded(again.bind(id).fetch_all(&mut *change).await?).into_iter().all(|(_, read)| read.is_ok());
+        if forgot.rows_affected() > 0 && decodes {
+            change.commit().await?;
+            warn!(document = %id.0, %error, "what an earlier read learned no longer decodes, and is forgotten so the document is read again");
+            return Ok(());
+        }
+        change.rollback().await?;
+        error!(document = %id.0, %error, "a claimed document cannot be read from its row, and its read fails");
+        self.fail_undecodable(id, claim).await
+    }
+
+    async fn fail_undecodable(&self, id: DocumentId, claim: i64) -> Result<(), DbError> {
+        sqlx::query(
+            "UPDATE files.document SET failed = $3, attempts = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1, changed = now()
+             WHERE id = $1 AND claim = $2",
+        )
+        .bind(id)
+        .bind(claim)
+        .bind(Failure::Crashed)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn showing(&self, document: &Document) -> Result<(), DbError> {
@@ -580,12 +696,14 @@ impl Db {
             .bind(self.patience.seconds(FIRST_DELAY_SECONDS))
             .bind(self.patience.seconds(LONGEST_DELAY_SECONDS))
             .bind(document.asked),
-            Outcome::Released => sqlx::query(
-                "UPDATE files.document SET lease_until = NULL, attempts = greatest(attempts - 1, 0), due = now(), revision = revision + 1, changed = now()
+            Outcome::Released { attempt_spent } => sqlx::query(
+                "UPDATE files.document SET lease_until = NULL, attempts = CASE WHEN $3 THEN attempts ELSE greatest(attempts - 1, 0) END, due = now(),
+                     revision = revision + 1, changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
-            .bind(document.claim),
+            .bind(document.claim)
+            .bind(attempt_spent),
             Outcome::Failed(failure) => sqlx::query(
                 "UPDATE files.document SET failed = CASE WHEN gone OR asked <> $4 THEN NULL ELSE $3 END, shown = NULL, shown_file = NULL,
                      shown_round = NULL, passages = NULL, learned = NULL, screened = NULL, screened_with = NULL, waiting = NULL, waiting_since = NULL, attempts = 0,
@@ -653,7 +771,7 @@ impl Db {
                  ORDER BY d.changed LIMIT $1"
             ),
         };
-        Ok(sqlx::query_as::<_, Document>(untold).bind(most).bind(listener.name()).fetch_all(&self.pool).await?)
+        Ok(readable(sqlx::query(untold).bind(most).bind(listener.name()).fetch_all(&self.pool).await?))
     }
 
     pub async fn forgotten(&self, listener: Listener, most: i64) -> Result<Vec<Forgotten>, DbError> {
@@ -710,4 +828,27 @@ impl Db {
         );
         Ok(refusals.bind(listener.name()).bind(refused).bind(first.as_secs_f64()).bind(longest.as_secs_f64()).fetch_all(&self.pool).await?)
     }
+}
+
+#[derive(Debug)]
+pub struct Booking(Transaction<'static, Postgres>);
+
+impl Booking {
+    pub async fn booked(&mut self, ids: &[i64]) -> Result<(), DbError> {
+        sqlx::query("DELETE FROM files.spent WHERE id = ANY($1)").bind(ids).execute(&mut *self.0).await?;
+        Ok(())
+    }
+
+    pub async fn done(self) -> Result<(), DbError> {
+        Ok(self.0.commit().await?)
+    }
+}
+
+fn decoded(rows: Vec<PgRow>) -> Vec<(DocumentId, Result<Document, sqlx::Error>)> {
+    rows.into_iter().filter_map(|row| Some((row.try_get("id").ok()?, Document::from_row(&row)))).collect()
+}
+
+fn readable(rows: Vec<PgRow>) -> Vec<Document> {
+    let read = decoded(rows).into_iter().map(|(id, read)| read.inspect_err(|error| error!(document = %id.0, %error, "a document cannot be read from its row")));
+    read.filter_map(Result::ok).collect()
 }
