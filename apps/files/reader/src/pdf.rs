@@ -175,6 +175,16 @@ impl Seen {
     }
 }
 
+fn printed(unicode: BfString) -> String {
+    match unicode {
+        BfString::Char(one) => one.to_string(),
+        BfString::String(many) => many,
+    }
+    .chars()
+    .filter(|one| !one.is_control())
+    .collect()
+}
+
 fn at(transform: Affine, point: Point) -> (f32, f32) {
     let placed = transform * point;
     (placed.x as f32, placed.y as f32)
@@ -292,7 +302,7 @@ impl<'a> Device<'a> for Seen {
             if !shown.holds(x, y) {
                 continue;
             }
-            let Some(text) = glyph.as_unicode() else {
+            let Some(text) = glyph.as_unicode().map(printed).filter(|text| !text.is_empty()) else {
                 self.ink.unmapped_glyphs += 1;
                 continue;
             };
@@ -304,10 +314,7 @@ impl<'a> Device<'a> for Seen {
             self.ink.glyphs += 1;
             self.ink.hidden_glyphs += u32::from(hidden);
             self.glyphs.push(Glyph {
-                text: match text {
-                    BfString::Char(one) => one.to_string(),
-                    BfString::String(many) => many,
-                },
+                text,
                 x,
                 y,
                 advance: advance.unwrap_or(0.0) * scale,

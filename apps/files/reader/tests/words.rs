@@ -11,13 +11,20 @@ fn pdf(size: (f32, f32), rotate: u16, content: &str) -> Vec<u8> {
 }
 
 fn pdf_with(size: (f32, f32), entries: &str, content: &str) -> Vec<u8> {
-    let objects = [
+    written(&[
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [4 0 R] /Count 1 >>".to_owned(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
         format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] {entries} /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>", size.0, size.1),
-        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
-    ];
+        stream(content),
+    ])
+}
+
+fn stream(content: &str) -> String {
+    format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len())
+}
+
+fn written(objects: &[String]) -> Vec<u8> {
     let mut pdf = "%PDF-1.4\n".to_owned();
     let mut offsets = Vec::new();
     for (at, object) in objects.iter().enumerate() {
@@ -210,4 +217,26 @@ fn a_part_lies_within_the_page_or_is_none() {
     assert!(Rect::shares(-0.1, 0.1, 0.2, 0.2).is_none());
     assert!(Rect::shares(f32::NAN, 0.1, 0.2, 0.2).is_none());
     assert_eq!(Rect::shares(0.75, 0.75, 0.25, 0.25), Some(Rect { x0: 0.75, y0: 0.75, x1: 1.0, y1: 1.0 }));
+}
+
+#[test]
+fn a_control_character_a_font_maps_its_glyph_to_is_no_text_and_a_glyph_of_nothing_else_counts_unmapped() -> Outcome {
+    let to_unicode = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def /CMapType 2 def
+1 begincodespacerange <00> <FF> endcodespacerange
+3 beginbfchar <41> <0003> <42> <0042> <43> <00430000> endbfchar
+endcmap CMapName currentdict /CMap defineresource pop end end";
+    let pdf = written(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        "<< /Type /Pages /Kids [4 0 R] /Count 1 >>".to_owned(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>".to_owned(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>".to_owned(),
+        stream(&text(100.0, 700.0, 12.0, "ABC")),
+        stream(to_unicode),
+    ]);
+    let page = Pdf::open(pdf)?.page(1)?;
+    assert_eq!(page.text(), "BC");
+    assert_eq!((page.ink.glyphs, page.ink.unmapped_glyphs), (2, 1));
+    Ok(())
 }
