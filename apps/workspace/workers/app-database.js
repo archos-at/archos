@@ -10,7 +10,7 @@
  */
 
 const postgres = require('postgres').default
-const { namingBeginFailures } = require('./database-unavailable')
+const { namingTransactionFailures } = require('./database-unavailable')
 
 /**
  * @param {NodeJS.ProcessEnv} [env]
@@ -19,7 +19,7 @@ const { namingBeginFailures } = require('./database-unavailable')
 function createSql(env = process.env) {
   const url = env.APP_DATABASE_URL
   if (!url) throw new Error('APP_DATABASE_URL is not defined')
-  return namingBeginFailures(postgres(url, { prepare: false }))
+  return namingTransactionFailures(postgres(url, { prepare: false }))
 }
 
 module.exports = { createSql }

@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { namingBeginFailures } from "../../workers/database-unavailable.js";
+import { namingTransactionFailures } from "../../workers/database-unavailable.js";
 import {
   MissingTenantContextError,
   ORGANIZATION_SETTING,
@@ -154,7 +154,7 @@ export function createDb() {
     throw new Error("APP_DATABASE_URL is not defined");
   }
 
-  client = namingBeginFailures(
+  client = namingTransactionFailures(
     postgres(connectionString, {
       max: resolveDbPoolMax(),
       connect_timeout: 10,

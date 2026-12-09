@@ -59,7 +59,7 @@ const UNAVAILABLE_CODE = new RegExp(`^(${UNAVAILABLE_CODE_PATTERN})$`)
 
 const DATABASE_ONLY_CODE = new RegExp(`^(${[UNAVAILABLE_SQLSTATE_PATTERN, ...UNAVAILABLE_DRIVER_CODES].join('|')})$`)
 
-const DATABASE_ERROR_NAMES = new Set(['PostgresError', 'BeginFailed'])
+const DATABASE_ERROR_NAMES = new Set(['PostgresError', 'TransactionFailed'])
 
 const DRIZZLE_QUERY_PREFIX = 'Failed query: '
 
@@ -94,11 +94,15 @@ function isDatabaseUnavailableCode(code) {
   return UNAVAILABLE_CODE.test(code)
 }
 
-class BeginFailed extends Error {
-  /** @param {unknown} cause */
-  constructor(cause) {
-    super(`Failed to begin a transaction: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
-    this.name = 'BeginFailed'
+class TransactionFailed extends Error {
+  /**
+   * @param {boolean} began
+   * @param {unknown} cause
+   */
+  constructor(began, cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause)
+    super(began ? `A transaction failed outside its body: ${reason}` : `Failed to begin a transaction: ${reason}`, { cause })
+    this.name = 'TransactionFailed'
   }
 }
 
@@ -145,20 +149,29 @@ function databaseUnavailableCode(error) {
  * @param {Sql} sql
  * @returns {Sql}
  */
-function namingBeginFailures(sql) {
+function namingTransactionFailures(sql) {
   return new Proxy(sql, {
     get(target, property, receiver) {
       if (property !== 'begin') return Reflect.get(target, property, receiver)
       return async (/** @type {unknown[]} */ ...args) => {
         const body = /** @type {(tx: unknown) => unknown} */ (args[args.length - 1])
-        let begun = false
+        let began = false
+        /** @type {{ error: unknown } | undefined} */
+        let thrownByBody
         try {
-          return await target.begin(...args.slice(0, -1), (/** @type {unknown} */ tx) => {
-            begun = true
-            return body(tx)
+          return await target.begin(...args.slice(0, -1), async (/** @type {unknown} */ tx) => {
+            began = true
+            try {
+              const result = body(tx)
+              return await (Array.isArray(result) ? Promise.all(result) : result)
+            } catch (error) {
+              thrownByBody = { error }
+              throw error
+            }
           })
         } catch (error) {
-          throw begun ? error : new BeginFailed(error)
+          if (thrownByBody?.error === error || isDatabaseError(error)) throw error
+          throw new TransactionFailed(began, error)
         }
       }
     },
@@ -166,13 +179,13 @@ function namingBeginFailures(sql) {
 }
 
 module.exports = {
-  BeginFailed,
   MAX_CAUSE_DEPTH,
+  TransactionFailed,
   UNAVAILABLE_CODE_PATTERN,
   UNAVAILABLE_DRIVER_CODES,
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
   findCauseCode,
   isDatabaseUnavailableCode,
-  namingBeginFailures,
+  namingTransactionFailures,
 }

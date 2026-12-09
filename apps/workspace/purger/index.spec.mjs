@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPurger } from './index.js'
 import { createFailureStreak, escalationTicks } from '../workers/failure-streak.js'
-import { namingBeginFailures } from '../workers/database-unavailable.js'
+import { namingTransactionFailures } from '../workers/database-unavailable.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -16,7 +16,7 @@ const ESCALATE_AFTER = escalationTicks(60000)
 /** A `postgres` client whose every transaction fails the way a restart does (#802, #803). */
 function unreachable(code = 'EHOSTUNREACH') {
   const down = Object.assign(new Error(`connect ${code} 10.111.223.83:5432 - Local (0.0.0.0:0)`), { code })
-  return namingBeginFailures({ begin: vi.fn().mockRejectedValue(down) })
+  return namingTransactionFailures({ begin: vi.fn().mockRejectedValue(down) })
 }
 
 /** A reachable database with an empty queue: the reap and the claim both find nothing. */

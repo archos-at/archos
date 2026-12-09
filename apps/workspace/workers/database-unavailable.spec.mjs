@@ -6,12 +6,12 @@ import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  BeginFailed,
+  TransactionFailed,
   UNAVAILABLE_DRIVER_CODES,
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
   isDatabaseUnavailableCode,
-  namingBeginFailures,
+  namingTransactionFailures,
 } from './database-unavailable.js'
 import { databaseUnavailableCode as appDatabaseUnavailableCode } from '../bff/db/errors'
 import { classifyConsoleRecord } from '../observability/otel-logs.js'
@@ -53,7 +53,7 @@ describe('databaseUnavailableCode', () => {
 
   it('finds a socket errno under a transaction that failed before its body ran', () => {
     const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
-    expect(databaseUnavailableCode(new BeginFailed(refused))).toBe('ECONNREFUSED')
+    expect(databaseUnavailableCode(new TransactionFailed(false, refused))).toBe('ECONNREFUSED')
   })
 
   it.each(UNAVAILABLE_ERRNOS)('is undefined for a fetch that failed with %s, which is no database', (code) => {
@@ -64,7 +64,7 @@ describe('databaseUnavailableCode', () => {
 
   it('is undefined for a fetch failure thrown inside a transaction body, which began', async () => {
     const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8700'), { code: 'ECONNREFUSED' }) })
-    const sql = namingBeginFailures({ begin: async (body) => body({}) })
+    const sql = namingTransactionFailures({ begin: async (body) => body({}) })
 
     const thrown = await sql.begin(async () => { throw fetchFailed }).catch((error) => error)
 
@@ -75,14 +75,52 @@ describe('databaseUnavailableCode', () => {
   it('names a transaction that failed before its body ran, and passes the mode on', async () => {
     const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
     const begin = vi.fn(async () => { throw refused })
-    const sql = namingBeginFailures({ begin })
+    const sql = namingTransactionFailures({ begin })
 
     const thrown = await sql.begin('read only', async () => undefined).catch((error) => error)
 
     expect(begin).toHaveBeenCalledWith('read only', expect.any(Function))
-    expect(thrown).toBeInstanceOf(BeginFailed)
+    expect(thrown).toBeInstanceOf(TransactionFailed)
     expect(thrown.cause).toBe(refused)
     expect(databaseUnavailableCode(thrown)).toBe('ECONNREFUSED')
+  })
+
+  it('names a connection that dropped after the body ran, before its COMMIT, which postgres.js throws bare', async () => {
+    const reset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+    const sql = namingTransactionFailures({
+      begin: async (body) => {
+        await body({})
+        throw reset
+      },
+    })
+
+    const thrown = await sql.begin(async () => 'written').catch((error) => error)
+
+    expect(thrown).toBeInstanceOf(TransactionFailed)
+    expect(thrown.message).toBe('A transaction failed outside its body: read ECONNRESET')
+    expect(thrown.cause).toBe(reset)
+    expect(databaseUnavailableCode(thrown)).toBe('ECONNRESET')
+  })
+
+  it('passes a database error the driver rethrows at the end through unchanged, so its SQLSTATE stays on top', async () => {
+    const duplicate = Object.assign(new Error('duplicate key value violates unique constraint'), { name: 'PostgresError', code: '23505' })
+    const sql = namingTransactionFailures({
+      begin: async (body) => {
+        await body({})
+        throw duplicate
+      },
+    })
+
+    const thrown = await sql.begin(async () => undefined).catch((error) => error)
+
+    expect(thrown).toBe(duplicate)
+    expect(databaseUnavailableCode(thrown)).toBeUndefined()
+  })
+
+  it('settles a body that answers an array of queries the way postgres.js does, all of them', async () => {
+    const sql = namingTransactionFailures({ begin: async (body) => body({}) })
+
+    await expect(sql.begin(() => [Promise.resolve(1), Promise.resolve(2)])).resolves.toEqual([1, 2])
   })
 
   it('is undefined for a bad query and for anything that is not an error', () => {
@@ -131,10 +169,10 @@ function filesUnder(entry) {
 }
 
 describe('every postgres client we run', () => {
-  it('is wrapped in namingBeginFailures, so a transaction that never began reads as the database', () => {
+  it('is wrapped in namingTransactionFailures, so a transaction the driver failed outside its body reads as the database', () => {
     const served = [...productionSources(UI_ROOT), ...['purger', 'workers'].flatMap(filesUnder).filter(isScript)]
     const bare = served.filter((file) =>
-      callsTo(parseSource(file, UI_ROOT), 'postgres').some((call) => !(ts.isCallExpression(call.parent) && calleeName(call.parent) === 'namingBeginFailures')),
+      callsTo(parseSource(file, UI_ROOT), 'postgres').some((call) => !(ts.isCallExpression(call.parent) && calleeName(call.parent) === 'namingTransactionFailures')),
     )
     expect(bare).toEqual([])
   })

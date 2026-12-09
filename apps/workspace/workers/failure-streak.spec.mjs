@@ -9,7 +9,7 @@ import {
   describeTransportError,
   escalationTicks,
 } from './failure-streak.js'
-import { BeginFailed } from './database-unavailable.js'
+import { TransactionFailed } from './database-unavailable.js'
 
 function recordingLog() {
   return { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -138,7 +138,7 @@ describe('describeTransportError', () => {
 
 describe('databaseOutage', () => {
   it('is a failure for an unreachable database, undefined for anything else', () => {
-    const down = new BeginFailed(Object.assign(new Error('connect EHOSTUNREACH 10.111.223.83:5432'), { code: 'EHOSTUNREACH' }))
+    const down = new TransactionFailed(false, Object.assign(new Error('connect EHOSTUNREACH 10.111.223.83:5432'), { code: 'EHOSTUNREACH' }))
     expect(databaseOutage(down)).toEqual({ kind: 'database unavailable (EHOSTUNREACH)', detail: down.message })
     const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('connect EHOSTUNREACH 10.0.0.1:3000'), { code: 'EHOSTUNREACH' }) })
     expect(databaseOutage(fetchFailed)).toBeUndefined()

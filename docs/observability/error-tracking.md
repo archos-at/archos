@@ -103,10 +103,11 @@ version); `lib/analytics/request-error.ts` builds it with our configuration:
   code across every route. A query that is wrong keeps the default grouping.
   Only a failure a database error carries counts: a socket errno under
   Drizzle's `Failed query`, on an error postgres.js rejected a query with, or
-  under `BeginFailed` (a transaction that failed before its body ran, which
-  `namingBeginFailures` in `workers/database-unavailable.js` names on every
-  client we create). A `fetch` that failed with the same errno is no database
-  outage.
+  under `TransactionFailed` (a transaction the driver failed outside its body:
+  at the connect, at `COMMIT`, or when its connection dropped, which
+  `namingTransactionFailures` in `workers/database-unavailable.js` names on
+  every client we create). A `fetch` that failed with the same errno is no
+  database outage, inside a transaction body or out of one.
 - A file service the BFF cannot reach (`FilesUnreachable`, `bff/files/refusal.ts`)
   is one issue per reason: `$exception_fingerprint`
   `files-unreachable|<reason>`, the API wrapper's
