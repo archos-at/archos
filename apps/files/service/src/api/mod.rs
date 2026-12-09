@@ -187,10 +187,10 @@ mod tests {
             std::fs::write(&apart, described)?;
         }
         let fetched = std::env::var("GITHUB_RUN_ID").map_or_else(
-            |_| "task files:contract writes it in place".to_owned(),
-            |run| format!("gh run download {run} -n files-contract, in the repository root, puts it in place"),
+            |_| "task files:contract puts it and the clients in place".to_owned(),
+            |run| format!("task files:contract:from-ci -- {run} puts it in place"),
         );
-        assert!(same, "{file} is not what the service writes, which is in {WRITTEN_APART}/{file}: {fetched}; then task files:clients, and commit them");
+        assert!(same, "{file} is not what the service writes, which is in {WRITTEN_APART}/{file}: {fetched}, then commit it and the clients");
         Ok(())
     }
 

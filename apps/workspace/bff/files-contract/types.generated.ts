@@ -520,34 +520,6 @@ export type AdoptableObjectErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -555,10 +527,6 @@ export type AdoptableObjectErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type AdoptableObjectError = AdoptableObjectErrors[keyof AdoptableObjectErrors];
@@ -597,14 +565,6 @@ export type DeclareManyErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
      * the id is taken
      */
     409: FilesRefused;
@@ -617,10 +577,6 @@ export type DeclareManyErrors = {
      */
     415: FilesRefused;
     /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
     422: FilesRefused;
@@ -632,10 +588,6 @@ export type DeclareManyErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type DeclareManyError = DeclareManyErrors[keyof DeclareManyErrors];
@@ -670,22 +622,6 @@ export type StatesErrors = {
      */
     403: FilesRefused;
     /**
-     * no such file, document, form or page
-     */
-    404: FilesRefused;
-    /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
      * the body or a file it names is larger than the service takes
      */
     413: FilesRefused;
@@ -693,10 +629,6 @@ export type StatesErrors = {
      * a JSON body without the media type application/json
      */
     415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
     /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
@@ -709,10 +641,6 @@ export type StatesErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type StatesError = StatesErrors[keyof StatesErrors];
@@ -753,34 +681,6 @@ export type ForgetDocumentErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -788,10 +688,6 @@ export type ForgetDocumentErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type ForgetDocumentError = ForgetDocumentErrors[keyof ForgetDocumentErrors];
@@ -832,34 +728,6 @@ export type DocumentErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -867,10 +735,6 @@ export type DocumentErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type DocumentError = DocumentErrors[keyof DocumentErrors];
@@ -911,14 +775,6 @@ export type DeclareErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
      * the id is taken
      */
     409: FilesRefused;
@@ -931,10 +787,6 @@ export type DeclareErrors = {
      */
     415: FilesRefused;
     /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
     422: FilesRefused;
@@ -946,10 +798,6 @@ export type DeclareErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type DeclareError = DeclareErrors[keyof DeclareErrors];
@@ -990,34 +838,6 @@ export type ForgetFileErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -1025,10 +845,6 @@ export type ForgetFileErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type ForgetFileError = ForgetFileErrors[keyof ForgetFileErrors];
@@ -1069,34 +885,6 @@ export type FileErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -1104,10 +892,6 @@ export type FileErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type FileError = FileErrors[keyof FileErrors];
@@ -1154,10 +938,6 @@ export type UploadErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
      * the body stopped arriving
      */
     408: FilesRefused;
@@ -1169,18 +949,6 @@ export type UploadErrors = {
      * the body or a file it names is larger than the service takes
      */
     413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
     /**
      * a defect of the service
      */
@@ -1238,26 +1006,6 @@ export type BytesErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
      * the asked range is not within the file
      */
     416: FilesRefused;
@@ -1273,10 +1021,6 @@ export type BytesErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type BytesError = BytesErrors[keyof BytesErrors];
@@ -1321,18 +1065,6 @@ export type LinkErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
      * the body or a file it names is larger than the service takes
      */
     413: FilesRefused;
@@ -1340,10 +1072,6 @@ export type LinkErrors = {
      * a JSON body without the media type application/json
      */
     415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
     /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
@@ -1356,10 +1084,6 @@ export type LinkErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type LinkError = LinkErrors[keyof LinkErrors];
@@ -1403,34 +1127,6 @@ export type PagesErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -1438,10 +1134,6 @@ export type PagesErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type PagesError = PagesErrors[keyof PagesErrors];
@@ -1483,34 +1175,6 @@ export type PageErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -1518,10 +1182,6 @@ export type PageErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type PageError = PageErrors[keyof PageErrors];
@@ -1569,30 +1229,6 @@ export type PictureErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
     422: FilesRefused;
@@ -1604,10 +1240,6 @@ export type PictureErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type PictureError = PictureErrors[keyof PictureErrors];
@@ -1654,30 +1286,6 @@ export type PageWordsErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
     422: FilesRefused;
@@ -1689,10 +1297,6 @@ export type PageWordsErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type PageWordsError = PageWordsErrors[keyof PageWordsErrors];
@@ -1733,30 +1337,6 @@ export type ThumbnailErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
     422: FilesRefused;
@@ -1768,10 +1348,6 @@ export type ThumbnailErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type ThumbnailError = ThumbnailErrors[keyof ThumbnailErrors];
@@ -1808,38 +1384,6 @@ export type ForgetHomeErrors = {
      */
     403: FilesRefused;
     /**
-     * no such file, document, form or page
-     */
-    404: FilesRefused;
-    /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -1847,10 +1391,6 @@ export type ForgetHomeErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type ForgetHomeError = ForgetHomeErrors[keyof ForgetHomeErrors];
@@ -1891,29 +1431,13 @@ export type PdfErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
      * the body stopped arriving
      */
     408: FilesRefused;
     /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
      * the body or a file it names is larger than the service takes
      */
     413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
     /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
@@ -1926,10 +1450,6 @@ export type PdfErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type PdfError = PdfErrors[keyof PdfErrors];
@@ -1964,38 +1484,6 @@ export type UsageErrors = {
      */
     403: FilesRefused;
     /**
-     * no such file, document, form or page
-     */
-    404: FilesRefused;
-    /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
-     * the body or a file it names is larger than the service takes
-     */
-    413: FilesRefused;
-    /**
-     * a JSON body without the media type application/json
-     */
-    415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
-    /**
-     * a body that does not fit its schema, or a file that cannot be read in the asked form
-     */
-    422: FilesRefused;
-    /**
      * a defect of the service
      */
     500: FilesRefused;
@@ -2003,10 +1491,6 @@ export type UsageErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type UsageError = UsageErrors[keyof UsageErrors];
@@ -2045,18 +1529,6 @@ export type ZipErrors = {
      */
     404: FilesRefused;
     /**
-     * the path does not take this method
-     */
-    405: FilesRefused;
-    /**
-     * the body stopped arriving
-     */
-    408: FilesRefused;
-    /**
-     * the id is taken
-     */
-    409: FilesRefused;
-    /**
      * the body or a file it names is larger than the service takes
      */
     413: FilesRefused;
@@ -2064,10 +1536,6 @@ export type ZipErrors = {
      * a JSON body without the media type application/json
      */
     415: FilesRefused;
-    /**
-     * the asked range is not within the file
-     */
-    416: FilesRefused;
     /**
      * a body that does not fit its schema, or a file that cannot be read in the asked form
      */
@@ -2080,10 +1548,6 @@ export type ZipErrors = {
      * a store or a converter is unavailable, or the answer took too long; ask again
      */
     503: FilesRefused;
-    /**
-     * the organisation would pass its storage limit
-     */
-    507: FilesRefused;
 };
 
 export type ZipError = ZipErrors[keyof ZipErrors];

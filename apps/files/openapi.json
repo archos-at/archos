@@ -75,76 +75,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -157,16 +87,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -242,26 +162,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "409": {
             "description": "the id is taken",
             "content": {
@@ -292,16 +192,6 @@
               }
             }
           },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "422": {
             "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
             "content": {
@@ -324,16 +214,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -399,46 +279,6 @@
               }
             }
           },
-          "404": {
-            "description": "no such file, document, form or page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "413": {
             "description": "the body or a file it names is larger than the service takes",
             "content": {
@@ -451,16 +291,6 @@
           },
           "415": {
             "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
             "content": {
               "application/json": {
                 "schema": {
@@ -491,16 +321,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -577,76 +397,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -659,16 +409,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -753,26 +493,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "409": {
             "description": "the id is taken",
             "content": {
@@ -803,16 +523,6 @@
               }
             }
           },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "422": {
             "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
             "content": {
@@ -835,16 +545,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -912,76 +612,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -994,16 +624,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -1080,76 +700,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -1162,16 +712,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -1300,16 +840,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "408": {
             "description": "the body stopped arriving",
             "content": {
@@ -1332,36 +862,6 @@
           },
           "413": {
             "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
             "content": {
               "application/json": {
                 "schema": {
@@ -1459,76 +959,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -1541,16 +971,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -1662,56 +1082,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "416": {
             "description": "the asked range is not within the file",
             "content": {
@@ -1744,16 +1114,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -1840,36 +1200,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "413": {
             "description": "the body or a file it names is larger than the service takes",
             "content": {
@@ -1882,16 +1212,6 @@
           },
           "415": {
             "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
             "content": {
               "application/json": {
                 "schema": {
@@ -1922,16 +1242,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -2026,76 +1336,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -2108,16 +1348,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -2205,76 +1435,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -2287,16 +1447,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -2431,66 +1581,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "422": {
             "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
             "content": {
@@ -2513,16 +1603,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -2646,66 +1726,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "422": {
             "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
             "content": {
@@ -2728,16 +1748,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -2815,66 +1825,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "422": {
             "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
             "content": {
@@ -2897,16 +1847,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -2966,86 +1906,6 @@
               }
             }
           },
-          "404": {
-            "description": "no such file, document, form or page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -3058,16 +1918,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -3155,16 +2005,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "408": {
             "description": "the body stopped arriving",
             "content": {
@@ -3175,38 +2015,8 @@
               }
             }
           },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "413": {
             "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
             "content": {
               "application/json": {
                 "schema": {
@@ -3237,16 +2047,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -3302,86 +2102,6 @@
               }
             }
           },
-          "404": {
-            "description": "no such file, document, form or page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "the body or a file it names is larger than the service takes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "a body that does not fit its schema, or a file that cannot be read in the asked form",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "500": {
             "description": "a defect of the service",
             "content": {
@@ -3394,16 +2114,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -3480,36 +2190,6 @@
               }
             }
           },
-          "405": {
-            "description": "the path does not take this method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "the body stopped arriving",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "the id is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
           "413": {
             "description": "the body or a file it names is larger than the service takes",
             "content": {
@@ -3522,16 +2202,6 @@
           },
           "415": {
             "description": "a JSON body without the media type application/json",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "416": {
-            "description": "the asked range is not within the file",
             "content": {
               "application/json": {
                 "schema": {
@@ -3562,16 +2232,6 @@
           },
           "503": {
             "description": "a store or a converter is unavailable, or the answer took too long; ask again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refused"
-                }
-              }
-            }
-          },
-          "507": {
-            "description": "the organisation would pass its storage limit",
             "content": {
               "application/json": {
                 "schema": {

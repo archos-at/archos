@@ -66,6 +66,19 @@ tasks:
       - 'cd {{.FILES}} && FILES_WRITE_CONTRACT=1 cargo test --locked -p service --lib api::tests'
       - task: files:clients
 
+  files:contract:from-ci:
+    desc: 'apps/files: put in place the contract and fixture a CI run wrote because the committed ones differ (the artifact files-contract), then the clients: task files:contract:from-ci -- <run-id>'
+    vars:
+      FETCHED: '{{.FILES}}/target/contract-from-ci'
+    preconditions:
+      - sh: test -n "{{.CLI_ARGS}}"
+        msg: 'name the run: task files:contract:from-ci -- <run-id>'
+    cmds:
+      - rm -rf {{.FETCHED}}
+      - gh run download {{.CLI_ARGS}} -n files-contract -D {{.FETCHED}}
+      - cp -R {{.FETCHED}}/. .
+      - task: files:clients
+
   files:clients:
     desc: 'apps/files: generate the clients from apps/files/openapi.json: the agent''s pydantic models (datamodel-code-generator, [tool.datamodel-codegen] in pyproject.toml) and the BFF''s types and zod schemas (@hey-api/openapi-ts, apps/files/clients)'
     cmds:
