@@ -96,6 +96,62 @@ does not take for a picture.
 *Per document*: the reads of the labelled pages of 41 documents, divided by 41.
 Terra finds 8 points more picture facts for ten times luna's cost.
 
+## Measured on dev after the deploy
+
+Dev has run the fixes (#2407, `4bdd9e7d78`) since 20:06 on 2026-12-09. At 20:07–20:08
+the 41 labelled documents were read again with `document-reingest`. Every one
+settled `completed` on a new round. The eval then fetched the stored reads
+(`--fetch --replay`).
+
+**Reading a document again does not reach a page read before.** All 56 labelled
+pages kept their stored read (`files.page.read`) byte for byte. A read of the
+same file takes each page's stored read
+(`apps/files/service/src/read/attempt/reading.rs`, `pages_read`).
+`Understander::pages_told` (`read/understanding/mod.rs`) asks Look
+and Describe only for a page with no stored answer, and clears nothing but
+`not_read`. A page that the rule settled, or that Look judged under the
+threshold, keeps that answer. The new gate therefore reads only a file read for
+the first time. Measured after the reingest, the stored reads give the before
+numbers: 46 % of picture facts, 17 gate misses, and Look kind 43/50, view 27/36,
+storey 1/13.
+
+| page kind | pages with picture facts | gate misses, measured → replayed | luna, measured on dev after the reingest | luna, replayed in #2407 | luna, replayed again |
+|---|---|---|---|---|---|
+| vector floor plans | 11 | 6 → 0 | 21 % | 37 % | 37 % |
+| vector sections, elevations, details | 13 | 1 → 0 | 53 % | 56 % | 56 % |
+| vector site and figure-ground plans | 5 | 1 → 0 | 30 % | 40 % | 40 % |
+| scanned or raster plans, no text layer | 7 | 1 → 0 | 66 % | 84 % | 84 % |
+| photographs | 6 | 0 → 0 | 77 % | 77 % | 77 % |
+| text pages with a drawing or pictures | 7 | 6 → 2 | 8 % | 50 % | 67 % |
+| tables and schedules | 1 | 0 → 0 | 38 % | 25 % | 25 % |
+| forms | 2 | 2 → 2 | 0 % | 0 % | 0 % |
+| **all** | **52** | **17 → 4** | **46 %** | **57 %** | **59 %** |
+
+*Replayed again*: the same `--replay` on the stored reads after the reingest,
+with fresh Look and luna reads, one run. It gives the same Look scores (kind
+49/50, view 34/36, storey 12/13) and misses the same four pages: `1a6bb06e` p2,
+`bb17c13b` p2 and the two forms of `26db8caf`. Luna's fresh reads of the text
+pages find 8 of 12 facts, against 6 of 12 in the first replay. Terra on Describe: 66 %.
+
+Open: the measured after needs the labelled files read without their kept page
+reads. No operation does that. Deleting their `files.page` rows on dev by hand
+would need the owner's yes. Prod's existing documents keep their reads the same way.
+
+### The golden run (AT, dev)
+
+| | run | release | passed | medianSeconds | medianCostUsd |
+|---|---|---|---|---|---|
+| before | `fffd6f38-89a1-4df2-9e37-d01b1b64db2b` | 758 | 28/28 | 11.9 | 0.0243 |
+| after | `48086bd8-2860-44f7-bec8-580c08afdf09` | 758 | 28/28 | 9.7 | 0.0202 |
+
+No case changed its verdict. The same nine checks that do not decide failed in
+both runs: the expected wording in `at-a4`, `at-a7`, `at-b04`, `at-b07` (with its
+citation), `at-b12`, `at-b15`, `at-b16` and `at-b19`. The cases read the released
+base corpus, not the labelled documents. The run shows that the deploy left the
+answers whole; it does not measure the gate.
+
+Model spend: eval USD 0.65, golden run USD 0.56.
+
 ## Picture facts found, per page kind
 
 A picture fact is one only the page image shows: drawn content, or lettering
@@ -212,4 +268,4 @@ Built: 1, 2, 4 (as *every drawing or photo*), 5 and 6, measured in
 - One judge, `anthropic/claude-sonnet-5.5`, settles 66 of 198 facts: the ones string match cannot decide. Two runs per model.
 - The Python pipeline's own gate no longer runs, so its *every page read* column is the comparison, not a measurement of Python.
 - Model spend for building and running the eval: USD 1.23. The replay and its variants: USD 0.66.
-- The after numbers are a replay, not a read on dev: pdfium counts the pictures and linework, Python mirrors the rule, and the read of an unchanged page is the stored one.
+- The after numbers are a replay, not a read on dev: pdfium counts the pictures and linework, Python mirrors the rule, and the read of an unchanged page is the stored one. A reingest on dev does not change that ([Measured on dev after the deploy](#measured-on-dev-after-the-deploy)).
