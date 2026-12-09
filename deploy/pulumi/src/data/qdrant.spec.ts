@@ -154,12 +154,13 @@ describe("the snapshot script's sweep of the bucket", () => {
   };
   const listing = (keys: string[], truncated: boolean): string =>
     `<ListBucketResult><IsTruncated>${truncated}</IsTruncated>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}</ListBucketResult>`;
-  // Runs sweep() against a bucket listed in pages; answers the lines it printed.
-  const sweep = (pages: string[][], retentionDays = 2): string[] => {
-    const answers = pages.map((keys, i) => listing(keys, i < pages.length - 1));
+  const linesPrintedBySweep = (pages: string[][], { serverIgnoresStartAfter = false } = {}): string[] => {
+    const answers = pages.map((keys, i) => listing(keys, serverIgnoresStartAfter || i < pages.length - 1));
+    const firstListing = "http://s3/qdrant-snapshots?list-type=2&prefix=qdrant/snapshots/";
+    const expectedListings = pages.map((_, i) => (i === 0 ? firstListing : `${firstListing}&start-after=${pages[i - 1].at(-1)}`));
     const program = [
       "set -eu -o pipefail",
-      `RETENTION_DAYS=${retentionDays}`,
+      "RETENTION_DAYS=2",
       script.find((l) => l.startsWith("cutoff="))!,
       "failed=0",
       script.find((l) => l.startsWith("fail()"))!,
@@ -167,10 +168,13 @@ describe("the snapshot script's sweep of the bucket", () => {
       fn("expired"),
       fn("sweep"),
       "S3_ENDPOINT=http://s3 S3_BUCKET=qdrant-snapshots SNAPSHOTS_PREFIX=qdrant/snapshots/",
-      'counter=$(mktemp); echo 0 > "$counter"',
+      // sweep() lists in a subshell: only a file counts the pages served across it.
+      'pages_served_file=$(mktemp); echo 0 > "$pages_served_file"',
       `answers=(${answers.map((a) => `'${a}'`).join(" ")})`,
-      // A DELETE answers nothing; each listing the next page. The count lives in a file: sweep() lists in a subshell.
-      's3() { if [ "$1" = -X ]; then return 0; fi; n=$(cat "$counter"); echo $((n + 1)) > "$counter"; printf "%s" "${answers[$n]:-${answers[-1]}}"; }',
+      `expected_listings=(${expectedListings.map((u) => `'${u}'`).join(" ")})`,
+      's3() { if [ "$1" = -X ]; then return 0; fi; n=$(cat "$pages_served_file"); echo $((n + 1)) > "$pages_served_file";',
+      '  [ "$1" = "${expected_listings[$n]:-}" ] || { echo "listed $1, expected ${expected_listings[$n]:-no listing}" >&2; return 1; }',
+      '  printf "%s" "${answers[$n]}"; }',
       "sweep",
       'echo "failed=$failed"',
     ].join("\n");
@@ -180,29 +184,28 @@ describe("the snapshot script's sweep of the bucket", () => {
   it("deletes an expired snapshot of a collection Qdrant no longer lists, and keeps a fresh one", () => {
     const gone = `qdrant/snapshots/office_v0/office_v0-1-${stampOf(9)}.snapshot`;
     const fresh = `qdrant/snapshots/office_v1/office_v1-1-${stampOf(0.1)}.snapshot`;
-    expect(sweep([[gone, fresh]])).toEqual([`swept ${gone}`, "failed=0"]);
+    expect(linesPrintedBySweep([[gone, fresh]])).toEqual([`swept ${gone}`, "failed=0"]);
   });
 
   it("deletes a hand-taken shard snapshot and a checksum past the cutoff", () => {
     const shard = `qdrant/snapshots/office_v1/shards/3/office_v1-shard-3-${stampOf(5)}.snapshot`;
     const checksum = `qdrant/snapshots/office_v1/office_v1-1-${stampOf(5)}.snapshot.checksum`;
-    expect(sweep([[shard, checksum]])).toEqual([`swept ${shard}`, `swept ${checksum}`, "failed=0"]);
+    expect(linesPrintedBySweep([[shard, checksum]])).toEqual([`swept ${shard}`, `swept ${checksum}`, "failed=0"]);
   });
 
   it("leaves a key without a timestamp alone", () => {
-    expect(sweep([["qdrant/snapshots/office_v1/notes.txt"]])).toEqual(["failed=0"]);
+    expect(linesPrintedBySweep([["qdrant/snapshots/office_v1/notes.txt"]])).toEqual(["failed=0"]);
   });
 
   it("follows a truncated listing to its next page", () => {
     const first = `qdrant/snapshots/a/a-1-${stampOf(3)}.snapshot`;
     const second = `qdrant/snapshots/b/b-1-${stampOf(3)}.snapshot`;
-    expect(sweep([[first], [second]])).toEqual([`swept ${first}`, `swept ${second}`, "failed=0"]);
+    expect(linesPrintedBySweep([[first], [second]])).toEqual([`swept ${first}`, `swept ${second}`, "failed=0"]);
   });
 
   it("stops with a failure when a listing does not move past its last key", () => {
     const stuck = `qdrant/snapshots/a/a-1-${stampOf(0.1)}.snapshot`;
-    // Every page is the same truncated one, as from a server that ignores start-after.
-    expect(sweep([[stuck], [stuck], [stuck]]).at(-1)).toBe("failed=1");
+    expect(linesPrintedBySweep([[stuck], [stuck]], { serverIgnoresStartAfter: true }).at(-1)).toBe("failed=1");
   });
 
   it("runs only when every snapshot of the run succeeded", () => {
