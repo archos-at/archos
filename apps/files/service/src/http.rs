@@ -12,7 +12,7 @@ use crate::store::{Bucket, Kept, Store, StoreError};
 use crate::words;
 use crate::zip::{self, Entry, LARGEST_ENTRY};
 use axum::body::Body;
-use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
+use axum::extract::{DefaultBodyLimit, FromRequestParts, MatchedPath, Path, Query, State};
 use axum::http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
@@ -51,7 +51,7 @@ pub struct App {
     pub store: Store,
     pub bucket: Bucket,
     pub wake: Arc<Notify>,
-    pub token: String,
+    pub callers: Callers,
     pub max_bytes: u64,
     pub forms: Forms,
     pub signer: Signer,
@@ -63,6 +63,31 @@ impl App {
         picture::Drawing { forms: &self.forms, db: &self.db, store: &self.store, opened: &self.opened }
     }
 }
+
+#[derive(Debug, Clone)]
+pub struct Callers {
+    pub web: String,
+    pub agent: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Who {
+    Web,
+    Agent,
+}
+
+const AGENT_MAY: [(&str, &str); 10] = [
+    ("GET", "/v1/files/{id}"),
+    ("PUT", "/v1/files/{id}"),
+    ("DELETE", "/v1/files/{id}"),
+    ("GET", "/v1/files/{id}/bytes"),
+    ("GET", "/v1/files/{id}/pages"),
+    ("GET", "/v1/files/{id}/pages/{number}/picture"),
+    ("GET", "/v1/files/{id}/pages/{number}/words"),
+    ("PUT", "/v1/documents/{id}"),
+    ("GET", "/v1/documents/{id}"),
+    ("DELETE", "/v1/documents/{id}"),
+];
 
 #[derive(Debug, OpenApi)]
 #[openapi(info(title = "file service", version = "1"), components(schemas(crate::api::Heard)))]
@@ -99,6 +124,8 @@ pub fn router(app: Arc<App>) -> Router {
 pub enum Refusal {
     #[error("the internal token is missing or wrong")]
     NotAllowed,
+    #[error("this caller may not do that")]
+    NotThisCaller,
     #[error("the header x-organization-id is missing")]
     NoOrganisation,
     #[error(transparent)]
@@ -149,6 +176,7 @@ impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let (status, error) = match &self {
             Self::NotAllowed => (StatusCode::UNAUTHORIZED, RefusalCode::NotAllowed),
+            Self::NotThisCaller => (StatusCode::FORBIDDEN, RefusalCode::NotAllowed),
             Self::NoOrganisation
             | Self::BadName(_)
             | Self::BadDocumentName
@@ -204,6 +232,7 @@ impl IntoResponse for Refusal {
 #[derive(Debug)]
 struct Caller {
     org: Org,
+    who: Who,
 }
 
 impl FromRequestParts<Arc<App>> for Caller {
@@ -212,11 +241,18 @@ impl FromRequestParts<Arc<App>> for Caller {
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Refusal> {
         let header = |name: &str| parts.headers.get(name).and_then(|value| value.to_str().ok());
         let shown = header(TOKEN).ok_or(Refusal::NotAllowed)?;
-        if !bool::from(shown.as_bytes().ct_eq(app.token.as_bytes())) {
-            return Err(Refusal::NotAllowed);
+        let same = |token: &str| bool::from(shown.as_bytes().ct_eq(token.as_bytes()));
+        let who = match (same(&app.callers.web), same(&app.callers.agent)) {
+            (true, _) => Who::Web,
+            (false, true) => Who::Agent,
+            (false, false) => return Err(Refusal::NotAllowed),
+        };
+        let route = parts.extensions.get::<MatchedPath>().map(MatchedPath::as_str);
+        if who == Who::Agent && !AGENT_MAY.iter().any(|&(method, path)| method == parts.method.as_str() && Some(path) == route) {
+            return Err(Refusal::NotThisCaller);
         }
         let org = header(ORGANISATION).ok_or(Refusal::NoOrganisation)?;
-        Ok(Self { org: Org::parse(org)? })
+        Ok(Self { org: Org::parse(org)?, who })
     }
 }
 
@@ -229,6 +265,9 @@ async fn upload(
     headers: HeaderMap,
     body: Body,
 ) -> Result<(StatusCode, Json<File>), Refusal> {
+    if caller.who != Who::Web && (wanted.adopt.is_some() || wanted.adopt_bucket.is_some()) {
+        return Err(Refusal::NotThisCaller);
+    }
     let id = FileId(id);
     let home = Home::parse(&wanted.home)?;
     let elsewhere = match wanted.adopt_bucket.as_deref() {

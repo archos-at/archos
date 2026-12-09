@@ -1,4 +1,4 @@
-use crate::world::{Fallible, HOME, Proof, Service, Settings, TOKEN, World, searchable};
+use crate::world::{Fallible, HOME, Proof, Service, Settings, WEB, World, searchable};
 use reqwest::StatusCode;
 use serde_json::Value;
 use std::time::{Duration, Instant};
@@ -62,7 +62,7 @@ async fn uploads_that_must_not_be_kept_leave_nothing_behind() -> Proof {
 
     let mut wire = TcpStream::connect(service.base.trim_start_matches("http://")).await?;
     let head = format!(
-        "PUT {} HTTP/1.1\r\nhost: proof\r\nx-internal-token: {TOKEN}\r\nx-organization-id: {OFFICE}\r\ncontent-length: {CUT_OFF_LENGTH}\r\n\r\n",
+        "PUT {} HTTP/1.1\r\nhost: proof\r\nx-internal-token: {WEB}\r\nx-organization-id: {OFFICE}\r\ncontent-length: {CUT_OFF_LENGTH}\r\n\r\n",
         upload_path(Uuid::new_v4())
     );
     wire.write_all(head.as_bytes()).await?;
@@ -79,13 +79,13 @@ async fn uploads_that_must_not_be_kept_leave_nothing_behind() -> Proof {
     assert_eq!(unnamed.0, StatusCode::BAD_REQUEST, "a document without a name");
     assert_eq!(world.documents().await?.len(), 0, "a refused declaration leaves no row");
 
-    let both = [("x-internal-token", TOKEN), ("x-organization-id", OFFICE)];
+    let both = [("x-internal-token", WEB), ("x-organization-id", OFFICE)];
     assert_eq!(
         refused(&world, &service, &[("x-internal-token", "wrong"), ("x-organization-id", OFFICE)]).await?,
         (StatusCode::UNAUTHORIZED, Some("not_allowed".to_owned()))
     );
     assert_eq!(refused(&world, &service, &[("x-organization-id", OFFICE)]).await?, (StatusCode::UNAUTHORIZED, Some("not_allowed".to_owned())));
-    assert_eq!(refused(&world, &service, &[("x-internal-token", TOKEN)]).await?, (StatusCode::BAD_REQUEST, Some("bad_request".to_owned())));
+    assert_eq!(refused(&world, &service, &[("x-internal-token", WEB)]).await?, (StatusCode::BAD_REQUEST, Some("bad_request".to_owned())));
     assert_eq!(refused(&world, &service, &both).await?.0, StatusCode::CREATED, "the same request with both headers is accepted");
     let stranger = world.desk(&service, STRANGER);
     assert_eq!(stranger.file(id).await?.0, StatusCode::NOT_FOUND, "another organisation does not see the file");

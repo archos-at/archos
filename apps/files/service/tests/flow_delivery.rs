@@ -29,6 +29,7 @@ use stand_in::pdf_of;
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 const TOKEN: &str = "delivery-token";
+const WEB: &str = "delivery-web";
 const PLATFORM_KEY: &str = "delivery-platform-key";
 const OFFICE_KEY: &str = "sk-office-7f3a9c2e5b1d4e8a";
 const ORG: &str = "org_delivery";
@@ -293,6 +294,8 @@ impl World {
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_WEB_TOKEN", WEB.to_owned()),
+            ("FILES_AGENT_TOKEN", "delivery-agent".to_owned()),
             ("FILES_S3_ENDPOINT", endpoint),
             ("FILES_S3_BUCKET", bucket),
             ("FILES_S3_ACCESS_KEY", "delivery".to_owned()),
@@ -326,7 +329,7 @@ impl World {
     }
 
     fn ask_as(&self, org: &str, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", TOKEN).header("x-organization-id", org)
+        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", WEB).header("x-organization-id", org)
     }
 
     async fn upload(&self, org: &str, id: Uuid, media: &str, bytes: Vec<u8>) -> Fallible<()> {

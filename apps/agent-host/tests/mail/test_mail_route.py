@@ -24,6 +24,7 @@ RAW = (Path(__file__).parent / "fixtures" / "outlook-reply-de.eml").read_bytes()
 @pytest.fixture
 def service(monkeypatch) -> StandIn:
     stand_in = stand_in_file_service(monkeypatch)
+    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     stand_in.hold(data=RAW, media="message/rfc822", organisation=OFFICE)
     return stand_in
 

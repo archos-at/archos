@@ -87,7 +87,7 @@ interface Asked {
 
 async function ask(organizationId: string, route: Route, asked: Asked = {}): Promise<Response> {
   const headers: Record<string, string> = {
-    ...internalServiceHeaders(filesUrl()),
+    ...internalServiceHeaders(filesUrl(), 'FILES_TOKEN'),
     [ORGANIZATION_HEADER]: organizationId,
     ...asked.headers,
   }

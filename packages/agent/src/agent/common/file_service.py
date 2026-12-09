@@ -13,7 +13,6 @@ import httpx
 from pydantic import BaseModel
 from pydantic import ValidationError
 
-from agent.common import bff_http
 from agent.common.files_contract import ALREADY_STORED
 from agent.common.files_contract import NO_SUCH_FILE
 from agent.common.files_contract import Declared
@@ -25,6 +24,7 @@ from agent.common.files_contract import PageText
 from agent.common.files_contract import PageWords
 
 URL_ENV = "FILES_URL"
+TOKEN_ENV = "FILES_TOKEN"
 TOKEN_HEADER = "x-internal-token"
 ORGANISATION_HEADER = "x-organization-id"
 
@@ -71,11 +71,11 @@ def base_url() -> str | None:
 
 
 def _configured() -> tuple[str, str]:
-    url, token = base_url(), bff_http.internal_token()
+    url, token = base_url(), os.environ.get(TOKEN_ENV) or None
     if not url:
         raise FileServiceNotConfiguredError(f"{URL_ENV} is not configured")
     if not token:
-        raise FileServiceNotConfiguredError(f"{bff_http.INTERNAL_TOKEN_ENV} is not configured")
+        raise FileServiceNotConfiguredError(f"{TOKEN_ENV} is not configured")
     return url, token
 
 

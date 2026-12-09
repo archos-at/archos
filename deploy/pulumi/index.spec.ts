@@ -54,8 +54,8 @@ describe("the program constructs in the split topology", () => {
     );
   });
 
-  it("creates the filer's Postgres database and the nightly base backup", () => {
-    expect(named("kubernetes:postgresql.cnpg.io/v1:Database")).toEqual(["pg-seaweedfs-filer-db"]);
+  it("creates the filer's and the file service's Postgres databases and the nightly base backup", () => {
+    expect(named("kubernetes:postgresql.cnpg.io/v1:Database").sort()).toEqual(["pg-files-db", "pg-seaweedfs-filer-db"]);
     expect(named("kubernetes:postgresql.cnpg.io/v1:ScheduledBackup")).toEqual([
       "pg-scheduled-backup",
     ]);

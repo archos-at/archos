@@ -13,15 +13,15 @@ function homeNamed(kind, id) {
 }
 
 /**
- * @param {{ filesUrl: string, internalToken: string, fetchImpl?: typeof fetch }} options
+ * @param {{ filesUrl: string, filesToken: string, fetchImpl?: typeof fetch }} options
  * @returns {(organizationId: string, home: string) => Promise<void>}
  */
-function createForgetHome({ filesUrl, internalToken, fetchImpl = fetch }) {
+function createForgetHome({ filesUrl, filesToken, fetchImpl = fetch }) {
   return async function forgetHome(organizationId, home) {
     const res = await fetchImpl(`${filesUrl}/v1/homes/${encodeURIComponent(home)}`, {
       method: 'DELETE',
       headers: {
-        'x-internal-token': internalToken,
+        'x-internal-token': filesToken,
         'x-organization-id': organizationId,
       },
       signal: AbortSignal.timeout(FORGET_TIMEOUT_MS),

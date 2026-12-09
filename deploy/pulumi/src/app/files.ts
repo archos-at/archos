@@ -50,8 +50,10 @@ export function filesEnv(w: AppWiring): EnvVar[] {
   const { cfg } = w;
   return [
     { name: "FILES_LISTEN", value: `0.0.0.0:${FILES.port}` },
-    srefAs("FILES_DATABASE_URL", "APP_MIGRATION_DATABASE_URL"),
+    sref("FILES_DATABASE_URL"),
     sref("INTERNAL_API_TOKEN"),
+    sref("FILES_WEB_TOKEN"),
+    sref("FILES_AGENT_TOKEN"),
     { name: "FILES_S3_ENDPOINT", value: w.seaweedInternalEndpoint },
     { name: "FILES_S3_BUCKET", value: cfg.seaweedfs.bucket },
     { name: "FILES_S3_ACCESS_KEY", value: cfg.seaweedfs.accessKey },

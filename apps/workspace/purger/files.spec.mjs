@@ -24,7 +24,7 @@ describe('homeNamed', () => {
 describe('createForgetHome', () => {
   it('asks the file service to forget the home, as the organization, with the internal token', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({ ok: true, status: 204 })
-    const forgetHome = createForgetHome({ filesUrl: 'http://files:8700', internalToken: 'tok', fetchImpl })
+    const forgetHome = createForgetHome({ filesUrl: 'http://files:8700', filesToken: 'tok', fetchImpl })
 
     await forgetHome('org1', 'project.p1')
 
@@ -37,7 +37,7 @@ describe('createForgetHome', () => {
 
   it('throws when the service does not confirm, so the queue row retries', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 503 })
-    const forgetHome = createForgetHome({ filesUrl: 'http://files:8700', internalToken: 'tok', fetchImpl })
+    const forgetHome = createForgetHome({ filesUrl: 'http://files:8700', filesToken: 'tok', fetchImpl })
 
     await expect(forgetHome('org1', 'chat.c1')).rejects.toThrow(/answered 503 when asked to forget chat\.c1/)
   })

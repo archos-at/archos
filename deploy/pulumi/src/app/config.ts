@@ -2,7 +2,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
 import { APP_DEFAULTS, LANGFUSE, PORT, QDRANT } from "../constants";
-import { APP_DB, CHECKPOINTS_DB, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
+import { APP_DB, CHECKPOINTS_DB, FILES_DB, FILES_ROLE, JOBS_DB, RUNTIME_ROLE, type Postgres } from "../data/postgres";
 import { FRONTEND_DRAIN_SECONDS, secretChecksum } from "../platform/rollout";
 import { frontendLangfuseEnv, LANGFUSE_SECRETS_NAME, LANGFUSE_SECRET_KEYS } from "../platform/langfuse";
 import { logicalName, objectName } from "../names";
@@ -85,6 +85,8 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     INTERNAL_API_TOKEN: cfg.internal.apiToken,
     ADMIN_TOKEN: cfg.internal.adminToken,
     CORPUS_EXPORT_TOKEN: cfg.internal.corpusExportToken,
+    FILES_WEB_TOKEN: cfg.internal.filesWebToken,
+    FILES_AGENT_TOKEN: cfg.internal.filesAgentToken,
     INBOUND_MAIL_SIGNING_KEYS: cfg.inboundMail.signingKeys,
     JOB_PAYLOAD_KEK: cfg.internal.jobPayloadKek,
     WEB_PUSH_VAPID_PRIVATE_KEY: cfg.webPush.privateKey,
@@ -105,6 +107,7 @@ export function buildSecrets(w: AppWiring): AppSecrets {
       as: { user: RUNTIME_ROLE, password: cfg.postgres.runtimePassword },
     }),
     APP_MIGRATION_DATABASE_URL: w.dsn({ db: APP_DB, via: "direct" }),
+    FILES_DATABASE_URL: w.dsn({ db: FILES_DB, via: "direct", as: { user: FILES_ROLE, password: cfg.postgres.filesPassword } }),
     QDRANT_API_KEY: cfg.qdrant.apiKey,
   };
 
@@ -131,6 +134,12 @@ export function srefAs(name: string, key: string): EnvVar {
 export const BACKEND_URL = `http://${API_TIER}:${PORT.backend}`;
 
 export const BACKEND_CHAT_URL = `http://${CHAT_TIER}:${PORT.backend}`;
+
+export type FilesCaller = "web" | "agent";
+
+export function filesCallerEnv(caller: FilesCaller): EnvVar[] {
+  return [...filesUrlEnv(), srefAs("FILES_TOKEN", caller === "web" ? "FILES_WEB_TOKEN" : "FILES_AGENT_TOKEN")];
+}
 
 export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workload: ModelWorkload = "chat"): EnvVar[] {
   const { cfg } = w;
@@ -205,7 +214,7 @@ export function chatEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w),
     ...codeRunnerEnv(w.codeRunnerUrl),
-    ...filesUrlEnv(),
+    ...filesCallerEnv("agent"),
     { name: "PROCESS_ROLE", value: "chat" },
   ];
 }
@@ -213,7 +222,7 @@ export function chatEnv(w: AppWiring): EnvVar[] {
 export function apiEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "backend-api").filter((e) => !(typeof e.name === "string" && CHAT_ONLY_ENV.has(e.name))),
-    ...filesUrlEnv(),
+    ...filesCallerEnv("agent"),
     { name: "PROCESS_ROLE", value: "api" },
   ];
 }
@@ -222,7 +231,7 @@ export function workerEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "grid-agent-worker", "research"),
     ...codeRunnerEnv(w.codeRunnerUrl),
-    ...filesUrlEnv(),
+    ...filesCallerEnv("agent"),
     { name: "PROCESS_ROLE", value: "worker" },
     { name: "RESEARCH_WORKERS", value: String(w.cfg.agentWorker.concurrency) },
   ];
@@ -257,7 +266,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "FRONTEND_REPLICAS", value: String(cfg.frontend.minReplicas) },
     sref("APP_DATABASE_URL"),
     sref("INTERNAL_API_TOKEN"),
-    ...filesUrlEnv(),
+    ...filesCallerEnv("web"),
     sref("ADMIN_TOKEN"),
     sref("CORPUS_EXPORT_TOKEN"),
     sref("INBOUND_MAIL_SIGNING_KEYS"),
@@ -332,7 +341,7 @@ export function purgerEnv(w: AppWiring): EnvVar[] {
     { name: "BACKEND_URL", value: BACKEND_URL },
     { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
     sref("INTERNAL_API_TOKEN"),
-    ...filesUrlEnv(),
+    ...filesCallerEnv("web"),
     sref("WORKOS_API_KEY"),
     ...langfuseApiEnv(cfg),
     { name: "PURGER_POLL_INTERVAL_MS", value: String(APP_DEFAULTS.purgerPollMs) },

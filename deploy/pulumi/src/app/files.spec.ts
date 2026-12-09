@@ -186,9 +186,16 @@ describe("files", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("migrates on a direct owner connection to the app database, never through the transaction pooler", async () => {
+  it("connects as its own role to its own database, never as the app database's owner", async () => {
     const database = env.find((e) => e.name === "FILES_DATABASE_URL");
-    expect(database?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "APP_MIGRATION_DATABASE_URL" });
+    expect(database?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_DATABASE_URL" });
+    expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "APP_MIGRATION_DATABASE_URL")).toBe(false);
+  });
+
+  it("knows the web app and the agent each by its own token", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(value("FILES_WEB_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_WEB_TOKEN" });
+    expect(value("FILES_AGENT_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_AGENT_TOKEN" });
   });
 
   it("reads and writes the bucket the web app's documents are in, as the web app's write identity", async () => {

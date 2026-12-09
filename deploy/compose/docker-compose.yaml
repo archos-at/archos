@@ -97,6 +97,8 @@ services:
       # organization, the second as `platform`. No Python process holds an
       # object-store credential.
       FILES_URL: ${FILES_URL:-http://files:8700}
+      # The agent's own token to it, which reaches only the routes the agent reads and writes by.
+      FILES_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
       # The two addresses of the object store, and no key to it: a URL this tier
       # is handed must point at one of them (agent_host/object_store_url.py).
       SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
@@ -628,6 +630,7 @@ services:
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # Every byte an office stores, and every reading of it, goes through the file service.
       - FILES_URL=${FILES_URL:-http://files:8700}
+      - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
       # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}
@@ -871,6 +874,7 @@ services:
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # A purged project's and chat's files are forgotten by the file service.
       - FILES_URL=${FILES_URL:-http://files:8700}
+      - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       - WORKOS_API_KEY=${WORKOS_API_KEY}
       - PURGER_POLL_INTERVAL_MS=${PURGER_POLL_INTERVAL_MS:-60000}
     networks:
@@ -1020,8 +1024,10 @@ services:
     build:
       context: ../../apps/files
     environment:
-      FILES_DATABASE_URL: ${APP_MIGRATION_DATABASE_URL:-postgresql://agent:aiq_dev@postgres:5432/app}  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD below)
+      FILES_DATABASE_URL: ${FILES_DATABASE_URL:-postgresql://files:files_dev@postgres:5432/files}  # pragma: allowlist secret (local compose default, the role init-db.sql makes)
       INTERNAL_API_TOKEN: *internal-api-token
+      FILES_WEB_TOKEN: ${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
+      FILES_AGENT_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_S3_ENDPOINT: http://seaweedfs:8333
       FILES_S3_BUCKET: ${SEAWEED_BUCKET:-grid-documents}
       FILES_S3_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
@@ -1061,7 +1067,7 @@ services:
       # The only way into gotenberg; see that service.
       - gotenberg-internal
     depends_on:
-      postgres-rename-roles:
+      files-db:
         condition: service_completed_successfully
       seaweedfs-init:
         condition: service_completed_successfully
@@ -1164,6 +1170,29 @@ services:
       ROLE_PASSWORD: aiq_dev  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD above)
     volumes:
       - ../postgres/rename-legacy-names.sh:/rename-legacy-names.sh:ro
+    networks:
+      - app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # The file service's role and database on a volume made before init-db.sql
+  # had them; the same statements, so a fresh volume finds both there already.
+  files-db:
+    image: postgres:16-alpine
+    command:
+      - sh
+      - -c
+      - >-
+        psql -v ON_ERROR_STOP=1 -c "DO \$$\$$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'files') THEN CREATE ROLE files LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'files_dev'; END IF; END \$$\$$;"
+        && psql -v ON_ERROR_STOP=1 -tAc "SELECT 1 FROM pg_database WHERE datname = 'files'" | grep -q 1
+        || psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE files OWNER files"
+    environment:
+      PGHOST: postgres
+      PGUSER: agent
+      PGDATABASE: app
+      PGPASSWORD: aiq_dev  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD above)
     networks:
       - app
     depends_on:

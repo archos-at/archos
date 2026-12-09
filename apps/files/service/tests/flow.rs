@@ -27,6 +27,8 @@ use stand_in::pdf_of;
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 const TOKEN: &str = "flow-token";
+const WEB: &str = "flow-web";
+const AGENT: &str = "flow-agent";
 const ORG: &str = "org_flow";
 const DENSE_SIZE: usize = 3072;
 const LOOK: Duration = Duration::from_millis(20);
@@ -195,6 +197,8 @@ impl World {
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_WEB_TOKEN", WEB.to_owned()),
+            ("FILES_AGENT_TOKEN", AGENT.to_owned()),
             ("FILES_S3_ENDPOINT", endpoint),
             ("FILES_S3_BUCKET", bucket),
             ("FILES_S3_ACCESS_KEY", "flow".to_owned()),
@@ -224,7 +228,11 @@ impl World {
     }
 
     fn ask(&self, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", TOKEN).header("x-organization-id", ORG)
+        self.ask_as(WEB, method, path)
+    }
+
+    fn ask_as(&self, token: &str, method: Method, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", token).header("x-organization-id", ORG)
     }
 
     async fn answer(&self, request: RequestBuilder) -> Fallible<(StatusCode, Value)> {
@@ -468,6 +476,15 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
 
     let into_corpus = world.ask(Method::PUT, &format!("/v1/documents/{}", Uuid::new_v4())).json(&as_document("base_corpus", "Fremd.pdf", "", "searchable", 0));
     assert_eq!(world.answer(into_corpus).await?.0, StatusCode::BAD_REQUEST, "an office declares nothing into the shared corpus");
+    let as_agent = |method, path: String| world.answer(world.ask_as(AGENT, method, &path));
+    assert_eq!(as_agent(Method::GET, format!("/v1/documents/{first}")).await?.0, StatusCode::OK, "the agent reads a document");
+    assert_eq!(as_agent(Method::GET, format!("/v1/files/{file}/pages")).await?.0, StatusCode::OK, "the agent reads its pages");
+    let (status, refusal) = as_agent(Method::POST, format!("/v1/files/{file}/link")).await?;
+    assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::FORBIDDEN, "not_allowed"), "the agent makes no browser link");
+    let adopting = world.ask_as(AGENT, Method::PUT, &format!("/v1/files/{}?home=project:kinds&adopt=objects/elsewhere", Uuid::new_v4()));
+    assert_eq!(world.answer(adopting).await?.0, StatusCode::FORBIDDEN, "the agent adopts no object of the store");
+    let stranger = world.ask_as(TOKEN, Method::GET, &format!("/v1/documents/{first}"));
+    assert_eq!(world.answer(stranger).await?.0, StatusCode::UNAUTHORIZED, "the token the service sends with is not one it takes");
     let unchanged = world.declare(first, declared).await?;
     assert_eq!(number_of(&unchanged, "revision"), number_of(&found, "revision"), "the same declaration changes nothing");
     assert!(number_of(&asked, "revision") < number_of(&found, "revision"));

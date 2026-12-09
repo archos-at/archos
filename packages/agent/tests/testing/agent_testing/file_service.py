@@ -16,7 +16,6 @@ from typing import Any
 import pytest
 
 from agent import project_context
-from agent.common import bff_http
 from agent.common import file_service
 
 CONTRACT = Path(__file__).resolve().parents[5] / "apps" / "files" / "openapi.json"
@@ -281,7 +280,7 @@ def stand_in_file_service(monkeypatch: pytest.MonkeyPatch) -> StandIn:
     stand_in = StandIn(url=f"http://127.0.0.1:{server.server_address[1]}")
     handler.stand_in = stand_in
     monkeypatch.setenv(file_service.URL_ENV, stand_in.url)
-    monkeypatch.setenv(bff_http.INTERNAL_TOKEN_ENV, TOKEN)
+    monkeypatch.setenv(file_service.TOKEN_ENV, TOKEN)
     monkeypatch.setattr(project_context, "get_organization_id_from_context", lambda: ORGANISATION)
     return stand_in
 

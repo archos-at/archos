@@ -66,6 +66,7 @@ def kept(service):
 
 @pytest.fixture
 def files(monkeypatch, listed):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     return stand_in_file_service(monkeypatch)
 
 

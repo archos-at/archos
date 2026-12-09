@@ -11,7 +11,6 @@ from agent_testing.file_service import stand_in_file_service
 from agent_testing.file_service import word
 from agent_testing.file_service import words
 
-from agent.common import bff_http
 from agent.common import file_service
 from agent.common import stored_file
 from agent.common.stored_file import StoredFile
@@ -81,7 +80,7 @@ def test_a_file_that_states_no_length_is_still_bounded(service: StandIn) -> None
         (lambda service, monkeypatch: setattr(service, "down", True), "read_failed"),
         (lambda service, monkeypatch: monkeypatch.delenv(file_service.URL_ENV), "no_store"),
         (lambda service, monkeypatch: monkeypatch.setenv(file_service.URL_ENV, "http://127.0.0.1:9"), "read_failed"),
-        (lambda service, monkeypatch: monkeypatch.setenv(bff_http.INTERNAL_TOKEN_ENV, "wrong"), "read_failed"),
+        (lambda service, monkeypatch: monkeypatch.setenv(file_service.TOKEN_ENV, "wrong"), "read_failed"),
     ],
     ids=["no such file", "service down", "no FILES_URL", "nothing listening", "wrong token"],
 )

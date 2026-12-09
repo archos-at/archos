@@ -117,6 +117,7 @@ async def test_an_image_no_reader_can_decode_is_not_found_as_a_page(service):
 async def test_the_office_is_the_turns_when_no_route_names_one(service, monkeypatch):
     monkeypatch.undo()
     service = stand_in_file_service(monkeypatch)
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-token")
     service.hold(pictures={1: jpeg()})
     monkeypatch.setattr(view_image.bff_http, "get_json", lambda path, **_kw: {"fileId": FILE_ID})
 

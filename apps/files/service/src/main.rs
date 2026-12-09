@@ -88,7 +88,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         store,
         bucket: config.bucket.clone(),
         wake,
-        token: config.token,
+        callers: config.callers,
         max_bytes: config.max_bytes,
         forms,
         signer,

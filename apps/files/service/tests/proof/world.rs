@@ -35,6 +35,7 @@ pub type Fallible<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 pub type Proof = Fallible<()>;
 
 pub const TOKEN: &str = "proof-token";
+pub const WEB: &str = "proof-web";
 pub const HOME: &str = "project:proof";
 const DENSE_SIZE: usize = 3072;
 const SCROLLED_AT_ONCE: u32 = 2000;
@@ -411,6 +412,8 @@ impl World {
         let settings = vec![
             ("FILES_DATABASE_URL", self.database_url.clone()),
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_WEB_TOKEN", WEB.to_owned()),
+            ("FILES_AGENT_TOKEN", "proof-agent".to_owned()),
             ("FILES_S3_ENDPOINT", self.endpoint.clone()),
             ("FILES_S3_BUCKET", self.bucket.clone()),
             ("FILES_S3_ACCESS_KEY", "proof".to_owned()),
@@ -768,7 +771,7 @@ impl Desk {
     }
 
     pub fn ask(&self, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", TOKEN).header("x-organization-id", self.org)
+        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", WEB).header("x-organization-id", self.org)
     }
 
     pub async fn upload(&self, file: Uuid, more: &str, body: Bytes) -> Fallible<Response> {

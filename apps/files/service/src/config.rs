@@ -1,4 +1,5 @@
 use crate::embedding::{DEFAULT_MODEL, Embedding};
+use crate::http::Callers;
 use crate::index::Servers;
 use crate::observe::Sink;
 use crate::patience::Patience;
@@ -23,6 +24,7 @@ pub struct Config {
     pub listen: SocketAddr,
     pub database_url: String,
     pub token: String,
+    pub callers: Callers,
     pub bucket: Bucket,
     pub at_once: usize,
     pub db_connections: u32,
@@ -63,6 +65,7 @@ impl Config {
         };
         let database_url = needed("FILES_DATABASE_URL");
         let token = needed("INTERNAL_API_TOKEN");
+        let callers = Callers { web: needed("FILES_WEB_TOKEN"), agent: needed("FILES_AGENT_TOKEN") };
         let bucket = Bucket {
             endpoint: needed("FILES_S3_ENDPOINT"),
             name: needed("FILES_S3_BUCKET"),
@@ -169,6 +172,9 @@ impl Config {
                 "FILES_CONVERTING_AT_ONCE ({converting_at_once}) must stay below FILES_DB_CONNECTIONS ({db_connections}): each conversion holds a connection while it runs"
             ));
         }
+        if callers.web == callers.agent || callers.web == token || callers.agent == token {
+            wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and INTERNAL_API_TOKEN must differ: the service tells its callers apart by them".to_owned());
+        }
         match (listen, at_once, pages_at_once, max_bytes, lease, patience, office_shards, replication, public_endpoint) {
             (Ok(listen), Ok(at_once), Ok(pages_at_once), Ok(max_bytes), Ok(lease), Ok(patience), Ok(office_shards), Ok(replication), Some(public_endpoint))
                 if wrong.is_empty() =>
@@ -177,6 +183,7 @@ impl Config {
                     listen,
                     database_url,
                     token,
+                    callers,
                     bucket,
                     at_once,
                     db_connections: db_connections as u32,
@@ -216,6 +223,8 @@ mod tests {
         let base = [
             ("FILES_DATABASE_URL", "postgres://files"),
             ("INTERNAL_API_TOKEN", "token"),
+            ("FILES_WEB_TOKEN", "web"),
+            ("FILES_AGENT_TOKEN", "agent"),
             ("FILES_S3_ENDPOINT", "http://s3:8333"),
             ("FILES_S3_BUCKET", "grid-documents"),
             ("FILES_S3_ACCESS_KEY", "access"),

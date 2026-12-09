@@ -198,7 +198,7 @@ if (cfg.auth.requireAuth) {
 
 const workers = installWorkers(wiring, cfg, secrets, [migrations, ...afterBackfills]);
 
-installFiles(wiring, cfg, secrets, [migrations, ...afterBackfills, seaweed.bucketInitJob, dragonfly.service, qdrant.service]);
+installFiles(wiring, cfg, secrets, [migrations, ...afterBackfills, ...postgres.filesStoreDeps, seaweed.bucketInitJob, dragonfly.service, qdrant.service]);
 
 const apiDependsOn = [
   hatchet.tokenSync,

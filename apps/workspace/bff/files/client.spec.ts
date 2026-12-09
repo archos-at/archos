@@ -17,7 +17,7 @@ function answering(status: number, body: unknown) {
 describe('the file service client', () => {
   beforeEach(() => {
     vi.stubEnv('FILES_URL', 'http://files.internal:8700/')
-    vi.stubEnv('INTERNAL_API_TOKEN', 'token-one')
+    vi.stubEnv('FILES_TOKEN', 'token-one')
   })
 
   afterEach(() => {

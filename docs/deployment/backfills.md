@@ -24,7 +24,7 @@ first line):
 
 | Field | Values |
 |---|---|
-| `kind` | `sql`: two files beside the manifest. `dryRun` returns one row per store, `store` and `rows`, read-only. `apply` rewrites, as the database owner, outside a transaction (a `DO` block may `COMMIT` per batch). `qdrant`: `command`, the dry run's argv in the backend image (the repository is under `/app`); `command --apply` writes; `command --check` is a dry run that exits 1 while anything is left. `backend`: the same three commands, for a rewrite that needs what only the app database knows (a document's id): the container also gets the backend's metadata database (`SUMMARY_DB`) and its BFF credentials (`FRONTEND_INTERNAL_URL`, `INTERNAL_API_TOKEN`), so it asks the BFF's internal routes, and the file service's address (`FILES_URL`). Such a route ships with the release it serves, so a `backend` backfill runs `after-switch`. |
+| `kind` | `sql`: two files beside the manifest. `dryRun` returns one row per store, `store` and `rows`, read-only. `apply` rewrites, as the database owner, outside a transaction (a `DO` block may `COMMIT` per batch). `qdrant`: `command`, the dry run's argv in the backend image (the repository is under `/app`); `command --apply` writes; `command --check` is a dry run that exits 1 while anything is left. `backend`: the same three commands, for a rewrite that needs what only the app database knows (a document's id): the container also gets the backend's metadata database (`SUMMARY_DB`) and its BFF credentials (`FRONTEND_INTERNAL_URL`, `INTERNAL_API_TOKEN`), so it asks the BFF's internal routes, and the file service's address with the web app's token to it (`FILES_URL`, `FILES_TOKEN`: a backfill may adopt objects of the store, which the agent's token may not). Such a route ships with the release it serves, so a `backend` backfill runs `after-switch`. |
 | `phase` | `before-readers`: after the migrations and before any workload that reads Postgres or Qdrant rolls out, for a copy the new readers need (the Qdrant `document_id`). `after-switch`: once every app Deployment and StatefulSet has rolled out, for a rewrite of what the old writers still wrote (the step-1 renames). |
 | `database` | `sql` only, optional. `app` (the default): the app database, as the owner the migrate Job uses. `jobs`: the Python backend's database, as its direct connection (`LISTEN_DB_URL`), the role that created its tables; a `jobs` backfill skips a table the backend has not created yet. |
 | `expires` | `drop after release YYYY-Www`: the contract deletes the directory with the legacy readers. |
@@ -49,7 +49,7 @@ container, in name order, so they run one after another:
   `command`, `command --apply`, `command --check`. Its pods carry
   `app.kubernetes.io/name: app-backfill`, which the Qdrant network policy admits.
 - **Backend** the same way, with the backend's own values of `BACKEND_BACKFILL_ENV`
-  (`deploy/pulumi/src/app/backfills.ts`): Qdrant, `SUMMARY_DB`, the BFF credentials and `FILES_URL`.
+  (`deploy/pulumi/src/app/backfills.ts`): Qdrant, `SUMMARY_DB`, the BFF credentials, `FILES_URL` and `FILES_TOKEN`.
   The frontend admits it through `allow-same-namespace`, the file service through `files-callers-only`.
 
 The Job runs again whenever the backend or frontend image (its

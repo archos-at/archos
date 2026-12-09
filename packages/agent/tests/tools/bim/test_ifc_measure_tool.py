@@ -1075,6 +1075,7 @@ class TestTheSourceClientDrawsTheSameDistinction:
     @pytest.fixture(autouse=True)
     def _token(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
+        monkeypatch.setenv("FILES_TOKEN", "test-token")
 
     @staticmethod
     def _http_error(status: int, body) -> urllib.error.HTTPError:

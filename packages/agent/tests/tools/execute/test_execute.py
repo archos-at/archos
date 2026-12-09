@@ -682,6 +682,7 @@ class TestTheTrace:
 
 async def test_a_document_named_for_a_script_is_read_from_the_file_service(store, monkeypatch) -> None:
     from agent_testing.bff import fake_bff
+    from agent_testing.file_service import TOKEN
     from agent_testing.file_service import stand_in_file_service
 
     from agent.tools.look.resolve import Resolved
@@ -690,6 +691,7 @@ async def test_a_document_named_for_a_script_is_read_from_the_file_service(store
         return Resolved(file_name="Raumbuch.xlsx", collection="proj_abc")
 
     service = stand_in_file_service(monkeypatch)
+    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     service.hold(data=b"PK raumbuch", media="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     bff = fake_bff(monkeypatch, {"documentId": "doc-1", "fileId": FILE_ID, "versionId": "ver-1"})
     monkeypatch.setattr(run, "resolve_document", resolve)

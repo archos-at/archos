@@ -188,7 +188,7 @@ The file service writes the `base_corpus` collection (`BASE_CORPUS_COLLECTION`) 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SUMMARY_DB` | none | The knowledge database; holds `oib_corpus_files`. Required |
-| `FILES_URL`, `INTERNAL_API_TOKEN` | none | The file service that stores and reads the corpus. Without it an upload, a sync cycle and every read of a corpus file fail with an error |
+| `FILES_URL`, `FILES_TOKEN` | none | The file service that stores and reads the corpus. Without it an upload, a sync cycle and every read of a corpus file fail with an error |
 | `QDRANT_URL` | none (required) | The Qdrant cluster every chunk is stored in |
 
 ---

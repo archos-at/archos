@@ -29,6 +29,7 @@ class FakeArchive:
 
 @pytest.fixture
 def service(monkeypatch) -> StandIn:
+    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     return stand_in_file_service(monkeypatch)
 
 

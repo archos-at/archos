@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
 import { POOLED_POOLS } from "./src/constants";
+import { SECRET_NAME } from "./src/app/config";
 import { baseStackConfig, langfuseStackConfig } from "./src/test-support/stack-config";
 
 type Inputs = Record<string, unknown>;
@@ -35,6 +36,7 @@ const EXPECTED_HOSTS: Record<string, string> = {
   "grid-secrets/LISTEN_DB_URL": DIRECT,
   "grid-secrets/LOCK_DB_URL": DIRECT,
   "grid-secrets/APP_MIGRATION_DATABASE_URL": DIRECT,
+  [`${SECRET_NAME}/FILES_DATABASE_URL`]: DIRECT,
   "pg-init-dsns/JOBS_DSN": DIRECT,
   "pg-init-dsns/CHECKPOINTS_DSN": DIRECT,
   "pg-init-dsns/SEAWEED_FILER_DSN": DIRECT,

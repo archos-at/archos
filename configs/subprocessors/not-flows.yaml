@@ -92,6 +92,9 @@ env:
   CMS_SOCIAL_HANDOFF_API_KEY: a key for our own website CMS
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable
+  FILES_AGENT_TOKEN: the agent's token to our own file service
+  FILES_TOKEN: a caller's token to our own file service
+  FILES_WEB_TOKEN: the web app's token to our own file service
   FILES_MODEL_CALLS_PER_KEY: how many model calls the file service has in flight on one key, a count
   FILING_CHOICE_METADATA_KEY: a constant's name (a key in a document's metadata), not a variable
   PHONE_AUDIT_BASE_URL: the phone audit script's target, our own app

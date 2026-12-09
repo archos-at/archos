@@ -30,6 +30,7 @@ DECLARED = files_contract.Declared(
 def service(monkeypatch):
     monkeypatch.setenv("FILES_URL", f"{SERVICE}/")
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
+    monkeypatch.setenv("FILES_TOKEN", TOKEN)
     requests: list[httpx.Request] = []
     answers: list[httpx.Response] = []
 

@@ -113,6 +113,7 @@ class VisualWorkspace(FilesWorkspace):
     def env(self, bff_url: str, look: bool) -> dict[str, str]:
         return {
             "FILES_URL": bff_url,
+            "FILES_TOKEN": "census-files",
             "NO_PROXY": "127.0.0.1,localhost",
             "no_proxy": "127.0.0.1,localhost",
             "VIEW_IMAGES_ENABLED": "1" if look else "0",
