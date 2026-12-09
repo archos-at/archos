@@ -76,7 +76,7 @@ pub(super) fn index_trouble(document: &Document, error: &IndexError) -> Outcome 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{Digest, FileId, Home, Org};
+    use crate::domain::{Digest, FileId, Home};
     use time::OffsetDateTime;
     use uuid::Uuid;
 
@@ -84,7 +84,6 @@ mod tests {
     fn a_database_that_does_not_answer_is_named_as_the_reason_to_wait() -> Result<(), crate::domain::BadName> {
         let file = File {
             id: FileId(Uuid::new_v4()),
-            org: Org::parse("org_one")?,
             home: Home::parse("project:one")?,
             media: "application/msword".to_owned(),
             size: 4,

@@ -19,6 +19,9 @@ const ORG = `org_declare_ifc_${STAMP}`
 const USER = 'user_declare_ifc'
 
 const service = vi.hoisted(() => ({ revisions: new Map<string, number>(), declared: [] as FilesDeclaredAs[] }))
+const captureServer = vi.hoisted(() => vi.fn(() => true))
+
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer, getPosthogServer: () => null }))
 
 vi.mock('@/lib/jobs-queue/orchestrator', () => ({ triggerBffJob: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/files/client', async (importOriginal) => {
@@ -118,7 +121,7 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
     expect(await stateOf(documentId)).toEqual({ status: 'pending', job: null, file: digest })
   })
 
-  it('fails a document whose bytes never reached the file service as bytes_missing that reading again cannot cure, and declares nothing for it', async () => {
+  it('fails a document whose bytes never reached the file service as bytes_missing that reading again cannot cure, declares nothing for it, and announces the failure as found by the declaration', async () => {
     const [{ id }] = await run<{ id: string }>(sql`
       INSERT INTO documents (organization_id, created_by, filename, file_id, storage_key, collection_name, status, scope, content_type)
       VALUES (${ORG}, ${USER}, 'Übersicht_Baurecht_Wien.jpg', NULL, NULL, ${`archiv_${ORG}`}, 'completed', 'office_shelf', 'image/jpeg')
@@ -132,5 +135,12 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
       sql`SELECT status, error_message, ingest_failure_category, ingest_retryable FROM documents WHERE id = ${id}::uuid`,
     )
     expect(row).toEqual({ status: 'failed', error_message: 'bytes_missing', ingest_failure_category: 'deterministic', ingest_retryable: false })
+    expect(captureServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'document_ingest_finished',
+        organizationId: ORG,
+        properties: expect.objectContaining({ document_id: id, status: 'failed', error_reason: 'bytes_missing', settled_by: 'declaration' }),
+      }),
+    )
   })
 })

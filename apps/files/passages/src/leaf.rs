@@ -13,30 +13,30 @@ static CAPTION: Lazy<Regex> = lazy_regex!(r"^Tabelle\s+(?P<id>[0-9]+[a-z]?)\s*:\
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Line<'a> {
-    pub page: u32,
-    pub text: &'a str,
-    pub size: Option<u32>,
-    pub bold: bool,
+    pub(super) page: u32,
+    pub(super) text: &'a str,
+    pub(super) size: Option<u32>,
+    pub(super) bold: bool,
 }
 
 #[derive(Debug)]
 pub(super) struct LooseTable<'a> {
-    pub page: u32,
-    pub index: u32,
-    pub table: &'a Table,
+    pub(super) page: u32,
+    pub(super) index: u32,
+    pub(super) table: &'a Table,
 }
 
 #[derive(Debug)]
 pub(super) struct Leaf<'a> {
-    pub number: u32,
-    pub text: String,
-    pub lines: Vec<Line<'a>>,
-    pub captioned: Vec<Fragment>,
-    pub loose: Vec<LooseTable<'a>>,
+    pub(super) number: u32,
+    pub(super) text: String,
+    pub(super) lines: Vec<Line<'a>>,
+    pub(super) captioned: Vec<Fragment>,
+    pub(super) loose: Vec<LooseTable<'a>>,
 }
 
 impl Leaf<'_> {
-    pub fn is_written(&self) -> bool {
+    pub(super) fn is_written(&self) -> bool {
         !self.lines.is_empty() || !self.captioned.is_empty()
     }
 }
@@ -108,11 +108,46 @@ fn caption_above(lines: &[&reader::Line], top: f32) -> Option<(String, String)> 
     Some((format!("Tabelle {}", found.name("id").map_or("", |id| id.as_str())), title.trim().to_owned()))
 }
 
-static HYPHEN_BREAK: Lazy<Regex> = lazy_regex!(r"(\w)-\n([a-zäöüß])");
+#[derive(Debug, Default)]
+pub(super) struct Flow {
+    pub(super) text: String,
+    starts: Vec<(usize, u32)>,
+}
+
+impl Flow {
+    pub(super) fn of(lines: &[Line<'_>]) -> Self {
+        let mut flow = Self::default();
+        for line in lines {
+            let start = append(&mut flow.text, line.text);
+            flow.starts.push((start, line.page));
+        }
+        flow
+    }
+
+    pub(super) fn page_from(&self, at: usize) -> Option<u32> {
+        let written = self.text.get(at..).map_or(at, |rest| at + rest.len() - rest.trim_start().len());
+        let after = self.starts.partition_point(|(start, _)| *start <= written);
+        self.starts.get(after.checked_sub(1)?).map(|(_, page)| *page)
+    }
+}
 
 pub(super) fn joined<'a>(lines: impl IntoIterator<Item = &'a str>) -> String {
-    let text = lines.into_iter().collect::<Vec<_>>().join("\n");
-    HYPHEN_BREAK.replace_all(&text, "${1}${2}").into_owned()
+    lines.into_iter().fold(String::new(), |mut text, line| {
+        append(&mut text, line);
+        text
+    })
+}
+
+fn append(text: &mut String, line: &str) -> usize {
+    let broken_word = text.strip_suffix('-').and_then(|rest| rest.chars().next_back()).is_some_and(|last| last.is_alphanumeric() || last == '_');
+    if broken_word && line.starts_with(|first: char| first.is_ascii_lowercase() || matches!(first, 'ä' | 'ö' | 'ü' | 'ß')) {
+        text.pop();
+    } else if !text.is_empty() {
+        text.push('\n');
+    }
+    let start = text.len();
+    text.push_str(line);
+    start
 }
 
 pub(super) fn chars(text: &str) -> usize {

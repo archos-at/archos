@@ -10,7 +10,7 @@ use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder};
 use reader::Raster;
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
-use service::outside::index::Collection;
+use service::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -23,7 +23,7 @@ use tokio::process::{Child, Command};
 use tokio::sync::Mutex as Turn;
 use uuid::Uuid;
 
-use service::observe::{SCORES_PATH, SPANS_PATH};
+use service::{SCORES_PATH, SPANS_PATH};
 use testing::{pdf, provider, trace_store};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
@@ -319,7 +319,7 @@ impl World {
         let more: Vec<_> = more.iter().map(|(name, value)| (*name, value.replace(OUTSIDE, &outside_at))).collect();
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
-            ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", "delivery-agent".to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
@@ -337,6 +337,7 @@ impl World {
             ("DECISIONS_URL", format!("{outside_at}/api/alpha/decisions")),
             ("FILES_CHANGES_URL", format!("{outside_at}/changed")),
             ("FRONTEND_INTERNAL_URL", outside_at.clone()),
+            ("BYOK_ALLOW_PRIVATE_BASE_URLS", "true".to_owned()),
             ("GOTENBERG_URL", outside_at.clone()),
             ("BACKEND_URL", outside_at),
         ];

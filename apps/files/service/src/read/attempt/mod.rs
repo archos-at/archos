@@ -25,23 +25,23 @@ use tracing::{info, warn};
 use trouble::{database_trouble, index_trouble};
 
 #[derive(Debug, Clone)]
-pub struct Hands {
-    pub db: Db,
-    pub store: Store,
-    pub embedder: Embedder,
-    pub index: Index,
-    pub understander: Understander,
-    pub tracer: Option<Tracer>,
-    pub forms: Forms,
-    pub office: Option<Office>,
-    pub breakers: Breakers,
-    pub news: News,
+pub(crate) struct Hands {
+    pub(crate) db: Db,
+    pub(crate) store: Store,
+    pub(crate) embedder: Embedder,
+    pub(crate) index: Index,
+    pub(crate) understander: Understander,
+    pub(crate) tracer: Option<Tracer>,
+    pub(crate) forms: Forms,
+    pub(crate) office: Option<Office>,
+    pub(crate) breakers: Breakers,
+    pub(crate) news: News,
 }
 
 #[derive(Debug, Clone)]
-pub struct Office {
-    pub keys: OfficeKeys,
-    pub allowances: Allowances,
+pub(crate) struct Office {
+    pub(crate) keys: OfficeKeys,
+    pub(crate) allowances: Allowances,
 }
 
 const NEEDED_TO_READ: [Waiting; 5] =
@@ -52,7 +52,7 @@ pub(super) fn dependency(waiting: Waiting, own_key: Option<&Org>) -> Dependency 
     Dependency { waiting, own_key: own_key.filter(|_| paid_by_the_office).cloned() }
 }
 
-pub async fn run(document: &Document, hands: &Hands) -> Outcome {
+pub(crate) async fn run(document: &Document, hands: &Hands) -> Outcome {
     let office = hands.office.as_ref().filter(|_| Collection::of(document.scope.as_str()) == Collection::Office);
     let working = spend::booked(&hands.db, office.is_some(), document, async {
         match attempted(document, hands, office).await {
@@ -67,7 +67,7 @@ pub async fn run(document: &Document, hands: &Hands) -> Outcome {
     allowance::watched(office.map(|office| &office.allowances), &document.org, working).await
 }
 
-pub async fn failed(document: &Document, hands: &Hands, failure: Failure) -> Outcome {
+pub(crate) async fn failed(document: &Document, hands: &Hands, failure: Failure) -> Outcome {
     withdrawn(document, hands, Outcome::Failed(failure)).await
 }
 
@@ -103,7 +103,7 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
     let index = dependency(Waiting::IndexUnreachable, None);
     let screened_alike = document.screened_with.as_ref().is_some_and(|with| with.0 == document.reading.0.screening);
     if screened_alike
-        && !(document.fully_read() && document.shows_this_label())
+        && !(document.fully_read() && document.shows_this_cut())
         && let Some(outcome) = relabelled(document, hands).await
     {
         return outcome;
@@ -157,6 +157,10 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
     outcome
 }
 
+pub(crate) async fn cut_again(document: &Document, hands: &Hands) -> Option<Outcome> {
+    spend::booked(&hands.db, false, document, relabelled(document, hands)).await
+}
+
 async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
     let same_collection = document.shown.as_ref().is_some_and(|shown| Collection::of(shown.as_str()) == Collection::of(document.scope.as_str()));
     let (Some(learned), Some(screened)) = (document.learned.as_ref().filter(|_| document.read_before() && same_collection), document.screened) else {
@@ -174,7 +178,7 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         };
         let passages = cut(document, Arc::new(read), &seen).await?;
         indexed(document, hands, &passages, None, Some(&learned.0)).await?;
-        info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again under its new name, from its kept page reads");
+        info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again from its kept page reads");
         Ok(Some(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned.0.clone()) }))
     };
     let trace = traced_read(document, hands);
@@ -192,7 +196,7 @@ fn traced_read(document: &Document, hands: &Hands) -> Option<observe::Trace> {
     hands.tracer.as_ref().map(|tracer| tracer.open(FileRead { org: document.org.clone(), document: document.id, file: document.file }))
 }
 
-pub async fn probe(hands: &Hands) {
+pub(crate) async fn probe(hands: &Hands) {
     for dependency in hands.breakers.probes_due() {
         match hands.db.probe(dependency.waiting, dependency.own_key.as_ref()).await {
             Ok(true) => info!(waiting = ?dependency.waiting, "one waiting document tries whether what it waits for answers again"),

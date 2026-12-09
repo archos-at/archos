@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Priority {
+pub(crate) enum Priority {
     #[default]
     Normal,
     Bulk,
@@ -19,37 +19,37 @@ pub enum Priority {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "check", rename_all = "snake_case")]
-pub enum Screening {
+pub(crate) enum Screening {
     Off,
     Released { sha256: String },
     Policy(Policy),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Reading {
+pub(crate) struct Reading {
     #[serde(default)]
-    pub priority: Priority,
+    pub(crate) priority: Priority,
     #[serde(default)]
-    pub facts: Facts,
-    pub screening: Screening,
+    pub(crate) facts: Facts,
+    pub(crate) screening: Screening,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Declared {
-    pub file: FileId,
-    pub scope: Scope,
-    pub name: DocumentName,
+pub(crate) struct Declared {
+    pub(crate) file: FileId,
+    pub(crate) scope: Scope,
+    pub(crate) name: DocumentName,
     #[serde(default)]
-    pub folder: String,
-    pub wanted: Wanted,
+    pub(crate) folder: String,
+    pub(crate) wanted: Wanted,
     #[serde(default)]
-    pub round: i32,
-    pub reading: Reading,
+    pub(crate) round: i32,
+    pub(crate) reading: Reading,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "check", rename_all = "snake_case")]
-pub enum ScreeningTold {
+pub(crate) enum ScreeningTold {
     Off,
     Released,
     Policy,
@@ -66,60 +66,60 @@ impl From<&Screening> for ScreeningTold {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct ReadingTold {
-    pub priority: Priority,
-    pub facts: Facts,
-    pub screening: ScreeningTold,
+pub(crate) struct ReadingTold {
+    pub(crate) priority: Priority,
+    pub(crate) facts: Facts,
+    pub(crate) screening: ScreeningTold,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct DeclaredTold {
-    pub file: FileId,
-    pub scope: String,
-    pub name: String,
-    pub folder: String,
-    pub wanted: Wanted,
-    pub round: i32,
-    pub reading: ReadingTold,
+pub(crate) struct DeclaredTold {
+    pub(crate) file: FileId,
+    pub(crate) scope: String,
+    pub(crate) name: String,
+    pub(crate) folder: String,
+    pub(crate) wanted: Wanted,
+    pub(crate) round: i32,
+    pub(crate) reading: ReadingTold,
 }
 
 impl DeclaredTold {
-    pub fn of(file: FileId, scope: &domain::Scope, name: String, folder: String, wanted: Wanted, round: i32, reading: Reading) -> Self {
+    pub(crate) fn of(file: FileId, scope: &domain::Scope, name: String, folder: String, wanted: Wanted, round: i32, reading: Reading) -> Self {
         let reading = ReadingTold { priority: reading.priority, facts: reading.facts, screening: ScreeningTold::from(&reading.screening) };
         Self { file, scope: scope.as_str().to_owned(), name, folder, wanted, round, reading }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
-pub struct DeclaredAs {
-    pub id: DocumentId,
+pub(crate) struct DeclaredAs {
+    pub(crate) id: DocumentId,
     #[serde(flatten)]
-    pub declared: Declared,
+    pub(crate) declared: Declared,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
-pub struct DeclaredMany {
-    pub documents: Declarations,
+pub(crate) struct DeclaredMany {
+    pub(crate) documents: Declarations,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-pub struct Document {
-    pub id: DocumentId,
-    pub revision: i64,
+pub(crate) struct Document {
+    pub(crate) id: DocumentId,
+    pub(crate) revision: i64,
     #[serde(flatten)]
-    pub declared: DeclaredTold,
+    pub(crate) declared: DeclaredTold,
     #[serde(flatten)]
-    pub state: State,
-    pub searchable_passages: i32,
-    pub progress: Option<Progress>,
+    pub(crate) state: State,
+    pub(crate) searchable_passages: i32,
+    pub(crate) progress: Option<Progress>,
     #[serde(with = "time::serde::rfc3339")]
-    pub changed: OffsetDateTime,
+    pub(crate) changed: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
-pub enum Screened {
+pub(crate) enum Screened {
     Clean,
     Partial,
     Unchecked,
@@ -128,7 +128,7 @@ pub enum Screened {
 
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 #[serde(tag = "state", rename_all = "snake_case")]
-pub enum State {
+pub(crate) enum State {
     Queued,
     Reading,
     Searchable {
@@ -185,33 +185,33 @@ impl From<domain::Forgotten> for Document {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
-pub struct StatesWanted {
-    pub documents: DocumentIds,
+pub(crate) struct StatesWanted {
+    pub(crate) documents: DocumentIds,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-pub struct Changed {
-    pub documents: Vec<Document>,
+pub(crate) struct Changed {
+    pub(crate) documents: Vec<Document>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ToSchema)]
 #[schema(
     description = "What a listener answers to a Changed push: the documents it could not take now. Every other document counts as heard; a refused one is told again later, on its own, without holding back the rest."
 )]
-pub struct Heard {
+pub(crate) struct Heard {
     #[serde(default)]
-    pub refused: Vec<DocumentId>,
+    pub(crate) refused: Vec<DocumentId>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct Usage {
-    pub bytes: i64,
-    pub homes: Vec<HomeUsage>,
+pub(crate) struct Usage {
+    pub(crate) bytes: i64,
+    pub(crate) homes: Vec<HomeUsage>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Form {
+pub(crate) enum Form {
     #[default]
     Original,
     Pdf,
@@ -219,64 +219,64 @@ pub enum Form {
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct Upload {
+pub(crate) struct Upload {
     #[param(inline)]
-    pub home: Home,
-    pub limit: Option<i64>,
-    pub from: Option<Uuid>,
-    pub adopt: Option<String>,
-    pub adopt_bucket: Option<String>,
+    pub(crate) home: Home,
+    pub(crate) limit: Option<i64>,
+    pub(crate) from: Option<Uuid>,
+    pub(crate) adopt: Option<String>,
+    pub(crate) adopt_bucket: Option<String>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct OldObject {
-    pub key: String,
-    pub bucket: Option<String>,
+pub(crate) struct OldObject {
+    pub(crate) key: String,
+    pub(crate) bucket: Option<String>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct InForm {
+pub(crate) struct InForm {
     #[serde(default)]
     #[param(inline)]
-    pub form: Form,
+    pub(crate) form: Form,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct PagesWanted {
-    pub from: Option<i32>,
-    pub limit: Option<i32>,
+pub(crate) struct PagesWanted {
+    pub(crate) from: Option<i32>,
+    pub(crate) limit: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct Pages {
-    pub count: Option<i32>,
-    pub pages: Vec<PageText>,
+pub(crate) struct Pages {
+    pub(crate) count: Option<i32>,
+    pub(crate) pages: Vec<PageText>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct PictureWanted {
-    pub long_side: Option<u32>,
+pub(crate) struct PictureWanted {
+    pub(crate) long_side: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct Part {
-    pub x: Option<f32>,
-    pub y: Option<f32>,
-    pub width: Option<f32>,
-    pub height: Option<f32>,
+pub(crate) struct Part {
+    pub(crate) x: Option<f32>,
+    pub(crate) y: Option<f32>,
+    pub(crate) width: Option<f32>,
+    pub(crate) height: Option<f32>,
 }
 
 #[derive(Debug, thiserror::Error)]
 #[error("a part is x, y, width and height together, as shares of the shown page from its top left, within the page and wider and taller than nothing")]
-pub struct BadPart;
+pub(crate) struct BadPart;
 
 impl Part {
-    pub fn shares(self) -> Result<Option<Rect>, BadPart> {
+    pub(crate) fn shares(self) -> Result<Option<Rect>, BadPart> {
         match (self.x, self.y, self.width, self.height) {
             (None, None, None, None) => Ok(None),
             (Some(x), Some(y), Some(width), Some(height)) => Rect::shares(x, y, width, height).map(Some).ok_or(BadPart),
@@ -286,22 +286,22 @@ impl Part {
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct PageWord {
-    pub text: String,
-    pub x: f32,
-    pub y: f32,
-    pub size: f32,
-    pub turn: i16,
+pub(crate) struct PageWord {
+    pub(crate) text: String,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) size: f32,
+    pub(crate) turn: i16,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct PageWords {
-    pub width: f32,
-    pub height: f32,
-    pub unit: f32,
-    pub printed: u32,
-    pub widened: bool,
-    pub words: Vec<PageWord>,
+pub(crate) struct PageWords {
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) unit: f32,
+    pub(crate) printed: u32,
+    pub(crate) widened: bool,
+    pub(crate) words: Vec<PageWord>,
 }
 
 impl From<Words> for PageWords {
@@ -312,44 +312,44 @@ impl From<Words> for PageWords {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
-pub struct LinkWanted {
+pub(crate) struct LinkWanted {
     #[serde(default)]
-    pub form: Form,
-    pub name: String,
+    pub(crate) form: Form,
+    pub(crate) name: String,
     #[serde(default)]
-    pub inline: bool,
-    pub seconds: LinkSeconds,
+    pub(crate) inline: bool,
+    pub(crate) seconds: LinkSeconds,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct Link {
-    pub url: String,
+pub(crate) struct Link {
+    pub(crate) url: String,
     #[serde(with = "time::serde::rfc3339")]
-    pub expires: OffsetDateTime,
+    pub(crate) expires: OffsetDateTime,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct PdfWanted {
-    pub name: String,
+pub(crate) struct PdfWanted {
+    pub(crate) name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
-pub struct Packed {
-    pub file: FileId,
-    pub path: PackedPath,
+pub(crate) struct Packed {
+    pub(crate) file: FileId,
+    pub(crate) path: PackedPath,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
-pub struct ZipWanted {
-    pub entries: Vec<Packed>,
+pub(crate) struct ZipWanted {
+    pub(crate) entries: Vec<Packed>,
     #[serde(default)]
-    pub directories: Vec<PackedPath>,
+    pub(crate) directories: Vec<PackedPath>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum RefusalCode {
+pub(crate) enum RefusalCode {
     NotAllowed,
     BadRequest,
     NoSuchFile,
@@ -365,13 +365,13 @@ pub enum RefusalCode {
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct Refused {
-    pub error: RefusalCode,
-    pub message: String,
+pub(crate) struct Refused {
+    pub(crate) error: RefusalCode,
+    pub(crate) message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub file: Option<Box<File>>,
+    pub(crate) file: Option<Box<File>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub used: Option<i64>,
+    pub(crate) used: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<i64>,
+    pub(crate) limit: Option<i64>,
 }

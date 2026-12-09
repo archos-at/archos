@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod against_stores;
+
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
 use crate::read::references::references;
@@ -159,7 +162,7 @@ pub enum Collection {
 impl Collection {
     pub const ALL: [Self; 2] = [Self::Corpus, Self::Office];
 
-    pub fn of(scope: &str) -> Self {
+    pub(crate) fn of(scope: &str) -> Self {
         if TENANT_PREFIXES.iter().any(|prefix| scope.starts_with(prefix)) { Self::Office } else { Self::Corpus }
     }
 
@@ -177,7 +180,7 @@ impl Collection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Licence {
+pub(crate) enum Licence {
     PublicOpen,
     PublicRestricted,
     Licensed,
@@ -187,7 +190,7 @@ static TWO_CAPITALS: Lazy<Regex> = lazy_regex!("^[A-Z]{2}$");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
-pub struct Country(String);
+pub(crate) struct Country(String);
 
 impl TryFrom<String> for Country {
     type Error = String;
@@ -213,7 +216,7 @@ impl ToSchema for Country {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum ProjectStatus {
+pub(crate) enum ProjectStatus {
     Active,
     Paused,
     Closed,
@@ -221,76 +224,76 @@ pub enum ProjectStatus {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
-pub struct ProjectFacts {
+pub(crate) struct ProjectFacts {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub federal_state: Option<String>,
-    pub building_class: BTreeSet<i64>,
-    pub construction_method: Vec<String>,
-    pub uses: Vec<String>,
-    pub work_type: Vec<String>,
+    pub(crate) federal_state: Option<String>,
+    pub(crate) building_class: BTreeSet<i64>,
+    pub(crate) construction_method: Vec<String>,
+    pub(crate) uses: Vec<String>,
+    pub(crate) work_type: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Project {
+pub(crate) struct Project {
     #[serde(default)]
-    pub facts: ProjectFacts,
-    pub status: ProjectStatus,
+    pub(crate) facts: ProjectFacts,
+    pub(crate) status: ProjectStatus,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
-pub struct AgentAuthorship {
-    pub approved_by: Option<String>,
-    pub approved_at: Option<String>,
-    pub producer: Option<String>,
+pub(crate) struct AgentAuthorship {
+    pub(crate) approved_by: Option<String>,
+    pub(crate) approved_at: Option<String>,
+    pub(crate) producer: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
-pub struct Facts {
-    pub licence: Option<Licence>,
+pub(crate) struct Facts {
+    pub(crate) licence: Option<Licence>,
     #[schema(value_type = Option<u32>, minimum = 1)]
-    pub quote_limit: Option<NonZeroU32>,
-    pub ai_processing_attested: Option<bool>,
-    pub edition: Option<String>,
-    pub country: Option<Country>,
-    pub released: Option<bool>,
-    pub doc_class: Option<String>,
-    pub project: Option<Project>,
-    pub written_by_agent: Option<AgentAuthorship>,
-    pub filed_mail: bool,
-    pub tags: Option<Vec<String>>,
-    pub topics: Option<Vec<String>>,
-    pub type_tag: Option<String>,
-    pub superseded: bool,
+    pub(crate) quote_limit: Option<NonZeroU32>,
+    pub(crate) ai_processing_attested: Option<bool>,
+    pub(crate) edition: Option<String>,
+    pub(crate) country: Option<Country>,
+    pub(crate) released: Option<bool>,
+    pub(crate) doc_class: Option<String>,
+    pub(crate) project: Option<Project>,
+    pub(crate) written_by_agent: Option<AgentAuthorship>,
+    pub(crate) filed_mail: bool,
+    pub(crate) tags: Option<Vec<String>>,
+    pub(crate) topics: Option<Vec<String>>,
+    pub(crate) type_tag: Option<String>,
+    pub(crate) superseded: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Entry<'a> {
-    pub id: DocumentId,
-    pub org: &'a Org,
-    pub scope: &'a Scope,
-    pub name: &'a str,
-    pub folder: &'a str,
-    pub size: i64,
-    pub sha256: &'a Digest,
-    pub facts: &'a Facts,
-    pub learned: Option<&'a Learned>,
+pub(crate) struct Entry<'a> {
+    pub(crate) id: DocumentId,
+    pub(crate) org: &'a Org,
+    pub(crate) scope: &'a Scope,
+    pub(crate) name: &'a str,
+    pub(crate) folder: &'a str,
+    pub(crate) size: i64,
+    pub(crate) sha256: &'a Digest,
+    pub(crate) facts: &'a Facts,
+    pub(crate) learned: Option<&'a Learned>,
 }
 
 #[derive(Debug, Clone)]
-pub struct Servers {
-    pub qdrant_url: String,
-    pub qdrant_key: Option<Secret>,
-    pub redis_url: Secret,
-    pub embed_base_url: String,
-    pub embed_model: String,
-    pub office_shards: u32,
-    pub replication: u32,
+pub(crate) struct Servers {
+    pub(crate) qdrant_url: String,
+    pub(crate) qdrant_key: Option<Secret>,
+    pub(crate) redis_url: Secret,
+    pub(crate) embed_base_url: String,
+    pub(crate) embed_model: String,
+    pub(crate) office_shards: u32,
+    pub(crate) replication: u32,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum IndexError {
+pub(crate) enum IndexError {
     #[error("the index could not be reached: {0}")]
     Unreachable(String),
     #[error("the index refused the request: {0}")]
@@ -321,13 +324,13 @@ impl From<QdrantError> for IndexError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Others {
+pub(crate) enum Others {
     Kept,
     Removed,
 }
 
 #[derive(Clone)]
-pub struct Index {
+pub(crate) struct Index {
     qdrant: Qdrant,
     versions: ConnectionManager,
     servers: Servers,
@@ -342,7 +345,7 @@ impl fmt::Debug for Index {
 }
 
 impl Index {
-    pub fn new(servers: Servers) -> Result<Self, IndexError> {
+    pub(crate) fn new(servers: Servers) -> Result<Self, IndexError> {
         let key = servers.qdrant_key.as_ref().map(|key| key.exposed().to_owned());
         let qdrant = Qdrant::from_url(&servers.qdrant_url).api_key(key).timeout(REQUEST_TIMEOUT).skip_compatibility_check().build()?;
         let unusable = |error: redis::RedisError| IndexError::Refused(format!("the Redis address is not usable: {error}"));
@@ -353,11 +356,11 @@ impl Index {
         Ok(Self { qdrant, versions, servers, created: Arc::default(), version_floors: Arc::default() })
     }
 
-    pub async fn replace(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>) -> Result<usize, IndexError> {
+    pub(crate) async fn replace(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>) -> Result<usize, IndexError> {
         self.write(entry, passages, vectors, 0, Others::Removed).await
     }
 
-    pub async fn write(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>, from: usize, others: Others) -> Result<usize, IndexError> {
+    pub(crate) async fn write(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>, from: usize, others: Others) -> Result<usize, IndexError> {
         if passages.len() != vectors.len() {
             return Err(IndexError::Uneven { passages: passages.len(), vectors: vectors.len() });
         }
@@ -395,7 +398,7 @@ impl Index {
         Ok(passages.len())
     }
 
-    pub async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
+    pub(crate) async fn place(&self, entry: Entry<'_>) -> Result<(), IndexError> {
         let alias = Collection::of(entry.scope.as_str()).alias();
         let mut fields = document_fields(entry, 0);
         fields.remove("indexed_at");
@@ -415,7 +418,7 @@ impl Index {
         Ok(())
     }
 
-    pub async fn remove(&self, scope: &Scope, id: DocumentId) -> Result<(), IndexError> {
+    pub(crate) async fn remove(&self, scope: &Scope, id: DocumentId) -> Result<(), IndexError> {
         let alias = Collection::of(scope.as_str()).alias();
         match self.qdrant.delete_points(DeletePointsBuilder::new(alias).points(of_document(scope, id)).wait(true)).await {
             Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => return Ok(()),
@@ -425,7 +428,8 @@ impl Index {
         Ok(())
     }
 
-    pub async fn open(&self, collection: Collection, dense_size: u64) -> Result<(), IndexError> {
+    #[cfg(test)]
+    pub(crate) async fn open(&self, collection: Collection, dense_size: u64) -> Result<(), IndexError> {
         self.opened(collection, dense_size).await.map(|_| ())
     }
 
@@ -518,17 +522,17 @@ impl Index {
     }
 }
 
-pub fn passage_id(scope: &str, document: &str, file_version: &str, ordinal: usize, text: &str) -> Uuid {
+pub(crate) fn passage_id(scope: &str, document: &str, file_version: &str, ordinal: usize, text: &str) -> Uuid {
     let text_hash = hex::encode(Sha256::digest(text.as_bytes()));
     Uuid::new_v5(&PASSAGE_NAMESPACE, [scope, document, file_version, &ordinal.to_string(), &text_hash].join("\0").as_bytes())
 }
 
-pub fn embed_fingerprint(model: &str, base_url: &str) -> String {
+pub(crate) fn embed_fingerprint(model: &str, base_url: &str) -> String {
     let identity = format!("{{\"base_url\": {}, \"model\": {}}}", json!(base_url.trim_end_matches('/')), json!(model));
     hex::encode(Sha256::digest(identity.as_bytes())).chars().take(16).collect()
 }
 
-pub fn paragraph_refs(text: &str) -> Vec<String> {
+pub(crate) fn paragraph_refs(text: &str) -> Vec<String> {
     let mut refs: Vec<String> = Vec::new();
     for found in PARAGRAPH.captures_iter(text) {
         let number = found.get(1).map_or("", |number| number.as_str());
@@ -542,7 +546,7 @@ pub fn paragraph_refs(text: &str) -> Vec<String> {
     refs
 }
 
-pub fn folder_ancestors(folder: &str) -> Vec<String> {
+pub(crate) fn folder_ancestors(folder: &str) -> Vec<String> {
     let folded = default_case_fold_str(folder.trim().trim_matches('/'));
     let parts: Vec<&str> = folded.split('/').filter(|part| !part.is_empty()).collect();
     (1..=parts.len()).map(|depth| parts.iter().take(depth).copied().collect::<Vec<_>>().join("/")).collect()

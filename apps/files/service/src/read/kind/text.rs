@@ -18,7 +18,7 @@ fn page_end(text: &str) -> usize {
     head.rfind("\n\n").map(|at| at + 2).or_else(|| head.rfind('\n').map(|at| at + 1)).filter(|at| *at > 0).unwrap_or(limit)
 }
 
-pub fn prose_pages(text: &str) -> Vec<Page> {
+pub(crate) fn prose_pages(text: &str) -> Vec<Page> {
     let mut pages = Vec::new();
     for part in text.split(FORM_FEED) {
         let mut rest = part.trim_matches('\n');
@@ -45,7 +45,7 @@ fn table_rows(text: &str, tabbed: bool) -> Rows {
     table.records().flatten().map(|record| record.iter().map(|cell| Some(cell.to_owned()).filter(|cell| !cell.is_empty())).collect()).collect()
 }
 
-pub fn text_pages(name: &str, bytes: &[u8]) -> Vec<Page> {
+pub(crate) fn text_pages(name: &str, bytes: &[u8]) -> Vec<Page> {
     let text = decoded(bytes);
     let ending = super::ending(name);
     match ending.as_str() {

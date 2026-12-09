@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { load } from "js-yaml";
 import { join } from "node:path";
 import { FILES_AGENT_CHANGES_PATH, FILES_CHANGES_PATH } from "./files";
@@ -224,7 +224,7 @@ describe("files", () => {
     const names = env.map((e) => e.name);
     for (const required of [
       "FILES_DATABASE_URL",
-      "INTERNAL_API_TOKEN",
+      "FILES_CALLBACK_TOKEN",
       "FILES_S3_ENDPOINT",
       "FILES_S3_BUCKET",
       "FILES_S3_ACCESS_KEY",
@@ -252,7 +252,6 @@ describe("files", () => {
     expect(value("FILES_S3_ENDPOINT")?.value).toBe("http://seaweedfs:8333");
     expect(value("FILES_S3_BUCKET")?.value).toBe("grid-documents");
     expect(value("FILES_S3_SECRET_KEY")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "SEAWEED_SECRET_KEY" });
-    expect(value("INTERNAL_API_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "INTERNAL_API_TOKEN" });
   });
 
   it("gets the vector store, cache and embedding settings the Python tiers get, with the ingest tier's provider key", async () => {
@@ -310,6 +309,14 @@ describe("files", () => {
     expect(Object.keys(callerEnv).filter((tier) => !asks(tier))).toEqual([]);
   });
 
+  it("calls the BFF and the agent host by its own token, which only those two check, never by the internal token", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(env.filter((e) => e.name === "INTERNAL_API_TOKEN" || e.valueFrom?.secretKeyRef?.key === "INTERNAL_API_TOKEN")).toEqual([]);
+    expect(value("FILES_CALLBACK_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_CALLBACK_TOKEN" });
+    const checks = (tier: string) => callerEnv[tier].some((e) => e.name === "FILES_CALLBACK_TOKEN" && e.valueFrom?.secretKeyRef?.key === "FILES_CALLBACK_TOKEN");
+    expect(Object.keys(callerEnv).filter(checks).sort()).toEqual(["api", "frontend"]);
+  });
+
   it("accepts the tokens of a second signing key beside the signing key's while a rotation is staged", async () => {
     const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
     const current = derivedEd25519Key(pulumi.output("pg-secret"), "files-caller");
@@ -355,6 +362,65 @@ describe("files", () => {
   it("may reach the vector store, which admits named callers only", async () => {
     const { QDRANT_CALLERS } = await import("../platform/network-policies");
     expect(QDRANT_CALLERS).toContain("files");
+  });
+
+  it("reaches only the destinations its egress table names, each one a row of the data-flow register", async () => {
+    const { FILES_EGRESS, IN_CLUSTER, filesEgress } = await import("./files-egress");
+    const { loadConfig } = await import("../config");
+    const register = join(__dirname, "..", "..", "..", "..", "configs", "subprocessors");
+    type Row = { id?: string; status?: string; env?: string[] | Record<string, string> };
+    const rows = new Map<string, Row>();
+    for (const file of readdirSync(register).filter((name) => name.endsWith(".yaml"))) {
+      const row = load(readFileSync(join(register, file), "utf8")) as Row;
+      rows.set(row.id ?? file.replace(/\.yaml$/, ""), row);
+    }
+    const claimed = (id: string, variable: string) => {
+      const listed = rows.get(id)?.env ?? [];
+      return Array.isArray(listed) ? listed.includes(variable) : variable in listed;
+    };
+    for (const destination of FILES_EGRESS.filter((d) => d.register.length > 0)) {
+      for (const id of destination.register) {
+        expect(rows.has(id), `${destination.what}: ${id} is no file of configs/subprocessors`).toBe(true);
+        expect(["active", "conditional", undefined], `${destination.what}: ${id} is latent`).toContain(rows.get(id)?.status);
+      }
+      for (const variable of destination.env) {
+        expect(destination.register.some((id) => claimed(id, variable)), `${destination.what}: no row it names lists ${variable}`).toBe(true);
+      }
+    }
+    expect(rows.get(IN_CLUSTER)).toBeDefined();
+
+    const NOT_REACHED: Record<string, string> = {
+      FILES_S3_PUBLIC_ENDPOINT: "the browser's address of the object store, which the service signs links for and never connects to",
+    };
+    const reached = filesEgress(loadConfig()).flatMap((d) => d.env);
+    const addresses = env.map((e) => e.name).filter((name) => /_(URL|HOST|ENDPOINT|DSN)$/.test(name) && !(name in NOT_REACHED));
+    expect(addresses.filter((name) => !reached.includes(name)), "an address the pod is given and no egress row claims").toEqual([]);
+    expect(reached.filter((name) => !env.some((e) => e.name === name)), "an egress row whose address the pod is not given").toEqual([]);
+  });
+
+  it("is denied every other egress: DNS, the stores, the web app, the agent host and the converter in the cluster, and the model providers on public addresses and 443 alone", async () => {
+    const { filesEgress } = await import("./files-egress");
+    const { loadConfig } = await import("../config");
+    const { CLUSTER_PRIVATE_RANGES } = await import("../platform/ci-runners");
+    const pol = await resolve(find(NETPOL, "files-egress").inputs.spec);
+    expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "files" } });
+    expect(pol.policyTypes).toEqual(["Egress"]);
+    expect(pol.egress).toHaveLength(filesEgress(loadConfig()).length);
+    const blocks = pol.egress.flatMap((rule: { to: Array<{ ipBlock?: { cidr: string; except: string[] } }> }) => rule.to).filter((peer: { ipBlock?: unknown }) => peer.ipBlock);
+    expect(blocks.map((peer: { ipBlock: { cidr: string } }) => peer.ipBlock.cidr).sort()).toEqual(["0.0.0.0/0", "::/0"]);
+    for (const range of CLUSTER_PRIVATE_RANGES) {
+      expect(blocks[0].ipBlock.except, range).toContain(range);
+    }
+    const open = pol.egress.find((rule: { to: Array<{ ipBlock?: unknown }> }) => rule.to.some((peer) => peer.ipBlock));
+    expect(open.ports).toEqual([{ protocol: "TCP", port: 443 }]);
+    expect(pol.egress[0]).toEqual({
+      to: [{ namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "kube-system" } } }],
+      ports: [
+        { protocol: "UDP", port: 53 },
+        { protocol: "TCP", port: 53 },
+      ],
+    });
+    expect(env.find((e) => e.name === "BYOK_ALLOW_PRIVATE_BASE_URLS")?.value).toBe("false");
   });
 
   it("tells the listeners at the same paths Compose does", () => {

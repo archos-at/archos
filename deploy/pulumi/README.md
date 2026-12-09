@@ -112,6 +112,14 @@ What each secret is for, and which are required:
 - `filesGrantToken` is the token the agent tiers and the backfills show to ask
   the BFF for a file service grant (`GET /api/internal/files/grant`). The file
   service pod never gets it. Unset, the stack derives one from `pgAppPassword`.
+- `filesCallbackToken` is the token the file service shows when it calls the
+  BFF and the agent host; only the routes it calls accept it (four on
+  `frontend`, two on `api`), and the files pod holds no `INTERNAL_API_TOKEN`.
+  Unset, the stack derives one from `pgAppPassword`. The files Deployment
+  waits for the `frontend` and `api` rollouts (`index.ts`,
+  `index-rollout-order.spec.ts`). Changing the value, the old files pods are
+  refused from when `frontend` and `api` hold the new one until files has
+  rolled.
 - `seaweedfsFilerDbPassword` is the login of the `seaweedfs_filer` role that
   owns the filer namespace, required with `seaweedfsTopology=split` and
   `seaweedfsFilerStore=postgres`, both defaults on a new stack.
@@ -480,7 +488,7 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `browserRendererSessionsPerPod` | `2` | Browsers one pod runs at once; the next run is answered `busy` |
 | `browserRendererCpuTargetPercent` / `browserRendererMemoryTargetPercent` | `70` / `80` | Utilisation the ScaledObject scales on |
 | `filesImage` | `<imageRegistry>/files:<imageTag>` | A full image reference instead of the commit's own build; the staging deploy sets it to the ref it resolved |
-| `filesReplicas` | `2` | Pods of the file service (`apps/files`), which every stack runs: its Deployment, Service, PDB and the `files-callers-only` NetworkPolicy (ingress from `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` on 8700). Those tiers get its address as `FILES_URL` (`src/app/files-address.ts`). It connects to the app database directly as its owner and migrates its schema `files` at start; each replica and one surge replica count its pool of 5 (`FILES_DB_CONNECTIONS`) in the Postgres budget (`src/config/pg-connection-budget.ts`) |
+| `filesReplicas` | `2` | Pods of the file service (`apps/files`), which every stack runs: its Deployment, Service, PDB and the `files-callers-only` NetworkPolicy (ingress from `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` on 8700) and the `files-egress` NetworkPolicy, which lets its pods reach DNS, its database, SeaweedFS, Qdrant, Dragonfly, the frontend, `api`, Gotenberg and Langfuse in the cluster and public addresses on 443 for the model providers, and nothing else. Its destinations are the table in `src/app/files-egress.ts`; `files.spec.ts` holds each to a row of the data-flow register (`configs/subprocessors/`) and every address `filesEnv` gives the pod to a destination, so a new host needs a register row first. Not by FQDN: an office's own key may name any public HTTPS host, which the service itself checks (`BYOK_ALLOW_PRIVATE_BASE_URLS`). Those tiers get its address as `FILES_URL` (`src/app/files-address.ts`). It connects to the app database directly as its owner and migrates its schema `files` at start; each replica and one surge replica count its pool of 5 (`FILES_DB_CONNECTIONS`) in the Postgres budget (`src/config/pg-connection-budget.ts`) |
 | `filesAtOnce` | `8` | Files one pod works on at once (`FILES_AT_ONCE`) |
 | **CI runners** (ADR-0184): actions-runner-controller and one runner scale set for CI jobs, in `arc-systems` and `arc-runners`. Dev stack only; while the repository is public, only with approval required for every outside contributor's workflow run. Off by default | | |
 | `ciRunnersEnabled` | `false` | Install the controller, the scale set, its NetworkPolicy and the `ci-runner` PriorityClass. On, it needs `networkPolicies`, the three GitHub App keys and a digest-pinned `ciRunnersImage`, or the plan fails naming the missing one |

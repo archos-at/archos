@@ -11,9 +11,11 @@ vi.mock('./changes', () => ({ applyFilesStates: vi.fn().mockResolvedValue([]) })
 vi.mock('../analytics/ingest-events', () => ({ announceIngestStarted: vi.fn() }))
 vi.mock('../documents/repository/ingest-state', () => ({
   listDeclarableDocuments: vi.fn(),
+  stampDeclarations: vi.fn(),
+}))
+vi.mock('../documents/repository/failing', () => ({
   markDocumentIngestFailed: vi.fn().mockResolvedValue(true),
   markDocumentWithoutFile: vi.fn().mockResolvedValue(true),
-  stampDeclarations: vi.fn(),
 }))
 vi.mock('../documents/repository/mutations', () => ({
   markDocumentProcessing: vi.fn().mockResolvedValue(true),
@@ -39,7 +41,8 @@ import { heldAmong } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
 import { announceIngestStarted } from '../analytics/ingest-events'
-import { listDeclarableDocuments, markDocumentIngestFailed, markDocumentWithoutFile, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
+import { markDocumentIngestFailed, markDocumentWithoutFile } from '../documents/repository/failing'
+import { listDeclarableDocuments, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
 import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
 import { agentProvenance } from '../documents/version-ingest'
 import { findPublishedVersion } from '../documents/version-repository'
@@ -203,7 +206,7 @@ describe('declareDocuments', () => {
     await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow(/settings unreadable/)
 
     expect(files.declareMany).not.toHaveBeenCalled()
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('doc-1', ORG, 'dispatch_failed')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('doc-1', ORG, 'dispatch_failed', 'declaration')
   })
 
   it('fails what would be read once the month’s allowance is spent, and still declares what is only kept', async () => {
@@ -212,7 +215,7 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['new', 'kept'])
 
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent', 'declaration')
     expect(declared().map((document) => document.id)).toEqual(['kept'])
   })
 
@@ -223,7 +226,7 @@ describe('declareDocuments', () => {
     await declareDocuments(ORG, ['read', 'new'], { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
 
     expect(markDocumentIngestFailed).toHaveBeenCalledTimes(1)
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent', 'declaration')
     expect(files.declareMany).not.toHaveBeenCalled()
   })
 
@@ -347,10 +350,10 @@ describe('declareDocuments', () => {
     const answered = await declareDocuments(ORG, ['kept-bytes', 'lost-bytes'])
 
     expect(answered.map((document) => document.id)).toEqual(['kept-bytes'])
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing', 'declaration')
   })
 
-  it('fails a lone document whose bytes the service does not have, as it fails one of many', async () => {
+  it('fails a lone document whose bytes the service does not have, as it fails one of many, and says the declaration found it', async () => {
     vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'lost-bytes' })])
     const refused = new FilesRefusal('declare', 404, { error: 'no_such_file', message: 'no such file' })
     vi.mocked(files.declareMany).mockRejectedValueOnce(refused)
@@ -358,17 +361,17 @@ describe('declareDocuments', () => {
 
     await expect(declareDocuments(ORG, ['lost-bytes'])).resolves.toEqual([])
 
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing', 'declaration')
   })
 
-  it('fails a document whose bytes never reached the file service as bytes_missing, and sends the service no declaration without a file', async () => {
+  it('fails a document whose bytes never reached the file service as bytes_missing, found by the declaration, and sends the service no declaration without a file', async () => {
     vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'gone-before-the-switch', status: 'completed', fileId: null }), row({ id: 'stored' })])
 
     const answered = await declareDocuments(ORG, ['gone-before-the-switch', 'stored'], { readAgain: true })
 
     expect(declared().map((document) => document.id)).toEqual(['stored'])
     expect(answered.map((document) => document.id)).toEqual(['stored'])
-    expect(markDocumentWithoutFile).toHaveBeenCalledWith('gone-before-the-switch', ORG)
+    expect(markDocumentWithoutFile).toHaveBeenCalledWith('gone-before-the-switch', ORG, 'declaration')
   })
 
   it('fails only the document the service refuses as a bad request, as refused, and declares the rest', async () => {
@@ -382,6 +385,6 @@ describe('declareDocuments', () => {
     const answered = await declareDocuments(ORG, ['fine', 'malformed'])
 
     expect(answered.map((document) => document.id)).toEqual(['fine'])
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('malformed', ORG, 'refused')
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('malformed', ORG, 'refused', 'declaration')
   })
 })

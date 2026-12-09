@@ -54,6 +54,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Public sources are read, and their PDFs parsed, only by the fetcher below (ADR-0162).
       PUBLIC_SOURCE_FETCHER_URL: ${PUBLIC_SOURCE_FETCHER_URL:-http://public-source-fetcher:8095}
+      BYOK_ALLOW_PRIVATE_BASE_URLS: ${BYOK_ALLOW_PRIVATE_BASE_URLS:-${GRID_BYOK_ALLOW_PRIVATE_BASE_URLS:-false}}
       # PostHog for the Python roles (fail-open: both empty means no events leave
       # the backend, see packages/agent/src/agent/observability/posthog_client.py). The pair
       # the frontend reads as NEXT_PUBLIC_POSTHOG_* below; the Kubernetes mirror
@@ -173,6 +174,8 @@ services:
     environment:
       <<: *backend-environment
       PROCESS_ROLE: api
+      # The file service's own token: it checks it on the two routes the file service calls.
+      FILES_CALLBACK_TOKEN: ${FILES_CALLBACK_TOKEN:-files-callback-dev-token}  # pragma: allowlist secret (local compose default)
     ports:
       # The API and its docs: what `localhost:8000` has always been.
       - "${PORT:-8000}:8000"
@@ -634,6 +637,8 @@ services:
       - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       - FILES_SIGNING_KEY=${FILES_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr}  # pragma: allowlist secret (local compose default)
       - FILES_GRANT_TOKEN=${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
+      # The file service's own token, which the routes it calls accept beside INTERNAL_API_TOKEN.
+      - FILES_CALLBACK_TOKEN=${FILES_CALLBACK_TOKEN:-files-callback-dev-token}  # pragma: allowlist secret (local compose default)
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
       # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}
@@ -1037,7 +1042,8 @@ services:
       context: ../../apps/files
     environment:
       FILES_DATABASE_URL: ${FILES_DATABASE_URL:-postgresql://files:files_dev@postgres:5432/files}  # pragma: allowlist secret (local compose default, the role init-db.sql makes)
-      INTERNAL_API_TOKEN: *internal-api-token
+      # What it shows the BFF and the api role; never INTERNAL_API_TOKEN, which passes every internal route.
+      FILES_CALLBACK_TOKEN: ${FILES_CALLBACK_TOKEN:-files-callback-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_WEB_TOKEN: ${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_AGENT_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_CALLER_KEY: ${FILES_CALLER_KEY:-IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE}
@@ -1075,6 +1081,7 @@ services:
       LANGFUSE_HOST: ${LANGFUSE_HOST:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      BYOK_ALLOW_PRIVATE_BASE_URLS: ${BYOK_ALLOW_PRIVATE_BASE_URLS:-${GRID_BYOK_ALLOW_PRIVATE_BASE_URLS:-false}}
       APP_ENV: ${APP_ENV:-production}
       GIT_SHA: ${GIT_SHA:-}
     ports:

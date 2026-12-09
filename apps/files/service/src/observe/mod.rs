@@ -1,4 +1,4 @@
-pub mod meters;
+pub(crate) mod meters;
 
 use crate::domain::{DocumentId, FileId, Org};
 use crate::outside::provider::{Observation, Secret};
@@ -31,7 +31,7 @@ pub const SPANS_PATH: &str = "/api/public/otel/v1/traces";
 pub const SCORES_PATH: &str = "/api/public/ingestion";
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 const GATHERED_FOR: Duration = Duration::from_secs(1);
-pub const MOST_EVENTS: usize = 50;
+pub(crate) const MOST_EVENTS: usize = 50;
 const MOST_REASON: usize = 300;
 const MOST_WAITING: usize = 2048;
 
@@ -40,24 +40,24 @@ tokio::task_local! {
 }
 
 #[derive(Debug, Clone)]
-pub struct Sink {
-    pub host: String,
-    pub public_key: String,
-    pub secret_key: Secret,
-    pub environment: Option<String>,
-    pub release: Option<String>,
-    pub tags: Vec<String>,
+pub(crate) struct Sink {
+    pub(crate) host: String,
+    pub(crate) public_key: String,
+    pub(crate) secret_key: Secret,
+    pub(crate) environment: Option<String>,
+    pub(crate) release: Option<String>,
+    pub(crate) tags: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
-pub struct FileRead {
-    pub org: Org,
-    pub document: DocumentId,
-    pub file: FileId,
+pub(crate) struct FileRead {
+    pub(crate) org: Org,
+    pub(crate) document: DocumentId,
+    pub(crate) file: FileId,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum Unstarted {
+pub(crate) enum Unstarted {
     #[error("the trace store cannot be sent to: {0}")]
     Spans(#[from] ExporterBuildError),
     #[error("the score store cannot be sent to: {0}")]
@@ -65,7 +65,7 @@ pub enum Unstarted {
 }
 
 #[derive(Debug, Clone)]
-pub struct Tracer {
+pub(crate) struct Tracer {
     sink: Arc<Sink>,
     spans: SdkTracer,
     scores: mpsc::Sender<Value>,
@@ -80,7 +80,7 @@ struct Seen {
 }
 
 #[derive(Debug, Clone)]
-pub struct Trace {
+pub(crate) struct Trace {
     tracer: Tracer,
     read: Arc<FileRead>,
     started: OffsetDateTime,
@@ -88,7 +88,7 @@ pub struct Trace {
 }
 
 impl Tracer {
-    pub fn start(sink: Sink) -> Result<(Self, JoinHandle<()>), Unstarted> {
+    pub(crate) fn start(sink: Sink) -> Result<(Self, JoinHandle<()>), Unstarted> {
         let host = sink.host.trim_end_matches('/');
         let pass = STANDARD.encode(format!("{}:{}", sink.public_key, sink.secret_key.exposed()));
         let exporter = SpanExporter::builder()
@@ -111,7 +111,7 @@ impl Tracer {
         Ok((Self { sink, spans: provider.tracer(WRITER), scores }, sending))
     }
 
-    pub fn open(&self, read: FileRead) -> Trace {
+    pub(crate) fn open(&self, read: FileRead) -> Trace {
         Trace { tracer: self.clone(), read: Arc::new(read), started: OffsetDateTime::now_utc(), seen: Arc::default() }
     }
 }
@@ -217,7 +217,7 @@ impl Trace {
         }
     }
 
-    pub fn close(&self, outcome: &str) {
+    pub(crate) fn close(&self, outcome: &str) {
         let (calls, cost_usd, root) = {
             let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
             (seen.calls, seen.cost_usd, seen.root.take())
@@ -242,11 +242,11 @@ fn of_the_trace(metadata: Map<String, Value>) -> Map<String, Value> {
     metadata.into_iter().map(|(key, value)| (format!("langfuse.trace.metadata.{key}"), value)).collect()
 }
 
-pub async fn traced<T>(trace: Option<Trace>, reading: impl Future<Output = T>) -> T {
+pub(crate) async fn traced<T>(trace: Option<Trace>, reading: impl Future<Output = T>) -> T {
     READ.scope(trace, reading).await
 }
 
-pub fn note(seen: &Observation) {
+pub(crate) fn note(seen: &Observation) {
     let _ = READ.try_with(|trace| trace.as_ref().map(|trace| trace.note(seen)));
 }
 

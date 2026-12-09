@@ -25,9 +25,9 @@ for this call or this run, one it cannot forge and that ends on its own.
 
 * A compromised files pod must not be able to get a file service credential
   for an office: what it holds must neither mint one nor obtain one from the
-  BFF. It keeps `INTERNAL_API_TOKEN` for its own calls to the BFF (office
-  keys, allowances, usage, change pushes, conversions), so that token must not
-  be what obtains one.
+  BFF. The token it shows for its own calls to the BFF and the agent host
+  (office keys, allowances, usage, change pushes, conversions) must not be
+  what obtains one.
 * A credential names one office and one kind of caller, and it ends: within
   minutes for a call, at the run's deadline for an agent run.
 * The agent tiers run long turns and research runs, outside any one BFF
@@ -97,14 +97,22 @@ a files pod of the previous release still admits them during the rollout.
   act for an office, and a leaked token ends within minutes or at its run's end.
 * Good, because the office every call acts for is now the BFF's word, signed.
 * Good, because the files pod cannot obtain a token either: the grant route
-  refuses `INTERNAL_API_TOKEN`, the one BFF credential the pod holds.
+  takes only `FILES_GRANT_TOKEN`, which the pod never holds.
+* Good, because the files pod reaches only what it calls. It holds no
+  `INTERNAL_API_TOKEN`; it shows `FILES_CALLBACK_TOKEN`, which the BFF accepts
+  on `llm-credential`, `ingest-allowance`, `usage` and `files/changed`
+  (`FILES_CALLBACK_TOKENS`, `bff/internal-auth.ts`) and the agent host on
+  `/v1/documents/learned` and `/v1/renditions/dxf`, and no other route. Pulumi
+  derives it from `pgAppPassword` unless `grid-oib:filesCallbackToken` is set.
 * Bad, because a holder of `FILES_GRANT_TOKEN` (the agent tiers, the
   backfills and the BFF tiers) can ask the grant route for an `agent` or
   `maintenance` token for any office. Those tiers already act for any office
   by `INTERNAL_API_TOKEN`; the grant adds no reach.
-* Neutral, because the files pod still holds `INTERNAL_API_TOKEN` for its own
-  calls to the BFF, which other internal routes accept. That reach predates
-  this decision and is not widened by it; narrowing it is not part of it.
+* Neutral, because those six routes still accept `INTERNAL_API_TOKEN` beside
+  the file service's token: the agent tiers call `llm-credential` and `usage`
+  by it, and a files pod of the release before this one sent it. The files
+  Deployment rolls only after `frontend` and `api` have, so no files pod sends
+  the new token to a tier that does not take it yet.
 * Bad, because the agent tiers now depend on the BFF answering before their
   first file call per office. A refusal is remembered for 30 seconds and the
   call falls back to the static token while it is still set.
@@ -117,8 +125,12 @@ a files pod of the previous release still admits them during the rollout.
 without `exp` or naming an unknown actor is refused. `config.rs` refuses to
 start without `FILES_CALLER_KEY`, and `caller.rs` tests that a second listed key's
 token is taken while it is listed. `files.spec.ts` (`deploy/pulumi`) fails when
-the files pod gets the signing key or `FILES_GRANT_TOKEN`, or a BFF tier loses
-the signing key. The grant route's spec fails when it admits
+the files pod gets the signing key, `FILES_GRANT_TOKEN` or
+`INTERNAL_API_TOKEN`, or a BFF tier loses the signing key; `index-rollout-order.spec.ts`
+fails when files no longer waits for `frontend` and `api`. `internal-auth.spec.ts`
+fails a BFF route outside the four that takes `FILES_CALLBACK_TOKENS`, and
+`tests/test_files_callback_routes.py` (`apps/agent-host`) an agent host route
+outside the two. The grant route's spec fails when it admits
 `INTERNAL_API_TOKEN` or grants for a deadline that has passed. The specs of
 `mintFilesToken`, the client, the purger and the grant route check the claims
 each sends. Nothing yet fails a caller that sends only the static token; the

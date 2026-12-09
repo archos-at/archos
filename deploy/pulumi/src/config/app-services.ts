@@ -47,6 +47,7 @@ export interface InternalConfig {
   filesAgentToken: pulumi.Output<string>;
   filesCallerKeys: SigningKeyPair;
   filesGrantToken: pulumi.Output<string>;
+  filesCallbackToken: pulumi.Output<string>;
 }
 
 export interface WebPushConfig {
@@ -118,6 +119,7 @@ export function loadAppServices(
         cfg.getSecret("filesAcceptedSigningKey"),
       ),
       filesGrantToken: cfg.getSecret("filesGrantToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-grant"),
+      filesCallbackToken: cfg.getSecret("filesCallbackToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-callback"),
     },
     webPush: {
       publicKey: cfg.get("webPushVapidPublicKey") ?? "",

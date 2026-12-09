@@ -3,6 +3,7 @@ use crate::observe::Sink;
 use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
 use crate::outside::index::Servers;
 use crate::outside::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
+use crate::outside::reach::{self, Reach};
 use crate::read::understanding::PAGES_AT_ONCE;
 use crate::read::understanding::model::Models;
 use crate::storage::store::{Bucket, DEFAULT_TENANT_PREFIX, TenantBuckets};
@@ -20,47 +21,48 @@ const DEFAULT_LEASE_SECONDS: u64 = 30;
 const DEFAULT_READ_DEADLINE_SECONDS: u64 = 3600;
 
 #[derive(Debug, Clone)]
-pub struct Config {
-    pub listen: SocketAddr,
-    pub database_url: Secret,
-    pub token: Secret,
-    pub callers: Callers,
-    pub bucket: Bucket,
-    pub tenant_buckets: TenantBuckets,
-    pub at_once: usize,
-    pub db_connections: u32,
-    pub converting_at_once: usize,
-    pub pages_at_once: usize,
-    pub max_bytes: u64,
-    pub lease: Duration,
-    pub read_deadline: Duration,
-    pub patience: Patience,
-    pub index: Servers,
-    pub embedding: Embedding,
-    pub models: Models,
-    pub calls_at_once: AtOnce,
-    pub tracing: Option<Sink>,
-    pub changes_to: Option<Url>,
-    pub agent_changes_to: Option<Url>,
-    pub public_endpoint: Url,
-    pub web_app: Option<Url>,
-    pub office_converter: Option<Url>,
-    pub drawing_converter: Option<Url>,
-    pub migrates_at_start: bool,
+pub(crate) struct Config {
+    pub(crate) listen: SocketAddr,
+    pub(crate) database_url: Secret,
+    pub(crate) callback_token: Secret,
+    pub(crate) callers: Callers,
+    pub(crate) bucket: Bucket,
+    pub(crate) tenant_buckets: TenantBuckets,
+    pub(crate) at_once: usize,
+    pub(crate) db_connections: u32,
+    pub(crate) converting_at_once: usize,
+    pub(crate) pages_at_once: usize,
+    pub(crate) max_bytes: u64,
+    pub(crate) lease: Duration,
+    pub(crate) read_deadline: Duration,
+    pub(crate) patience: Patience,
+    pub(crate) index: Servers,
+    pub(crate) embedding: Embedding,
+    pub(crate) models: Models,
+    pub(crate) calls_at_once: AtOnce,
+    pub(crate) tracing: Option<Sink>,
+    pub(crate) changes_to: Option<Url>,
+    pub(crate) agent_changes_to: Option<Url>,
+    pub(crate) public_endpoint: Url,
+    pub(crate) web_app: Option<Url>,
+    pub(crate) office_converter: Option<Url>,
+    pub(crate) drawing_converter: Option<Url>,
+    pub(crate) office_reach: Reach,
+    pub(crate) migrates_at_start: bool,
 }
 
 #[derive(Debug, Clone)]
-pub struct Migration {
-    pub database_url: Secret,
-    pub runtime_role: Option<String>,
+pub(crate) struct Migration {
+    pub(crate) database_url: Secret,
+    pub(crate) runtime_role: Option<String>,
 }
 
 impl Migration {
-    pub fn from_env() -> Result<Self, ConfigError> {
+    pub(crate) fn from_env() -> Result<Self, ConfigError> {
         Self::from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
     }
 
-    pub fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+    pub(crate) fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let database_url = setting("FILES_DATABASE_URL").ok_or_else(|| ConfigError(vec!["FILES_DATABASE_URL is not set".to_owned()]))?;
         Ok(Self { database_url: Secret::from(database_url), runtime_role: setting("FILES_RUNTIME_ROLE") })
     }
@@ -68,14 +70,14 @@ impl Migration {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error("configuration is incomplete or wrong: {}", .0.join(", "))]
-pub struct ConfigError(Vec<String>);
+pub(crate) struct ConfigError(Vec<String>);
 
 impl Config {
-    pub fn from_env() -> Result<Self, ConfigError> {
+    pub(crate) fn from_env() -> Result<Self, ConfigError> {
         Self::from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
     }
 
-    pub fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+    pub(crate) fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let mut wrong = Vec::new();
         let mut needed = |name: &str| {
             setting(name).unwrap_or_else(|| {
@@ -84,7 +86,7 @@ impl Config {
             })
         };
         let database_url = Secret::from(needed("FILES_DATABASE_URL"));
-        let token = Secret::from(needed("INTERNAL_API_TOKEN"));
+        let callback_token = Secret::from(needed("FILES_CALLBACK_TOKEN"));
         let (web, agent) = (Secret::from(needed("FILES_WEB_TOKEN")), Secret::from(needed("FILES_AGENT_TOKEN")));
         let caller_key = needed("FILES_CALLER_KEY");
         let bucket = Bucket {
@@ -164,6 +166,7 @@ impl Config {
         let web_app = address("FRONTEND_INTERNAL_URL", setting("FRONTEND_INTERNAL_URL"), &mut wrong);
         let office_converter = address("GOTENBERG_URL", setting("GOTENBERG_URL"), &mut wrong);
         let drawing_converter = address("BACKEND_URL", setting("BACKEND_URL"), &mut wrong);
+        let office_reach = Reach::from_setting(setting(reach::SETTING).as_deref());
         let reached_by_browsers = setting("FILES_S3_PUBLIC_ENDPOINT").map(|url| ("FILES_S3_PUBLIC_ENDPOINT", url));
         let reached = reached_by_browsers.or_else(|| (!bucket.endpoint.is_empty()).then(|| ("FILES_S3_ENDPOINT", bucket.endpoint.clone())));
         let public_endpoint = reached.and_then(|(name, url)| address(name, Some(url), &mut wrong));
@@ -221,8 +224,8 @@ impl Config {
                 true
             }
         };
-        if web == agent || web == token || agent == token {
-            wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and INTERNAL_API_TOKEN must differ: the service tells its callers apart by them".to_owned());
+        if web == agent || web == callback_token || agent == callback_token {
+            wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and FILES_CALLBACK_TOKEN must differ: the service tells its callers apart by them".to_owned());
         }
         let callers = caller_keys.map(|keys| Callers { web, agent, keys });
         match (
@@ -253,7 +256,7 @@ impl Config {
             ) if wrong.is_empty() => Ok(Self {
                 listen,
                 database_url,
-                token,
+                callback_token,
                 callers,
                 bucket,
                 tenant_buckets,
@@ -276,6 +279,7 @@ impl Config {
                 web_app,
                 office_converter,
                 drawing_converter,
+                office_reach,
                 migrates_at_start,
             }),
             _ => Err(ConfigError(wrong)),
@@ -289,23 +293,23 @@ fn address(name: &str, value: Option<String>, wrong: &mut Vec<String>) -> Option
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Patience(f64);
+pub(crate) struct Patience(f64);
 
 impl Patience {
-    pub const FULL: Self = Self(1.0);
+    pub(crate) const FULL: Self = Self(1.0);
 
     #[must_use]
-    pub fn share(of_full: f64) -> Option<Self> {
+    pub(crate) fn share(of_full: f64) -> Option<Self> {
         (of_full.is_finite() && of_full > 0.0 && of_full <= 1.0).then_some(Self(of_full))
     }
 
     #[must_use]
-    pub fn waited(self, full: Duration) -> Duration {
+    pub(crate) fn waited(self, full: Duration) -> Duration {
         full.mul_f64(self.0)
     }
 
     #[must_use]
-    pub fn seconds(self, full: f64) -> f64 {
+    pub(crate) fn seconds(self, full: f64) -> f64 {
         full * self.0
     }
 }
@@ -325,7 +329,7 @@ mod tests {
     fn settled(extra: &[(&str, &str)]) -> Result<Config, ConfigError> {
         let base = [
             ("FILES_DATABASE_URL", "postgres://files"),
-            ("INTERNAL_API_TOKEN", "token"),
+            ("FILES_CALLBACK_TOKEN", "token"),
             ("FILES_WEB_TOKEN", "web"),
             ("FILES_AGENT_TOKEN", "agent"),
             ("FILES_CALLER_KEY", PUBLIC),
@@ -347,6 +351,14 @@ mod tests {
         assert_eq!(settled(&[("FILES_CONVERTING_AT_ONCE", "4")])?.db_connections, 7);
         assert_eq!(settled(&[("FILES_AT_ONCE", "30")])?.db_connections, 5);
         assert_eq!(settled(&[("FILES_DB_CONNECTIONS", "6")])?.db_connections, 6);
+        Ok(())
+    }
+
+    #[test]
+    fn an_office_endpoint_must_be_public_unless_the_operator_allows_private_gateways() -> Result<(), ConfigError> {
+        assert_eq!(settled(&[])?.office_reach, Reach::Public);
+        assert_eq!(settled(&[("BYOK_ALLOW_PRIVATE_BASE_URLS", "false")])?.office_reach, Reach::Public);
+        assert_eq!(settled(&[("BYOK_ALLOW_PRIVATE_BASE_URLS", "true")])?.office_reach, Reach::Anywhere);
         Ok(())
     }
 
@@ -407,7 +419,7 @@ mod tests {
     fn a_configuration_never_shows_a_credential() -> Result<(), ConfigError> {
         let credentials = [
             ("FILES_DATABASE_URL", "postgres://files:pw-database@db/files"),
-            ("INTERNAL_API_TOKEN", "tok-internal"),
+            ("FILES_CALLBACK_TOKEN", "tok-callback"),
             ("FILES_WEB_TOKEN", "tok-web"),
             ("FILES_AGENT_TOKEN", "tok-agent"),
             ("FILES_S3_SECRET_KEY", "s3-secret"),

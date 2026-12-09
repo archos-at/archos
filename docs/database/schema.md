@@ -1035,8 +1035,8 @@ Nine tables, one job each:
   stored, then deleted at the old key), names it on the row and clears the key.
   Two rows on one object get one file. A row whose object is gone loses its key
   and the bytes' facts its CHECKs tie to them, and keeps `file_id` NULL; a
-  document among them fails `bytes_missing` in the same update unless it is
-  quarantined (migration 0312 does the same for the rows an earlier run left); a row whose CHECKs refuse bytes
+  document among them fails `bytes_missing` (`markDocumentWithoutFile`, which
+  announces it) just before its key is cleared, unless it is quarantined (migration 0312 does the same for the rows an earlier run left); a row whose CHECKs refuse bytes
   (a mail or part that ended since migration 0309) has the moved file forgotten
   and loses its key. The documents it named are declared to the file service at
   once and read again in bulk, read ones too, since the service holds no pages

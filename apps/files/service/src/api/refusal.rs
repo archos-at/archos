@@ -1,4 +1,4 @@
-use super::answer::{JSON, OCTETS, Responses, described_as_json};
+use super::answer::{Responses, described_as_json};
 use super::bytes::PACKED_AT_ONCE;
 use super::wire::{BadPart, RefusalCode, Refused};
 use crate::domain::{BadName, File};
@@ -13,13 +13,13 @@ use axum::response::{IntoResponse, Response};
 use std::marker::PhantomData;
 use strum::IntoEnumIterator;
 use tracing::{error, warn};
+use utoipa::openapi::RefOr;
 use utoipa::openapi::response::Response as Described;
-use utoipa::openapi::{OpenApi, RefOr};
 
 const REFUSAL_READ_MOST: usize = 16 << 10;
 
 #[derive(Debug, thiserror::Error)]
-pub enum Refusal {
+pub(crate) enum Refusal {
     #[error("the internal token is missing or wrong")]
     NotAllowed,
     #[error("this caller may not do that")]
@@ -131,10 +131,11 @@ impl RefusalStatus {
         }
     }
 
+    #[cfg(test)]
     fn of_a_body(media: &str) -> &'static [Self] {
         match media {
-            JSON => &[Self::TooLarge, Self::WrongMedia, Self::Unprocessable],
-            OCTETS => &[Self::BodyStalled],
+            super::answer::JSON => &[Self::TooLarge, Self::WrongMedia, Self::Unprocessable],
+            super::answer::OCTETS => &[Self::BodyStalled],
             _ => &[],
         }
     }
@@ -273,7 +274,8 @@ impl<S: Stated> IntoResponse for Refuses<S> {
     }
 }
 
-pub(super) fn state_what_bodies_refuse(contract: &mut OpenApi) {
+#[cfg(test)]
+pub(super) fn state_what_bodies_refuse(contract: &mut utoipa::openapi::OpenApi) {
     for item in contract.paths.paths.values_mut() {
         for operation in [&mut item.get, &mut item.put, &mut item.post, &mut item.delete].into_iter().flatten() {
             let media: Vec<String> = operation

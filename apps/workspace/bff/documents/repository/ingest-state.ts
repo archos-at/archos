@@ -2,13 +2,9 @@ import 'server-only'
 import { and, asc, eq, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
-import { documentShelf } from '../shelf'
-import { publishShelfChanged } from '../shelf-live'
 import { documentVisibleTo, internalRead } from '../visibility'
 import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
 import { documents, type Document } from '@/lib/db/schema/documents'
-import type { ReadingFailure } from '../reading-failure'
-import { statusAccepts } from './mutations'
 
 const BACKGROUND_JOB = sql`${documents.metadata} ->> 'bffJobId'`
 const IN_THE_BIN = sql<boolean>`EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`
@@ -80,47 +76,6 @@ export async function stampDeclarations(
     }),
   )
   return attempts
-}
-
-export interface BackgroundWork {
-  backgroundJobId: string
-}
-
-export function markDocumentIngestFailed(
-  documentId: string,
-  organizationId: string,
-  reason: ReadingFailure,
-  from?: BackgroundWork,
-): Promise<boolean> {
-  return markFailed(documentId, organizationId, { errorMessage: reason, ingestFailureCategory: null, ingestRetryable: null }, from)
-}
-
-export function markDocumentWithoutFile(documentId: string, organizationId: string): Promise<boolean> {
-  return markFailed(documentId, organizationId, { errorMessage: 'bytes_missing', ingestFailureCategory: 'deterministic', ingestRetryable: false })
-}
-
-async function markFailed(
-  documentId: string,
-  organizationId: string,
-  failure: Pick<Document, 'errorMessage' | 'ingestFailureCategory' | 'ingestRetryable'>,
-  from?: BackgroundWork,
-): Promise<boolean> {
-  const db = getDb()
-  const [row] = await withTenant({ organizationId }, () =>
-    db
-      .update(documents)
-      .set({ status: 'failed', ...failure, updatedAt: new Date() })
-      .where(
-        and(
-          eq(documents.id, documentId),
-          eq(documents.organizationId, organizationId),
-          from ? and(eq(documents.status, 'processing'), sql`${BACKGROUND_JOB} = ${from.backgroundJobId}`) : statusAccepts('fail'),
-        ),
-      )
-      .returning({ projectId: documents.projectId, scope: documents.scope, ownerUserId: documents.ownerUserId }),
-  )
-  if (row) publishShelfChanged(organizationId, documentShelf(row))
-  return Boolean(row)
 }
 
 export interface StuckExtraction {

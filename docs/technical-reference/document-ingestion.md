@@ -118,8 +118,10 @@ release or a re-screen moves it, and both set it to `uploaded` first.
 A document whose row names no file is not declared either: its bytes never
 reached the file service (`documents.file_id` is NULL on a row from before the
 switch whose object the copy job found gone, `adopt-stored.ts`). The copy job
-fails the row `bytes_missing` in the same update (migration 0312 for the rows an
-earlier run left), so the list says „Die gespeicherte Datei dieses Dokuments
+fails the row `bytes_missing`, then clears the key: a run that stops between
+the two leaves the key to the next run, which finds the row failed already and
+announces nothing twice (migration 0312 for the rows an earlier run left). The
+list says „Die gespeicherte Datei dieses Dokuments
 fehlt. Bitte laden Sie sie erneut hoch.“, and every read of its bytes answers
 `410 FILE_MISSING` ([`bff-routes.md`](../api/bff-routes.md)). Such a row is
 failed `deterministic` and not retryable (migration 0313 for the rows failed
@@ -145,6 +147,14 @@ contract does not allow (a body, path or query it cannot read) is `bad_request`.
 When it refuses a batch, the web app declares the documents one at a time: one
 refused `no_such_file` fails `bytes_missing`, one refused `bad_request` fails
 `refused` and is logged with the service's message, and the others are read.
+
+Every row the web app fails on its own word, without a read (no file, a
+refusal, the allowance spent, a failed IFC extraction, the copy job), goes
+through `markFailed` (`documents/repository/failing.ts`), which announces
+it as `document_ingest_finished` with `settled_by` naming where it was found
+(`declaration`, `extraction`, `sweep`, `copy_job`), as the reading path
+announces the rows the service settles. The `bytes_missing` incident row reads
+both ([`metrics.md`](../observability/metrics.md#health-rows-for-the-file-service)).
 An answer outside 2xx that is no `Refused` is a 5xx the caller may retry
 (`503 FILES_UNAVAILABLE` with `Retry-After`) or, for a 4xx, a broken contract
 (`FilesContractBroken`): an internal error logged with its status and body,
@@ -210,6 +220,60 @@ streams in after it while the state stays `reading`:
   `drawings_read`, and `summary_pending`. It is pushed as it changes, at most
   about once a second per document, and is `null` once the document settles.
 
+### How a read is cut into passages
+
+**Code**: `apps/files/passages`
+
+A law text is cut by its numbered clauses, an office document by its headings
+(sections), a page without either whole; a captioned table is its own passage
+under its caption, a drawing region one passage each. A passage and its header
+(`file_name`, the clause or heading path, the page, `doc_class`) stay within
+1,024 `cl100k_base` tokens, and a section's parts within 640, with the heading
+path opening each part. What is longer is cut by `text-splitter` (`split.rs`) at
+the largest unit that fits, in this order: a sentence, a line, a word. Sentence
+ends are Unicode's (UAX #29), except after an abbreviation (`z. B.`, `gem.`,
+`Abs.`, `Nr.`, any single letter and the list in `split.rs`), and a sentence
+wrapped over several lines of the page is one sentence. Consecutive parts
+overlap by whole sentences, up to 128 tokens (96 in a section). A table is cut
+between rows into parts of at most 1,600 characters, every part repeating the
+head rows and the caption with „(Teil n von m)“; a row longer than a part stays
+whole unless it alone passes the token limit. `text-splitter` keeps no unit
+whole and repeats no head, so the rows are packed by `table.rs`.
+
+`passages::CUT_VERSION` names how passages are cut, and the version a
+document's passages were cut by is kept beside it (`files.document.shown_cut`).
+Raise it with any change that cuts the same page reads differently. A document
+read again („Erneut lesen“, a project's re-index, the base corpus's re-ingest)
+is cut the new way with its new read, and one declared again in the same round
+(a move, a rename) is cut again from its kept page reads. Every other document
+cut by an older version is cut again by the service's own sweep
+(`read/recut.rs`), so after a deploy that raised it the index holds both cuts
+only until the sweep is through:
+
+- It works only while no read is queued or running, a batch of 4 documents at a
+  time, one after the other, and rests a minute when it finds nothing or a
+  dependency it needs is down. A fresh read never waits for it.
+- It cuts each document again from its kept page reads and embeds the passages
+  with the platform's key: no model reads a page, and nothing is booked to the
+  office or counted against its allowance. The new passages replace the old ones
+  of the document in the index; the state stays `searchable` throughout, and the
+  new passage count reaches the listeners with a new revision.
+- It leases each document as a read does, so a declaration that arrives
+  meanwhile waits for the lease, and a document whose lease lapses (a restart, a
+  deploy) is taken up again. What is left to do is the rows still on an older
+  cut, so a restart loses nothing.
+- A document it cannot cut again keeps its passages and is marked skipped under
+  this version (`files.document.recut_skipped`), with the reason in
+  `recut_skipped_why`, until a new read cuts it: `kept_reads_missing` (its page
+  reads were not kept), `failed` (its file is gone or does not open), or
+  `crashed`. Taking the lease counts an attempt (`recut_attempts`) before any
+  work, a finished cut resets it, and waiting for a dependency gives it back, so
+  only a cut that ended the service is left counted. After 3 such attempts the
+  next pass skips the document as `crashed` and logs it once, so a document that
+  ends the service cannot keep a replica restarting.
+  `files_documents_outdated_cut` ([metrics](../observability/metrics.md#the-file-service))
+  counts both, and every batch logs how many it cut, skipped and left for later.
+
 ---
 
 ## Step 5: The state comes back
@@ -254,9 +318,10 @@ key is asked once and the answer is kept on it (`rememberReading`).
 A row that is `completed` and is only being placed again (same file, same round:
 a move or a rename) stays `completed` while the service works. The service asks
 no model for it: a change of folder or facts rewrites the passages' fields; a
-new name or document class, or a move to another shelf, cuts the passages again
-from the page reads it kept and embeds them under the new name
-(`files.document.shown_label` names what they were embedded under).
+new name or document class, a move to another shelf, or passages cut by an
+earlier `CUT_VERSION` cut the passages again from the page reads it kept and
+embed them under the new name (`files.document.shown_label` names what they were
+embedded under, `files.document.shown_cut` how they were cut).
 
 ### The hold (ADR-0086)
 

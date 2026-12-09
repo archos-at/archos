@@ -1,3 +1,7 @@
+use super::{Collection, Country, Entry, Facts, Index, IndexError, Others, Servers, passage_id};
+use crate::domain::{Digest, DocumentId, Org, Scope};
+use crate::outside::embedding::{DEFAULT_MODEL, Embedder, Embedding};
+use crate::outside::provider::{AskError, AtOnce, Provider, Secret};
 use axum::extract::State;
 use axum::http::header::{AUTHORIZATION, RETRY_AFTER};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
@@ -12,10 +16,6 @@ use qdrant_client::qdrant::vector_output::Vector as Stored;
 use qdrant_client::qdrant::{Condition, Filter, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder};
 use reader::Pdf;
 use serde_json::{Value, json};
-use service::domain::{Digest, DocumentId, Org, Scope};
-use service::outside::embedding::{DEFAULT_MODEL, Embedder, Embedding};
-use service::outside::index::{Collection, Country, Entry, Facts, Index, IndexError, Others, Servers, passage_id};
-use service::outside::provider::{AskError, AtOnce, Provider, Secret};
 use sha2::{Digest as _, Sha256};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -106,7 +106,7 @@ fn servers() -> Fallible<Servers> {
         qdrant_url: setting("FILES_INDEX_QDRANT_URL")?,
         qdrant_key: None,
         redis_url: Secret::from(setting("FILES_INDEX_REDIS_URL")?),
-        embed_base_url: service::outside::provider::DEFAULT_BASE_URL.to_owned(),
+        embed_base_url: crate::outside::provider::DEFAULT_BASE_URL.to_owned(),
         embed_model: DEFAULT_MODEL.to_owned(),
         office_shards: 1,
         replication: 1,

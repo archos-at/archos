@@ -82,16 +82,16 @@ pub(crate) struct Turned {
 }
 
 impl Turned {
-    pub fn by(degrees: i16) -> Self {
+    pub(crate) fn by(degrees: i16) -> Self {
         let (sin, cos) = f32::from(degrees).to_radians().sin_cos();
         Self { cos, sin }
     }
 
-    pub fn local(self, x: f32, y: f32) -> (f32, f32) {
+    pub(crate) fn local(self, x: f32, y: f32) -> (f32, f32) {
         (x * self.cos + y * self.sin, -x * self.sin + y * self.cos)
     }
 
-    pub fn page(self, u: f32, v: f32) -> (f32, f32) {
+    pub(crate) fn page(self, u: f32, v: f32) -> (f32, f32) {
         (u * self.cos - v * self.sin, u * self.sin + v * self.cos)
     }
 }

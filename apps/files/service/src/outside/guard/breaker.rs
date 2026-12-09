@@ -9,9 +9,9 @@ const FIRST_PAUSE: Duration = Duration::from_secs(15);
 const LONGEST_PAUSE: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Dependency {
-    pub waiting: Waiting,
-    pub own_key: Option<Org>,
+pub(crate) struct Dependency {
+    pub(crate) waiting: Waiting,
+    pub(crate) own_key: Option<Org>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -22,18 +22,18 @@ struct Open {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct Breakers {
+pub(crate) struct Breakers {
     open: Arc<Mutex<HashMap<Dependency, Open>>>,
     patience: Patience,
 }
 
 impl Breakers {
     #[must_use]
-    pub fn new(patience: Patience) -> Self {
+    pub(crate) fn new(patience: Patience) -> Self {
         Self { open: Arc::default(), patience }
     }
 
-    pub fn tripped(&self, dependency: Dependency) {
+    pub(crate) fn tripped(&self, dependency: Dependency) {
         let now = Instant::now();
         let (first, longest) = (self.patience.waited(FIRST_PAUSE), self.patience.waited(LONGEST_PAUSE));
         let mut open = self.open();
@@ -42,11 +42,11 @@ impl Breakers {
     }
 
     #[must_use]
-    pub fn answered(&self, dependency: &Dependency) -> bool {
+    pub(crate) fn answered(&self, dependency: &Dependency) -> bool {
         self.open().remove(dependency).is_some()
     }
 
-    pub fn probes_due(&self) -> Vec<Dependency> {
+    pub(crate) fn probes_due(&self) -> Vec<Dependency> {
         let now = Instant::now();
         let mut open = self.open();
         let due = open.iter_mut().filter(|(_, known)| known.until <= now && !known.probed);
@@ -57,15 +57,18 @@ impl Breakers {
         .collect()
     }
 
-    pub fn first_open<'a>(&self, dependencies: impl IntoIterator<Item = &'a Dependency>) -> Option<Waiting> {
+    pub(crate) fn first_open<'a>(&self, dependencies: impl IntoIterator<Item = &'a Dependency>) -> Option<Waiting> {
         let now = Instant::now();
         let open = self.open();
         dependencies.into_iter().find(|dependency| open.get(*dependency).is_some_and(|known| known.until > now)).map(|dependency| dependency.waiting)
     }
 
-    pub fn open_now(&self) -> usize {
+    pub(crate) fn open_now(&self) -> HashMap<Waiting, usize> {
         let now = Instant::now();
-        self.open().values().filter(|known| known.until > now).count()
+        self.open().iter().filter(|(_, known)| known.until > now).fold(HashMap::new(), |mut open, (dependency, _)| {
+            *open.entry(dependency.waiting).or_default() += 1;
+            open
+        })
     }
 
     fn open(&self) -> MutexGuard<'_, HashMap<Dependency, Open>> {
@@ -142,6 +145,18 @@ mod tests {
         breakers.tripped(own.clone());
         assert_eq!(breakers.first_open([&platform(Waiting::ProviderBusy)]), None);
         assert_eq!(breakers.first_open([&own]), Some(Waiting::ProviderBusy));
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_open_breakers_are_counted_by_what_they_wait_for_and_a_closed_one_not_at_all() -> Result<(), crate::domain::BadName> {
+        let breakers = Breakers::default();
+        breakers.tripped(platform(Waiting::ProviderBusy));
+        breakers.tripped(Dependency { waiting: Waiting::ProviderBusy, own_key: Some(Org::parse("org_own")?) });
+        breakers.tripped(platform(Waiting::StoreUnreachable));
+        assert_eq!(breakers.open_now(), HashMap::from([(Waiting::ProviderBusy, 2), (Waiting::StoreUnreachable, 1)]));
+        tokio::time::sleep(FIRST_PAUSE).await;
+        assert!(breakers.open_now().is_empty(), "a breaker whose pause ended is closed until its probe trips it again");
         Ok(())
     }
 }

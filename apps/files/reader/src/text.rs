@@ -26,14 +26,14 @@ const LABEL_GAP: f32 = 8.0;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Fragment {
-    pub text: String,
-    pub turn: i16,
-    pub u0: f32,
-    pub u1: f32,
-    pub v: f32,
-    pub size: f32,
-    pub bold: bool,
-    pub bounds: Rect,
+    pub(crate) text: String,
+    pub(crate) turn: i16,
+    pub(crate) u0: f32,
+    pub(crate) u1: f32,
+    pub(crate) v: f32,
+    pub(crate) size: f32,
+    pub(crate) bold: bool,
+    pub(crate) bounds: Rect,
 }
 
 impl Fragment {

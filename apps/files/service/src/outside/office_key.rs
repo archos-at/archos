@@ -1,6 +1,7 @@
 use crate::api::TOKEN;
 use crate::domain::Org;
 use crate::outside::provider::{Endpoint, Secret, on_openrouter};
+use crate::outside::reach::Reach;
 use crate::read::understanding::Understander;
 use crate::read::understanding::model::Models;
 use moka::Expiry;
@@ -9,7 +10,7 @@ use reqwest::{Client, Url};
 use serde::Deserialize;
 use std::fmt;
 use std::time::{Duration, Instant};
-use tracing::info;
+use tracing::{info, warn};
 
 const HELD: Duration = Duration::from_secs(60);
 const NONE_HELD: Duration = Duration::from_secs(30);
@@ -18,19 +19,20 @@ const MOST_HELD: u64 = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the office's own model key could not be fetched: {0}")]
-pub struct Unfetched(&'static str);
+pub(crate) struct Unfetched(&'static str);
 
 #[derive(Debug, Clone)]
-pub struct OfficeKey {
-    pub base_url: String,
-    pub key: Secret,
+pub(crate) struct OfficeKey {
+    pub(crate) base_url: String,
+    pub(crate) key: Secret,
 }
 
 #[derive(Clone)]
-pub struct OfficeKeys {
+pub(crate) struct OfficeKeys {
     http: Client,
     route: Url,
     token: Secret,
+    reach: Reach,
     held: Cache<Org, Option<OfficeKey>>,
 }
 
@@ -62,16 +64,16 @@ struct Credential {
 }
 
 impl OfficeKeys {
-    pub fn new(route: Url, token: Secret) -> Result<Self, reqwest::Error> {
+    pub(crate) fn new(route: Url, token: Secret, reach: Reach) -> Result<Self, reqwest::Error> {
         let held = Cache::builder().max_capacity(MOST_HELD).expire_after(HeldLongerWhenThereIsOne).build();
-        Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, held })
+        Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, reach, held })
     }
 
-    pub async fn of(&self, org: &Org) -> Result<Option<OfficeKey>, Unfetched> {
+    pub(crate) async fn of(&self, org: &Org) -> Result<Option<OfficeKey>, Unfetched> {
         self.held.try_get_with_by_ref(org, self.pulled(org)).await.map_err(|unfetched| *unfetched)
     }
 
-    pub async fn understander(&self, org: &Org, platform: &Understander) -> Result<Option<Understander>, Unfetched> {
+    pub(crate) async fn understander(&self, org: &Org, platform: &Understander) -> Result<Option<Understander>, Unfetched> {
         Ok(self.of(org).await?.map(|key| Understander { models: applied(&platform.models, &key), ..platform.clone() }))
     }
 
@@ -94,11 +96,16 @@ impl OfficeKeys {
         let body = answer.bytes().await.map_err(|_| "the answer broke off")?;
         let answer: Answer = serde_json::from_slice(&body).map_err(|_| "the answer is not of the expected shape")?;
         let usable = answer.credential.filter(|credential| !credential.api_key.is_empty() && !credential.base_url.is_empty());
-        Ok(usable.map(|credential| OfficeKey { base_url: credential.base_url, key: Secret::from(credential.api_key) }))
+        let Some(credential) = usable else { return Ok(None) };
+        if let Err(refused) = self.reach.admitted(&credential.base_url) {
+            warn!(organisation = org.as_str(), %refused, "the office's own model key is not used: its base URL is not a public address");
+            return Err("the office's base URL is not a public address");
+        }
+        Ok(Some(OfficeKey { base_url: credential.base_url, key: Secret::from(credential.api_key) }))
     }
 }
 
-pub fn applied(platform: &Models, office: &OfficeKey) -> Models {
+pub(crate) fn applied(platform: &Models, office: &OfficeKey) -> Models {
     let mut models = platform.clone();
     let own_openrouter = on_openrouter(&office.base_url);
     for reading in [&mut models.transcription, &mut models.vision, &mut models.text] {
@@ -168,12 +175,32 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
         tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/key", route)).await });
-        let keys = OfficeKeys::new(Url::parse(&format!("http://{address}/key"))?, Secret::from("token"))?;
+        let keys = OfficeKeys::new(Url::parse(&format!("http://{address}/key"))?, Secret::from("token"), Reach::Public)?;
         let org = Org::parse("org_1")?;
         let asks = || asked.lock().map_or(0, |asked| asked.len());
         assert_eq!(keys.of(&org).await.map(|key| key.is_some()), Err(Unfetched("the web app refused")));
         assert_eq!((keys.of(&org).await.map(|key| key.is_some()), asks()), (Ok(true), 2), "the failure was not remembered as 'no key'");
         assert_eq!((keys.of(&org).await.map(|key| key.is_some()), asks()), (Ok(true), 2), "an answer is remembered");
+        Ok(())
+    }
+
+    async fn office_keys_answering(base_url: &'static str) -> Result<OfficeKeys, Box<dyn std::error::Error>> {
+        let credential = serde_json::json!({ "credential": { "baseUrl": base_url, "apiKey": "sk-office" } });
+        let route = axum::routing::get(move || std::future::ready(axum::Json(credential.clone())));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/key", route)).await });
+        Ok(OfficeKeys::new(Url::parse(&format!("http://{address}/key"))?, Secret::from("token"), Reach::Public)?)
+    }
+
+    #[tokio::test]
+    async fn a_key_whose_base_url_is_not_a_public_address_is_refused_and_never_read_as_no_key() -> Result<(), Box<dyn std::error::Error>> {
+        let org = Org::parse("org_1")?;
+        for private in ["https://169.254.169.254/v1", "https://10.0.0.5/v1", "https://frontend:3000/v1", "http://gateway.example/v1"] {
+            let keys = office_keys_answering(private).await?;
+            assert_eq!(keys.of(&org).await.map(|key| key.is_some()), Err(Unfetched("the office's base URL is not a public address")), "{private}");
+        }
+        assert_eq!(office_keys_answering("https://gateway.example/v1").await?.of(&org).await.map(|key| key.is_some()), Ok(true));
         Ok(())
     }
 

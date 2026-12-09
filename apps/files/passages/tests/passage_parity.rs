@@ -1,4 +1,4 @@
-use passages::{Label, Source, cut_named};
+use passages::{CUT_VERSION, Label, Source, cut_named};
 use reader::{Page, Pdf};
 use serde_json::json;
 use std::error::Error;
@@ -31,7 +31,9 @@ fn passages_are_exported_for_comparison() -> Result<(), Box<dyn Error>> {
             let rows: Vec<_> =
                 passages.iter().map(|passage| json!({"text": passage.text, "embedded": passage.embedded(&file_name, None), "place": passage.place})).collect();
             std::fs::write(out.join(format!("{name}.{mode}.json")), serde_json::to_string_pretty(&rows)?)?;
-            timings.push(json!({"name": name, "mode": mode, "pages": pages.len(), "passages": passages.len(), "milliseconds": fastest}));
+            timings.push(
+                json!({"name": name, "mode": mode, "cut_version": CUT_VERSION, "pages": pages.len(), "passages": passages.len(), "milliseconds": fastest}),
+            );
         }
     }
     std::fs::write(out.join("timings.json"), serde_json::to_string_pretty(&timings)?)?;

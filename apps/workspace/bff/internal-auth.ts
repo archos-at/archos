@@ -11,7 +11,14 @@ export { isTokenSafeDestination }
 
 export const INTERNAL_TOKEN_HEADER = 'x-internal-token'
 
-export type InternalTokenEnv = 'INTERNAL_API_TOKEN' | 'CORPUS_EXPORT_TOKEN' | 'PLATFORM_MCP_ADMISSION_TOKEN' | 'FILES_GRANT_TOKEN'
+export type InternalTokenEnv =
+  | 'INTERNAL_API_TOKEN'
+  | 'CORPUS_EXPORT_TOKEN'
+  | 'PLATFORM_MCP_ADMISSION_TOKEN'
+  | 'FILES_GRANT_TOKEN'
+  | 'FILES_CALLBACK_TOKEN'
+
+export const FILES_CALLBACK_TOKENS = ['INTERNAL_API_TOKEN', 'FILES_CALLBACK_TOKEN'] as const satisfies readonly InternalTokenEnv[]
 
 const DEV_DEFAULT_TOKEN = 'grid-internal-dev-token'
 const DEV_APP_ENVS = new Set(['development', 'dev', 'local'])
@@ -39,20 +46,22 @@ export function usableInternalSecret(tokenEnv: InternalTokenEnv = 'INTERNAL_API_
 export function requireInternalToken(
   request: Request,
   label: string,
-  tokenEnv: InternalTokenEnv = 'INTERNAL_API_TOKEN'
+  tokenEnv: InternalTokenEnv | readonly InternalTokenEnv[] = 'INTERNAL_API_TOKEN'
 ): Response | null {
-  const expectedToken = process.env[tokenEnv]
-  if (!expectedToken) {
-    console.error(`[${label}] ${tokenEnv} is not configured — rejecting`)
+  const unusable: string[] = []
+  const expected = (typeof tokenEnv === 'string' ? [tokenEnv] : tokenEnv).flatMap((name) => {
+    const secret = process.env[name]
+    if (!secret) unusable.push(`${name} is not configured`)
+    else if (secret === DEV_DEFAULT_TOKEN && !isDevEnvironment()) unusable.push(`${name} is the well-known dev default in a non-dev environment`)
+    else return [secret]
+    return []
+  })
+  if (expected.length === 0) {
+    console.error(`[${label}] ${unusable.join('; ')} — refusing to serve`)
     return NextResponse.json({ error: 'Internal API disabled' }, { status: 503 })
   }
-  if (expectedToken === DEV_DEFAULT_TOKEN && !isDevEnvironment()) {
-    console.error(
-      `[${label}] ${tokenEnv} is the well-known dev default in a non-dev environment — refusing to serve.`,
-    )
-    return NextResponse.json({ error: 'Internal API disabled' }, { status: 503 })
-  }
-  if (!tokensMatch(readHeader(request.headers, INTERNAL_TOKEN_HEADER), expectedToken)) {
+  const provided = readHeader(request.headers, INTERNAL_TOKEN_HEADER)
+  if (!expected.map((secret) => tokensMatch(provided, secret)).includes(true)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   return null

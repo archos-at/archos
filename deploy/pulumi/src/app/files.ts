@@ -70,7 +70,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "FILES_LISTEN", value: `0.0.0.0:${FILES.port}` },
     sref("FILES_DATABASE_URL"),
     { name: "FILES_MIGRATES_AT_START", value: "false" },
-    sref("INTERNAL_API_TOKEN"),
+    sref("FILES_CALLBACK_TOKEN"),
     sref("FILES_WEB_TOKEN"),
     sref("FILES_AGENT_TOKEN"),
     { name: "FILES_CALLER_KEY", value: cfg.internal.filesCallerKeys.acceptedPublicKeys },
@@ -108,6 +108,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "VLM_BASE_URL", value: cfg.llm.vlmBaseUrl },
     ...openrouterKeyEnv("ingest", SECRET_NAME),
     ...langfuseApiEnv(cfg),
+    { name: "BYOK_ALLOW_PRIVATE_BASE_URLS", value: "false" },
     { name: "APP_ENV", value: "production" },
     posthogDeploymentEnv(),
   ];

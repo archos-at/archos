@@ -1,5 +1,5 @@
 use crate::config::Patience;
-use crate::domain::{Document, DocumentId};
+use crate::domain::{Cut, Document, DocumentId};
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgPoolOptions, PgRow};
 use sqlx::{AssertSqlSafe, Connection, FromRow, PgPool, Row};
 use std::time::Duration;
@@ -24,11 +24,18 @@ macro_rules! documents {
         concat!(
             $prefix,
             " d.id, d.org, d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone, d.asked, d.done,
-              d.shown, d.shown_file, d.shown_round, d.shown_label, d.pages, d.passages, d.learned, d.progress, d.claim, d.attempts, d.due,
+              d.shown, d.shown_file, d.shown_round, d.shown_label, d.shown_cut, d.pages, d.passages, d.learned, d.progress, d.claim, d.attempts, d.due,
               coalesce(d.lease_until > now(), false) AS active, d.waiting, d.waiting_since, d.failed, d.held, d.screened, d.screened_with, d.revision, d.changed,
               f.media, f.size, f.sha256, f.key ",
             $suffix
         )
+    };
+}
+
+macro_rules! cut_by_an_older_version {
+    () => {
+        "NOT gone AND wanted = 'searchable' AND failed IS NULL AND held IS NULL AND done >= asked AND learned IS NOT NULL AND screened IS NOT NULL
+         AND shown = scope AND shown_file = file AND shown_round = round AND coalesce(shown_cut, 0) < $1"
     };
 }
 
@@ -40,27 +47,29 @@ const FORGET_DOCUMENTS: &str =
     "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, due = now(), changed = now()";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, sqlx::FromRow)]
-pub struct Counted {
-    pub queued: i64,
-    pub working: i64,
-    pub waiting: i64,
-    pub held: i64,
-    pub failed: i64,
-    pub crashed: i64,
-    pub oldest_queued_seconds: f64,
-    pub untold_web_app: i64,
-    pub untold_agent_host: i64,
-    pub unbooked: i64,
+pub(crate) struct Counted {
+    pub(crate) queued: i64,
+    pub(crate) working: i64,
+    pub(crate) waiting: i64,
+    pub(crate) held: i64,
+    pub(crate) failed: i64,
+    pub(crate) crashed: i64,
+    pub(crate) oldest_queued_seconds: f64,
+    pub(crate) untold_web_app: i64,
+    pub(crate) untold_agent_host: i64,
+    pub(crate) unbooked: i64,
+    pub(crate) outdated_cut_pending: i64,
+    pub(crate) outdated_cut_skipped: i64,
 }
 
 #[derive(Debug, Clone)]
-pub struct Db {
+pub(crate) struct Db {
     pool: PgPool,
     patience: Patience,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum DbError {
+pub(crate) enum DbError {
     #[error("every database connection of this service is in use: {0}")]
     Busy(sqlx::Error),
     #[error("the database cannot be reached now: {0}")]
@@ -72,7 +81,7 @@ pub enum DbError {
 }
 
 impl DbError {
-    pub fn is_defect(&self) -> bool {
+    pub(crate) fn is_defect(&self) -> bool {
         matches!(self, Self::Defect(_) | Self::Migration(_))
     }
 }
@@ -92,22 +101,25 @@ fn transient(sql_state: &str) -> bool {
     TRANSIENT_CLASSES.iter().any(|class| sql_state.starts_with(class)) || TRANSIENT_STATES.contains(&sql_state)
 }
 
+#[cfg(test)]
+mod against_stores;
 mod changes;
 mod claims;
 mod documents;
 mod files;
 mod pages;
+mod recut;
 mod spent;
 
-pub use spent::Booking;
+pub(crate) use recut::{MOST_RECUT_ATTEMPTS, NotRecut, Recut};
 
 impl Db {
-    pub async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
+    pub(crate) async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
         Self::migrate(url, None).await?;
         Self::reach(url, connections).await
     }
 
-    pub async fn migrate(url: &str, runtime_role: Option<&str>) -> Result<(), DbError> {
+    pub(crate) async fn migrate(url: &str, runtime_role: Option<&str>) -> Result<(), DbError> {
         let reached: PgConnectOptions = url.parse()?;
         let mut owner = PgConnection::connect_with(&reached).await?;
         let mut migrations = sqlx::migrate!();
@@ -122,20 +134,20 @@ impl Db {
         Ok(())
     }
 
-    pub async fn reach(url: &str, connections: u32) -> Result<Self, DbError> {
+    pub(crate) async fn reach(url: &str, connections: u32) -> Result<Self, DbError> {
         let reached: PgConnectOptions = url.parse()?;
         let bounded = reached.options([("statement_timeout", STATEMENT_TIMEOUT)]);
         let pool = PgPoolOptions::new().max_connections(connections).acquire_timeout(ACQUIRE_WITHIN).connect_with(bounded).await?;
         Ok(Self { pool, patience: Patience::FULL })
     }
 
-    pub async fn reachable(&self) -> Result<(), DbError> {
+    pub(crate) async fn reachable(&self) -> Result<(), DbError> {
         sqlx::query("SELECT 1").execute(&self.pool).await?;
         Ok(())
     }
 
-    pub async fn counted(&self) -> Result<Counted, DbError> {
-        Ok(sqlx::query_as::<_, Counted>(
+    pub(crate) async fn counted(&self) -> Result<Counted, DbError> {
+        Ok(sqlx::query_as::<_, Counted>(concat!(
             "SELECT
                count(*) FILTER (WHERE failed IS NULL AND held IS NULL AND waiting IS NULL AND done < asked AND due <= now()
                                   AND (lease_until IS NULL OR lease_until <= now())) AS queued,
@@ -149,20 +161,27 @@ impl Db {
                    AND (lease_until IS NULL OR lease_until <= now()))), 0)::float8 AS oldest_queued_seconds,
                count(*) FILTER (WHERE told < revision) + (SELECT count(*) FROM files.forgotten WHERE told < revision) AS untold_web_app,
                count(*) FILTER (WHERE told_agent < revision) + (SELECT count(*) FROM files.forgotten WHERE told_agent < revision) AS untold_agent_host,
-               (SELECT count(*) FROM files.spent) AS unbooked
-             FROM files.document WHERE NOT gone",
-        )
+               (SELECT count(*) FROM files.spent) AS unbooked,
+               count(*) FILTER (WHERE ",
+            cut_by_an_older_version!(),
+            " AND coalesce(recut_skipped, 0) < $1) AS outdated_cut_pending,
+               count(*) FILTER (WHERE ",
+            cut_by_an_older_version!(),
+            " AND recut_skipped >= $1) AS outdated_cut_skipped
+             FROM files.document WHERE NOT gone"
+        ))
+        .bind(Cut::current())
         .fetch_one(&self.pool)
         .await?)
     }
 
     #[must_use]
-    pub fn patient(self, patience: Patience) -> Self {
+    pub(crate) fn patient(self, patience: Patience) -> Self {
         Self { patience, ..self }
     }
 
     #[must_use]
-    pub const fn patience(&self) -> Patience {
+    pub(crate) const fn patience(&self) -> Patience {
         self.patience
     }
 }

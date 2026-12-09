@@ -760,6 +760,10 @@
     "de": "Eine lange Antwort friert die Seite beim Eintreffen nicht mehr ein, und ihre Karten erscheinen, sobald sie fertig sind, statt lange nach dem Text."
   },
   {
+    "en": "A long document is now divided for search at the end of a sentence or a line, never after an abbreviation such as „z. B.“, „gem.“ or „Abs.“, so a passage the agent finds and cites holds whole sentences and whole table rows. Documents read before this change get the new division when they are read again.",
+    "de": "Ein langes Dokument wird für die Suche nun am Satz- oder Zeilenende aufgeteilt, nie nach einer Abkürzung wie „z. B.“, „gem.“ oder „Abs.“, sodass eine Passage, die der Agent findet und zitiert, vollständige Sätze und ganze Tabellenzeilen enthält. Dokumente, die vor dieser Änderung gelesen wurden, werden beim erneuten Lesen neu aufgeteilt."
+  },
+  {
     "en": "A long research that reports nothing for a while is no longer cut off as if it had died.",
     "de": "Eine lange Recherche, die eine Weile nichts meldet, wird nicht mehr getrennt, als wäre sie abgestürzt."
   },
@@ -1590,6 +1594,10 @@
   {
     "en": "An Outlook archive import no longer creates a folder named after the archive's own root, such as „Top of Personal Folders“, above Inbox and Sent Items. With the office's upload screening on, that folder's name could hold back every attachment of the archive.",
     "de": "Beim Import eines Outlook-Archivs wird oberhalb von Posteingang und Gesendete Elemente kein Ordner mehr angelegt, der nach dem Stammordner des Archivs benannt ist, etwa „Top of Personal Folders“. Bei aktivierter Upload-Prüfung des Büros kann der Ordnername sämtliche Anhänge des Archivs zurückhalten."
+  },
+  {
+    "en": "An Outlook import whose archive was lost from storage now says so and offers to import the archive again, instead of reporting that the file is not an Outlook archive or stopping after repeated errors.",
+    "de": "Ein Outlook-Import, dessen Archiv im Speicher verloren gegangen ist, meldet dies jetzt und bietet an, das Archiv erneut zu importieren, statt zu melden, dass es sich nicht um ein Outlook-Archiv handelt, oder nach wiederholten Fehlern abzubrechen."
   },
   {
     "en": "An address typed when creating a project, rather than chosen from the search, now waits for your confirmation instead of counting as confirmed.",

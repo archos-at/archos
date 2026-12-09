@@ -1,5 +1,5 @@
 use super::{Db, DbError, FORGET_WHAT_A_READ_LEARNED, decoded};
-use crate::domain::{Document, DocumentId, Failure, Org, Outcome, Waiting};
+use crate::domain::{Cut, Document, DocumentId, Failure, Org, Outcome, Waiting};
 use crate::read::understanding::Progress;
 use sqlx::AssertSqlSafe;
 use sqlx::types::Json;
@@ -11,7 +11,7 @@ const FIRST_DELAY_SECONDS: f64 = 5.0;
 const LONGEST_DELAY_SECONDS: f64 = 900.0;
 
 impl Db {
-    pub async fn probe(&self, waiting: Waiting, org: Option<&Org>) -> Result<bool, DbError> {
+    pub(crate) async fn probe(&self, waiting: Waiting, org: Option<&Org>) -> Result<bool, DbError> {
         let probed = sqlx::query(
             "UPDATE files.document SET due = now(), changed = now()
              WHERE id = (SELECT id FROM files.document
@@ -26,7 +26,7 @@ impl Db {
         Ok(probed.rows_affected() > 0)
     }
 
-    pub async fn woken(&self, waiting: Waiting, org: Option<&Org>) -> Result<u64, DbError> {
+    pub(crate) async fn woken(&self, waiting: Waiting, org: Option<&Org>) -> Result<u64, DbError> {
         let woken = sqlx::query(
             "UPDATE files.document SET due = now(), delays = 0, changed = now()
              WHERE id IN (SELECT id FROM files.document
@@ -40,7 +40,7 @@ impl Db {
         Ok(woken.rows_affected())
     }
 
-    pub async fn claim(&self, most: i64, lease: Duration) -> Result<Vec<Document>, DbError> {
+    pub(crate) async fn claim(&self, most: i64, lease: Duration) -> Result<Vec<Document>, DbError> {
         let claimed = sqlx::query_as::<_, (DocumentId, i64)>(
             "WITH busy AS (
                  SELECT org, count(*) AS running FROM files.document WHERE lease_until > now() GROUP BY org
@@ -120,7 +120,7 @@ impl Db {
         Ok(())
     }
 
-    pub async fn showing(&self, document: &Document) -> Result<(), DbError> {
+    pub(crate) async fn showing(&self, document: &Document) -> Result<(), DbError> {
         let marked = sqlx::query(
             "UPDATE files.document SET shown = $3, shown_file = NULL, shown_round = NULL
              WHERE id = $1 AND claim = $2 AND (shown IS DISTINCT FROM $3 OR shown_file IS DISTINCT FROM $4)",
@@ -129,7 +129,7 @@ impl Db {
         Ok(())
     }
 
-    pub async fn shown_so_far(&self, document: &Document, pages: i32, passages: i32) -> Result<bool, DbError> {
+    pub(crate) async fn shown_so_far(&self, document: &Document, pages: i32, passages: i32) -> Result<bool, DbError> {
         let shown = sqlx::query(
             "UPDATE files.document SET shown = $3, shown_file = $4, shown_round = $5, pages = $6, passages = $7, learned = NULL,
                  revision = revision + 1, changed = now()
@@ -139,7 +139,7 @@ impl Db {
         Ok(shown.execute(&self.pool).await?.rows_affected() > 0)
     }
 
-    pub async fn progressed(&self, document: &Document, passages: Option<i32>, progress: &Progress) -> Result<bool, DbError> {
+    pub(crate) async fn progressed(&self, document: &Document, passages: Option<i32>, progress: &Progress) -> Result<bool, DbError> {
         let progressed = sqlx::query(
             "UPDATE files.document SET progress = $3, passages = coalesce($4, passages), revision = revision + 1, changed = now()
              WHERE id = $1 AND claim = $2",
@@ -148,11 +148,11 @@ impl Db {
         Ok(progressed.execute(&self.pool).await?.rows_affected() > 0)
     }
 
-    pub fn crashed_too_often(document: &Document) -> bool {
+    pub(crate) fn crashed_too_often(document: &Document) -> bool {
         document.attempts > MAX_CRASHES
     }
 
-    pub async fn extend(&self, document: &Document, lease: Duration) -> Result<bool, DbError> {
+    pub(crate) async fn extend(&self, document: &Document, lease: Duration) -> Result<bool, DbError> {
         let held = sqlx::query("UPDATE files.document SET lease_until = now() + make_interval(secs => $3) WHERE id = $1 AND claim = $2")
             .bind(document.id)
             .bind(document.claim)
@@ -162,11 +162,11 @@ impl Db {
         Ok(held.rows_affected() > 0)
     }
 
-    pub async fn settle(&self, document: &Document, outcome: &Outcome) -> Result<bool, DbError> {
+    pub(crate) async fn settle(&self, document: &Document, outcome: &Outcome) -> Result<bool, DbError> {
         let settled = match outcome {
             Outcome::Searchable { pages, passages, screened, learned } => sqlx::query(
                 "UPDATE files.document SET done = $3, shown = $4, shown_file = $5, shown_round = $6, pages = $7, passages = $8, learned = $9,
-                     screened = $10, screened_with = $11, shown_label = $12, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
+                     screened = $10, screened_with = $11, shown_label = $12, shown_cut = $13, recut_skipped = NULL, recut_skipped_why = NULL, recut_attempts = 0, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
                      changed = now()
                  WHERE id = $1 AND claim = $2",
             )
@@ -181,7 +181,8 @@ impl Db {
             .bind(Json(learned))
             .bind(screened)
             .bind(Json(&document.reading.0.screening))
-            .bind(document.label()),
+            .bind(document.label())
+            .bind(Cut::current()),
             Outcome::Placed => sqlx::query(
                 "UPDATE files.document SET done = $3, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL,
                      revision = revision + 1, changed = now()

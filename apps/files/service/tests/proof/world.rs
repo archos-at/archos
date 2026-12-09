@@ -13,7 +13,7 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{PayloadIncludeSelector, ScrollPointsBuilder};
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode};
 use serde_json::{Value, json};
-use service::outside::index::Collection;
+use service::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -31,12 +31,12 @@ use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, MutexGuard};
 use uuid::Uuid;
 
-pub type Fallible<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
-pub type Proof = Fallible<()>;
+pub(crate) type Fallible<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+pub(crate) type Proof = Fallible<()>;
 
-pub const TOKEN: &str = "proof-token";
-pub const WEB: &str = "proof-web";
-pub const HOME: &str = "project:proof";
+pub(crate) const TOKEN: &str = "proof-token";
+pub(crate) const WEB: &str = "proof-web";
+pub(crate) const HOME: &str = "project:proof";
 const DENSE_SIZE: usize = 3072;
 const SCROLLED_AT_ONCE: u32 = 2000;
 const LOOK: Duration = Duration::from_millis(50);
@@ -71,10 +71,10 @@ fn setting(name: &str) -> Fallible<String> {
 }
 
 #[derive(Debug, Clone)]
-pub struct Sample {
-    pub name: &'static str,
-    pub pages: i32,
-    pub bytes: Bytes,
+pub(crate) struct Sample {
+    pub(crate) name: &'static str,
+    pub(crate) pages: i32,
+    pub(crate) bytes: Bytes,
 }
 
 fn read(pdfs: &Path, &(name, pages): &(&'static str, i32)) -> Fallible<Sample> {
@@ -93,10 +93,10 @@ fn made(&(name, pages): &(&'static str, i32)) -> Sample {
 }
 
 #[derive(Debug, Clone)]
-pub struct Sent {
-    pub file: Uuid,
-    pub document: Uuid,
-    pub sample: Sample,
+pub(crate) struct Sent {
+    pub(crate) file: Uuid,
+    pub(crate) document: Uuid,
+    pub(crate) sample: Sample,
 }
 
 const SMALLER_IN_THE_GATE: usize = 8;
@@ -105,24 +105,24 @@ const DRAWN_ON_A_PLAN: usize = 3000;
 const LIGHT_BYTES: usize = 4 << 20;
 const PATIENCE_IN_THE_GATE: f64 = 0.02;
 
-pub fn full_size() -> bool {
+pub(crate) fn full_size() -> bool {
     std::env::var_os("FILES_PROOF_FULL").is_some()
 }
 
-pub fn sized(full: usize) -> usize {
+pub(crate) fn sized(full: usize) -> usize {
     if full_size() { full } else { full.div_ceil(SMALLER_IN_THE_GATE) }
 }
 
-pub fn lasting(full: Duration) -> Duration {
+pub(crate) fn lasting(full: Duration) -> Duration {
     if full_size() { full } else { full.mul_f64(PATIENCE_IN_THE_GATE) }
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Settings {
-    pub at_once: usize,
-    pub lease: u64,
-    pub max_bytes: u64,
-    pub patience: f64,
+pub(crate) struct Settings {
+    pub(crate) at_once: usize,
+    pub(crate) lease: u64,
+    pub(crate) max_bytes: u64,
+    pub(crate) patience: f64,
 }
 
 impl Default for Settings {
@@ -132,68 +132,68 @@ impl Default for Settings {
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
-pub struct Row {
-    pub id: Uuid,
-    pub org: String,
-    pub file: Uuid,
-    pub scope: String,
-    pub name: String,
-    pub folder: String,
-    pub wanted: String,
-    pub round: i32,
-    pub gone: bool,
-    pub asked: i64,
-    pub done: i64,
-    pub pages: Option<i32>,
-    pub passages: Option<i32>,
-    pub claim: i64,
-    pub attempts: i16,
-    pub active: bool,
-    pub waiting: Option<String>,
-    pub failed: Option<String>,
-    pub revision: i64,
-    pub told: i64,
-    pub changed: OffsetDateTime,
-    pub uploaded: OffsetDateTime,
-    pub size: i64,
+pub(crate) struct Row {
+    pub(crate) id: Uuid,
+    pub(crate) org: String,
+    pub(crate) file: Uuid,
+    pub(crate) scope: String,
+    pub(crate) name: String,
+    pub(crate) folder: String,
+    pub(crate) wanted: String,
+    pub(crate) round: i32,
+    pub(crate) gone: bool,
+    pub(crate) asked: i64,
+    pub(crate) done: i64,
+    pub(crate) pages: Option<i32>,
+    pub(crate) passages: Option<i32>,
+    pub(crate) claim: i64,
+    pub(crate) attempts: i16,
+    pub(crate) active: bool,
+    pub(crate) waiting: Option<String>,
+    pub(crate) failed: Option<String>,
+    pub(crate) revision: i64,
+    pub(crate) told: i64,
+    pub(crate) changed: OffsetDateTime,
+    pub(crate) uploaded: OffsetDateTime,
+    pub(crate) size: i64,
 }
 
 impl Row {
-    pub fn settled(&self) -> bool {
+    pub(crate) fn settled(&self) -> bool {
         !self.gone && (self.failed.is_some() || self.done >= self.asked)
     }
 
-    pub fn searchable(&self) -> bool {
+    pub(crate) fn searchable(&self) -> bool {
         self.settled() && self.failed.is_none() && self.wanted == "searchable"
     }
 
-    pub fn left(&self) -> bool {
+    pub(crate) fn left(&self) -> bool {
         !self.settled()
     }
 
-    pub fn waited(&self) -> f64 {
+    pub(crate) fn waited(&self) -> f64 {
         (self.changed - self.uploaded).as_seconds_f64()
     }
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
-pub struct Stored {
-    pub id: Uuid,
-    pub size: i64,
-    pub key: String,
-    pub gone: bool,
+pub(crate) struct Stored {
+    pub(crate) id: Uuid,
+    pub(crate) size: i64,
+    pub(crate) key: String,
+    pub(crate) gone: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Shown {
-    pub points: u64,
-    pub names: BTreeSet<String>,
+pub(crate) struct Shown {
+    pub(crate) points: u64,
+    pub(crate) names: BTreeSet<String>,
 }
 
-pub type Index = HashMap<Uuid, BTreeMap<String, Shown>>;
+pub(crate) type Index = HashMap<Uuid, BTreeMap<String, Shown>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Trouble {
+pub(crate) enum Trouble {
     None,
     Busy,
     WantsPayment,
@@ -212,7 +212,7 @@ impl Trouble {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct Outside {
+pub(crate) struct Outside {
     provider: Arc<AtomicU16>,
     listener: Arc<AtomicU16>,
     embedded: Arc<AtomicUsize>,
@@ -221,23 +221,23 @@ pub struct Outside {
 }
 
 impl Outside {
-    pub fn provider(&self, trouble: Trouble) {
+    pub(crate) fn provider(&self, trouble: Trouble) {
         self.provider.store(trouble.status(), Ordering::SeqCst);
     }
 
-    pub fn listener(&self, trouble: Trouble) {
+    pub(crate) fn listener(&self, trouble: Trouble) {
         self.listener.store(trouble.status(), Ordering::SeqCst);
     }
 
-    pub fn embedded(&self) -> usize {
+    pub(crate) fn embedded(&self) -> usize {
         self.embedded.load(Ordering::SeqCst)
     }
 
-    pub fn pushes_refused(&self) -> usize {
+    pub(crate) fn pushes_refused(&self) -> usize {
         self.pushes_refused.load(Ordering::SeqCst)
     }
 
-    pub fn heard(&self) -> Fallible<Vec<Value>> {
+    pub(crate) fn heard(&self) -> Fallible<Vec<Value>> {
         Ok(self.heard.lock().map_err(|_| "the listener panicked")?.clone())
     }
 }
@@ -289,7 +289,7 @@ async fn changed(State(outside): State<Outside>, headers: HeaderMap, Json(body):
     Answered::NO_CONTENT.into_response()
 }
 
-pub struct World {
+pub(crate) struct World {
     _turn: MutexGuard<'static, ()>,
     scenario: &'static str,
     db: PgPool,
@@ -302,10 +302,10 @@ pub struct World {
     listener_at: SocketAddr,
     objects: Box<dyn ObjectStore>,
     qdrant: Qdrant,
-    pub http: Client,
-    pub outside: Outside,
+    pub(crate) http: Client,
+    pub(crate) outside: Outside,
     out: PathBuf,
-    pub corpus: Vec<Sample>,
+    pub(crate) corpus: Vec<Sample>,
 }
 
 impl fmt::Debug for World {
@@ -315,28 +315,28 @@ impl fmt::Debug for World {
 }
 
 #[derive(Debug)]
-pub struct Service {
+pub(crate) struct Service {
     child: Child,
     settings: Vec<(&'static str, String)>,
     log: PathBuf,
-    pub base: String,
+    pub(crate) base: String,
 }
 
 #[derive(Debug, Clone)]
-pub struct Desk {
+pub(crate) struct Desk {
     http: Client,
     base: String,
-    pub org: &'static str,
+    pub(crate) org: &'static str,
 }
 
 impl World {
-    pub async fn open(scenario: &'static str) -> Fallible<Self> {
+    pub(crate) async fn open(scenario: &'static str) -> Fallible<Self> {
         let world = Self::deaf(scenario).await?;
         world.hear().await?;
         Ok(world)
     }
 
-    pub async fn deaf(scenario: &'static str) -> Fallible<Self> {
+    pub(crate) async fn deaf(scenario: &'static str) -> Fallible<Self> {
         let turn = TURN.lock().await;
         let control_url = setting("FILES_PROOF_DATABASE_URL")?;
         let endpoint = setting("FILES_PROOF_S3_ENDPOINT")?;
@@ -413,18 +413,18 @@ impl World {
         Ok(world)
     }
 
-    pub async fn hear(&self) -> Proof {
+    pub(crate) async fn hear(&self) -> Proof {
         let listener = TcpListener::bind(self.listener_at).await?;
         let routes = Router::new().route("/changed", post(changed)).with_state(self.outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
         Ok(())
     }
 
-    pub async fn start(&self, instance: &str, settings: Settings) -> Fallible<Service> {
+    pub(crate) async fn start(&self, instance: &str, settings: Settings) -> Fallible<Service> {
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
         let settings = vec![
             ("FILES_DATABASE_URL", self.database_url.clone()),
-            ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", "proof-agent".to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
@@ -452,26 +452,26 @@ impl World {
         Ok(service)
     }
 
-    pub fn desk(&self, service: &Service, org: &'static str) -> Desk {
+    pub(crate) fn desk(&self, service: &Service, org: &'static str) -> Desk {
         Desk { http: self.http.clone(), base: service.base.clone(), org }
     }
 
-    pub fn sample(&self, name: &str) -> Fallible<&Sample> {
+    pub(crate) fn sample(&self, name: &str) -> Fallible<&Sample> {
         self.corpus.iter().find(|sample| sample.name == name).ok_or_else(|| format!("no test file named {name}").into())
     }
 
-    pub fn cycle(&self, count: usize) -> Vec<Sent> {
+    pub(crate) fn cycle(&self, count: usize) -> Vec<Sent> {
         let light = |sample: &&Sample| full_size() || (sample.pages <= LIGHT_PAGES && sample.bytes.len() <= LIGHT_BYTES);
         let samples: Vec<&Sample> = self.corpus.iter().filter(light).collect();
         samples.into_iter().cycle().take(count).map(|sample| Sent { file: Uuid::new_v4(), document: Uuid::new_v4(), sample: sample.clone() }).collect()
     }
 
-    pub fn copies(&self, name: &str, count: usize) -> Fallible<Vec<Sent>> {
+    pub(crate) fn copies(&self, name: &str, count: usize) -> Fallible<Vec<Sent>> {
         let sample = self.sample(name)?;
         Ok((0..count).map(|_| Sent { file: Uuid::new_v4(), document: Uuid::new_v4(), sample: sample.clone() }).collect())
     }
 
-    pub async fn documents(&self) -> Fallible<Vec<Row>> {
+    pub(crate) async fn documents(&self) -> Fallible<Vec<Row>> {
         let rows =
             "SELECT d.id, d.org, d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.gone, d.asked, d.done, d.pages, d.passages, d.claim, d.attempts,
                            coalesce(d.lease_until > now(), false) AS active, d.waiting, d.failed, d.revision, d.told, d.changed, f.created AS uploaded, f.size
@@ -479,37 +479,37 @@ impl World {
         Ok(sqlx::query_as::<_, Row>(rows).fetch_all(&self.db).await?)
     }
 
-    pub async fn stored(&self) -> Fallible<Vec<Stored>> {
+    pub(crate) async fn stored(&self) -> Fallible<Vec<Stored>> {
         Ok(sqlx::query_as::<_, Stored>("SELECT id, size, key, gone FROM files.file ORDER BY created").fetch_all(&self.db).await?)
     }
 
-    pub async fn count(&self, of: &'static str) -> Fallible<i64> {
+    pub(crate) async fn count(&self, of: &'static str) -> Fallible<i64> {
         Ok(sqlx::query_scalar(AssertSqlSafe(format!("SELECT count(*) FROM {of}"))).fetch_one(&self.db).await?)
     }
 
-    pub async fn in_flight(&self) -> Fallible<Vec<Uuid>> {
+    pub(crate) async fn in_flight(&self) -> Fallible<Vec<Uuid>> {
         Ok(sqlx::query_scalar("SELECT id FROM files.document WHERE lease_until > now()").fetch_all(&self.db).await?)
     }
 
-    pub async fn claim_in_flight(&self, document: Uuid) -> Fallible<Option<i64>> {
+    pub(crate) async fn claim_in_flight(&self, document: Uuid) -> Fallible<Option<i64>> {
         Ok(sqlx::query_scalar("SELECT claim FROM files.document WHERE id = $1 AND lease_until > now()").bind(document).fetch_optional(&self.db).await?)
     }
 
-    pub async fn all_done(&self, documents: &[Uuid]) -> Fallible<bool> {
+    pub(crate) async fn all_done(&self, documents: &[Uuid]) -> Fallible<bool> {
         let done = "SELECT count(*) FROM files.document WHERE id = ANY($1) AND done = asked";
         Ok(sqlx::query_scalar::<_, i64>(done).bind(documents).fetch_one(&self.db).await? == documents.len() as i64)
     }
 
-    pub async fn forgotten_in_flight(&self, document: Uuid) -> Fallible<bool> {
+    pub(crate) async fn forgotten_in_flight(&self, document: Uuid) -> Fallible<bool> {
         let caught = "SELECT count(*) FROM files.document WHERE id = $1 AND gone AND lease_until > now()";
         Ok(sqlx::query_scalar::<_, i64>(caught).bind(document).fetch_one(&self.db).await? == 1)
     }
 
-    pub async fn page_texts_without_a_file(&self) -> Fallible<i64> {
+    pub(crate) async fn page_texts_without_a_file(&self) -> Fallible<i64> {
         self.count("files.page p WHERE NOT EXISTS (SELECT 1 FROM files.file f WHERE f.id = p.file AND NOT f.gone)").await
     }
 
-    pub async fn until(&self, what: &str, limit: Duration, mut reached: impl FnMut(&[Row]) -> bool) -> Fallible<Vec<Row>> {
+    pub(crate) async fn until(&self, what: &str, limit: Duration, mut reached: impl FnMut(&[Row]) -> bool) -> Fallible<Vec<Row>> {
         let started = Instant::now();
         loop {
             let rows = self.documents().await?;
@@ -523,24 +523,24 @@ impl World {
         }
     }
 
-    pub async fn until_settled(&self, expected: usize, limit: Duration) -> Fallible<Vec<Row>> {
+    pub(crate) async fn until_settled(&self, expected: usize, limit: Duration) -> Fallible<Vec<Row>> {
         self.until("every document settled", limit, |rows| rows.len() >= expected && rows.iter().all(Row::settled)).await
     }
 
-    pub async fn until_told(&self, limit: Duration) -> Fallible<Vec<Row>> {
+    pub(crate) async fn until_told(&self, limit: Duration) -> Fallible<Vec<Row>> {
         self.until("the listener was told every last revision", limit, |rows| rows.iter().all(|row| row.told >= row.revision)).await
     }
 
-    pub async fn keys(&self) -> Fallible<Vec<String>> {
+    pub(crate) async fn keys(&self) -> Fallible<Vec<String>> {
         Ok(self.objects.list(None).map_ok(|object| object.location.to_string()).try_collect().await?)
     }
 
-    pub async fn open_uploads(&self) -> Fallible<usize> {
+    pub(crate) async fn open_uploads(&self) -> Fallible<usize> {
         let listing = self.http.get(format!("{}/{}?uploads", self.endpoint, self.bucket)).send().await?.error_for_status()?.text().await?;
         Ok(listing.matches("<UploadId>").count())
     }
 
-    pub async fn shown(&self) -> Fallible<Index> {
+    pub(crate) async fn shown(&self) -> Fallible<Index> {
         let alias = Collection::Office.alias();
         let mut index = Index::new();
         if !self.qdrant.list_aliases().await?.aliases.iter().any(|known| known.alias_name == alias) {
@@ -568,7 +568,7 @@ impl World {
         }
     }
 
-    pub async fn all_searchable(&self, expected: &HashMap<Uuid, i32>) -> Fallible<Vec<Row>> {
+    pub(crate) async fn all_searchable(&self, expected: &HashMap<Uuid, i32>) -> Fallible<Vec<Row>> {
         let mut rows = self.documents().await?;
         rows.retain(|row| expected.contains_key(&row.id));
         assert_eq!(rows.len(), expected.len(), "one row per declared document");
@@ -584,7 +584,7 @@ impl World {
         Ok(rows)
     }
 
-    pub async fn index_shows_exactly(&self, rows: &[Row]) -> Fallible<u64> {
+    pub(crate) async fn index_shows_exactly(&self, rows: &[Row]) -> Fallible<u64> {
         let shown = self.shown().await?;
         let mut points = 0;
         for row in rows {
@@ -601,7 +601,7 @@ impl World {
         Ok(points)
     }
 
-    pub async fn store_holds_exactly_the_files(&self) -> Proof {
+    pub(crate) async fn store_holds_exactly_the_files(&self) -> Proof {
         let stored = self.stored().await?;
         assert!(stored.iter().all(|file| !file.gone), "no forgotten file is left to erase");
         let mut named: Vec<String> = stored.into_iter().map(|file| file.key).collect();
@@ -613,7 +613,7 @@ impl World {
         Ok(())
     }
 
-    pub fn heard_every_last_revision(&self, rows: &[Row]) -> Proof {
+    pub(crate) fn heard_every_last_revision(&self, rows: &[Row]) -> Proof {
         let heard = self.outside.heard()?;
         let mut last: HashMap<String, &Value> = HashMap::new();
         for told in &heard {
@@ -640,16 +640,16 @@ impl World {
         Ok(())
     }
 
-    pub async fn storage_answers(&self) -> bool {
+    pub(crate) async fn storage_answers(&self) -> bool {
         let listing = self.http.get(format!("{}/{}?list-type=2&max-keys=1", self.endpoint, self.bucket)).send().await;
         listing.is_ok_and(|answer| answer.status().is_success())
     }
 
-    pub async fn index_answers(&self) -> bool {
+    pub(crate) async fn index_answers(&self) -> bool {
         self.qdrant.list_aliases().await.is_ok()
     }
 
-    pub async fn forget_collections(&self) -> Proof {
+    pub(crate) async fn forget_collections(&self) -> Proof {
         for alias in self.qdrant.list_aliases().await?.aliases {
             if Collection::ALL.iter().any(|collection| collection.alias() == alias.alias_name) {
                 self.qdrant.delete_collection(alias.collection_name).await?;
@@ -658,7 +658,7 @@ impl World {
         Ok(())
     }
 
-    pub fn settlements(&self) -> Fallible<HashMap<Uuid, Vec<String>>> {
+    pub(crate) fn settlements(&self) -> Fallible<HashMap<Uuid, Vec<String>>> {
         let mut settlements: HashMap<Uuid, Vec<String>> = HashMap::new();
         for entry in std::fs::read_dir(&self.out)? {
             let path = entry?.path();
@@ -674,13 +674,13 @@ impl World {
         Ok(settlements)
     }
 
-    pub fn note(&self, what: &str, value: impl Display) -> Proof {
+    pub(crate) fn note(&self, what: &str, value: impl Display) -> Proof {
         println!("{}\t{what}\t{value}", self.scenario);
         let mut numbers = std::fs::OpenOptions::new().create(true).append(true).open(self.out.join("numbers.tsv"))?;
         Ok(writeln!(numbers, "{}\t{what}\t{value}", self.scenario)?)
     }
 
-    pub async fn close(self) -> Proof {
+    pub(crate) async fn close(self) -> Proof {
         self.forget_collections().await?;
         let kept = self.objects.list(None).map_ok(|object| object.location).boxed();
         self.objects.delete_stream(kept).try_collect::<Vec<_>>().await?;
@@ -696,27 +696,27 @@ async fn docker(action: &str, container: &str) -> Proof {
     Ok(())
 }
 
-pub async fn storage(action: &str) -> Proof {
+pub(crate) async fn storage(action: &str) -> Proof {
     docker(action, "FILES_PROOF_S3_CONTAINER").await
 }
 
-pub async fn index(action: &str) -> Proof {
+pub(crate) async fn index(action: &str) -> Proof {
     docker(action, "FILES_PROOF_QDRANT_CONTAINER").await
 }
 
-pub fn searchable(file: Uuid, scope: &str, name: &str) -> Value {
+pub(crate) fn searchable(file: Uuid, scope: &str, name: &str) -> Value {
     json!({ "file": file, "scope": scope, "name": name, "wanted": "searchable", "reading": { "screening": { "check": "off" } } })
 }
 
-pub fn text_of(value: &Value, name: &str) -> String {
+pub(crate) fn text_of(value: &Value, name: &str) -> String {
     value.get(name).and_then(Value::as_str).unwrap_or_default().to_owned()
 }
 
-pub fn number_of(value: &Value, name: &str) -> i64 {
+pub(crate) fn number_of(value: &Value, name: &str) -> i64 {
     value.get(name).and_then(Value::as_i64).unwrap_or(-1)
 }
 
-pub fn census(rows: &[Row]) -> BTreeMap<String, usize> {
+pub(crate) fn census(rows: &[Row]) -> BTreeMap<String, usize> {
     let mut census = BTreeMap::new();
     for row in rows {
         let kind = format!("settled={} active={} gone={} waiting={:?} failed={:?}", row.settled(), row.active, row.gone, row.waiting, row.failed);
@@ -725,16 +725,16 @@ pub fn census(rows: &[Row]) -> BTreeMap<String, usize> {
     census
 }
 
-pub fn seconds(from: Instant) -> String {
+pub(crate) fn seconds(from: Instant) -> String {
     format!("{:.2}", from.elapsed().as_secs_f64())
 }
 
-pub fn share(sorted: &[f64], share: f64) -> f64 {
+pub(crate) fn share(sorted: &[f64], share: f64) -> f64 {
     let at = ((sorted.len() as f64 * share).ceil() as usize).clamp(1, sorted.len().max(1)) - 1;
     sorted.get(at).copied().unwrap_or_default()
 }
 
-pub fn sorted(mut numbers: Vec<f64>) -> Vec<f64> {
+pub(crate) fn sorted(mut numbers: Vec<f64>) -> Vec<f64> {
     numbers.sort_by(f64::total_cmp);
     numbers
 }
@@ -762,16 +762,16 @@ impl Service {
         }
     }
 
-    pub async fn kill(&mut self) -> Proof {
+    pub(crate) async fn kill(&mut self) -> Proof {
         Ok(self.child.kill().await?)
     }
 
-    pub async fn revive(&mut self, http: &Client) -> Proof {
+    pub(crate) async fn revive(&mut self, http: &Client) -> Proof {
         self.child = launch(&self.settings, &self.log)?;
         self.answers(http).await
     }
 
-    pub fn peak_megabytes(&self) -> Fallible<u64> {
+    pub(crate) fn peak_megabytes(&self) -> Fallible<u64> {
         let pid = self.child.id().ok_or("the service is not running")?;
         let status = std::fs::read_to_string(format!("/proc/{pid}/status"))?;
         let peak = status.lines().find_map(|line| line.strip_prefix("VmHWM:")).ok_or("no VmHWM in the process status")?;
@@ -780,29 +780,29 @@ impl Service {
 }
 
 impl Desk {
-    pub fn scope(&self) -> String {
+    pub(crate) fn scope(&self) -> String {
         format!("proj_{}", self.org)
     }
 
-    pub fn ask(&self, method: Method, path: &str) -> RequestBuilder {
+    pub(crate) fn ask(&self, method: Method, path: &str) -> RequestBuilder {
         self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", WEB).header("x-organization-id", self.org)
     }
 
-    pub async fn upload(&self, file: Uuid, more: &str, body: Bytes) -> Fallible<Response> {
+    pub(crate) async fn upload(&self, file: Uuid, more: &str, body: Bytes) -> Fallible<Response> {
         self.keep(file, HOME, more, body).await
     }
 
-    pub async fn keep(&self, file: Uuid, home: &str, more: &str, body: Bytes) -> Fallible<Response> {
+    pub(crate) async fn keep(&self, file: Uuid, home: &str, more: &str, body: Bytes) -> Fallible<Response> {
         Ok(self.ask(Method::PUT, &format!("/v1/files/{file}?home={home}{more}")).header("content-type", "application/pdf").body(body).send().await?)
     }
 
-    pub async fn declare(&self, document: Uuid, declared: &Value) -> Fallible<(StatusCode, Value)> {
+    pub(crate) async fn declare(&self, document: Uuid, declared: &Value) -> Fallible<(StatusCode, Value)> {
         let answer = self.ask(Method::PUT, &format!("/v1/documents/{document}")).json(declared).send().await?;
         let status = answer.status();
         Ok((status, serde_json::from_slice(&answer.bytes().await?).unwrap_or(Value::Null)))
     }
 
-    pub async fn send(&self, file: Uuid, document: Uuid, name: &str, body: Bytes) -> Proof {
+    pub(crate) async fn send(&self, file: Uuid, document: Uuid, name: &str, body: Bytes) -> Proof {
         let stored = self.upload(file, "", body).await?;
         if stored.status() != StatusCode::CREATED {
             return Err(format!("upload of {name} answered {}: {}", stored.status(), stored.text().await?).into());
@@ -813,7 +813,7 @@ impl Desk {
         }
     }
 
-    pub async fn send_all(&self, files: &[Sent], at_once: usize) -> Fallible<HashMap<Uuid, i32>> {
+    pub(crate) async fn send_all(&self, files: &[Sent], at_once: usize) -> Fallible<HashMap<Uuid, i32>> {
         let sending = files.iter().map(|sent| async move {
             self.send(sent.file, sent.document, sent.sample.name, sent.sample.bytes.clone()).await?;
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>((sent.document, sent.sample.pages))
@@ -827,31 +827,31 @@ impl Desk {
         Ok((status, serde_json::from_slice(&answer.bytes().await?).unwrap_or(Value::Null)))
     }
 
-    pub async fn seen(&self, document: Uuid) -> Fallible<(StatusCode, Value)> {
+    pub(crate) async fn seen(&self, document: Uuid) -> Fallible<(StatusCode, Value)> {
         self.answered(self.ask(Method::GET, &format!("/v1/documents/{document}"))).await
     }
 
-    pub async fn file(&self, file: Uuid) -> Fallible<(StatusCode, Value)> {
+    pub(crate) async fn file(&self, file: Uuid) -> Fallible<(StatusCode, Value)> {
         self.answered(self.ask(Method::GET, &format!("/v1/files/{file}"))).await
     }
 
-    pub async fn usage(&self) -> Fallible<i64> {
+    pub(crate) async fn usage(&self) -> Fallible<i64> {
         Ok(number_of(&self.answered(self.ask(Method::GET, "/v1/usage")).await?.1, "bytes"))
     }
 
-    pub async fn forget(&self, file: Uuid) -> Fallible<StatusCode> {
+    pub(crate) async fn forget(&self, file: Uuid) -> Fallible<StatusCode> {
         Ok(self.ask(Method::DELETE, &format!("/v1/files/{file}")).send().await?.status())
     }
 
-    pub async fn forget_home(&self, home: &str) -> Fallible<StatusCode> {
+    pub(crate) async fn forget_home(&self, home: &str) -> Fallible<StatusCode> {
         Ok(self.ask(Method::DELETE, &format!("/v1/homes/{home}")).send().await?.status())
     }
 
-    pub async fn page(&self, file: Uuid, number: i32) -> Fallible<StatusCode> {
+    pub(crate) async fn page(&self, file: Uuid, number: i32) -> Fallible<StatusCode> {
         Ok(self.ask(Method::GET, &format!("/v1/files/{file}/pages/{number}")).send().await?.status())
     }
 
-    pub async fn bytes(&self, file: Uuid) -> Fallible<Bytes> {
+    pub(crate) async fn bytes(&self, file: Uuid) -> Fallible<Bytes> {
         Ok(self.ask(Method::GET, &format!("/v1/files/{file}/bytes")).send().await?.error_for_status()?.bytes().await?)
     }
 }

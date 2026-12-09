@@ -36,7 +36,7 @@ vi.mock('@/lib/audit/service', () => ({
 }))
 
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { getActiveCredentialProvider, resolveActiveCredentialForBackend } from './service'
+import { getActiveCredentialProvider, resolveActiveCredentialForBackend, verifyKeyAgainstProvider } from './service'
 import { getActiveCredential, markUsed } from './repository'
 import { revealSecret } from './secret-store'
 import { getOrgSettings } from '@/lib/organizations/service'
@@ -128,5 +128,21 @@ describe('getActiveCredentialProvider', () => {
       settings: { llmProviderMode: 'platform' },
     })
     expect(await getActiveCredentialProvider('org-1')).toBeNull()
+  })
+})
+
+describe('verifyKeyAgainstProvider', () => {
+  it('sends no request to a provider whose name resolves to a private address', async () => {
+    const asked: string[] = []
+    const rebound = async (host: string) => {
+      asked.push(host)
+      return [{ address: '127.0.0.1', family: 4 }]
+    }
+    await expect(verifyKeyAgainstProvider('https://rebound.example.com/v1', 'sk-office', rebound)).rejects.toMatchObject({
+      status: 400,
+      code: 'BASE_URL_REFUSED',
+      details: { reason: 'resolves-private' },
+    })
+    expect(asked).toEqual(['rebound.example.com'])
   })
 })

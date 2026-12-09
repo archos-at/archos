@@ -94,7 +94,7 @@ fn spoken(xml: &str) -> String {
     said.join("\n").lines().map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-pub fn notes(bytes: &[u8]) -> Vec<(u32, String)> {
+pub(crate) fn notes(bytes: &[u8]) -> Vec<(u32, String)> {
     let Ok(mut packed) = ZipArchive::new(Cursor::new(bytes)) else { return Vec::new() };
     let presentation = "ppt/presentation.xml";
     let (Some(listed), Some(related)) = (part(&mut packed, presentation), part(&mut packed, &rels_of(presentation))) else { return Vec::new() };
