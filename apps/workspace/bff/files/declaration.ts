@@ -21,7 +21,7 @@ import { findPublishedVersion } from '../documents/version-repository'
 import { enqueueJob } from '../jobs-queue/enqueue'
 import { findOpenJobId } from '../jobs-queue/repository'
 import { filesScreeningFor } from '../upload-screening/service'
-import { fileOf } from '../documents/file-answers'
+import { fileOf } from '../documents/file-of'
 import type {
   FilesDeclaredAs,
   FilesDocument,

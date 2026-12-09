@@ -1,5 +1,5 @@
 import 'server-only'
-import { fileOf } from '@/lib/documents/file-answers'
+import { fileOf } from '@/lib/documents/file-of'
 import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { files } from '@/lib/files/client'
 import { recordDocumentAccess } from '@/lib/download-log/service'

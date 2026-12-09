@@ -12,7 +12,8 @@ import { decodeTextBytes } from '@/lib/text/decode-text'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
-import { answered, fileOf, firstBytes, passedOn } from './file-answers'
+import { answered, firstBytes, passedOn } from './file-answers'
+import { fileOf } from './file-of'
 import { INLINE_PREVIEW_CONTENT_TYPES, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
 
 const PREVIEW_CONTENT_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES

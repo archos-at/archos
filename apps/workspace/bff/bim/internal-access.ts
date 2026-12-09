@@ -1,5 +1,5 @@
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
-import { fileOf } from '@/lib/documents/file-answers'
+import { fileOf } from '@/lib/documents/file-of'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { findDocumentInOrg } from '@/lib/documents/repository'

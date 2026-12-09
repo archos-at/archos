@@ -1,6 +1,6 @@
 import 'server-only'
 import { ConflictError, ForbiddenError } from '@/lib/api/errors'
-import { fileOf } from './file-answers'
+import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'

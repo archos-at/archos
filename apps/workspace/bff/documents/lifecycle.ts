@@ -2,7 +2,7 @@ import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
-import { fileOf } from './file-answers'
+import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import {

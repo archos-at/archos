@@ -7,7 +7,8 @@ import { HTML_VIEW_MAX_BYTES, htmlViewResponse } from '@/lib/html-views/respond'
 import { decodeTextBytes } from '@/lib/text/decode-text'
 import { getAccessibleDocument } from './access'
 import { deliveredFilename } from './agent-namespace'
-import { answered, fileOf, firstBytes } from './file-answers'
+import { answered, firstBytes } from './file-answers'
+import { fileOf } from './file-of'
 import { isHtmlViewSource } from './preview-types'
 
 export async function viewDocumentHtml(session: AuthorizedSession, documentId: string): Promise<Response> {

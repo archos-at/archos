@@ -1,13 +1,8 @@
 import 'server-only'
 import { ApiError, FileMissingError, FilesUnavailableError, NotFoundError } from '@/lib/api/errors'
-import { FilesRefusal } from '@/lib/files/client'
+import { FilesRefusal } from '@/lib/files/refusal'
 
 const RANGE_NOT_SATISFIABLE = 416
-
-export function fileOf(held: { fileId: string | null }): string {
-  if (held.fileId === null) throw new FileMissingError()
-  return held.fileId
-}
 
 export function refusalAsApiError(error: unknown, noSuchForm: () => ApiError): unknown {
   if (!(error instanceof FilesRefusal)) return error

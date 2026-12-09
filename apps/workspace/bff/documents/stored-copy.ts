@@ -2,7 +2,8 @@ import 'server-only'
 import type { Document } from '@/lib/db/schema/documents'
 import { files } from '@/lib/files/client'
 import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
-import { answered, fileOf } from './file-answers'
+import { answered } from './file-answers'
+import { fileOf } from './file-of'
 
 export async function storedFileOf(
   document: Pick<Document, 'organizationId' | 'fileId' | 'contentType'>,
