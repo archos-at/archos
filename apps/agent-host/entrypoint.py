@@ -6,7 +6,7 @@ import subprocess
 import sys
 from collections.abc import MutableMapping
 
-ROLES = ("chat", "api", "worker", "ingest-worker")
+ROLES = ("chat", "api", "worker", "folder-cards-worker")
 
 LEGACY_PREFIXES = ("GRID_", "AIQ_")
 
@@ -70,9 +70,9 @@ def main() -> int:
     if role == "worker":
         print("Starting DB-claimed research worker (PROCESS_ROLE=worker)...", flush=True)
         os.execvp("python", ["python", "-m", "agent_host.jobs.worker"])
-    if role == "ingest-worker":
-        print("Starting DB-claimed ingest worker (PROCESS_ROLE=ingest-worker)...", flush=True)
-        os.execvp("python", ["python", "-m", "agent_host.jobs.ingest_worker"])
+    if role == "folder-cards-worker":
+        print("Starting the folder cards worker (PROCESS_ROLE=folder-cards-worker)...", flush=True)
+        os.execvp("python", ["python", "-m", "agent_host.jobs.folder_cards_worker"])
 
     config_file = os.getenv(
         "CONFIG_FILE",

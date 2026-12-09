@@ -25,6 +25,7 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fileIdOf, fileNameOf } from './__fixtures__/file-ids'
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -33,7 +34,6 @@ const ORG = `org_inbound_sweep_${STAMP}`
 const MANAGER = 'user_01J0SWEEPMANAGER000000000A'
 const DECIDER = 'user_01J0SWEEPDECIDER000000000A'
 const FOLLOWER = 'user_01J0SWEEPFOLLOWER00000000A'
-const BUCKET = 'org-sweep-bucket'
 
 const staging = vi.hoisted(() => ({
   erased: [] as string[],
@@ -42,14 +42,13 @@ const staging = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/inbound-mail/staging', () => ({
   RAW_MESSAGE_CONTENT_TYPE: 'message/rfc822',
-  eraseStagedObjects: vi.fn(async (_bucket: string, keys: readonly string[]) => {
-    const left = keys.filter((key) => staging.failing.has(key))
-    staging.erased.push(...keys.filter((key) => !staging.failing.has(key)))
+  eraseStagedObjects: vi.fn(async (_organizationId: string, fileIds: readonly string[]) => {
+    const left = fileIds.filter((id) => staging.failing.has(id))
+    staging.erased.push(...fileIds.filter((id) => !staging.failing.has(id)))
     return left
   }),
-  readStagedObject: vi.fn(async (_bucket: string, key: string) => staging.written.get(key) ?? new TextEncoder().encode(`bytes of ${key}`)),
-  putStagedObject: vi.fn(async (_bucket: string, key: string, body: Uint8Array) => void staging.written.set(key, body)),
-  stagedObjectUrlForBackend: vi.fn(async (_bucket: string, key: string) => `http://store.test/${key}`),
+  readStagedObject: vi.fn(async (_organizationId: string, fileId: string) => staging.written.get(fileId) ?? new TextEncoder().encode(`bytes of ${fileId}`)),
+  putStagedObject: vi.fn(async (staged: { fileId: string }, body: Uint8Array) => void staging.written.set(staged.fileId, body)),
 }))
 
 const reader = vi.hoisted(() => ({ down: false }))
@@ -163,9 +162,9 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     return (await rows<T>(statement))[0] as T
   }
 
-  const stagingKey = (projectId: string, mailId: string, name: string) =>
-    `org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/${name}`
-  const originalKey = (projectId: string, entryId: string) => `org/${ORG}/project/${projectId}/_mail-originals/${entryId}.eml`
+  const stagedFile = (projectId: string, mailId: string, name: string) => fileIdOf(`${projectId}/mail/${mailId}/${name}`)
+  const originalFile = (projectId: string, entryId: string) => fileIdOf(`${projectId}/original/${entryId}`)
+  const erasedOf = (projectId: string) => staging.erased.filter((id) => fileNameOf(id).startsWith(`${projectId}/`))
   const deliveryKey = sql`md5(random()::text) || md5(random()::text)`
 
   interface MailSeed {
@@ -205,12 +204,12 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     const read = seed.read ?? open
     await rows(sql`
       INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
-        staging_bucket, raw_storage_key, read_storage_key, raw_scan_status, raw_scanned_at, raw_scan_attempts,
+        raw_file_id, read_file_id, raw_scan_status, raw_scanned_at, raw_scan_attempts,
         sender_address, subject, sender_trust, sender_reason, sender_user_id, sender_class, sender_flags, dropped_reason,
         received_at, updated_at, expires_at, settled_at, original_move_pending_at, erasure_deferred_at)
       VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, ${status},
         ${status === 'receiving' ? null : deliveryKey}, ${status === 'receiving' ? null : (seed.bytes ?? 4096)},
-        ${BUCKET}, ${raw ? stagingKey(projectId, id, 'raw.eml') : null}, ${read ? stagingKey(projectId, id, 'read.json') : null},
+        ${raw ? stagedFile(projectId, id, 'raw.eml') : null}::uuid, ${read ? stagedFile(projectId, id, 'read.json') : null}::uuid,
         ${status === 'receiving' || status === 'received' ? 'pending' : (seed.rawScan ?? 'clean')},
         ${status === 'receiving' || status === 'received' ? null : sql`now() - ${seed.rawScannedAgo ?? '0 seconds'}::interval`},
         ${seed.rawScanAttempts ?? 1},
@@ -247,10 +246,10 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     const ended = state === 'dismissed' || state === 'expired'
     await rows(sql`
       INSERT INTO inbound_mail_parts (id, organization_id, project_id, mail_id, position, kind, filename, content_type,
-        size_bytes, sha256, storage_key, state, scan_status, scanned_at, scan_attempts, ended_at, erasure_deferred_at)
+        size_bytes, sha256, file_id, state, scan_status, scanned_at, scan_attempts, ended_at, erasure_deferred_at)
       VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${mailId}::uuid, ${position}, ${kind},
         ${bytes ? `S-10${position}.pdf` : null}, ${kind === 'message' ? 'text/plain' : 'application/pdf'}, 2048, repeat('b', 64),
-        ${bytes ? stagingKey(projectId, mailId, String(position)) : null}, ${state},
+        ${bytes ? stagedFile(projectId, mailId, String(position)) : null}::uuid, ${state},
         ${kind === 'message' ? 'not_applicable' : (seed.scan ?? 'clean')},
         ${kind === 'message' ? null : sql`now() - ${seed.scannedAgo ?? '0 seconds'}::interval`},
         ${seed.attempts ?? 1},
@@ -281,14 +280,14 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
   async function seedEntry(threadId: string, projectId: string, withOriginal: boolean): Promise<string> {
     const id = crypto.randomUUID()
-    const key = withOriginal ? originalKey(projectId, id) : null
+    const key = withOriginal ? originalFile(projectId, id) : null
     await rows(sql`
       INSERT INTO mail_thread_entries (id, organization_id, project_id, thread_id, source, inbound_mail_id, message_id,
         sent_at, received_at, heading, sender_trust, own_text, filed_by, filed_via,
-        original_bucket, original_storage_key, original_sha256, original_bytes, original_scan_status)
+        original_file_id, original_sha256, original_bytes, original_scan_status)
       VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${threadId}::uuid, 'inbound', gen_random_uuid(), ${`${id}@statik.at`},
         now() - interval '1 day', now(), ${`Huber ${id}`}, 'external_verified', 'Die Bewehrung passt.', ${MANAGER}, 'app',
-        ${withOriginal ? BUCKET : null}, ${key}, ${withOriginal ? 'a'.repeat(64) : null}, ${withOriginal ? 2048 : null},
+        ${key}::uuid, ${withOriginal ? 'a'.repeat(64) : null}, ${withOriginal ? 2048 : null},
         ${withOriginal ? 'clean' : null})`)
     await rows(sql`
       INSERT INTO mail_thread_message_ids (organization_id, project_id, thread_id, message_id, state, entry_id)
@@ -299,8 +298,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
   const mailRow = (id: string) =>
     one<{
       status: string
-      raw_storage_key: string | null
-      read_storage_key: string | null
+      raw_file_id: string | null
+      read_file_id: string | null
       sender_address: string | null
       erasure_deferred_at: Date | null
       expiring_notified_at: Date | null
@@ -309,7 +308,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       raw_scan_attempts: number
     } | undefined>(sql`SELECT * FROM inbound_mails WHERE id = ${id}::uuid`)
   const partRow = (id: string) =>
-    one<{ state: string; storage_key: string | null; filename: string | null; ended_at: Date | null; erasure_deferred_at: Date | null; last_failure: string | null; decision_id: string | null; scan_status: string; scan_attempts: number } | undefined>(
+    one<{ state: string; file_id: string | null; filename: string | null; ended_at: Date | null; erasure_deferred_at: Date | null; last_failure: string | null; decision_id: string | null; scan_status: string; scan_attempts: number } | undefined>(
       sql`SELECT * FROM inbound_mail_parts WHERE id = ${id}::uuid`,
     )
   const inboxRows = (type: string) =>
@@ -384,10 +383,10 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
         const result = await sweep.sweepStaleReceptions(now())
 
         expect(await mailRow(stale)).toBeUndefined()
-        expect(staging.erased).toContain(stagingKey(project, stale, 'raw.eml'))
+        expect(staging.erased).toContain(stagedFile(project, stale, 'raw.eml'))
         expect(await mailRow(fresh)).toBeDefined()
         expect(await mailRow(heldStale)).toBeDefined()
-        expect(staging.erased).not.toContain(stagingKey(heldProject, heldStale, 'raw.eml'))
+        expect(staging.erased).not.toContain(stagedFile(heldProject, heldStale, 'raw.eml'))
         expect(result.deleted).toBeGreaterThanOrEqual(1)
       } finally {
         await release(holdId)
@@ -396,7 +395,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
     it('keeps the row while its object could not be erased: the key goes only with the object', async () => {
       const stale = await seedMail({ status: 'receiving', updatedAgo: '20 minutes' })
-      staging.failing.add(stagingKey(project, stale, 'raw.eml'))
+      staging.failing.add(stagedFile(project, stale, 'raw.eml'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await sweep.sweepStaleReceptions(now())
@@ -417,8 +416,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       try {
         await sweep.sweepStaleReceptions(now())
 
-        expect(staging.erased).not.toContain(stagingKey(racing, stale, 'raw.eml'))
-        expect(await mailRow(stale)).toMatchObject({ raw_storage_key: stagingKey(racing, stale, 'raw.eml') })
+        expect(staging.erased).not.toContain(stagedFile(racing, stale, 'raw.eml'))
+        expect(await mailRow(stale)).toMatchObject({ raw_file_id: stagedFile(racing, stale, 'raw.eml') })
       } finally {
         if (holdId) await release(holdId)
       }
@@ -426,12 +425,12 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
     it('sweep 1 puts the key back when the store kept the object, and keeps the row', async () => {
       const stale = await seedMail({ status: 'receiving', updatedAgo: '20 minutes' })
-      staging.failing.add(stagingKey(project, stale, 'raw.eml'))
+      staging.failing.add(stagedFile(project, stale, 'raw.eml'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       await sweep.sweepStaleReceptions(now())
 
-      expect(await mailRow(stale)).toMatchObject({ status: 'receiving', raw_storage_key: stagingKey(project, stale, 'raw.eml') })
+      expect(await mailRow(stale)).toMatchObject({ status: 'receiving', raw_file_id: stagedFile(project, stale, 'raw.eml') })
     })
 
     it('sweep 6 erases nothing of a mail to settle that a hold now covers: the settle takes its keys under the hold', async () => {
@@ -446,13 +445,13 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       try {
         await sweep.sweepEndedParts(now())
 
-        expect(staging.erased.filter((key) => key.includes(`/project/${racing}/`))).toEqual([])
-        expect(await mailRow(mail)).toMatchObject({ status: 'waiting', raw_storage_key: stagingKey(racing, mail, 'raw.eml') })
+        expect(erasedOf(racing)).toEqual([])
+        expect(await mailRow(mail)).toMatchObject({ status: 'waiting', raw_file_id: stagedFile(racing, mail, 'raw.eml') })
 
         await sweep.sweepEndedParts(now())
 
         const row = await mailRow(mail)
-        expect(row).toMatchObject({ status: 'settled', raw_storage_key: stagingKey(racing, mail, 'raw.eml') })
+        expect(row).toMatchObject({ status: 'settled', raw_file_id: stagedFile(racing, mail, 'raw.eml') })
         expect(row?.erasure_deferred_at).not.toBeNull()
       } finally {
         if (holdId) await release(holdId)
@@ -462,15 +461,15 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     it('sweep 6 hands the keys the store kept to sweep 10, deferred, once the mail is settled', async () => {
       const mail = await seedMail()
       await seedPart(mail, { kind: 'message', state: 'expired', endedAgo: '8 days' })
-      staging.failing.add(stagingKey(project, mail, 'raw.eml'))
+      staging.failing.add(stagedFile(project, mail, 'raw.eml'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       await sweep.sweepEndedParts(now())
 
       const row = await mailRow(mail)
-      expect(row).toMatchObject({ status: 'settled', raw_storage_key: stagingKey(project, mail, 'raw.eml'), read_storage_key: null })
+      expect(row).toMatchObject({ status: 'settled', raw_file_id: stagedFile(project, mail, 'raw.eml'), read_file_id: null })
       expect(row?.erasure_deferred_at).not.toBeNull()
-      expect(staging.erased).toContain(stagingKey(project, mail, 'read.json'))
+      expect(staging.erased).toContain(stagedFile(project, mail, 'read.json'))
     })
 
     it('sweep 13 keeps the raw message of a gone entry while a custodian hold covers its sender, and erases it without one', async () => {
@@ -480,7 +479,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
         const result = await sweep.sweepStalledMoves(now())
 
         expect(result.held).toBeGreaterThanOrEqual(1)
-        expect(staging.erased).not.toContain(stagingKey(project, held, 'raw.eml'))
+        expect(staging.erased).not.toContain(stagedFile(project, held, 'raw.eml'))
         expect((await mailRow(held))?.original_move_pending_at).not.toBeNull()
       } finally {
         await release(holdId)
@@ -488,8 +487,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       await sweep.sweepStalledMoves(now())
 
-      expect(await mailRow(held)).toMatchObject({ raw_storage_key: null, original_move_pending_at: null })
-      expect(staging.erased).toContain(stagingKey(project, held, 'raw.eml'))
+      expect(await mailRow(held)).toMatchObject({ raw_file_id: null, original_move_pending_at: null })
+      expect(staging.erased).toContain(stagedFile(project, held, 'raw.eml'))
     })
   })
 
@@ -548,7 +547,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
         const row = await partRow(part)
         expect(row?.state).toBe('expired')
         expect(row?.ended_at).not.toBeNull()
-        expect(row?.state === 'expired' && (part === text || row.storage_key !== null)).toBe(true)
+        expect(row?.state === 'expired' && (part === text || row.file_id !== null)).toBe(true)
       }
       expect(audit.events).toContainEqual({ action: 'inbound_mail.expired', metadata: { projectId: project, parts: 2 } })
       expect(posthog.events).toContainEqual({ event: 'inbound_mail_expired', properties: { parts: 2, sender_class: 'external', automatic: false } })
@@ -615,8 +614,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       await sweep.sweepEndedParts(now())
       expect(await partRow(file)).toMatchObject({ state: 'expired', filename: 'S-101.pdf' })
-      expect((await partRow(file))?.storage_key).not.toBeNull()
-      expect(staging.erased).not.toContain(stagingKey(project, mail, '1'))
+      expect((await partRow(file))?.file_id).not.toBeNull()
+      expect(staging.erased).not.toContain(stagedFile(project, mail, '1'))
       expect((await mailRow(mail))?.status).toBe('waiting')
     })
 
@@ -630,10 +629,10 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       await sweep.sweepEndedParts(now())
 
-      expect((await partRow(kept))?.storage_key).not.toBeNull()
+      expect((await partRow(kept))?.file_id).not.toBeNull()
       expect((await mailRow(sixDays))?.status).toBe('waiting')
-      expect(await partRow(erased)).toMatchObject({ state: 'expired', storage_key: null, filename: null })
-      expect(staging.erased).toContain(stagingKey(project, eightDays, '1'))
+      expect(await partRow(erased)).toMatchObject({ state: 'expired', file_id: null, filename: null })
+      expect(staging.erased).toContain(stagedFile(project, eightDays, '1'))
       expect((await mailRow(eightDays))?.status).toBe('settled')
     })
 
@@ -648,7 +647,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       expect(restored.decisions.map((row) => row.action)).toEqual(['restore', 'restore'])
       expect(await partRow(file)).toMatchObject({ state: 'waiting', ended_at: null })
-      expect((await partRow(file))?.storage_key).not.toBeNull()
+      expect((await partRow(file))?.file_id).not.toBeNull()
     })
 
     it('keeps a mail whose sender could not be checked restorable for seven days, though it is classed an outsider’s (R7)', async () => {
@@ -660,8 +659,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       expect((await partRow(file))?.state).toBe('expired')
       await sweep.sweepEndedParts(now())
 
-      expect((await partRow(file))?.storage_key).not.toBeNull()
-      expect((await partRow(dismissed))?.storage_key).not.toBeNull()
+      expect((await partRow(file))?.file_id).not.toBeNull()
+      expect((await partRow(dismissed))?.file_id).not.toBeNull()
       expect((await mailRow(mail))?.status).toBe('waiting')
     })
 
@@ -672,7 +671,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       await sweep.sweepExpiredMails(now())
       await sweep.sweepEndedParts(now())
 
-      expect((await partRow(file))?.storage_key).not.toBeNull()
+      expect((await partRow(file))?.file_id).not.toBeNull()
       expect(await inboxRows('inbound_mail.expired')).toEqual([
         expect.objectContaining({ recipient_user_id: MANAGER, anchor_id: mail, payload: { subject: 'Wohnbau Hietzing' } }),
       ])
@@ -691,13 +690,13 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       try {
         await sweep.sweepEndedParts(now())
 
-        expect(await partRow(free)).toMatchObject({ state: 'dismissed', storage_key: null, filename: null })
-        expect(staging.erased).toContain(stagingKey(project, mail, '1'))
-        expect((await partRow(recent))?.storage_key).not.toBeNull()
+        expect(await partRow(free)).toMatchObject({ state: 'dismissed', file_id: null, filename: null })
+        expect(staging.erased).toContain(stagedFile(project, mail, '1'))
+        expect((await partRow(recent))?.file_id).not.toBeNull()
         const heldRow = await partRow(held)
-        expect(heldRow?.storage_key).not.toBeNull()
+        expect(heldRow?.file_id).not.toBeNull()
         expect(heldRow?.erasure_deferred_at).not.toBeNull()
-        expect(staging.erased).not.toContain(stagingKey(heldProject, heldMail, '1'))
+        expect(staging.erased).not.toContain(stagedFile(heldProject, heldMail, '1'))
       } finally {
         await release(holdId)
       }
@@ -710,8 +709,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       await sweep.sweepEndedParts(now())
 
-      expect(await mailRow(mail)).toMatchObject({ status: 'settled', raw_storage_key: null, read_storage_key: null, sender_address: null })
-      expect(staging.erased).toEqual(expect.arrayContaining([stagingKey(project, mail, 'read.json'), stagingKey(project, mail, 'raw.eml')]))
+      expect(await mailRow(mail)).toMatchObject({ status: 'settled', raw_file_id: null, read_file_id: null, sender_address: null })
+      expect(staging.erased).toEqual(expect.arrayContaining([stagedFile(project, mail, 'read.json'), stagedFile(project, mail, 'raw.eml')]))
     })
 
     it('keeps a dismissed part of mail from an unconfirmed outside domain for its seven days, as every dismissal', async () => {
@@ -721,7 +720,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       await sweep.sweepEndedParts(now())
 
-      expect((await partRow(file))?.storage_key).not.toBeNull()
+      expect((await partRow(file))?.file_id).not.toBeNull()
       expect((await mailRow(mail))?.status).toBe('waiting')
     })
 
@@ -734,9 +733,9 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
         const row = await mailRow(mail)
         expect(row?.status).toBe('settled')
-        expect(row?.raw_storage_key).not.toBeNull()
+        expect(row?.raw_file_id).not.toBeNull()
         expect(row?.erasure_deferred_at).not.toBeNull()
-        expect(staging.erased).not.toContain(stagingKey(heldProject, mail, 'raw.eml'))
+        expect(staging.erased).not.toContain(stagedFile(heldProject, mail, 'raw.eml'))
       } finally {
         await release(holdId)
       }
@@ -751,21 +750,21 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       await sweep.sweepEndedParts(now())
 
-      expect(staging.erased).not.toContain(stagingKey(project, mail, '1'))
-      expect(await partRow(file)).toMatchObject({ state: 'waiting', storage_key: stagingKey(project, mail, '1') })
+      expect(staging.erased).not.toContain(stagedFile(project, mail, '1'))
+      expect(await partRow(file)).toMatchObject({ state: 'waiting', file_id: stagedFile(project, mail, '1') })
     })
 
     it('puts the key back when the store could not erase the bytes, for the next run', async () => {
       const mail = await seedMail()
       await seedPart(mail, { kind: 'message', state: 'waiting' })
       const file = await seedPart(mail, { state: 'dismissed', endedAgo: '8 days' })
-      staging.failing.add(stagingKey(project, mail, '1'))
+      staging.failing.add(stagedFile(project, mail, '1'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await sweep.sweepEndedParts(now())
 
       expect(result.errors).toBeGreaterThanOrEqual(1)
-      expect((await partRow(file))?.storage_key).toBe(stagingKey(project, mail, '1'))
+      expect((await partRow(file))?.file_id).toBe(stagedFile(project, mail, '1'))
     })
 
     it('leaves a mail with a part still restorable', async () => {
@@ -822,9 +821,9 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       const result = await sweep.sweepUnreadTexts(now())
 
       expect(await faultOf(due.mail)).toBeNull()
-      expect((await mailRow(due.mail))?.read_storage_key).toBe(stagingKey(project, due.mail, 'read.json'))
+      const reread = (await mailRow(due.mail))?.read_file_id ?? ''
       expect(await textPart(due.part)).toMatchObject({ risk_flags: [], size_bytes: Buffer.byteLength('Der Bescheid liegt bei.') })
-      expect(staging.written.has(stagingKey(project, due.mail, 'read.json'))).toBe(true)
+      expect(staging.written.has(reread)).toBe(true)
       for (const left of [tooSoon, ranOut, decided]) expect(await faultOf(left.mail)).not.toBeNull()
       expect(result.read).toBe(1)
       vi.unstubAllEnvs()
@@ -838,7 +837,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       const [first, second] = await Promise.all([sweep.sweepUnreadTexts(now()), sweep.sweepUnreadTexts(now())])
 
-      const readsOf = vi.mocked(readMail).mock.calls.filter(([ref]) => ref.includes(text.mail))
+      const readsOf = vi.mocked(readMail).mock.calls.filter(([ref]) => ref.fileId === stagedFile(project, text.mail, 'raw.eml'))
       expect(readsOf).toHaveLength(1)
       expect(first.read + second.read).toBe(1)
       expect(await faultOf(text.mail)).toBeNull()
@@ -865,19 +864,19 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       const holdId = await hold(heldProject)
 
       await sweep.sweepReleasedErasures(now())
-      expect((await partRow(part))?.storage_key).not.toBeNull()
-      expect((await mailRow(mail))?.raw_storage_key).not.toBeNull()
+      expect((await partRow(part))?.file_id).not.toBeNull()
+      expect((await mailRow(mail))?.raw_file_id).not.toBeNull()
 
       await release(holdId)
       await sweep.sweepReleasedErasures(now())
 
-      expect(await partRow(part)).toMatchObject({ storage_key: null, filename: null, erasure_deferred_at: null })
-      expect(await mailRow(mail)).toMatchObject({ raw_storage_key: null, read_storage_key: null, erasure_deferred_at: null })
+      expect(await partRow(part)).toMatchObject({ file_id: null, filename: null, erasure_deferred_at: null })
+      expect(await mailRow(mail)).toMatchObject({ raw_file_id: null, read_file_id: null, erasure_deferred_at: null })
       expect(staging.erased).toEqual(
         expect.arrayContaining([
-          stagingKey(heldProject, mail, '1'),
-          stagingKey(heldProject, mail, 'raw.eml'),
-          stagingKey(heldProject, mail, 'read.json'),
+          stagedFile(heldProject, mail, '1'),
+          stagedFile(heldProject, mail, 'raw.eml'),
+          stagedFile(heldProject, mail, 'read.json'),
         ]),
       )
     })
@@ -895,12 +894,12 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       try {
         await sweep.sweepReleasedErasures(now())
 
-        expect(staging.erased.filter((key) => key.includes(`/project/${racing}/`))).toEqual([])
-        expect(await partRow(part)).toMatchObject({ storage_key: stagingKey(racing, mail, '1') })
+        expect(erasedOf(racing)).toEqual([])
+        expect(await partRow(part)).toMatchObject({ file_id: stagedFile(racing, mail, '1') })
         expect((await partRow(part))?.erasure_deferred_at).not.toBeNull()
         expect(await mailRow(mail)).toMatchObject({
-          raw_storage_key: stagingKey(racing, mail, 'raw.eml'),
-          read_storage_key: stagingKey(racing, mail, 'read.json'),
+          raw_file_id: stagedFile(racing, mail, 'raw.eml'),
+          read_file_id: stagedFile(racing, mail, 'read.json'),
         })
         expect((await mailRow(mail))?.erasure_deferred_at).not.toBeNull()
       } finally {
@@ -912,17 +911,17 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       const { projectId: failing, addressId } = await newProject(`Release failure ${STAMP}`)
       const mail = await seedMail({ projectId: failing, addressId, status: 'settled', raw: true, read: true, erasureDeferred: true })
       const part = await seedPart(mail, { state: 'dismissed', endedAgo: '9 days', deferred: true })
-      staging.failing.add(stagingKey(failing, mail, '1'))
-      staging.failing.add(stagingKey(failing, mail, 'raw.eml'))
+      staging.failing.add(stagedFile(failing, mail, '1'))
+      staging.failing.add(stagedFile(failing, mail, 'raw.eml'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await sweep.sweepReleasedErasures(now())
 
       expect(result.errors).toBeGreaterThanOrEqual(2)
-      expect((await partRow(part))?.storage_key).toBe(stagingKey(failing, mail, '1'))
+      expect((await partRow(part))?.file_id).toBe(stagedFile(failing, mail, '1'))
       expect((await partRow(part))?.erasure_deferred_at).not.toBeNull()
-      expect(staging.erased).toContain(stagingKey(failing, mail, 'read.json'))
-      expect(await mailRow(mail)).toMatchObject({ raw_storage_key: stagingKey(failing, mail, 'raw.eml'), read_storage_key: null })
+      expect(staging.erased).toContain(stagedFile(failing, mail, 'read.json'))
+      expect(await mailRow(mail)).toMatchObject({ raw_file_id: stagedFile(failing, mail, 'raw.eml'), read_file_id: null })
       expect((await mailRow(mail))?.erasure_deferred_at).not.toBeNull()
     })
   })
@@ -982,8 +981,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     it('ends a follow past its end (audited, settles its renewal row) and asks a follower with five days left, once', async () => {
       const documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-          VALUES (${ORG}, ${MANAGER}, 'Statik Dach.md', ${`k/sweep/${STAMP}/1`}, 'coll', 'completed', 'project', ${project}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          VALUES (${ORG}, ${MANAGER}, 'Statik Dach.md', gen_random_uuid(), 'coll', 'completed', 'project', ${project}::uuid)
           RETURNING id`)
       ).id
       const thread = await seedThread({ documentId })
@@ -1023,8 +1022,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     it('ends a follow the close of its project left running (`project_closed`), which the database takes as a reason', async () => {
       const documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-          VALUES (${ORG}, ${MANAGER}, 'Statik Keller.md', ${`k/sweep/${STAMP}/closed`}, 'coll', 'completed', 'project', ${project}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          VALUES (${ORG}, ${MANAGER}, 'Statik Keller.md', gen_random_uuid(), 'coll', 'completed', 'project', ${project}::uuid)
           RETURNING id`)
       ).id
       const thread = await seedThread({ documentId })
@@ -1049,11 +1048,11 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
   })
 
   describe('sweep 9: threads whose document is gone', () => {
-    it('after a document is deleted, erases the originals by key, then leaves 0 entries and 0 message ids', async () => {
+    it('after a document is deleted, erases the originals by file id, then leaves 0 entries and 0 message ids', async () => {
       const documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-          VALUES (${ORG}, ${MANAGER}, 'Verlauf.md', ${`k/sweep/${STAMP}/2`}, 'coll', 'completed', 'project', ${project}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          VALUES (${ORG}, ${MANAGER}, 'Verlauf.md', gen_random_uuid(), 'coll', 'completed', 'project', ${project}::uuid)
           RETURNING id`)
       ).id
       const thread = await seedThread({ documentId })
@@ -1064,7 +1063,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
 
       await sweep.sweepOrphanedThreads(now())
 
-      expect(staging.erased).toContain(originalKey(project, withOriginal))
+      expect(staging.erased).toContain(originalFile(project, withOriginal))
       expect(await one(sql`SELECT count(*)::int AS n FROM mail_threads WHERE id = ${thread}::uuid`)).toEqual({ n: 0 })
       expect(await one(sql`SELECT count(*)::int AS n FROM mail_thread_entries WHERE thread_id = ${thread}::uuid`)).toEqual({ n: 0 })
       expect(await one(sql`SELECT count(*)::int AS n FROM mail_thread_message_ids WHERE thread_id = ${thread}::uuid`)).toEqual({ n: 0 })
@@ -1075,7 +1074,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       await seedEntry(held, heldProject, true)
       const stuck = await seedThread()
       const stuckEntry = await seedEntry(stuck, project, true)
-      staging.failing.add(originalKey(project, stuckEntry))
+      staging.failing.add(originalFile(project, stuckEntry))
       const followed = await seedThread()
       await rows(sql`INSERT INTO mail_thread_follows (organization_id, project_id, thread_id, user_id, expires_at)
                      VALUES (${ORG}, ${project}::uuid, ${followed}::uuid, ${FOLLOWER}, now() + interval '30 days')`)
@@ -1090,7 +1089,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
           sql`SELECT id FROM mail_threads WHERE id IN (${held}::uuid, ${stuck}::uuid, ${followed}::uuid, ${young}::uuid, ${freeThread}::uuid)`,
         )
         expect(new Set(left.map((row) => row.id))).toEqual(new Set([held, stuck, followed, young]))
-        expect(staging.erased.some((key) => key.includes(heldProject))).toBe(false)
+        expect(erasedOf(heldProject)).toEqual([])
       } finally {
         await release(holdId)
       }
@@ -1109,7 +1108,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       try {
         await sweep.sweepOrphanedThreads(now())
 
-        expect(staging.erased).not.toContain(originalKey(racing, entry))
+        expect(staging.erased).not.toContain(originalFile(racing, entry))
         expect(await rows(sql`SELECT id FROM mail_threads WHERE id = ${thread}::uuid`)).toHaveLength(1)
       } finally {
         if (holdId) await release(holdId)
@@ -1122,8 +1121,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       const thread = await seedThread()
       await rows(sql`UPDATE mail_threads SET render_pending_at = now() - ${pendingAgo}::interval WHERE id = ${thread}::uuid`)
       const { id: importId } = await one<{ id: string }>(sql`
-        INSERT INTO mail_imports (organization_id, project_id, user_id, filename, size_bytes, status, staging_bucket, staging_key, completed_at)
-        VALUES (${ORG}, ${project}::uuid, ${MANAGER}, 'Archiv.pst', 1024, ${status}, ${BUCKET}, ${`org/${ORG}/mail-imports/${crypto.randomUUID()}.pst`},
+        INSERT INTO mail_imports (organization_id, project_id, user_id, filename, size_bytes, status, completed_at)
+        VALUES (${ORG}, ${project}::uuid, ${MANAGER}, 'Archiv.pst', 1024, ${status},
           ${status === 'failed' ? sql`now()` : null})
         RETURNING id`)
       await rows(sql`
@@ -1157,7 +1156,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
   })
 
   describe('sweep 13: an original’s move that stopped', () => {
-    it('finishes the move: the copy proven, recorded on the entry, then the raw erased and forgotten', async () => {
+    it('finishes the move: the raw file recorded on the entry as its original, kept, and forgotten on the mail', async () => {
       const thread = await seedThread()
       const entry = await seedEntry(thread, project, false)
       const mail = await seedMail({ status: 'settled', raw: true, read: false, movePendingAgo: '20 minutes' })
@@ -1167,11 +1166,11 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       const result = await sweep.sweepStalledMoves(now())
 
       expect(result.moved).toBeGreaterThanOrEqual(1)
-      expect(await one(sql`SELECT original_storage_key FROM mail_thread_entries WHERE id = ${entry}::uuid`)).toEqual({
-        original_storage_key: originalKey(project, entry),
+      expect(await one(sql`SELECT original_file_id FROM mail_thread_entries WHERE id = ${entry}::uuid`)).toEqual({
+        original_file_id: stagedFile(project, mail, 'raw.eml'),
       })
-      expect(await mailRow(mail)).toMatchObject({ raw_storage_key: null, original_move_pending_at: null })
-      expect(staging.erased).toContain(stagingKey(project, mail, 'raw.eml'))
+      expect(await mailRow(mail)).toMatchObject({ raw_file_id: null, original_move_pending_at: null })
+      expect(staging.erased).not.toContain(stagedFile(project, mail, 'raw.eml'))
       expect((await mailRow(young))?.original_move_pending_at).not.toBeNull()
     })
   })
@@ -1180,9 +1179,9 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     it('tells the managers once at 80%, and settles the notice once the address is below it', async () => {
       const { projectId, addressId } = await newProject('Volle Adresse')
       await rows(sql`
-        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, raw_size_bytes, staging_bucket, raw_storage_key, received_at, expires_at)
-        SELECT ids.id, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'receiving', 27262976, ${BUCKET},
-               'org/' || ${ORG} || '/project/' || ${projectId}::text || '/_inbound-mail/' || ids.id::text || '/raw.eml', now(), now() + interval '30 days'
+        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, raw_size_bytes, raw_file_id, received_at, expires_at)
+        SELECT ids.id, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'receiving', 27262976,
+               gen_random_uuid(), now(), now() + interval '30 days'
           FROM (SELECT gen_random_uuid() AS id FROM generate_series(1, 32)) ids`)
 
       await Promise.all([sweep.sweepCaps(now()), sweep.sweepCaps(now())])
@@ -1193,7 +1192,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       expect(told).toHaveLength(1)
       expect(told[0]).toMatchObject({ recipient_user_id: MANAGER, anchor_id: addressId, count: 1, payload: { subject: 'Volle Adresse', variant: 'nearly_full' } })
 
-      await rows(sql`UPDATE inbound_mails SET raw_storage_key = NULL WHERE address_id = ${addressId}::uuid`)
+      await rows(sql`UPDATE inbound_mails SET raw_file_id = NULL WHERE address_id = ${addressId}::uuid`)
       await sweep.sweepCaps(now())
 
       expect(await one(sql`SELECT cap_notice, cap_noticed_at FROM inbound_mail_addresses WHERE id = ${addressId}::uuid`)).toEqual({

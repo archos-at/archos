@@ -288,7 +288,7 @@ describe('onDocumentsSettled', () => {
     await onDocumentsSettled('org-1', [
       { id: 'doc-1', status: 'completed' },
       { id: 'doc-q', status: 'quarantined' },
-      { id: 'doc-2', status: 'ready' },
+      { id: 'doc-2', status: 'completed' },
     ])
     expect(announceSettledVersions).toHaveBeenCalledWith('org-1', ['doc-1', 'doc-2'])
   })

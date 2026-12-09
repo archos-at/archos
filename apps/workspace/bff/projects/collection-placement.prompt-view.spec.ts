@@ -12,14 +12,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/db', () => ({ getDb: () => ({}) }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, run: () => unknown) => run() }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(),
-}))
-vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
-vi.mock('@/lib/documents/collection-file-ref', () => ({ collectionFileRef: vi.fn(), purgeIngestedChunks: vi.fn() }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/project-profile/prompt-view', () => ({ invalidateProjectPromptViewCache: vi.fn(async () => undefined) }))
@@ -53,7 +48,7 @@ describe('placeProjectDocuments drops the cached prompt view', () => {
   })
 
   it('but not for the sweep, which changes nothing about who reads what', async () => {
-    await retryProjectPlacement('org-1', 'proj-1', 'sweep')
+    await retryProjectPlacement('org-1', 'proj-1')
 
     expect(invalidateProjectPromptViewCache).not.toHaveBeenCalled()
   })

@@ -1,5 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
-import { GOTENBERG_SLOTS_PER_REPLICA } from "../rendition-sizing";
+import { GOTENBERG_SLOTS_PER_REPLICA, renditionCeiling } from "../rendition-sizing";
+import type { FilesConfig } from "./files";
 import { bool, num } from "./readers";
 import type { ResourceSpec } from "./resources";
 
@@ -9,33 +10,12 @@ export interface GotenbergConfig {
   replicas: number;
 }
 
-export interface IngestWorkerConfig {
+export interface FolderCardsWorkerConfig {
   resources: ResourceSpec;
   minReplicas: number;
   maxReplicas: number;
   concurrency: number;
   drainSeconds: number;
-  maxPerOrg: number;
-  maxImagePixels: number;
-  heavy: IngestHeavyConfig;
-}
-
-export interface IngestHeavyConfig {
-  enabled: boolean;
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  concurrency: number;
-  fileBytes: number;
-}
-
-export function ingestJobsAtCeiling(ingest: IngestWorkerConfig): number {
-  const heavy = ingest.heavy?.enabled ? ingest.heavy.maxReplicas * ingest.heavy.concurrency : 0;
-  return ingest.maxReplicas * ingest.concurrency + heavy;
-}
-
-export function heavyFileBytesEnv(ingest: IngestWorkerConfig): number {
-  return ingest.heavy.enabled ? ingest.heavy.fileBytes : 0;
 }
 
 export interface BffJobsConfig {
@@ -45,14 +25,11 @@ export interface BffJobsConfig {
   concurrency: number;
   drainSeconds: number;
   maxPerOrg: number;
-  renditionConcurrency: number;
 }
 
 export interface KedaConfig { install: boolean }
 
 export interface ProviderLimitsConfig {
-  vlmFleetConcurrency: number;
-  pageReadParallelism: number;
   limitCeiling: number;
   modelLimitCeiling: number;
 }
@@ -66,11 +43,23 @@ export function assertBffJobsRunsSchedules(enabled: boolean, minReplicas: number
   if (minReplicas < 1) throw new Error(`bffJobsMinReplicas must be at least 1, not ${minReplicas}: ${why}`);
 }
 
+export function assertFolderCardsWorkerRunsSchedules(minReplicas: number): void {
+  if (minReplicas >= 1) return;
+  throw new Error(
+    `folderCardsWorkerMinReplicas must be at least 1, not ${minReplicas}: the folder-cards worker is the only worker ` +
+      "of the folder-cards-sweep and folder-cards-reconcile crons, and KEDA scales it on the folder-cards-build " +
+      "backlog only, so without a running replica no changed folder is ever queued.",
+  );
+}
+
 export function loadWorkers(
   cfg: pulumi.Config,
-): { gotenberg: GotenbergConfig; ingestWorker: IngestWorkerConfig; bffJobs: BffJobsConfig; keda: KedaConfig; providerLimits: ProviderLimitsConfig } {
+  files: Pick<FilesConfig, "replicas">,
+): { gotenberg: GotenbergConfig; folderCardsWorker: FolderCardsWorkerConfig; bffJobs: BffJobsConfig; keda: KedaConfig; providerLimits: ProviderLimitsConfig } {
   const bffJobsMinReplicas = num(cfg, "bffJobsMinReplicas", 1);
   assertBffJobsRunsSchedules(cfg.getBoolean("bffJobsEnabled") !== false, bffJobsMinReplicas);
+  const folderCardsMinReplicas = num(cfg, "folderCardsWorkerMinReplicas", 1);
+  assertFolderCardsWorkerRunsSchedules(folderCardsMinReplicas);
   return {
     gotenberg: {
       enabled: bool(cfg, "gotenbergEnabled", true),
@@ -80,40 +69,21 @@ export function loadWorkers(
         num(
           cfg,
           "gotenbergReplicas",
-          Math.ceil(
-            (Math.max(1, num(cfg, "bffJobsMaxReplicas", 4)) * Math.max(1, num(cfg, "bffJobsRenditionConcurrency", 1))) /
-              GOTENBERG_SLOTS_PER_REPLICA,
-          ),
+          Math.ceil(renditionCeiling({ files }) / GOTENBERG_SLOTS_PER_REPLICA),
         ),
       ),
     },
-    ingestWorker: {
-      // Measured 4 to 6 GB on prod while parsing (2026-10); at 1536Mi three workers packed onto one 16 GB node and it went NotReady.
+    folderCardsWorker: {
       resources: {
-        requestsCpu: cfg.get("ingestWorkerRequestsCpu") ?? "500m",
-        requestsMemory: cfg.get("ingestWorkerRequestsMemory") ?? "4Gi",
-        limitsCpu: cfg.get("ingestWorkerLimitsCpu") ?? "2",
-        limitsMemory: cfg.get("ingestWorkerLimitsMemory") ?? "6Gi",
+        requestsCpu: cfg.get("folderCardsWorkerRequestsCpu") ?? "250m",
+        requestsMemory: cfg.get("folderCardsWorkerRequestsMemory") ?? "1Gi",
+        limitsCpu: cfg.get("folderCardsWorkerLimitsCpu") ?? "1",
+        limitsMemory: cfg.get("folderCardsWorkerLimitsMemory") ?? "2Gi",
       },
-      minReplicas: Math.max(0, num(cfg, "ingestWorkerMinReplicas", 1)),
-      maxReplicas: Math.max(1, num(cfg, "ingestWorkerMaxReplicas", 5)),
-      concurrency: Math.max(1, num(cfg, "ingestWorkerConcurrency", 3)),
-      drainSeconds: Math.max(30, num(cfg, "ingestWorkerDrainSeconds", 600)),
-      maxPerOrg: Math.max(0, num(cfg, "ingestMaxPerOrg", 0)),
-      maxImagePixels: Math.max(0, num(cfg, "ingestWorkerMaxImagePixels", 268_435_456)),
-      heavy: {
-        enabled: bool(cfg, "ingestWorkerHeavyEnabled", true),
-        resources: {
-          requestsCpu: cfg.get("ingestWorkerHeavyRequestsCpu") ?? "1",
-          requestsMemory: cfg.get("ingestWorkerHeavyRequestsMemory") ?? "12Gi",
-          limitsCpu: cfg.get("ingestWorkerHeavyLimitsCpu") ?? "2",
-          limitsMemory: cfg.get("ingestWorkerHeavyLimitsMemory") ?? "12Gi",
-        },
-        minReplicas: Math.max(0, num(cfg, "ingestWorkerHeavyMinReplicas", 0)),
-        maxReplicas: Math.max(1, num(cfg, "ingestWorkerHeavyMaxReplicas", 1)),
-        concurrency: Math.max(1, num(cfg, "ingestWorkerHeavyConcurrency", 1)),
-        fileBytes: Math.max(1, num(cfg, "ingestHeavyFileBytes", 41_943_040)),
-      },
+      minReplicas: folderCardsMinReplicas,
+      maxReplicas: Math.max(folderCardsMinReplicas, num(cfg, "folderCardsWorkerMaxReplicas", 2)),
+      concurrency: Math.max(1, num(cfg, "folderCardsWorkerConcurrency", 2)),
+      drainSeconds: Math.max(30, num(cfg, "folderCardsWorkerDrainSeconds", 180)),
     },
     bffJobs: {
       resources: {
@@ -127,12 +97,9 @@ export function loadWorkers(
       concurrency: Math.max(1, num(cfg, "bffJobsConcurrency", 2)),
       drainSeconds: Math.max(15, num(cfg, "bffJobsDrainSeconds", 60)),
       maxPerOrg: Math.max(0, num(cfg, "bffJobsMaxPerOrg", 0)),
-      renditionConcurrency: Math.max(1, num(cfg, "bffJobsRenditionConcurrency", 1)),
     },
     keda: { install: cfg.getBoolean("installKeda") ?? true },
     providerLimits: {
-      vlmFleetConcurrency: Math.max(0, num(cfg, "vlmFleetConcurrency", 32)),
-      pageReadParallelism: Math.max(1, num(cfg, "ingestPageReadParallelism", 16)),
       limitCeiling: Math.max(1, num(cfg, "providerLimitCeiling", 128)),
       modelLimitCeiling: Math.max(1, num(cfg, "providerModelLimitCeiling", 32)),
     },

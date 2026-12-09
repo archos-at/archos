@@ -1,0 +1,283 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import * as k8s from "@pulumi/kubernetes";
+import * as pulumi from "@pulumi/pulumi";
+import { readFileSync } from "node:fs";
+import { load } from "js-yaml";
+import { join } from "node:path";
+import { FILES_AGENT_CHANGES_PATH, FILES_CHANGES_PATH } from "./files";
+import { baseStackConfig } from "../test-support/stack-config";
+
+const RESOURCES: Array<{ type: string; name: string; inputs: Record<string, any> }> = [];
+
+pulumi.runtime.setMocks(
+  {
+    newResource: (args: pulumi.runtime.MockResourceArgs) => {
+      RESOURCES.push({ type: args.type, name: args.name, inputs: args.inputs });
+      return {
+        id: `${args.name}-id`,
+        state: { ...args.inputs, metadata: args.inputs.metadata ?? { name: args.name } },
+      };
+    },
+    call: () => ({}),
+  },
+  "grid-oib",
+  "test",
+  false,
+);
+
+function find(type: string, name: string) {
+  const hit = RESOURCES.find((r) => r.type === type && r.name === name);
+  if (!hit) throw new Error(`no ${type} named "${name}"`);
+  return hit;
+}
+
+function resolve<T>(value: pulumi.Input<T>): Promise<T> {
+  return new Promise((done) => pulumi.output(value).apply((v) => done(v as T)));
+}
+
+const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
+const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
+const SERVICE = "kubernetes:core/v1:Service";
+const ROUTE = "kubernetes:gateway.networking.k8s.io/v1:HTTPRoute";
+type EnvVar = { name: string; value?: string; valueFrom?: { secretKeyRef: { name: string; key: string } } };
+
+describe("files", () => {
+  let env: EnvVar[] = [];
+  let callerEnv: Record<string, EnvVar[]> = {};
+  let secretName = "";
+
+  beforeAll(async () => {
+    pulumi.runtime.setAllConfig({
+      ...baseStackConfig(),
+      "grid-oib:observabilityEnabled": "false",
+    });
+    const { loadConfig } = await import("../config");
+    const { installFiles } = await import("./files");
+    const { installNetworkPolicies } = await import("../platform/network-policies");
+    const { SECRET_NAME, chatEnv, apiEnv, workerEnv, frontendEnv, purgerEnv } = await import("./config");
+    const { bffJobsEnv } = await import("./bff-jobs-env");
+    secretName = SECRET_NAME;
+    const cfg = loadConfig();
+    const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
+    const wiring = {
+      cfg,
+      namespace: "grid",
+      provider,
+      redisUrl: pulumi.output("redis://dragonfly:6379"),
+      seaweedInternalEndpoint: pulumi.output("http://seaweedfs:8333"),
+      seaweedPublicEndpoint: pulumi.output("https://s3.example.test"),
+      qdrantUrl: pulumi.output("http://qdrant.grid.svc.cluster.local:6333"),
+      dsn: () => pulumi.output("postgresql://x"),
+      imagePullSecrets: [{ name: "pull" }],
+      gotenbergUrl: pulumi.output("http://gotenberg:3000"),
+    };
+    const secret = new k8s.core.v1.Secret("app", { metadata: { name: SECRET_NAME } }, { provider });
+    const files = installFiles(wiring, cfg, { secret, checksum: pulumi.output("abc") }, []);
+    callerEnv = {
+      chat: chatEnv(wiring) as EnvVar[],
+      api: apiEnv(wiring) as EnvVar[],
+      worker: workerEnv(wiring) as EnvVar[],
+      frontend: frontendEnv(wiring) as EnvVar[],
+      "bff-jobs": bffJobsEnv(wiring) as EnvVar[],
+      purger: purgerEnv(wiring) as EnvVar[],
+    };
+    installNetworkPolicies(cfg, provider, "grid");
+    await new Promise((done) => files.service.id.apply(done));
+    await new Promise((done) => files.pdb.id.apply(done));
+    const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
+    env = await resolve(spec.template.spec.containers[0].env);
+  });
+
+  it("runs from the registry the app images come from, with a pool of five connections per replica", async () => {
+    const { loadFiles, filesPgConnections } = await import("../config/files");
+    const images = { registry: "ghcr.io/archos-at", tag: "sha-abc", commits: {} };
+    const config = (values: Record<string, string>) =>
+      ({
+        get: (k: string) => values[k],
+        getNumber: (k: string) => (values[k] === undefined ? undefined : Number(values[k])),
+        getBoolean: (k: string) => (values[k] === undefined ? undefined : values[k] === "true"),
+      }) as never;
+
+    const files = loadFiles(config({}), images);
+    expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8 });
+    expect(loadFiles(config({ filesImage: "r/x@sha256:1" }), images).image).toBe("r/x@sha256:1");
+    expect(filesPgConnections(files)).toBe((2 + 1) * 5);
+    expect(env.find((e) => e.name === "FILES_DB_CONNECTIONS")?.value).toBe("5");
+  });
+
+  it("runs as the image's non-root user with a read-only root, no token and no service links", async () => {
+    const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
+    const pod = spec.template.spec;
+    const c = pod.containers[0];
+
+    expect(pod.automountServiceAccountToken).toBe(false);
+    expect(pod.enableServiceLinks).toBe(false);
+    expect(pod.securityContext).toEqual({ runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532 });
+    expect(c.securityContext).toEqual({
+      allowPrivilegeEscalation: false,
+      privileged: false,
+      capabilities: { drop: ["ALL"] },
+      seccompProfile: { type: "RuntimeDefault" },
+      readOnlyRootFilesystem: true,
+    });
+    expect(pod.imagePullSecrets).toEqual([{ name: "pull" }]);
+  });
+
+  it("answers its health route on 8700, and gets five minutes to migrate its schema before the first probe counts", async () => {
+    const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
+    const c = spec.template.spec.containers[0];
+    const svc = await resolve(find(SERVICE, "files").inputs.spec);
+
+    expect(c.ports).toEqual([{ containerPort: 8700, name: "http" }]);
+    for (const probe of [c.startupProbe, c.readinessProbe, c.livenessProbe]) {
+      expect(probe.httpGet).toEqual({ path: "/healthz", port: 8700 });
+    }
+    expect(c.startupProbe.periodSeconds * c.startupProbe.failureThreshold).toBe(300);
+    expect(svc.ports).toEqual([{ port: 8700, targetPort: 8700, name: "http" }]);
+    expect(svc.type).toBeUndefined();
+  });
+
+  it("surges at a rollout and outlives a work lease after SIGTERM", async () => {
+    const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
+    const pod = spec.template.spec;
+
+    expect(spec.replicas).toBe(2);
+    expect(spec.strategy.rollingUpdate.maxUnavailable).toBe(0);
+    expect(pod.containers[0].lifecycle.preStop.sleep.seconds).toBe(5);
+    expect(pod.terminationGracePeriodSeconds).toBeGreaterThan(5 + 30);
+    expect(env.find((e) => e.name === "FILES_LEASE_SECONDS")?.value).toBe("30");
+  });
+
+  it("requests its CPU through the stack's scale, so a small stack can shrink it", async () => {
+    const { scaledCpuRequest } = await import("../config/cpu-requests");
+    const { FILES } = await import("./files");
+    const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
+
+    expect(spec.template.spec.containers[0].resources).toEqual(scaledCpuRequest(FILES.resources));
+    expect(FILES.resources.limits.memory).toBe("2Gi");
+  });
+
+  it("takes no file larger than a quarter of its memory, which is also the most file bytes its reads and pictures hold at once", async () => {
+    expect(env.find((e) => e.name === "FILES_MAX_BYTES")?.value).toBe(String(512 * 1024 ** 2));
+  });
+
+  it("reserves its pool for each replica and one surge replica in the Postgres connection budget", async () => {
+    const { pgConnectionBudget } = await import("../config/pg-connection-budget");
+    const { loadConfig } = await import("../config");
+    const cfg = loadConfig();
+    const budget = pgConnectionBudget(cfg);
+
+    expect(budget.reserve.find((part) => /file service/.test(part.name))?.connections).toBe(15);
+    expect(budget.total).toBe(budget.pooled + budget.reserveTotal);
+  });
+
+  it("gets every setting the service refuses to start without", async () => {
+    const names = env.map((e) => e.name);
+    for (const required of [
+      "FILES_DATABASE_URL",
+      "INTERNAL_API_TOKEN",
+      "FILES_S3_ENDPOINT",
+      "FILES_S3_BUCKET",
+      "FILES_S3_ACCESS_KEY",
+      "FILES_S3_SECRET_KEY",
+    ]) {
+      expect(names, required).toContain(required);
+    }
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("connects as its own role to its own database, never as the app database's owner", async () => {
+    const database = env.find((e) => e.name === "FILES_DATABASE_URL");
+    expect(database?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_DATABASE_URL" });
+    expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "APP_MIGRATION_DATABASE_URL")).toBe(false);
+  });
+
+  it("knows the web app and the agent each by its own token", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(value("FILES_WEB_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_WEB_TOKEN" });
+    expect(value("FILES_AGENT_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_AGENT_TOKEN" });
+  });
+
+  it("reads and writes the bucket the web app's documents are in, as the web app's write identity", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(value("FILES_S3_ENDPOINT")?.value).toBe("http://seaweedfs:8333");
+    expect(value("FILES_S3_BUCKET")?.value).toBe("grid-documents");
+    expect(value("FILES_S3_SECRET_KEY")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "SEAWEED_SECRET_KEY" });
+    expect(value("INTERNAL_API_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "INTERNAL_API_TOKEN" });
+  });
+
+  it("gets the vector store, cache and embedding settings the Python tiers get, with the ingest tier's provider key", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(value("QDRANT_URL")?.value).toBe("http://qdrant.grid.svc.cluster.local:6333");
+    expect(value("QDRANT_GRPC_URL")?.value).toBe("http://qdrant.grid.svc.cluster.local:6334");
+    expect(value("QDRANT_API_KEY")?.valueFrom?.secretKeyRef.key).toBe("QDRANT_API_KEY");
+    expect(value("REDIS_URL")?.valueFrom?.secretKeyRef.key).toBe("REDIS_URL");
+    expect(value("EMBED_MODEL")?.value).toBeTruthy();
+    expect(value("EMBED_BASE_URL")?.value).toBeTruthy();
+    expect(value("EMBED_API_KEY")?.valueFrom?.secretKeyRef.key).toBe("OPENROUTER_INGEST_API_KEY");
+  });
+
+  it("asks the model the Python tiers read pages with, on the ingest tier's key, and names its stack on every trace", async () => {
+    const value = (name: string) => env.find((e) => e.name === name);
+    expect(value("VLM_MODEL")?.value).toBeTruthy();
+    expect(value("VLM_BASE_URL")?.value).toBeTruthy();
+    for (const key of ["OPENROUTER_API_KEY", "VLM_API_KEY"]) {
+      expect(value(key)?.valueFrom?.secretKeyRef.key, key).toBe("OPENROUTER_INGEST_API_KEY");
+    }
+    expect(value("APP_ENV")?.value).toBe("production");
+    expect(value("POSTHOG_DEPLOYMENT")?.value).toBe(pulumi.getStack());
+    expect(env.filter((e) => e.name.startsWith("LANGFUSE_"))).toEqual([]);
+  });
+
+  it("is reachable from the web app's server side, the purger, the agent host and the deploy's backfills alone, on 8700, and has no public route", async () => {
+    const pol = await resolve(find(NETPOL, "files-callers-only").inputs.spec);
+    expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "files" } });
+    expect(pol.policyTypes).toEqual(["Ingress"]);
+    expect(pol.ingress).toEqual([
+      {
+        from: ["frontend", "bff-jobs", "purger", "chat", "api", "agent-worker", "app-backfill"].map((name) => ({
+          podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+        })),
+        ports: [{ protocol: "TCP", port: 8700 }],
+      },
+    ]);
+    const intra = await resolve(find(NETPOL, "allow-same-namespace").inputs.spec);
+    expect(intra.podSelector.matchExpressions[0].values).toContain("files");
+    expect(RESOURCES.filter((r) => r.type === ROUTE)).toEqual([]);
+  });
+
+  it("hands its address to every tier that calls it", async () => {
+    const address = (tier: string) => callerEnv[tier].find((e) => e.name === "FILES_URL")?.value;
+    const svc = await resolve(find(SERVICE, "files").inputs.spec);
+
+    for (const tier of Object.keys(callerEnv)) {
+      expect(address(tier), tier).toBe(`http://files:${svc.ports[0].port}`);
+    }
+  });
+
+  it("books usage with and pulls keys from the web app, converts through Gotenberg and the agent host, and signs links for the browser's address", async () => {
+    const value = async (name: string) => resolve(env.find((e) => e.name === name)?.value);
+    expect(await value("FRONTEND_INTERNAL_URL")).toBe("http://frontend:3000");
+    expect(await value("BACKEND_URL")).toBe("http://api:8000");
+    expect(await value("FILES_CHANGES_URL")).toBe("http://frontend:3000/api/internal/files/changed");
+    expect(await value("FILES_AGENT_CHANGES_URL")).toBe("http://api:8000/v1/documents/learned");
+    expect(await value("GOTENBERG_URL")).toBe("http://gotenberg:3000");
+    expect(await value("FILES_S3_PUBLIC_ENDPOINT")).toBe("https://s3.example.test");
+    const converter = await resolve(find(NETPOL, "gotenberg-files-only").inputs.spec);
+    expect(converter.ingress[0].from).toContainEqual({ podSelector: { matchLabels: { "app.kubernetes.io/name": "files" } } });
+  });
+
+  it("may reach the vector store, which admits named callers only", async () => {
+    const { QDRANT_CALLERS } = await import("../platform/network-policies");
+    expect(QDRANT_CALLERS).toContain("files");
+  });
+
+  it("tells the listeners at the same paths Compose does", () => {
+    const compose = load(readFileSync(join(__dirname, "..", "..", "..", "compose", "docker-compose.yaml"), "utf8")) as {
+      services: { files: { environment: Record<string, string> } };
+    };
+    const told = compose.services.files.environment;
+    expect(told.FILES_CHANGES_URL).toContain(FILES_CHANGES_PATH);
+    expect(told.FILES_AGENT_CHANGES_URL).toContain(FILES_AGENT_CHANGES_PATH);
+  });
+});

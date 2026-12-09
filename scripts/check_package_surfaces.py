@@ -14,7 +14,7 @@ EXCLUDED = {"tests/test_check_package_surfaces.py"}
 
 PACKAGES = {
     f"knowledge_layer.{name}": f"packages/knowledge-layer/src/knowledge_layer/{name}"
-    for name in ("browse", "estate", "ingest", "read_passage", "search", "vector_store")
+    for name in ("browse", "catalog", "estate", "read_passage", "search", "vector_store")
 }
 
 

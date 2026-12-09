@@ -9,10 +9,15 @@ import { refreshSearchRows } from '@/lib/search/refresh-rows'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { getAccessibleDocument } from './access'
 import { collectionFileRef } from './collection-file-ref'
-import { hasPassedScreening } from './document-reader'
+import { hasPassedScreening, internalRead } from './document-reader'
 import { changeSummaryAgainst, type RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
 import { announceNewRevision } from './revision-notify'
+import { declareOrLeaveToReconcile } from './declare-changed'
+import { storedFilingChoice } from './filing-choice'
+import { personFactsOf } from './person-facts'
+import { findDocumentInOrg } from './repository/lookup'
+import { forgetChosenRevision, setSupersededBy } from './repository/person-facts'
 
 const BACKEND_TIMEOUT_MS = 10_000
 
@@ -33,7 +38,12 @@ async function loadForLinking(session: AuthorizedSession, documentId: string): P
   return doc
 }
 
-async function putLink(session: AuthorizedSession, newer: Document, older: Document, linked: boolean): Promise<void> {
+interface LinkActor {
+  organizationId: string
+  userId: string
+}
+
+async function putLink(actor: LinkActor, newer: Document, older: Document, linked: boolean): Promise<void> {
   if (!collectionFileRef(newer) || !collectionFileRef(older)) throw new NotFoundError()
 
   let res: Response
@@ -43,8 +53,8 @@ async function putLink(session: AuthorizedSession, newer: Document, older: Docum
       headers: {
         'Content-Type': 'application/json',
         ...internalServiceHeaders(getBackendUrl()),
-        'x-organization-id': session.organizationId,
-        'x-user-id': session.userId,
+        'x-organization-id': actor.organizationId,
+        'x-user-id': actor.userId,
       },
       body: JSON.stringify({ newer: newer.filename, older: older.filename, newer_id: newer.id, older_id: older.id, linked }),
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
@@ -75,6 +85,7 @@ export async function setRevisionLink(
   }
 
   await putLink(session, newer, older, linked)
+  await markSuperseded(session.organizationId, newer, older, linked)
 
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -108,4 +119,22 @@ export async function setRevisionLink(
     revision: newerRevision,
     older: { id: older.id, revision: facts.get(older.id) ?? null },
   }
+}
+
+async function markSuperseded(organizationId: string, newer: Document, older: Document, linked: boolean): Promise<void> {
+  if (!linked && personFactsOf(older).supersededBy !== newer.id) return
+  await setSupersededBy(organizationId, older.id, linked ? newer.id : null)
+  await declareOrLeaveToReconcile(organizationId, [older.id], 'Fassung link')
+}
+
+export async function linkChosenRevision(organizationId: string, newer: Document): Promise<boolean> {
+  const olderId = storedFilingChoice(newer)?.revisionOfId
+  if (!olderId) return false
+  await forgetChosenRevision(organizationId, newer.id)
+  const older = await findDocumentInOrg(olderId, organizationId, internalRead('ingest'))
+  if (!older || older.id === newer.id || older.collectionName !== newer.collectionName) return false
+  if (older.lifecycle !== 'active' || !hasPassedScreening(older)) return false
+  await putLink({ organizationId, userId: newer.createdBy }, newer, older, true)
+  await markSuperseded(organizationId, newer, older, true)
+  return true
 }

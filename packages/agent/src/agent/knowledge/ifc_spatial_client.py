@@ -5,11 +5,11 @@ import logging
 import os
 import tempfile
 import threading
-import urllib.error
-import urllib.request
 from typing import Any
 
 from agent.common import bff_http
+from agent.common import file_service
+from agent.common.files_contract import File
 from agent.knowledge.bim_query import BimQueryRejectedError
 from agent.knowledge.bim_query import BimQueryUnavailableError
 
@@ -119,58 +119,33 @@ def resolve_model_source(
     return parsed
 
 
-def source_identity(result: dict[str, Any]) -> str:
-    model = result.get("model") or {}
-    source = result.get("source") or {}
-    etag = source.get("etag")
-    if isinstance(etag, str) and etag:
-        return f"etag:{etag}"
-    return f"model:{model.get('modelId')}:{model.get('updatedAt')}"
-
-
-def _http_only_opener() -> urllib.request.OpenerDirector:
-    opener = urllib.request.OpenerDirector()
-    for handler in (
-        urllib.request.HTTPHandler,
-        urllib.request.HTTPSHandler,
-        urllib.request.HTTPRedirectHandler,
-        urllib.request.HTTPErrorProcessor,
-        urllib.request.UnknownHandler,
-    ):
-        opener.add_handler(handler())
-    return opener
-
-
-_HTTP_ONLY_OPENER = _http_only_opener()
-
-
-def _download(url: str, expected_bytes: Any = None) -> bytes:
-    if not isinstance(url, str) or not url.lower().startswith(("http://", "https://")):
-        raise BimQueryUnavailableError("the model source URL was not usable")
-    if isinstance(expected_bytes, (int, float)) and expected_bytes > MAX_MODEL_BYTES:
-        raise ModelTooLargeError(int(expected_bytes), MAX_MODEL_BYTES)
+def model_file(organization_id: str, result: dict[str, Any]) -> File:
+    file_id = (result.get("source") or {}).get("fileId")
+    if not isinstance(file_id, str) or not file_id:
+        raise BimQueryUnavailableError("the model source named no file")
     try:
-        with _HTTP_ONLY_OPENER.open(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as response:
-            data = response.read(MAX_MODEL_BYTES + 1)
-            encoding = (response.headers.get("Content-Encoding") or "").lower()
-            missing = response.length
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("the model source could not be downloaded: %s", type(exc).__name__)
+        return file_service.stored_file(organization_id, file_id, timeout=_RESOLVE_TIMEOUT_SECONDS)
+    except file_service.FileServiceError as exc:
+        logger.warning("the model file could not be found in the file service: %s", type(exc).__name__)
+        raise BimQueryUnavailableError("the model file could not be found") from exc
+
+
+def source_identity(stored: File) -> str:
+    return f"sha256:{stored.sha256}"
+
+
+def _download(organization_id: str, stored: File) -> bytes:
+    if stored.size > MAX_MODEL_BYTES:
+        raise ModelTooLargeError(stored.size, MAX_MODEL_BYTES)
+    try:
+        return file_service.file_bytes(
+            organization_id, stored.id, max_bytes=MAX_MODEL_BYTES, timeout=_DOWNLOAD_TIMEOUT_SECONDS
+        )
+    except file_service.FileTooLargeError as exc:
+        raise ModelTooLargeError(exc.size, MAX_MODEL_BYTES) from exc
+    except file_service.FileServiceError as exc:
+        logger.warning("the model file could not be downloaded: %s", type(exc).__name__)
         raise BimQueryUnavailableError("the model file could not be downloaded") from exc
-
-    if len(data) > MAX_MODEL_BYTES:
-        raise ModelTooLargeError(len(data), MAX_MODEL_BYTES)
-    if missing:
-        logger.warning("the model source arrived incomplete: %d bytes, %d missing", len(data), missing)
-        raise BimQueryUnavailableError("the model file arrived incomplete")
-    if "gzip" in encoding:
-        import gzip
-
-        try:
-            data = gzip.decompress(data)
-        except OSError as exc:
-            raise BimQueryUnavailableError("the model file arrived compressed and could not be read") from exc
-    return data
 
 
 MAX_RESIDENT_MODELS = 2
@@ -237,11 +212,12 @@ def _open_failure(refusal: Exception) -> BimQueryUnavailableError:
     return BimQueryUnavailableError(str(refusal))
 
 
-def open_model(result: dict[str, Any]) -> str:
+def open_model(organization_id: str, result: dict[str, Any]) -> str:
     global _TOOLS
 
     cache, _ = _engine()
-    identity = source_identity(result)
+    stored = model_file(organization_id, result)
+    identity = source_identity(stored)
 
     with _LOCK:
         known = _HANDLE_BY_SOURCE.get(identity)
@@ -249,9 +225,8 @@ def open_model(result: dict[str, Any]) -> str:
             return known
         path = _PATH_BY_SOURCE.get(identity)
 
-    source = result.get("source") or {}
     if not path or not os.path.isfile(path):
-        path = _spill(identity, _download(source.get("url"), source.get("bytes")))
+        path = _spill(identity, _download(organization_id, stored))
 
     from ifc_spatial.tools import ToolError
     from ifc_spatial.tools import call
@@ -315,6 +290,7 @@ __all__ = [
     "SpatialEngineUnavailableError",
     "SpatialToolError",
     "call_spatial_tool",
+    "model_file",
     "open_model",
     "reset_cache_for_tests",
     "resolve_model_source",

@@ -52,7 +52,7 @@ for a pull request, from the same two definitions:
   CI's Repo checks job runs them on every pull request.
 
 It prints the plan first, and names a gate outside `verify` (`db:test:rls`,
-`pkg:test`, `cms:test:db`) when the change touches what that gate guards. A
+`pkg:test`, `cms:test:db`, `files:test:proof`) when the change touches what that gate guards. A
 one-file UI change is about a minute and a half. A change to
 `Taskfile.yml` or `.github/filters.yml` reaches every tier and costs the whole
 run.
@@ -206,7 +206,7 @@ joins the task's list.
 **The base-corpus tests run on SQLite by default, and the Postgres paths need
 `TEST_CORPUS_DB`.** `tests/test_corpus_store.py`, `test_oib_sync.py`,
 `test_oib_status.py` and `apps/agent-host/tests/test_oib_documents_routes.py`
-keep the corpus table, the ingest queue and the ingest status store in a throwaway SQLite file and the object store in memory.
+keep the corpus table in a throwaway SQLite file and the file service as a stand-in.
 The Postgres upsert, the conditional update that records an ingested hash and the
 advisory locks behind `keyed_lock` (SQLite has none) are only exercised when you
 point `TEST_CORPUS_DB` at a scratch database, for example
@@ -271,6 +271,24 @@ Four required checks are not in `task verify` at all: `db:test:rls` and
 minutes, on a directory most changes never touch — see below), and the
 release-note gate (it needs the PR's base and head). Run the first three by hand
 when you touch what they cover; the last only exists on a PR.
+
+## The file service (`apps/files`)
+
+`apps/files` is Rust. `task setup` and `task verify` skip it with a notice on a machine without
+`cargo`, and CI's **Files** job is then the gate; with [rustup](https://rustup.rs) installed,
+`task files:install` fetches the toolchain `apps/files/rust-toolchain.toml` pins.
+
+| Task | Needs | Runs |
+|---|---|---|
+| `task files:lint` | cargo | `cargo fmt --check`, then clippy on every target with warnings as errors |
+| `task files:test` | cargo | the reader's tests; the service's unit tests and its `passage*` and `understand*` tests |
+| `task files:contract` | cargo | rewrites what the routes and their types are written into: `apps/files/openapi.json`, the fixture `apps/workspace/tests/fixtures/files-changed.json` and the web app's `bff/files-contract.generated.ts`. The unit tests `http::tests` fail while the first two are stale, a commit hook while the third is |
+| `task files:test:index` | `task files:stores:up` (Docker) | the `flow*` tests: `flow` takes one file through its whole life in the running binary (stored, its plan page looked at and described, searchable, renamed, hidden, moved, read again, copied, forgotten); `flow_delivery` hands bytes out (ranges, signed links fetched without a header, the PDF form of an Office file made once, thumbnails, page pictures, ZIPs) and checks that a read books each model call once and keeps the office's own key out of every log, table, object and index entry; `flow` also takes every kind to passages, holds by screening, releases by its sha256, and keeps or forgets a file while it is read. They run one at a time. Then the `index*` tests. Both run against Qdrant, Dragonfly, Postgres and SeaweedFS in production's versions (`apps/files/test-stores.yaml`, ports 57333, 57334, 57379, 57432, 57833), with a stand-in for the embedding and model provider (`service/tests/stand_in`, the answers `understand*` and the proof use too). They read `FILES_INDEX_QDRANT_URL` (the gRPC address), `FILES_INDEX_REDIS_URL`, `FILES_FLOW_DATABASE_URL` and `FILES_FLOW_S3_ENDPOINT` |
+| `task files:test:proof` | Docker, `FILES_PROOF_PDFS` | `apps/files/service/tests/proof.sh`: the failure proof against a Postgres, an object store, a vector store and a cache the script starts and removes, in production's versions on ports of its own. Embeddings and model answers come from a stand-in inside the test, never from a provider. It starts the service at `FILES_PATIENCE=0.02` with an eighth of the files, all of them light, so each staged outage passes in seconds; `FILES_PROOF_FULL=1` runs every test at full size, full patience and on the whole corpus, for the numbers in `numbers.tsv`. No CI job runs it |
+
+A test marked `#[ignore]` asks a paid model provider (`understand_proof`) or exports data
+(`passage_parity`). No task and no CI job passes `--ignored`, and the Files job holds no secret
+(`tests/test_ci_workflows.py`).
 
 ## The standalone package under `packages/`
 
@@ -513,12 +531,13 @@ header spelled one way by every caller and read the other way by the guard,
 which 403'd every scheduled run in a real deployment while both sides' tests
 stayed green.
 
-Two of these exist:
+Three of these exist:
 
 | Fixture | Producer side | Consumer side |
 |---|---|---|
 | `request_context.json` | `request-context.spec.ts` builds the headers | `test_project_context.py` parses them back |
 | `job_fire_headers.json` | `tests/lib/jobs/fire-headers.test.ts` fires a real submit and captures what went out | `test_fire_path_contract.py` asserts each backend-required set is a subset |
+| `files-changed.json` | `apps/files/service/src/http.rs` (`http::tests`) writes a document in every state as the file service serialises it | `bff/files-contract.spec.ts` parses it with the generated schema and must get every key back |
 
 Such a fixture lives in `apps/workspace/tests/fixtures/`, once.
 `apps/workspace/Dockerfile.typecheck`'s build context is scoped to `apps/workspace`

@@ -5,7 +5,7 @@ import { archiveInboxItemsOfType, findLiveInboxGroupKeys } from '@/lib/inbox/rep
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { withTenant } from '@/lib/db/tenant-context'
 import { activeMembersHolding } from '@/lib/organizations/members-holding'
-import { aggregateStorageUsageByOrganization } from './repository'
+import { countDocumentsByOrganization, sumStorageBytes } from './repository'
 import { getStorageQuotaBytes } from './service'
 
 export const STORAGE_ALERT_TYPE = 'storage.quota_warning' as const
@@ -161,14 +161,15 @@ export interface StorageAlertSweepResult {
 
 export async function runStorageAlertSweep(): Promise<StorageAlertSweepResult> {
   const thresholdPercent = storageAlertThresholdPercent()
-  const usageByOrg = await aggregateStorageUsageByOrganization()
+  const organizationIds = [...(await countDocumentsByOrganization()).keys()]
 
   const outcomes: StorageAlertOutcome[] = []
-  for (const [organizationId, usage] of usageByOrg) {
+  for (const organizationId of organizationIds) {
     try {
+      const usedBytes = await sumStorageBytes(organizationId)
       outcomes.push(
         await withTenant({ organizationId }, () =>
-          evaluateStorageAlert(organizationId, usage.bytes, { thresholdPercent }),
+          evaluateStorageAlert(organizationId, usedBytes, { thresholdPercent }),
         ),
       )
     } catch (error) {
@@ -177,7 +178,7 @@ export async function runStorageAlertSweep(): Promise<StorageAlertSweepResult> {
   }
 
   return {
-    organizationsChecked: usageByOrg.size,
+    organizationsChecked: organizationIds.length,
     alerted: outcomes.filter((outcome) => outcome.status === 'alerted').length,
     notified: outcomes.reduce((sum, outcome) => sum + outcome.notified, 0),
     retired: outcomes.reduce((sum, outcome) => sum + outcome.retired, 0),

@@ -9,7 +9,7 @@ import { commonLabels } from "../platform/namespaces";
 import { onNodeGroup } from "../platform/scheduling";
 import { hardenedContainerSecurityContext, hardenedJobSecurityContext } from "../platform/security";
 import { BACKFILL_POD, BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, UID } from "../constants";
-import { AppSecrets, AppWiring, backendEnv, backendQdrantEnv } from "./config";
+import { AppSecrets, AppWiring, backendEnv, backendQdrantEnv, filesCallerEnv } from "./config";
 import { backfillDatabaseEnv } from "./job-env";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
@@ -62,6 +62,8 @@ export const BACKEND_BACKFILL_ENV = [
   "SUMMARY_DB",
   "FRONTEND_INTERNAL_URL",
   "INTERNAL_API_TOKEN",
+  "FILES_URL",
+  "FILES_TOKEN",
 ] as const;
 
 function invalid(name: string, why: string): never {
@@ -153,7 +155,7 @@ export const QDRANT_SEQUENCE = 'set -e; "$@"; "$@" --apply; "$@" --check';
 
 function backendBackfillEnv(w: AppWiring): Container["env"] {
   const wanted = new Set<string>(BACKEND_BACKFILL_ENV);
-  return backendEnv(w).filter((e) => typeof e.name === "string" && wanted.has(e.name));
+  return [...backendEnv(w), ...filesCallerEnv("web")].filter((e) => typeof e.name === "string" && wanted.has(e.name));
 }
 
 function backendImageContainer(w: AppWiring, cfg: DeployConfig, b: QdrantBackfill | BackendBackfill): Container {

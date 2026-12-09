@@ -19,6 +19,8 @@ export const session: AuthorizedSession = {
 
 export const document: Document = makeDocument({ id: 'doc_1', projectId: 'proj_1' })
 
+export const FILE_ID = '0b7c6f0e-1d2a-4c5b-8e9f-0a1b2c3d4e5f'
+
 export function version(overrides: Partial<DocumentVersion> = {}): DocumentVersion {
   return {
     id: 'ver_1',
@@ -28,8 +30,7 @@ export function version(overrides: Partial<DocumentVersion> = {}): DocumentVersi
     versionNumber: 2,
     state: 'in_review',
     origin: 'draft',
-    storageKey: 'org/org_1/project/proj_1/doc/doc_1/v2/plan.md',
-    storageBucket: 'grid-org-1',
+    fileId: FILE_ID,
     contentType: 'text/markdown',
     fileSize: 12,
     contentHash: 'sha256:abc',

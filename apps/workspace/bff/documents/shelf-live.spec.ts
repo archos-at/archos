@@ -14,7 +14,6 @@ const SHELF_TABLES: readonly string[] = ['documents', 'projectFolders']
 const SHELF_SQL = /\b(UPDATE|INSERT INTO|DELETE FROM)\s+(documents|project_folders)\b/
 
 const ANNOUNCED_ELSEWHERE: Record<string, string> = {
-  'lib/storage/repository.ts': 'the insert and the replace; `lib/storage/service.ts` and `lib/documents/shelf-upload.ts` announce them',
   'lib/office-shelf/repository.ts': 'the Archiv delete; `lib/office-shelf/service.ts` announces it',
   'lib/projects/folder-bin-repository.ts': 'binning and restoring; `lib/projects/folder-bin.ts` announces them after their transaction',
   'lib/projects/cleanup-repository.ts': 'the empty holder folder; `lib/projects/cleanup-service.ts` announces it',
@@ -29,7 +28,6 @@ const ANNOUNCED_ELSEWHERE: Record<string, string> = {
 }
 
 const ANNOUNCERS = [
-  'lib/storage/service.ts',
   'lib/documents/shelf-upload.ts',
   'lib/office-shelf/service.ts',
   'lib/projects/folder-bin.ts',

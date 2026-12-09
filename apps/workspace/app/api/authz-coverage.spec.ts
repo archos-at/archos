@@ -31,7 +31,7 @@ const POSTURE_KEY = new Map<string, string>([
 
 const HAND_ROLLED: Record<string, string> = {
   'v1/[...path]/route.ts':
-    'transport pass-through to the backend: resolves the session, forwards only the method and path shapes in lib/proxy/v1-allowlist (404 for the rest), and validates the collection scope per method via lib/proxy/collection-authz. Returns upstream responses verbatim, so it cannot use the factory’s JSON serialization.',
+    'transport pass-through to the backend: resolves the session, forwards only the GET paths in lib/proxy/v1-allowlist (404 for the rest), and validates the collection scope via lib/proxy/collection-authz. Returns upstream responses verbatim, so it cannot use the factory’s JSON serialization.',
   'jobs/async/[...path]/route.ts':
     'async-job proxy: streams upstream responses and forwards the WorkOS access token. The BFF decides and the backend enforces (ADR-0084): on every method `buildCollectionScopeFromRequest` checks CHAT_PERMISSIONS on the named project and `viewer` on the named conversation, and `signJobRequestContext` signs what passed; agent_host/jobs/access.py then lets the job’s owner through, and anyone else only to a job inside that project (read and steer) or conversation (read), in the same organization. The one write it performs — filing a finished report as a document — is gated separately and in the BFF: `fileGeneratedDocument` requires `project:documents:write` AND `project:documents:generate` on the project, plus the agent-authored-documents flag, before any byte is stored (lib/documents/generated.ts).',
   'a2a/route.ts':

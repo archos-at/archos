@@ -25,7 +25,7 @@ const ROW = {
   id: DOC,
   filename: 'Grundriss EG.pdf',
   displayName: null,
-  status: 'ready',
+  status: 'completed',
   contentType: 'application/pdf',
   fileSize: 2048,
   createdAt: '2026-10-01T00:00:00.000Z',

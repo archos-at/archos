@@ -78,9 +78,9 @@ describe.skipIf(!url)('review rounds against live Postgres', () => {
     ids.document = first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${ORG}, ${ids.project}::uuid, 'project', 'A-102.pdf', ${`k/${STAMP}/A-102.pdf`},
+          values (${ORG}, ${ids.project}::uuid, 'project', 'A-102.pdf', gen_random_uuid(),
                   ${`proj_reviews_${STAMP}`}, ${MIRIAM}, 'completed', 'clean') returning id`)
       )
     )

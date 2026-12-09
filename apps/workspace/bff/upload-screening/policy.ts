@@ -1,3 +1,4 @@
+import type { FilesScreening } from '@/lib/files-contract.generated'
 import { z } from 'zod'
 
 export const SCREENING_DETECTORS = ['iban', 'at_svnr', 'credit_card', 'de_svnr', 'de_tax_id'] as const
@@ -102,18 +103,11 @@ export function resolveUploadScreeningPolicy(stored: unknown): UploadScreeningPo
   return parsed.success ? parsed.data : SUGGESTED_SCREENING_POLICY
 }
 
-export interface IngestScreening {
-  content_terms: string[]
-  detectors: ScreeningDetector[]
-}
-
-export function toIngestScreening(
-  policy: UploadScreeningPolicy,
-  options: { released: boolean }
-): IngestScreening | null {
-  if (!policy.enabled || options.released) return null
-  if (policy.contentTerms.length === 0 && policy.detectors.length === 0) return null
-  return { content_terms: [...policy.contentTerms], detectors: [...policy.detectors] }
+export function toFilesScreening(policy: UploadScreeningPolicy, options: { releasedSha256: string | null }): FilesScreening {
+  if (!policy.enabled) return { check: 'off' }
+  if (options.releasedSha256) return { check: 'released', sha256: options.releasedSha256 }
+  if (policy.contentTerms.length === 0 && policy.detectors.length === 0) return { check: 'off' }
+  return { check: 'policy', content_terms: [...policy.contentTerms], detectors: [...policy.detectors] }
 }
 
 export interface ChatScreening {

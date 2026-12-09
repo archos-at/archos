@@ -94,8 +94,8 @@ Which rules govern which text:
 ## No technology in a name
 
 A module, folder, workflow, task or test is named for what it does, never for
-the library or service that does it: `ingest/`, not `llamaindex/`;
-`ingest_workflow.py`, not `ingest_workflow.py`; `vector_store/`, not `qdrant/`.
+the library or service that does it: `catalog/`, not `llamaindex/`;
+`research_workflow.py`, not a file named after Hatchet; `vector_store/`, not `qdrant/`.
 The technology changes and the job does not, and a reader looking for the job
 should find it by its name. Exceptions: a vendor's own variable or config key
 (`HATCHET_CLIENT_TOKEN`), and infrastructure that deploys that product itself

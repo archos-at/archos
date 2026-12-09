@@ -40,8 +40,7 @@ export const annotationViewpoints = pgTable(
     pin: jsonb('pin').$type<ViewpointPin>(),
     sourceGuid: uuid('source_guid'),
     carriedFromId: uuid('carried_from_id'),
-    bucket: text('bucket'),
-    snapshotKey: text('snapshot_key'),
+    snapshotFileId: uuid('snapshot_file_id'),
     snapshotType: text('snapshot_type').$type<SnapshotType>(),
     snapshotBytes: integer('snapshot_bytes'),
     createdBy: text('created_by').notNull(),
@@ -101,7 +100,7 @@ export const annotationViewpoints = pgTable(
     importedHasGuid: check('annotation_viewpoints_imported_has_guid', sql`${table.sourceGuid} IS NULL OR ${table.origin} = 'imported'`),
     snapshotComplete: check(
       'annotation_viewpoints_snapshot_complete',
-      sql`(${table.snapshotKey} IS NULL) = (${table.snapshotType} IS NULL) AND (${table.snapshotKey} IS NULL) = (${table.snapshotBytes} IS NULL) AND (${table.snapshotKey} IS NULL OR ${table.bucket} IS NOT NULL)`
+      sql`(${table.snapshotFileId} IS NULL) = (${table.snapshotType} IS NULL) AND (${table.snapshotFileId} IS NULL) = (${table.snapshotBytes} IS NULL)`
     ),
     snapshotTypeKnown: check(
       'annotation_viewpoints_snapshot_type_known',

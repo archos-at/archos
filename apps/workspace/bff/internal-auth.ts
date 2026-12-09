@@ -94,10 +94,12 @@ export class InternalServiceUnavailableError extends ServiceUnavailableError {
   }
 }
 
-export function internalServiceHeaders(destination: string): Record<string, string> {
-  const token = process.env.INTERNAL_API_TOKEN
+export type SentTokenEnv = 'INTERNAL_API_TOKEN' | 'FILES_TOKEN'
+
+export function internalServiceHeaders(destination: string, tokenEnv: SentTokenEnv = 'INTERNAL_API_TOKEN'): Record<string, string> {
+  const token = process.env[tokenEnv]
   if (!token) {
-    throw new InternalServiceUnavailableError('token_missing', 'INTERNAL_API_TOKEN is not configured')
+    throw new InternalServiceUnavailableError('token_missing', `${tokenEnv} is not configured`)
   }
   if (!isTokenSafeDestination(destination)) {
     throw new InternalServiceUnavailableError(

@@ -37,15 +37,11 @@ describe('FileSourceCard', () => {
     expect(onDelete).toHaveBeenCalledWith('file-1')
   })
 
-  test('says a read failure in words and keeps the stored text behind Details', async () => {
-    const user = userEvent.setup()
-    const raw = 'No content extracted (file may be password-protected, corrupted, or empty)'
-    render(<FileSourceCard {...defaultProps} status="error" errorMessage={raw} failedWhileReading />)
+  test('says a read failure in words from the reason the file service gave', () => {
+    render(<FileSourceCard {...defaultProps} status="error" errorMessage="encrypted" failedWhileReading />)
 
-    expect(screen.getByText(/No text was found in this file/)).toBeInTheDocument()
-    expect(screen.queryByText(raw)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Details' }))
-    expect(screen.getByTestId('file-source-card-failure-raw')).toHaveTextContent(raw)
+    expect(screen.getByTestId('file-source-card-failure')).toHaveTextContent(/protected by a password/)
+    expect(screen.queryByText('encrypted')).not.toBeInTheDocument()
   })
 
   test('does not render an open affordance while the file is still ingesting', () => {

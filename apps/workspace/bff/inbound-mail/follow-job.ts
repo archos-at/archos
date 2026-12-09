@@ -92,7 +92,7 @@ export async function followMail(organizationId: string, payload: InboundMailFol
   const chosen = await appendingFollower(organizationId, payload, work.mail, text)
   if ('kind' in chosen) return chosen
   const { follow, session, threadId, thread } = chosen
-  if (!work.mail.readStorageKey || text.riskFlags.includes('unreadable')) return waits('unreadable')
+  if (!work.mail.readFileId || text.riskFlags.includes('unreadable')) return waits('unreadable')
   if (work.mail.rawScanStatus !== 'clean') return waits('scan_not_clean')
   if (work.mail.messageId && (await findFiledMessages(payload.projectId, work.mail.messageId)).length > 0)
     return waits('already_filed')

@@ -1,8 +1,6 @@
 import 'server-only'
 import { withSystemReader } from '@/lib/db/tenant-context'
-import { INGEST_DISPATCH_FAILED_MESSAGE } from './ingest-dispatch'
-import { redispatchStuckDocument } from './ingest-recovery'
-import { listStuckProcessingDocuments, markDocumentIngestFailed, type StuckProcessingDocument } from './repository'
+import { listStuckExtractions, markDocumentIngestFailed, type StuckExtraction } from './repository/ingest-state'
 
 export const STUCK_AFTER_MINUTES = 15
 
@@ -10,32 +8,21 @@ export const STUCK_BATCH = 50
 
 export interface StuckProcessingSweepResult {
   checked: number
-  requeued: number
   failed: number
   gone: number
   errors: number
 }
 
-async function recoverOne(row: StuckProcessingDocument): Promise<'requeued' | 'failed' | 'gone'> {
-  if (row.jobStatus === 'dead') {
-    const failed = await markDocumentIngestFailed(row.id, row.organizationId, INGEST_DISPATCH_FAILED_MESSAGE, {
-      backgroundJobId: row.jobId,
-    })
-    if (!failed) return 'gone'
-    console.warn(`[documents] ${row.id} failed every attempt of its background job: ${row.lastError ?? 'no reason kept'}`)
-    return 'failed'
-  }
-  return redispatchStuckDocument(row.organizationId, row.id)
-}
-
-async function recoverRows(rows: StuckProcessingDocument[]): Promise<StuckProcessingSweepResult> {
-  const result: StuckProcessingSweepResult = { checked: rows.length, requeued: 0, failed: 0, gone: 0, errors: 0 }
+async function recoverRows(rows: StuckExtraction[]): Promise<StuckProcessingSweepResult> {
+  const result: StuckProcessingSweepResult = { checked: rows.length, failed: 0, gone: 0, errors: 0 }
   for (const row of rows) {
     try {
-      const outcome = await withSystemReader(row.organizationId, 'ingestion-recovery', () => recoverOne(row))
-      result[outcome] += 1
+      const failed = await withSystemReader(row.organizationId, 'ingestion-recovery', () =>
+        markDocumentIngestFailed(row.id, row.organizationId, 'extraction_failed', { backgroundJobId: row.jobId })
+      )
+      result[failed ? 'failed' : 'gone'] += 1
     } catch (error) {
-      console.error('[documents] could not recover document', row.id, 'left at processing', error)
+      console.error('[documents] could not fail document', row.id, 'left at processing by a dead extraction', error)
       result.errors += 1
     }
   }
@@ -47,9 +34,9 @@ export async function recoverStuckProcessing(
   options: { staleMinutes?: number; batch?: number } = {}
 ): Promise<StuckProcessingSweepResult> {
   const before = new Date(now.getTime() - (options.staleMinutes ?? STUCK_AFTER_MINUTES) * 60_000)
-  return recoverRows(await listStuckProcessingDocuments(before, options.batch ?? STUCK_BATCH))
+  return recoverRows(await listStuckExtractions(before, options.batch ?? STUCK_BATCH))
 }
 
 export async function failDocumentsOfDeadJob(jobId: string): Promise<StuckProcessingSweepResult> {
-  return recoverRows(await listStuckProcessingDocuments({ deadJobId: jobId }, STUCK_BATCH))
+  return recoverRows(await listStuckExtractions({ deadJobId: jobId }, STUCK_BATCH))
 }

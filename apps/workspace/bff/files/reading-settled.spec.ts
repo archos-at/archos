@@ -1,0 +1,81 @@
+/**
+ * @vitest-environment node
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('./client', () => ({ files: { states: vi.fn() } }))
+vi.mock('../documents/repository/lookup', () => ({ findDocumentInOrg: vi.fn() }))
+vi.mock('../documents/revision-service', () => ({ linkChosenRevision: vi.fn().mockResolvedValue(false) }))
+vi.mock('../search/facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
+vi.mock('../jobs-queue/enqueue', () => ({ enqueueJobIfAbsent: vi.fn().mockResolvedValue(true) }))
+vi.mock('./learned-records', () => ({
+  storePageMapOf: vi.fn().mockResolvedValue(undefined),
+  storePermitRecordOf: vi.fn().mockResolvedValue(undefined),
+}))
+
+import { makeDocument } from '@/test-utils/db-fixtures'
+import { findDocumentInOrg } from '../documents/repository/lookup'
+import { linkChosenRevision } from '../documents/revision-service'
+import { enqueueJobIfAbsent } from '../jobs-queue/enqueue'
+import { projectReadings } from '../search/facets-projector'
+import { files } from './client'
+import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
+import { storePageMapOf, storePermitRecordOf } from './learned-records'
+import { runReadingSettled } from './reading-settled'
+import { queueReadingSettled, readingSettledJobId } from './reading-settled-queue'
+
+describe('reading_settled', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('is queued once per revision of a document', async () => {
+    await queueReadingSettled('org_1', 'doc-1', 4, {} as never)
+
+    expect(vi.mocked(enqueueJobIfAbsent).mock.calls[0][0]).toMatchObject({ kind: 'reading_settled', jobId: readingSettledJobId('doc-1', 4), payload: { documentId: 'doc-1' } })
+    expect(readingSettledJobId('doc-1', 4)).toBe(readingSettledJobId('doc-1', 4))
+    expect(readingSettledJobId('doc-1', 5)).not.toBe(readingSettledJobId('doc-1', 4))
+  })
+
+  it("stores the facets, the page map and the permit record from the service's current reading, then links the chosen Fassung", async () => {
+    const facts = { ...documentFacts('Einreichplan', 'Grundriss'), document_type: 'submission_drawing' as const }
+    const told = filesDocument('doc-1', searchable({ learned: { ...learned(facts), sheet: { page: 1, document_number: 'EP-101', revision: 'C' } } }))
+    const row = makeDocument({ id: 'doc-1', status: 'completed' })
+    vi.mocked(files.states).mockResolvedValue([told])
+    vi.mocked(findDocumentInOrg).mockResolvedValue(row)
+
+    await runReadingSettled('org_1', { documentId: 'doc-1' })
+
+    expect(projectReadings).toHaveBeenCalledWith('org_1', [
+      expect.objectContaining({
+        documentId: 'doc-1',
+        metadata: expect.objectContaining({
+          dossier: expect.objectContaining({ documentType: 'submission_drawing' }),
+          revisionFacts: expect.objectContaining({ documentNumber: 'EP-101', revision: 'C' }),
+        }),
+      }),
+    ])
+    expect(storePageMapOf).toHaveBeenCalledWith('org_1', told)
+    expect(storePermitRecordOf).toHaveBeenCalledWith('org_1', told)
+    expect(linkChosenRevision).toHaveBeenCalledWith('org_1', row)
+  })
+
+  it('fails the attempt when a store fails, so the job is tried again', async () => {
+    vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', searchable())])
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-1', status: 'completed' }))
+    vi.mocked(storePageMapOf).mockRejectedValueOnce(new Error('the file service is slow'))
+
+    await expect(runReadingSettled('org_1', { documentId: 'doc-1' })).rejects.toThrow('the file service is slow')
+    expect(linkChosenRevision).not.toHaveBeenCalled()
+  })
+
+  it('does nothing once the document is read again or its row left completed', async () => {
+    vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', { state: 'reading' })])
+    await runReadingSettled('org_1', { documentId: 'doc-1' })
+
+    vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', searchable())])
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-1', status: 'processing' }))
+    await runReadingSettled('org_1', { documentId: 'doc-1' })
+
+    expect(projectReadings).not.toHaveBeenCalled()
+    expect(storePageMapOf).not.toHaveBeenCalled()
+  })
+})

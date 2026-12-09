@@ -5,7 +5,6 @@ from abc import ABC
 from abc import abstractmethod
 from collections.abc import Callable
 from collections.abc import Mapping
-from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -15,7 +14,6 @@ from typing import Any
 from .schema import Chunk
 from .schema import CollectionInfo
 from .schema import FileInfo
-from .schema import IngestionJobStatus
 from .schema import RetrievalResult
 
 logger = logging.getLogger(__name__)
@@ -63,24 +61,6 @@ def document_position(metadata: Mapping[str, Any] | None, chunk_id: Any) -> Docu
 
 FUSED_SCORE_KEY = "fused_score"
 LEXICAL_MATCH_KEY = "lexical_match"
-
-
-@dataclass
-class PreparedIngestJob:
-    job_id: str
-    status: IngestionJobStatus
-    file_paths: list[Any]
-    collection_name: str
-    config: dict[str, Any]
-
-    @property
-    def organization_id(self) -> str | None:
-        value = self.config.get("organization_id")
-        return value if isinstance(value, str) and value else None
-
-    @property
-    def priority(self) -> str:
-        return "bulk" if self.config.get("priority") == "bulk" else "interactive"
 
 
 class TTLCleanupMixin:
@@ -234,37 +214,6 @@ class BaseIngestor(ABC):
     def __init__(self, config: dict[str, Any] | None = None):
         self.config = config or {}
 
-    @abstractmethod
-    def submit_job(
-        self,
-        file_paths: list[str | Callable[[], str]],
-        collection_name: str,
-        config: dict[str, Any] | None = None,
-    ) -> str: ...
-
-    @abstractmethod
-    def get_job_status(self, job_id: str) -> IngestionJobStatus | None: ...
-
-    supports_durable_jobs = False
-
-    def prepare_job(
-        self,
-        file_paths: list[str | Callable[[], str]],
-        collection_name: str,
-        config: dict[str, Any] | None = None,
-        job_id: str | None = None,
-    ) -> PreparedIngestJob:
-        raise NotImplementedError
-
-    def submit_prepared(self, prepared: PreparedIngestJob) -> None:
-        raise NotImplementedError
-
-    def run_prepared(self, prepared: PreparedIngestJob, still_owner: Callable[[], bool] | None = None) -> None:
-        raise NotImplementedError
-
-    def find_live_job(self, dispatch_key: str) -> str | None:
-        return None
-
     @property
     @abstractmethod
     def backend_name(self) -> str: ...
@@ -285,14 +234,6 @@ class BaseIngestor(ABC):
 
     @abstractmethod
     def get_collection(self, name: str) -> CollectionInfo | None: ...
-
-    @abstractmethod
-    def upload_file(
-        self,
-        file_path: str,
-        collection_name: str,
-        metadata: dict[str, Any] | None = None,
-    ) -> FileInfo: ...
 
     @abstractmethod
     def delete_file(self, file_id: str, collection_name: str, *, permanent: bool = False) -> bool: ...
@@ -365,9 +306,6 @@ class BaseIngestor(ABC):
         raise NotImplementedError(
             f"{self.backend_name} does not support source selection. Override this method if your backend supports it."
         )
-
-    def generate_summary(self, text_content: str, file_name: str) -> str | None:
-        return None
 
     def get_document_visual_details(
         self, collection_name: str, file_name: str, *, document_id: str | None = None

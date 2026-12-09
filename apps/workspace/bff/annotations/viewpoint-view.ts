@@ -6,7 +6,7 @@ export const viewpointSummaryOf = (row: AnnotationViewpointRow): ViewpointSummar
   versionId: row.versionId,
   selectionCount: row.selectionIds.length,
   hasSection: row.clippingPlanes.length > 0,
-  hasSnapshot: row.snapshotKey !== null,
+  hasSnapshot: row.snapshotFileId !== null,
 })
 
 export const viewpointViewOf = (row: AnnotationViewpointRow): ViewpointView => ({
@@ -23,6 +23,6 @@ export const viewpointViewOf = (row: AnnotationViewpointRow): ViewpointView => (
     coloring: row.coloring,
   },
   pin: row.pin ?? null,
-  hasSnapshot: row.snapshotKey !== null,
+  hasSnapshot: row.snapshotFileId !== null,
   createdAt: row.createdAt.toISOString(),
 })

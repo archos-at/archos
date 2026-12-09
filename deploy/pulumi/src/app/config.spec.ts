@@ -71,6 +71,14 @@ describe("purgerEnv", () => {
   });
 });
 
+describe("the object store", () => {
+  it("is reached by the file service alone: the frontend and the purger get no SEAWEED_ variable", () => {
+    const seaweed = (env: EnvEntry[]) => env.map((e) => e.name).filter((name) => name.startsWith("SEAWEED_"));
+    expect(seaweed(app.frontendEnv(wiring) as EnvEntry[])).toEqual([]);
+    expect(seaweed(app.purgerEnv(wiring) as EnvEntry[])).toEqual([]);
+  });
+});
+
 describe("backendEnv extraction switches", () => {
   it("sets none of them, so none can be left off by omission", () => {
     const names = (app.backendEnv(wiring) as EnvEntry[]).map((e) => e.name);

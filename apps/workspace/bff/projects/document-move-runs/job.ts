@@ -28,7 +28,6 @@ export function refusalOf(error: unknown): MoveRefusalReason {
 
 export function documentRefusalOf(message: string): MoveRefusalReason {
   if (/not found|moved since/i.test(message)) return 'gone'
-  if (/still being processed/i.test(message)) return 'in_flight'
   return 'failed'
 }
 

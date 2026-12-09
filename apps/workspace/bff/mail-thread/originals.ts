@@ -11,15 +11,9 @@ import type { InboundMailRow } from '@/lib/db/schema/inbound-mail'
 import type { MailThreadEntryRow } from '@/lib/db/schema/mail-thread'
 import { requireInboundMailEnabled } from '@/lib/inbound-mail/access'
 import { refusal } from '@/lib/inbound-mail/decision'
-import { mailOriginalStorageKey } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import { scanForStorage } from '@/lib/inbound-mail/malware-scan'
 import { heldBytesHeaders } from '@/lib/inbound-mail/service'
-import {
-  eraseStagedObjects,
-  putStagedObject,
-  RAW_MESSAGE_CONTENT_TYPE,
-  readStagedObject,
-} from '@/lib/inbound-mail/staging'
+import { eraseStagedObjects, readStagedObject } from '@/lib/inbound-mail/staging'
 import { findVisibleThread } from './repository'
 import { findEntry, forgetMovedRaw, recordEntryOriginal } from './write-repository'
 
@@ -37,41 +31,26 @@ function originalScanOf(
 export async function finishOriginalMove(
   mail: Pick<
     InboundMailRow,
-    | 'id'
-    | 'organizationId'
-    | 'projectId'
-    | 'stagingBucket'
-    | 'rawStorageKey'
-    | 'rawScanStatus'
-    | 'rawScannedAt'
+    'id' | 'organizationId' | 'rawFileId' | 'rawScanStatus' | 'rawScannedAt'
   >,
-  entry: Pick<MailThreadEntryRow, 'id' | 'originalStorageKey'>
+  entry: Pick<MailThreadEntryRow, 'id' | 'originalFileId'>
 ): Promise<'moved' | 'already'> {
-  if (!mail.rawStorageKey) return 'already'
-  if (!entry.originalStorageKey) {
-    const bytes = await readStagedObject(mail.stagingBucket, mail.rawStorageKey)
-    const digest = sha256(bytes)
-    const key = mailOriginalStorageKey(mail, entry.id)
-    await putStagedObject(mail.stagingBucket, key, bytes, RAW_MESSAGE_CONTENT_TYPE)
-    const copy = await readStagedObject(mail.stagingBucket, key)
-    if (copy.byteLength !== bytes.byteLength || sha256(copy) !== digest) {
-      throw new Error(
-        `the original of mail ${mail.id} did not read back as written; the raw message stays`
-      )
-    }
+  if (!mail.rawFileId) return 'already'
+  if (!entry.originalFileId) {
+    const bytes = await readStagedObject(mail.organizationId, mail.rawFileId)
     await recordEntryOriginal(entry.id, {
-      originalBucket: mail.stagingBucket,
-      originalStorageKey: key,
-      originalSha256: digest,
+      originalFileId: mail.rawFileId,
+      originalSha256: sha256(bytes),
       originalBytes: bytes.byteLength,
       ...originalScanOf(mail),
     })
+  } else if (entry.originalFileId !== mail.rawFileId) {
+    const left = await eraseStagedObjects(mail.organizationId, [mail.rawFileId])
+    if (left.length > 0)
+      throw new Error(
+        `the staged raw message of mail ${mail.id} could not be erased yet; the next run tries again`
+      )
   }
-  const left = await eraseStagedObjects(mail.stagingBucket, [mail.rawStorageKey])
-  if (left.length > 0)
-    throw new Error(
-      `the staged raw message of mail ${mail.id} could not be erased yet; the next run tries again`
-    )
   await forgetMovedRaw(mail.id)
   return 'moved'
 }
@@ -101,14 +80,14 @@ export async function readEntryOriginal(
   entryId: string
 ): Promise<Response> {
   const entry = await readableEntry(session, projectId, threadId, entryId)
-  if (!entry.originalStorageKey || !entry.originalBucket) {
+  if (!entry.originalFileId) {
     throw refusal(
       'gone',
       'This message has no kept original: it was imported from an archive, or is still being filed',
       { entryId }
     )
   }
-  const bytes = await readStagedObject(entry.originalBucket, entry.originalStorageKey)
+  const bytes = await readStagedObject(entry.organizationId, entry.originalFileId)
   const scan = await scanForStorage(bytes)
   recordAuditEventAfterCommit({
     action: 'mail_thread.original_read',

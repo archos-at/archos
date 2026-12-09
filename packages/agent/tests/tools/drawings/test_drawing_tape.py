@@ -4,6 +4,8 @@ import re
 from typing import Any
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
@@ -21,18 +23,6 @@ PDF = build_sheet_pdf([FLOOR.page])
 CORNERS = [FLOOR.share(0.0, 0.0), FLOOR.share(4.0, 0.0), FLOOR.share(4.0, 3.0)]
 
 
-class _Store:
-    def head_object(self, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3's own names
-        return {"ContentLength": len(PDF)}
-
-    def get_object(self, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3's own names
-        class _Body:
-            def read(self, amount: int = -1) -> bytes:
-                return PDF if amount < 0 else PDF[:amount]
-
-        return {"Body": _Body()}
-
-
 @pytest.fixture
 def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     sheet_source.clear_cache()
@@ -43,13 +33,12 @@ def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
     def get_json(path: str, **kwargs: Any) -> dict[str, Any]:
         calls.append({"path": path, **kwargs})
-        return {"storageKey": f"org/v1/{kwargs['query']['filename']}", "documentId": "doc-1", "versionId": "ver-1"}
+        return {"fileId": FILE_ID, "documentId": "doc-1", "versionId": "ver-1"}
 
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
     monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
-    monkeypatch.setattr(sheet_source.seaweed_s3, "s3_client", lambda: _Store())
-    monkeypatch.setattr(sheet_source.seaweed_s3, "default_bucket", lambda: "bucket")
+    stand_in_file_service(monkeypatch).hold(data=PDF)
     yield calls
     sheet_source.clear_cache()
 

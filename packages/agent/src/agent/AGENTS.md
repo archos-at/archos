@@ -32,7 +32,7 @@ a test run ([gotchas](../../../../docs/contributing/gotchas.md)).
   (`test_licensed_seam.py`, ADR-0164).
 - A measurement is not a source: it travels `tools/bim/measurement_sources.py`,
   never the `SourceRegistry` (the header of `common/source_kinds.py`).
-- A new `JobState` or `FileStatus` value gets a branch in every workspace reader
+- A new `FileStatus` value gets a branch in every workspace reader
   [listed here](../../../../docs/architecture/agent-package.md#the-seams-one-per-change);
   the BFF's readers have no test.
 - Bound every prompt block built from rows, and say so in its text

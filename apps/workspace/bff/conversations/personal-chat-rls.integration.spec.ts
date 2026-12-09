@@ -143,11 +143,11 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
         insert into answer_feedback (organization_id, conversation_id, message_id, user_id, verdict, comment)
         values (${ORG}, ${CHAT}, ${ANSWER}, ${OWNER}, 'down', 'Falsche Bauklasse')`)
       await db.execute(sql`
-        insert into documents (id, organization_id, scope, conversation_id, created_by, filename, storage_key, collection_name)
-        values (${SESSION_DOCUMENT}, ${ORG}, 'session', ${CHAT}, ${OWNER}, 'Lageplan Huber.pdf', 'k/pc/1', ${`session_${CHAT}`})`)
+        insert into documents (id, organization_id, scope, conversation_id, created_by, filename, file_id, collection_name)
+        values (${SESSION_DOCUMENT}, ${ORG}, 'session', ${CHAT}, ${OWNER}, 'Lageplan Huber.pdf', gen_random_uuid(), ${`session_${CHAT}`})`)
       await db.execute(sql`
-        insert into document_versions (id, organization_id, document_id, version_number, storage_key, created_by)
-        values (${SESSION_VERSION}, ${ORG}, ${SESSION_DOCUMENT}, 1, 'k/pc/1', ${OWNER})`)
+        insert into document_versions (id, organization_id, document_id, version_number, file_id, created_by)
+        values (${SESSION_VERSION}, ${ORG}, ${SESSION_DOCUMENT}, 1, gen_random_uuid(), ${OWNER})`)
       await db.execute(sql`
         insert into upload_batches (id, organization_id, created_by, scope, conversation_id, expected_count)
         values (${BATCH}, ${ORG}, ${OWNER}, 'session', ${CHAT}, 1)`)

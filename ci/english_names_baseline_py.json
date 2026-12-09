@@ -16,6 +16,5 @@
   "packages/ris-adapter/tests/test_register.py": 1,
   "scripts/loop_eval_flags.py": 2,
   "tests/knowledge_layer_tests/test_read_passage.py": 1,
-  "tests/knowledge_layer_tests/test_restricted_reads.py": 3,
-  "tests/knowledge_layer_tests/test_revision_ingestion.py": 1
+  "tests/knowledge_layer_tests/test_restricted_reads.py": 3
 }

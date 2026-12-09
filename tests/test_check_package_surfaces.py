@@ -132,13 +132,13 @@ def test_a_white_box_suite_is_never_a_finding(checker, repo, path):
 def test_a_sibling_subpackage_is_outside_the_package(checker, repo, capsys):
     add(
         repo,
-        "packages/knowledge-layer/src/knowledge_layer/ingest/worker.py",
+        "packages/knowledge-layer/src/knowledge_layer/catalog/worker.py",
         "from knowledge_layer.search.ranked_search import RankedSearch\n",
     )
 
     assert checker.main([]) == 1
 
-    assert "ingest/worker.py:1: names knowledge_layer.search.ranked_search." in capsys.readouterr().err
+    assert "catalog/worker.py:1: names knowledge_layer.search.ranked_search." in capsys.readouterr().err
 
 
 def test_code_inside_the_package_imports_its_siblings(checker, repo):
@@ -153,7 +153,7 @@ def test_the_real_tree_names_no_submodule_from_outside():
     assert done.returncode == 0, done.stderr
 
 
-@pytest.mark.parametrize("package", ["browse", "estate", "ingest", "read_passage", "search", "vector_store"])
+@pytest.mark.parametrize("package", ["browse", "catalog", "estate", "read_passage", "search", "vector_store"])
 def test_every_export_resolves_and_is_listed(checker, package):
     assert f"knowledge_layer.{package}" in checker.PACKAGES
     module = importlib.import_module(f"knowledge_layer.{package}")

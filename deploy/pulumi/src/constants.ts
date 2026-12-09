@@ -196,7 +196,7 @@ export const JOB_DEFAULTS = {
 
 export const APP_DEFAULTS = {
   wsUpgradeRateLimit: 30,
-  presignedUrlTtlSeconds: 600,
+  documentLinkTtlSeconds: 600,
   projectPurgeGraceDays: 7,
   folderPurgeGraceDays: 14,
   purgerPollMs: 60_000,

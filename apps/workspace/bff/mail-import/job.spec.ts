@@ -28,8 +28,10 @@ vi.mock('@/lib/projects/folder-service', () => ({
   findRootProjectFolderByName: vi.fn(async () => null),
   getOrCreateProjectFolderByName: vi.fn(async () => ({ id: 'folder_root', name: 'E-Mail-Import' })),
 }))
-vi.mock('./staging', () => ({ archiveUrlForBackend: vi.fn(async () => 'http://seaweedfs/presigned') }))
-vi.mock('./service', () => ({ discardStaging: vi.fn() }))
+vi.mock('./service', () => ({
+  discardStaging: vi.fn(),
+  heldParts: (ids: readonly (string | null)[]) => ids.filter((id) => id !== null),
+}))
 vi.mock('./archive-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./archive-client')>()
   return { ...actual, readArchivePage: vi.fn() }
@@ -126,9 +128,7 @@ function row(overrides: Partial<MailImport> = {}): MailImport {
     filename: 'Büro 2019.pst',
     sizeBytes: 1000,
     status: 'importing',
-    stagingBucket: 'b',
-    stagingKey: 'k',
-    uploadId: null,
+    partFileIds: ['part-1', 'part-2'],
     stagingDeletedAt: null,
     rootFolderId: 'folder_archive',
     totalItems: 2,
@@ -197,6 +197,12 @@ describe('runMailImportSlice', () => {
 
     const result = await runMailImportSlice(session, payload, 'org_1')
 
+    expect(vi.mocked(readArchivePage).mock.calls[0][0]).toEqual({
+      organizationId: 'org_1',
+      parts: ['part-1', 'part-2'],
+      partSize: 32 * 1024 * 1024,
+      size: 1000,
+    })
     expect(result.done).toBe(true)
     expect(fileMail).toHaveBeenCalledOnce()
     expect(repository.advanceMailImport).toHaveBeenNthCalledWith(1, 'org_1', payload.importId, 0, expect.objectContaining({
@@ -640,7 +646,7 @@ describe('runMailImportSlice, upload batch', () => {
 describe('sweepStaleMailImports', () => {
   it('aborts an unfinished upload, requeues an import without a job, and leaves one with a job', async () => {
     vi.mocked(repository.listStaleOpenImports).mockResolvedValueOnce([
-      row({ id: 'a', status: 'uploading', uploadId: 'u1' }),
+      row({ id: 'a', status: 'uploading' }),
       row({ id: 'b', status: 'importing' }),
       row({ id: 'c', status: 'queued' }),
     ])

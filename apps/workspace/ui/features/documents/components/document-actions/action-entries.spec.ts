@@ -133,7 +133,7 @@ describe('documentActionEntries', () => {
 
   it('offers a re-read of an indexed document a person uploaded', () => {
     expect(ids({ ...DOCUMENT, status: 'completed' })).toContain('reingest')
-    expect(ids({ ...DOCUMENT, status: 'ready', authoredBy: 'user' })).toContain('reingest')
+    expect(ids({ ...DOCUMENT, status: 'completed', authoredBy: 'user' })).toContain('reingest')
     expect(reingestOffer({ status: 'completed' })).toBe('reread')
     expect(reingestOffer({ status: 'failed' })).toBe('retry')
     expect(reingestOffer({ status: 'processing' })).toBe('retry')

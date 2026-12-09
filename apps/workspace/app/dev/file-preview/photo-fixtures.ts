@@ -13,7 +13,7 @@ export const photoFixture = (variant: PhotoVariant): FileItem => ({
   displayName: null,
   fileSize: 2_310_000,
   contentType: 'image/jpeg',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-14T09:12:03Z',
   errorMessage: null,

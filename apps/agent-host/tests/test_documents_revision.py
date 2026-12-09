@@ -350,7 +350,7 @@ class TestRefusing:
         await _put(app, UNLINK)
 
         files = [_file(OLDER), _file(NEWER), _file("Anderes.pdf")]
-        _merge_summaries(files, store.get_all(COLLECTION), held_names=lambda: set())
+        _merge_summaries(files, store.get_all(COLLECTION))
         assert files[1].revision_suggestion is None
         assert _docs(store)[NEWER].revision_suggestion["dismissed_of"] == ["Anderes.pdf", OLDER]
 
@@ -368,43 +368,6 @@ class TestRefusing:
         _merge_summaries(files, store.get_all(COLLECTION))
 
         assert files[1].revision_suggestion is None
-
-
-class TestThePurge:
-    async def _delete(self, app, body):
-        from agent.knowledge.factory import get_active_ingestor
-
-        ingestor = get_active_ingestor()
-        ingestor.get_collection.return_value = object()
-        ingestor.delete_files.return_value = {"successful": ["x"], "failed": [], "total_deleted": 1}
-        async with _client(app) as client:
-            res = await client.request("DELETE", f"/v1/collections/{COLLECTION}/documents", json=body)
-        return res, ingestor.delete_files
-
-    async def test_a_purge_keeps_a_persons_revision_facts_by_default(self, app):
-        res, delete_files = await self._delete(app, {"file_ids": [OLDER]})
-        assert res.status_code == 200
-        delete_files.assert_called_once_with([OLDER], COLLECTION, permanent=False)
-
-    async def test_a_permanent_delete_says_so(self, app):
-        res, delete_files = await self._delete(app, {"file_ids": [OLDER], "permanent": True})
-        assert res.status_code == 200
-        delete_files.assert_called_once_with([OLDER], COLLECTION, permanent=True)
-
-    async def test_a_purge_that_names_its_documents_deletes_them_by_id(self, app):
-        from agent.knowledge.factory import get_active_ingestor
-
-        ingestor = get_active_ingestor()
-        ingestor.delete_documents.return_value = {"successful": [OLDER], "failed": [], "total_deleted": 1}
-        body = {"file_ids": [OLDER], "documents": [{"id": "doc-1", "file_name": OLDER}], "permanent": True}
-
-        res, delete_files = await self._delete(app, body)
-
-        assert res.status_code == 200
-        ingestor.delete_documents.assert_called_once_with(
-            [("doc-1", OLDER)], COLLECTION, permanent=True, by_id_only=False
-        )
-        delete_files.assert_not_called()
 
 
 class TestValidation:

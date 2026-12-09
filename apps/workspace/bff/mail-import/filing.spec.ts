@@ -9,8 +9,8 @@ vi.mock('@/lib/documents/repository', () => ({
 }))
 vi.mock('@/lib/documents/upload-type', () => ({ assertUploadTypeAllowed: vi.fn() }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn() }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  uploadDocument: vi.fn(async () => ({ documentId: 'd', jobId: null, status: 'uploaded', filename: 'x' })),
+vi.mock('@/lib/documents/shelf-upload', () => ({
+  uploadDocument: vi.fn(async () => ({ documentId: 'd', status: 'uploaded', filename: 'x' })),
 }))
 vi.mock('@/lib/projects/folder-service', () => ({
   createProjectFolder: vi.fn(),
@@ -56,7 +56,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { MailImport } from '@/lib/db/schema/mail-imports'
 import { resolveShelfFolderPath } from '@/lib/documents/folder-path'
 import { findLiveDocumentByFilename } from '@/lib/documents/repository'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { assertUploadTypeAllowed } from '@/lib/documents/upload-type'
 import { assertFileSizeAllowed } from '@/lib/storage/upload-limit'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
@@ -126,7 +126,7 @@ async function context(
   return filingContext({
     session,
     mailImport: { ...mailImport, ...overrides },
-    archive: { key: 'k', url: 'u', size: 10 },
+    archive: { organizationId: 'org_1', parts: ['part-1'], partSize: 10, size: 10 },
     archiveFolderId: 'folder_archive',
     request: new Request('http://bff-jobs.internal'),
     deadline,
@@ -178,7 +178,7 @@ describe('fileMail', () => {
 
   it('files the text after the attachments, telling the entry what became of each one but the inline picture (D36)', async () => {
     vi.mocked(resolveShelfFolderPath).mockResolvedValueOnce(`E-Mail-Import/Büro/Posteingang/Behörde/${LEAF}`)
-    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'doc_plan', jobId: null, status: 'uploaded', filename: 'x' } as never)
+    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'doc_plan', status: 'uploaded', filename: 'x' } as never)
 
     await fileMail(await context(), mail)
 
@@ -469,7 +469,7 @@ describe('fileMail', () => {
         if (input.file.name === PLAN && existing.status === 'quarantined') {
           throw new ConflictError('waiting in quarantine', { reason: 'quarantined' })
         }
-        return { documentId: 'd', jobId: null, status: 'uploaded', filename: input.file.name } as never
+        return { documentId: 'd', status: 'uploaded', filename: input.file.name } as never
       })
       vi.mocked(resolveShelfFolderPath).mockResolvedValue(`E-Mail-Import/Büro/${LEAF}`)
       return fileMail(await context({ inflightPosition: 7, inflightFolderId: 'folder_earlier' }), mail)
@@ -563,7 +563,7 @@ describe('fileMail, upload batch', () => {
   })
 
   it('does not count a file whose bytes were already there', async () => {
-    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'd', jobId: null, status: 'uploaded', filename: 'x', unchanged: true })
+    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'd', status: 'uploaded', filename: 'x', unchanged: true })
     const filing = await context()
     await fileMail(filing, mail)
 

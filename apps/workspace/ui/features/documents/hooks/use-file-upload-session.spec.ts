@@ -4,7 +4,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -40,29 +40,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -299,14 +286,13 @@ describe('useFileUpload', () => {
   })
 
   describe('cancelUpload', () => {
-    test('stops orchestrator polling', () => {
+    test('stops the uploads and leaves the reads to the document watch', () => {
       const { result } = renderHook(() => useFileUpload())
 
       act(() => {
         result.current.cancelUpload()
       })
 
-      expect(mockOrchestratorFns.stopPolling).toHaveBeenCalled()
       expect(mockDocumentsStoreState.setUploading).toHaveBeenCalledWith(false)
     })
   })
@@ -324,7 +310,6 @@ describe('useFileUpload', () => {
       })
 
       expect(mockDocumentsStoreState.removeTrackedFile).toHaveBeenCalledWith('file-1')
-      expect(mockClient.deleteFiles).not.toHaveBeenCalled()
     })
   })
 })

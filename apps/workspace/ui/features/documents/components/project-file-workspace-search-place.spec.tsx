@@ -90,7 +90,7 @@ const row = (id: string, filename: string, folderId: string | null): DocumentWir
   displayName: null,
   fileSize: 2048,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId,
   createdAt: '2026-06-14T09:00:00.000Z',
   errorMessage: null,

@@ -7,10 +7,13 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
 from agent_testing.turn_decision import signed_decision
+from knowledge_layer import vision_credentials
 from knowledge_layer.browse import ListFilesConfig
 from knowledge_layer.browse import list_files
-from knowledge_layer.ingest import vision_credentials
 from knowledge_layer.read_passage import ReadPassageConfig
 from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
@@ -18,6 +21,7 @@ from langchain_core.messages import ToolMessage
 
 from agent.common.focus_file import set_turn_intent
 from agent.common.source_kinds import Shelf
+from agent.common.stored_file import StoredFile
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
 from agent.knowledge import restricted_use as ru
@@ -80,7 +84,7 @@ def scope(monkeypatch):
             }
         )
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
         monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
 
@@ -286,13 +290,13 @@ def image_tool(monkeypatch):
 
     asked: list[tuple[str, str]] = []
 
-    async def _resolve(collection, file_name, organization_id=None, image_index=None, document_id=None):
+    async def _resolve(collection, file_name, organization_id=None, document_id=None):
         asked.append((collection, file_name))
-        return ("org/doc/Gehalt.png", None)
+        return StoredFile(ORGANISATION, FILE_ID)
 
-    monkeypatch.setattr(vi, "_resolve_storage_location", _resolve)
-    monkeypatch.setattr(vi, "_fetch_seaweed_bytes", lambda key, bucket=None: _png())
-    monkeypatch.setattr(vision_credentials, "_get_vlm_api_key", lambda: "k")
+    stand_in_file_service(monkeypatch).hold(data=_png(), media="image/png")
+    monkeypatch.setattr(vi, "locate", _resolve)
+    monkeypatch.setattr(vision_credentials, "vlm_configured", lambda: True)
     monkeypatch.setattr(vi, "try_consume_image_view", lambda *_kind: True)
 
     async def view(*, file_name: str, collection: str):
@@ -361,7 +365,7 @@ async def test_view_image_reaches_an_open_collection_in_scope_without_admitting_
 
 
 async def test_the_lookup_echoes_the_turns_signed_envelope(monkeypatch):
-    from knowledge_layer.view_image import _resolve_storage_location
+    from knowledge_layer.view_image import locate
 
     from agent.common import bff_http
 
@@ -369,36 +373,35 @@ async def test_the_lookup_echoes_the_turns_signed_envelope(monkeypatch):
 
     def get_json(path, *, timeout, query=None, headers=None):
         seen.append(dict(headers or {}))
-        return {"storageKey": "k"}
+        return {"fileId": FILE_ID}
 
     monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
     monkeypatch.setattr(bff_http, "get_json", get_json)
     monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: ("ZW52ZWxvcGU", "c2ln"))
 
-    assert await _resolve_storage_location(PROJ, "plan.png") == ("k", None)
+    assert await locate(PROJ, "plan.png", ORGANISATION) == StoredFile(ORGANISATION, FILE_ID, {"fileId": FILE_ID})
     assert seen[-1]["x-grid-request-context"] == "ZW52ZWxvcGU"
     assert seen[-1]["x-grid-request-context-sig"] == "c2ln"
 
     monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: (None, None))
-    await _resolve_storage_location(PROJ, "plan.png")
+    await locate(PROJ, "plan.png", ORGANISATION)
     assert "x-grid-request-context" not in seen[-1]
 
 
 async def test_the_lookup_carries_the_revision_the_bff_names(monkeypatch):
-    from knowledge_layer.view_image import _resolve_storage_location
-    from knowledge_layer.view_image import location_version
+    from knowledge_layer.view_image import locate
 
     from agent.common import bff_http
 
-    body = {"storageKey": "k", "versionId": "v-7"}
+    body = {"fileId": FILE_ID, "versionId": "v-7"}
     monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
     monkeypatch.setattr(bff_http, "get_json", lambda path, **_kw: dict(body))
 
-    location = await _resolve_storage_location(PROJ, "plan.png")
-    assert location == ("k", None) and location_version(location) == "v-7"
+    stored = await locate(PROJ, "plan.png", ORGANISATION)
+    assert stored is not None and (stored.file_id, stored.version_id) == (FILE_ID, "v-7")
 
     del body["versionId"]
-    assert location_version(await _resolve_storage_location(PROJ, "plan.png")) is None
+    assert (await locate(PROJ, "plan.png", ORGANISATION)).version_id is None
 
 
 PERSONAL = "personal_org_org-1__user_user_1"
@@ -418,7 +421,7 @@ def personal_scope(monkeypatch):
             }
         )
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
         monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
 

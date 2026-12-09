@@ -83,11 +83,11 @@ import { carryToCurrent } from './annotation-carry'
 import { postReply } from './annotation-replies'
 import { holdBackSetAside, setAsideEarlier } from './set-aside'
 import { requireShareable } from '@/lib/drawing-reviews/service'
-import { attachOwnDraftPhotos, discardPhotoObjects, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
-import { discardObject } from '@/lib/storage/discard'
+import { attachOwnDraftPhotos, discardPhotoFiles, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
+import { forgetBlobs } from '@/lib/files/blobs'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
 import { insertMarkViews, placeMarkViews } from './view-place'
-import { snapshotObjectsOf } from './viewpoint-repository'
+import { snapshotFilesOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
@@ -453,7 +453,7 @@ export async function deleteAnnotation(
   const ended = delegationOfMark(session, doc.id, existing)
   const stopTurn = actor.kind === 'person'
   const found: { takeBack: TakeBack | null } = { takeBack: null }
-  const pictures = existing.anchor === 'view' ? await snapshotObjectsOf(session.organizationId, annotationId) : []
+  const pictures = existing.anchor === 'view' ? await snapshotFilesOf(session.organizationId, annotationId) : []
   await deleteDocumentAnnotation(
     session.organizationId,
     doc.id,
@@ -469,11 +469,11 @@ export async function deleteAnnotation(
   bestEffortInBackground('clear the deleted mark’s rows', () =>
     onMarkDeleted({ organizationId: session.organizationId, annotationId })
   )
-  if (existing.photos?.length) bestEffortInBackground('discard the deleted mark’s photos', () => discardPhotoObjects(existing.photos ?? []))
+  if (existing.photos?.length) bestEffortInBackground('discard the deleted mark’s photos', () => discardPhotoFiles(existing.photos ?? []))
   if (pictures.length > 0) {
-    bestEffortInBackground('discard the deleted mark’s view pictures', () =>
-      Promise.all(pictures.map((picture) => discardObject(picture.bucket, picture.key))).then(() => undefined)
-    )
+    bestEffortInBackground('discard the deleted mark’s view pictures', async () => {
+      await forgetBlobs(session.organizationId, pictures)
+    })
   }
   return null
 }

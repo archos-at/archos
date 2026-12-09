@@ -12,20 +12,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/documents/repository/quarantine-and-retry.ts#listQuarantinedDocuments':
     "The reviewers' queue: held rows are what it lists, and `listQuarantineQueue` authorizes each row with `mayReviewQuarantine`.",
 
-  'lib/documents/repository/ingest-state.ts#listStuckProcessingDocuments':
-    'Sweep: re-dispatches rows left at `processing`, which are held by definition. Returns ids to a worker, nothing to a person.',
-  'lib/documents/repository/ingest-state.ts#listStalePendingDocuments':
-    'Sweep: reads dispatched ingests back from the backend (`reconcileStalePending`) and writes their status. The rows go to a worker, never to a person.',
-  'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts':
-    'Analytics: the attempt count and upload batch of rows a status read just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',
-  'lib/documents/repository/ingest-state.ts#listSettleableDocumentsForIngestJobs':
-    "The settle push: the in-flight rows of jobs the worker says ended, held by definition, each reconciled in its own organization. Nothing to a person; the route answers a count.",
   'lib/documents/repository/quarantine-and-retry.ts#listFailedDocumentPageInOrg':
     'Sweep: the failed-ingestion rescan re-dispatches each id through `reingestDocument`. Ids only, to a job.',
-  'lib/platform/vector-reconcile.ts#liveDocumentsByCollection':
-    'Sweep: which document ids and filenames still have a row, so chunks of deleted documents are purged. A held row is not deleted.',
-  'lib/platform/vector-reconcile.ts#liveDocumentsIn':
-    "The same sweep's second look at one collection right before its delete, so a document filed since the snapshot keeps its chunks. A held row is not deleted either.",
   'lib/session-documents/repository.ts#listSessionDocumentsForCleanup':
     "Discarding a chat erases every attachment's objects, held ones first among them.",
 
@@ -48,26 +36,34 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "Narrows the recipient's own inbox rows to one project; the row exists either way and is redacted at read time by its target's access check.",
   'lib/mentions/repository.ts#deleteOrphanedMentionRequests':
     'Orphan sweep: NOT EXISTS over every row, or a held document loses its mention requests.',
-  'lib/documents/version-repository/content-swap.ts#keyIsUnnamed':
-    "Whether any row still names an object before it is deleted: a held row's object must not be.",
+  'lib/documents/version-repository/content-swap.ts#fileIsUnnamed':
+    "Whether any row still names a file before it is forgotten: a held row's file must not be.",
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
-  'lib/storage/repository.ts#aggregateStorageUsageByOrganization': 'Quota, per organization, for the platform view: every byte.',
+  'lib/files/adopt-stored.ts#housingOf':
+    'The switch to the file service moves the bytes of every row still under an old key into a file, held documents and their versions, photos and views too, filed under their document\'s home. Keys and file ids to the service, never to a person.',
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
+    'Which files only the document being deleted names, held or not, so the file service forgets exactly those. File ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listDocumentIdsUnderPaths':
+    'Which documents lie under a renamed or removed folder, held ones too, so the file service files each under its new path. Ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listShelfDocumentIds':
+    "Which documents a project holds, held ones too, so each is declared with the project's changed facts. Ids only, to the service, never to a person.",
+  'lib/documents/declare-repository.ts#listOrganizationDocumentIds':
+    'The scheduled reconcile declares every document an organisation keeps, held ones too, so the file service agrees with the rows. Ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listOrganizationsWithDocuments':
+    'Which organizations keep a document at all, so the scheduled reconcile declares each one. Organization ids only, to a job.',
+  'lib/storage/repository.ts#countDocumentsByOrganization': 'How many documents each organization keeps, for the platform view and the hourly alert. A number per organization.',
 
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
-  'lib/documents/placement-repository.ts#takeAwaitingPlacementReingest':
-    'The `placement_reingest` job takes the rows placement marked for their re-read. Rows to a job, nothing to a person; a quarantined row is never marked.',
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
   'lib/office-shelf/project-norms/repository.ts#binnedOfficeDocuments':
     "Which office shelf copies a project's norm references name lie in the Papierkorb, so the reference reads as removed. Ids only.",
   'lib/projects/folder-bin-repository.ts#listDocumentPageInFolders':
-    'The Papierkorb purges, takes out of retrieval and restores every document of a folder, in pages for its jobs.',
-  'lib/projects/folder-bin-repository.ts#listRestoringDocumentPage':
-    'The `restore_folder_bin` job re-dispatches the rows its restore stamped; a quarantined row is never stamped. Rows to a job.',
+    'The Papierkorb purges every document of a folder, read in pages.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom':
     "The agent's own reports drawn from a purged folder: the purge marks every one of them, and none of them is an upload.",
   'lib/authz/folder-access-repository.ts#listProjectDocumentCollections':
@@ -88,8 +84,18 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
-  'lib/bim/model-bounds.ts#boundsRead|bimModels':
-    "Whether a model's element boxes are stored, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag, no fact.",
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
+    'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
+    'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
+  'lib/bim/model-bounds.ts#boundsState|bimModels':
+    "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag and a file id, no fact.",
+  'lib/bim/extraction-repository.ts#startBimModel|bimModels':
+    'Inside the extraction job: the files the earlier run of this document left, locked so the new run replaces them. File ids to the job, nothing to a person.',
+  'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
+    'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
+  'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
+    'The files the models of the document being deleted name, after its delete read it through its reader. File ids only.',
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
     'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
@@ -127,8 +133,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The fork, the status read and the filing paths, each after reading the document (or writing it a moment ago).',
   'lib/documents/version-repository/lookup.ts#listDocumentVersionSummaries|documentVersions':
     'Annotates rows a listing already narrowed by its reader; ids in, never a project id.',
-  'lib/documents/version-repository/lookup.ts#listDocumentVersionObjects|documentVersions':
-    "Erasing a document's objects, after the delete authorized the document.",
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf|documentVersions':
+    'The files the versions of the document being deleted name, after its delete read it through its reader. File ids only.',
   'lib/documents/version-repository/lookup.ts#nextVersionNumber|documentVersions': 'The key of an upload that is replacing this document. A number, no fact.',
   'lib/documents/version-repository/insert.ts#allocateVersionNumber|documentVersions': 'Inside the insert of a new version. A number, no fact.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
@@ -272,14 +278,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:identity'],
     why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
   },
-  'lib/documents/repository/storage.ts#findStorageKeyByIdAndCollection': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline presigns a raster slot for the file it is reading (service token, no person).',
-  },
-  'lib/documents/repository/storage.ts#findPageTextTarget': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline presigns the page-text slots for the file it is reading (service token, no person).',
-  },
   'lib/documents/repository/storage.ts#documentExistsInCollection': {
     makes: ['internal:ingest'],
     why: 'The pipeline asks whether the file it just indexed still exists (service token, no person).',
@@ -296,15 +294,52 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
   },
-  'lib/documents/ingest-dispatch.ts#dispatchIngest': { makes: ['internal:ingest'], why: "The dispatch reads the row it sends: whose spend, which rules." },
-  'lib/documents/document-dispatch.ts#dispatchDocument': { makes: ['internal:ingest'], why: 'The one funnel every ingest passes reads its row.' },
-  'lib/documents/extraction-jobs.ts#jobStillOwnsRow': { makes: ['internal:ingest'], why: 'A background job asks whether the row is still its own.' },
-  'lib/documents/ingest-recovery.ts#redispatchStuckDocument': { makes: ['internal:ingest'], why: 'The sweep re-dispatches a stuck row.' },
+  'lib/documents/model-extraction-job.ts#runBimExtractJob': { makes: ['internal:ingest'], why: 'The model job reads the row whose IFC it extracts (no person).' },
+  'lib/files/reading-settled.ts#runReadingSettled': {
+    makes: ['internal:ingest'],
+    why: 'The reading_settled job reads the row the file service told read, to store its facets, page map and permit record only while it is still completed (no person).',
+  },
+  'lib/documents/revision-service.ts#linkChosenRevision': {
+    makes: ['internal:ingest'],
+    why: 'After the file service told the newer document read, the reading_settled job links the Fassung its uploader chose; the older row is checked as passed screening before the link is made (no person).',
+  },
+  'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
+    makes: ['internal:ingest'],
+    why: 'Analytics: the attempt count and upload batch of rows the file service just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments': {
+    makes: ['internal:ingest'],
+    why: 'The declaration to the file service reads every row it declares, quarantined ones included, to say how each is screened. Facts to a service, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listStuckExtractions': {
+    makes: ['internal:ingest'],
+    why: 'Sweep: model extractions whose job was lost, held by definition while they run. Ids to a job, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listUnsettledDocuments': {
+    makes: ['internal:ingest'],
+    why: 'Sweep: rows still in flight are asked of the file service again, held by definition. Rows to a worker, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#organizationsOfDocuments': {
+    makes: ['internal:ingest'],
+    why: 'The file service push names documents, not organizations: which organization each belongs to, so each is reconciled in its own. Ids only.',
+  },
+  'lib/documents/repository/reconcile.ts#rememberReading': {
+    makes: ['internal:ingest'],
+    why: 'A listing keeps on a completed row the reading the file service just told for the revision the row already holds, so later listings need not ask (no person).',
+  },
+  'lib/documents/repository/reconcile.ts#applyFilesState': {
+    makes: ['internal:ingest'],
+    why: 'Writes the state the file service reports onto its row, held ones included, under a row lock and the revision guard. Nothing to a person.',
+  },
   'lib/documents/reindex.ts#runReindexSlice': {
     makes: ['internal:ingest'],
-    why: 'A reindex re-dispatches every row of the project; `dispatchDocument` leaves a quarantine where it is.',
+    why: 'A reindex declares every row of the project again; it skips a quarantined row and one still in flight.',
   },
   'lib/documents/lifecycle.ts#recordUploadedVersion': {
+    makes: ['internal:just-written'],
+    why: 'Reads back the row the upload wrote a moment ago, to record its version.',
+  },
+  'lib/documents/version-creation.ts#recordUploadedVersionOrForget': {
     makes: ['internal:just-written'],
     why: 'Reads back the row the upload wrote a moment ago, to record its version.',
   },

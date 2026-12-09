@@ -4,7 +4,7 @@ import {
   SUGGESTED_SCREENING_POLICY,
   normalizeTermList,
   resolveUploadScreeningPolicy,
-  toIngestScreening,
+  toFilesScreening,
   type UploadScreeningPolicy,
 } from './policy'
 
@@ -139,13 +139,15 @@ describe('policy', () => {
     expect(resolveUploadScreeningPolicy(stored)).toEqual(stored)
   })
 
-  it('sends content rules to ingest unless off, empty or released', () => {
-    expect(toIngestScreening(policy(), { released: false })).toEqual({
+  it('tells the file service the policy, or off, or the released bytes', () => {
+    expect(toFilesScreening(policy(), { releasedSha256: null })).toEqual({
+      check: 'policy',
       content_terms: SUGGESTED_SCREENING_POLICY.contentTerms,
       detectors: ['iban', 'at_svnr', 'credit_card', 'de_svnr', 'de_tax_id'],
     })
-    expect(toIngestScreening(policy(), { released: true })).toBeNull()
-    expect(toIngestScreening(policy({ enabled: false }), { released: false })).toBeNull()
-    expect(toIngestScreening(policy({ contentTerms: [], detectors: [] }), { released: false })).toBeNull()
+    expect(toFilesScreening(policy(), { releasedSha256: 'ab' })).toEqual({ check: 'released', sha256: 'ab' })
+    expect(toFilesScreening(policy({ enabled: false }), { releasedSha256: null })).toEqual({ check: 'off' })
+    expect(toFilesScreening(policy({ contentTerms: [], detectors: [] }), { releasedSha256: null })).toEqual({ check: 'off' })
   })
+
 })

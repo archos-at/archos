@@ -89,8 +89,8 @@ describe.skipIf(!url)('profile saves and building bindings against Postgres', ()
         const [doc] = Array.from(
           await db.execute<{ id: string }>(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-            VALUES (${ORG}, ${USER}, ${`plan-${index}.pdf`}, ${`k/profilebind/${index}`}, 'coll_profilebind',
+              (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+            VALUES (${ORG}, ${USER}, ${`plan-${index}.pdf`}, gen_random_uuid(), 'coll_profilebind',
                     'completed', 'project', ${projectId}::uuid)
             RETURNING id
           `)

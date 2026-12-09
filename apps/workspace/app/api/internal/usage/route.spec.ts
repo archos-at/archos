@@ -87,7 +87,7 @@ describe('POST /api/internal/usage', () => {
   })
 
   it('books the cache writes, and none for an older agent that does not send them', async () => {
-    const { cacheWriteTokens: _omitted, ...olderAgentEvent } = VALID_EVENT
+    const { cacheWriteTokens: _omitted, ...olderAgentEvent } = { ...VALID_EVENT, generationId: 'gen-older' }
     const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT, olderAgentEvent] }))
     expect(res.status).toBe(202)
     const rows = vi.mocked(recordUsageEvents).mock.calls[0][0]
@@ -116,7 +116,7 @@ describe('POST /api/internal/usage', () => {
         projectId: 'proj-1',
         jobId: 'ingest-job-1',
         activity: 'ingest',
-        events: [{ ...VALID_EVENT, role: 'ingest_vision' }, VALID_EVENT],
+        events: [{ ...VALID_EVENT, role: 'ingest_vision' }, { ...VALID_EVENT, generationId: 'gen-second' }],
       })
     )
     const rows = vi.mocked(recordUsageEvents).mock.calls[0][0]
@@ -184,6 +184,27 @@ describe('POST /api/internal/usage', () => {
       await POST(request({ organizationId: null, events: [VALID_EVENT] }))
       await POST(request({ organizationId: 'org_1', events: [] }))
 
+      expect(announceBudgetThresholds).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a batch the sender posts again', () => {
+    it('hands every event to the ledger, whose insert books a generation once, and answers how many it left out', async () => {
+      vi.mocked(recordUsageEvents).mockResolvedValueOnce(1)
+
+      const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT, { ...VALID_EVENT, generationId: 'gen-new' }] }))
+
+      expect(vi.mocked(recordUsageEvents).mock.calls[0][0].map((row) => row.generationId)).toEqual(['gen-abc123', 'gen-new'])
+      expect(await res.json()).toEqual({ recorded: 1, skipped: 1 })
+    })
+
+    it('checks no threshold when every event was booked already', async () => {
+      vi.mocked(recordUsageEvents).mockResolvedValueOnce(0)
+
+      const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT] }))
+
+      expect(res.status).toBe(202)
+      expect(await res.json()).toEqual({ recorded: 0, skipped: 1 })
       expect(announceBudgetThresholds).not.toHaveBeenCalled()
     })
   })

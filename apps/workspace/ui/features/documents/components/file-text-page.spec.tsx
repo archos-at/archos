@@ -10,7 +10,7 @@ describe('FilePreviewPane', () => {
       displayName: null,
       fileSize: 2048,
       contentType,
-      status: 'ready',
+      status: 'completed',
       folderId: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       errorMessage: null,

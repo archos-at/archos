@@ -22,7 +22,7 @@ The backend reads the same variable. With `REQUIRE_AUTH=true` it enforces:
 - **The signed envelope.** A WorkOS-authenticated request to any route not on the exempt list must carry a valid `X-Grid-Request-Context` envelope (`apps/agent-host/src/agent_host/context_envelope.py`). The job routes are on it, because they authorize by themselves: without an envelope a caller reaches only the jobs it owns, and a valid one can widen that to the project or conversation it signs (ADR-0084).
 - **Document search scope.** `/v1/collections/{name}/search` refuses a request that carries no signed scope.
 
-The Kubernetes deployment sets the flag on every backend tier (chat, api, agent-worker, ingest-worker), from the same value as the frontend. With `REQUIRE_AUTH=false` every caller can read every job, so use it only in a throwaway environment.
+The Kubernetes deployment sets the flag on every backend tier (chat, api, agent-worker, folder-cards-worker), from the same value as the frontend. With `REQUIRE_AUTH=false` every caller can read every job, so use it only in a throwaway environment.
 
 ### WorkOS Configuration
 

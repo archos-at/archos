@@ -4,7 +4,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -40,29 +40,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -241,7 +228,7 @@ describe('useFileUpload', () => {
         await Promise.resolve()
       })
       await act(async () => {
-        xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', jobId: null, status: 'pending' }))
+        xhr.last().respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
         await pending
       })
       xhr.restore()
@@ -273,11 +260,11 @@ describe('useFileUpload', () => {
       })
       expect(xhr.requests).toHaveLength(1)
       await act(async () => {
-        xhr.requests[0].respond(200, JSON.stringify({ documentId: 'doc-0', jobId: null, status: 'pending' }))
+        xhr.requests[0].respond(200, JSON.stringify({ documentId: 'doc-0', status: 'pending' }))
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
       await act(async () => {
-        xhr.requests[1].respond(200, JSON.stringify({ documentId: 'doc-1', jobId: null, status: 'pending' }))
+        xhr.requests[1].respond(200, JSON.stringify({ documentId: 'doc-1', status: 'pending' }))
         await pending
       })
       xhr.restore()

@@ -64,6 +64,9 @@ hosts:
 env:
   APP_DATABASE_URL: the app database (CNPG in the cluster)
   APP_MIGRATION_DATABASE_URL: the app database, migration role
+  FILES_DATABASE_URL: the app database, where the file service owns its schema files
+  FILES_CHANGES_URL: the web app in the cluster, told which documents changed
+  FILES_AGENT_CHANGES_URL: the agent host in the cluster, told what reading learned
   DATABASE_URL: Langfuse's and the CMS's database in the cluster
   NAT_JOB_STORE_DB_URL: the jobs database in the cluster
   LISTEN_DB_URL: direct Postgres DSN for LISTEN, in the cluster
@@ -75,6 +78,7 @@ env:
   CLICKHOUSE_MIGRATION_URL: Langfuse's ClickHouse, migrations
   CMS_PG_HOST: the website CMS's Postgres in the cluster
   QDRANT_URL: Qdrant in the cluster
+  QDRANT_GRPC_URL: Qdrant in the cluster, its gRPC port
   QDRANT_API_KEY: Qdrant's key
   CHROMA_URL: retired vector store, in the cluster until deleted
   QDRANT_TEST_URL: test-only Qdrant
@@ -86,6 +90,10 @@ env:
   QDRANT__STORAGE__SNAPSHOTS_CONFIG__S3_CONFIG__ENDPOINT_URL: Qdrant snapshots into SeaweedFS in the cluster
   S3_ENDPOINT: SeaweedFS in the cluster
   SEAWEED_ENDPOINT: SeaweedFS in the cluster
+  FILES_S3_ENDPOINT: SeaweedFS in the cluster, for the file service
+  FILES_S3_PUBLIC_ENDPOINT: the browser's address of our own SeaweedFS, which the file service signs links for
+  FILES_S3_ACCESS_KEY: the file service's identity on SeaweedFS
+  FILES_S3_SECRET_KEY: the file service's key on SeaweedFS
   SEAWEED_PUBLIC_ENDPOINT: the browser's address of our own SeaweedFS (presigned downloads)
   LANGFUSE_S3_BATCH_EXPORT_ENDPOINT: Langfuse's exports into SeaweedFS in the cluster
   LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: Langfuse's event uploads into SeaweedFS in the cluster
@@ -104,6 +112,7 @@ env:
   MALWARE_SCAN_URL: ClamAV in the cluster
   OTEL_EXPORTER_OTLP_ENDPOINT: the OTel collector in the cluster; what it exports is in posthog.yaml
   BACKEND_URL: our own agent tier
+  FILES_URL: our own file service, which stores and reads an office's files; the web app stores in it and the agent reads documents from it while answering (deploy/pulumi/src/app/files-address.ts)
   BACKEND_CHAT_URL: our own agent tier, chat role
   NEXT_PUBLIC_BACKEND_URL: our own agent tier, as the browser reaches it
   FRONTEND_URL: our own BFF

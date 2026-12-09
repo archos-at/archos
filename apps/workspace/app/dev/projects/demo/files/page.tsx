@@ -15,7 +15,7 @@ const row = (id: string, filename: string, summary: string, extra: Partial<Docum
   displayName: null,
   fileSize: 108_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: new Date(Date.now() - 15 * 86_400_000).toISOString(),
   errorMessage: null,

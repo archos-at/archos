@@ -290,9 +290,8 @@ instead, with the same input, output, usage and cost, and with the environment,
 release and deployment tags every `direct_trace` span carries: under the
 request's surface root when a route opened one (`direct_trace.observed_surface`:
 `revision-compare`, `revision-recheck`, `site-photo-check`, `drawing-tape`,
-one root per request, started only when its first decision runs), under the
-file's `ingest-file` span on the ingest worker, or else as its own root trace
-`decision`. A surface root carries `organization_id` and `project_id`, and the
+one root per request, started only when its first decision runs), or else as its
+own root trace `decision`. A surface root carries `organization_id` and `project_id`, and the
 `org:` tag, only with `TRACE_IDENTITY_ATTRIBUTES=true`. The slots:
 `reference_hits`, `passages`, `rerank`,
 `document_tags`, `doc_class`, `feedback_causes`, `experience_verify`, and
@@ -310,16 +309,13 @@ stamps as the generation's tokens and cost. A
 call that did not run is `{"decided": 0, "skipped": <reason>}`. A `decide_many`
 batch is one generation, its usage summed.
 
-### An ingest, from its trigger to its files
+### A background run, from its trigger to its steps
 
-One trace per ingest run (ADR-0150). The API tier's trigger opens
-`ingest-trigger` (ids only: job, document, organisation, whether it runs on
-the high-memory pool) and puts its `traceparent` in the run's Hatchet metadata.
-On the worker, the Hatchet SDK's own instrumentor (`observability/orchestrator_tracing.py`,
+On a worker, the Hatchet SDK's own instrumentor (`observability/orchestrator_tracing.py`,
 on `direct_trace`'s provider, never Hatchet's collector) opens
-`hatchet.start_step_run` under it, so the queue wait is the gap between the
-two, and every file's `ingest-file` span, with the vision and transcription
-generations under it, continues the same trace (`direct_trace.continued_from`).
+`hatchet.start_step_run`, and a run whose trigger put a `traceparent` in its
+Hatchet metadata continues that trace (`direct_trace.continued_from`, as the
+folder cards build does).
 The instrumentor's `hatchet.payload` and `hatchet.additional_metadata`
 attributes are excluded on every span: what is left is ids, names, the retry
 count and the priority, and a step's error is the stand-in `task_failures`
@@ -327,9 +323,37 @@ built (a class and a category). `test_orchestrator_tracing.py` plants a file nam
 a URL and a sentence in a run's input and metadata and fails if any span
 carries one.
 
-A file the office marked licensed (the job config's `licence_class`) traces its
-generations as metadata only: model, usage, cost, and for input and output their
-length and sha256 (`ingest.measures.file_trace`, `licensed_text.licensed_ingest`).
+### A file read by the file service
+
+The file service (`apps/files`) sends one trace `file-read` per file read that
+asked a model, through the ingestion API (`service/src/observe.rs`). Every model
+call goes through one client (`service/src/provider.rs`), which books it and
+traces it as it returns, so no call is left out: a file of plain text pages asks
+no vision or decision model, but its passages are embedded, and that call is a
+generation too. A rename or a move that cuts the passages again from the kept
+page reads is a read too: its embedding calls make a `file-read` trace of their
+own. A read that asked nothing (its passages' vectors were all known) has no
+trace. The trace carries ids and numbers only: organization, document,
+file, and when the read ends the outcome (`searchable`, `waiting`, `failed`),
+the count of model calls, their cost and the seconds the read took; it is
+created at the first call and updated with these at the end. Each model call is
+a generation under it, named by its step: `file.look` (the decision model's look
+at a page), `file.transcribe`, `file.describe`, `file.understand`, `file.permit`
+and `file.embed`, with the model that served it, usage, cost,
+`provider_generation_id`, `organization_id` and the residency metadata every
+model call carries (`processing_location`, `subprocessor`,
+`processing_location_compliant`, from the data-flow register's hosts; an
+address the register does not name is `unknown` and not compliant). Each
+distinct endpoint of a read also writes one `processing-location-compliant`
+score on its trace (writer `files`). A call that failed has level `ERROR` and
+the reason. A page image is never sent: its place in the input is its byte
+length and the first eight hex digits of its sha256; an embedding's input is the
+count of texts and their fingerprint. A file marked licensed traces the text of
+input and output the same way.
+Events leave as calls finish, gathered for at most a second and at most 50
+events or 1 MiB per request, so a crash loses at most that second and a long
+read never becomes one request too large to take. The service waits at most
+five seconds for Langfuse and reads on without the part it could not send.
 
 ### Licensed text in any trace
 
@@ -359,7 +383,7 @@ a name is written but not declared, or declared but not listed here.
 | `revision-notice` | numeric ≥ 0 | BFF, when a notice of a new Fassung ends (ADR-0130) | How many marks the agent proposed on its own after comparing a new Fassung with the one it replaces; 0 is „compared, nothing visible". On the trace of the first page's `revision-visual-compare` generation (metadata `purpose: notice`), so no score without a traced call; metadata `notice_id`, `pages_compared`, `pages_changed`. Each mark it proposed is recorded against the notice's thread message, so a person's decision on it is a `piloti-decision` on the same trace: the share accepted is the precision of noticing |
 | `document-check` | numeric ≥ 0 | BFF, when a check of a new document ends (ADR-0130) | How many marks the agent proposed on its own after checking a new document against the project's other documents; 0 is „checked, everything agrees“. On the trace of the headless turn that ran the check (`turn_trigger: new_document`, the check's id as `trigger_event_id`), so no score without a trace; metadata `check_id`. Each mark is a `agent_changes` row on the turn's answer, so a person's decision on it is a `piloti-decision` on the same trace: the share accepted is the precision of the check |
 | `base-knowledge-overdue` | numeric ≥ 0 | Agent, when the turn context is loaded with the office's base knowledge (ADR-0163, flag `office-standards`) | How many of the office's confirmed standards, commentaries and directives the turn carried were overdue for a check: 365 days, 180 for a directive, or a last check that found a newer edition, a withdrawal or no answer. 0 is a measurement; not written when the turn carried no base knowledge. With trace metadata `base_knowledge_entries` it is the share of stale copies an answer could rest on. It measures the office's shelf, not the answer: neither the turn block nor the answer label tells the agent a check is due, so an answer never warns about it (ADR-0163). Beside it, trace metadata `base_knowledge_editions_missing` counts the office copies that are another edition than the one the chain resolver names as binding on the turn's day (the block's OTHER EDITION BINDING lines, ADR-0163): each is an answer that may rest on the office's copy but must say which edition binds |
-| `processing-location-compliant` | boolean, one per distinct endpoint (item `subprocessor:location`) | The model seam (`common/residency.record_route`), on every model call that has a trace: chat, embeddings, vision, reranking, decisions, summaries, judges and the distiller (ADR-0167) | True when the data-flow register places the endpoint inside the deployment's residency zone (`RESIDENCY_CELL`), or anywhere known when no cell is set; false for an unplaced host or one outside the zone. With a cell set a false call was refused before it left. Every generation also carries observation metadata `processing_location`, `subprocessor` and `processing_location_compliant`, and a chat-turn trace carries `cell`, `purpose_ok` and `processing_policy_version` |
+| `processing-location-compliant` | boolean, one per distinct endpoint (item `subprocessor:location`) | The model seam (`common/residency.record_route`), on every model call that has a trace: chat, embeddings, vision, reranking, decisions, summaries, judges and the distiller (ADR-0167); and the file service, once per endpoint of a file read, where true means only that the register names the host (it knows no cell) | True when the data-flow register places the endpoint inside the deployment's residency zone (`RESIDENCY_CELL`), or anywhere known when no cell is set; false for an unplaced host or one outside the zone. With a cell set a false call was refused before it left. Every generation also carries observation metadata `processing_location`, `subprocessor` and `processing_location_compliant`, and a chat-turn trace carries `cell`, `purpose_ok` and `processing_policy_version` |
 | `advice-policy-held` | boolean, per judged turn | The LLM judge `advice-policy-held`, under its own rule `advice-policy-judges`, only on an answered chat turn tagged `advice_policy:carried` whose trace metadata lists the hedge codes (`hedges`, `topic:mode`) its prompt carried (ADR-0174) | True when the answer kept every hedge the question touches; false when it decided a hedged topic or answered a declined one. Nothing tags a turn yet: the turn context that puts a site's advice policy into the prompt sets the tag and the metadata |
 | `freshness-lag-days` | numeric ≥ 0, one per watched source (its comment: the source's record id) | The BFF's source monitor sweep (`bff/base-knowledge/platform/monitor.ts`), on its run's trace `source-monitor` (ADR-0174) | Days since the source was last checked successfully. Zero is a measurement; an unreachable source grows a day a day, which is what the freshness target (statutes 14 days) is read against |
 | `golden-case-passed` | boolean, per golden case of a golden run | BFF, when a golden run settles a case (`bff/langfuse/golden-run-score.ts`, ADR-0165 amendment), on the trace of the turn that answered it and under the dataset run `golden-<run id>` of the dataset `golden-cases` | True when every deciding check of the case held; its comment lists the checks that failed. An expectation no reviewer confirmed is scored and never decides. The case's edition and web checks decide here: `edition-named`, `citation-role-resolved`, `law-cited-from-web` and `binding-claim-without-records` are the agent's scores on every answered turn (rows below), and a golden run writes none of them, so a golden trace carries one value per name. On a case with follow-ups it is the conversation's verdict, written once, on the trace of the last turn |

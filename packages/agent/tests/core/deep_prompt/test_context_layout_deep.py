@@ -90,10 +90,11 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         workspace_block="project: p-1",
         reference_projects="- Wohnbau Graz (id p1): 2019",
         in_flight_documents=["Schnitt_AA.pdf"],
+        still_reading_documents=["Ansicht_Nord.pdf"],
         confined=True,
     )
     sent = "".join(content_to_text(m.content) for m in turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES))
-    for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf"):
+    for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf", "Ansicht_Nord.pdf"):
         assert text in sent, text
     once = (
         "name=Wohnbau",

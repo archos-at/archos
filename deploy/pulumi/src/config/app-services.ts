@@ -1,5 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import { bool, num } from "../config/readers";
+import { derivedScalerPassword } from "./postgres";
 
 // The provider answers 402 to every caller of a key once its in-flight requests could exceed the balance (2026-11-02).
 export type ModelWorkload = "chat" | "research" | "ingest";
@@ -41,6 +42,8 @@ export interface InternalConfig {
   adminToken: pulumi.Output<string>;
   corpusExportToken: pulumi.Output<string>;
   jobPayloadKek: pulumi.Output<string>;
+  filesWebToken: pulumi.Output<string>;
+  filesAgentToken: pulumi.Output<string>;
 }
 
 export interface WebPushConfig {
@@ -105,6 +108,8 @@ export function loadAppServices(
       adminToken: cfg.requireSecret("gridAdminToken"),
       corpusExportToken: cfg.getSecret("gridCorpusExportToken") ?? pulumi.output(""),
       jobPayloadKek: jobPayloadKek ?? pulumi.output(""),
+      filesWebToken: cfg.getSecret("filesWebToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-web"),
+      filesAgentToken: cfg.getSecret("filesAgentToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-agent"),
     },
     webPush: {
       publicKey: cfg.get("webPushVapidPublicKey") ?? "",

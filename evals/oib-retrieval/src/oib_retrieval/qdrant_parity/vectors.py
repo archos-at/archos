@@ -21,10 +21,11 @@ EMBED_BATCH = 64
 
 
 def embed_text(text: str, metadata: dict[str, Any]) -> str:
-    from knowledge_layer.ingest import CLAUSE_EMBED_EXCLUDED_METADATA_KEYS
-    from knowledge_layer.ingest import EMBED_EXCLUDED_METADATA_KEYS
     from llama_index.core.schema import MetadataMode
     from llama_index.core.schema import TextNode
+
+    from oib_retrieval.chunking.chunk_metadata import EMBED_EXCLUDED_METADATA_KEYS
+    from oib_retrieval.chunking.clause_chunking import CLAUSE_EMBED_EXCLUDED_METADATA_KEYS
 
     excluded = list(dict.fromkeys([*EMBED_EXCLUDED_METADATA_KEYS, *CLAUSE_EMBED_EXCLUDED_METADATA_KEYS]))
     node = TextNode(

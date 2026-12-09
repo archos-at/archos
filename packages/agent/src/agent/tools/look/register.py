@@ -48,8 +48,8 @@ DESCRIPTION = (
     "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. "
     "`document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means "
     "the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the "
-    "page as shown: 0 to 1, origin top left, never pixels. `image_index` shows the embedded image a hit's "
-    "`Image:` line names, at its own resolution; a hit's `Region:` line gives the numbers for the place it sits. "
+    "page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the "
+    "place it sits. "
     "Where something lies on a sheet is read off the image, not off the text. "
     "`question` (optional): a second reader, the office's vision model, answers it from the same crop as short "
     "lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a "
@@ -94,15 +94,12 @@ def _may_glow(resolved: Resolved) -> bool:
     return resolved.target is not None and resolved.signed is not None and current_canvas_presence() is not None
 
 
-def _observe(
-    document: str, page: int, region: Any, image_index: Any, result: Any, resolved: Any, *, asked: bool = False
-) -> None:
+def _observe(document: str, page: int, region: Any, result: Any, resolved: Any, *, asked: bool = False) -> None:
     emit_step_span(
         TOOL,
         {
             "page": page,
             "region": region is not None,
-            "image_index": image_index is not None,
             "named": bool((document or "").strip()),
             "question": asked,
         },
@@ -216,14 +213,13 @@ async def run_look(
     document: str = "",
     page: int = 1,
     region: list[float] | None = None,
-    image_index: int | None = None,
     question: str = "",
     *,
     limits: Any = None,
 ) -> list[dict] | str:
     row = ActionRow("look", target=(document or "").strip(), pages=str(page))
     try:
-        result, resolved = await _run_look(document, page, region, image_index, question, limits=limits)
+        result, resolved = await _run_look(document, page, region, question, limits=limits)
     except BaseException:
         row.finish("error")
         raise
@@ -244,7 +240,6 @@ async def _run_look(
     document: str,
     page: int,
     region: list[float] | None,
-    image_index: int | None,
     question: str,
     *,
     limits: Any,
@@ -263,7 +258,6 @@ async def _run_look(
                 resolved.file_name,
                 page,
                 resolved.collection,
-                image_index,
                 region,
                 limits=limits,
                 tool=TOOL,
@@ -277,7 +271,7 @@ async def _run_look(
             else:
                 rendered = await render
             if isinstance(rendered, View):
-                place = place_facts(resolved, page, rendered.region, image_index)
+                place = place_facts(resolved, page, rendered.region)
                 licence = await licence_of(resolved)
                 refuse_unattested_look(licence)
                 sees = await turn_sees()
@@ -286,7 +280,6 @@ async def _run_look(
                     resolved,
                     page,
                     rendered.region,
-                    image_index,
                     question,
                     reading=reading,
                     read=read,
@@ -296,7 +289,7 @@ async def _run_look(
                 result = rendered
     except Refused as refused:
         result = refused.message
-    _observe(document, page, region, image_index, result, resolved, asked=bool((question or "").strip()))
+    _observe(document, page, region, result, resolved, asked=bool((question or "").strip()))
     return result, resolved
 
 
@@ -310,9 +303,8 @@ async def look(config: LookToolConfig, _builder: Builder):
         document: str = "",
         page: int = 1,
         region: list[float] | None = None,
-        image_index: int | None = None,
         question: str = "",
     ) -> list[dict] | str:
-        return await run_look(document, page, region, image_index, question, limits=limits)
+        return await run_look(document, page, region, question, limits=limits)
 
     yield FunctionInfo.from_fn(_look, description=DESCRIPTION)

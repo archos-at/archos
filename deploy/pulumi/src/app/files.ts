@@ -1,0 +1,158 @@
+import * as k8s from "@pulumi/kubernetes";
+import * as pulumi from "@pulumi/pulumi";
+import { DeployConfig } from "../config";
+import { FILES_CONVERTING_AT_ONCE, FILES_DB_CONNECTIONS } from "../config/files";
+import { scaledCpuRequest } from "../config/cpu-requests";
+import { pullPolicyFor } from "../config/images";
+import { BACKFILL_POD, PORT, QDRANT } from "../constants";
+import { commonLabels } from "../platform/namespaces";
+import { type RolloutProfile, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
+import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
+import { hardenedContainerSecurityContext } from "../platform/security";
+import { type AppSecrets, type AppWiring, BACKEND_URL, SECRET_NAME, backendQdrantEnv, langfuseApiEnv, sref, srefAs } from "./config";
+import { openrouterKeyEnv } from "./model-keys";
+import { posthogDeploymentEnv } from "./posthog-env";
+import { FILES_ADDRESS, filesUrl } from "./files-address";
+import { API_TIER, CHAT_TIER } from "./tier-names";
+
+type EnvVar = k8s.types.input.core.v1.EnvVar;
+
+const MEMORY_GIB = 2;
+const FILE_BYTES_PER_MEMORY = 1 / 4;
+
+export const FILES_CHANGES_PATH = "/api/internal/files/changed";
+export const FILES_AGENT_CHANGES_PATH = "/v1/documents/learned";
+
+export const FILES = {
+  ...FILES_ADDRESS,
+  uid: 65532,
+  callers: ["frontend", "bff-jobs", "purger", CHAT_TIER, API_TIER, "agent-worker", BACKFILL_POD] as const,
+  leaseSeconds: 30,
+  pagesAtOnce: 32,
+  modelCallsAtOnce: 64,
+  modelCallsPerKey: 32,
+  patience: 1,
+  resources: {
+    requests: { cpu: "500m", memory: "512Mi" },
+    limits: { cpu: "2", memory: `${MEMORY_GIB}Gi` },
+  },
+  maxBytes: MEMORY_GIB * 1024 ** 3 * FILE_BYTES_PER_MEMORY,
+} as const;
+
+export const FILES_ROLLOUT: RolloutProfile = {
+  minReadySeconds: 10,
+  progressDeadlineSeconds: 600,
+  terminationGracePeriodSeconds: FILES.leaseSeconds + 30,
+  endpointDrainSeconds: 5,
+};
+
+export function filesEnv(w: AppWiring): EnvVar[] {
+  const { cfg } = w;
+  return [
+    { name: "FILES_LISTEN", value: `0.0.0.0:${FILES.port}` },
+    sref("FILES_DATABASE_URL"),
+    sref("INTERNAL_API_TOKEN"),
+    sref("FILES_WEB_TOKEN"),
+    sref("FILES_AGENT_TOKEN"),
+    { name: "FILES_S3_ENDPOINT", value: w.seaweedInternalEndpoint },
+    { name: "FILES_S3_BUCKET", value: cfg.seaweedfs.bucket },
+    { name: "FILES_S3_ACCESS_KEY", value: cfg.seaweedfs.accessKey },
+    srefAs("FILES_S3_SECRET_KEY", "SEAWEED_SECRET_KEY"),
+    { name: "FILES_S3_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
+    { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
+    { name: "FILES_CHANGES_URL", value: `http://frontend:${PORT.frontend}${FILES_CHANGES_PATH}` },
+    { name: "BACKEND_URL", value: BACKEND_URL },
+    { name: "FILES_AGENT_CHANGES_URL", value: `${BACKEND_URL}${FILES_AGENT_CHANGES_PATH}` },
+    ...(w.gotenbergUrl
+      ? [
+          { name: "GOTENBERG_URL", value: w.gotenbergUrl },
+          { name: "FILES_CONVERTING_AT_ONCE", value: String(FILES_CONVERTING_AT_ONCE) },
+        ]
+      : []),
+    { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
+    { name: "FILES_DB_CONNECTIONS", value: String(FILES_DB_CONNECTIONS) },
+    { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
+    { name: "FILES_MAX_BYTES", value: String(FILES.maxBytes) },
+    { name: "FILES_PAGES_AT_ONCE", value: String(FILES.pagesAtOnce) },
+    { name: "FILES_MODEL_CALLS_AT_ONCE", value: String(FILES.modelCallsAtOnce) },
+    { name: "FILES_MODEL_CALLS_PER_KEY", value: String(FILES.modelCallsPerKey) },
+    { name: "FILES_PATIENCE", value: String(FILES.patience) },
+    ...backendQdrantEnv(w),
+    { name: "QDRANT_GRPC_URL", value: pulumi.interpolate`http://${QDRANT.name}.${w.namespace}.svc.cluster.local:${PORT.qdrantGrpc}` },
+    sref("REDIS_URL"),
+    { name: "EMBED_MODEL", value: cfg.llm.embedModel },
+    { name: "EMBED_BASE_URL", value: cfg.llm.embedBaseUrl },
+    { name: "VLM_MODEL", value: cfg.llm.vlmModel },
+    { name: "VLM_BASE_URL", value: cfg.llm.vlmBaseUrl },
+    ...openrouterKeyEnv("ingest", SECRET_NAME),
+    ...langfuseApiEnv(cfg),
+    { name: "APP_ENV", value: "production" },
+    posthogDeploymentEnv(),
+  ];
+}
+
+export interface Files {
+  deployment: k8s.apps.v1.Deployment;
+  service: k8s.core.v1.Service;
+  pdb: k8s.policy.v1.PodDisruptionBudget;
+  url: pulumi.Output<string>;
+}
+
+export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecrets, dependsOn: pulumi.Resource[]): Files {
+  const { name, port, uid } = FILES;
+  const labels = commonLabels(name);
+  const image = cfg.files.image;
+  const shutdown = gracefulShutdown(FILES_ROLLOUT);
+
+  const deployment = new k8s.apps.v1.Deployment(
+    name,
+    {
+      metadata: { name, namespace: w.namespace, labels },
+      spec: {
+        replicas: cfg.files.replicas,
+        selector: { matchLabels: labels },
+        ...surgeRollout(FILES_ROLLOUT),
+        template: {
+          metadata: { labels, annotations: secretChecksumAnnotations(secrets.checksum) },
+          spec: {
+            enableServiceLinks: false,
+            automountServiceAccountToken: false,
+            imagePullSecrets: w.imagePullSecrets,
+            terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,
+            securityContext: { runAsNonRoot: true, runAsUser: uid, runAsGroup: uid },
+            topologySpreadConstraints: spreadAcrossNodes(labels),
+            ...onNodeGroup(cfg.nodeGroups.app),
+            containers: [
+              {
+                name,
+                image,
+                imagePullPolicy: pullPolicyFor(image),
+                securityContext: { ...hardenedContainerSecurityContext(), readOnlyRootFilesystem: true },
+                lifecycle: { preStop: { sleep: { seconds: FILES_ROLLOUT.endpointDrainSeconds } } },
+                ports: [{ containerPort: port, name: "http" }],
+                env: filesEnv(w),
+                resources: scaledCpuRequest(FILES.resources),
+                startupProbe: { httpGet: { path: "/healthz", port }, periodSeconds: 5, failureThreshold: 60 },
+                readinessProbe: { httpGet: { path: "/healthz", port }, periodSeconds: 10 },
+                livenessProbe: { httpGet: { path: "/healthz", port }, periodSeconds: 20, failureThreshold: 3 },
+              },
+            ],
+          },
+        },
+      },
+    },
+    { provider: w.provider, dependsOn: [secrets.secret, ...dependsOn] },
+  );
+
+  const service = new k8s.core.v1.Service(
+    name,
+    {
+      metadata: { name, namespace: w.namespace, labels },
+      spec: { selector: labels, ports: [{ port, targetPort: port, name: "http" }] },
+    },
+    { provider: w.provider, dependsOn: deployment },
+  );
+
+  const pdb = installPdb(name, w.namespace, w.provider, labels, [deployment]);
+  return { deployment, service, pdb, url: pulumi.output(filesUrl()) };
+}
