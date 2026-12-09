@@ -17,6 +17,7 @@ const BFF_JOBS_WITHHELD = new Set([
   "GEOCODER_URL",
   "INBOUND_MAIL_SIGNING_KEYS",
   "INBOUND_MAIL_PAUSED",
+  "FILES_CALLBACK_TOKEN",
 ]);
 const inheritedByBffJobs = (env: EnvVar) =>
   typeof env.name !== "string" || !(BFF_JOBS_OVERRIDES.has(env.name) || BFF_JOBS_WITHHELD.has(env.name));

@@ -112,6 +112,14 @@ What each secret is for, and which are required:
 - `filesGrantToken` is the token the agent tiers and the backfills show to ask
   the BFF for a file service grant (`GET /api/internal/files/grant`). The file
   service pod never gets it. Unset, the stack derives one from `pgAppPassword`.
+- `filesCallbackToken` is the token the file service shows when it calls the
+  BFF and the agent host; only the routes it calls accept it (four on
+  `frontend`, two on `api`), and the files pod holds no `INTERNAL_API_TOKEN`.
+  Unset, the stack derives one from `pgAppPassword`. The files Deployment
+  waits for the `frontend` and `api` rollouts (`index.ts`,
+  `index-rollout-order.spec.ts`). Changing the value, the old files pods are
+  refused from when `frontend` and `api` hold the new one until files has
+  rolled.
 - `seaweedfsFilerDbPassword` is the login of the `seaweedfs_filer` role that
   owns the filer namespace, required with `seaweedfsTopology=split` and
   `seaweedfsFilerStore=postgres`, both defaults on a new stack.

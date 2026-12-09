@@ -198,8 +198,6 @@ if (cfg.auth.requireAuth) {
 
 const workers = installWorkers(wiring, cfg, secrets, [migrations, ...afterBackfills]);
 
-installFiles(wiring, cfg, secrets, [migrations, ...afterBackfills, ...postgres.filesStoreDeps, seaweed.bucketInitJob, dragonfly.service, qdrant.service]);
-
 const apiDependsOn = [
   hatchet.tokenSync,
   postgres.initJob,
@@ -230,6 +228,17 @@ const frontend = installFrontend(wiring, cfg, secrets, [
   backend.statefulSet,
   backend.service,
   ...afterBackfills,
+]);
+
+installFiles(wiring, cfg, secrets, [
+  migrations,
+  ...afterBackfills,
+  ...postgres.filesStoreDeps,
+  seaweed.bucketInitJob,
+  dragonfly.service,
+  qdrant.service,
+  api.deployment,
+  frontend.deployment,
 ]);
 
 const webCmsSecret = installWebCmsSecret(cfg, provider, cfg.namespace, [ns]);
