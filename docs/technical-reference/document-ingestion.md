@@ -220,6 +220,36 @@ streams in after it while the state stays `reading`:
   `drawings_read`, and `summary_pending`. It is pushed as it changes, at most
   about once a second per document, and is `null` once the document settles.
 
+### How a read is cut into passages
+
+**Code**: `apps/files/passages`
+
+A law text is cut by its numbered clauses, an office document by its headings
+(sections), a page without either whole; a captioned table is its own passage
+under its caption, a drawing region one passage each. A passage and its header
+(`file_name`, the clause or heading path, the page, `doc_class`) stay within
+1,024 `cl100k_base` tokens, and a section's parts within 640, with the heading
+path opening each part. What is longer is cut by `text-splitter` (`split.rs`) at
+the largest unit that fits, in this order: a sentence, a line, a word. Sentence
+ends are Unicode's (UAX #29), except after an abbreviation (`z. B.`, `gem.`,
+`Abs.`, `Nr.`, any single letter and the list in `split.rs`), and a sentence
+wrapped over several lines of the page is one sentence. Consecutive parts
+overlap by whole sentences, up to 128 tokens (96 in a section). A table is cut
+between rows into parts of at most 1,600 characters, every part repeating the
+head rows and the caption with „(Teil n von m)“; a row longer than a part stays
+whole unless it alone passes the token limit. `text-splitter` keeps no unit
+whole and repeats no head, so the rows are packed by `table.rs`.
+
+`passages::CUT_VERSION` names how passages are cut, and is part of the label a
+document's passages were embedded under (`files.document.shown_label`). Raise it
+with any change that cuts the same page reads differently: a document whose
+label differs is cut again from its kept page reads, without a model, the next
+time it is declared in the same round (a move, a rename), and a document read
+again („Erneut lesen“, a project's re-index, the base corpus's re-ingest) is cut
+the new way with its new read. Nothing declares a document on its own, so after
+a deploy that raised it the index holds both cuts until each document is
+declared again (see [Reading again](#reading-again)).
+
 ---
 
 ## Step 5: The state comes back
@@ -264,9 +294,10 @@ key is asked once and the answer is kept on it (`rememberReading`).
 A row that is `completed` and is only being placed again (same file, same round:
 a move or a rename) stays `completed` while the service works. The service asks
 no model for it: a change of folder or facts rewrites the passages' fields; a
-new name or document class, or a move to another shelf, cuts the passages again
-from the page reads it kept and embeds them under the new name
-(`files.document.shown_label` names what they were embedded under).
+new name or document class, a move to another shelf, or passages cut by an
+earlier `CUT_VERSION` cut the passages again from the page reads it kept and
+embed them under the new name (`files.document.shown_label` names what they were
+embedded under and how they were cut).
 
 ### The hold (ADR-0086)
 
