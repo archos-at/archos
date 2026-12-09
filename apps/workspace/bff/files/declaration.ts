@@ -82,6 +82,13 @@ function planOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring
   return { row, wanted, file, judgedHash, round }
 }
 
+async function releasedSha256Of(organizationId: string, plan: Planned): Promise<string | null> {
+  const { document } = plan.row
+  if (!document.contentHash || document.screeningReleasedHash !== document.contentHash) return null
+  if (plan.file === document.fileId) return document.contentHash.replace(/^sha256:/, '')
+  return (await files.file(organizationId, plan.file))?.sha256 ?? null
+}
+
 function readsOnDeclaring(planned: Planned, declaring: Declaring): boolean {
   return planned.wanted === 'searchable' && (declaring.readAgain === true || READ_ON_DECLARING.has(planned.row.document.status))
 }
@@ -199,7 +206,7 @@ export async function declareDocuments(
 
   let screening: FilesScreening[]
   try {
-    screening = await Promise.all(planned.map(({ row }) => filesScreeningFor(organizationId, row.document)))
+    screening = await Promise.all(planned.map(async (plan) => filesScreeningFor(organizationId, await releasedSha256Of(organizationId, plan))))
   } catch (error) {
     await failAll(organizationId, reading, 'dispatch_failed')
     throw error

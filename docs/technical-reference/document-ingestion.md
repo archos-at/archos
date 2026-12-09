@@ -106,7 +106,7 @@ For each document the web app sends (`FilesDeclaredAs`):
 | `round` | A counter that grows by one when a person asks for the file to be read again |
 | `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, the sweep) |
 | `reading.facts` | What the reader needs to know and cannot find in the bytes: the office shelf's licence mark, the project's facts, whether it is filed mail, who wrote an agent's document |
-| `reading.screening` | The organization's upload screening policy, or `off` |
+| `reading.screening` | The organization's upload screening policy, or `off`; `released` with the sha256 of the declared `file` once a reviewer released the bytes the document holds. The service checks that sha256 against the file it is declared with, so a released IFC model names its digest's, which the web app asks the service for (`releasedSha256Of` in `bff/files/declaration.ts`) |
 
 The service refuses (`400`) a scope without an office prefix (`proj_`,
 `office_shelf_`, `archiv_`, `personal_`, `s_`) from any organization but
