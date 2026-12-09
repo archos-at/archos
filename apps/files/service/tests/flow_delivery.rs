@@ -37,6 +37,10 @@ const OTHER_ORG: &str = "org_elsewhere";
 const OWN_KEY_ORG: &str = "org_ownkey";
 const KEY_DOWN_ORG: &str = "org_keydown";
 const SPENT_ORG: &str = "org_spent";
+const PLATFORM: &str = "platform";
+const BASE_CORPUS: &str = "base_corpus";
+const OLDER_CUT: &str = "UPDATE files.document SET shown_cut = shown_cut - 1 WHERE id = $1 RETURNING shown_cut";
+const SHOWN_CUT: &str = "SELECT shown_cut FROM files.document WHERE id = $1";
 const TRACE_PUBLIC_KEY: &str = "pk-delivery";
 const TRACE_SECRET_KEY: &str = "sk-delivery-trace";
 const OUTSIDE: &str = "{outside}";
@@ -100,6 +104,17 @@ impl Outside {
 
     fn posted(&self) -> Vec<Value> {
         self.posted.lock().map(|posted| posted.clone()).unwrap_or_default()
+    }
+
+    fn booked(&self, org: &str) -> BTreeMap<String, Vec<Value>> {
+        let mut booked: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+        for batch in self.posted().into_iter().filter(|batch| batch.get("organizationId") == Some(&json!(org))) {
+            for event in batch.get("events").and_then(Value::as_array).cloned().unwrap_or_default() {
+                let generation = event.get("generationId").and_then(Value::as_str).unwrap_or_default().to_owned();
+                booked.entry(generation).or_default().push(json!({ "jobId": batch.get("jobId"), "activity": batch.get("activity"), "event": event }));
+            }
+        }
+        booked
     }
 
     fn traced(&self) -> Vec<Value> {
@@ -400,17 +415,19 @@ impl World {
     }
 
     async fn read(&self, org: &str, name: &str, media: &str, bytes: Vec<u8>) -> Fallible<Uuid> {
+        self.read_in(org, &format!("proj_{}", Uuid::new_v4().simple()), name, media, bytes).await
+    }
+
+    async fn read_in(&self, org: &str, scope: &str, name: &str, media: &str, bytes: Vec<u8>) -> Fallible<Uuid> {
         let (file, document) = (Uuid::new_v4(), Uuid::new_v4());
         self.upload(org, file, media, bytes).await?;
-        let declared = json!({
-            "file": file, "scope": format!("proj_{}", file.simple()), "name": name, "wanted": "searchable", "reading": { "screening": { "check": "off" } },
-        });
+        let declared = json!({ "file": file, "scope": scope, "name": name, "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
         self.ask_as(org, Method::PUT, &format!("/v1/documents/{document}")).json(&declared).send().await?.error_for_status()?;
         Ok(document)
     }
 
     async fn close(self) -> Fallible<()> {
-        for org in [ORG, OTHER_ORG, OWN_KEY_ORG, KEY_DOWN_ORG, SPENT_ORG] {
+        for org in [ORG, OTHER_ORG, OWN_KEY_ORG, KEY_DOWN_ORG, SPENT_ORG, PLATFORM] {
             self.ask_as(org, Method::DELETE, "/v1/homes/project:one").send().await?.error_for_status()?;
         }
         self.until("every object, kept forms and thumbnails too, is erased", async || Ok(self.objects().await?.is_empty())).await?;
@@ -583,16 +600,7 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
     world.settled(ORG, document, "searchable").await?;
     let platform_calls: BTreeSet<String> = world.outside.asked().into_iter().map(|(_, _, generation)| generation).collect();
     assert!(platform_calls.len() >= 4, "a decision, a description, the document and the embeddings were asked: {platform_calls:?}");
-    let booked = |org: &str| -> BTreeMap<String, Vec<Value>> {
-        let mut booked: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-        for batch in world.outside.posted().into_iter().filter(|batch| batch.get("organizationId") == Some(&json!(org))) {
-            for event in batch.get("events").and_then(Value::as_array).cloned().unwrap_or_default() {
-                let generation = event.get("generationId").and_then(Value::as_str).unwrap_or_default().to_owned();
-                booked.entry(generation).or_default().push(json!({ "jobId": batch.get("jobId"), "activity": batch.get("activity"), "event": event }));
-            }
-        }
-        booked
-    };
+    let booked = |org: &str| world.outside.booked(org);
     world
         .until("every model call is booked after the first post was refused", async || {
             Ok(world.outside.posted().len() >= 2 && booked(ORG).keys().cloned().collect::<BTreeSet<_>>() == platform_calls)
@@ -650,6 +658,48 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
     assert!(written.contains("Baubeschreibung") && written.contains(&own_document.to_string()), "what was searched is what the service wrote");
     assert!(!written.contains(OFFICE_KEY), "the office's key is in no log, table, object, index entry, booking or told change");
     assert!(world.outside.keys_asked.load(Ordering::SeqCst) >= 2, "the key is pulled when a read starts");
+
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_a_base_corpus_read_and_its_cut_again_book_every_model_call_to_the_platform() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let world = World::open(&[]).await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    let generations = |asked: &[(String, String, String)]| asked.iter().map(|(_, _, generation)| generation.clone()).collect::<BTreeSet<_>>();
+    let booked_to_the_platform = || world.outside.booked(PLATFORM).keys().cloned().collect::<BTreeSet<_>>();
+
+    let document = world.read_in(PLATFORM, BASE_CORPUS, "OIB-Richtlinie 2.pdf", "application/pdf", pdf::of(&PAGES)).await?;
+    world.settled(PLATFORM, document, "searchable").await?;
+    let read = world.outside.asked();
+    assert!(read.iter().any(|(route, _, _)| route == "embeddings"), "the base corpus read embedded its passages: {read:?}");
+    let read_calls = generations(&read);
+    world.until("every model call of the base corpus read is booked to the platform", async || Ok(booked_to_the_platform() == read_calls)).await?;
+
+    let cut: (Option<i32>,) = sqlx::query_as(SHOWN_CUT).bind(document).fetch_one(&world.database).await?;
+    let older: (Option<i32>,) = sqlx::query_as(OLDER_CUT).bind(document).fetch_one(&world.database).await?;
+    assert_ne!(older.0, cut.0, "the document is marked as cut by an older version");
+    world
+        .until("the sweep cut the base corpus document again", async || {
+            let now: (Option<i32>,) = sqlx::query_as(SHOWN_CUT).bind(document).fetch_one(&world.database).await?;
+            Ok(now.0 == cut.0)
+        })
+        .await?;
+    let cut_again = world.outside.asked().split_off(read.len());
+    assert!(!cut_again.is_empty() && cut_again.iter().all(|(route, _, _)| route == "embeddings"), "cutting again embeds and asks nothing else: {cut_again:?}");
+    let every_call = generations(&world.outside.asked());
+    world.until("every embedding of the cut again is booked to the platform", async || Ok(booked_to_the_platform() == every_call)).await?;
+    for (generation, posts) in world.outside.booked(PLATFORM) {
+        let first = posts.first().ok_or("no post")?;
+        assert_eq!((first.get("jobId"), first.get("activity")), (Some(&json!(document.to_string())), Some(&json!("ingest"))), "{generation}");
+        assert_eq!(first.pointer("/event/isByok"), Some(&json!(false)), "{generation}");
+    }
+    world
+        .until("nothing is left to book", async || Ok(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM files.spent").fetch_one(&world.database).await? == 0))
+        .await?;
 
     forget_collections(&qdrant).await?;
     world.close().await
