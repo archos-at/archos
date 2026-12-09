@@ -3,6 +3,7 @@ use crate::db::Db;
 use crate::domain::{DocumentId, Org};
 use crate::http::TOKEN;
 use crate::outbox::Outbox;
+use crate::provider::Secret;
 use reqwest::{Client, StatusCode, Url};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
@@ -63,7 +64,7 @@ pub struct Teller {
     pub db: Db,
     pub listener: Listener,
     pub url: Url,
-    pub token: String,
+    pub token: Secret,
     pub news: Arc<Notify>,
 }
 

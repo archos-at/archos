@@ -32,55 +32,17 @@ pub fn prose_pages(text: &str) -> Vec<Page> {
     pages
 }
 
-fn split_row(line: &str, separator: char) -> Vec<Option<String>> {
-    let mut cells = Vec::new();
-    let mut cell = String::new();
-    let mut quoted = false;
-    let mut signs = line.chars().peekable();
-    while let Some(sign) = signs.next() {
-        match sign {
-            '"' if quoted && signs.peek() == Some(&'"') => {
-                cell.push('"');
-                signs.next();
-            }
-            '"' => quoted = !quoted,
-            sign if sign == separator && !quoted => cells.push(std::mem::take(&mut cell)),
-            sign => cell.push(sign),
-        }
-    }
-    cells.push(cell);
-    cells.into_iter().map(|cell| Some(cell.trim().to_owned()).filter(|cell| !cell.is_empty())).collect()
-}
-
-fn records(text: &str) -> Vec<String> {
-    let mut records = Vec::new();
-    let mut record = String::new();
-    for line in text.split('\n') {
-        if !record.is_empty() {
-            record.push('\n');
-        }
-        record.push_str(line);
-        if record.matches('"').count().is_multiple_of(2) {
-            records.push(std::mem::take(&mut record));
-        }
-    }
-    if !record.is_empty() {
-        records.push(record);
-    }
-    records
-}
-
 fn table_rows(text: &str, tabbed: bool) -> Rows {
-    let records = records(text);
-    let first = records.first().map(String::as_str).unwrap_or_default();
-    let separator = if tabbed {
-        '\t'
+    let first = text.lines().next().unwrap_or_default();
+    let delimiter = if tabbed {
+        b'\t'
     } else if first.matches(';').count() > first.matches(',').count() {
-        ';'
+        b';'
     } else {
-        ','
+        b','
     };
-    records.iter().map(|record| split_row(record, separator)).collect()
+    let mut table = csv::ReaderBuilder::new().delimiter(delimiter).has_headers(false).flexible(true).trim(csv::Trim::All).from_reader(text.as_bytes());
+    table.records().flatten().map(|record| record.iter().map(|cell| Some(cell.to_owned()).filter(|cell| !cell.is_empty())).collect()).collect()
 }
 
 pub fn text_pages(name: &str, bytes: &[u8]) -> Vec<Page> {
@@ -135,5 +97,15 @@ mod tests {
         );
         let tabbed = text_pages("a.tsv", b"a\tb,c\n1\t2,3");
         assert_eq!(tabbed.first().map(Page::text).as_deref(), Some("| a | b,c |\n| --- | --- |\n| 1 | 2,3 |"));
+    }
+
+    #[test]
+    fn a_quote_inside_a_cell_is_a_character_and_keeps_the_rows_apart() {
+        let text = "Raum;Leitung;Notiz\nFlur;4\" Rohr;alt\nBad;2\" Rohr;neu\nKüche;1;\"\"\n";
+        let pages = text_pages("leitungen.csv", text.as_bytes());
+        assert_eq!(
+            pages.first().map(Page::text).as_deref(),
+            Some("| Raum | Leitung | Notiz |\n| --- | --- | --- |\n| Flur | 4\" Rohr | alt |\n| Bad | 2\" Rohr | neu |\n| Küche | 1 |  |")
+        );
     }
 }

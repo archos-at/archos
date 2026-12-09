@@ -5,9 +5,11 @@ use crate::api::{
 use crate::db::{Db, DbError};
 use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, Org, PageText, Scope};
 use crate::form::{FormError, Forms, Original};
+use crate::health::{self, Heartbeat};
 use crate::index::Collection;
 use crate::link::{LONGEST_SECONDS, Served, Signer};
 use crate::picture::{self, PictureError};
+use crate::provider::Secret;
 use crate::store::{Bucket, Kept, Store, StoreError};
 use crate::words;
 use crate::zip::{self, Entry, LARGEST_ENTRY};
@@ -19,13 +21,21 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use metrics_exporter_prometheus::PrometheusHandle;
 use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::Arc;
-use subtle::ConstantTimeEq;
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Notify;
+use tower::ServiceBuilder;
+use tower_http::LatencyUnit;
+use tower_http::catch_panic::CatchPanicLayer;
+use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
+use tower_http::timeout::{RequestBodyTimeoutLayer, TimeoutLayer};
+use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::error;
+use tracing::field::Empty;
+use tracing::{Level, Span, info_span};
 use utoipa::OpenApi;
 use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt};
 use utoipa_axum::routes;
@@ -44,6 +54,9 @@ const ZIP: &str = "application/zip";
 const LOOSE_MOST: usize = 64 << 20;
 const PACKED_AT_ONCE: usize = 10_000;
 const LONGEST_PATH: usize = 1024;
+const REQUEST_ID: &str = "x-request-id";
+const BODY_STALLED_AFTER: std::time::Duration = std::time::Duration::from_secs(30);
+const ANSWERED_WITHIN: std::time::Duration = std::time::Duration::from_secs(300);
 
 #[derive(Debug)]
 pub struct App {
@@ -56,6 +69,8 @@ pub struct App {
     pub forms: Forms,
     pub signer: Signer,
     pub opened: picture::Opened,
+    pub heartbeat: Heartbeat,
+    pub meters: PrometheusHandle,
 }
 
 impl App {
@@ -66,14 +81,23 @@ impl App {
 
 #[derive(Debug, Clone)]
 pub struct Callers {
-    pub web: String,
-    pub agent: String,
+    pub web: Secret,
+    pub agent: Secret,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Who {
     Web,
     Agent,
+}
+
+impl Who {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Web => "web",
+            Self::Agent => "agent",
+        }
+    }
 }
 
 const AGENT_MAY: [(&str, &str); 10] = [
@@ -93,9 +117,12 @@ const AGENT_MAY: [(&str, &str); 10] = [
 #[openapi(info(title = "file service", version = "1"), components(schemas(crate::api::Heard)))]
 struct Contract;
 
-fn described() -> OpenApiRouter<Arc<App>> {
-    OpenApiRouter::with_openapi(Contract::openapi())
-        .routes(routes!(upload, file, forget_file).layer(DefaultBodyLimit::disable()))
+fn streamed() -> OpenApiRouter<Arc<App>> {
+    OpenApiRouter::new().routes(routes!(upload, file, forget_file).layer(DefaultBodyLimit::disable())).routes(routes!(pdf).layer(DefaultBodyLimit::disable()))
+}
+
+fn answered() -> OpenApiRouter<Arc<App>> {
+    OpenApiRouter::new()
         .routes(routes!(bytes))
         .routes(routes!(link))
         .routes(routes!(thumbnail))
@@ -108,16 +135,39 @@ fn described() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(declare_many))
         .routes(routes!(states))
         .routes(routes!(declare, document, forget_document))
-        .routes(routes!(pdf).layer(DefaultBodyLimit::disable()))
         .routes(routes!(zip))
 }
 
 pub fn contract() -> utoipa::openapi::OpenApi {
-    described().split_for_parts().1
+    OpenApiRouter::<Arc<App>>::with_openapi(Contract::openapi()).merge(streamed()).merge(answered()).split_for_parts().1
 }
 
 pub fn router(app: Arc<App>) -> Router {
-    described().split_for_parts().0.route("/healthz", get(|| async { StatusCode::NO_CONTENT })).with_state(app)
+    let streamed = streamed().layer(RequestBodyTimeoutLayer::new(BODY_STALLED_AFTER));
+    let answered = answered().layer(TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, ANSWERED_WITHIN));
+    let (api, _) = OpenApiRouter::with_openapi(Contract::openapi()).merge(streamed).merge(answered).split_for_parts();
+    let observed = ServiceBuilder::new()
+        .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
+        .layer(
+            TraceLayer::new_for_http().make_span_with(request_span).on_response(DefaultOnResponse::new().level(Level::INFO).latency_unit(LatencyUnit::Millis)),
+        )
+        .layer(PropagateRequestIdLayer::x_request_id())
+        .layer(CatchPanicLayer::new());
+    api.layer(observed)
+        .route("/livez", get(|State(app): State<Arc<App>>| async move { health::alive(&app.heartbeat) }))
+        .route("/readyz", get(|State(app): State<Arc<App>>| async move { health::ready(&app.db, &app.store).await }))
+        .route("/metrics", get(|State(app): State<Arc<App>>| async move { app.meters.render() }))
+        .with_state(app)
+}
+
+fn request_span(request: &axum::http::Request<Body>) -> Span {
+    let route = request.extensions().get::<MatchedPath>().map_or("", MatchedPath::as_str);
+    let request_id = request.headers().get(REQUEST_ID).and_then(|id| id.to_str().ok()).unwrap_or_default();
+    info_span!("request", method = %request.method(), route, id = named_id(route, request.uri().path()), request_id, caller = Empty, org = Empty)
+}
+
+fn named_id<'a>(route: &str, path: &'a str) -> &'a str {
+    route.split('/').zip(path.split('/')).find(|(named, _)| *named == "{id}").map_or("", |(_, id)| id)
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -241,7 +291,7 @@ impl FromRequestParts<Arc<App>> for Caller {
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Refusal> {
         let header = |name: &str| parts.headers.get(name).and_then(|value| value.to_str().ok());
         let shown = header(TOKEN).ok_or(Refusal::NotAllowed)?;
-        let same = |token: &str| bool::from(shown.as_bytes().ct_eq(token.as_bytes()));
+        let same = |token: &Secret| token.is(shown.as_bytes());
         let who = match (same(&app.callers.web), same(&app.callers.agent)) {
             (true, _) => Who::Web,
             (false, true) => Who::Agent,
@@ -251,8 +301,9 @@ impl FromRequestParts<Arc<App>> for Caller {
         if who == Who::Agent && !AGENT_MAY.iter().any(|&(method, path)| method == parts.method.as_str() && Some(path) == route) {
             return Err(Refusal::NotThisCaller);
         }
-        let org = header(ORGANISATION).ok_or(Refusal::NoOrganisation)?;
-        Ok(Self { org: Org::parse(org)?, who })
+        let org = Org::parse(header(ORGANISATION).ok_or(Refusal::NoOrganisation)?)?;
+        Span::current().record("caller", who.name()).record("org", org.as_str());
+        Ok(Self { org, who })
     }
 }
 
@@ -476,7 +527,7 @@ async fn link(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>,
     let (key, media) = form_of(&app, &file, wanted.form).await?;
     let now = OffsetDateTime::now_utc().replace_nanosecond(0).unwrap_or(OffsetDateTime::now_utc());
     let served = Served { key: &key, name: &wanted.name, inline: wanted.inline, media: &media, seconds: wanted.seconds };
-    Ok(Json(Link { url: app.signer.link(served, now), expires: now + Duration::seconds(i64::from(wanted.seconds)) }))
+    Ok(Json(Link { url: app.signer.link(served).await?.into(), expires: now + Duration::seconds(i64::from(wanted.seconds)) }))
 }
 
 #[utoipa::path(post, path = "/v1/pdf", params(PdfWanted), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = Vec<u8>, content_type = "application/pdf"), (status = "default", body = Refused)))]
@@ -632,6 +683,15 @@ mod tests {
         }
         assert_eq!(std::fs::read_to_string(&path)?, described, "{file} is not what the service writes: run task files:contract and commit the result");
         Ok(())
+    }
+
+    #[test]
+    fn the_access_log_names_the_file_or_document_a_request_is_about() {
+        let id = "3f0c6a52-6a3e-4b8e-9d8e-2d1a0c9b7f11";
+        assert_eq!(super::named_id("/v1/files/{id}/pages/{page}", &format!("/v1/files/{id}/pages/3")), id);
+        assert_eq!(super::named_id("/v1/documents/{id}", &format!("/v1/documents/{id}")), id);
+        assert_eq!(super::named_id("/v1/files", "/v1/files"), "");
+        assert_eq!(super::named_id("", "/nowhere"), "");
     }
 
     #[test]

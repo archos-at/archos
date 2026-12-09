@@ -73,6 +73,7 @@ Scraped by the node agent on the service's node, labelled `job` (the workload's
 | SeaweedFS (each process) | 9327 | Requests and latency by S3 action, volume and filer operations, disk (`SeaweedFS_*`) |
 | ClickHouse (Langfuse's trace store) | 9363 | Queries, merges, parts, memory (`ClickHouse*`), on a listener that takes no queries |
 | Gotenberg | 3000, `/prometheus/metrics` | Conversions, their durations, LibreOffice restarts |
+| The file service | 8700, `/metrics` | Its work queue and reads ([below](#the-file-service)) |
 | KEDA operator | 8080 | Errors and values per ScaledObject (`keda_scaled_object_errors_total`, `keda_scaler_detail_errors_total`, `keda_scaler_metrics_value`): whether a trigger can read its queue |
 | Qdrant (every peer) | 6336 | Collections, points, search latency, Raft (`collection_*`, `rest_responses_*`). Scraped by the gateway by peer name, not by annotation, and also re-exposed on `otel-collector:8889` for the alert rules |
 
@@ -85,6 +86,26 @@ Scraped names are the exporter's own. Whether the collector's Prometheus
 receiver keeps a counter's `_total` and a unit suffix such as `_bytes` depends on
 its translation settings, so a query that must not break on an upgrade matches
 both spellings, as the alerts do.
+
+### The file service
+
+The Rust file service (`apps/files/service/src/meters.rs`) records through the
+`metrics` crate and answers them on its own port, beside its API. The gauges are
+sampled from its database every 30 s, so every replica reports the same queue:
+take the `max` across pods, not the `sum`.
+
+| Metric | Labels | What it answers |
+|---|---|---|
+| `files_documents` | `state` (`queued`, `working`, `waiting`, `held`, `failed`) | Documents in each state of their read |
+| `files_documents_crashed` | | Documents whose read crashed the reader and is retried no more |
+| `files_queue_oldest_seconds` | | How long the longest-waiting queued document has waited |
+| `files_outbox_backlog` | `outbox` (`web_app`, `agent_host`, `usage`) | Changes not yet told to the web app or the agent host, and model calls not yet booked |
+| `files_breakers_open` | | Dependencies this replica has stopped asking for now |
+| `files_leases_lost_total` | | Reads this replica gave up because another took over their claim |
+| `files_read_seconds` | `outcome` | How long each read took, by how it settled |
+
+Its two rules, `FilesQueueStale` and `FilesReadsFailing`, are rendered into the
+ConfigMap `files-alert-rules` (`deploy/pulumi/src/app/files-alerts.ts`).
 
 ## Adding a metric
 
@@ -170,6 +191,9 @@ rows, not only the zeros.
 
 ## Known gaps
 
+- **The file service's PromQL rules** in `files-alert-rules` are evaluated by
+  nothing yet, like Qdrant's below: they need the same `vmalert`, or rows in
+  the Hintergrundjobs area of `platform-health.sql`.
 - **The Qdrant PromQL rules.** PostHog does not evaluate PromQL. The data-store
   alert covers a peer being down; the finer rules in `qdrant-alert-rules`
   (`data/qdrant-alerts.ts`) still need a `vmalert` at `otel-collector:8889`, or

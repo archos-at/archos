@@ -1,13 +1,16 @@
+use futures::FutureExt;
 use service::allowance::Allowances;
 use service::breaker::Breakers;
 use service::config::Config;
 use service::db::Db;
 use service::embedding::Embedder;
 use service::form::{Converters, Forms};
+use service::health::Heartbeat;
 use service::http::{App, router};
 use service::index::Index;
 use service::key::OfficeKeys;
 use service::link::Signer;
+use service::meters;
 use service::observe::Tracer;
 use service::picture::Opened;
 use service::provider::Provider;
@@ -17,20 +20,32 @@ use service::store::Store;
 use service::tell::{Listener, News, Teller};
 use service::understanding::{Limits, Understander};
 use service::work::{Hands, Office};
+use std::future::IntoFuture;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{Notify, watch};
-use tracing::{info, warn};
+use tokio::task::{JoinError, JoinSet};
+use tracing::{error, info, warn};
+use tracing_subscriber::EnvFilter;
 
+const DEFAULT_LOG: &str = "info";
 const LAST_TRACES_WITHIN: Duration = Duration::from_secs(10);
+const DRAINED_WITHIN: Duration = Duration::from_secs(40);
+
+enum Ended {
+    Asked,
+    Loop(Result<&'static str, JoinError>),
+    Server(Result<std::io::Result<()>, JoinError>),
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt().json().init();
+    tracing_subscriber::fmt().json().with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG))).init();
+    let meters = meters::install()?;
     let config = Config::from_env()?;
-    let db = Db::connect(&config.database_url, config.db_connections).await?.patient(config.patience);
+    let db = Db::connect(config.database_url.exposed(), config.db_connections).await?.patient(config.patience);
     let store = Store::s3(&config.bucket, config.max_bytes)?;
     let forms = Forms::new(Converters {
         office: config.office_converter,
@@ -56,6 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listeners = [(Listener::WebApp, config.changes_to.clone()), (Listener::AgentHost, config.agent_changes_to.clone())];
     let heard: Vec<_> = listeners.iter().filter(|(_, url)| url.is_some()).map(|_| Arc::new(Notify::new())).collect();
     let news = News::to(&heard);
+    let breakers = Breakers::new(config.patience);
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
@@ -69,20 +85,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracer,
         forms: forms.clone(),
         office,
-        breakers: Breakers::new(config.patience),
+        breakers: breakers.clone(),
         news,
     };
     let (stopping, stop) = watch::channel(false);
-    let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), at_once: config.at_once, lease: config.lease, patience: config.patience };
-    let mut running = vec![tokio::spawn(runner.run(stop.clone())), tokio::spawn(runner::erase(hands, stop.clone()))];
+    let heartbeat = Heartbeat::default();
+    let opened = Opened::default();
+    let runner = Runner {
+        hands: hands.clone(),
+        wake: Arc::clone(&wake),
+        at_once: config.at_once,
+        lease: config.lease,
+        patience: config.patience,
+        heartbeat: heartbeat.clone(),
+    };
+    let mut running = JoinSet::new();
+    running.spawn(runner.run(stop.clone()).map(|()| "the loop that claims work"));
+    running.spawn(runner::erase(hands, stop.clone()).map(|()| "the loop that erases forgotten files"));
+    running.spawn(opened.clone().let_idle_files_go(stop.clone()).map(|()| "the loop that closes idle files"));
+    running.spawn(meters::sample(db.clone(), breakers, meters.clone(), stop.clone()).map(|()| "the loop that samples the meters"));
     if let Some(route) = usage {
-        running.push(tokio::spawn(Booker { db: db.clone(), route, token: config.token.clone() }.run(stop.clone())));
+        running.spawn(Booker { db: db.clone(), route, token: config.token.clone() }.run(stop.clone()).map(|()| "the loop that books usage"));
     }
     let told = listeners.into_iter().filter_map(|(listener, url)| url.map(|url| (listener, url)));
     for ((listener, url), news) in told.zip(heard) {
-        running.push(tokio::spawn(Teller { db: db.clone(), listener, url, token: config.token.clone(), news }.run(stop.clone())));
+        let teller = Teller { db: db.clone(), listener, url, token: config.token.clone(), news };
+        running.spawn(teller.run(stop.clone()).map(|()| "a loop that tells a listener of changes"));
     }
-    let signer = Signer::new(&config.bucket, &config.public_endpoint);
+    let signer = Signer::new(&config.bucket, &config.public_endpoint)?;
     let app = Arc::new(App {
         db,
         store,
@@ -92,27 +122,73 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         max_bytes: config.max_bytes,
         forms,
         signer,
-        opened: Opened::default(),
+        opened,
+        heartbeat,
+        meters,
     });
     let listener = TcpListener::bind(config.listen).await?;
     info!(listen = %config.listen, "file service is up");
-    let mut terminate = signal(SignalKind::terminate())?;
-    let asked_to_stop = async move {
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {}
-            _ = terminate.recv() => {}
-        }
-        info!("asked to stop: no more work is claimed, and what is being read is given back");
-        stopping.send_replace(true);
+    let mut serving_until_stopped = stop.clone();
+    let stopped = async move {
+        let _ = serving_until_stopped.wait_for(|stopping| *stopping).await;
     };
-    axum::serve(listener, router(app)).with_graceful_shutdown(asked_to_stop).await?;
-    for task in running {
-        task.await?;
+    let mut server = tokio::spawn(axum::serve(listener, router(app)).with_graceful_shutdown(stopped).into_future());
+    let ended = tokio::select! {
+        signal = asked_to_stop() => match signal {
+            Ok(()) => Ended::Asked,
+            Err(error) => Ended::Server(Ok(Err(error))),
+        },
+        Some(ended) = running.join_next() => Ended::Loop(ended),
+        served = &mut server => Ended::Server(served),
+    };
+    stopping.send_replace(true);
+    let failed = match &ended {
+        Ended::Asked => {
+            info!("asked to stop: no more work is claimed, and what is being read is given back");
+            false
+        }
+        Ended::Loop(Ok(name)) => {
+            error!(task = name, "a background loop ended while the service ran: it stops so that it is started again");
+            true
+        }
+        Ended::Loop(Err(error)) | Ended::Server(Err(error)) => {
+            error!(%error, "a task of the service panicked or was cancelled: it stops so that it is started again");
+            true
+        }
+        Ended::Server(Ok(served)) => {
+            error!(error = ?served.as_ref().err(), "the server stopped by itself: the service stops so that it is started again");
+            true
+        }
+    };
+    let drained = tokio::time::timeout(DRAINED_WITHIN, async {
+        if !matches!(ended, Ended::Server(_))
+            && let Err(error) = server.await.map_err(|error| error.to_string()).and_then(|served| served.map_err(|error| error.to_string()))
+        {
+            warn!(%error, "the server did not stop cleanly");
+        }
+        while let Some(task) = running.join_next().await {
+            if let Err(error) = task {
+                warn!(%error, "a background loop did not stop cleanly");
+            }
+        }
+    })
+    .await;
+    if drained.is_err() {
+        warn!(within_seconds = DRAINED_WITHIN.as_secs(), "not every loop stopped in time; what they read is claimed again after its lease");
+        running.abort_all();
     }
     if let Some(tracing) = tracing
         && tokio::time::timeout(LAST_TRACES_WITHIN, tracing).await.is_err()
     {
         warn!("the last traces were not sent before the service stopped");
     }
-    Ok(())
+    if failed { Err("the service stopped because one of its parts failed".into()) } else { Ok(()) }
+}
+
+async fn asked_to_stop() -> std::io::Result<()> {
+    let mut terminate = signal(SignalKind::terminate())?;
+    tokio::select! {
+        asked = tokio::signal::ctrl_c() => asked,
+        _ = terminate.recv() => Ok(()),
+    }
 }

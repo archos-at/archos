@@ -1,8 +1,10 @@
 use crate::domain::Org;
+use crate::provider::Secret;
+use moka::Expiry;
+use moka::future::Cache;
 use reqwest::{Client, Url};
 use serde::Deserialize;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::fmt;
 use std::time::{Duration, Instant};
 use tracing::{info, warn};
 
@@ -10,19 +12,40 @@ const TOKEN: &str = "x-internal-token";
 const KNOWN_FOR: Duration = Duration::from_secs(15);
 const ASKED_AGAIN_AFTER_NO_ANSWER: Duration = Duration::from_secs(5);
 const ANSWER_WITHIN: Duration = Duration::from_secs(3);
-const MOST_KNOWN: usize = 512;
+const MOST_KNOWN: u64 = 512;
 
 tokio::task_local! {
     static READ: Option<(Allowances, Org)>;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Allowances {
     http: Client,
     route: Url,
-    token: String,
+    token: Secret,
     pub known_for: Duration,
-    known: Arc<Mutex<HashMap<Org, (bool, Instant)>>>,
+    known: Cache<Org, Known>,
+}
+
+impl fmt::Debug for Allowances {
+    fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
+        shown.debug_struct("Allowances").field("route", &self.route).field("known_for", &self.known_for).finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Known {
+    spent: bool,
+    lasts: Duration,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct AsLongAsItLasts;
+
+impl Expiry<Org, Known> for AsLongAsItLasts {
+    fn expire_after_create(&self, _: &Org, known: &Known, _: Instant) -> Option<Duration> {
+        Some(known.lasts)
+    }
 }
 
 #[derive(Deserialize)]
@@ -31,33 +54,28 @@ struct Answer {
 }
 
 impl Allowances {
-    pub fn new(route: Url, token: String) -> Result<Self, reqwest::Error> {
-        Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, known_for: KNOWN_FOR, known: Arc::default() })
+    pub fn new(route: Url, token: Secret) -> Result<Self, reqwest::Error> {
+        let known = Cache::builder().max_capacity(MOST_KNOWN).expire_after(AsLongAsItLasts).build();
+        Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, known_for: KNOWN_FOR, known })
     }
 
     pub async fn spent(&self, org: &Org) -> bool {
-        let now = Instant::now();
-        if let Some((spent, until)) = self.known.lock().unwrap_or_else(PoisonError::into_inner).get(org)
-            && *until > now
-        {
-            return *spent;
-        }
-        let (spent, known_for) = match self.asked(org).await {
-            Ok(spent) => (spent, self.known_for),
+        self.known.get_with_by_ref(org, self.known_now(org)).await.spent
+    }
+
+    async fn known_now(&self, org: &Org) -> Known {
+        match self.asked(org).await {
+            Ok(spent) => {
+                if spent {
+                    info!(organisation = org.as_str(), "the office's allowance for reading is spent, and its files wait");
+                }
+                Known { spent, lasts: self.known_for }
+            }
             Err(why) => {
                 warn!(organisation = org.as_str(), why, "the office's allowance for reading could not be asked, and its files are read");
-                (false, ASKED_AGAIN_AFTER_NO_ANSWER)
+                Known { spent: false, lasts: ASKED_AGAIN_AFTER_NO_ANSWER }
             }
-        };
-        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
-        if known.len() >= MOST_KNOWN {
-            known.retain(|_, (_, until)| *until > now);
         }
-        let before = known.insert(org.clone(), (spent, now + known_for)).map(|(spent, _)| spent);
-        if spent && before != Some(true) {
-            info!(organisation = org.as_str(), "the office's allowance for reading is spent, and its files wait");
-        }
-        spent
     }
 
     async fn asked(&self, org: &Org) -> Result<bool, &'static str> {
@@ -86,6 +104,7 @@ pub async fn spent() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     #[derive(Debug, Default)]
@@ -112,7 +131,7 @@ mod tests {
     #[tokio::test]
     async fn an_answer_is_remembered_for_a_while_and_no_answer_reads_on() -> Result<(), Box<dyn std::error::Error>> {
         let (web_app, route) = web_app().await?;
-        let allowances = Allowances::new(route, "token".to_owned())?;
+        let allowances = Allowances::new(route, Secret::from("token"))?;
         let (org, other) = (Org::parse("org_1")?, Org::parse("org_2")?);
         web_app.spent.store(true, Ordering::SeqCst);
         assert!(allowances.spent(&org).await && allowances.spent(&org).await);
@@ -123,9 +142,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_office_many_reads_ask_about_at_once_is_asked_of_the_web_app_once() -> Result<(), Box<dyn std::error::Error>> {
+        let (web_app, route) = web_app().await?;
+        let allowances = Allowances::new(route, Secret::from("token"))?;
+        let org = Org::parse("org_1")?;
+        let asked = futures::future::join_all((0..8).map(|_| allowances.spent(&org))).await;
+        assert_eq!(asked, vec![false; 8]);
+        assert_eq!(web_app.asked.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn a_read_learns_that_the_allowance_ran_out_while_it_spends() -> Result<(), Box<dyn std::error::Error>> {
         let (web_app, route) = web_app().await?;
-        let allowances = Allowances { known_for: Duration::ZERO, ..Allowances::new(route, "token".to_owned())? };
+        let allowances = Allowances { known_for: Duration::ZERO, ..Allowances::new(route, Secret::from("token"))? };
         let org = Org::parse("org_1")?;
         assert!(!spent().await, "outside the read of an office's file nothing is asked");
         let seen = watched(Some(&allowances), &org, async {

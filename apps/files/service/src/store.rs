@@ -1,4 +1,5 @@
 use crate::domain::Digest;
+use crate::provider::Secret;
 use bytes::Bytes;
 use futures::{Stream, StreamExt};
 use object_store::aws::AmazonS3Builder;
@@ -11,12 +12,14 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tracing::warn;
 
 const PARTS_IN_FLIGHT: usize = 4;
 const QUICK_RETRIES: usize = 2;
 const STALLED_AFTER: Duration = Duration::from_secs(30);
 const RESUMED_WITHIN: Duration = Duration::from_secs(30 * 60);
 const ROOM_UNIT: u64 = 1 << 20;
+const REACHABLE_PROBE: &str = "reachable";
 
 #[derive(Debug, Clone)]
 pub struct Store {
@@ -51,7 +54,7 @@ pub struct Bucket {
     pub name: String,
     pub region: String,
     pub access_key: String,
-    pub secret_key: String,
+    pub secret_key: Secret,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,7 +80,7 @@ impl Store {
             .with_bucket_name(&bucket.name)
             .with_region(&bucket.region)
             .with_access_key_id(&bucket.access_key)
-            .with_secret_access_key(&bucket.secret_key)
+            .with_secret_access_key(bucket.secret_key.exposed())
             .with_virtual_hosted_style_request(false)
             .with_client_options(
                 ClientOptions::new().with_allow_http(bucket.endpoint.starts_with("http://")).with_timeout_disabled().with_read_timeout(STALLED_AFTER),
@@ -92,26 +95,27 @@ impl Store {
         let mut upload = BufWriter::new(Arc::clone(&self.objects), Path::from(key)).with_max_concurrency(PARTS_IN_FLIGHT);
         let mut hash = Sha256::new();
         let mut size: u64 = 0;
-        let broken = loop {
-            match body.next().await {
-                None => break None,
-                Some(Err(broke)) => break Some(StoreError::Upload(broke.to_string())),
-                Some(Ok(piece)) => {
-                    size += piece.len() as u64;
-                    if size > limit {
-                        break Some(StoreError::TooLarge(limit));
-                    }
-                    hash.update(&piece);
-                    upload.put(piece).await?;
+        let written = async {
+            while let Some(piece) = body.next().await {
+                let piece = piece.map_err(|broke| StoreError::Upload(broke.to_string()))?;
+                size += piece.len() as u64;
+                if size > limit {
+                    return Err(StoreError::TooLarge(limit));
                 }
+                hash.update(&piece);
+                upload.put(piece).await?;
             }
-        };
-        if let Some(broken) = broken {
-            upload.abort().await?;
-            return Err(broken);
+            Ok(())
+        }
+        .await;
+        if let Err(written) = written {
+            if let Err(abort) = upload.abort().await {
+                warn!(key, error = %abort, "an upload that broke off could not be aborted; the bucket's lifecycle rule removes its parts");
+            }
+            return Err(written);
         }
         upload.shutdown().await.map_err(|error| object_store::Error::Generic { store: "S3", source: error.into() })?;
-        Ok(Kept { size: size as i64, sha256: Digest(hash.finalize().to_vec()) })
+        Ok(Kept { size: i64::try_from(size).unwrap_or(i64::MAX), sha256: Digest(hash.finalize().to_vec()) })
     }
 
     pub async fn held(&self, key: &str) -> Result<Held, StoreError> {
@@ -147,6 +151,13 @@ impl Store {
         Ok(self.objects.copy(&Path::from(from), &Path::from(to)).await?)
     }
 
+    pub async fn reachable(&self) -> Result<(), StoreError> {
+        match self.objects.head(&Path::from(REACHABLE_PROBE)).await {
+            Ok(_) | Err(object_store::Error::NotFound { .. }) => Ok(()),
+            Err(other) => Err(other.into()),
+        }
+    }
+
     pub async fn discard(&self, key: &str) -> Result<(), StoreError> {
         match self.objects.delete(&Path::from(key)).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
@@ -161,9 +172,9 @@ mod tests {
     use axum::Router;
     use axum::body::Body;
     use axum::extract::State;
-    use axum::http::{HeaderMap, Method, StatusCode, header};
+    use axum::http::{HeaderMap, Method, StatusCode, Uri, header};
     use axum::response::Response;
-    use axum::routing::get;
+    use axum::routing::{any, get};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::net::TcpListener;
 
@@ -225,8 +236,58 @@ mod tests {
         let routes = Router::new().route("/bucket/{*key}", get(object).head(object)).with_state(stored);
         tokio::spawn(async move { axum::serve(listener, routes).await });
         let bucket =
-            Bucket { endpoint, name: "bucket".to_owned(), region: "us-east-1".to_owned(), access_key: "key".to_owned(), secret_key: "secret".to_owned() };
+            Bucket { endpoint, name: "bucket".to_owned(), region: "us-east-1".to_owned(), access_key: "key".to_owned(), secret_key: Secret::from("secret") };
         Ok(Store::s3(&bucket, room)?)
+    }
+
+    #[derive(Clone, Default)]
+    struct Uploads {
+        aborted: Arc<AtomicUsize>,
+    }
+
+    async fn refusing_parts(State(uploads): State<Uploads>, method: Method, uri: Uri) -> Response {
+        let query = uri.query().unwrap_or_default();
+        let answer = match method {
+            Method::POST if query.contains("uploads") => Response::builder().body(Body::from(
+                "<InitiateMultipartUploadResult><Bucket>bucket</Bucket><Key>large</Key><UploadId>upload-1</UploadId></InitiateMultipartUploadResult>",
+            )),
+            Method::DELETE if query.contains("uploadId=upload-1") => {
+                uploads.aborted.fetch_add(1, Ordering::SeqCst);
+                Response::builder().status(StatusCode::NO_CONTENT).body(Body::empty())
+            }
+            _ => Response::builder().status(StatusCode::FORBIDDEN).body(Body::empty()),
+        };
+        answer.unwrap_or_default()
+    }
+
+    #[tokio::test]
+    async fn an_upload_whose_parts_the_store_refuses_is_aborted() -> Outcome {
+        let uploads = Uploads::default();
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let endpoint = format!("http://{}", listener.local_addr()?);
+        let routes = Router::new().route("/bucket/{*key}", any(refusing_parts)).with_state(uploads.clone());
+        tokio::spawn(async move { axum::serve(listener, routes).await });
+        let bucket =
+            Bucket { endpoint, name: "bucket".to_owned(), region: "us-east-1".to_owned(), access_key: "key".to_owned(), secret_key: Secret::from("secret") };
+        let store = Store::s3(&bucket, 1 << 30)?;
+        let pieces = futures::stream::iter((0..80).map(|_| Ok::<_, std::io::Error>(Bytes::from(vec![0; MIB]))));
+        assert!(store.keep("large", pieces, 1 << 30).await.is_err());
+        assert_eq!(uploads.aborted.load(Ordering::SeqCst), 1, "the parts already sent do not stay behind");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_store_that_answers_is_reachable_and_one_that_fails_is_not() -> Outcome {
+        let store = a_store(Stored::default(), 1 << 20).await?;
+        assert!(store.reachable().await.is_ok(), "a probe of a key nobody wrote is answered");
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let endpoint = format!("http://{}", listener.local_addr()?);
+        let failing = Router::new().route("/bucket/{*key}", any(|| async { StatusCode::FORBIDDEN }));
+        tokio::spawn(async move { axum::serve(listener, failing).await });
+        let bucket =
+            Bucket { endpoint, name: "bucket".to_owned(), region: "us-east-1".to_owned(), access_key: "key".to_owned(), secret_key: Secret::from("secret") };
+        assert!(Store::s3(&bucket, 1 << 20)?.reachable().await.is_err());
+        Ok(())
     }
 
     #[tokio::test]

@@ -63,6 +63,11 @@ impl Breakers {
         dependencies.into_iter().find(|dependency| open.get(*dependency).is_some_and(|known| known.until > now)).map(|dependency| dependency.waiting)
     }
 
+    pub fn open_now(&self) -> usize {
+        let now = Instant::now();
+        self.open().values().filter(|known| known.until > now).count()
+    }
+
     fn open(&self) -> MutexGuard<'_, HashMap<Dependency, Open>> {
         self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }

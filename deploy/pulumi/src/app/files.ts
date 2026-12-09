@@ -1,11 +1,12 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
-import { FILES_CONVERTING_AT_ONCE, FILES_DB_CONNECTIONS } from "../config/files";
+import { FILES_CONVERTING_AT_ONCE, filesDbConnections } from "../config/files";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { pullPolicyFor } from "../config/images";
 import { BACKFILL_POD, PORT, QDRANT } from "../constants";
 import { commonLabels } from "../platform/namespaces";
+import { scrapeAnnotations } from "../platform/scrape";
 import { type RolloutProfile, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
@@ -13,6 +14,8 @@ import { type AppSecrets, type AppWiring, BACKEND_URL, SECRET_NAME, backendQdran
 import { openrouterKeyEnv } from "./model-keys";
 import { posthogDeploymentEnv } from "./posthog-env";
 import { FILES_ADDRESS, filesUrl } from "./files-address";
+import { FILES_ALERT_RULES, filesAlertRules } from "./files-alerts";
+import { objectName } from "../names";
 import { API_TIER, CHAT_TIER } from "./tier-names";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -33,11 +36,13 @@ export const FILES = {
   modelCallsPerKey: 32,
   patience: 1,
   resources: {
-    requests: { cpu: "500m", memory: "512Mi" },
+    requests: { cpu: "500m", memory: `${MEMORY_GIB}Gi` },
     limits: { cpu: "2", memory: `${MEMORY_GIB}Gi` },
   },
   maxBytes: MEMORY_GIB * 1024 ** 3 * FILE_BYTES_PER_MEMORY,
 } as const;
+
+export const FILES_PROBES = { alive: "/livez", ready: "/readyz", metrics: "/metrics" } as const;
 
 export const FILES_ROLLOUT: RolloutProfile = {
   minReadySeconds: 10,
@@ -70,7 +75,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
         ]
       : []),
     { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
-    { name: "FILES_DB_CONNECTIONS", value: String(FILES_DB_CONNECTIONS) },
+    { name: "FILES_DB_CONNECTIONS", value: String(filesDbConnections()) },
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
     { name: "FILES_MAX_BYTES", value: String(FILES.maxBytes) },
     { name: "FILES_PAGES_AT_ONCE", value: String(FILES.pagesAtOnce) },
@@ -95,6 +100,7 @@ export interface Files {
   deployment: k8s.apps.v1.Deployment;
   service: k8s.core.v1.Service;
   pdb: k8s.policy.v1.PodDisruptionBudget;
+  alerts: k8s.core.v1.ConfigMap;
   url: pulumi.Output<string>;
 }
 
@@ -113,7 +119,7 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
         selector: { matchLabels: labels },
         ...surgeRollout(FILES_ROLLOUT),
         template: {
-          metadata: { labels, annotations: secretChecksumAnnotations(secrets.checksum) },
+          metadata: { labels, annotations: { ...secretChecksumAnnotations(secrets.checksum), ...scrapeAnnotations(port, FILES_PROBES.metrics) } },
           spec: {
             enableServiceLinks: false,
             automountServiceAccountToken: false,
@@ -132,9 +138,9 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
                 ports: [{ containerPort: port, name: "http" }],
                 env: filesEnv(w),
                 resources: scaledCpuRequest(FILES.resources),
-                startupProbe: { httpGet: { path: "/healthz", port }, periodSeconds: 5, failureThreshold: 60 },
-                readinessProbe: { httpGet: { path: "/healthz", port }, periodSeconds: 10 },
-                livenessProbe: { httpGet: { path: "/healthz", port }, periodSeconds: 20, failureThreshold: 3 },
+                startupProbe: { httpGet: { path: FILES_PROBES.alive, port }, periodSeconds: 5, failureThreshold: 60 },
+                readinessProbe: { httpGet: { path: FILES_PROBES.ready, port }, periodSeconds: 10 },
+                livenessProbe: { httpGet: { path: FILES_PROBES.alive, port }, periodSeconds: 20, failureThreshold: 3 },
               },
             ],
           },
@@ -154,5 +160,13 @@ export function installFiles(w: AppWiring, cfg: DeployConfig, secrets: AppSecret
   );
 
   const pdb = installPdb(name, w.namespace, w.provider, labels, [deployment]);
-  return { deployment, service, pdb, url: pulumi.output(filesUrl()) };
+  const alerts = new k8s.core.v1.ConfigMap(
+    FILES_ALERT_RULES,
+    {
+      metadata: { name: FILES_ALERT_RULES, namespace: w.namespace, labels: commonLabels("files-alerts") },
+      data: { "files.rules.yaml": filesAlertRules(objectName("namespace")) },
+    },
+    { provider: w.provider },
+  );
+  return { deployment, service, pdb, alerts, url: pulumi.output(filesUrl()) };
 }

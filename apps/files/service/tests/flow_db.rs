@@ -163,3 +163,45 @@ async fn flow_db_a_document_remembers_when_it_began_to_wait_until_it_is_read() -
     assert_eq!(since().await?, None, "a read that ends forgets the wait");
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_the_work_is_counted_by_state_for_the_meters() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let read = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", read, file, "Plan.pdf").await?;
+    world.claimed(read).await?;
+    let queued = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", queued, file, "Schnitt.pdf").await?;
+
+    let counted = world.db.counted().await?;
+
+    assert_eq!((counted.queued, counted.working, counted.waiting, counted.failed), (1, 1, 0, 0), "{counted:?}");
+    assert!(counted.oldest_queued_seconds >= 0.0, "{counted:?}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_statement_that_waits_on_a_lock_gives_up_after_thirty_seconds() -> Fallible<()> {
+    let world = World::open().await?;
+    let org = "org_waits";
+    let mut holder = world.pool.acquire().await?;
+    sqlx::query("SELECT pg_advisory_lock(hashtextextended($1, 0))").bind(org).execute(&mut *holder).await?;
+    let id = FileId(Uuid::new_v4());
+    let admission = Admission {
+        id,
+        org: Org::parse(org)?,
+        home: Home::parse("project:one")?,
+        media: "application/pdf".to_owned(),
+        size: 4,
+        sha256: Digest(vec![0; 32]),
+        key: format!("{org}/{}", id.0),
+        limit: Some(1 << 30),
+    };
+
+    let waited = tokio::time::timeout(Duration::from_secs(60), world.db.admit(&admission)).await?;
+
+    let refused = waited.err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(refused.contains("statement timeout"), "{refused}");
+    Ok(())
+}

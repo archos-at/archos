@@ -1,11 +1,14 @@
 use crate::db::Db;
 use crate::domain::{Document, Failure, Outcome};
+use crate::health::Heartbeat;
+use crate::meters;
 use crate::outbox::Outbox;
 use crate::patience::Patience;
 use crate::work::{self, Hands};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Notify, Semaphore, watch};
+use tokio::time::Instant;
 use tracing::{error, info};
 
 const BEATS_PER_LEASE: u32 = 3;
@@ -19,12 +22,14 @@ pub struct Runner {
     pub at_once: usize,
     pub lease: Duration,
     pub patience: Patience,
+    pub heartbeat: Heartbeat,
 }
 
 impl Runner {
     pub async fn run(self, mut stop: watch::Receiver<bool>) {
         let free = Arc::new(Semaphore::new(self.at_once));
         while !*stop.borrow() {
+            self.heartbeat.beat();
             work::probe(&self.hands).await;
             let claimed = match self.hands.db.claim(free.available_permits() as i64, self.lease).await {
                 Ok(claimed) => claimed,
@@ -77,17 +82,22 @@ async fn carry_out(document: &Document, hands: &Hands, lease: Duration, mut stop
         }
     };
     tokio::pin!(stopping);
+    let started = Instant::now();
     let outcome = loop {
         tokio::select! {
             outcome = &mut working => break outcome,
             () = &mut stopping => break Outcome::Released,
             () = tokio::time::sleep(lease / BEATS_PER_LEASE) => match hands.db.extend(document, lease).await {
                 Ok(true) => {}
-                Ok(false) => return,
+                Ok(false) => {
+                    meters::lease_lost();
+                    return;
+                }
                 Err(error) => error!(document = %document.id.0, %error, "lease could not be extended"),
             },
         }
     };
+    meters::read_settled(outcome.name(), started.elapsed());
     match hands.db.settle(document, &outcome).await {
         Ok(true) => info!(document = %document.id.0, outcome = outcome.name(), "work settled"),
         Ok(false) => info!(document = %document.id.0, "work was taken over by another claim"),
