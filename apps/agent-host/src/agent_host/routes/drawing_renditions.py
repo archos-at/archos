@@ -17,6 +17,7 @@ from agent.drawings.dxf_source import read_dxf
 from agent_host.drawings.dxf_pdf import EmptyDrawingError
 from agent_host.drawings.dxf_pdf import render_pdf
 
+from .internal_auth import FILES_CALLBACK_TOKENS
 from .internal_auth import _require_internal_token
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ def add_drawing_rendition_routes(router: APIRouter) -> None:
         response_class=Response,
     )
     async def render_dxf(request: Request) -> Response:
-        _require_internal_token(request)
+        _require_internal_token(request, FILES_CALLBACK_TOKENS)
         declared = request.headers.get("content-length", "")
         if declared.isdigit() and int(declared) > MAX_DXF_BYTES:
             raise HTTPException(status_code=413, detail="The DXF file is too large to draw")

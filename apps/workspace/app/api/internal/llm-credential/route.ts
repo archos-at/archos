@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { internalApiRoute, parseQuery } from '@/lib/api/handler'
+import { FILES_CALLBACK_TOKENS } from '@/lib/internal-auth'
 import { withTenant } from '@/lib/db/tenant-context'
 import { resolveActiveCredentialForBackend } from '@/lib/llm-credentials/service'
 
@@ -20,5 +21,5 @@ export const GET = internalApiRoute(
       { headers: { 'Cache-Control': 'no-store' } }
     )
   },
-  { tenancy: { fromPayload: '?organizationId' } }
+  { tokenEnv: FILES_CALLBACK_TOKENS, tenancy: { fromPayload: '?organizationId' } }
 )

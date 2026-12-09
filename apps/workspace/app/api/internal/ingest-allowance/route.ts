@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { internalApiRoute, parseQuery } from '@/lib/api/handler'
+import { FILES_CALLBACK_TOKENS } from '@/lib/internal-auth'
 import { getIngestAllowance } from '@/lib/budgets/ingest-allowance'
 import { withTenant } from '@/lib/db/tenant-context'
 
@@ -15,5 +16,5 @@ export const GET = internalApiRoute(
     const { spent } = await withTenant({ organizationId }, () => getIngestAllowance(organizationId))
     return NextResponse.json({ spent }, { headers: { 'Cache-Control': 'no-store' } })
   },
-  { tenancy: { fromPayload: '?organizationId' } }
+  { tokenEnv: FILES_CALLBACK_TOKENS, tenancy: { fromPayload: '?organizationId' } }
 )

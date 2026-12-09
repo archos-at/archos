@@ -87,7 +87,7 @@ export type InternalTenancy =
 
 export interface InternalRouteOptions extends FixedAuthzRouteOptions {
   readonly tenancy: InternalTenancy
-  readonly tokenEnv?: InternalTokenEnv
+  readonly tokenEnv?: InternalTokenEnv | readonly InternalTokenEnv[]
   readonly auth?: never
 }
 

@@ -199,7 +199,7 @@ impl World {
         let log = std::fs::File::create(format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR")))?;
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
-            ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", AGENT.to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),

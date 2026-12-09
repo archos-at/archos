@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from agent.common.files_contract import Document
 
+from .internal_auth import FILES_CALLBACK_TOKENS
 from .internal_auth import _require_internal_token
 
 logger = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ def add_documents_learned_routes(router: APIRouter) -> None:
     async def documents_learned(
         request: Request, body: Any = Body(...), x_organization_id: str | None = Header(default=None)
     ) -> dict[str, Any]:
-        _require_internal_token(request)
+        _require_internal_token(request, FILES_CALLBACK_TOKENS)
         told = body.get("documents") if isinstance(body, dict) else None
         if not isinstance(told, list):
             raise HTTPException(status_code=422, detail="The body is not a Changed push of the file service")
