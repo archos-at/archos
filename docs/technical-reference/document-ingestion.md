@@ -84,6 +84,12 @@ file. The file service reads them itself and makes their PDF form; the web app
 queues no conversion and calls no converter. A reader who asks for the PDF form
 of such a file gets it from the service (`files.link` with `form: 'pdf'`).
 
+A workbook (`xlsx`, `xlsm`) is read from its cells. Its parts are first copied
+under local ZIP headers written from the central directory (`read/kind/sheet.rs`):
+calamine refuses a part whose local header differs from the directory in any
+field, the modified time included, and some exporters write the save time only
+into the local headers, which Excel and LibreOffice read without complaint.
+
 ---
 
 ## Step 3: Declaration
