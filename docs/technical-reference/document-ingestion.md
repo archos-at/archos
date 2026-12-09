@@ -324,6 +324,17 @@ key is asked once and the answer is kept on it (`rememberReading`).
 | `held` | `quarantined`, with the verdict on the row and a quarantine decision recorded |
 | `failed` | `failed`, with a message, a failure category and whether it can be read again |
 
+A failure the web app records itself (`markDocumentIngestFailed`: `dispatch_failed`,
+`allowance_spent`, `extraction_failed`, or a service reason met at the
+declaration, `refused` or `bytes_missing`) stores the category and the
+retryable its reason has in `READING_FAILURES`' table (`bff/documents/reading-failure.ts`):
+the service's reasons as the service reads them again, `dispatch_failed`
+`transient`, `allowance_spent` `configuration`, and `extraction_failed`
+`unknown`, because it covers a file that is no IFC model as well as a job that
+died; all three may be read again. The same table gives the category of a
+service's `failed` state, whose retryable is the service's `read_again`. No
+reason is stored without both (`repository/failing.spec.ts`).
+
 A row that is `completed` and is only being placed again (same file, same round:
 a move or a rename) stays `completed` while the service works. The service asks
 no model for it: a change of folder or facts rewrites the passages' fields; a
