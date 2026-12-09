@@ -991,7 +991,7 @@ export const files = {
       rowType: 'File type {extension} not accepted',
       rowImage: 'Image: no image recognition set up',
       rowTooLarge: '{size}, the limit is {limit}',
-      empty: '{count, plural, one {# file is} other {# files are}} empty (0 bytes): upload {count, plural, one {it} other {them}} again',
+      empty: '{count, plural, one {# file is} other {# files are}} empty (0 bytes): upload the {count, plural, one {file} other {files}} again',
       rowEmpty: 'Empty (0 bytes), upload it again',
     },
     revision: {
