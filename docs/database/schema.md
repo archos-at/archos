@@ -301,8 +301,9 @@ export const documents = pgTable('documents', {
   // (migration 0048); only a move that keeps both documents rewrites it.
   filename: text('filename').notNull(),
   displayName: text('display_name'),
-  // The file the file service holds for this document (migration 0308).
-  fileId: uuid('file_id').notNull(),
+  // The file the file service holds for this document (migration 0308);
+  // NULL on a row of before the switch whose object the copy job found gone.
+  fileId: uuid('file_id'),
   // The revision of the last state the file service told about this row.
   filesRevision: bigint('files_revision', { mode: 'number' }).notNull().default(0),
   collectionName: text('collection_name').notNull(),
@@ -353,9 +354,9 @@ export const documents = pgTable('documents', {
 | `authored_by_ref_kind` | `text` | | **Migration `0066`**: what kind of identifier `authored_by_ref` holds — `agent_run` (a backend async job id in the `agent_host` job store) or `answer_artifact` (one artifact inside one chat answer). `NULL` for everything a person uploaded. Derived from `authored_by_producer` by the one filing path (`GENERATED_DOCUMENT_PRODUCER_REF_KINDS`), never chosen at a call site, so a producer and the kind of identity it files under cannot disagree. No CHECK on the value, so a further kind is a TypeScript change — the `authored_by`/`scope` arrangement. It is ALSO the WorkOS audit target type on `document.generated`, so a kind added to `AUTHORED_REF_KINDS` owes an entry in `lib/audit/schemas.mjs` — without it WorkOS rejects the event, and because that emit throws, the rejection unfiles the document rather than losing a log line. Backfilled from the producer by `0066`, which refuses to run rather than guess a kind for a producer it does not know. |
 | `filename` | `text` | NOT NULL | Original filename — the document's IDENTITY, not its label. It addresses the SeaweedFS object and, as `(collection_name, filename)`, every chunk the retrieval index holds for the document, so it is written at upload and never updated. A document the agent wrote whose versions may be **published** carries the namespace `piloti/<document id>/<name>` from creation (ADR-0054, `lib/documents/agent-namespace.ts`), so a model-chosen title cannot collide with a person's upload; the OBJECT key is built from the bare name and stays flat, and the ingest dispatch states this column as `file_name` rather than letting the backend derive it from the key. |
 | `display_name` | `text` | | **Migration `0048`**: what a reader sees, once somebody has renamed the document. `NULL` = never renamed → show `filename`, which is what every earlier row means (no backfill). Resolve the pair with `documentDisplayName` (`lib/documents/display-name`) rather than reading the column directly. Written by `PATCH /api/documents/{id}`, which also mirrors the value onto the backend metadata store's `display_title` so citation chips follow the rename without a re-ingestion. Renaming `filename` instead would orphan the document's chunks — the migration spells out why. |
-| `file_id` | `uuid` | NULL only on a row of before the switch, until the copy job names its file (or finds its object gone) | **Migration `0308`**: the file the file service (`apps/files`) holds for this document. Every read, link and declaration names it; the web app holds no object key. |
+| `file_id` | `uuid` | NULL only on a row of before the switch, until the copy job names its file, and for good when it finds its object gone (the row then fails `bytes_missing`) | **Migration `0308`**: the file the file service (`apps/files`) holds for this document. Every read, link and declaration names it, through `fileOf`, which answers `410 FILE_MISSING` for a NULL one; the web app holds no object key. |
 | `files_revision` | `bigint` | NOT NULL, DEFAULT `0` | **Migration `0308`**: the `revision` of the last state the file service told about this row. A state is applied only when its revision is larger (`applyFilesState`, `lib/documents/repository/reconcile.ts`), so a late or repeated push changes nothing. |
-| `storage_key` | `text` | nullable since `0308` | Where the bytes of a row of before the switch sat in the object store; no longer written or read by the web app. Dropped by the migration that makes `file_id` NOT NULL. |
+| `storage_key` | `text` | nullable since `0308` | Where the bytes of a row of before the switch sat in the object store; no longer written or read by the web app. No longer read once the copy job has run. |
 | `storage_bucket` | `text` | | **ADR-0043** (migration `0033`): the S3 bucket of a row of before the switch; `NULL` meant the deployment's shared bucket. No longer written or read by the web app; dropped with `storage_key`. |
 | `collection_name` | `text` | NOT NULL | The retrieval collection holding the document's chunks. For a project document it is the project's `collection_name`, **or, under a restricted folder, that folder's own collection** `<project collection>_r<12 hex of the folder id>` (ADR-0087). Which one is a function of the folder tree: `lib/projects/collection-placement.ts` moves rows when the tree changes: it re-points the row and declares the document to the file service with the new scope, which moves what it already read. |
 | `file_size` | `integer` | | Size in bytes |
@@ -431,7 +432,8 @@ adds the plain `document_versions_document_id_fkey`, `document_id → documents
 upload recording its version for a document deleted first,
 `DocumentDeletedError`, a 409), `version_number`, `state`, `file_id`
 (migration `0308`; `storage_key` and `storage_bucket` stay nullable for rows of
-before the switch), `content_type`, `file_size`, `content_hash`,
+before the switch; `file_id` NULL for good on one whose object the copy job
+found gone, whose reads answer `410 FILE_MISSING`), `content_type`, `file_size`, `content_hash`,
 `submitted_by`/`_at`, `reviewed_by`/`_at`, `approved_by`/`_at`,
 `published_by`/`_at`, `review_comment`, `created_by`,
 `origin_conversation_id` (migration `0084`), `submitted_by_actor` (migration
@@ -1032,14 +1034,16 @@ Nine tables, one job each:
   the file id `uuidv5(org, bucket, key)` (`PUT /v1/files/{id}?adopt=&adopt_bucket=`:
   stored, then deleted at the old key), names it on the row and clears the key.
   Two rows on one object get one file. A row whose object is gone loses its key
-  and the bytes' facts its CHECKs tie to them; a row whose CHECKs refuse bytes
+  and the bytes' facts its CHECKs tie to them, and keeps `file_id` NULL; a
+  document among them fails `bytes_missing` in the same update unless it is
+  quarantined (migration 0312 does the same for the rows an earlier run left); a row whose CHECKs refuse bytes
   (a mail or part that ended since migration 0309) has the moved file forgotten
   and loses its key. The documents it named are declared to the file service at
   once and read again in bulk, read ones too, since the service holds no pages
   of a reading from before it (`READ_BY_THE_SERVICE`). When the office's
   allowance is spent, a document that was read keeps its reading and only an
   unread one fails `allowance_spent`. The same run moves each base-corpus PDF (`base-corpus/<name>` in the
-  shared bucket) under its `file_id_of`. `--check` fails while a key is left.
+  shared bucket) under its `file_id_of`. `--check` fails while a key is left. Without `--apply` it changes nothing and logs, per store, how many rows hold a key and how many of their objects are gone (`GET …?store=&after=`, which asks the file service `GET /v1/adoptable` for each).
 - **Legal hold.** `BEFORE DELETE` triggers on `inbound_mails`,
   `mail_thread_entries` and `mail_thread_entry_attachments`
   (`grid_refuse_held_project_row_delete`) refuse with SQLSTATE `GLH01` when

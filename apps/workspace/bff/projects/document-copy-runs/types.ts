@@ -10,6 +10,7 @@ export type DocumentCopyRunStatus = (typeof DOCUMENT_COPY_RUN_STATUSES)[number]
 export const COPY_REFUSALS = [
   'forbidden',
   'gone',
+  'file_missing',
   'held',
   'licensed',
   'ifc_restricted',

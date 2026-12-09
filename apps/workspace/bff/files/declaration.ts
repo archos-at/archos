@@ -21,6 +21,7 @@ import { findPublishedVersion } from '../documents/version-repository'
 import { enqueueJob } from '../jobs-queue/enqueue'
 import { findOpenJobId } from '../jobs-queue/repository'
 import { filesScreeningFor } from '../upload-screening/service'
+import { fileOf } from '../documents/file-of'
 import type {
   FilesDeclaredAs,
   FilesDocument,
@@ -76,9 +77,9 @@ function planOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring
   const wanted = wantedOf(row, textHeld, declaring)
   const ifc = isIfcFilename(document.filename)
   const extract = ifc && wanted === 'searchable' && (declaring.readAgain || document.status === 'uploaded' || row.digestFileId === null)
-  if (extract) return 'extract'
+  if (extract) return document.fileId ? 'extract' : 'no file'
   const agentFile = document.authoredBy === 'user' ? null : row.publishedFileId
-  const file = (ifc ? row.digestFileId : null) ?? agentFile ?? row.ownFileId
+  const file = (ifc ? row.digestFileId : null) ?? agentFile ?? document.fileId
   if (!file) return 'no file'
   const judgedHash = agentFile ? row.publishedContentHash : document.contentHash
   const round = declaredRoundOf(document) + (declaring.readAgain && wanted === 'searchable' ? 1 : 0)
@@ -125,11 +126,11 @@ async function factsOf(organizationId: string, planned: Planned, projects: Map<s
   return facts
 }
 
-async function startExtraction(organizationId: string, row: DeclarableDocument): Promise<void> {
+async function startExtraction(organizationId: string, row: DeclarableDocument, fileId: string): Promise<void> {
   const { document } = row
   await markDocumentProcessing(document.id, organizationId)
   await withTenant({ organizationId }, async () => {
-    const matching = { documentId: document.id, fileId: document.fileId }
+    const matching = { documentId: document.id, fileId }
     const open = await findOpenJobId({ kind: 'bim_extract', organizationId, matching })
     const jobId =
       open ??
@@ -137,7 +138,7 @@ async function startExtraction(organizationId: string, row: DeclarableDocument):
         await enqueueJob({
           kind: 'bim_extract',
           organizationId,
-          payload: { projectId: document.projectId, documentId: document.id, filename: document.filename, fileId: document.fileId },
+          payload: { projectId: document.projectId, documentId: document.id, filename: document.filename, fileId },
         })
       ).jobId
     await setDocumentBackgroundJob(document.id, organizationId, jobId)
@@ -186,7 +187,7 @@ export async function declareDocuments(
   for (const row of rows) {
     const plan = planOf(row, textHeld.has(row.document.id), declaring)
     if (plan === 'extract') {
-      if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row)
+      if (!(keepsItsReading(row) && (await allowanceSpent()))) await startExtraction(organizationId, row, fileOf(row.document))
     } else if (plan === 'no file') {
       await markDocumentIngestFailed(row.document.id, organizationId, 'bytes_missing')
     } else if (plan) planned.push(plan)

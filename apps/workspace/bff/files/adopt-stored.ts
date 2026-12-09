@@ -4,12 +4,17 @@ import { v5 as uuidv5 } from 'uuid'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess, withSystemReader } from '@/lib/db/tenant-context'
 import { declareOrLeaveToReconcile } from '@/lib/documents/declare-changed'
+import { statusesAccepting } from '@/lib/documents/reading-lifecycle'
+import type { ReadingFailure } from '@/lib/documents/reading-failure'
 import { FEEDBACK_HOME, projectHome } from './blobs'
 import { FilesRefusal, files } from './client'
 import type { Declaring } from './declaration'
 import { homeOf, type Housed } from './home'
 
 export const ADOPTED_AT_ONCE = 100
+export const PROBED_AT_ONCE = 200
+const PROBES_AT_A_TIME = 8
+const NO_FILE: ReadingFailure = 'bytes_missing'
 
 export const READ_BY_THE_SERVICE: Declaring = { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true }
 
@@ -28,12 +33,13 @@ export interface ObjectStore {
   heldAs?: 'one of many'
   clearedWithKey?: readonly string[]
   clearedWhenGone?: readonly string[]
+  failsReadingWhenGone?: true
   declares?: true
 }
 
 export const STORES: readonly ObjectStore[] = [
   { table: 'bim_models', key: 'index_storage_key', bucket: `t.index_storage_bucket`, file: 'index_file_id', media: `'application/json'`, housing: 'its document', clearedWithKey: ['index_storage_bucket'], declares: true },
-  { table: 'documents', key: 'storage_key', bucket: `t.storage_bucket`, file: 'file_id', media: `coalesce(t.content_type, 'application/octet-stream')`, housing: 'document itself', declares: true },
+  { table: 'documents', key: 'storage_key', bucket: `t.storage_bucket`, file: 'file_id', media: `coalesce(t.content_type, 'application/octet-stream')`, housing: 'document itself', failsReadingWhenGone: true, declares: true },
   { table: 'document_versions', key: 'storage_key', bucket: `t.storage_bucket`, file: 'file_id', media: `coalesce(t.content_type, 'application/octet-stream')`, housing: 'its document', declares: true },
   { table: 'annotation_photos', key: 'storage_key', bucket: `t.bucket`, file: 'file_id', media: 't.content_type', housing: 'its document' },
   {
@@ -78,6 +84,14 @@ export const STORES: readonly ObjectStore[] = [
   },
   { table: 'mail_imports', key: 'staging_key', bucket: `t.staging_bucket`, file: 'part_file_ids', media: `'application/octet-stream'`, housing: 'its project', heldAs: 'one of many' },
 ]
+
+export interface StoreProbe {
+  store: string
+  probed: number
+  gone: number
+  failed: number
+  after: string | null
+}
 
 export interface StoreCount {
   store: string
@@ -138,14 +152,15 @@ async function counted(store: ObjectStore): Promise<number> {
   return Number(row?.n ?? 0)
 }
 
-async function heldRows(store: ObjectStore, limit: number): Promise<Held[]> {
+async function heldRows(store: ObjectStore, limit: number, after: string | null = null): Promise<Held[]> {
   const table = sql.identifier(store.table)
   const { columns, joined } = housingOf(store)
+  const past = after ? sql`AND t.id > ${after}::uuid` : sql``
   return [
     ...(await getDb().execute<Held>(sql`
     SELECT t.id::text AS id, t.organization_id, t.${sql.identifier(store.key)} AS key, ${sql.raw(store.bucket)} AS bucket, ${sql.raw(store.media)} AS media, ${columns}
     FROM ${table} t ${joined}
-    WHERE ${waiting(store)}
+    WHERE ${waiting(store)} ${past}
     ORDER BY t.id
     LIMIT ${limit}`)),
   ]
@@ -153,6 +168,21 @@ async function heldRows(store: ObjectStore, limit: number): Promise<Held[]> {
 
 function cleared(columns: readonly string[]): SQL[] {
   return columns.map((named) => sql`${sql.identifier(named)} = NULL`)
+}
+
+function readingFailed(): SQL[] {
+  const failing = sql`status IN (${sql.join(statusesAccepting('fail').map((status) => sql`${status}`), sql`, `)})`
+  return [
+    sql`error_message = CASE WHEN ${failing} THEN ${NO_FILE} ELSE error_message END`,
+    sql`ingest_failure_category = CASE WHEN ${failing} THEN NULL ELSE ingest_failure_category END`,
+    sql`ingest_retryable = CASE WHEN ${failing} THEN NULL ELSE ingest_retryable END`,
+    sql`updated_at = CASE WHEN ${failing} THEN now() ELSE updated_at END`,
+    sql`status = CASE WHEN ${failing} THEN 'failed' ELSE status END`,
+  ]
+}
+
+function goneSets(store: ObjectStore): SQL[] {
+  return [...cleared(store.clearedWhenGone ?? []), ...(store.failsReadingWhenGone ? readingFailed() : [])]
 }
 
 export async function settle(store: ObjectStore, row: Pick<Held, 'id' | 'key'>, fileId: string | null): Promise<void> {
@@ -163,7 +193,7 @@ export async function settle(store: ObjectStore, row: Pick<Held, 'id' | 'key'>, 
   const sets = [
     sql`${key} = NULL`,
     ...cleared(store.clearedWithKey ?? []),
-    ...(fileId ? [sql`${file} = ${held}`] : cleared(store.clearedWhenGone ?? [])),
+    ...(fileId ? [sql`${file} = ${held}`] : goneSets(store)),
   ]
   await getDb().execute(sql`UPDATE ${table} SET ${sql.join(sets, sql`, `)} WHERE id = ${row.id}::uuid AND ${key} = ${row.key}`)
 }
@@ -216,6 +246,34 @@ async function adoptStore(store: ObjectStore, batch: number, declared: Map<strin
   }
   count.after = await counted(store)
   return count
+}
+
+async function probed(row: Held): Promise<'there' | 'gone' | 'failed'> {
+  try {
+    return (await files.adoptable(row.organization_id, { key: row.key, bucket: row.bucket })) ? 'there' : 'gone'
+  } catch (error) {
+    if (!(error instanceof FilesRefusal)) throw error
+    console.error(`[files] the old object of row ${row.id} could not be asked for:`, error.message)
+    return 'failed'
+  }
+}
+
+export function storeNamed(named: string): ObjectStore | null {
+  return STORES.find((store) => name(store) === named) ?? null
+}
+
+export async function probeStoredObjects(store: ObjectStore, after: string | null, batch: number = PROBED_AT_ONCE): Promise<StoreProbe> {
+  const rows = await withPlatformAccess('the switch to the file service: asking whether the objects rows still name by an old key are there', () =>
+    heldRows(store, batch, after),
+  )
+  const probe: StoreProbe = { store: name(store), probed: rows.length, gone: 0, failed: 0, after: null }
+  for (let at = 0; at < rows.length; at += PROBES_AT_A_TIME) {
+    for (const outcome of await Promise.all(rows.slice(at, at + PROBES_AT_A_TIME).map(probed))) {
+      if (outcome !== 'there') probe[outcome] += 1
+    }
+  }
+  probe.after = rows.length === batch ? (rows.at(-1)?.id ?? null) : null
+  return probe
 }
 
 export async function storedObjectsLeft(): Promise<StoreCount[]> {

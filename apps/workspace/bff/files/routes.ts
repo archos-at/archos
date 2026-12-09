@@ -1,4 +1,5 @@
 import type {
+  FilesAdoptableObjectData,
   FilesBytesData,
   FilesDeclareData,
   FilesDeclareManyData,
@@ -39,6 +40,7 @@ interface FilesOperations {
   forget_home: FilesForgetHomeData
   pdf: FilesPdfData
   usage: FilesUsageData
+  adoptable_object: FilesAdoptableObjectData
   zip: FilesZipData
 }
 
@@ -61,6 +63,7 @@ export const FILES_ROUTES = {
   forget_home: { method: 'DELETE', path: '/v1/homes/{home}' },
   pdf: { method: 'POST', path: '/v1/pdf' },
   usage: { method: 'GET', path: '/v1/usage' },
+  adoptable_object: { method: 'GET', path: '/v1/adoptable' },
   zip: { method: 'POST', path: '/v1/zip' },
 } as const satisfies {
   [Route in keyof FilesOperations]: { method: 'GET' | 'PUT' | 'POST' | 'DELETE'; path: FilesOperations[Route]['url'] }

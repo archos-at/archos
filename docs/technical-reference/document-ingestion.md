@@ -117,8 +117,11 @@ release or a re-screen moves it, and both set it to `uploaded` first.
 
 A document whose row names no file is not declared either: its bytes never
 reached the file service (`documents.file_id` is NULL on a row from before the
-switch whose object the copy job found gone, `adopt-stored.ts`). The row fails
-`bytes_missing`, so „Erneut lesen“ on it ends in a failure the person sees.
+switch whose object the copy job found gone, `adopt-stored.ts`). The copy job
+fails the row `bytes_missing` in the same update (migration 0312 for the rows an
+earlier run left), so the list says „Die gespeicherte Datei dieses Dokuments
+fehlt. Bitte laden Sie sie erneut hoch.“, and every read of its bytes answers
+`410 FILE_MISSING` ([`bff-routes.md`](../api/bff-routes.md)).
 
 Before sending, the web app writes on the row which file, round and content hash
 it declared (`metadata.filesFile`, `filesRound`, `ingestContentHash`;

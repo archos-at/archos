@@ -9,6 +9,7 @@ from typing import Any
 
 from agent import project_context
 from agent.common import bff_http
+from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
@@ -211,7 +212,7 @@ def _bytes(located: StoredFile) -> bytes:
 _REASONS = {
     "refused": "'{name}' is not a file this conversation may read.",
     "unreachable": "The document service could not be reached; try again shortly.",
-    "missing": "'{name}' has no stored file yet.",
+    "missing": MISSING_FILE_MESSAGE,
     "no_store": "This deployment cannot read stored files (the file service is not configured).",
     "no_organization": "This run names no office, so no stored file can be read.",
     "too_large": "The PDF is larger than 150 MB; ask for the sheet in question as its own file.",

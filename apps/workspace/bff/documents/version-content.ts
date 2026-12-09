@@ -15,12 +15,14 @@ import { findProjectCollectionName } from '@/lib/projects/repository'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
-import { files, FilesRefusal } from '@/lib/files/client'
+import { files } from '@/lib/files/client'
 import { declareDocuments } from '@/lib/files/declaration'
 import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { getAccessibleDocument } from './access'
 import { contentDisposition } from './content-disposition'
+import { answered } from './file-answers'
+import { fileOf } from './file-of'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
 import { resolveDocumentBranding, type DocumentBranding } from './branding'
 import { contentDigest } from './content-digest'
@@ -158,18 +160,13 @@ export async function writeVersionContent(input: WriteVersionContentInput): Prom
       contentHash: version.contentHash,
     })
   }
-  if (outcome.previousFileUnnamed) await forgetFile(organizationId, version.fileId)
+  if (outcome.previousFileUnnamed && version.fileId) await forgetFile(organizationId, version.fileId)
   publishShelfChanged(organizationId, documentShelf(document))
   return outcome.version
 }
 
-async function storedBytes(organizationId: string, fileId: string): Promise<Response> {
-  try {
-    return await files.bytes(organizationId, fileId)
-  } catch (error) {
-    if (error instanceof FilesRefusal && error.refused.error === 'no_such_file') throw new NotFoundError('Version not found')
-    throw error
-  }
+async function storedBytes(organizationId: string, version: Pick<DocumentVersion, 'fileId'>): Promise<Response> {
+  return answered(files.bytes(organizationId, fileOf(version)))
 }
 
 type VersionScreening = Pick<DocumentVersion, 'state' | 'contentHash' | 'screenedHash'>
@@ -208,7 +205,7 @@ async function fetchVersionText(
     ? versionBytesPassedScreening(document, version)
     : await mayReceiveVersionBytes(session, document, version)
   if (!passed) throw new NotFoundError('Version not found')
-  return { document, text: await (await storedBytes(session.organizationId, version.fileId)).text() }
+  return { document, text: await (await storedBytes(session.organizationId, version)).text() }
 }
 
 export async function readVersionContent(
@@ -242,7 +239,7 @@ export async function streamVersionFile(
   if (!version || !TIMELINE_BYTES_STATES.has(version.state)) throw new NotFoundError('Version not found')
   if (!(await mayReceiveVersionBytes(session, document, version))) throw new NotFoundError('Version not found')
 
-  const stored = await storedBytes(session.organizationId, version.fileId)
+  const stored = await storedBytes(session.organizationId, version)
   await recordDocumentAccess(session, document, 'version', { versionId })
 
   const contentType = version.contentType ?? document.contentType ?? ''
@@ -338,7 +335,7 @@ export async function readVersionForService(
     contentType: version.contentType,
     filename: document.filename,
     displayName: documentDisplayName(document),
-    content: await (await storedBytes(organizationId, version.fileId)).text(),
+    content: await (await storedBytes(organizationId, version)).text(),
     drewOnRestrictedFolder,
   }
 }

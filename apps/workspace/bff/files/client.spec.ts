@@ -74,6 +74,22 @@ describe('the file service client', () => {
     await expect(files.adopt(ORGANIZATION, FILE, adopted)).rejects.toBeInstanceOf(FilesRefusal)
   })
 
+  it('asks whether an object waits under an old key without moving it, and tells a gone one apart', async () => {
+    const old = { key: 'org/one/project/p/plan.pdf', bucket: 'grid-org-one' }
+    const fetched = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetched)
+
+    expect(await files.adoptable(ORGANIZATION, old)).toBe(true)
+    const [url, init] = fetched.mock.calls[0]
+    expect(url).toBe('http://files.internal:8700/v1/adoptable?key=org%2Fone%2Fproject%2Fp%2Fplan.pdf&bucket=grid-org-one')
+    expect(init.method).toBe('GET')
+
+    answering(404, { error: 'no_such_file', message: 'no such file' })
+    expect(await files.adoptable(ORGANIZATION, { ...old, bucket: null })).toBe(false)
+    answering(400, { error: 'bad_request', message: 'adopt names an object no file of this service holds' })
+    await expect(files.adoptable(ORGANIZATION, old)).rejects.toBeInstanceOf(FilesRefusal)
+  })
+
   it('reports a server error that is no refusal of the service as unavailable', async () => {
     answering(502, '<html>bad gateway</html>')
 

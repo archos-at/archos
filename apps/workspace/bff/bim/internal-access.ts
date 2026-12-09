@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { fileOf } from '@/lib/documents/file-of'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { findDocumentInOrg } from '@/lib/documents/repository'
@@ -148,5 +149,5 @@ export interface InternalModelSource {
 export async function getInternalModelSource(model: BimModelHeader, organizationId: string): Promise<InternalModelSource> {
   const document = await findDocumentInOrg(model.documentId, organizationId, SCREENED_ONLY)
   if (!document) throw new NotFoundError('Model file not available')
-  return { fileId: document.fileId }
+  return { fileId: fileOf(document) }
 }

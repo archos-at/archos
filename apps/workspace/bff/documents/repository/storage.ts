@@ -9,7 +9,7 @@ import { documentVisibleTo, internalRead, SCREENED_ONLY } from '../visibility'
 
 export interface StoredDocumentFile {
   id: string
-  fileId: string
+  fileId: string | null
   contentType: string | null
   versionId: string | null
 }

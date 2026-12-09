@@ -280,6 +280,13 @@ pub struct Upload {
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
+pub struct OldObject {
+    pub key: String,
+    pub bucket: Option<String>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct InForm {
     #[serde(default)]
     #[param(inline)]

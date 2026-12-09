@@ -478,6 +478,28 @@ export type FilesZipWanted = {
     entries: Array<FilesPacked>;
 };
 
+export type FilesAdoptableObjectData = {
+    body?: never;
+    path?: never;
+    query: {
+        key: string;
+        bucket?: string;
+    };
+    url: '/v1/adoptable';
+};
+
+export type AdoptableObjectErrors = {
+    default: FilesRefused;
+};
+
+export type AdoptableObjectError = AdoptableObjectErrors[keyof AdoptableObjectErrors];
+
+export type AdoptableObjectResponses = {
+    204: void;
+};
+
+export type AdoptableObjectResponse = AdoptableObjectResponses[keyof AdoptableObjectResponses];
+
 export type FilesDeclareManyData = {
     body: FilesDeclaredMany;
     path?: never;

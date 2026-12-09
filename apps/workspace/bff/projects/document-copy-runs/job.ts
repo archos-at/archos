@@ -1,10 +1,12 @@
 import 'server-only'
 import { isApiError } from '@/lib/api/api-error'
+import { FileMissingError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { fileOf } from '@/lib/documents/file-of'
 import { verdictPasses } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { NAME_CONFLICT_REASON, WITHOUT_REPLACE } from '@/lib/documents/name-conflict-wire'
@@ -31,6 +33,7 @@ type CopyOutcome =
   | { reason: CopyRefusalReason }
 
 export function copyRefusalOf(error: unknown): CopyRefusalReason {
+  if (error instanceof FileMissingError) return 'file_missing'
   if (!isApiError(error)) return 'failed'
   if (error.status === 403) return 'forbidden'
   if (error.status === 404) return 'gone'
@@ -104,7 +107,7 @@ async function copyDocument(
       name: item.name,
       type: source.contentType ?? UNKNOWN_CONTENT_TYPE,
       size: source.fileSize ?? 0,
-      fileId: source.fileId,
+      fileId: fileOf(source),
     }
     const result = await storeCopy(session, run, folderId, file, item.choice ?? 'refuse')
     if (result.skipped || result.unchanged) return { skipped: true }

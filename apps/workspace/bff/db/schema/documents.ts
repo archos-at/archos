@@ -59,7 +59,7 @@ export const documents = pgTable('documents', {
   visibility: text('visibility').$type<ResourceVisibility>().notNull().default('project'),
   filename: text('filename').notNull(),
   displayName: text('display_name'),
-  fileId: uuid('file_id').notNull(),
+  fileId: uuid('file_id'),
   filesRevision: bigint('files_revision', { mode: 'number' }).notNull().default(0),
   collectionName: text('collection_name').notNull(),
   fileSize: integer('file_size'),

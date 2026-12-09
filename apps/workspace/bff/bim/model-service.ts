@@ -1,4 +1,5 @@
 import 'server-only'
+import { fileOf } from '@/lib/documents/file-of'
 import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { files } from '@/lib/files/client'
 import { recordDocumentAccess } from '@/lib/download-log/service'
@@ -161,7 +162,7 @@ export async function getModelSource(
 ): Promise<BimModelSource> {
   const model = await getAccessibleModel(session, modelId)
   const document = await getAccessibleDocument(session, model.documentId, 'read')
-  const source = (await modelSourceFile(session.organizationId, model.id)) ?? document.fileId
+  const source = (await modelSourceFile(session.organizationId, model.id)) ?? fileOf(document)
   const link = await files.link(session.organizationId, source, { name: document.filename, seconds: MODEL_LINK_SECONDS, inline: true })
   await recordDocumentAccess(session, document, 'model')
   return { url: link.url, filename: document.filename, expiresInSeconds: MODEL_LINK_SECONDS }

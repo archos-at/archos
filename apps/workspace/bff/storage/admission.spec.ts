@@ -19,9 +19,8 @@ const publishShelfChanged = vi.fn()
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: (...args: unknown[]) => publishShelfChanged(...args) }))
 
 import { InsufficientStorageError, PayloadTooLargeError } from '@/lib/api/errors'
-import type { NewDocument } from '@/lib/db/schema/documents'
 import { FilesRefusal } from '@/lib/files/client'
-import { admitDocument, admitOrForget, copyFile, forgetFile, storeFile } from './admission'
+import { admitDocument, admitOrForget, copyFile, forgetFile, storeFile, type AdmittedDocument } from './admission'
 
 const ORG = 'org-1'
 const PROJECT = { scope: 'project', projectId: 'proj-1', conversationId: null, ownerUserId: null } as const
@@ -36,7 +35,7 @@ const ROW = {
   projectId: 'proj-1',
   fileId: '00000000-0000-4000-8000-0000000000aa',
   fileSize: 3,
-} as unknown as NewDocument
+} as unknown as AdmittedDocument
 
 beforeEach(() => {
   vi.clearAllMocks()

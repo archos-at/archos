@@ -97,6 +97,7 @@ fn answered() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(pages::page_words))
         .routes(routes!(files::forget_home))
         .routes(routes!(files::usage))
+        .routes(routes!(files::adoptable_object))
         .routes(routes!(documents::declare_many))
         .routes(routes!(documents::states))
         .routes(routes!(documents::declare, documents::document, documents::forget_document))

@@ -214,6 +214,10 @@ async fn flow_an_object_stored_before_the_service_is_moved_under_a_file_once() -
         let query = format!("&adopt=org/{ORG}/Plan.pdf&adopt_bucket={office_bucket}{more}");
         world.upload_as(id, "project:kinds", &query, "application/pdf", Vec::new()).await
     };
+    let probed = format!("/v1/adoptable?key=org/{ORG}/Plan.pdf&bucket={office_bucket}");
+    let probe = async || world.ask(Method::GET, &probed).send().await.map(|answer| answer.status());
+    assert_eq!(probe().await?, StatusCode::NO_CONTENT, "the object waits at its old key");
+    assert_eq!(world.http.get(&before).send().await?.status(), StatusCode::OK, "asking whether it is there moves nothing");
 
     let moved = Uuid::new_v4();
     let (status, file) = adopt(moved, "").await?;
@@ -237,6 +241,7 @@ async fn flow_an_object_stored_before_the_service_is_moved_under_a_file_once() -
     assert_eq!(world.http.get(&before).send().await?.status(), StatusCode::OK, "an object of other bytes than the stored file's stays");
     world.http.delete(&before).send().await?.error_for_status()?;
 
+    assert_eq!(probe().await?, StatusCode::NOT_FOUND, "a gone object is told before a move is asked for");
     let (status, missing) = adopt(Uuid::new_v4(), "").await?;
     assert_eq!((status, text_of(&missing, "error").as_str()), (StatusCode::NOT_FOUND, "no_such_file"), "{missing}");
     let (status, both) = adopt(Uuid::new_v4(), &format!("&from={moved}")).await?;

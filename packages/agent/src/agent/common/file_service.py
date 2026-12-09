@@ -280,6 +280,15 @@ def store_file(organization_id: str, file_id: str, home: str, content: bytes, *,
     _parsed(File, response)
 
 
+def object_waits(organization_id: str, key: str) -> bool:
+    with _client(organization_id, CALL_TIMEOUT_SECONDS) as client:
+        response = client.get("/v1/adoptable", params={"key": key})
+    if response.status_code == 404 and _refusal(response).code == RefusalCode.no_such_file:
+        return False
+    _answered(response)
+    return True
+
+
 def adopt_object(organization_id: str, file_id: str, home: str, key: str, *, media: str) -> bool:
     with _client(organization_id, STORE_TIMEOUT_SECONDS) as client:
         response = client.request(

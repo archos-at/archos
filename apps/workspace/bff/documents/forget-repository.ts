@@ -16,7 +16,7 @@ export async function listFileIdsOnlyOf(documentId: string, organizationId: stri
       .from(documentVersions)
       .where(and(eq(documentVersions.documentId, documentId), eq(documentVersions.organizationId, organizationId))),
   ])
-  const named = [...new Set([...current, ...versions].map((row) => row.fileId))]
+  const named = [...new Set([...current, ...versions].flatMap((row) => (row.fileId ? [row.fileId] : [])))]
   if (named.length === 0) return []
 
   const [otherDocuments, otherVersions] = await Promise.all([

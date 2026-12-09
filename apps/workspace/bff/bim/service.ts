@@ -2,6 +2,7 @@ import 'server-only'
 import { promisify } from 'node:util'
 import { gunzip, gzip } from 'node:zlib'
 import { forgetBlobs, readBlob, storeBlob } from '@/lib/files/blobs'
+import { fileOf } from '@/lib/documents/file-of'
 import { files } from '@/lib/files/client'
 import { declareDocuments } from '@/lib/files/declaration'
 import { completeBimModel, failBimModel, startBimModel, type BimModelFiles } from './extraction-repository'
@@ -150,14 +151,14 @@ export async function runBimExtraction(input: BimExtractionInput): Promise<BimEx
 export interface ModelSource {
   organizationId: string
   sourceFileId: string | null
-  fileId: string
+  fileId: string | null
 }
 
 /** The model's IFC as its extraction read it: the stored copy beside it, or the upload unwrapped again. */
 export async function readModelSource(model: ModelSource): Promise<ArrayBuffer> {
   const stored = model.sourceFileId ? await readBlob(model.organizationId, model.sourceFileId).catch(() => null) : null
   if (stored) return asBuffer(await promisify(gunzip)(stored))
-  const { buffer } = await uploadedModel(model.organizationId, model.fileId)
+  const { buffer } = await uploadedModel(model.organizationId, fileOf(model))
   const { bytes } = await unwrapIfcArchive(buffer, MAX_IFC_BYTES)
   return bytes
 }
