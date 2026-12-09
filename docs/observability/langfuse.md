@@ -326,17 +326,23 @@ carries one.
 ### A file read by the file service
 
 The file service (`apps/files`) sends one trace `file-read` per file read that
-asked a model, through the ingestion API (`service/src/observe.rs`). Every model
+asked a model, as OpenTelemetry spans over OTLP/HTTP to Langfuse's
+`/api/public/otel/v1/traces` (`service/src/observe.rs`, the `opentelemetry`
+SDK's batch exporter). Langfuse v4 in `events_only` takes nothing else: its
+legacy `/api/public/ingestion` answers `207` and refuses every `trace-create`
+and `generation-create` one by one, which is how the file service's traces were
+lost without a word until the move. Every model
 call goes through one client (`service/src/provider.rs`), which books it and
 traces it as it returns, so no call is left out: a file of plain text pages asks
 no vision or decision model, but its passages are embedded, and that call is a
 generation too. A rename or a move that cuts the passages again from the kept
 page reads is a read too: its embedding calls make a `file-read` trace of their
 own. A read that asked nothing (its passages' vectors were all known) has no
-trace. The trace carries ids and numbers only: organization, document,
-file, and when the read ends the outcome (`searchable`, `waiting`, `failed`),
-the count of model calls, their cost and the seconds the read took; it is
-created at the first call and updated with these at the end. Each model call is
+trace. The root span `file-read` covers the read from start to end and is
+made only once the read asks a model; every span carries the trace's name, tags, environment,
+release and its metadata: organization, document and file, and on the root,
+when the read ends, the outcome (`searchable`, `waiting`, `failed`), the count
+of model calls, their cost and the seconds the read took. Each model call is
 a generation under it, named by its step: `file.look` (the decision model's look
 at a page), `file.transcribe`, `file.describe`, `file.understand`, `file.permit`
 and `file.embed`, with the model that served it, usage, cost,
@@ -345,15 +351,24 @@ model call carries (`processing_location`, `subprocessor`,
 `processing_location_compliant`, from the data-flow register's hosts; an
 address the register does not name is `unknown` and not compliant). Each
 distinct endpoint of a read also writes one `processing-location-compliant`
-score on its trace (writer `files`). A call that failed has level `ERROR` and
-the reason. A page image is never sent: its place in the input is its byte
-length and the first eight hex digits of its sha256; an embedding's input is the
-count of texts and their fingerprint. A file marked licensed traces the text of
-input and output the same way.
-Events leave as calls finish, gathered for at most a second and at most 50
-events or 1 MiB per request, so a crash loses at most that second and a long
-read never becomes one request too large to take. The service waits at most
-five seconds for Langfuse and reads on without the part it could not send.
+score on its trace (writer `files`), the one event that still goes to
+`/api/public/ingestion`. A call that failed has level `ERROR`, an error status
+and the reason.
+
+**A trace names a document and never carries its text**, for every file,
+licensed or not. A generation's input and output are a reference: `file:<file
+id>` and the text's byte length and the first eight hex digits of its sha256
+(`file:… [text, 1532 bytes, sha256:9f2c01ab]`); a page image is the same with
+`image`. The transcript, description and facts live once, in `files.page` and
+the document's read; follow the file id there.
+
+Spans leave as calls finish, gathered for at most a second and at most 50 per
+request; at most 2048 spans and 2048 scores wait, and what comes beyond that is
+dropped with a warning, so a slow Langfuse never grows the service's memory. The
+service waits at most five seconds for Langfuse and reads on without the part
+it could not send. A refusal is never silent: a span export Langfuse refuses is
+an error `BatchSpanProcessor.ExportError` in the log, and a score it refuses,
+in a `207` too, is the warning "the trace store refused a part of the scores".
 
 ### Licensed text in any trace
 

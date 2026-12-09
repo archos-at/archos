@@ -5,7 +5,7 @@ use crate::db::{Db, DbError};
 use crate::domain::{Document, Failure, File, Org, Outcome, PageText, Waiting};
 use crate::embedding::Embedder;
 use crate::form::{FormError, Forms, Original, pdf_key};
-use crate::index::{Collection, Entry, Index, IndexError, Licence, Others};
+use crate::index::{Collection, Entry, Index, IndexError, Others};
 use crate::key::OfficeKeys;
 use crate::kind::{self, Kind};
 use crate::observe::{self, FileRead, Tracer};
@@ -195,10 +195,7 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
 }
 
 fn traced_read(document: &Document, hands: &Hands) -> Option<observe::Trace> {
-    hands.tracer.as_ref().map(|tracer| {
-        let words_stay_out = document.reading.0.facts.licence == Some(Licence::Licensed);
-        tracer.open(FileRead { org: document.org.clone(), document: document.id, file: document.file, words_stay_out })
-    })
+    hands.tracer.as_ref().map(|tracer| tracer.open(FileRead { org: document.org.clone(), document: document.id, file: document.file }))
 }
 
 pub async fn probe(hands: &Hands) {

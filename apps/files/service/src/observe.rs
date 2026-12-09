@@ -1,12 +1,20 @@
 use crate::domain::{DocumentId, FileId, Org};
 use crate::provider::{Observation, Secret};
-use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use opentelemetry::trace::{Span as _, SpanKind, Status, TraceContextExt, Tracer as _, TracerProvider as _};
+use opentelemetry::{Array, Context, KeyValue, StringValue};
+use opentelemetry_otlp::{ExporterBuildError, Protocol, SpanExporter, WithExportConfig, WithHttpConfig};
+use opentelemetry_sdk::Resource;
+use opentelemetry_sdk::trace::{BatchConfigBuilder, BatchSpanProcessor, SdkTracer, SdkTracerProvider};
+use serde_json::{Map, Value, json};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TrySendError;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, timeout_at};
 use tracing::warn;
@@ -15,13 +23,15 @@ use uuid::Uuid;
 const TRACE_NAME: &str = "file-read";
 const SCORE_EVENT: &str = "score-create";
 const PLACE_SCORE: &str = "processing-location-compliant";
-const SCORE_WRITER: &str = "files";
+const WRITER: &str = "files";
 const SCORE_ID_NAMESPACE: Uuid = Uuid::from_u128(0x6f1c_2a52_4f7e_4f43_9c39_2f0f_8a8f_6d5e);
-const INGESTION_PATH: &str = "/api/public/ingestion";
+pub const SPANS_PATH: &str = "/api/public/otel/v1/traces";
+pub const SCORES_PATH: &str = "/api/public/ingestion";
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 const GATHERED_FOR: Duration = Duration::from_secs(1);
 pub const MOST_EVENTS: usize = 50;
-const MOST_BYTES: usize = 1 << 20;
+const MOST_REASON: usize = 300;
+const MOST_WAITING: usize = 2048;
 
 tokio::task_local! {
     static READ: Option<Trace>;
@@ -42,13 +52,21 @@ pub struct FileRead {
     pub org: Org,
     pub document: DocumentId,
     pub file: FileId,
-    pub words_stay_out: bool,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Unstarted {
+    #[error("the trace store cannot be sent to: {0}")]
+    Spans(#[from] ExporterBuildError),
+    #[error("the score store cannot be sent to: {0}")]
+    Scores(#[from] reqwest::Error),
 }
 
 #[derive(Debug, Clone)]
 pub struct Tracer {
     sink: Arc<Sink>,
-    events: mpsc::UnboundedSender<String>,
+    spans: SdkTracer,
+    scores: mpsc::Sender<Value>,
 }
 
 #[derive(Debug, Default)]
@@ -56,121 +74,170 @@ struct Seen {
     calls: u64,
     cost_usd: f64,
     places: BTreeSet<String>,
+    root: Option<Context>,
 }
 
 #[derive(Debug, Clone)]
 pub struct Trace {
     tracer: Tracer,
-    id: String,
     read: Arc<FileRead>,
     started: OffsetDateTime,
     seen: Arc<Mutex<Seen>>,
 }
 
 impl Tracer {
-    pub fn start(sink: Sink) -> Result<(Self, JoinHandle<()>), reqwest::Error> {
+    pub fn start(sink: Sink) -> Result<(Self, JoinHandle<()>), Unstarted> {
+        let host = sink.host.trim_end_matches('/');
+        let pass = STANDARD.encode(format!("{}:{}", sink.public_key, sink.secret_key.0));
+        let exporter = SpanExporter::builder()
+            .with_http()
+            .with_protocol(Protocol::HttpBinary)
+            .with_endpoint(format!("{host}{SPANS_PATH}"))
+            .with_timeout(SEND_TIMEOUT)
+            .with_headers(HashMap::from([("Authorization".to_owned(), format!("Basic {pass}"))]))
+            .build()?;
+        let batches =
+            BatchConfigBuilder::default().with_max_queue_size(MOST_WAITING).with_scheduled_delay(GATHERED_FOR).with_max_export_batch_size(MOST_EVENTS).build();
+        let provider = SdkTracerProvider::builder()
+            .with_span_processor(BatchSpanProcessor::builder(exporter).with_batch_config(batches).build())
+            .with_resource(Resource::builder_empty().with_service_name(WRITER).build())
+            .build();
         let client = reqwest::Client::builder().timeout(SEND_TIMEOUT).build()?;
-        let (events, gathered) = mpsc::unbounded_channel();
+        let (scores, gathered) = mpsc::channel(MOST_WAITING);
         let sink = Arc::new(sink);
-        let sending = tokio::spawn(send(client, Arc::clone(&sink), gathered));
-        Ok((Self { sink, events }, sending))
+        let sending = tokio::spawn(send(client, Arc::clone(&sink), gathered, provider.clone()));
+        Ok((Self { sink, spans: provider.tracer(WRITER), scores }, sending))
     }
 
     pub fn open(&self, read: FileRead) -> Trace {
-        let id = Uuid::new_v4().simple().to_string();
-        Trace { tracer: self.clone(), id, read: Arc::new(read), started: OffsetDateTime::now_utc(), seen: Arc::default() }
-    }
-
-    fn event(&self, kind: &str, at: OffsetDateTime, mut body: Value) {
-        let release = if kind == SCORE_EVENT { &None } else { &self.sink.release };
-        for (field, value) in [("environment", &self.sink.environment), ("release", release)] {
-            if let (Some(value), Some(body)) = (value, body.as_object_mut()) {
-                body.insert(field.to_owned(), json!(value));
-            }
-        }
-        let event = json!({ "id": Uuid::new_v4().simple().to_string(), "type": kind, "timestamp": stamp(at), "body": body });
-        if self.events.send(event.to_string()).is_err() {
-            warn!(kind, "the trace store is no longer sent to, and this event is lost");
-        }
+        Trace { tracer: self.clone(), read: Arc::new(read), started: OffsetDateTime::now_utc(), seen: Arc::default() }
     }
 }
 
 impl Trace {
-    fn opened(&self, outcome: Option<(&str, &Seen)>) {
+    fn said(&self, own: Map<String, Value>) -> Vec<KeyValue> {
+        let sink = &self.tracer.sink;
+        let mut said = Map::from_iter([
+            ("langfuse.trace.name".to_owned(), json!(TRACE_NAME)),
+            ("langfuse.trace.tags".to_owned(), json!(sink.tags)),
+            ("langfuse.environment".to_owned(), json!(sink.environment)),
+            ("langfuse.release".to_owned(), json!(sink.release)),
+        ]);
+        said.extend(of_the_trace(self.of_the_read()));
+        said.extend(own);
+        said.iter().filter_map(|(key, value)| attribute(key, value)).collect()
+    }
+
+    fn opened(&self) -> Context {
+        let spans = &self.tracer.spans;
+        let builder = spans.span_builder(TRACE_NAME).with_kind(SpanKind::Internal).with_start_time(SystemTime::from(self.started));
+        Context::new().with_span(builder.with_attributes(self.said(Map::new())).start_with_context(spans, &Context::new()))
+    }
+
+    fn of_the_read(&self) -> Map<String, Value> {
         let read = &self.read;
-        let mut metadata = json!({ "document_id": read.document.0, "file_id": read.file.0, "organization_id": read.org.as_str() });
-        if let (Some((outcome, seen)), Some(metadata)) = (outcome, metadata.as_object_mut()) {
-            metadata.insert("outcome".to_owned(), json!(outcome));
-            metadata.insert("model_calls".to_owned(), json!(seen.calls));
-            metadata.insert("cost_usd".to_owned(), json!(seen.cost_usd));
-            metadata.insert("seconds".to_owned(), json!((OffsetDateTime::now_utc() - self.started).as_seconds_f64()));
-        }
-        let body = json!({ "id": self.id, "timestamp": stamp(self.started), "name": TRACE_NAME, "tags": self.tracer.sink.tags, "metadata": metadata });
-        self.tracer.event("trace-create", self.started, body);
+        Map::from_iter([
+            ("document_id".to_owned(), json!(read.document.0)),
+            ("file_id".to_owned(), json!(read.file.0)),
+            ("organization_id".to_owned(), json!(read.org.as_str())),
+        ])
     }
 
     fn note(&self, seen: &Observation) {
         let place = format!("{}:{}", seen.placed.subprocessor, seen.placed.processing_location);
-        let first_there = {
+        let (root, first_there) = {
             let mut so_far = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-            if so_far.calls == 0 {
-                self.opened(None);
-            }
             so_far.calls += 1;
             so_far.cost_usd += seen.call.as_ref().and_then(|call| call.cost_usd).unwrap_or(0.0);
-            so_far.places.insert(place.clone())
+            let first_there = so_far.places.insert(place.clone());
+            (so_far.root.get_or_insert_with(|| self.opened()).clone(), first_there)
         };
         if first_there {
-            self.placed(&place, seen);
+            self.placed(&root, &place, seen);
         }
-        let seen = if self.read.words_stay_out { seen.clone().without_text() } else { seen.clone() };
+        let (seen, file) = (seen.clone().without_text(), format!("file:{}", self.read.file.0));
         let ended = seen.asked + Duration::from_millis(seen.millis);
-        let mut metadata = json!({
-            "requested_model": seen.requested_model, "organization_id": self.read.org.as_str(), "processing_location": seen.placed.processing_location,
-            "subprocessor": seen.placed.subprocessor, "processing_location_compliant": seen.placed.compliant,
-        });
-        let mut body = json!({
-            "id": Uuid::new_v4().simple().to_string(), "traceId": self.id, "name": format!("file.{}", seen.step.role()), "startTime": stamp(seen.asked),
-            "endTime": stamp(ended), "model": seen.call.as_ref().map_or(&seen.requested_model, |call| &call.model), "input": seen.input,
-            "output": seen.output, "level": if seen.error.is_some() { "ERROR" } else { "DEFAULT" }, "statusMessage": seen.error,
-        });
-        if let (Some(call), Some(body), Some(metadata)) = (&seen.call, body.as_object_mut(), metadata.as_object_mut()) {
+        let mut metadata = Map::from_iter([
+            ("requested_model".to_owned(), json!(seen.requested_model)),
+            ("organization_id".to_owned(), json!(self.read.org.as_str())),
+            ("processing_location".to_owned(), json!(seen.placed.processing_location)),
+            ("subprocessor".to_owned(), json!(seen.placed.subprocessor)),
+            ("processing_location_compliant".to_owned(), json!(seen.placed.compliant)),
+        ]);
+        let mut own = Map::from_iter([
+            ("langfuse.observation.type".to_owned(), json!("generation")),
+            ("langfuse.observation.model.name".to_owned(), json!(seen.call.as_ref().map_or(&seen.requested_model, |call| &call.model))),
+            ("langfuse.observation.input".to_owned(), json!(format!("{file} {}", seen.input))),
+            ("langfuse.observation.output".to_owned(), json!(format!("{file} {}", seen.output))),
+            ("langfuse.observation.level".to_owned(), json!(if seen.error.is_some() { "ERROR" } else { "DEFAULT" })),
+            ("langfuse.observation.status_message".to_owned(), json!(seen.error)),
+        ]);
+        if let Some(call) = &seen.call {
             let fresh = call.input_tokens.saturating_sub(call.cached_tokens);
             let total = call.input_tokens + call.output_tokens;
-            body.insert(
-                "usageDetails".to_owned(),
-                json!({ "input": fresh, "input_cache_read": call.cached_tokens, "output": call.output_tokens, "total": total }),
-            );
+            let usage = json!({ "input": fresh, "input_cache_read": call.cached_tokens, "output": call.output_tokens, "total": total });
+            own.insert("langfuse.observation.usage_details".to_owned(), usage);
+            if let Some(cost) = call.cost_usd {
+                own.insert("langfuse.observation.cost_details".to_owned(), json!({ "total": cost }));
+            }
             metadata.insert("provider_generation_id".to_owned(), json!(call.generation));
             metadata.insert("own_key".to_owned(), json!(call.own_key));
-            if let Some(cost) = call.cost_usd {
-                body.insert("costDetails".to_owned(), json!({ "total": cost }));
-            }
         }
-        if let Some(body) = body.as_object_mut() {
-            body.insert("metadata".to_owned(), metadata);
+        own.extend(metadata.into_iter().map(|(key, value)| (format!("langfuse.observation.metadata.{key}"), value)));
+        let failed = seen.error.clone();
+        let spans = &self.tracer.spans;
+        let builder = spans.span_builder(format!("file.{}", seen.step.role())).with_kind(SpanKind::Internal).with_start_time(SystemTime::from(seen.asked));
+        let mut call = builder.with_attributes(self.said(own)).start_with_context(spans, &root);
+        if let Some(reason) = failed {
+            call.set_status(Status::error(reason));
         }
-        self.tracer.event("generation-create", seen.asked, body);
+        call.end_with_timestamp(SystemTime::from(ended));
     }
 
-    fn placed(&self, place: &str, seen: &Observation) {
-        let id = Uuid::new_v5(&SCORE_ID_NAMESPACE, format!("{}:{SCORE_WRITER}:{PLACE_SCORE}:{place}", self.id).as_bytes());
-        let body = json!({
-            "id": id.to_string(), "traceId": self.id, "name": PLACE_SCORE, "value": u8::from(seen.placed.compliant), "dataType": "BOOLEAN",
+    fn placed(&self, root: &Context, place: &str, seen: &Observation) {
+        let trace = root.span().span_context().trace_id().to_string();
+        let id = Uuid::new_v5(&SCORE_ID_NAMESPACE, format!("{trace}:{WRITER}:{PLACE_SCORE}:{place}").as_bytes());
+        let mut body = json!({
+            "id": id.to_string(), "traceId": trace, "name": PLACE_SCORE, "value": u8::from(seen.placed.compliant), "dataType": "BOOLEAN",
             "metadata": {
-                "writer": SCORE_WRITER, "item": place, "processing_location": seen.placed.processing_location,
+                "writer": WRITER, "item": place, "processing_location": seen.placed.processing_location,
                 "subprocessor": seen.placed.subprocessor, "processing_location_compliant": seen.placed.compliant,
             },
         });
-        self.tracer.event(SCORE_EVENT, seen.asked, body);
+        if let (Some(environment), Some(body)) = (&self.tracer.sink.environment, body.as_object_mut()) {
+            body.insert("environment".to_owned(), json!(environment));
+        }
+        let event = json!({ "id": Uuid::new_v4().simple().to_string(), "type": SCORE_EVENT, "timestamp": stamp(seen.asked), "body": body });
+        match self.tracer.scores.try_send(event) {
+            Ok(()) => {}
+            Err(TrySendError::Full(_)) => warn!(waiting = MOST_WAITING, "the trace store is behind, and this score is lost"),
+            Err(TrySendError::Closed(_)) => warn!("the trace store is no longer sent to, and this score is lost"),
+        }
     }
 
     pub fn close(&self, outcome: &str) {
-        let seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        if seen.calls > 0 {
-            self.opened(Some((outcome, &seen)));
-        }
+        let (calls, cost_usd, root) = {
+            let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+            (seen.calls, seen.cost_usd, seen.root.take())
+        };
+        let Some(root) = root else {
+            return;
+        };
+        let ended = OffsetDateTime::now_utc();
+        let ending = Map::from_iter([
+            ("outcome".to_owned(), json!(outcome)),
+            ("model_calls".to_owned(), json!(calls)),
+            ("cost_usd".to_owned(), json!(cost_usd)),
+            ("seconds".to_owned(), json!((ended - self.started).as_seconds_f64())),
+        ]);
+        let span = root.span();
+        span.set_attributes(of_the_trace(ending).iter().filter_map(|(key, value)| attribute(key, value)));
+        span.end_with_timestamp(SystemTime::from(ended));
     }
+}
+
+fn of_the_trace(metadata: Map<String, Value>) -> Map<String, Value> {
+    metadata.into_iter().map(|(key, value)| (format!("langfuse.trace.metadata.{key}"), value)).collect()
 }
 
 pub async fn traced<T>(trace: Option<Trace>, reading: impl Future<Output = T>) -> T {
@@ -185,38 +252,56 @@ fn stamp(at: OffsetDateTime) -> String {
     at.format(&Rfc3339).unwrap_or_default()
 }
 
-async fn send(client: reqwest::Client, sink: Arc<Sink>, mut gathered: mpsc::UnboundedReceiver<String>) {
-    let url = format!("{}{INGESTION_PATH}", sink.host.trim_end_matches('/'));
-    let mut waiting = None;
-    loop {
-        let first = match waiting.take() {
-            Some(event) => event,
-            None => match gathered.recv().await {
-                Some(event) => event,
-                None => return,
-            },
-        };
-        let (mut bytes, full_at) = (first.len(), Instant::now() + GATHERED_FOR);
-        let mut chunk = vec![first];
-        while chunk.len() < MOST_EVENTS {
+fn attribute(key: &str, value: &Value) -> Option<KeyValue> {
+    let value: opentelemetry::Value = match value {
+        Value::Null => return None,
+        Value::Bool(value) => (*value).into(),
+        Value::Number(value) => value.as_i64().map_or_else(|| value.as_f64().unwrap_or_default().into(), Into::into),
+        Value::String(value) => value.clone().into(),
+        Value::Array(values) => {
+            opentelemetry::Value::Array(Array::String(values.iter().filter_map(Value::as_str).map(|value| StringValue::from(value.to_owned())).collect()))
+        }
+        Value::Object(_) => value.to_string().into(),
+    };
+    Some(KeyValue::new(key.to_owned(), value))
+}
+
+async fn send(client: reqwest::Client, sink: Arc<Sink>, mut gathered: mpsc::Receiver<Value>, spans: SdkTracerProvider) {
+    let url = format!("{}{SCORES_PATH}", sink.host.trim_end_matches('/'));
+    while let Some(first) = gathered.recv().await {
+        let full_at = Instant::now() + GATHERED_FOR;
+        let mut batch = vec![first];
+        while batch.len() < MOST_EVENTS {
             match timeout_at(full_at, gathered.recv()).await {
-                Ok(Some(event)) if bytes + event.len() > MOST_BYTES => {
-                    waiting = Some(event);
-                    break;
-                }
-                Ok(Some(event)) => {
-                    bytes += event.len();
-                    chunk.push(event);
-                }
+                Ok(Some(score)) => batch.push(score),
                 Ok(None) | Err(_) => break,
             }
         }
-        let body = format!("{{\"batch\":[{}]}}", chunk.join(","));
-        let asked = client.post(&url).basic_auth(&sink.public_key, Some(&sink.secret_key.0)).header(reqwest::header::CONTENT_TYPE, "application/json");
-        match asked.body(body).send().await {
-            Ok(answer) if answer.status().is_success() => {}
-            Ok(answer) => warn!(status = answer.status().as_u16(), events = chunk.len(), "the trace store refused a part of the traces, and it is lost"),
-            Err(error) => warn!(error = %error.without_url(), events = chunk.len(), "the trace store could not be reached, and a part of the traces is lost"),
+        let events = batch.len();
+        let asked = client.post(&url).basic_auth(&sink.public_key, Some(&sink.secret_key.0)).json(&json!({ "batch": batch }));
+        match asked.send().await {
+            Ok(answer) => {
+                let status = answer.status();
+                let said = answer.json::<Value>().await.unwrap_or(Value::Null);
+                if let Some((refused, reason)) = refused(status, &said, events) {
+                    warn!(status = status.as_u16(), events, refused, reason, "the trace store refused a part of the scores, and it is lost");
+                }
+            }
+            Err(error) => warn!(error = %error.without_url(), events, "the trace store could not be reached, and a part of the scores is lost"),
         }
     }
+    match tokio::task::spawn_blocking(move || spans.shutdown()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => warn!(%error, "the last spans were not sent to the trace store"),
+        Err(error) => warn!(%error, "the last spans were not sent to the trace store"),
+    }
+}
+
+fn refused(status: reqwest::StatusCode, said: &Value, events: usize) -> Option<(usize, String)> {
+    let reason = |said: Option<&Value>| said.and_then(Value::as_str).unwrap_or_default().chars().take(MOST_REASON).collect::<String>();
+    if !status.is_success() {
+        return Some((events, reason(said.get("message"))));
+    }
+    let errors = said.get("errors").and_then(Value::as_array).filter(|errors| !errors.is_empty())?;
+    Some((errors.len(), reason(errors.first().and_then(|error| error.get("error").or_else(|| error.get("message"))))))
 }
