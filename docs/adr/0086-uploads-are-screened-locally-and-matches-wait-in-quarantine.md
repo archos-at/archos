@@ -823,6 +823,66 @@ a Verlauf name and folder path, the release refused in bulk and on a card),
 `review-first.e2e.spec.ts`, and the migration's CHECK
 `inbound_mail_parts_name_stop_terms` (terms only with the flag).
 
+## Amendment (2026-12-09): an IBAN is one only in its country's registry shape
+
+### Context
+
+On prod, three of the four documents the content gate held were drawings, each
+for an IBAN that was not there (`GR02 … ATUM`, `IS10 … BEIT`, `GT22 … 23PR`). A
+held drawing is not read until someone in the office releases it. The detector
+took a letter at any place after the check digits; it let a separator stand or
+not at each group boundary, so running words were cut into groups („GR.02
+GRUNDRISS" read as GR02 GRUN DRIS …); it stopped inside a word („ATUM" out of
+„DATUM"); and it checked only the length and mod-97, which one candidate in 97
+passes by chance.
+
+### Decision
+
+- **The registry's shape.** `IBAN_REGISTRY` (`screening/src/numbers.rs`,
+  `agent.common.screen_numbers`, `bff/upload-screening/iban-numbers.ts`, held
+  equal by `iban_registry` in `tests/fixtures/content_screen_cases.json`) gives
+  each country's BBAN as the SWIFT IBAN registry writes it (`5!n11!n`): which
+  places are digits, capital letters or either. It replaces the table of
+  lengths, and the length follows from it. An Icelandic IBAN is all digits, so
+  „…BEIT" is none. 89 countries come from registry release 101. The territories
+  that use another country's IBAN (Åland, the French overseas ones, Guernsey,
+  Jersey, Man) take that country's shape. The 22 countries that publish IBANs
+  outside the registry take the widest shape their published examples need
+  (`2!c22!n` for the West African ones).
+- **One layout.** An IBAN is unbroken, or has one and the same separator at
+  every group boundary: whitespace of any kind (a line break among it), `-` or
+  `.`, in groups of four, or of two; the last group may be shorter. In groups
+  of four a separator after the country code may stand, and is then the same.
+  Where the reading joined a line broken at a hyphen, that boundary counts as
+  whichever separator the others have (`wraps` of the reading).
+- **It ends where its word ends.** A digit after an IBAN makes it a longer
+  number, as before. A letter after an IBAN that ends in a letter makes it part
+  of a word. A label against one that ends in a digit stays outside it
+  (`…3201BIC`), so „a number is cut off by a digit, not a letter" (2026-10-16)
+  now holds only for an IBAN that ends in a digit.
+
+### Consequences
+
+- Good, because a drawing's title block and notes are no longer held. Each of
+  the three prod shapes is a case in the shared fixture, built from title-block
+  text the old detector held.
+- Good, because no layout a real IBAN is printed in is lost. A valid IBAN of
+  each of the 127 countries, unbroken, in lower case, in groups of four with
+  each separator, with a space after the country code, in groups of two, and
+  wrapped at a hyphen, was found in every one of 121,920 generated texts.
+- Bad, because an IBAN whose separators differ (`AT61 1904.3002 3457 3201`), an
+  unbroken one broken at a line end, and one that ends in a letter and is
+  printed against a word (`…000MURBETRAG`) are no longer found. A letter where
+  the registry has a digit (an „O" read for a „0") makes none, as a wrong check
+  digit always did.
+
+### Confirmation
+
+`test_content_screen.py`, `content-screen.spec.ts` and the screening crate's
+`cases.rs` run the shared cases: the three prod shapes, each rule alone, and
+real IBANs with letters unbroken, in groups of four and joined by hyphens. Each
+holds its registry to the fixture's.
+
 ## More Information
 
 * Evidence and the two NVIDIA evaluations: `docs/plans/2026-10-01-upload-governance-worklog.md` at `56ee3329`.

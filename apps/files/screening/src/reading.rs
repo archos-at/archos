@@ -1,4 +1,4 @@
-use super::chars::{Soft, is_horizontal_space, is_line_break, is_mark, is_space, is_upper, is_word_char};
+use super::chars::{Soft, Wraps, is_horizontal_space, is_line_break, is_mark, is_space, is_upper, is_word_char};
 use unicode_normalization::UnicodeNormalization;
 
 const IGNORABLE: [char; 6] = ['\u{ad}', '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{feff}'];
@@ -9,6 +9,7 @@ pub(crate) struct Reading {
     pub(crate) text: Vec<char>,
     starts: Option<Vec<usize>>,
     pub(crate) soft: Soft,
+    pub(crate) wraps: Wraps,
 }
 
 impl Reading {
@@ -50,11 +51,12 @@ fn hyphenation_end(text: &[char], index: usize, before: Option<char>) -> usize {
 pub(crate) fn read(text: &[char]) -> Reading {
     let dropped = |sign: &char| BREAK_HYPHENS.contains(sign) || IGNORABLE.contains(sign);
     if !text.iter().any(dropped) {
-        return Reading { text: text.to_vec(), starts: None, soft: Soft::new() };
+        return Reading { text: text.to_vec(), starts: None, soft: Soft::new(), wraps: Wraps::new() };
     }
     let mut kept: Vec<char> = Vec::with_capacity(text.len());
     let mut starts: Vec<usize> = Vec::with_capacity(text.len());
     let mut soft = Soft::new();
+    let mut wraps = Wraps::new();
     let mut cursor = 0;
     let mut before = None;
     for (index, sign) in text.iter().enumerate().filter(|(_, sign)| dropped(sign)) {
@@ -72,20 +74,20 @@ pub(crate) fn read(text: &[char]) -> Reading {
             continue;
         }
         let end = hyphenation_end(text, index, before);
-        if end > index && !text.get(end).copied().is_some_and(is_upper) {
+        if end > index {
+            wraps.insert(starts.len());
             cursor = end;
+        }
+        if end > index && !text.get(end).copied().is_some_and(is_upper) {
             continue;
         }
         kept.push(*sign);
         starts.push(index);
         before = Some(*sign);
-        if end > index {
-            cursor = end;
-        }
     }
     kept.extend(text.get(cursor..).unwrap_or_default());
     starts.extend(cursor..text.len());
-    Reading { text: kept, starts: Some(starts), soft }
+    Reading { text: kept, starts: Some(starts), soft, wraps }
 }
 
 fn clusters(text: &[char]) -> impl Iterator<Item = (usize, usize)> + '_ {

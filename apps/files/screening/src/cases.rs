@@ -1,5 +1,5 @@
 use super::chars::{WHITESPACE, digit_value, is_letter, is_mark, is_word_char};
-use super::numbers::IBAN_LENGTHS;
+use super::numbers::IBAN_REGISTRY;
 use super::{Detector, Found, KINDS, Rules, fold, placeholder};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -31,7 +31,7 @@ struct Shared {
     placeholders: BTreeMap<String, String>,
     cases: Vec<Case>,
     unicode: Tables,
-    iban_lengths: BTreeMap<String, usize>,
+    iban_registry: BTreeMap<String, String>,
 }
 
 type Outcome<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -56,7 +56,7 @@ fn hashed(text: &str) -> String {
 #[test]
 fn every_shared_case_matches_and_masks_as_python_and_typescript_do() -> Outcome {
     let cases = shared()?.cases;
-    assert_eq!(cases.len(), 99);
+    assert_eq!(cases.len(), 109);
     let mut wrong = Vec::new();
     for case in cases {
         let rules = Rules::build(&case.terms, &case.detectors);
@@ -100,8 +100,8 @@ fn the_placeholders_and_the_iban_registry_are_the_shared_ones() -> Outcome {
     let shared = shared()?;
     let placeholders: BTreeMap<String, String> = KINDS.into_iter().map(|found| (kind(found), placeholder(found).to_owned())).collect();
     assert_eq!(placeholders, shared.placeholders);
-    let lengths: BTreeMap<String, usize> = IBAN_LENGTHS.iter().map(|(country, length)| ((*country).to_owned(), *length)).collect();
-    assert_eq!(lengths, shared.iban_lengths);
+    let registry: BTreeMap<String, String> = IBAN_REGISTRY.iter().map(|(country, bban)| ((*country).to_owned(), (*bban).to_owned())).collect();
+    assert_eq!(registry, shared.iban_registry);
     Ok(())
 }
 

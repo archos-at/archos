@@ -22,6 +22,7 @@ export interface Reading {
   text: string
   starts: number[] | null
   soft: ReadonlySet<number>
+  wraps: ReadonlySet<number>
 }
 
 export function originalSpan(reading: Reading, start: number, end: number): [number, number] {
@@ -50,10 +51,12 @@ function hyphenationEnd(text: string, index: number, before: string): number {
 }
 
 export function read(text: string): Reading {
-  if (text.search(DROP_SITE) === -1) return { text, starts: null, soft: new Set() }
+  if (text.search(DROP_SITE) === -1)
+    return { text, starts: null, soft: new Set(), wraps: new Set() }
   const parts: string[] = []
   const starts: number[] = []
   const soft = new Set<number>()
+  const wraps = new Set<number>()
   let cursor = 0
   let before = ''
   for (const match of text.matchAll(DROP_SITE)) {
@@ -70,16 +73,16 @@ export function read(text: string): Reading {
       continue
     }
     const end = hyphenationEnd(text, index, before)
-    if (end > index && !UPPERCASE_LETTER.test(codePointAt(text, end))) {
+    if (end > index) {
+      wraps.add(starts.length)
       cursor = end
-      continue
     }
+    if (end > index && !UPPERCASE_LETTER.test(codePointAt(text, end))) continue
     parts.push(text[index])
     starts.push(index)
     before = text[index]
-    if (end > index) cursor = end
   }
   parts.push(text.slice(cursor))
   for (let i = cursor; i < text.length; i += 1) starts.push(i)
-  return { text: parts.join(''), starts, soft }
+  return { text: parts.join(''), starts, soft, wraps }
 }
