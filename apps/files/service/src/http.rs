@@ -3,7 +3,7 @@ use crate::api::{
     RefusalCode, Refused, Screening, StatesWanted, Upload, Usage, ZipWanted,
 };
 use crate::db::{Db, DbError};
-use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, Org, PageText, Scope};
+use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, NotDeclared, Org, PageText, Scope};
 use crate::form::{FormError, Forms, Original};
 use crate::index::Collection;
 use crate::link::{LONGEST_SECONDS, Served, Signer};
@@ -140,6 +140,8 @@ pub enum Refusal {
     CorpusScope,
     #[error("at most {MOST_AT_ONCE} documents fit in one request")]
     TooMany,
+    #[error("a request declares each document once")]
+    Twice,
     #[error(transparent)]
     Unusable(#[from] crate::screen::Unusable),
     #[error("a release names the sha256 of other bytes than this file's")]
@@ -188,6 +190,7 @@ impl IntoResponse for Refusal {
             | Self::BadDocumentName
             | Self::CorpusScope
             | Self::TooMany
+            | Self::Twice
             | Self::BadLifetime
             | Self::BadEntries
             | Self::BadPart(_)
@@ -597,7 +600,7 @@ fn open_to(scope: &Scope, org: &Org) -> bool {
     }
 }
 
-async fn declared(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Result<Document, Refusal> {
+async fn checked(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Result<Declaration, Refusal> {
     if wanted.name.is_empty() || wanted.name.chars().count() > LONGEST_NAME || wanted.name.chars().any(char::is_control) {
         return Err(Refusal::BadDocumentName);
     }
@@ -615,7 +618,7 @@ async fn declared(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Res
     if !open_to(&scope, org) {
         return Err(Refusal::CorpusScope);
     }
-    let declaration = Declaration {
+    Ok(Declaration {
         id,
         org: org.clone(),
         file: wanted.file,
@@ -625,19 +628,23 @@ async fn declared(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Res
         wanted: wanted.wanted,
         round: wanted.round,
         reading: wanted.reading,
+    })
+}
+
+async fn declared(app: &App, org: &Org, all: &[Declaration]) -> Result<Vec<Document>, Refusal> {
+    let declared = match app.db.declare_all(org, all).await? {
+        Ok(documents) => documents.into_iter().map(Document::from).collect(),
+        Err(NotDeclared::NoSuchFile) => return Err(Refusal::NoSuchFile),
+        Err(NotDeclared::IdTaken) => return Err(Refusal::IdInUse),
     };
-    match app.db.declare(&declaration).await? {
-        domain::Declared::Known(document) => Ok(Document::from(*document)),
-        domain::Declared::NoSuchFile => Err(Refusal::NoSuchFile),
-        domain::Declared::IdTaken => Err(Refusal::IdInUse),
-    }
+    app.wake.notify_one();
+    Ok(declared)
 }
 
 #[utoipa::path(put, path = "/v1/documents/{id}", params(("id" = Uuid, Path)), request_body = Declared, responses((status = 200, body = Document), (status = "default", body = Refused)))]
 async fn declare(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>, Json(wanted): Json<Declared>) -> Result<Json<Document>, Refusal> {
-    let document = declared(&app, &caller.org, DocumentId(id), wanted).await?;
-    app.wake.notify_one();
-    Ok(Json(document))
+    let declaration = checked(&app, &caller.org, DocumentId(id), wanted).await?;
+    declared(&app, &caller.org, &[declaration]).await?.pop().map(Json).ok_or(Refusal::IdInUse)
 }
 
 #[utoipa::path(put, path = "/v1/documents", request_body = DeclaredMany, responses((status = 200, body = Changed), (status = "default", body = Refused)))]
@@ -645,12 +652,15 @@ async fn declare_many(State(app): State<Arc<App>>, caller: Caller, Json(wanted):
     if wanted.documents.len() > MOST_AT_ONCE {
         return Err(Refusal::TooMany);
     }
-    let mut documents = Vec::with_capacity(wanted.documents.len());
+    let mut ids = HashSet::new();
+    let mut all = Vec::with_capacity(wanted.documents.len());
     for one in wanted.documents {
-        documents.push(declared(&app, &caller.org, one.id, one.declared).await);
-        app.wake.notify_one();
+        if !ids.insert(one.id) {
+            return Err(Refusal::Twice);
+        }
+        all.push(checked(&app, &caller.org, one.id, one.declared).await?);
     }
-    Ok(Json(Changed { documents: documents.into_iter().collect::<Result<_, _>>()? }))
+    Ok(Json(Changed { documents: declared(&app, &caller.org, &all).await? }))
 }
 
 #[utoipa::path(get, path = "/v1/documents/{id}", params(("id" = Uuid, Path)), responses((status = 200, body = Document), (status = "default", body = Refused)))]

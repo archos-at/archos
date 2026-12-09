@@ -1,6 +1,8 @@
 use service::api::{Reading, Screening};
 use service::db::Db;
-use service::domain::{Admission, Admitted, Declaration, Declared, Digest, Document, DocumentId, FileId, Home, Org, Outcome, Scope, Waiting, Wanted};
+use service::domain::{
+    Admission, Admitted, Declaration, Declared, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted,
+};
 use service::spend::Spending;
 use sqlx::{AssertSqlSafe, PgPool};
 use std::time::Duration;
@@ -202,5 +204,41 @@ async fn flow_db_usage_one_replica_is_booking_is_neither_seen_nor_booked_by_anot
 
     let (_, left) = world.db.unbooked(10).await?;
     assert_eq!(ids(&left), ids(&seen_meanwhile), "what a replica took but did not book is there to book again");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_documents_declared_together_are_all_declared_or_none_is() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let org = Org::parse("org_owner")?;
+    let declaration = |id: DocumentId, file: FileId| -> Fallible<Declaration> {
+        Ok(Declaration {
+            id,
+            org: org.clone(),
+            file,
+            scope: Scope::parse("proj_one")?,
+            name: "Plan.pdf".to_owned(),
+            folder: String::new(),
+            wanted: Wanted::Searchable,
+            round: 0,
+            reading: Reading { priority: Default::default(), facts: Default::default(), screening: Screening::Off },
+        })
+    };
+    let (first, second) = (DocumentId(Uuid::new_v4()), DocumentId(Uuid::new_v4()));
+
+    let missing = [declaration(first, file)?, declaration(second, FileId(Uuid::new_v4()))?];
+    assert_eq!(world.db.declare_all(&org, &missing).await?.err(), Some(NotDeclared::NoSuchFile));
+    assert!(world.db.document(&org, first).await?.is_none(), "a batch with a missing file declares nothing");
+
+    let elsewhere = world.stored("org_other").await?;
+    world.declared("org_other", second, elsewhere, "Fremd.pdf").await?;
+    let taken = [declaration(first, file)?, declaration(second, file)?];
+    assert_eq!(world.db.declare_all(&org, &taken).await?.err(), Some(NotDeclared::IdTaken));
+    assert!(world.db.document(&org, first).await?.is_none(), "a batch with an id another office holds declares nothing");
+
+    let both = [declaration(first, file)?, declaration(DocumentId(Uuid::new_v4()), file)?];
+    let declared = world.db.declare_all(&org, &both).await?.map_err(|not| format!("{not:?}"))?;
+    assert_eq!(declared.iter().map(|document| document.id).collect::<Vec<_>>(), both.iter().map(|new| new.id).collect::<Vec<_>>());
     Ok(())
 }
