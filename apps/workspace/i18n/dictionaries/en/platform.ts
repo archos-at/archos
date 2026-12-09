@@ -696,7 +696,7 @@ export const platform = {
       topicsPlaceholder: 'Fire safety, escape routes',
       aliases: 'Aliases',
       aliasesHint: 'Comma-separated — alternative names the entry is also recognized under',
-      aliasesPlaceholder: 'OIB 2, Richtlinie 2',
+      aliasesPlaceholder: 'OIB 2, OIB-RL 2',
       documentNumber: 'Document number (Dokumentnummer)',
       documentNumberHint:
         'The RIS identifier of exactly this version, e.g. NOR40251234. Normally filled in by the RIS search.',
@@ -829,7 +829,7 @@ export const platform = {
       'Stop every deep research that is queued or running, in every organization, and close each run as interrupted.',
     whatTitle: 'What it does',
     whatBody:
-      'Every queued or running job in the job store is marked interrupted. Queued jobs are dropped before a worker takes them; running workers see the status and stop. Each run then closes as interrupted, so its block stops reading „läuft“ and the person who asked for it gets an inbox notice.',
+      'Every queued or running job in the job store is marked interrupted. Queued jobs are dropped before a worker takes them; running workers see the status and stop. Each run then closes as interrupted, so its block stops reading “running” and the person who asked for it gets an inbox notice.',
     whenTitle: 'When you need it',
     whenBody:
       'When workers are stuck, burning tokens in a loop, or holding every admission slot so nothing new can start. The ghost reaper already clears runs that stopped reporting; this is for the ones that are still reporting and must stop anyway.',
@@ -1847,7 +1847,7 @@ export const platform = {
       'Sources that answers keep citing but verification could not confirm, checked against what the platform holds. Most-cited first.',
     missingCited: '{turns} turn(s) · {organizations} org(s)',
     missingCaveat:
-      'Each button opens the manager that owns the add flow and copies the identifier to your clipboard. A PDF has to come from you, and a norm-catalog entry needs its legal rank and Bundesland confirmed before {productName} may quote it as binding.',
+      'Each button opens the manager that owns the add flow and copies the identifier to your clipboard. A PDF has to come from you, and a norm-catalog entry needs its legal rank and federal state confirmed before {productName} may quote it as binding.',
     missingReadOnly: 'Adding sources needs permission to write platform knowledge, or to manage platform settings for the norm catalog.',
     shownOfTotal: 'Showing {shown} of {total}.',
     missingInventoryUnknown:

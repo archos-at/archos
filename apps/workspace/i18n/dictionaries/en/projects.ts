@@ -127,7 +127,7 @@ export const projects = {
     removed: '{count} files moved to the bin.',
     error: 'Clearing out did not work; the project is still open.',
     partial:
-      'Clearing out did not work and could not be fully undone. Some files may still be in a folder „{folders}“ inside their folder, or in the Papierkorb. The project is still open.',
+      'Clearing out did not work and could not be fully undone. Some files may still be in a folder “{folders}” inside their folder, or in the bin. The project is still open.',
     rules: {
       'lock-file': 'Lock file of an Office program',
       'temp-file': 'Temporary file',
@@ -231,7 +231,7 @@ export const projects = {
         edit: 'Add in the brief',
         suggested: 'Suggestion from the documents',
         accept: 'Accept',
-        oibEdition: 'OIB-Richtlinien {edition}',
+        oibEdition: 'OIB guidelines {edition}',
         labels: {
           federal_state: 'Federal state',
           building_class: 'Building class',
@@ -707,7 +707,7 @@ export const projects = {
       viewAll: 'View all',
       emptyTitle: 'No files yet',
       emptyDescription:
-        'Upload building documents — drawings, reports, the Bauordnung excerpts — so {productName} can cite your project when it answers.',
+        'Upload building documents — drawings, reports, building code excerpts — so {productName} can cite your project when it answers.',
       emptyAction: 'Upload files',
     },
   },
