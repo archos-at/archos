@@ -262,9 +262,15 @@ only until the sweep is through:
   meanwhile waits for the lease, and a document whose lease lapses (a restart, a
   deploy) is taken up again. What is left to do is the rows still on an older
   cut, so a restart loses nothing.
-- A document it cannot cut again (its page reads were not kept, or its file is
-  gone) keeps its passages and is marked skipped under this version
-  (`files.document.recut_skipped`), until a new read cuts it.
+- A document it cannot cut again keeps its passages and is marked skipped under
+  this version (`files.document.recut_skipped`), with the reason in
+  `recut_skipped_why`, until a new read cuts it: `kept_reads_missing` (its page
+  reads were not kept), `failed` (its file is gone or does not open), or
+  `crashed`. Taking the lease counts an attempt (`recut_attempts`) before any
+  work, a finished cut resets it, and waiting for a dependency gives it back, so
+  only a cut that ended the service is left counted. After 3 such attempts the
+  next pass skips the document as `crashed` and logs it once, so a document that
+  ends the service cannot keep a replica restarting.
   `files_documents_outdated_cut` ([metrics](../observability/metrics.md#the-file-service))
   counts both, and every batch logs how many it cut, skipped and left for later.
 

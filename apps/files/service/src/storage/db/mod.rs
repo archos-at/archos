@@ -111,7 +111,7 @@ mod pages;
 mod recut;
 mod spent;
 
-pub(crate) use recut::Recut;
+pub(crate) use recut::{MOST_RECUT_ATTEMPTS, NotRecut, Recut};
 
 impl Db {
     pub(crate) async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {

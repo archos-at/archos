@@ -1,4 +1,4 @@
-use super::{Db, Recut};
+use super::{Db, MOST_RECUT_ATTEMPTS, NotRecut, Recut};
 use crate::api::wire::{Reading, Screened, Screening};
 use crate::domain::{Admission, Admitted, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted};
 use crate::outside::guard::spend::Spending;
@@ -93,6 +93,15 @@ impl World {
 
     async fn outdated(&self, most: i64) -> Fallible<Vec<Document>> {
         Ok(self.db.lease_outdated_cuts(most, LEASE).await?)
+    }
+
+    async fn lapse(&self, id: DocumentId) -> Fallible<()> {
+        sqlx::query("UPDATE files.document SET lease_until = now() - interval '1 second' WHERE id = $1").bind(id.0).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    async fn skipped_why(&self, id: DocumentId) -> Fallible<Option<NotRecut>> {
+        Ok(sqlx::query_scalar("SELECT recut_skipped_why FROM files.document WHERE id = $1").bind(id.0).fetch_one(&self.pool).await?)
     }
 }
 
@@ -409,11 +418,12 @@ async fn flow_db_a_document_without_kept_page_reads_is_left_alone_and_counted() 
     let leased = world.outdated(100).await?;
     let first = leased.first().ok_or("one document is leased")?;
 
-    assert!(world.db.recut(first, Recut::Skipped).await?);
+    assert!(world.db.recut(first, Recut::Skipped(NotRecut::KeptReadsMissing)).await?);
 
     let after = world.seen("org_owner", outdated).await?;
     assert_eq!((after.shown_cut, after.passages, after.revision, after.active), (before.shown_cut, before.passages, before.revision, false), "{after:?}");
     assert!(world.outdated(100).await?.is_empty(), "a skipped document is not leased again under this cut");
+    assert_eq!(world.skipped_why(outdated).await?, Some(NotRecut::KeptReadsMissing));
     let counted = world.db.counted().await?;
     assert_eq!((counted.outdated_cut_pending, counted.outdated_cut_skipped), (0, 1), "{counted:?}");
     Ok(())
@@ -431,7 +441,7 @@ async fn flow_db_a_sweep_stopped_midway_resumes_with_what_it_had_leased_once_the
     let leased = world.outdated(100).await?;
     assert_eq!(leased.len(), 1, "a leased document is not leased twice: {:?}", ids(&leased));
     assert_ne!(leased.first().map(|document| document.id), Some(unfinished.id));
-    sqlx::query("UPDATE files.document SET lease_until = now() - interval '1 second' WHERE id = $1").bind(unfinished.id.0).execute(&world.pool).await?;
+    world.lapse(unfinished.id).await?;
 
     let resumed = world.outdated(100).await?;
     assert_eq!(ids(&resumed), vec![unfinished.id], "the restarted sweep takes up what the stopped one held");
@@ -439,5 +449,43 @@ async fn flow_db_a_sweep_stopped_midway_resumes_with_what_it_had_leased_once_the
     let taken_up = resumed.first().ok_or("one document is leased again")?;
     assert!(world.db.recut(taken_up, Recut::Cut { pages: 2, passages: 4 }).await?);
     assert_eq!(world.seen("org_owner", unfinished.id).await?.shown_cut, Some(Cut::current()));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_whose_lease_lapses_three_times_is_skipped_on_the_fourth_pass_and_counted() -> Fallible<()> {
+    let world = World::open().await?;
+    let crashing = world.read("Absturz.pdf").await?;
+    world.cut_before(crashing).await?;
+    let before = world.seen("org_owner", crashing).await?;
+    for pass in 1..=MOST_RECUT_ATTEMPTS {
+        assert!(world.db.give_up_crashed_recuts().await?.is_empty(), "pass {pass} gives nothing up");
+        assert_eq!(ids(&world.outdated(100).await?), vec![crashing], "pass {pass} leases the document again");
+        world.lapse(crashing).await?;
+    }
+
+    assert_eq!(world.db.give_up_crashed_recuts().await?, vec![crashing], "the fourth pass gives the document up");
+    assert!(world.outdated(100).await?.is_empty(), "and leases nothing");
+    assert!(world.db.give_up_crashed_recuts().await?.is_empty(), "a document is given up once");
+    let after = world.seen("org_owner", crashing).await?;
+    assert_eq!((after.shown_cut, after.passages, after.revision), (before.shown_cut, before.passages, before.revision), "{after:?}");
+    assert_eq!(world.skipped_why(crashing).await?, Some(NotRecut::Crashed));
+    let counted = world.db.counted().await?;
+    assert_eq!((counted.outdated_cut_pending, counted.outdated_cut_skipped), (0, 1), "{counted:?}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_sweep_that_stops_for_a_dependency_spends_no_attempt() -> Fallible<()> {
+    let world = World::open().await?;
+    let outdated = world.read("Alt.pdf").await?;
+    world.cut_before(outdated).await?;
+    for _ in 0..=MOST_RECUT_ATTEMPTS {
+        let leased = world.outdated(100).await?;
+        let first = leased.first().ok_or("the document is leased again")?;
+        assert!(world.db.recut(first, Recut::Later).await?);
+    }
+    assert!(world.db.give_up_crashed_recuts().await?.is_empty(), "waiting for a dependency is no crash");
+    assert_eq!(ids(&world.outdated(100).await?), vec![outdated]);
     Ok(())
 }

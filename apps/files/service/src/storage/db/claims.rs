@@ -166,7 +166,7 @@ impl Db {
         let settled = match outcome {
             Outcome::Searchable { pages, passages, screened, learned } => sqlx::query(
                 "UPDATE files.document SET done = $3, shown = $4, shown_file = $5, shown_round = $6, pages = $7, passages = $8, learned = $9,
-                     screened = $10, screened_with = $11, shown_label = $12, shown_cut = $13, recut_skipped = NULL, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
+                     screened = $10, screened_with = $11, shown_label = $12, shown_cut = $13, recut_skipped = NULL, recut_skipped_why = NULL, recut_attempts = 0, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
                      changed = now()
                  WHERE id = $1 AND claim = $2",
             )

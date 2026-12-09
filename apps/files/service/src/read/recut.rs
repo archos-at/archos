@@ -2,7 +2,7 @@ use crate::config::Patience;
 use crate::domain::{Document, Outcome};
 use crate::observe::meters;
 use crate::read::attempt::{self, Hands};
-use crate::storage::db::Recut;
+use crate::storage::db::{MOST_RECUT_ATTEMPTS, NotRecut, Recut};
 use std::time::Duration;
 use tokio::sync::watch;
 use tracing::{info, warn};
@@ -29,7 +29,7 @@ impl Tally {
     fn count(&mut self, recut: Recut) {
         match recut {
             Recut::Cut { .. } => self.cut += 1,
-            Recut::Skipped => self.skipped += 1,
+            Recut::Skipped(_) => self.skipped += 1,
             Recut::Later => self.later += 1,
         }
     }
@@ -38,6 +38,7 @@ impl Tally {
 impl Sweep {
     pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) {
         while !*stop.borrow() {
+            self.give_up_crashed().await;
             let leased = match self.hands.db.lease_outdated_cuts(i64::from(BATCH), self.lease).await {
                 Ok(leased) => leased,
                 Err(error) => {
@@ -57,6 +58,21 @@ impl Sweep {
                 () = tokio::time::sleep(self.patience.waited(RESTS)) => {}
                 _ = stop.changed() => {}
             }
+        }
+    }
+
+    async fn give_up_crashed(&self) {
+        match self.hands.db.give_up_crashed_recuts().await {
+            Ok(given_up) => {
+                for document in given_up {
+                    warn!(
+                        document = %document.0,
+                        attempts = MOST_RECUT_ATTEMPTS,
+                        "a document whose cut again ended the service every time is skipped under this cut and keeps its passages"
+                    );
+                }
+            }
+            Err(error) => warn!(%error, "the documents whose cut again ended the service could not be skipped"),
         }
     }
 
@@ -102,9 +118,10 @@ fn settled(document: &Document, outcome: Option<Outcome>) -> Recut {
         Some(Outcome::Searchable { pages, passages, .. }) => Recut::Cut { pages, passages },
         Some(Outcome::Later(_) | Outcome::Released { .. }) => Recut::Later,
         unfit => {
-            let outcome = unfit.as_ref().map_or("no kept page reads", Outcome::name);
-            info!(document = %document.id.0, outcome, "a document cut by an older version keeps its passages until it is read again");
-            Recut::Skipped
+            let why = if unfit.is_some() { NotRecut::Failed } else { NotRecut::KeptReadsMissing };
+            let (why_said, outcome): (&'static str, &'static str) = (why.into(), unfit.as_ref().map_or("none", Outcome::name));
+            info!(document = %document.id.0, why = why_said, outcome, "a document cut by an older version keeps its passages until it is read again");
+            Recut::Skipped(why)
         }
     }
 }

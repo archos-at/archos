@@ -62,6 +62,8 @@ async fn flow_passages_of_an_older_cut_are_cut_again_from_the_kept_reads_and_onl
         assert_eq!(number_of(&after, "revision"), number_of(before, "revision"), "{after}");
         assert_eq!(world.points(&scope, document).await?, number_of(before, "passages") as u64, "{after}");
     }
+    let why: (Option<String>,) = world.row("SELECT recut_skipped_why FROM files.document WHERE id = $1", unread).await?;
+    assert_eq!(why.0.as_deref(), Some("kept_reads_missing"));
     let unread_cut: Cuts = world.row(CUTS, unread).await?;
     assert_eq!(unread_cut, (Some(this_cut - 1), Some(this_cut)), "a document without kept reads stays on its cut, counted as skipped under this one");
     world.closed().await
