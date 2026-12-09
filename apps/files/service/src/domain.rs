@@ -249,7 +249,7 @@ impl Document {
     }
 
     pub fn label(&self) -> String {
-        format!("{}\u{1f}{}", self.name, self.reading.0.facts.doc_class.as_deref().unwrap_or_default())
+        format!("{}\u{1f}{}\u{1f}{}", self.name, self.reading.0.facts.doc_class.as_deref().unwrap_or_default(), passages::CUT_VERSION)
     }
 
     pub fn shows_this_label(&self) -> bool {
