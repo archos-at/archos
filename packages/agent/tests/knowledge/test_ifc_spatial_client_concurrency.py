@@ -34,7 +34,9 @@ def engine(monkeypatch):
 
     def described(_organization_id: str, result: dict[str, Any]) -> File:
         key = result["source"]["fileId"]
-        return File(id=key, home="project_p1", media="application/x-step", size=1, sha256=key)
+        return File(
+            id=key, created="2026-12-01T00:00:00Z", home="project_p1", media="application/x-step", size=1, sha256=key
+        )
 
     monkeypatch.setattr(ifc_spatial_client, "model_file", described)
     ifc_spatial_client.reset_cache_for_tests()
@@ -180,7 +182,8 @@ def source(key):
 
 def described(organization_id, result):
     key = result["source"]["fileId"]
-    return File(id=key, home="project_p1", media="application/x-step", size=1, sha256=key)
+    created = "2026-12-01T00:00:00Z"
+    return File(id=key, created=created, home="project_p1", media="application/x-step", size=1, sha256=key)
 
 engine.model_file = described
 engine._engine()

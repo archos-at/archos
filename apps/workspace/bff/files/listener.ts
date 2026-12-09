@@ -2,7 +2,8 @@ import 'server-only'
 import { BadRequestError } from '../api/errors'
 import { withSystemReader } from '../db/tenant-context'
 import { organizationsOfDocuments } from '../documents/repository/ingest-state'
-import { filesDocumentSchema, type FilesDocument } from '../files-contract.generated'
+import { filesDocumentSchema } from '../files-contract/zod.generated'
+import type { FilesDocument } from '../files-contract/types.generated'
 import { applyEachFilesState } from './changes'
 
 export interface HeardChanges {

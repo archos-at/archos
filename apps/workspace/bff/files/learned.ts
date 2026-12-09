@@ -2,7 +2,7 @@ import 'server-only'
 import type { DocumentMetadata } from '../documents/reconcile-status/reading-metadata'
 import { parseDossier, parseReadingCoverage } from '../documents/dossier'
 import { parseRevisionFacts } from '../documents/revision-facts'
-import type { FilesDocument, FilesLearned } from '../files-contract.generated'
+import type { FilesDocument, FilesLearned } from '../files-contract/types.generated'
 
 export type Searchable = Extract<FilesDocument, { state: 'searchable' }>
 

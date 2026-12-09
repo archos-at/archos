@@ -1,5 +1,5 @@
 import 'server-only'
-import type { FilesDocument } from '../files-contract.generated'
+import type { FilesDocument } from '../files-contract/types.generated'
 import { files } from './client'
 
 const STATES_AT_ONCE = 200

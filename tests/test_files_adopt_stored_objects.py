@@ -13,6 +13,7 @@ import pytest
 from agent import corpus_store
 from agent import oib_sync
 from agent.common import file_service
+from agent.common.files_contract import RefusalCode
 from tests.corpus_fakes import install
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,7 +88,7 @@ class _Service:
 
     def stored_file(self, organization_id: str, file_id: str, *, timeout: float):
         if file_id not in self.files:
-            raise file_service.FileServiceRefusedError("no such file", status=404, code=file_service.NO_SUCH_FILE)
+            raise file_service.FileServiceRefusedError("no such file", status=404, code=RefusalCode.no_such_file)
         return object()
 
     def adopt_object(self, organization_id: str, file_id: str, home: str, key: str, *, media: str) -> bool:

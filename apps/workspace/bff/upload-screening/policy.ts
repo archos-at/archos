@@ -1,4 +1,4 @@
-import type { FilesScreening } from '@/lib/files-contract.generated'
+import type { FilesScreening } from '@/lib/files-contract/types.generated'
 import { z } from 'zod'
 
 export const SCREENING_DETECTORS = ['iban', 'at_svnr', 'credit_card', 'de_svnr', 'de_tax_id'] as const

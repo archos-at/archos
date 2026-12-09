@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { internalServiceHeaders } from '../internal-auth'
 import {
-  FILES_ROUTES,
   filesChangedSchema,
   filesDocumentSchema,
   filesFileSchema,
@@ -10,19 +9,22 @@ import {
   filesPagesSchema,
   filesRefusedSchema,
   filesUsageSchema,
-  type FilesDeclared,
-  type FilesDeclaredAs,
-  type FilesDocument,
-  type FilesFile,
-  type FilesForm,
-  type FilesLink,
-  type FilesLinkWanted,
-  type FilesPageText,
-  type FilesRefused,
-  type FilesUsage,
-  type FilesZipWanted,
-} from '../files-contract.generated'
+} from '../files-contract/zod.generated'
+import type {
+  FilesDeclared,
+  FilesDeclaredAs,
+  FilesDocument,
+  FilesFile,
+  FilesForm,
+  FilesLink,
+  FilesLinkWanted,
+  FilesPageText,
+  FilesRefused,
+  FilesUsage,
+  FilesZipWanted,
+} from '../files-contract/types.generated'
 import { FilesRefusal } from './refusal'
+import { FILES_ROUTES } from './routes'
 
 export { FilesRefusal }
 
@@ -56,7 +58,6 @@ const ANSWERED_IN_BYTES: ReadonlySet<Route> = new Set<Route>(['bytes', 'thumbnai
 
 type Route = keyof typeof FILES_ROUTES
 type Query = Record<string, string | number | undefined>
-
 
 export function filesUrl(): string {
   return (process.env.FILES_URL || 'http://localhost:8700').replace(/\/$/, '')

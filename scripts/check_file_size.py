@@ -27,6 +27,7 @@ EXCLUDED = re.compile(
         (
             r"^apps/workspace/shared/cards/generated\.ts$",  # card schemas, rendered from cards/models.py
             r"\.generated\.",  # wire-v2.generated.ts and its kind
+            r"^packages/agent/src/agent/common/files_contract\.py$",  # rendered from apps/files/openapi.json
             r"^apps/cms/src/payload-types\.ts$",
             r"^apps/cms/src/app/\(payload\)/admin/importMap\.js$",
             r"\.d\.ts$",  # type declarations

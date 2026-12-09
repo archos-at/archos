@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createForgetHome, homeNamed } from './files.js'
 import { homeOf } from '../bff/files/home'
-import { FILES_ROUTES } from '../bff/files-contract.generated'
+import { FILES_ROUTES } from '../bff/files/routes'
 
 const IDS = ['11111111-2222-3333-4444-555555555555', 's_c1', 'weird id/with?marks', 'x'.repeat(300)]
 

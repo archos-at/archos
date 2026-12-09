@@ -8,7 +8,7 @@ vi.mock('../permits/service', () => ({ storePermitRecord: vi.fn().mockResolvedVa
 vi.mock('../sheets/service', () => ({ storePageMap: vi.fn().mockResolvedValue(undefined) }))
 
 import { storePermitRecord } from '../permits/service'
-import type { FilesDocument, FilesLearned, FilesTypeTag } from '../files-contract.generated'
+import type { FilesDocument, FilesLearned, FilesTypeTag } from '../files-contract/types.generated'
 import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
 import { isSearchable } from './learned'
 import { storePermitRecordOf } from './learned-records'

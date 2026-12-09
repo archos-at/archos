@@ -15,6 +15,7 @@ from agent.common import file_service
 from agent.common.bff_http import BffError
 from agent.common.bff_http import get_json
 from agent.common.bff_http import post_json
+from agent.common.files_contract import RefusalCode
 
 logger = logging.getLogger("files_adopt_stored_objects")
 
@@ -110,7 +111,7 @@ def _held(row: corpus_store.FileRow) -> bool:
     try:
         file_service.stored_file(corpus_store.PLATFORM_ORGANIZATION, row.file_id, timeout=COUNT_SECONDS)
     except file_service.FileServiceRefusedError as exc:
-        if exc.code == file_service.NO_SUCH_FILE:
+        if exc.code == RefusalCode.no_such_file:
             return False
         raise
     return True

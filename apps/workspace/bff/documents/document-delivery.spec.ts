@@ -21,7 +21,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { Document } from '@/lib/db/schema/documents'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { files, FilesRefusal } from '@/lib/files/client'
-import type { FilesRefusalCode } from '@/lib/files-contract.generated'
+import type { FilesRefusalCode } from '@/lib/files-contract/types.generated'
 import { buildDocumentImageUrl } from '@/lib/images/signed-image-url'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import {
