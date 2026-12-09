@@ -36,8 +36,10 @@ config:
   grid-oib:pgStorageSize: 20Gi
 
   grid-oib:pgBackupsEnabled: "true"
-  grid-oib:pgBackupRetention: 30d
+  grid-oib:pgBackupRetention: 7d # Velero keeps 30 nightly copies of the volumes; this is the point-in-time window
   grid-oib:pgBackupSchedule: "0 0 2 * * *" # 6-field (sec min hour …): 02:00 daily
+
+  grid-oib:qdrantSnapshotRetentionDays: "2" # Velero keeps 30 nightly copies of the qdrant volumes
 
   grid-oib:seaweedfsImage: chrislusf/seaweedfs:3.80
 

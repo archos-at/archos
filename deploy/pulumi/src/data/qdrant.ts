@@ -203,7 +203,7 @@ export function qdrantEnv(cfg: DeployConfig, s3Endpoint: pulumi.Input<string>): 
     { name: "QDRANT__SERVICE__METRICS_PORT", value: String(PORT.qdrantMetrics) },
     { name: "QDRANT__SERVICE__GRPC_PORT", value: String(PORT.qdrantGrpc) },
     { name: "QDRANT__STORAGE__STORAGE_PATH", value: "/qdrant/storage" },
-    { name: "QDRANT__STORAGE__SNAPSHOTS_PATH", value: "/qdrant/snapshots" },
+    { name: "QDRANT__STORAGE__SNAPSHOTS_PATH", value: QDRANT.snapshotsPath },
     qref("QDRANT__SERVICE__API_KEY", KEY.apiKey),
     qref("QDRANT__SERVICE__READ_ONLY_API_KEY", KEY.readOnlyApiKey),
     ...(cfg.qdrant.altApiKey ? [qref("QDRANT__SERVICE__ALT_API_KEY", KEY.altApiKey)] : []),
@@ -358,6 +358,28 @@ expire_aliases() {
     if s3 -X DELETE "$S3_ENDPOINT/$S3_BUCKET/$k" >/dev/null; then echo "expired $k"; else fail "delete $k"; fi
   done
 }
+# Deletes every snapshot file in the bucket past the cutoff, by its key. expire()
+# reaches only what Qdrant lists for a collection that still exists, so the
+# snapshots of a dropped collection or a shard snapshot taken by hand stay:
+# prod's qdrant-snapshots held 113 GB on 2026-12-09, at about 3 GB a day.
+sweep() {
+  after=""
+  while :; do
+    url="$S3_ENDPOINT/$S3_BUCKET?list-type=2&prefix=$SNAPSHOTS_PREFIX"
+    [ -z "$after" ] || url="$url&start-after=$after"
+    page=$(s3 "$url") || { fail "cannot list $SNAPSHOTS_PREFIX"; return; }
+    keys=$(printf '%s' "$page" | { grep -o '<Key>[^<]*</Key>' || true; } | sed 's/<[^>]*>//g')
+    [ -n "$keys" ] || return 0
+    prev=$after
+    for k in $keys; do
+      after=$k
+      expired "$k" '\.snapshot' || expired "$k" '\.snapshot\.checksum' || continue
+      if s3 -X DELETE "$S3_ENDPOINT/$S3_BUCKET/$k" >/dev/null; then echo "swept $k"; else fail "delete $k"; fi
+    done
+    printf '%s' "$page" | grep -q '<IsTruncated>true</IsTruncated>' || return 0
+    [ "$after" != "$prev" ] || { fail "listing $SNAPSHOTS_PREFIX does not move past $after"; return; }
+  done
+}
 record_aliases() {
   for peer in $PEERS; do
     aliases=$(q --retry 3 --retry-all-errors "$peer/aliases") || continue
@@ -391,6 +413,9 @@ for peer in $PEERS; do
     fi
   done
 done
+# Only after every collection on every peer has a fresh snapshot: a sweep after a
+# failed one could delete the last snapshot a failing (collection, peer) has.
+if [ "$failed" -eq 0 ]; then sweep; else echo "not sweeping: a snapshot failed"; fi
 exit "$failed"`;
 }
 
@@ -444,6 +469,7 @@ function installSnapshotCronJob(
                       { name: "S3_ACCESS_KEY", value: cfg.qdrant.snapshots.s3AccessKey },
                       qref("S3_SECRET_KEY", KEY.s3SecretKey),
                       { name: "ALIASES_PREFIX", value: QDRANT.aliasesPrefix },
+                      { name: "SNAPSHOTS_PREFIX", value: `${QDRANT.snapshotsPath.replace(/^\//, "")}/` },
                     ],
                   },
                 ],
