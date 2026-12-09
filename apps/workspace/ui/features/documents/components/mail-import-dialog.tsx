@@ -352,6 +352,18 @@ function ImportRow({
             {row.errorCode === 'stopped' && row.error ? ` (${row.error})` : ''}
           </p>
         )}
+        {reimportable && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-2"
+            onClick={onReimport}
+            aria-label={t('mailImport.reimportNamed', { name: row.filename })}
+            data-testid="mail-import-reimport"
+          >
+            {t('mailImport.reimport')}
+          </Button>
+        )}
         {resumable && <p className="mt-1 text-xs text-muted-foreground">{t('mailImport.resumeHint', { name: row.filename })}</p>}
         <SkippedSamples row={row} t={t} />
       </ItemContent>
@@ -376,17 +388,6 @@ function ImportRow({
             data-testid="mail-import-resume"
           >
             {t('mailImport.resume')}
-          </Button>
-        )}
-        {reimportable && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={onReimport}
-            aria-label={t('mailImport.reimportNamed', { name: row.filename })}
-            data-testid="mail-import-reimport"
-          >
-            {t('mailImport.reimport')}
           </Button>
         )}
         {row.cancellable && (
