@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import logging
 import os
 import ssl
 import threading
-import time
 from collections.abc import Iterable
 from collections.abc import Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass
 from functools import cache
 from typing import Any
 from typing import TypeAliasType
@@ -19,7 +15,7 @@ from pydantic import BaseModel
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 
-from agent.common import bff_http
+from agent.common import files_grant
 from agent.common.files_contract import Declared
 from agent.common.files_contract import Document
 from agent.common.files_contract import File
@@ -35,14 +31,6 @@ TOKEN_ENV = "FILES_TOKEN"
 TOKEN_HEADER = "x-internal-token"
 ORGANISATION_HEADER = "x-organization-id"
 AUTHORIZATION_HEADER = "authorization"
-ACTOR_ENV = "FILES_ACTOR"
-GRANT_PATH = "/api/internal/files/grant"
-GRANT_TIMEOUT_SECONDS = 5.0
-GRANT_RENEWED_BEFORE_SECONDS = 30
-GRANT_REFUSED_FOR_SECONDS = 30.0
-GRANTS_HELD_AT_MOST = 512
-
-logger = logging.getLogger(__name__)
 
 PAGES_AT_ONCE = 200
 PDF_MEDIA = "application/pdf"
@@ -86,77 +74,10 @@ def base_url() -> str | None:
     return os.environ.get(URL_ENV, "").strip().rstrip("/") or None
 
 
-_run_until: ContextVar[int | None] = ContextVar("files_run_until", default=None)
-
-
-@contextmanager
-def run_until(deadline: float | None) -> Iterator[None]:
-    bound = _run_until.set(int(deadline) if deadline else None)
-    try:
-        yield
-    finally:
-        _run_until.reset(bound)
-
-
-@dataclass(frozen=True)
-class _Grant:
-    token: str | None
-    usable_until: float
-
-
-_grants: dict[tuple[str, str, int | None], _Grant] = {}
-_grants_lock = threading.Lock()
-
-
-def forget_grants() -> None:
-    with _grants_lock:
-        _grants.clear()
-
-
-def _asked_grant(organization_id: str, actor: str, until: int | None, now: float) -> _Grant:
-    query = {"organizationId": organization_id, "actor": actor}
-    if until is not None and until > now + GRANT_RENEWED_BEFORE_SECONDS:
-        query["until"] = str(until)
-    answer = bff_http.get_json(GRANT_PATH, timeout=GRANT_TIMEOUT_SECONDS, query=query)
-    token = answer.get("token") if isinstance(answer, dict) else None
-    expires_at = answer.get("expiresAt") if isinstance(answer, dict) else None
-    if not isinstance(token, str) or not token or not isinstance(expires_at, int | float):
-        raise bff_http.BffMalformedResponseError(f"{GRANT_PATH} answered no token")
-    return _Grant(token, float(expires_at) - GRANT_RENEWED_BEFORE_SECONDS)
-
-
-def _granted(organization_id: str) -> str | None:
-    key = (organization_id, os.environ.get(ACTOR_ENV) or "agent", _run_until.get())
-    now = time.time()
-    with _grants_lock:
-        held = _grants.get(key)
-    if held is not None and held.usable_until > now:
-        return held.token
-    try:
-        grant = _asked_grant(*key, now)
-    except bff_http.BffError as exc:
-        logger.warning(
-            "the BFF granted no file service token for %s (%s); the call proves itself by the retiring token",
-            organization_id,
-            type(exc).__name__,
-        )
-        grant = _Grant(None, now + GRANT_REFUSED_FOR_SECONDS)
-    with _grants_lock:
-        if len(_grants) >= GRANTS_HELD_AT_MOST:
-            _forget_ended(now)
-        _grants[key] = grant
-    return grant.token
-
-
-def _forget_ended(now: float) -> None:
-    for ended in [key for key, held in _grants.items() if held.usable_until <= now]:
-        del _grants[ended]
-
-
 def _credentials(organization_id: str) -> dict[str, str]:
-    token, retiring = _granted(organization_id), os.environ.get(TOKEN_ENV) or None
+    token, retiring = files_grant.granted(organization_id), os.environ.get(TOKEN_ENV) or None
     if token is None and retiring is None:
-        raise FileServiceNotConfiguredError(f"the BFF granted no file service token and {TOKEN_ENV} is not configured")
+        raise FileServiceNotConfiguredError(f"the BFF granted no file service grant and {TOKEN_ENV} is not configured")
     headers = {TOKEN_HEADER: retiring, ORGANISATION_HEADER: organization_id} if retiring else {}
     if token is not None:
         headers[AUTHORIZATION_HEADER] = f"Bearer {token}"

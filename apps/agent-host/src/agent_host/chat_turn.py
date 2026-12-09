@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from agent.common import file_service
+from agent.common import files_grant
 from agent.common.human_prompt import human_response
 from agent.common.human_prompt import interaction_request
 from agent.common.licensed_text import LICENSED_TRACE_TAG
@@ -147,7 +147,7 @@ class TurnDeadline:
 
     @contextlib.asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
-        with file_service.run_until(time.time() + self.seconds if self.seconds > 0 else None):
+        with files_grant.run_until(time.time() + self.seconds if self.seconds > 0 else None):
             async with self._timed():
                 yield
 

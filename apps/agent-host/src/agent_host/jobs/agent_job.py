@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from agent.common import file_service
+from agent.common import files_grant
 from agent.common.plan_documents import PlanDocuments
 from agent.common.plan_documents import sanitize_plan_documents
 from agent.common.provider_limiter import RESEARCH
@@ -152,7 +152,7 @@ async def run_agent_job(
     from .research_workflow import execution_timeout
 
     try:
-        with file_service.run_until(time.time() + execution_timeout().total_seconds()):
+        with files_grant.run_until(time.time() + execution_timeout().total_seconds()):
             await _execute(scope, request)
     except asyncio.CancelledError:
         await _finish_cancelled(scope, request)

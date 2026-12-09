@@ -115,7 +115,10 @@ impl FromRequestParts<Arc<App>> for Caller {
                     (false, true) => Actor::Agent,
                     (false, false) => return Err(Refusal::NotAllowed),
                 };
-                info!(caller = actor.name(), "a caller proved itself by its static token and x-organization-id, which retire after this release");
+                info!(
+                    caller = actor.name(),
+                    "a caller proved itself the retiring way, by x-internal-token and x-organization-id, which ends after this release"
+                );
                 (actor, Org::parse(header(ORGANISATION).ok_or(Refusal::NoOrganisation)?)?)
             }
         };

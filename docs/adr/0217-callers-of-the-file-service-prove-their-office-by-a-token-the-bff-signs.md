@@ -58,7 +58,7 @@ minutes, or until the `until` it was asked for, and never more than three hours.
 (`purger/files.js`). The Python agent gets its token the way it gets the
 office's LLM credential: it asks the BFF, `GET /api/internal/files/grant`,
 with `INTERNAL_API_TOKEN`, and keeps the answer until shortly before it ends
-(`packages/agent/src/agent/common/file_service.py`, `_granted`). A chat turn
+(`packages/agent/src/agent/common/files_grant.py`, `granted`). A chat turn
 and a research run bind their deadline (`run_until`), and the token is minted
 until it. The backend backfills ask the same way, as `maintenance`
 (`FILES_ACTOR`).
