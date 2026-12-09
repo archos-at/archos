@@ -113,7 +113,7 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
 
       expect(backAtDeclare).toEqual([null])
-      expect(vi.mocked(declaration.declareDocuments).mock.calls).toEqual([[ORG, expect.arrayContaining([doc.plan, doc.officeShelf])]])
+      expect(vi.mocked(declaration.declareDocuments).mock.calls).toEqual([[ORG, expect.arrayContaining([doc.plan, doc.officeShelf]), {}]])
     })
 
     it('places a document whose folder came back outside the restriction it lay under', async () => {
