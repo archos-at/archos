@@ -1,3 +1,4 @@
+import { ServiceUnavailableError, UpstreamError } from '@/lib/api/errors'
 import type { DetectedRoom, MeasureResponse } from '@/lib/drawing-tape/wire'
 import type { NewRoom, PageOutcome, StoredRoom } from './repository'
 import type { RoomPremise, RoomView } from './wire'
@@ -30,10 +31,14 @@ const failed = (reason: string): PageOutcome => ({
   modelRead: false,
   capped: false,
   reason: reason.slice(0, MAX_REASON),
+  retryable: false,
 })
 
 export function outcomeOf(answer: MeasureResponse | Error): PageOutcome {
-  if (answer instanceof Error) return failed(answer.message)
+  if (answer instanceof Error) {
+    const away = answer instanceof UpstreamError || answer instanceof ServiceUnavailableError
+    return { ...failed(answer.message), retryable: away }
+  }
   if ('rooms' in answer) {
     return {
       state: 'read',
@@ -41,6 +46,7 @@ export function outcomeOf(answer: MeasureResponse | Error): PageOutcome {
       modelRead: answer.rooms.read ?? false,
       capped: answer.rooms.capped,
       reason: null,
+      retryable: false,
     }
   }
   if ('noNumber' in answer) {

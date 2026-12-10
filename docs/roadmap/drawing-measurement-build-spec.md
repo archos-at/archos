@@ -1244,7 +1244,9 @@ version and kept, and a person's correction is kept beside the reading.
   * *Tables* (migration 0316, `bff/db/schema/document-rooms.ts`). `document_room_pages`
     holds one row per page of a version: its `state` (`reading`, `read`, `failed`,
     `scan`, `too_dense`), the scales the reading found, whether the decision model read
-    the sheet, and `generation`, which counts the readings. `document_rooms` holds the
+    the sheet, and `generation`, which counts the readings. The page shows the rooms of
+    `rooms_generation`, the last reading that answered, so a reading again that runs,
+    fails or is taken over leaves them in view. `document_rooms` holds the
     rooms of each reading in order, as the tape answered them, with a `revision` that
     every correction and undo raises. `document_room_corrections` holds a person's
     outline over the read one, measured on the page, with what it was drawn against
@@ -1254,19 +1256,25 @@ version and kept, and a person's correction is kept beside the reading.
   * *Reading once* (`bff/document-rooms/service.ts`, `readRooms`). The first reader
     of a page claims it under an advisory lock and reads with the tape's
     `rooms_detected`; a second one at the same time is told the page is being read.
-    A page is read again when its last reading failed, when the active calibrations of
-    the page are no longer those it was read with (the list says `stale` until then),
-    or when a reading has not answered for three minutes. A late answer of a reading
-    taken over writes nothing.
+    A page is read again when the active calibrations of the page are no longer those
+    its rooms were measured with (the list says `stale` until then), or when a reading
+    has not answered for three minutes. A failed reading is tried again only when the
+    engine was away (upstream or unavailable), after 1, 5 and 30 minutes, and then not
+    until the scale changes; `attempts` and `retry_at` on the row keep count. A late
+    answer of a reading taken over writes nothing.
   * *Corrections* (`updateRoom`, `revertCorrection`). A correction names the
-    `revision` it was drawn on; a room changed since is refused (409, `room-changed`).
+    `revision` it was drawn on; a room changed since, or one a reading again replaced,
+    is refused (409, `room-changed`).
     Only the newest correction can be undone (409, `not-latest`), which shows the one
     before it or the reading. A correction replaces the outline, the measurement and
     clears the other outline in doubt.
   * *Carried to a reading again.* After a page is read again, each correction of the
-    reading before that was not undone is applied to the room of the same label
+    readings before that was not undone is applied to the room of the same label
     printed in the same place, or whose outline holds where the label was, measured
-    again on the page (`carried`, `carry_outcome: applied`).
+    again on the page (`carried`, `carry_outcome: applied`). The transaction that
+    stores the new rooms also sets `carry_from`; a carry that stops halfway is taken
+    up at the next open of the page and clears it when done, and a correction is
+    carried onto a room once (unique on `carried_from`).
   * *Operations* (`bff/agent-api/catalog/document-rooms.ts`). `document-rooms-list`
     and `document-rooms-read` are offered to both agents; `document-room-update` and
     `document-room-correction-revert` only to an outside agent, as a person's own

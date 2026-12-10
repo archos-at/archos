@@ -34,6 +34,11 @@ export const documentRoomPages = pgTable(
     trigger: text('trigger').$type<RoomReadTrigger>().notNull(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp('read_at', { withTimezone: true }),
+    roomsGeneration: integer('rooms_generation'),
+    roomsCalibrations: text('rooms_calibrations'),
+    carryFrom: integer('carry_from'),
+    attempts: integer('attempts').notNull().default(0),
+    retryAt: timestamp('retry_at', { withTimezone: true }),
   },
   (table) => [
     foreignKey({
@@ -136,6 +141,9 @@ export const documentRoomCorrections = pgTable(
       foreignColumns: [documentRooms.id, documentRooms.organizationId],
     }).onDelete('cascade'),
     index('idx_document_room_corrections_room').on(table.organizationId, table.roomId, sql`${table.createdAt} desc`),
+    uniqueIndex('uniq_document_room_corrections_carried')
+      .on(table.organizationId, table.roomId, table.carriedFrom)
+      .where(sql`${table.carriedFrom} IS NOT NULL`),
     index('idx_document_room_corrections_document').on(table.documentId),
   ]
 )

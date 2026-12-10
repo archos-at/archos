@@ -11,12 +11,20 @@
 --   bytes and is read afresh. `(version_id, document_id)` references the
 --   version's own pair, so a row cannot name a version of another document.
 -- * `document_room_pages` holds the state of one page's read. `generation`
---   counts the reads of that page: a read starts by raising it, and the rooms
---   of the current generation are the page's rooms. A read again (the scale
---   changed) writes a new generation beside the old one, so a correction made
---   on an old room keeps its row and is carried to the new one.
--- * `calibrations` names the active calibrations the areas were measured
---   with; when they change the page is stale and read again.
+--   counts the reads of that page: a read starts by raising it. The page's
+--   rooms are those of `rooms_generation`, the last read that answered, so a
+--   read that fails or is taken over leaves them standing. A read again (the
+--   scale changed) writes a new generation beside the old one, so a
+--   correction made on an old room keeps its row and is carried to the new one.
+-- * `calibrations` names the active calibrations of the newest read,
+--   `rooms_calibrations` those the shown rooms were measured with; when the
+--   active ones change the page is stale and read again.
+-- * `carry_from` is set in the same transaction that moves `rooms_generation`:
+--   the corrections of the rooms from that generation on still wait to be
+--   carried to the new rooms. A carry that stops halfway is taken up again by
+--   the next open of the page, and clears it when done.
+-- * A failed read is read again only when the engine was away: `attempts`
+--   counts such failures in a row and `retry_at` says when the next may start.
 -- * `document_rooms` are what the engine read: derived, never a person's word.
 -- * `document_room_corrections` are a person's: an outline a writer drew over
 --   the read one, measured on the page. The newest one not reverted is the
@@ -39,6 +47,11 @@ CREATE TABLE IF NOT EXISTS "document_room_pages" (
   "trigger" text NOT NULL,
   "started_at" timestamp with time zone DEFAULT now() NOT NULL,
   "read_at" timestamp with time zone,
+  "rooms_generation" integer,
+  "rooms_calibrations" text,
+  "carry_from" integer,
+  "attempts" integer DEFAULT 0 NOT NULL,
+  "retry_at" timestamp with time zone,
   -- Pinned to the organization: a row can only name a document of its own tenant,
   -- whatever ids a caller passes (foreign keys are checked past row-level security).
   CONSTRAINT document_room_pages_document_fk
@@ -54,7 +67,14 @@ CREATE TABLE IF NOT EXISTS "document_room_pages" (
   CONSTRAINT document_room_pages_page_positive CHECK ("page" BETWEEN 1 AND 100000),
   CONSTRAINT document_room_pages_generation_positive CHECK ("generation" >= 1),
   CONSTRAINT document_room_pages_read_stamped CHECK (("state" = 'reading') = ("read_at" IS NULL)),
-  CONSTRAINT document_room_pages_reason_bounded CHECK (char_length("reason") <= 1000)
+  CONSTRAINT document_room_pages_reason_bounded CHECK (char_length("reason") <= 1000),
+  CONSTRAINT document_room_pages_rooms_read CHECK ("rooms_generation" BETWEEN 1 AND "generation"),
+  CONSTRAINT document_room_pages_rooms_measured CHECK (("rooms_generation" IS NULL) = ("rooms_calibrations" IS NULL)),
+  CONSTRAINT document_room_pages_carry_older CHECK (
+    "carry_from" IS NULL OR ("rooms_generation" IS NOT NULL AND "carry_from" < "rooms_generation")
+  ),
+  CONSTRAINT document_room_pages_attempts_counted CHECK ("attempts" >= 0),
+  CONSTRAINT document_room_pages_retry_failed CHECK ("retry_at" IS NULL OR "state" = 'failed')
 );
 --> statement-breakpoint
 -- One read per version and page: two people opening the page at once share it.
@@ -145,6 +165,10 @@ CREATE TABLE IF NOT EXISTS "document_room_corrections" (
 -- The room's outline: its newest correction not reverted.
 CREATE INDEX IF NOT EXISTS "idx_document_room_corrections_room"
   ON "document_room_corrections" ("organization_id", "room_id", "created_at" DESC);
+--> statement-breakpoint
+-- A correction is carried onto a room once, however many carries run at once.
+CREATE UNIQUE INDEX IF NOT EXISTS "uniq_document_room_corrections_carried"
+  ON "document_room_corrections" ("organization_id", "room_id", "carried_from") WHERE "carried_from" IS NOT NULL;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_document_room_corrections_document" ON "document_room_corrections" ("document_id");
 --> statement-breakpoint
