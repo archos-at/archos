@@ -2,6 +2,14 @@ import type { ReactNode } from 'react'
 
 import type { PageRegion } from '../lib/page-region'
 
+export interface PagePaint {
+  phase: 'first' | 'detail'
+  page: number
+  ms: number
+  operators: number
+  megapixels: number
+}
+
 export interface PdfDocumentViewProps {
   src: string
   /** `src` may be a picture: it is fetched whole, and a picture is shown as a page of its own. */
@@ -28,5 +36,6 @@ export interface PdfDocumentViewProps {
   stageCorner?: ReactNode
   focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number } | null
   onViewport?: (viewport: { page: number; y: number }) => void
+  onPainted?: (paint: PagePaint) => void
   className?: string
 }

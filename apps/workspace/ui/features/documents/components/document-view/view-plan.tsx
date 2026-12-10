@@ -2,6 +2,7 @@ import { useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
@@ -119,6 +120,15 @@ function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
         regions={viewerTarget?.regions ?? null}
         focus={plan.focus}
         onViewport={(viewport) => setViewPage(viewport.page)}
+        onPainted={(paint) =>
+          capturePosthog('document_page_painted', {
+            ...paint,
+            document_id: file.id,
+            kind: state.pagePicture ? 'image' : 'pdf',
+            placement: state.layout.placement,
+            device: state.layout.device,
+          })
+        }
         onFindSimilar={state.findSimilar}
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}

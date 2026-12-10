@@ -471,6 +471,7 @@ not_a_use:
     - {event: inbound_mail_sender_filed, reason: the system filing by a sender rule}
     - {event: answer_failed, reason: failure}
     - {event: document_preview_failed, reason: failure}
+    - {event: document_page_painted, reason: the system drawing a page; how fast, not a use}
     - {event: ifc_model_load_failed, reason: failure}
     - {event: ifc_model_load_stopped, reason: failure}
     - {event: usage_notice_shown, reason: exposure, not action}
