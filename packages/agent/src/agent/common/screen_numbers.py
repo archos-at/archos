@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import re
+import string
 from bisect import bisect_left
 from bisect import bisect_right
 from collections.abc import Iterator
@@ -26,6 +27,8 @@ from agent.common.screen_chars import _digit_touches
 from agent.common.screen_chars import _digits_at
 from agent.common.screen_chars import _is_letter
 from agent.common.screen_chars import _skip_separator
+from agent.common.screen_reading import _BREAK_HYPHENS
+from agent.common.screen_reading import _Reading
 from agent.common.screen_reading import fold
 from agent.common.screen_spans import Span
 from agent.common.svnr_numbers import SVNR_LABELS
@@ -35,22 +38,42 @@ from agent.common.svnr_numbers import valid_at_svnr
 
 MASK = "••••"
 
-IBAN_LENGTHS: dict[str, int] = {
-    "AD": 24, "AE": 23, "AL": 28, "AO": 25, "AT": 20, "AX": 18, "AZ": 28, "BA": 20, "BE": 16, "BF": 28,
-    "BG": 22, "BH": 22, "BI": 27, "BJ": 28, "BL": 27, "BR": 29, "BY": 28, "CF": 27, "CG": 27, "CH": 21,
-    "CI": 28, "CM": 27, "CR": 22, "CV": 25, "CY": 28, "CZ": 24, "DE": 22, "DJ": 27, "DK": 18, "DO": 28,
-    "DZ": 26, "EE": 20, "EG": 29, "ES": 24, "FI": 18, "FK": 18, "FO": 18, "FR": 27, "GA": 27, "GB": 22,
-    "GE": 22, "GF": 27, "GG": 22, "GI": 23, "GL": 18, "GP": 27, "GQ": 27, "GR": 27, "GT": 28, "GW": 25,
-    "HN": 28, "HR": 21, "HU": 28, "IE": 22, "IL": 23, "IM": 22, "IQ": 23, "IR": 26, "IS": 26, "IT": 27,
-    "JE": 22, "JO": 30, "KM": 27, "KW": 30, "KZ": 20, "LB": 28, "LC": 32, "LI": 21, "LT": 20, "LU": 20,
-    "LV": 21, "LY": 25, "MA": 28, "MC": 27, "MD": 24, "ME": 22, "MF": 27, "MG": 27, "MK": 19, "ML": 28,
-    "MN": 20, "MQ": 27, "MR": 27, "MT": 31, "MU": 30, "MZ": 25, "NC": 27, "NE": 28, "NI": 28, "NL": 18,
-    "NO": 15, "OM": 23, "PF": 27, "PK": 24, "PL": 28, "PM": 27, "PS": 29, "PT": 25, "QA": 29, "RE": 27,
-    "RO": 24, "RS": 22, "RU": 33, "SA": 24, "SC": 31, "SD": 18, "SE": 24, "SI": 19, "SK": 24, "SM": 27,
-    "SN": 28, "SO": 23, "ST": 25, "SV": 28, "TD": 27, "TF": 27, "TG": 28, "TL": 23, "TN": 24, "TR": 26,
-    "UA": 29, "VA": 22, "VG": 24, "WF": 27, "XK": 20, "YE": 30, "YT": 27,
+IBAN_REGISTRY: dict[str, str] = {
+    "AD": "4!n4!n12!c", "AE": "3!n16!n", "AL": "8!n16!c", "AO": "21!n", "AT": "5!n11!n",
+    "AX": "3!n11!n", "AZ": "4!a20!c", "BA": "3!n3!n8!n2!n", "BE": "3!n7!n2!n", "BF": "2!c22!n",
+    "BG": "4!a4!n2!n8!c", "BH": "4!a14!c", "BI": "5!n5!n11!n2!n", "BJ": "2!c22!n", "BL": "5!n5!n11!c2!n",
+    "BR": "8!n5!n10!n1!a1!c", "BY": "4!c4!n16!c", "CF": "23!n", "CG": "23!n", "CH": "5!n12!c",
+    "CI": "2!c22!n", "CM": "23!n", "CR": "4!n14!n", "CV": "21!n", "CY": "3!n5!n16!c",
+    "CZ": "4!n16!n", "DE": "8!n10!n", "DJ": "5!n5!n11!n2!n", "DK": "4!n9!n1!n", "DO": "4!c20!n",
+    "DZ": "22!n", "EE": "2!n14!n", "EG": "4!n4!n17!n", "ES": "4!n4!n1!n1!n10!n", "FI": "3!n11!n",
+    "FK": "2!a12!n", "FO": "4!n9!n1!n", "FR": "5!n5!n11!c2!n", "GA": "23!n", "GB": "4!a6!n8!n",
+    "GE": "2!a16!n", "GF": "5!n5!n11!c2!n", "GG": "4!a6!n8!n", "GI": "4!a15!c", "GL": "4!n9!n1!n",
+    "GP": "5!n5!n11!c2!n", "GQ": "23!n", "GR": "3!n4!n16!c", "GT": "4!c20!c", "GW": "2!c19!n",
+    "HN": "4!a20!n", "HR": "7!n10!n", "HU": "3!n4!n1!n15!n1!n", "IE": "4!a6!n8!n", "IL": "3!n3!n13!n",
+    "IM": "4!a6!n8!n", "IQ": "4!a3!n12!n", "IR": "22!n", "IS": "4!n2!n6!n10!n", "IT": "1!a5!n5!n12!c",
+    "JE": "4!a6!n8!n", "JO": "4!a4!n18!c", "KM": "23!n", "KW": "4!a22!c", "KZ": "3!n13!c",
+    "LB": "4!n20!c", "LC": "4!a24!c", "LI": "5!n12!c", "LT": "5!n11!n", "LU": "3!n13!c",
+    "LV": "4!a13!c", "LY": "3!n3!n15!n", "MA": "24!n", "MC": "5!n5!n11!c2!n", "MD": "2!c18!c",
+    "ME": "3!n13!n2!n", "MF": "5!n5!n11!c2!n", "MG": "23!n", "MK": "3!n10!c2!n", "ML": "2!c22!n",
+    "MN": "4!n12!n", "MQ": "5!n5!n11!c2!n", "MR": "5!n5!n11!n2!n", "MT": "4!a5!n18!c", "MU": "4!a2!n2!n12!n3!n3!a",
+    "MZ": "21!n", "NC": "5!n5!n11!c2!n", "NE": "2!c22!n", "NI": "4!a20!n", "NL": "4!a10!n",
+    "NO": "4!n6!n1!n", "OM": "3!n16!c", "PF": "5!n5!n11!c2!n", "PK": "4!a16!c", "PL": "8!n16!n",
+    "PM": "5!n5!n11!c2!n", "PS": "4!a21!c", "PT": "4!n4!n11!n2!n", "QA": "4!a21!c", "RE": "5!n5!n11!c2!n",
+    "RO": "4!a16!c", "RS": "3!n13!n2!n", "RU": "9!n5!n15!c", "SA": "2!n18!c", "SC": "4!a2!n2!n16!n3!a",
+    "SD": "2!n12!n", "SE": "3!n16!n1!n", "SI": "5!n8!n2!n", "SK": "4!n6!n10!n", "SM": "1!a5!n5!n12!c",
+    "SN": "2!c22!n", "SO": "4!n3!n12!n", "ST": "4!n4!n11!n2!n", "SV": "4!a20!n", "TD": "23!n",
+    "TF": "5!n5!n11!c2!n", "TG": "2!c22!n", "TL": "3!n14!n2!n", "TN": "2!n3!n13!n2!n", "TR": "5!n1!n16!c",
+    "UA": "6!n19!c", "VA": "3!n15!n", "VG": "4!a16!n", "WF": "5!n5!n11!c2!n", "XK": "4!n10!n2!n",
+    "YE": "4!a4!n18!c", "YT": "5!n5!n11!c2!n",
 }  # fmt: skip
 
+_BBAN_PART = re.compile(r"(\d+)!([nac])")
+_IBAN_SHAPES = {
+    country: "nn" + "".join(kind * int(count) for count, kind in _BBAN_PART.findall(bban))
+    for country, bban in IBAN_REGISTRY.items()
+}
+_IBAN_KINDS = {"n": string.digits, "a": string.ascii_uppercase, "c": string.digits + string.ascii_uppercase}
+_IBAN_MARKS = "-."
 _IBAN_START = re.compile(r"(?<!\d)[A-Za-z](?=[A-Za-z])")
 _IBAN_AT = re.compile(r"[A-Za-z](?=[A-Za-z])")
 _SVNR_START = re.compile(r"(?<!\d)\d")
@@ -65,44 +88,71 @@ _DIGIT_GROUP = re.compile(r"\d+")
 
 
 def valid_iban(compact: str) -> bool:
-    if IBAN_LENGTHS.get(compact[:2]) != len(compact) or not (compact.isascii() and compact.isalnum()):
+    shape = _IBAN_SHAPES.get(compact[:2])
+    if shape is None or len(compact) != len(shape) + 2:
+        return False
+    if not all(char in _IBAN_KINDS[kind] for char, kind in zip(compact[2:], shape, strict=True)):
         return False
     rearranged = compact[4:] + compact[:4]
     digits = "".join(str(int(char, 36)) for char in rearranged)
     return int(digits) % 97 == 1
 
 
-def _iban_at(text: str, start: int, soft: frozenset[int]) -> tuple[str, int] | None:
-    return _iban_in_groups(text, start, soft, 4) or _iban_in_groups(text, start, soft, 2)
+def _iban_at(text: str, start: int, soft: frozenset[int], wraps: frozenset[int]) -> tuple[str, int] | None:
+    return _iban_in_groups(text, start, soft, wraps, 4) or _iban_in_groups(text, start, soft, wraps, 2)
 
 
-def _iban_in_groups(text: str, start: int, soft: frozenset[int], width: int) -> tuple[str, int] | None:
+def _iban_in_groups(
+    text: str, start: int, soft: frozenset[int], wraps: frozenset[int], width: int
+) -> tuple[str, int] | None:
     country = text[start : start + 2].upper()
-    length = IBAN_LENGTHS.get(country)
-    if length is None:
+    shape = _IBAN_SHAPES.get(country)
+    if shape is None:
         return None
     chars = [country]
+    joints: dict[int, str | None] = {}
     index = start + 2
-    for position in range(2, length):
+    for position, kind in enumerate(shape, start=2):
         if position == 2 or position % width == 0:
-            index = _skip_separator(text, index, "-.")
-        char = _iban_char(text, index, digits_only=position < 4)
+            joints[position], index = _joint(text, index, wraps)
+        char = _iban_char(text, index, kind)
         if char is None:
             return None
         chars.append(char)
         index += 1
     compact = "".join(chars)
-    if _digit_touches(text, index, soft) or not valid_iban(compact):
+    if not _grouped(joints, width) or _runs_on(text, index, soft) or not valid_iban(compact):
         return None
     return compact, index
 
 
-def _iban_char(text: str, index: int, *, digits_only: bool) -> str | None:
-    digit = _digit_at(text, index)
-    if digit is not None or digits_only or index >= len(text):
-        return digit
-    char = text[index]
-    return char.upper() if char.isascii() and char.isalpha() else None
+def _joint(text: str, index: int, wraps: frozenset[int]) -> tuple[str | None, int]:
+    if index in wraps:
+        kept_hyphen = index < len(text) and text[index] in _BREAK_HYPHENS
+        return None, index + 1 if kept_hyphen else index
+    after = _skip_separator(text, index, _IBAN_MARKS)
+    if after == index:
+        return "", index
+    return (" " if text[index] in WHITESPACE else text[index]), after
+
+
+def _grouped(joints: dict[int, str | None], width: int) -> bool:
+    groups = {joint for position, joint in joints.items() if position % width == 0 and joint is not None}
+    if not groups:
+        return True
+    return len(groups) == 1 and joints[2] in (None, "", *groups)
+
+
+def _iban_char(text: str, index: int, kind: str) -> str | None:
+    char = _digit_at(text, index)
+    if char is None and index < len(text) and text[index].isascii() and text[index].isalpha():
+        char = text[index].upper()
+    return char if char is not None and char in _IBAN_KINDS[kind] else None
+
+
+def _runs_on(text: str, end: int, soft: frozenset[int]) -> bool:
+    in_a_word = end < len(text) and _is_letter(text[end - 1]) and _is_letter(text[end])
+    return in_a_word or _digit_touches(text, end, soft)
 
 
 def mask_iban(compact: str) -> str:
@@ -153,18 +203,20 @@ def _starts(text: str, soft: frozenset[int], start: re.Pattern[str], at: re.Patt
     return sorted({*found, *extra}) if extra else found
 
 
-def _iban_spans(text: str, soft: frozenset[int]) -> Iterator[Span]:
+def _iban_spans(reading: _Reading) -> Iterator[Span]:
+    text, soft = reading.text, reading.soft
     resume = 0
     for start in _starts(text, soft, _IBAN_START, _IBAN_AT):
         if start < resume:
             continue
-        found = _iban_at(text, start, soft)
+        found = _iban_at(text, start, soft, reading.wraps)
         if found is not None:
             compact, resume = found
             yield Span("iban", start, resume, sample=mask_iban(compact))
 
 
-def _svnr_spans(text: str, soft: frozenset[int]) -> Iterator[Span]:
+def _svnr_spans(reading: _Reading) -> Iterator[Span]:
+    text, soft = reading.text, reading.soft
     resume = 0
     for start in _starts(text, soft, _SVNR_START, _SVNR_AT):
         if start < resume:
@@ -175,7 +227,8 @@ def _svnr_spans(text: str, soft: frozenset[int]) -> Iterator[Span]:
             yield Span("at_svnr", start, resume, sample=mask_at_svnr(digits))
 
 
-def _card_spans(text: str, soft: frozenset[int]) -> Iterator[Span]:
+def _card_spans(reading: _Reading) -> Iterator[Span]:
+    text, soft = reading.text, reading.soft
     found = sorted(_unwrapped_cards(text, soft), key=lambda card: card[1])
     found += [card for card in _wrapped_cards(text) if not _overlaps_card(card, found)]
     for digits, start, end in sorted(found, key=lambda card: card[1]):
@@ -231,7 +284,8 @@ def _overlaps_card(card: tuple[str, int, int], others: list[tuple[str, int, int]
     return any(card[1] < end and start < card[2] for _, start, end in others)
 
 
-def _de_svnr_spans(text: str, soft: frozenset[int]) -> Iterator[Span]:
+def _de_svnr_spans(reading: _Reading) -> Iterator[Span]:
+    text, soft = reading.text, reading.soft
     resume = 0
     for start in _starts(text, soft, _SVNR_START, _SVNR_AT):
         if start < resume:
@@ -242,7 +296,8 @@ def _de_svnr_spans(text: str, soft: frozenset[int]) -> Iterator[Span]:
             yield Span("de_svnr", start, resume, sample=mask_de_svnr(compact))
 
 
-def _de_tax_id_spans(text: str, soft: frozenset[int]) -> Iterator[Span]:
+def _de_tax_id_spans(reading: _Reading) -> Iterator[Span]:
+    text, soft = reading.text, reading.soft
     if not _page_says(text, TAX_ID_LABELS):
         return
     resume = 0

@@ -9,7 +9,7 @@ import {
   wrappedCardLayout,
 } from './card-numbers'
 import { foldContent, pageSays } from './content-folding'
-import { LINE_BREAKS } from './hyphenation'
+import { LINE_BREAKS, type Reading } from './hyphenation'
 import type { ContentSpan } from './content-types'
 import { digitsAt } from './screen-chars'
 
@@ -46,7 +46,7 @@ const hasLineBreak = (text: string): boolean => [...text].some((char) => LINE_BR
 const overlapsCard = (card: DigitGroup, others: readonly DigitGroup[]): boolean =>
   others.some((other) => card.start < other.end && other.start < card.end)
 
-export function* cardSpans(text: string, soft: ReadonlySet<number>): Generator<ContentSpan> {
+export function* cardSpans({ text, soft }: Reading): Generator<ContentSpan> {
   const found = [...unwrappedCards(text, soft)].sort((a, b) => a.start - b.start)
   found.push(...[...wrappedCards(text)].filter((card) => !overlapsCard(card, found)))
   for (const card of found.sort((a, b) => a.start - b.start)) {

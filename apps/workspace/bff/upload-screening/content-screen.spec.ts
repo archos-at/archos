@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import {
-  IBAN_LENGTHS,
+  IBAN_REGISTRY,
   SCREENING_PLACEHOLDERS,
   SCREENING_WHITESPACE,
   buildContentRules,
@@ -41,7 +41,7 @@ interface Fixture {
     classes_sha256: string
     fold_sha256: string
   }
-  iban_lengths: Record<string, number>
+  iban_registry: Record<string, string>
 }
 
 const FIXTURE_PATH = join(
@@ -177,7 +177,7 @@ describe('content screen: the character tables Python is held to too', () => {
   })
 
   it('holds the IBAN registry Python defines', () => {
-    expect(Object.fromEntries(IBAN_LENGTHS)).toEqual(fixture.iban_lengths)
+    expect(Object.fromEntries(IBAN_REGISTRY)).toEqual(fixture.iban_registry)
   })
 })
 

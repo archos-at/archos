@@ -32,6 +32,7 @@ class _Reading:
     text: str
     starts: list[int] | None = None
     soft: frozenset[int] = frozenset()
+    wraps: frozenset[int] = frozenset()
 
     def original(self, start: int, end: int) -> tuple[int, int]:
         if self.starts is None:
@@ -68,6 +69,7 @@ def _read(text: str) -> _Reading:
     parts: list[str] = []
     starts: list[int] = []
     soft: set[int] = set()
+    wraps: set[int] = set()
     cursor = 0
     before = ""
     for match in _DROP_SITE.finditer(text):
@@ -83,17 +85,17 @@ def _read(text: str) -> _Reading:
             soft.add(len(starts))
             continue
         end = _hyphenation_end(text, index, before)
-        if end > index and unicodedata.category(text[end]) != "Lu":
+        if end > index:
+            wraps.add(len(starts))
             cursor = end
+        if end > index and unicodedata.category(text[end]) != "Lu":
             continue
         parts.append(text[index])
         starts.append(index)
         before = text[index]
-        if end > index:
-            cursor = end
     parts.append(text[cursor:])
     starts.extend(range(cursor, len(text)))
-    return _Reading("".join(parts), starts, frozenset(soft))
+    return _Reading("".join(parts), starts, frozenset(soft), frozenset(wraps))
 
 
 def _clusters(text: str) -> Iterator[tuple[int, int]]:

@@ -7,6 +7,7 @@ pub(crate) const WHITESPACE: [char; 25] = [
 ];
 
 pub(crate) type Soft = BTreeSet<usize>;
+pub(crate) type Wraps = BTreeSet<usize>;
 
 pub(crate) fn is_space(sign: char) -> bool {
     WHITESPACE.contains(&sign)
