@@ -33,7 +33,7 @@ export function ViewStatus({ state }: { state: DocumentViewState }): JSX.Element
       data-tone={tone}
       className={cn(
         'mx-3 mb-2.5 flex shrink-0 items-start gap-2 rounded-control border px-3 py-2 text-xs',
-        tone === 'failed' ? 'border-destructive/25 bg-destructive/[0.05]' : tone === 'held' ? 'border-warning/30 bg-warning/[0.06]' : 'border-base bg-surface-sunken',
+        tone === 'failed' ? 'border-destructive/25 bg-destructive/[0.05]' : tone === 'held' ? 'border-warning bg-warning-subtle' : 'border-base bg-surface-sunken',
       )}
     >
       {tone === 'failed' ? (
