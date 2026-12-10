@@ -41,7 +41,7 @@ def _properties(terminal, effort=None) -> dict:
         (True, "agent_consult", "platform", "ui", TurnOrigin(None, None, "agent_consult")),
         (True, "thread_reply", None, None, TurnOrigin("event", "ui", "thread_reply")),
         (True, "assigned", None, None, TurnOrigin("event", "ui", "assigned")),
-        (True, "new_document", None, None, TurnOrigin("event", "system", "new_document")),
+        (True, "plan_check", None, None, TurnOrigin("event", "system", "plan_check")),
         (True, None, None, None, TurnOrigin(None, None, None)),
     ],
 )

@@ -4078,8 +4078,7 @@
             "thread_mention",
             "thread_reply",
             "assigned",
-            "agent_consult",
-            "new_document"
+            "agent_consult"
           ],
           "title": "Kind",
           "type": "string"

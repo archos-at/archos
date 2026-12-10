@@ -284,7 +284,7 @@ brand-word renames are in ADR-0149's map, not here.
 | `agent-ask-*` operations, `agent_asks` | `catalog/consult.ts`, `catalog/index.ts` | `agent-request-*`; A2A calls the unit a Task | High |
 | door (`AgentDoor`, `doorOfPrincipal`, `agent-api/door/`) | `bff/agent-api/` | MCP server (`McpServer`, `agent-api/mcp/`); the audience is the OAuth audience (RFC 8707) | Medium |
 | wake (`lib/annotations/wake*.ts`) | annotations | agent session on the issue (Linear's word, ADR-0106); the flag stays `agent-thread-replies` (ADR-0149) | Medium |
-| acts, notices, ask (flag words) | WorkOS flags, constants | `agent-direct-edits`, `revision-suggestions`, `agent-requests` (ADR-0149) | Medium |
+| acts, notices, ask (flag words) | WorkOS flags, constants | `agent-direct-edits`, `agent-requests` (ADR-0149) | Medium |
 | lane (retrieval group, queue partition) | `norm_registry`, `claim.lane`, `PLATFORM_LANE` | collection (Qdrant) for retrieval; queue for the partition | Medium |
 | exposure (`exposure.config.ts`, `tests/fixtures/exposure.json`) | `bff/agent-api/` | visibility, the glossary's own gloss | Medium |
 | withheld (`withheld: { category, reason }`) | `exposure.config.ts` | `hidden: { category, reason }` | Medium |

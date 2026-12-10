@@ -181,11 +181,9 @@ def measure(
     if arguments.operation == "rooms_detected":
         return sheet_rooms.detect_rooms(sheet, request)
     if arguments.operation == "count":
-        found = sheet_count.count(
+        return sheet_count.count(
             sheet, arguments.region, request, at=arguments.start, what=arguments.what, namer=kinds_of
         )
-        sorting_store.keep(loaded)
-        return found
     if arguments.operation == "room":
         if arguments.start is None:
             return NoNumber("'room' needs a point", "pass `from` as [x, y] inside the room", loaded.page)
@@ -267,6 +265,8 @@ def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> tuple[str, bo
         )
     if arguments.operation in MEASURING:
         result = measure(loaded, arguments)
+        if arguments.operation == "count":
+            sorting_store.keep(loaded)
         lines = [head, _shown(arguments.operation, result), *_confirmation(loaded, result)]
         measured = result if isinstance(result, Measurement) else None
         return "\n".join(lines), measured is not None or isinstance(result, Count | RoomsFound), measured

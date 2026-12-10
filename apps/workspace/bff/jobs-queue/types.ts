@@ -23,9 +23,7 @@ export const BFF_JOB_KINDS = [
   'filing_review',
   'inbox_push',
   'annotation_due_reminders',
-  'revision_notice',
   'revision_changes',
-  'document_check',
   'inbound_mail_receive',
   'inbound_mail_suggest',
   'inbound_mail_file',
@@ -203,14 +201,6 @@ export const annotationDueRemindersPayloadSchema = z.object({
 })
 export type AnnotationDueRemindersPayload = z.infer<typeof annotationDueRemindersPayloadSchema>
 
-export const revisionNoticePayloadSchema = z.object({
-  noticeId: z.guid(),
-  newerId: z.guid(),
-  olderId: z.guid(),
-  actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
-})
-export type RevisionNoticePayload = z.infer<typeof revisionNoticePayloadSchema>
-
 export const revisionChangesPayloadSchema = z.object({
   documentId: z.guid(),
   versionId: z.guid().nullable(),
@@ -220,15 +210,6 @@ export const revisionChangesPayloadSchema = z.object({
   pages: z.array(z.number().int().positive()).min(1).optional(),
 })
 export type RevisionChangesPayload = z.infer<typeof revisionChangesPayloadSchema>
-
-export const documentCheckPayloadSchema = z.object({
-  checkId: z.guid(),
-  documentId: z.guid(),
-  actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
-  conversationId: z.string().min(1).nullable(),
-  waits: z.number().int().nonnegative(),
-})
-export type DocumentCheckPayload = z.infer<typeof documentCheckPayloadSchema>
 
 export const sitePhotoCheckPayloadSchema = z.object({
   photoId: z.guid(),
