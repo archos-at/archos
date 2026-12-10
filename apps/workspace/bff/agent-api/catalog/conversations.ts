@@ -26,6 +26,7 @@ import {
   submitProductFeedbackSchema,
 } from '@/lib/product-feedback/types'
 import { similarPassagesRequestSchema } from '@/lib/similar-passages/types'
+import { answerAnnotationQuerySchema, answerAnnotationRequestSchema } from '@/lib/annotations/answer-annotation-wire'
 import type { AgentOperation } from '../operation'
 import { generatedRows } from '../ai-generated-meta'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -307,6 +308,34 @@ export const conversationsOperations = [
     params: conversationParams,
     query: draftPreviewQuerySchema,
     load: () => import('@/app/api/conversations/[id]/draft/route'),
+  },
+  {
+    name: 'answer-annotation-draft',
+    domain: 'conversations',
+    summary: 'Draft an annotation from an answer',
+    description:
+      'What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: ' +
+      'the text (the answer’s point and its sources, naming only the document itself, building law and the web) and the ' +
+      'first place the answer names on that document, or none. Changes nothing; show it to the person to edit.',
+    method: 'GET',
+    path: '/api/conversations/[id]/messages/[messageId]/annotation',
+    params: messageParams,
+    query: answerAnnotationQuerySchema,
+    load: () => import('@/app/api/conversations/[id]/messages/[messageId]/annotation/route'),
+  },
+  {
+    name: 'answer-annotation-create',
+    domain: 'conversations',
+    summary: 'Set an answer as an annotation on a document',
+    description:
+      'Sets one answer as an annotation on the document’s current version, visible to everyone who may open it, and ' +
+      'returns it with its number. Without body it sets the draft’s text (answer-annotation-draft); without place it ' +
+      'sets it at the first place the answer names on that document, and is refused (422) when the answer names none.',
+    method: 'POST',
+    path: '/api/conversations/[id]/messages/[messageId]/annotation',
+    params: messageParams,
+    body: answerAnnotationRequestSchema,
+    load: () => import('@/app/api/conversations/[id]/messages/[messageId]/annotation/route'),
   },
   {
     name: 'answer-feedback-list',

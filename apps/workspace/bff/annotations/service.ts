@@ -113,7 +113,8 @@ export async function createAnnotation(
   session: AuthorizedSession,
   documentId: string,
   input: CreateAnnotationRequest,
-  actor: AnnotationActor = PERSON
+  actor: AnnotationActor = PERSON,
+  from?: 'answer'
 ): Promise<{ annotation: AnnotationView }> {
   const parsed = createAnnotationRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
@@ -156,7 +157,8 @@ export async function createAnnotation(
   const needsTx = parsed.viewpoint !== undefined || photoIds.length > 0
   const [row] = await (needsTx ? insertDocumentAnnotations(values, afterInsert) : insertDocumentAnnotations(values)).catch(limitReached)
   announce(session, doc.id, [row.id], 'created', { ...actor, kind: 'person' })
-  markEvent(session, 'annotation_created', doc.id, { author_kind: 'person', kind: row.kind, status: row.status, anchor: row.anchor })
+  const facts = { author_kind: 'person', kind: row.kind, status: row.status, anchor: row.anchor, ...(from && { from }) }
+  markEvent(session, 'annotation_created', doc.id, facts)
   if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
   traceMentioned(session, doc, row, mentioned, row.body, mentions, row.assigneeUserId)
   traceSet(session, doc, 'created', [{ ...row, toldOtherwise: [row.assigneeUserId, ...mentioned] }])
