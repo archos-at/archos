@@ -68,6 +68,7 @@ TEXT_EI2 = box(2.6, 2.9, 3.6, 3.25)
 TEXT_LEVEL_BAD = box(0.9, 0.85, 1.7, 1.2)
 DOOR_BUERO = box(8.95, 2.55, 9.95, 3.55)
 PLACE_GARDEROBE = box(8.4, 4.25, 10.2, 4.8)
+WHOLE_PLAN = box(-2.0, -2.0, 17.0, 10.0)
 
 
 def _null(name: str, what: str, *ops: Op) -> Spec:
@@ -207,6 +208,14 @@ SPECS: tuple[Spec, ...] = (
             Ask("a2", 1, "Bad-Tür auf EI2 60 erhöhen", "done", on="c2"),
             Ask("a3", 1, "Wohnen: Bodenbelag angeben", "not_done", region=STAMP_WOHNEN),
         ),
+    ),
+    Spec(
+        name="g10-redrawn",
+        source=SOURCE,
+        what="The plan redrawn: every line of the building 12 mm right and 9 mm down, its texts left where they were",
+        base=BASE,
+        redrawn=(Op("move", 1, (WHOLE_PLAN, 12.0, 9.0)),),
+        marks=(Ask("a1", 1, "Schlafen: Fenster vergrößern?", "look", region=STAMP_SCHLAFEN),),
     ),
     _null("n01-reordered", "Re-exported: each run of lines written in reverse order", Op("reorder", 1)),
     _null("n02-lines-split", "Re-exported: every straight line written as two halves", Op("split_lines", 1)),

@@ -10,6 +10,7 @@ from typing import Any
 from revision_diff_eval.golden import Pair
 from revision_diff_eval.golden import Stored
 from revision_diff_eval.golden import Verdict
+from revision_diff_eval.score import REPORTED_STATES
 from revision_diff_eval.score import PageReport
 from revision_diff_eval.score import Place
 from revision_diff_eval.score import Report
@@ -51,7 +52,7 @@ def change_items(stored: Stored) -> Report:
     reports = tuple(
         PageReport(
             page["page"],
-            "aligned" if page["state"] == "aligned" else "failed",
+            page["state"] if page["state"] in REPORTED_STATES else "failed",
             ",".join(r["reason"] for r in page["reasons"]) or None,
             round(seconds, 3),
         )
@@ -103,7 +104,7 @@ def revision_changes(stored: Stored) -> Report:
     reports = tuple(
         PageReport(
             page["newer_page"],
-            "aligned" if page["state"] == "aligned" else "failed",
+            page["state"] if page["state"] in REPORTED_STATES else "failed",
             ",".join(r["reason"] for r in page["reasons"]) or None,
             round(seconds, 3),
         )
