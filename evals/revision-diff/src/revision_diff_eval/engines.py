@@ -101,6 +101,8 @@ def revision_changes(stored: Stored) -> Report:
     ]
     places += [Place(page["newer_page"], _box(page["declared"]["box"])) for page in pages if page["declared"]]
     verdicts = {answer["id"]: ANSWERED.get(answer["state"]) for page in pages for answer in page["answers"]}
+    redrawn = {page["older_page"] for page in pages if page["state"] == "redrawn"}
+    verdicts |= {mark.id: "look" for mark in pair.marks if mark.page in redrawn}
     reports = tuple(
         PageReport(
             page["newer_page"],

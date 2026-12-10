@@ -9,7 +9,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.082
+     "seconds": 0.149
     }
    ],
    "places": [
@@ -40,7 +40,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.05
+     "seconds": 0.044
     }
    ],
    "places": [
@@ -71,7 +71,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.044
     }
    ],
    "places": [
@@ -102,7 +102,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.06
+     "seconds": 0.057
     }
    ],
    "places": [
@@ -133,7 +133,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.047
+     "seconds": 0.044
     }
    ],
    "places": [
@@ -163,7 +163,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.047
+     "seconds": 0.045
     }
    ],
    "places": [
@@ -194,7 +194,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.047
+     "seconds": 0.046
     }
    ],
    "places": [
@@ -224,7 +224,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.045
     }
    ],
    "places": [
@@ -265,7 +265,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.045
     }
    ],
    "places": [
@@ -325,47 +325,14 @@
    "pages": [
     {
      "page": 1,
-     "state": "aligned",
-     "reason": null,
-     "seconds": 0.722
+     "state": "failed",
+     "reason": "too_different",
+     "seconds": 0.039
     }
    ],
-   "places": [
-    {
-     "page": 1,
-     "box": [
-      0.18095,
-      0.2963,
-      0.47619,
-      0.44444
-     ],
-     "guard": null
-    },
-    {
-     "page": 1,
-     "box": [
-      0.26667,
-      0.2963,
-      0.09524,
-      0.08081
-     ],
-     "guard": null
-    },
-    {
-     "page": 1,
-     "box": [
-      0.40952,
-      0.2963,
-      0.08571,
-      0.08081
-     ],
-     "guard": null
-    }
-   ],
+   "places": [],
    "answers_marks": true,
-   "verdicts": {
-    "a1": "done"
-   },
+   "verdicts": {},
    "cost_usd": null,
    "notes": []
   },
@@ -377,7 +344,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.044
     }
    ],
    "places": [],
@@ -437,7 +404,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.048
     }
    ],
    "places": [],
@@ -477,7 +444,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.049
+     "seconds": 0.048
     }
    ],
    "places": [

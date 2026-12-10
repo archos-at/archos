@@ -10,6 +10,7 @@ from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 from knowledge_layer_testing.sheet_fixtures import dimension
 from pypdfium2 import raw
 
+from agent.drawings import sheet_diff
 from agent.knowledge import revision_changes
 from agent.knowledge import revision_recheck
 
@@ -141,7 +142,10 @@ class TestAPageRedrawn:
         page = one_page(Plan(), Plan(redrawn=True))
 
         assert page["state"] == "redrawn" and page["changes"] == []
-        assert page["reasons"][0]["reason"] == "redrawn" and page["reasons"][0]["count"] > 35
+        assert (
+            page["reasons"][0]["reason"] == "redrawn"
+            and page["reasons"][0]["count"] > sheet_diff.MAX_CHANGED_SHARE * 100
+        )
 
 
 class TestAMarkupDrawnOverThePdf:

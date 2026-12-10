@@ -15,6 +15,15 @@ def grown(cells: np.ndarray, radius: int) -> np.ndarray:
     return out
 
 
+def shifted(cells: np.ndarray, rows: int, columns: int) -> np.ndarray:
+    out = np.zeros_like(cells)
+    height, width = cells.shape
+    out[max(0, rows) : height + min(0, rows), max(0, columns) : width + min(0, columns)] = cells[
+        max(0, -rows) : height - max(0, rows), max(0, -columns) : width - max(0, columns)
+    ]
+    return out
+
+
 def _neighbours(marked: np.ndarray, row: int, column: int) -> list[tuple[int, int]]:
     rows, columns = marked.shape
     around = [(row + dr, column + dc) for dr in (-1, 0, 1) for dc in (-1, 0, 1)]

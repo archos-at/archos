@@ -9,7 +9,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.054
+     "seconds": 0.055
     }
    ],
    "places": [
@@ -40,7 +40,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.055
+     "seconds": 0.054
     }
    ],
    "places": [
@@ -102,7 +102,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.06
+     "seconds": 0.058
     }
    ],
    "places": [
@@ -133,7 +133,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.055
+     "seconds": 0.054
     }
    ],
    "places": [
@@ -163,7 +163,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.061
+     "seconds": 0.055
     }
    ],
    "places": [
@@ -204,17 +204,7 @@
       0.431,
       0.48304,
       0.04118,
-      0.00972
-     ],
-     "guard": null
-    },
-    {
-     "page": 1,
-     "box": [
-      0.431,
-      0.49468,
-      0.01993,
-      0.00972
+      0.02136
      ],
      "guard": null
     }
@@ -234,7 +224,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.054
+     "seconds": 0.056
     }
    ],
    "places": [
@@ -243,17 +233,7 @@
      "box": [
       0.43988,
       0.64057,
-      0.00952,
-      0.00168
-     ],
-     "guard": null
-    },
-    {
-     "page": 1,
-     "box": [
-      0.49107,
-      0.64057,
-      0.00952,
+      0.06071,
       0.00168
      ],
      "guard": null
@@ -275,7 +255,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.053
+     "seconds": 0.058
     }
    ],
    "places": [
@@ -325,6 +305,25 @@
     "a1": "done",
     "a2": "done",
     "a3": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g10-redrawn",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "redrawn",
+     "reason": "redrawn",
+     "seconds": 0.043
+    }
+   ],
+   "places": [],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "look"
    },
    "cost_usd": null,
    "notes": []
@@ -397,7 +396,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.054
+     "seconds": 0.052
     }
    ],
    "places": [],
@@ -417,7 +416,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.054
+     "seconds": 0.053
     }
    ],
    "places": [],
@@ -437,7 +436,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.059
+     "seconds": 0.057
     }
    ],
    "places": [
@@ -454,10 +453,10 @@
     {
      "page": 1,
      "box": [
-      0.26131,
-      0.49579,
-      0.04881,
-      0.03367
+      0.28393,
+      0.49747,
+      0.02619,
+      0.00842
      ],
      "guard": null
     },

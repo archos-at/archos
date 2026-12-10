@@ -96,7 +96,8 @@ Fassungen or sit on two shelves.
   truth lists no change and names the page redrawn; an engine scores right on it only when it lists nothing there.
 - **Guard named.** Only engines 1 and 4 name a guard on what they report.
 - **Verdicts.** Engine 1's and engine 4's answer to each asked mark: `changed_here` and `drawn_elsewhere` count as done,
-  `no_change_here` as not done, and `not_found` is wrong. Only engines 1 and 4 answer marks.
+  `no_change_here` as not done, and `not_found` is wrong. Only engines 1 and 4 answer marks. Engine 4 answers
+  nothing on a page it finds redrawn, which leaves each mark there for the person: look.
 - **Pages failed.** A page that did not align, with its reason. A vision fallback with no reason counts as a
   silent failure.
 - **Title-block lines.** A changed title-block line is scored on its own row. The workspace lists it under „Im
