@@ -33,7 +33,7 @@ describe('DocumentView — a report the agent wrote', () => {
     expect(screen.getByTestId('file-preview-facts')).toHaveTextContent('PDF')
   })
 
-  it('offers asking ARCHOS in the header and still says the report is not in the knowledge base', async () => {
+  it('offers asking the agent in the header and still says the report is not in the knowledge base', async () => {
     render(<DocumentView placement="page" file={generated} projectId="proj-1" />)
 
     const discuss = screen.getByRole('button', { name: `Ask ${PRODUCT_NAME}` })
