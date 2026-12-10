@@ -1,6 +1,6 @@
 # Anmerkungen
 
-Part of [the document workspace](../document-workspace.md), proposed with
+Part of [the document workspace](../document-workspace.md), decided with
 ADR-0218 on 2026-12-10. An Anmerkung is the one thing on a plan that someone
 has to settle: a place, a text, the person it is with, a number, erledigt, and
 its thread.
@@ -25,9 +25,10 @@ it, see whose move it is, and see it settled, across Fassungen.
 
 ### The draft
 
-The Anmerkung tool (C) sets a pin with a click, or a cloud with a drag; a lasso's
-„Anmerkung“ sets a cloud at the lasso's bounding box. The draft is one text
-field:
+Anmerkung is one of the two words on the plan, at every width and on a phone.
+With it, a click sets a pin and a drag frames a region. The same draft opens
+from „Anmerkung“ on a frame, „Als Anmerkung“ on a finished measurement or an
+answer, and „Anmerkung“ on a change card. The draft is one text field:
 
 > Sockelleiste fehlt, @Anna bitte ergänzen
 > geht an Anna Berger · **[Setzen]**
@@ -40,12 +41,16 @@ field:
   once (this fixes a pin set on Index B after C arrived landing nowhere).
 - The kind is stored as `defect` and never shown. Existing `hint` and
   `question` rows keep theirs, and BCF export keeps mapping it.
-- „Als Anmerkung setzen“ on an answer opens the same draft, prefilled with the
-  answer's point and its sources ([asking](frame-and-ask.md#asking)).
+- „Als Anmerkung“ on an answer prefills the answer's point and its sources
+  ([asking](frame-and-ask.md#asking)); on a measurement, its value as text
+  („Strecke 3,52 m“, [Messen](flaechen-und-messen.md#messen)).
+- It gets the next number and is visible to everyone who may open the
+  document. There are no private Anmerkungen.
 
 ### The list
 
-One list in the column, headed „Anmerkungen 4“:
+The list is the row „Anmerkungen 4“ in Details, shown once the document has
+one, with the Protokoll export at its head (also in ⋯):
 
 1. those the reader holds, each with „bei Ihnen“ in ochre;
 2. the rest, each with its holder („@Anna“);
@@ -53,12 +58,14 @@ One list in the column, headed „Anmerkungen 4“:
 
 Each row shows the pin's number, the text and that one line. A carried row adds
 the verdict line from the comparison („✓ Index C: sieht erledigt aus“). On the
-plan a pin is the holder's ink with the number in white; an erledigt pin is
-drawn only while its folded group is open.
+plan a pin is the holder's ink with the number in white; resting on it says its
+text and holder. An erledigt pin is drawn only while its folded group is open.
 
 ### The thread and the handshake
 
-A click on a pin or a row opens the thread in the column. Replies, photos in
+A click on a pin or a row opens its thread as a card, at the side when the view
+is wide and from the bottom when narrow. A link from the bell, push or the inbox
+opens the view at the pin with its thread open. Replies, photos in
 replies (ADR-0213), @mentions and @{productName} (ADR-0106) stay as built. The
 handshake stays as ADR-0210 built it: the holder marks it „Eingearbeitet“, the
 drafter's word, and the raiser presses „Bestätigen“ or „Zurückgeben“.
@@ -91,16 +98,17 @@ to set. It never closes one, and it never sets one unasked.
 
 ## What is cut
 
-- **In the draft:** Art (the kind), Titel, Frist, the „Bei“ picker, „Nur für
-  Sie“, the photo in the draft. Due dates already set stay stored and keep
-  their reminder.
+- **In the draft:** Art (the kind), Titel, Frist and its reminders
+  (`bff/annotations/due-reminders.ts`), the „Bei“ picker, „Nur für Sie“, the
+  photo in the draft. Due dates already set stay stored.
+- **Private Anmerkungen**: an Anmerkung is visible to everyone who may open the
+  document; a question stays private in its chat until „Als Anmerkung“.
 - **Proposals:** the agent's proposals on the plan, the „Von {productName}
   vorgeschlagen“ group, „Übernehmen“ and „Verwerfen“. Undecided proposals
   already stored stay stored, leave the list and stop counting in the open
   chip; that is reversible.
 - **Carrying by hand:** „Gilt weiter“, and „Eingearbeitet“ as a model's verdict.
-- **From the earlier design, never built:** private questions and
-  `visibility`; `about` links to rooms, quantities and changes; a forwards
+- **From the earlier design, never built:** `visibility`; `about` links to rooms, quantities and changes; a forwards
   table; marked-PDF and Excel export; one „Verwerfen“ with a reason and the
   precision rule; `annotation_triaged`; draggable pins.
 
@@ -109,7 +117,7 @@ to set. It never closes one, and it never sets one unasked.
 | Cut | Signal that brings it back |
 |---|---|
 | The kind in the UI | an office round-trips BCF at least once a month, or at least 20 % of Anmerkungen start with a kind word („Rückfrage:“, „Mangel:“) |
-| Frist | at least 10 % of Anmerkungen carry a date or a weekday in their text |
+| Frist and its reminders | at least 10 % of Anmerkungen carry a date or a weekday in their text, or an office asks for deadlines on Anmerkungen |
 | The „Bei“ picker | at least 10 % of hand-overs are retyped within a minute (an @ reply followed by another @ reply) |
 | The photo in the draft | at least 10 % of Anmerkungen set on a tablet get a photo reply from their raiser within 5 minutes |
 | Proposals | the rule of the overview: a measured precision of at least 90 %, and people asking for the same check by hand |
@@ -206,7 +214,8 @@ changes, so those are ordered by hand.
 | The 500th Anmerkung on a document | refused: „Höchstens 500 Anmerkungen je Dokument“ |
 | The 200th reply | the composer says to start a new Anmerkung |
 | Pins within 20 px (44 px on touch) | a stack badge (`pin-stacks.ts`) |
-| An image document | pins and clouds as on a PDF page (#2424) |
+| An image document | pins and framed regions as on a PDF page (#2424) |
+| A phone | Anmerkung and its thread work; the draft is the same one field |
 | An Anmerkung created over MCP without `versionId` | stored on the current Fassung, as today |
 | The network drops while setting | the draft waits on the device and is sent once, with an idempotency key |
 
