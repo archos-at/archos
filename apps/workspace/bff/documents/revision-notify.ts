@@ -1,17 +1,10 @@
 import 'server-only'
 import { markParticipants } from '@/lib/annotations/attention'
 import {
-  insertRevisionNotice,
-  planRevisionNotice,
-  type RevisionNoticeJob,
-} from '@/lib/revision-notice/queue'
-import { documentCheckMaxBatch } from '@/lib/document-check/settings'
-import {
   insertRevisionChanges,
   planRevisionChanges,
   type RevisionChangesJob,
 } from '@/lib/drawing-reviews/changes-queue'
-import { queueDocumentCheck } from '@/lib/document-check/queue'
 import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
 import { isOpenItem } from '@/lib/annotations/types'
@@ -151,14 +144,6 @@ export async function notifyNewRevision(announcement: NewRevisionAnnouncement): 
     documentId: newer.id,
     anchorId: announcement.versionId ?? follow.id,
   }
-  const notice = sameDocument
-    ? null
-    : await planRevisionNotice({
-        organizationId,
-        actorUserId: announcement.actorUserId,
-        newerId: newer.id,
-        olderId: follow.id,
-      })
   const tell = tellOf(announcement, claim.anchorId)
   const changes = planRevisionChanges({
     organizationId,
@@ -169,7 +154,7 @@ export async function notifyNewRevision(announcement: NewRevisionAnnouncement): 
     tell,
   })
   const told = changes ? planRevisionTold(organizationId, newer.id, follow.id, tell) : null
-  if (!(await claimWithNotice(claim, notice, changes, told))) return 0
+  if (!(await claimWithChanges(claim, changes, told))) return 0
   if (changes) return 0
   try {
     return await writeRevisionItems(announcement, newer, follow, claim.anchorId)
@@ -179,16 +164,14 @@ export async function notifyNewRevision(announcement: NewRevisionAnnouncement): 
   }
 }
 
-function claimWithNotice(
+function claimWithChanges(
   claim: RevisionAnnouncementKey,
-  notice: RevisionNoticeJob | null,
-  changes: RevisionChangesJob | null = null,
-  told: RevisionToldJob | null = null
+  changes: RevisionChangesJob | null,
+  told: RevisionToldJob | null
 ): Promise<boolean> {
   return withTenant({ organizationId: claim.organizationId }, () =>
     getDb().transaction(async (tx) => {
       if (!(await claimRevisionAnnouncement(claim, tx))) return false
-      if (notice) await insertRevisionNotice(notice, tx)
       if (changes) await insertRevisionChanges(changes, tx)
       if (told) await insertJobIfAbsent(told, tx)
       return true
@@ -360,20 +343,6 @@ async function announceSettledLinks(
   }
 }
 
-async function queueSettledDocumentCheck(
-  organizationId: string,
-  document: Document
-): Promise<void> {
-  if (document.scope !== 'project' || !document.projectId || document.lifecycle !== 'active') return
-  const version = await findPublishedVersion(document.id, organizationId).catch(() => null)
-  await queueDocumentCheck({
-    organizationId,
-    actorUserId: document.createdBy,
-    documentId: document.id,
-    versionId: version?.id ?? null,
-  })
-}
-
 export async function announceSettledVersions(
   organizationId: string,
   documentIds: readonly string[]
@@ -391,13 +360,10 @@ export async function announceSettledVersions(
     [...collections].map((collection) => refreshRevisionLinkNames(collection).catch(() => undefined))
   )
   const effectsOf = await settleEffectsOf(organizationId, settled)
-  const checkBatch = settled.length <= documentCheckMaxBatch()
   for (const document of settled) {
     const effects = effectsOf(document)
     await announceSettledVersion(organizationId, document, effects.revisionNotice)
     await announceSettledLinks(organizationId, document, effects.revisionNotice)
-    if (checkBatch && effects.runsDocumentCheck)
-      await queueSettledDocumentCheck(organizationId, document)
     await queueSitePhotoCheck(organizationId, document)
   }
 }

@@ -9,7 +9,7 @@ export const SYSTEM_READERS = {
   ingestion: 'the backend reads, renders and settles a document it is ingesting, for no reader',
   rendition: 'a document is rendered or extracted for its preview, for no reader',
   'search-projection': 'what a document is, projected into its search row, for no reader',
-  'document-notices': 'a new Fassung, a check or a due mark is told to the people who may read the document',
+  'document-notices': 'a new Fassung is compared, or a due mark is told to the people who may read the document',
   'ingestion-recovery': 'a document or upload batch left mid-ingestion is failed, re-sent or settled, for no reader',
   'agent-host': 'the agent host writes the answer, steps, stages, admissions and outcome of the turn it runs into that turn’s chat, for no reader',
   'conversation-erasure': 'a chat marked for deletion is erased with its attachments and grants, for no reader',
