@@ -165,10 +165,13 @@ async def settle_answer(
     from agent.tools.look.cards import place_look_cards
     from agent.tools.look.cards import relied_readings
     from agent.tools.look.cards import take_looks
+    from agent.tools.look.counts import place_counts
+    from agent.tools.look.counts import take_counts
 
     looks = take_looks()
     place_answer_places(content, looks, focus)
     place_look_cards(looks, cited)
+    place_counts(content, take_counts())
     pairs = [(source.entry, source.number) for source in cited if not is_look_place(source.entry)]
     stamps = await asyncio.to_thread(stamp_quote_lines, content, pairs, registry.all_sources())
     readings = relied_readings(looks, cited)

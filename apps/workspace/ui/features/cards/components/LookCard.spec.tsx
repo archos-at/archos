@@ -6,6 +6,7 @@ import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { lookCardSchema } from '@/shared/cards/generated'
 import { placeFileUrl } from '@/features/knowledge/lib/page-place'
 import { LookCard, lookItemPlace } from './LookCard'
+import { AnswerCardView } from './AnswerCards'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
@@ -101,6 +102,18 @@ describe('LookCard', () => {
     render(<LookCard document={DOCUMENT} items={[ITEMS[0]!]} />)
     await user.click(screen.getByRole('button', { name: 'Explanation' }))
     expect(screen.getByTestId('look-explanation')).not.toHaveTextContent('oben rechts')
+  })
+
+  test('a card that holds only counts draws no row in the chat: its rings belong on the plan', () => {
+    const rings = [{ region: [0.1, 0.2, 0.01, 0.01] }, { region: [0.5, 0.6, 0.01, 0.01], unsure: true }]
+    const card = lookCardSchema.parse({
+      document: DOCUMENT,
+      items: [],
+      counts: [{ page: 1, what: 'Steckdose', total: 1, unsure: 1, rings }],
+    })
+    expect(card.counts?.[0]?.rings.map((ring) => ring.unsure)).toEqual([false, true])
+    render(<AnswerCardView card={{ ...card, type: 'look' }} index={0} />)
+    expect(screen.queryByTestId('look-card')).not.toBeInTheDocument()
   })
 
   test('an item that names its Fassung is drawn from that Fassung, not the current one', () => {

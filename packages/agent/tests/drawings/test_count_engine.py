@@ -239,3 +239,19 @@ def test_a_place_the_model_sees_as_the_legend_sample_is_not_counted_with_the_one
 
     assert isinstance(found, Count) and found.total == 4 and found.unsure == ()
     assert all(box[0] < 0.5 for box in found.boxes) and sheet_kinds.SAMPLE_SLOT in fake.slots
+    assert found.samples == 1
+    assert "What this count can miss, to say with the number: 1 legend sample(s), left out;" in (
+        sheet_count.render_count(found)
+    )
+
+
+def test_every_count_says_what_it_can_miss_and_a_count_by_example_alone_misses_what_is_drawn_otherwise():
+    sorted_ = Count(1, None, ((0.1, 0.1, 0.01, 0.01),), 1, looked_for="door", read=True, left_out=3)
+    by_example = Count(1, (0.1, 0.1, 0.01, 0.01), (), 0, read=False)
+
+    said = sheet_count.render_count(sorted_).splitlines()[-1]
+    assert said == (
+        "What this count can miss, to say with the number: a symbol drawn at another size or turned, which may be "
+        "sorted with another kind; symbols lying on top of each other, counted once; 3 symbol(s) not looked at."
+    )
+    assert "every symbol not drawn exactly like the one pointed at" in sheet_count.render_count(by_example)

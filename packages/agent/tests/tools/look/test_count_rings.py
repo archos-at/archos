@@ -1,0 +1,89 @@
+import pytest
+from pydantic import ValidationError
+
+from agent.cards.look_card import LookCard
+from agent.drawings.sheet_count import Count
+from agent.tools.look.cards import place_answer_places
+from agent.tools.look.counts import note_count
+from agent.tools.look.counts import place_counts
+from agent.tools.look.counts import take_counts
+
+PLAN_ID = "11111111-0000-4000-8000-000000000001"
+PLAN = {"id": PLAN_ID, "name": "EG_Elektro.pdf", "shelf": "stored"}
+SOCKETS = Count(
+    1,
+    None,
+    ((0.1, 0.2, 0.01, 0.01), (0.3, 0.2, 0.01, 0.01)),
+    2,
+    unsure=((0.5, 0.6, 0.01, 0.01),),
+    within=(0.0, 0.0, 1.0, 1.0),
+    looked_for="Steckdose",
+)
+
+
+def _cards(registry) -> list[dict]:
+    return [card for card in registry.snapshot() if card["type"] == "look"]
+
+
+def test_a_count_the_answer_states_lands_on_its_documents_card_with_a_ring_per_place(registry):
+    assert note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS)
+
+    assert place_counts("Auf dem Plan sind 2 Steckdosen, eine weitere ist zu prüfen.", take_counts()) == 1
+    [card] = _cards(registry)
+    assert card["document"] == PLAN and card["items"] == []
+    [count] = card["counts"]
+    assert (count["page"], count["what"], count["total"], count["unsure"]) == (1, "Steckdose", 2, 1)
+    assert "within" not in count
+    assert [ring.get("unsure", False) for ring in count["rings"]] == [False, False, True]
+    assert count["rings"][0]["region"] == [0.1, 0.2, 0.01, 0.01]
+
+
+@pytest.mark.parametrize("said", ["Es sind 3 Steckdosen, eine davon unsicher.", "Ich zähle 2 sichere Steckdosen."])
+def test_the_sure_number_or_sure_and_unsure_together_is_a_stated_count(registry, said):
+    note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS)
+
+    assert place_counts(said, take_counts()) == 1
+
+
+@pytest.mark.parametrize(
+    "said", ["Ich habe nachgesehen: keine Angabe zu Steckdosen.", "Der Raum misst 2,5 m.", "Maßstab 1:20."]
+)
+def test_a_count_the_answer_does_not_state_keeps_no_rings(registry, said):
+    note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS)
+
+    assert place_counts(said, take_counts()) == 0
+    assert _cards(registry) == []
+
+
+def test_a_count_made_again_replaces_the_first_and_two_counts_summed_both_land(registry):
+    doors = Count(2, None, ((0.4, 0.4, 0.02, 0.02),) * 3, 3, looked_for="Tür")
+    note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, ((0.1, 0.1, 0.01, 0.01),), 1, looked_for="Steckdose"))
+    note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS)
+    note_count(PLAN_ID, "EG_Elektro.pdf", doors)
+
+    assert place_counts("Zusammen 5: Steckdosen und Türen.", take_counts()) == 2
+    [card] = _cards(registry)
+    assert [count["total"] for count in card["counts"]] == [2, 3]
+
+
+def test_a_count_with_no_place_or_on_no_workspace_document_is_not_held(registry):
+    assert not note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, (), 0, looked_for="Steckdose"))
+    assert not note_count("", "EG_Elektro.pdf", SOCKETS)
+
+    assert take_counts() == []
+
+
+def test_counts_join_the_card_that_holds_the_answers_letters(registry):
+    look = {"origin": "look", "page": 1, "frame": "page", "scope": "overview"}
+    place_answer_places(":place[A]{page=1 x=0.1 y=0.2}", [{"document": PLAN, "item": look}], focus="EG_Elektro.pdf")
+    note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS)
+
+    place_counts("2 Steckdosen, die erste bei (A).", take_counts())
+
+    [card] = _cards(registry)
+    assert [item["letter"] for item in card["items"]] == ["A"] and len(card["counts"]) == 1
+
+
+def test_a_look_card_holds_a_place_or_a_count():
+    with pytest.raises(ValidationError, match="a place or a count"):
+        LookCard.model_validate({"type": "look", "document": PLAN, "items": []})

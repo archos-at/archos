@@ -64,7 +64,7 @@ async def test_the_data_and_the_text_of_one_call_carry_the_same_value_and_proven
     request = _request(operation, points)
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered
     value, low, high = re.search(rf"{operation}: {_NUMBER}²? \(interval {_NUMBER}²? to {_NUMBER}²?\)", text).groups()
@@ -92,7 +92,7 @@ async def test_points_placed_off_any_linework_are_measured_as_placed_while_the_a
     request = _request("distance", [FLOOR.share(1.3, 1.1), FLOOR.share(2.7, 1.1)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert data["value"] > 0 and data["low"] <= data["value"] <= data["high"]
     assert not answered and "none_in_reach" not in text
@@ -202,7 +202,7 @@ async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_
     request = _request("room", [FLOOR.share(2.0, 1.0)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and f"area: {data['value']:.3f} m²" in text
     assert data["value"] == pytest.approx(12.0, abs=1e-3) and data["unit"] == "m2"
@@ -264,7 +264,7 @@ async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_
     request = _request("rooms_detected", [])
 
     data = tape.measured(loaded, request)["rooms"]
-    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and measured is None
     assert len(data["rooms"]) == 4 and f"rooms_detected: {len(data['rooms'])} room(s) on page 1" in text
