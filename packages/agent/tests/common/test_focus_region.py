@@ -38,6 +38,11 @@ def test_a_box_reaching_past_the_page_is_refused():
         FocusRegion.model_validate({"page": 1, "x": 0.9, "y": 0.5, "w": 0.3, "h": 0.3})
 
 
+def test_a_narrow_box_keeps_its_width():
+    region = FocusRegion.model_validate({"page": 1, "x": 0.1, "y": 0.1, "w": 1e-8, "h": 0.2})
+    assert region.w == pytest.approx(1e-8)
+
+
 def test_a_box_flush_with_the_edge_ends_on_it_despite_float_noise():
     region = FocusRegion.model_validate({"page": 1, "x": 0.3, "y": 0.2, "w": 0.7000000000000001, "h": 0.8})
     assert region.points[1] == [1.0, 0.2]
@@ -48,6 +53,8 @@ def test_a_box_flush_with_the_edge_ends_on_it_despite_float_noise():
     [
         {"page": 1, "points": [[0.1, 0.1], [0.3, 0.3]]},
         {"page": 1, "points": [[0.1, 0.1], [0.2, 0.1], [0.3, 0.1]]},
+        {"page": 1, "points": [[0.1, 0.1], [0.2, 0.2], [0.3, 0.3]]},
+        {"page": 1, "points": [[0.1, 0.1], [0.1, 0.1], [0.1, 0.1]]},
         {"page": 1, "points": [[0.1, 0.1], [1.2, 0.1], [1.2, 0.3]]},
         {"page": 0, "points": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3]]},
         {"page": 1, "points": [[0.1, 0.1, 0.2], [0.2, 0.1], [0.2, 0.3]]},

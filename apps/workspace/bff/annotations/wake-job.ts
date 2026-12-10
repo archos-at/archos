@@ -18,7 +18,7 @@ import { onWakeEnded } from './attention'
 import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { markRegion } from './types'
-import { cornersOfBox } from './measure-shapes'
+import { cornersOfBox, spansAnArea } from './measure-shapes'
 import { auditSuppressedWake, capReached, wakesEnabled } from './wake'
 import { auditWakeEnded, auditWakeStarted, type AuditedWake } from './wake-audit'
 import { delegationEventId } from './wake-ids'
@@ -53,7 +53,7 @@ function triggerLine(payload: AgentWakePayload, mark: AnnotationRecord, who: str
 }
 
 function outlineOf(mark: Pick<AnnotationRecord, 'shape' | 'page' | 'x' | 'y' | 'w' | 'h' | 'points'>): [number, number][] {
-  if (mark.shape === 'polygon' && mark.points && mark.points.length >= 3) return mark.points
+  if (mark.shape === 'polygon' && mark.points && mark.points.length >= 3 && spansAnArea(mark.points)) return mark.points
   return cornersOfBox(...markRegion(mark))
 }
 
