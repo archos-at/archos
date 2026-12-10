@@ -277,12 +277,7 @@ ui_preflight() {
   fi
 }
 
-# Placeholder AuthKit settings: the middleware throws on every request without
-# them, previews included. Nothing calls WorkOS to draw a preview.
-PREVIEW_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1
-  WORKOS_CLIENT_ID=client_previews WORKOS_API_KEY=sk_test_previews
-  WORKOS_COOKIE_PASSWORD="$LOCAL_STACK_COOKIE_PASSWORD"
-  NEXT_PUBLIC_WORKOS_REDIRECT_URI="http://localhost:$LOCAL_STACK_PREVIEW_PORT/api/auth/callback")
+PREVIEW_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1)
 
 cmd_previews() {
   ui_preflight

@@ -53,7 +53,8 @@ the directory after `task local:down` to start from an empty database.
 
 `task local:previews` starts only `next dev`, on 3311
 (`LOCAL_STACK_PREVIEW_PORT`), for the `/dev/*` previews and screenshots: no
-database, no backend, placeholder AuthKit settings. Before it starts it checks
+database, no backend, no WorkOS settings (under `next dev`, `next.config.ts` fills
+placeholders when none are set). Before it starts it checks
 `node_modules`, free disk (`LOCAL_STACK_MIN_FREE_MB`, 2048) and
 `experimental.agentUpgrade: false` in `next.config.ts`, and stops with the fix
 for each; `up` runs the same checks. `task local:down` stops it with the rest.

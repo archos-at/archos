@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
 import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
@@ -156,6 +157,22 @@ export const withSourceMaps = (
       }
     : config
 
-export default function config(): NextConfig {
+const NEXT_DEV_AUTHKIT_PLACEHOLDERS = {
+  WORKOS_CLIENT_ID: 'client_next_dev',
+  WORKOS_API_KEY: 'sk_test_next_dev',
+  WORKOS_COOKIE_PASSWORD: 'next-dev-placeholder-cookie-password-0123456789',
+} as const
+
+export function withNextDevAuthKit(env: Record<string, string | undefined>): void {
+  if (env.WORKOS_CLIENT_ID?.trim() || env.REQUIRE_AUTH?.toLowerCase() === 'true') return
+  const callback = `http://localhost:${env.PORT?.trim() || '3000'}/api/auth/callback`
+  Object.assign(env, NEXT_DEV_AUTHKIT_PLACEHOLDERS, {
+    NEXT_PUBLIC_WORKOS_REDIRECT_URI: env.NEXT_PUBLIC_WORKOS_REDIRECT_URI?.trim() || callback,
+    WORKOS_REDIRECT_URI: env.WORKOS_REDIRECT_URI?.trim() || callback,
+  })
+}
+
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) withNextDevAuthKit(process.env)
   return withSourceMaps(nextConfig)
 }
