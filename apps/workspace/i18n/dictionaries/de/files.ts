@@ -372,6 +372,13 @@ export const files: typeof en.files = {
     retryIngestionError:
       'Das erneute Lesen konnte nicht gestartet werden. Bitte versuchen Sie es noch einmal.',
     dialogLabel: 'Dateivorschau: {name}',
+    view: {
+      ask: '{productName} fragen',
+      details: 'Details',
+      closeDetails: 'Details schließen',
+      openPage: 'Als Seite öffnen',
+      back: 'Zurück zu {place}',
+    },
     peekViews: {
       details: 'Details',
     },

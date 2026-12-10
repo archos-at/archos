@@ -163,6 +163,7 @@ features:
       - event: document_opened
       - event: document_downloaded
         where: {access: [open]}
+    clicks: [document-view-back, document-view-ask, document-view-details-toggle, document-view-expand, document-view-status-details, document-download, document-read-again]
   - id: docs.annotations
     capability: Documents and the Ablage
     label: Anmerkungen und offene Punkte

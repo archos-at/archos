@@ -9,7 +9,8 @@ vi.mock('next/navigation', () => ({
 
 import { render, screen, waitFor, within } from '@/test-utils'
 import { MAIL_THREAD_VARIANTS, origin, versions } from '@/app/dev/mail-thread/fixtures'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view'
+import { openDetails } from './document-view.fixtures'
 
 const thread = MAIL_THREAD_VARIANTS['three-messages'].view
 
@@ -51,9 +52,10 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-describe('FilePreviewPane › mail', () => {
+describe('DocumentView › mail', () => {
   it('opens a thread document on its „E-Mails“ tab', async () => {
-    render(<FilePreviewPane file={threadFile} projectId="proj-1" viewerUserId="user_x" />)
+    render(<DocumentView placement="page" file={threadFile} projectId="proj-1" viewerUserId="user_x" />)
+    openDetails()
     const tab = await screen.findByTestId('file-rail-tab-mail')
     expect(tab).toHaveAttribute('data-state', 'active')
     expect(tab).toHaveTextContent('Mails')
@@ -63,7 +65,8 @@ describe('FilePreviewPane › mail', () => {
   })
 
   it('says in its header that it is a mail thread and how many mails it holds, never a Freigabe', async () => {
-    render(<FilePreviewPane file={{ ...threadFile, versionCount: 3, versionState: 'published' as const }} projectId="proj-1" viewerUserId="user_x" />)
+    render(<DocumentView placement="page" file={{ ...threadFile, versionCount: 3, versionState: 'published' as const }} projectId="proj-1" viewerUserId="user_x" />)
+    openDetails()
     await waitFor(() => expect(screen.getByTestId('file-preview-facts')).toHaveTextContent('Mail thread · 3 mails'))
     expect(screen.queryByTestId('file-preview-lifecycle-badge')).toBeNull()
   })
@@ -71,12 +74,14 @@ describe('FilePreviewPane › mail', () => {
   it('lands a `?mailEntry=` link on its mail', async () => {
     const target = thread.entries[0]
     params.current = new URLSearchParams({ doc: thread.documentId, mailEntry: target.id })
-    render(<FilePreviewPane file={threadFile} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={threadFile} projectId="proj-1" />)
+    openDetails()
     await waitFor(() => expect(screen.getAllByTestId('mail-thread-entry').find((row) => row.dataset.focused)?.dataset.entryId).toBe(target.id))
   })
 
   it('says under the header which mail brought the file, and links into its thread', async () => {
-    render(<FilePreviewPane file={attachmentFile} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={attachmentFile} projectId="proj-1" />)
+    openDetails()
     const row = await screen.findByTestId('mail-provenance-row')
     expect(row).toHaveTextContent('Came with the mail from DI Petra Weber')
     expect(within(row).getByTestId('mail-origin-trust')).toHaveTextContent('Domain verified: statik-weber.at')
@@ -85,7 +90,8 @@ describe('FilePreviewPane › mail', () => {
   })
 
   it('asks the mail routes nothing for a document that cannot be a thread', async () => {
-    render(<FilePreviewPane file={plainFile} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={plainFile} projectId="proj-1" />)
+    openDetails()
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/mail-threads'))).toBe(false)
     expect(screen.queryByTestId('file-rail-tab-mail')).toBeNull()

@@ -38,7 +38,6 @@ import {
   revisionTag,
   latestAct,
   numberOfVersion,
-  showsRevisionsSection,
   versionActs,
   versionContentUrl,
   type RevisionTag,
@@ -111,10 +110,8 @@ export function DocumentRevisions({
   currentId.current = file.id
   useEffect(() => setFacts(file.revision ?? null), [file.id, file.revision])
 
-  const lifecycleEnabled = viewer !== undefined || (file.versionCount ?? 1) > 1
   const { listing, loading, failed, pending, reviewers, act } = useDocumentLifecycle({
     documentId: file.id,
-    enabled: lifecycleEnabled,
     withReviewers: viewer !== undefined,
     client,
     onChanged: onLifecycleChanged,
@@ -222,7 +219,6 @@ export function DocumentRevisions({
     [client, file.id, file.filename],
   )
 
-  if (!showsRevisionsSection({ facts, versionCount: file.versionCount, hasViewer: viewer !== undefined })) return null
   if (viewer !== undefined && loading && listing === null) {
     return <Skeleton className={cn('h-16 w-full rounded-surface', className)} />
   }

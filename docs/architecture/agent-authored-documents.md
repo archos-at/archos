@@ -552,8 +552,8 @@ renderer at an existing call site**, not a new pipeline. `fileGeneratedDocument`
 is untouched; the (since retired) research report filing swapped `answer-export/docx` for
 `@/lib/pdf/markdown-pdf` and passed the same two provenance options.
 
-**Why the format changed.** `PREVIEW_TYPES` in
-`features/documents/components/file-preview-pane.tsx` lists what the Files pane
+**Why the format changed.** `INLINE_PREVIEW_CONTENT_TYPES`, read by
+`features/documents/components/document-view/use-document-view-state.tsx`, lists what the document view
 can render — `application/pdf` and images. `.docx` is not among them, so the
 report a user had just commissioned landed in Berichte as a generic icon with no
 in-app preview, download-only, for the one document in the project nobody had
