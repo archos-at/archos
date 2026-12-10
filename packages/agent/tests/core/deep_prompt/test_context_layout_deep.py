@@ -213,7 +213,7 @@ async def test_a_place_the_question_carries_is_shown_after_it_as_a_look_already_
     async def static(_messages):
         return "STATIC"
 
-    async def place(_turn, tool_names):
+    async def place(_turn, tool_names, _model=None):
         return shown if "look" in tool_names else []
 
     monkeypatch.setattr(deep_prompt, "stamp_static_prompt_for_turn", static)
