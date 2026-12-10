@@ -24,6 +24,7 @@ vi.mock('./repository', () => ({
   listRoomPages: vi.fn(async () => []),
   listRoomsOfPages: vi.fn(async () => []),
   revertRoomCorrection: vi.fn(),
+  roomListFacts: vi.fn(async () => ({ version: 3, storeys: new Map([[1, 'ground']]) })),
 }))
 
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -381,8 +382,9 @@ describe('exporting the room list', () => {
     vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room(), correction: null }])
     const file = await exportRooms(session(), DOC_ID, {})
     expect(file.filename).toBe('EG_Grundriss.pdf.xlsx')
-    const [, pages] = vi.mocked(roomListFile).mock.calls[0]
-    expect(pages.map((read) => read.page)).toEqual([1])
+    const [, roomList] = vi.mocked(roomListFile).mock.calls[0]
+    expect(roomList.pages.map((read) => read.page)).toEqual([1])
+    expect(roomList).toMatchObject({ version: 3, storeys: new Map([[1, 'ground']]) })
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({
       event: 'report_exported',
       properties: { kind: 'room_list', format: 'xlsx', document_id: DOC_ID, pages: 1, rooms: 1 },

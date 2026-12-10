@@ -1280,10 +1280,15 @@ version and kept, and a person's correction is kept beside the reading.
     `document-room-correction-revert` only to an outside agent, as a person's own
     correction. `document-rooms-keep` stays until the review view reads from these.
   * *Room list* (`bff/document-rooms/export.ts`, `document-rooms-export`). The rooms
-    read on the version, or on one page, as an xlsx: page, number, name, area with
-    its interval, the stamp and whether the area agrees with it, the scale, where the
-    outline came from (walls, line weights, in doubt, corrected), and a total row of
-    the measured areas. Refused while no page is read (409, `not-read`).
+    read on the version, or on one page, as an xlsx: storey (from the page map),
+    page, number, name, area with its interval, the stamp as a number and whether the
+    area shown agrees with it within the stamp's own rounding, the scale, where the
+    outline came from (walls, line weights, in doubt, corrected), the version and a
+    status. The total sums the areas as shown; balconies, loggias and terraces are
+    totalled apart, and a row counts the rooms without an area. The rooms of a page
+    whose scale changed since its reading are marked „veraltet: Maßstab geändert“,
+    their areas left empty and out of the total. Refused while no page is read
+    (409, `not-read`).
   * *Analytics.* `document_rooms_read` once per reading, `document_room_corrected`
     per correction and undo, `report_exported` with `kind: room_list` per export
     ([the events](../observability/posthog-events.md)).

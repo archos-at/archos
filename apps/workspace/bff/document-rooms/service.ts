@@ -28,6 +28,7 @@ import {
   listRoomPages,
   listRoomsOfPages,
   revertRoomCorrection,
+  roomListFacts,
   type RoomVersion,
   type StoredRoom,
 } from './repository'
@@ -338,12 +339,12 @@ export async function revertCorrection(
 export async function exportRooms(session: AuthorizedSession, documentId: string, input: ExportRoomsQuery): Promise<RoomListFile> {
   const query = exportRoomsQuerySchema.parse(input)
   const opened = await openForRooms(session, documentId, 'read')
-  const { pages } = await listed(session, opened, query.page)
+  const [{ pages }, facts] = await Promise.all([listed(session, opened, query.page), roomListFacts(opened.version, opened.reader)])
   const read = pages.filter((page) => page.rooms.length > 0)
   if (read.length === 0) {
     throw new ConflictError('No page of this drawing has rooms read yet. Read a page first.', { field: 'page', reason: 'not-read' })
   }
-  const file = await roomListFile(opened.doc.filename, read)
+  const file = await roomListFile(opened.doc.filename, { ...facts, pages: read })
   captureServer({
     event: 'report_exported',
     distinctId: session.userId,

@@ -1,9 +1,11 @@
 import 'server-only'
-import { and, asc, desc, eq, gte, inArray, isNull, lt, notExists, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { documents } from '@/lib/db/schema/documents'
+import { documentPageMap } from '@/lib/db/schema/document-page-map'
+import { documentVersions } from '@/lib/db/schema/document-versions'
 import {
   documentRoomCorrections,
   documentRoomPages,
@@ -155,6 +157,45 @@ export async function findStoredRoom(
   if (!found) return null
   const corrections = await activeCorrections(version, [found.room.id], reader)
   return { room: found.room, page: found.page, correction: corrections.get(found.room.id) ?? null }
+}
+
+export interface RoomListFacts {
+  version: number | null
+  storeys: Map<number, string>
+}
+
+export async function roomListFacts(version: RoomVersion, reader: DocumentReader): Promise<RoomListFacts> {
+  const db = getDb()
+  return withTenant({ organizationId: version.organizationId }, async () => {
+    const [published] = await db
+      .select({ number: documentVersions.versionNumber })
+      .from(documentVersions)
+      .innerJoin(documents, eq(documents.id, documentVersions.documentId))
+      .where(
+        and(
+          eq(documentVersions.organizationId, version.organizationId),
+          eq(documentVersions.id, version.versionId),
+          visible(version, reader)
+        )
+      )
+      .limit(1)
+    const storeys = await db
+      .select({ page: documentPageMap.page, storey: documentPageMap.storey })
+      .from(documentPageMap)
+      .innerJoin(documents, eq(documents.id, documentPageMap.documentId))
+      .where(
+        and(
+          eq(documentPageMap.organizationId, version.organizationId),
+          eq(documentPageMap.documentId, version.documentId),
+          isNotNull(documentPageMap.storey),
+          visible(version, reader)
+        )
+      )
+    return {
+      version: published?.number ?? null,
+      storeys: new Map(storeys.flatMap(({ page, storey }) => (storey ? [[page, storey] as const] : []))),
+    }
+  })
 }
 
 export interface PageClaim {

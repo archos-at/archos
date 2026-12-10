@@ -347,6 +347,16 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
     ).toBe('document_room_pages_document_fk')
   })
 
+  it('names the version and the storey of each page the page map read, for the room list', async () => {
+    await inOrg(ORG, () =>
+      db.execute(sql`
+        insert into document_page_map (organization_id, document_id, page, storey, model)
+        values (${ORG}, ${ids.document}::uuid, 2, 'ground', 'test'), (${ORG}, ${ids.document}::uuid, 3, null, 'test')`)
+    )
+    expect(await repo.roomListFacts(of(), member())).toEqual({ version: 1, storeys: new Map([[2, 'ground']]) })
+    expect(await repo.roomListFacts(of(ids.held, ids.heldVersion), member())).toEqual({ version: null, storeys: new Map() })
+  })
+
   it('refuses a read page that waits for a retry', async () => {
     expect(
       await refusal(() =>
