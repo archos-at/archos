@@ -220,6 +220,19 @@ async def test_a_count_takes_two_corners_and_answers_the_example_apart_from_the_
     assert found["total"] == 0 and found["boxes"] == [] and found["withExample"] == 1 and len(found["example"]) == 4
 
 
+async def test_the_tape_only_reads_and_the_turn_that_asked_keeps_the_sorting(looked_up, monkeypatch) -> None:
+    kept: list[sheet_source.LoadedSheet] = []
+    monkeypatch.setattr(measure_register.sorting_store, "keep", kept.append)
+    loaded = await _loaded()
+
+    tape.measured(loaded, _request("count", CORNERS[:1]))
+    assert kept == []
+
+    asked = measure_register.DrawingMeasureInput.model_validate({"operation": "count", "page": 1, "from": CORNERS[0]})
+    measure_register.answer(loaded, asked)
+    assert kept == [loaded]
+
+
 @pytest.mark.parametrize(("operation", "points"), [("room", 2), ("count", 4)])
 async def test_a_room_takes_one_point_and_a_count_at_most_three(looked_up, operation, points) -> None:
     loaded = await _loaded()

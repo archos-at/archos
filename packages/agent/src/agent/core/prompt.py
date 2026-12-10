@@ -50,16 +50,13 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
     document = f"of **{file_name}**" if file_name else "of the open document"
     box = f"[{region.x:.3f}, {region.y:.3f}, {region.w:.3f}, {region.h:.3f}]"
     canvas = "canvas__highlight" in tool_names
-    target = f'`document="{file_name}"`, ' if file_name else ""
     lines = [
         "## Focus region",
-        f"The person drew a frame on page {region.page} {document}: {where_on_the_page_en(region)}, "
+        f"The person selected a place on page {region.page} {document}: {where_on_the_page_en(region)}, "
         f"about {percent(region.w)} of the page width and {percent(region.h)} of the page height (`region={box}`: "
         "x, y, w, h as shares of the page, origin top left). „Hier“, „das“ and „diese Stelle“ mean this "
-        "crop.",
-        f"Look at it before you answer: `look` with {target}`page={region.page}` and `region={box}`. "
-        "Answer about what lies within the frame, and say so if you need something outside it for that. "
-        "If an earlier state is asked about, look at the same crop in that Fassung.",
+        "place.",
+        _shown_place(region) if "look" in tool_names else _unseen_place(),
     ]
     if canvas:
         lines.append(
@@ -76,10 +73,24 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
             "give the same answer here."
         )
     lines.append(
-        "If the tool shows no image, for instance because this office's model does not read images, say so openly and "
-        "do not guess what is inside the frame."
+        "If the look shows no image, for instance because this office's model does not read images, say so openly "
+        "and do not guess what is inside the place."
     )
     return "\n".join(lines)
+
+
+def _shown_place(region: Any) -> str:
+    return (
+        f"The `look` after the question already shows page {region.page} at this place: the place outlined with its "
+        "surroundings and the outside dimmed, the printed text whose centre lies inside it, and the whole page with "
+        "the place marked. Answer about what lies within the outline from that. Call `look` only to see more: a "
+        "sharper detail, something outside the place that the answer needs (say so), or the same place in an "
+        "earlier Fassung."
+    )
+
+
+def _unseen_place() -> str:
+    return "You cannot look at the page in this conversation: answer from what you have and say you could not see it."
 
 
 _TRIGGER_EVENTS = {
@@ -87,7 +98,6 @@ _TRIGGER_EVENTS = {
     "thread_reply": "replied in the thread of an Anmerkung you started",
     "assigned": "assigned an Anmerkung to you",
     "agent_consult": "asked you through a connected agent (such as Claude or Cursor)",
-    "new_document": "uploaded a new document that has just been indexed, and this check was queued for it",
 }
 
 

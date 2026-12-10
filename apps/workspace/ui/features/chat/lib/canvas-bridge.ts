@@ -1,3 +1,5 @@
+import type { WireFocusRegion } from '@/adapters/api/wire-v2'
+import { cornersOfBox } from '@/lib/annotations/measure-shapes'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 
@@ -71,10 +73,18 @@ export const registerCanvasChatSteerer = (next: CanvasChatSteerer): (() => void)
 
 export const canvasChatSteerer = (): CanvasChatSteerer | null => steerer
 
-export function clampFocusRegion<R extends { x: number; y: number; w: number; h: number }>(region: R): R {
-  const x = Math.min(Math.max(region.x, 0), 1)
-  const y = Math.min(Math.max(region.y, 0), 1)
-  const w = Math.max(Math.min(region.w, 1 - x), 0.0001)
-  const h = Math.max(Math.min(region.h, 1 - y), 0.0001)
-  return { ...region, x: Math.min(x, 1 - w), y: Math.min(y, 1 - h), w, h }
+const MIN_SIDE = 0.0001
+
+const share = (value: number): number => Math.min(Math.max(value, 0), 1)
+
+export function focusRegionOf(region: CanvasFocusRegion): WireFocusRegion {
+  const w = Math.max(Math.min(region.w, 1 - share(region.x)), MIN_SIDE)
+  const h = Math.max(Math.min(region.h, 1 - share(region.y)), MIN_SIDE)
+  const left = Math.min(share(region.x), 1 - w)
+  const top = Math.min(share(region.y), 1 - h)
+  return {
+    page: region.page,
+    points: cornersOfBox(left, top, w, h),
+    ...(region.annotation_id ? { annotation_id: region.annotation_id } : {}),
+  }
 }
