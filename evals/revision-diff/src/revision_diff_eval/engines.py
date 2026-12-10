@@ -37,30 +37,6 @@ def _spanned(before: tuple[float, ...], after: tuple[float, ...]) -> tuple[float
     return x0, y0, max(before[2], after[2]) - x0, max(before[3], after[3]) - y0
 
 
-def change_items(stored: Stored) -> Report:
-    from agent.knowledge import revision_items
-    from agent.knowledge import revision_recheck
-
-    pair = stored.pair
-    started = time.perf_counter()
-    pages = revision_items.revision_items(stored.older, stored.newer, [])
-    seconds = (time.perf_counter() - started) / max(len(pages), 1)
-    places = [Place(page["page"], _box(item), item.get("guard")) for page in pages for item in page["changes"]]
-    marks = [revision_recheck.mark(m.id, m.page, *m.box, m.text) for m in pair.marks]
-    answered = revision_items.revision_items(stored.older, stored.newer, marks) if marks else []
-    verdicts = {answer["id"]: ANSWERED.get(answer["state"]) for page in answered for answer in page["answers"]}
-    reports = tuple(
-        PageReport(
-            page["page"],
-            page["state"] if page["state"] in REPORTED_STATES else "failed",
-            ",".join(r["reason"] for r in page["reasons"]) or None,
-            round(seconds, 3),
-        )
-        for page in pages
-    )
-    return Report(pair.name, ENGINE_ITEMS, reports, tuple(places), answers_marks=True, verdicts=verdicts)
-
-
 def geometry(stored: Stored) -> Report:
     from agent.knowledge import revision_geometry
 
@@ -116,7 +92,6 @@ def revision_changes(stored: Stored) -> Report:
 
 
 LOCAL: dict[str, Callable[[Stored], Report]] = {
-    ENGINE_ITEMS: change_items,
     ENGINE_GEOMETRY: geometry,
     ENGINE_CHANGES: revision_changes,
 }

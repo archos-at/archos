@@ -175,8 +175,9 @@ changes, so those are ordered by hand.
 1. **Release N, expand:** create `revision_changes`; add the number floor;
    add `older_page` and `declared` to `revision_comparisons`. The code in N
    writes changes to `revision_changes` (the engine ships in the same release
-   as this step) and stops writing measure shapes, `change` rows, kept counts
-   and proposals. The Anmerkungen list reads `kind <> 'change' AND shape IN
+   as this step) and stops writing measure shapes, kept counts and proposals.
+   It still writes `change` rows beside them (`writeItems`,
+   `bff/drawing-reviews/changes-job.ts`) until the contract. The Anmerkungen list reads `kind <> 'change' AND shape IN
    ('point','region') AND status <> 'proposed'`; until the switch the change
    list reads `revision_changes` and the `change` rows not yet copied, so no
    change disappears between releases.
@@ -190,7 +191,8 @@ changes, so those are ordered by hand.
    that day: re-run the backfill to catch rows written by N−1 pods; delete M1
    untouched and M2 closed rows that nobody discussed; drop `annotation_notes` and
    `annotation_bulk_notes`; drop the columns `change`, `found_in`, `found_at`,
-   `points`, `reading`; narrow the CHECKs; remove `'change'` from
+   `points`, `reading`; narrow the CHECKs; remove `writeItems` and its
+   `change` rows from `changes-job.ts`; remove `'change'` from
    `ANNOTATION_KINDS` (`item-facts.ts`) and the measure shapes from
    `measure-shapes.ts`. After this step only the backup restores them. This
    release is held until Production has run release N+1, the switch: it is not

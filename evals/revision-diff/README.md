@@ -50,7 +50,7 @@ python -m revision_diff_eval.runner score --pairs ~/revision-eval-data/pairs --r
 
 | Engine | What runs | Where |
 |---|---|---|
-| `e1-change-items` | `revision_items.revision_items`, called twice: without marks for the items a sheet shows unasked, with the pair's marks for the answers | in process, the code of this checkout |
+| `e1-change-items` | the retired `revision_items.revision_items`, called twice: without marks for the items a sheet shows unasked, with the pair's marks for the answers | recorded in `fixtures/recorded/`; its code and route went with the storage of ADR-0218 |
 | `e2-geometry` | `revision_geometry.compare_pages` per page: the regions and moves `/revision-compare` shows before its model ranks them | in process |
 | `e2-compare` | the deployed `document-revision-compare`, with the triage `decide.revision:triage` and the vision fallback `revision-visual-compare` | dev, recorded in `fixtures/recorded/raw/` |
 | `e3-notice` | the deployed revision notice (ADR-0130, flag `revision-suggestions`): the marks it proposed on the newer Fassung | dev, recorded the same way |
