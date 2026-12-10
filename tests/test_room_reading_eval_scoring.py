@@ -9,6 +9,7 @@ from scripts.room_reading_eval.labels import TrueRoom
 from scripts.room_reading_eval.report import compare
 from scripts.room_reading_eval.report import render
 from scripts.room_reading_eval.scoring import Found
+from scripts.room_reading_eval.scoring import found_scale
 from scripts.room_reading_eval.scoring import score
 from scripts.room_reading_eval.scoring import totals
 
@@ -20,8 +21,8 @@ HALL = TrueRoom(None, "", (Outline(NEXT_DOOR, 20.0),), required=False)
 PLAN = Page("00000000-0000-0000-0000-000000000001", 1, "", "rooms", 100.0, (KITCHEN, HALL))
 
 
-def _found(points=SQUARE, label="0.02", name="Küche / Kitchen", value=20.1, spread=0.4) -> Found:
-    return Found(points, label, name, value, value - spread, value + spread)
+def _found(points=SQUARE, label="0.02", name="Küche / Kitchen", value=20.1, spread=0.15, scale=100.0) -> Found:
+    return Found(points, label, name, value, value - spread, value + spread, scale)
 
 
 def test_every_labelled_page_loads_with_its_rooms_and_scale():
@@ -46,11 +47,35 @@ def test_an_outline_off_by_more_than_the_bar_is_wrong_even_when_its_area_holds()
     assert not verdict.outline_right and verdict.area_right and not verdict.right
 
 
-def test_the_true_area_must_lie_in_the_stated_interval():
-    (verdict, _) = score(PLAN, [_found(value=21.0)], None, {}).verdicts
+def test_a_stated_area_more_than_one_percent_off_is_wrong():
+    (verdict, _) = score(PLAN, [_found(value=20.3)], None, {}).verdicts
 
-    assert verdict.outline_right and not verdict.area_right
-    assert "true 20.00 m2, stated 20.60 to 21.40" in verdict.why()
+    assert verdict.outline_right and not verdict.area_close and not verdict.area_right
+    assert verdict.area_error == pytest.approx(0.015)
+    assert "true 20.00 m2, stated 20.30 (20.15 to 20.45)" in verdict.why()
+
+
+def test_an_interval_wider_than_two_percent_is_wrong_even_around_the_exact_area():
+    (verdict, _) = score(PLAN, [_found(value=20.0, spread=10.0)], None, {}).verdicts
+
+    assert verdict.area_close and not verdict.area_right and not verdict.right
+
+
+def test_the_median_error_counts_every_room_with_an_area_and_none_without():
+    page = Page(PLAN.doc, 1, "", "rooms", 100.0, (KITCHEN, TrueRoom("0.03", "Bad", (Outline(NEXT_DOOR, 10.0),))))
+    found = [_found(value=20.2), Found(NEXT_DOOR, "0.03", "Bad")]
+
+    total = totals([score(page, found, None, {})])
+
+    assert total.median_error == pytest.approx(0.01) and total.area_close == 1
+
+
+def test_the_scale_found_without_a_calibration_is_right_within_one_percent():
+    assert found_scale([_found(), _found(scale=100.0), _found(scale=50.0), Found(SQUARE, scale=200.0)]) == 100.0
+    assert found_scale([Found(SQUARE)]) is None
+    assert score(PLAN, [_found()], None, {}, scale=100.4).scale_right
+    assert not score(PLAN, [_found()], None, {}, scale=101.3).scale_right
+    assert not score(PLAN, [_found()], None, {}, scale=None).scale_right
 
 
 def test_a_number_printed_with_its_name_on_one_line_is_the_number():
@@ -113,4 +138,5 @@ def test_the_report_and_the_comparison_name_the_bar_and_each_wrong_room():
 
     assert "Rooms right without a correction: 0/1 (0 %) (bar ≥ 95 %)" in report
     assert "0.02 Küche: true 20.00 m2" in report
+    assert "- Median area error: 5.00 %" in report and "- Scale found without a calibration: 0/1 (0 %)" in report
     assert "| Rooms right without a correction | 0/1 (0 %) | 1/1 (100 %) |" in compare(("today", before), ("w", after))

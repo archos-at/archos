@@ -9,6 +9,15 @@ def _share(part: int, whole: int) -> str:
     return f"{part}/{whole} ({100 * part / whole:.0f} %)" if whole else "—"
 
 
+def _percent(value: float | None) -> str:
+    return "—" if value is None else f"{100 * value:.2f} %"
+
+
+def _scale(page: PageScore) -> str:
+    found = "none" if page.scale is None else f"1:{page.scale:g}"
+    return f"{found} ({'right' if page.scale_right else 'WRONG'})"
+
+
 def _seconds(page: PageScore, key: str) -> str:
     value = page.seconds.get(key)
     return "—" if value is None else f"{value:.1f}"
@@ -20,7 +29,7 @@ def _page_row(page: PageScore) -> str:
     if page.page.kind != "rooms":
         said = page.refused or "read as a plan"
         mark = "right" if page.refused_rightly else "WRONG"
-        return f"| {name} | refuses as {page.page.kind}: {said} ({mark}) | | | | | | {times} |"
+        return f"| {name} | refuses as {page.page.kind}: {said} ({mark}) | | | | | | | {times} |"
     named = sum(1 for verdict in page.required if verdict.label_right and verdict.name_right)
     cells = (
         _share(page.count("right"), len(page.required)),
@@ -29,6 +38,7 @@ def _page_row(page: PageScore) -> str:
         named,
         page.missed,
         page.non_rooms_in_sum,
+        _scale(page),
     )
     return f"| {name} | {' | '.join(str(cell) for cell in cells)} | {times} |"
 
@@ -54,10 +64,13 @@ def _total_lines(total: Totals) -> list[str]:
     return [
         f"- Rooms right without a correction: {_share(total.right, total.rooms)} (bar ≥ 95 %)",
         f"- Outline IoU ≥ 0.95: {_share(total.outline_right, total.rooms)}",
-        f"- True area inside the interval: {_share(total.area_right, total.rooms)}",
+        f"- Area within 1 % and its interval at most 2 % wide: {_share(total.area_right, total.rooms)}",
+        f"- Area within 1 %: {_share(total.area_close, total.rooms)}",
+        f"- Median area error: {_percent(total.median_error)}",
         f"- Number and name right: {_share(total.named_right, total.rooms)}",
         f"- Missed: {total.missed}",
-        f"- Non-rooms in a sum: {total.non_rooms_in_sum} on {total.pages_with_non_rooms} page(s) (bar 0 per page)",
+        f"- Invented (a non-room in a sum): {total.non_rooms_in_sum} on {total.pages_with_non_rooms} page(s) (bar 0)",
+        f"- Scale found without a calibration: {_share(total.scales_right, total.scales)}",
         f"- Pages refused rightly (scan, too dense): {_share(total.refusals_right, total.refusals)}",
     ]
 
@@ -66,8 +79,8 @@ def render(reader: str, scores: list[PageScore], ground_truth: tuple[int, int] |
     lines = [
         f"# Rooms eval: reader `{reader}`",
         "",
-        "| page | right | outline | area | named | missed | non-rooms in sum | read s | outlines s | named s |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| page | right | outline | area | named | missed | invented | scale found | read s | outlines s | named s |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
         *(_page_row(page) for page in scores),
         "",
         *_total_lines(totals(scores)),
@@ -85,10 +98,12 @@ def compare(before: tuple[str, list[PageScore]], after: tuple[str, list[PageScor
     rows = [
         ("Rooms right without a correction", "right", "rooms"),
         ("Outline IoU ≥ 0.95", "outline_right", "rooms"),
-        ("True area inside the interval", "area_right", "rooms"),
+        ("Area within 1 % and its interval at most 2 % wide", "area_right", "rooms"),
+        ("Area within 1 %", "area_close", "rooms"),
         ("Number and name right", "named_right", "rooms"),
         ("Missed", "missed", None),
-        ("Non-rooms in a sum", "non_rooms_in_sum", None),
+        ("Invented (a non-room in a sum)", "non_rooms_in_sum", None),
+        ("Scale found without a calibration", "scales_right", "scales"),
         ("Pages refused rightly", "refusals_right", "refusals"),
     ]
     first, second = totals(before[1]), totals(after[1])
@@ -99,6 +114,7 @@ def compare(before: tuple[str, list[PageScore]], after: tuple[str, list[PageScor
             for total in (first, second)
         ]
         lines.append(f"| {title} | {values[0]} | {values[1]} |")
+    lines.append(f"| Median area error | {_percent(first.median_error)} | {_percent(second.median_error)} |")
     for key in ("outlines", "named"):
         values = [
             max((page.seconds.get(key, 0.0) for page in scores if page.page.kind == "rooms"), default=0.0)

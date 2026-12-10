@@ -623,8 +623,9 @@ holds no bytes:
   refuse fast (the Schulbau sheets, about 500k segments), `scan` for a page
   without linework.
 - `scale`: the page's true scale. The eval hands it to the reader as a
-  calibration, so a scale read wrong never hides an outline read right; the
-  scale is scored apart.
+  calibration, so a scale read wrong never hides an outline read right. A
+  second pass reads the page again without one and scores the scale the
+  measured rooms were measured at: found when it is within 1 % of the true one.
 - `rooms`: per room its `label` (the printed number, `null` for none), `name`,
   `area_m2` at the true scale and `outline` as shares of the page (origin top
   left, the reader's frame).
@@ -643,14 +644,18 @@ generated Lindengasse page takes its outlines from the rooms it was drawn with.
 A room is right without a correction when all four hold:
 
 - the outline's IoU with the truth, or an alternative, is at least 0.95;
-- the true area lies in the stated interval;
+- the stated area is within 1 % of the true one, and its interval is at most
+  2 % of the true area wide (an interval wide enough to hold any area proves
+  nothing);
 - the number is right (or absent where the plan prints none);
 - the name holds the true name.
 
 Found and true rooms are matched by greatest overlap, at least 0.5. A found room
 with no match is a non-room, and counts against the page when it is in the sum
-(it has an area). The report also lists the rooms missed, the pages refused
-rightly, and three times per page: reading the sheet, outlines without the
+(it has an area): an invented room. The report also lists the rooms missed,
+the median area error over the rooms found with an area, the rooms within 1 %
+whatever their interval, the scale found per page, the pages refused rightly,
+and three times per page: reading the sheet, outlines without the
 decision model, and outlines with names, with the model. `--ground-truth` adds
 whether the reader keeps two rooms per view of the 17-sheet ground-truth set
 inside their interval.
@@ -658,20 +663,25 @@ inside their interval.
 The bars are the spec's: at least 95 % right without a correction, no non-room
 in a sum, and names within 30 s on a page.
 
-Today's reader on 2026-12-10, with the decision model (`liquid/d1.3-ultra`):
+Today's reader on 2026-12-10, with the decision model (`liquid/d1.3-ultra`),
+scored again by these rules:
 
 | | today |
 |---|---|
-| rooms right without a correction | 47/69 (68 %) |
+| rooms right without a correction | 0/69 (0 %) |
 | outline IoU ≥ 0.95 | 48/69 |
-| true area inside the interval | 48/69 |
+| area within 1 % and its interval at most 2 % wide | 0/69 |
+| area within 1 % | 45/69 |
+| median area error | 0.02 % |
 | number and name right | 64/69 |
 | missed | 4 |
-| non-rooms in a sum | 24, on 4 of 5 pages |
+| invented | 24, on 4 of 5 pages |
 | slowest names | 82.2 s (Lacknergasse p3) |
 
-Most misses are rooms joined or split at a door: a gym and its wardrobe read
-as one, a washroom read as its cabins, a corridor cut at an arch.
+Most outlines miss at a door: a gym and its wardrobe read as one, a washroom
+read as its cabins, a corridor cut at an arch. Every interval is wider than
+2 %: it is the perimeter times the drawn line width and the outline's
+simplification (`sheet_room.measured_outline`).
 
 ### Running it
 

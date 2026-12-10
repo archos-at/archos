@@ -25,6 +25,7 @@ from scripts.room_reading_eval.report import compare  # noqa: E402
 from scripts.room_reading_eval.report import render  # noqa: E402
 from scripts.room_reading_eval.scoring import Found  # noqa: E402
 from scripts.room_reading_eval.scoring import PageScore  # noqa: E402
+from scripts.room_reading_eval.scoring import found_scale  # noqa: E402
 from scripts.room_reading_eval.scoring import score  # noqa: E402
 
 Read = Callable[[Sheet, Request], "list[Found] | str"]
@@ -52,6 +53,7 @@ def _today(sheet: Sheet, request: Request) -> list[Found] | str:
                 answer.value if measured else None,
                 answer.interval[0] if measured else None,
                 answer.interval[1] if measured else None,
+                answer.scale.ratio if measured else None,
             )
         )
     return rooms
@@ -127,12 +129,21 @@ def read_page(read: Read, data: bytes, page: Page, model: bool) -> dict[str, Any
         return {"refused": refused, "found": None, "seconds": times}
     request = Request(page=page.page, calibrations=true_scale(sheet, page))
     found, times["outlines"] = _timed(read, sheet, request, model=False)
+    scale = None if isinstance(found, str) else _scale_found(read, data, page)
     if model and not isinstance(found, str):
         fresh, _, _ = _sheet(data, page.page)
         found, times["named"] = _timed(read, fresh, request, model=True)
     if isinstance(found, str):
-        return {"refused": found, "found": None, "seconds": times}
-    return {"refused": None, "found": [item.to_json() for item in found], "seconds": times}
+        return {"refused": found, "found": None, "seconds": times, "scale": scale}
+    return {"refused": None, "found": [item.to_json() for item in found], "seconds": times, "scale": scale}
+
+
+def _scale_found(read: Read, data: bytes, page: Page) -> float | None:
+    bare, _, _ = _sheet(data, page.page)
+    if bare is None:
+        return None
+    found, _ = _timed(read, bare, Request(page=page.page), model=False)
+    return None if isinstance(found, str) else found_scale(found)
 
 
 def _ground_truth(read: Read) -> tuple[int, int]:
@@ -166,7 +177,7 @@ def _scores(results: dict[str, Any], pages: list[Page]) -> list[PageScore]:
     scores = []
     for key, result in results["pages"].items():
         found = None if result["found"] is None else [Found.from_json(raw) for raw in result["found"]]
-        scores.append(score(by_key[key], found, result["refused"], result["seconds"]))
+        scores.append(score(by_key[key], found, result["refused"], result["seconds"], result.get("scale")))
     return scores
 
 
