@@ -965,8 +965,9 @@ cases are records"), each a question with the site and facts it needs, the
 values, edition and citation a right answer gives, and what it must not do.
 `--cases` is a file in the records format, the pack an operator proposes from
 (`configs/knowledge-packs/at-golden-cases.json`; the project-work cases, asked in the
-dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, each note naming
-the operation that produced its values). An expected value may carry `after`, the labels
+dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, and the four cases of the
+`reading-drawings` skill, asked in the dev project `plan-checks-detail`, are
+`at-reading-drawings-golden-cases.json`, each note naming the operation that produced its values). An expected value may carry `after`, the labels
 it belongs to (a storey, a room, a model): it then counts only within 60 characters after one
 of them, with no other label of the turn nearer, so swapped storeys fail (both scorers). A golden run also records, per case and per turn,
 `rounds` and `inputTokens` from the usage ledger rows of the answer message, and `seconds`

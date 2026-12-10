@@ -426,6 +426,7 @@
   "bff/base-knowledge/entry-link.spec.ts": 416,
   "bff/base-knowledge/golden/golden-run.integration.spec.ts": 89,
   "bff/base-knowledge/golden/project-work-cases.spec.ts": 170,
+  "bff/base-knowledge/golden/reading-drawings-cases.spec.ts": 88,
   "bff/base-knowledge/golden/run.spec.ts": 368,
   "bff/base-knowledge/golden/score.spec.ts": 120,
   "bff/base-knowledge/http/idempotency.spec.ts": 196,
