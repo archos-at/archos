@@ -51,6 +51,7 @@ class Spec:
     what: str
     edits: tuple[Edit, ...] = ()
     null: tuple[Op, ...] = ()
+    redrawn: tuple[Op, ...] = ()
     base: tuple[Op, ...] = ()
     marks: tuple[Ask, ...] = ()
     notes: tuple[str, ...] = ()
@@ -92,7 +93,7 @@ def build(spec: Spec, source: bytes) -> tuple[golden.Pair, bytes, bytes]:
         changes[edit.id] = golden.TrueChange(
             edit.id, edit.op.page, edit.kind, edit.guard, edit.what, placed.before, placed.after
         )
-    for op in spec.null:
+    for op in (*spec.redrawn, *spec.null):
         op.run(newer)
     newer_pdf = newer.save()
     pair = golden.Pair(
@@ -100,12 +101,13 @@ def build(spec: Spec, source: bytes) -> tuple[golden.Pair, bytes, bytes]:
         source=spec.source,
         labelled="written",
         pages=len(older),
-        null=not spec.edits,
+        null=not spec.edits and not spec.redrawn,
         what=spec.what,
         changes=tuple(changes.values()),
         marks=tuple(_mark(ask, changes) for ask in spec.marks),
         page_mm=page_mm(older_pdf),
         notes=spec.notes,
+        redrawn=tuple(sorted({op.page for op in spec.redrawn})),
     )
     pair.check()
     return pair, older_pdf, newer_pdf

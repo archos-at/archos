@@ -86,12 +86,18 @@ Fassungen or sit on two shelves.
   on the same page. A guarded change alters a fire rating, a level or a dimension's value; a
   dimension that only moves with its element is a move.
 - **Placed.** A change counts as placed when a place that found it lies inside the change, grown by 10 mm. A
-  box around half the sheet finds everything and places nothing.
+  box around half the sheet finds everything and places nothing. The bar is 90 % of what was found.
 - **False changes.** A reported place that finds no change. Counted per sheet, and on the unchanged re-exports
   separately.
+- **Counted twice.** A change that two or more reported places list. A place lists the true change nearest to it
+  among those it finds, so two neighbouring changes listed once each count once each. The bar is 0: one change is
+  one row.
+- **Redrawn.** `g10-redrawn` moves every line of the building and leaves its texts, so most of the page changed. Its
+  truth lists no change and names the page redrawn; an engine scores right on it only when it lists nothing there.
 - **Guard named.** Only engines 1 and 4 name a guard on what they report.
 - **Verdicts.** Engine 1's and engine 4's answer to each asked mark: `changed_here` and `drawn_elsewhere` count as done,
-  `no_change_here` as not done, and `not_found` is wrong. Only engines 1 and 4 answer marks.
+  `no_change_here` as not done, and `not_found` is wrong. Only engines 1 and 4 answer marks. Engine 4 answers
+  nothing on a page it finds redrawn, which leaves each mark there for the person: look.
 - **Pages failed.** A page that did not align, with its reason. A vision fallback with no reason counts as a
   silent failure.
 - **Title-block lines.** A changed title-block line is scored on its own row. The workspace lists it under „Im
@@ -100,7 +106,7 @@ Fassungen or sit on two shelves.
 
 ## Tests
 
-`tests/` checks three things in CI:
+`tests/` checks four things in CI:
 - the scoring;
 - that the committed pairs are exactly what the build writes today;
 - that engine 1 and engine 2's geometry do no worse on the committed set than their recorded reports in

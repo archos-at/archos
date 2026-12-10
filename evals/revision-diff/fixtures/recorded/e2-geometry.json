@@ -9,7 +9,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.046
     }
    ],
    "places": [
@@ -37,7 +37,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.047
+     "seconds": 0.046
     }
    ],
    "places": [
@@ -65,7 +65,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.049
+     "seconds": 0.046
     }
    ],
    "places": [
@@ -93,7 +93,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.049
+     "seconds": 0.05
     }
    ],
    "places": [
@@ -121,7 +121,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.047
     }
    ],
    "places": [
@@ -149,7 +149,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.049
     }
    ],
    "places": [
@@ -177,7 +177,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.049
+     "seconds": 0.048
     }
    ],
    "places": [
@@ -294,6 +294,23 @@
    "notes": []
   },
   {
+   "pair": "g10-redrawn",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "fell_back",
+     "reason": null,
+     "seconds": 0.042
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
    "pair": "n01-reordered",
    "engine": "e2-geometry",
    "pages": [
@@ -301,7 +318,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.046
     }
    ],
    "places": [],
@@ -318,7 +335,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.047
     }
    ],
    "places": [],
@@ -335,7 +352,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.047
     }
    ],
    "places": [],
