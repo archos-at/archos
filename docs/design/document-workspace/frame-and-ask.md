@@ -81,7 +81,7 @@ and on touch a finger pan. On touch a drag pans, so the person taps „Fragen“
 1. a new upload looks like the next Fassung of this document: „Neue Fassung
    von EG, Index A? Ja · Nein“ ([linking](aenderungen.md#linking-fassungen));
 2. the scale is in doubt: „Maßstab prüfen“
-   ([the scale](flaechen-und-messen.md#the-scale)).
+   ([the scale](flaechen-und-messen.md#what-stays)).
 
 No other banner, and nothing appears while the person works.
 
@@ -235,7 +235,7 @@ sidebar.
 
 Ask about a detail where one is looking, get an answer that points at the plan,
 and make it visible to colleagues when it matters. Counting is one such
-question ([counting](flaechen-und-messen.md#counting)).
+question ([counting](flaechen-und-messen.md#messen)).
 
 ### Evidence
 
