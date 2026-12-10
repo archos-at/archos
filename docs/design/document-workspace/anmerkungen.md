@@ -150,10 +150,11 @@ WHERE EXISTS (SELECT 1 FROM document_annotation_replies r WHERE r.annotation_id 
 |---|---|---|---|
 | M1 change, untouched | `kind = 'change'`, not discussed | a `revision_changes` row with `from_annotation_id`, then deleted at contract | its seen notes (`annotation_notes`), since „Gesehen“ is cut |
 | M1 change, discussed | `kind = 'change'`, discussed | stays an Anmerkung of kind `defect`, the change's words as its first line; its change is also copied, with `from_annotation_id` | nothing |
-| M2 measurement or kept room, open | `shape IN ('line','path','polygon')`, status open | stays an Anmerkung: shape `region` at its bounding box, its value in the text („Strecke 3,52 m“, „1.05 Zimmer: 13,10 m²“) | its points; Flächen reads rooms again per Fassung |
+| M2 measurement or kept room, open | `shape IN ('line','path','polygon')`, status open | stays an Anmerkung: shape `region` at its bounding box, grown to at least 1 % of the page in each direction (a horizontal or vertical line has none), its value in the text („Strecke 3,52 m“, „1.05 Zimmer: 13,10 m²“) | its points; Flächen reads rooms again per Fassung |
+| M2 measurement, closed and discussed | the same, status closed, discussed | converted in place as an open one is, and stays closed with its replies | its points |
 | M2 measurement, closed | the same, status closed, not discussed | **deleted at contract** (one-way) | closed measurements nobody reads |
 | M4 kept count | none: a region hint „{label}: {count}“ | stays an Anmerkung as it is | nothing |
-| M5 undecided proposal | `status = 'proposed'` | stays stored, out of the list and the chip | nothing; reversible |
+| M5 undecided proposal | `status = 'proposed'` | stays stored, out of the list and the chip; a proposal with a measure shape is converted as M2 is, before the contract drops `points` | a proposed measurement's points; otherwise nothing, and reversible |
 
 M4 stands as decided: `keepCount` (`use-sheet-screen.tsx`) stored a plain
 region hint with the body „{label}: {count}“ and nothing else, so a person's
@@ -172,9 +173,12 @@ changes, so those are ordered by hand.
 
 1. **Release N, expand:** create `revision_changes`; add the number floor;
    add `older_page` and `declared` to `revision_comparisons`. The code in N
-   stops writing measure shapes, `change` rows, kept counts and proposals, and
-   reads the list with `kind <> 'change' AND shape IN ('point','region') AND
-   status <> 'proposed'`.
+   writes changes to `revision_changes` (the engine ships in the same release
+   as this step) and stops writing measure shapes, `change` rows, kept counts
+   and proposals. The Anmerkungen list reads `kind <> 'change' AND shape IN
+   ('point','region') AND status <> 'proposed'`; until the switch the change
+   list reads `revision_changes` and the `change` rows not yet copied, so no
+   change disappears between releases.
 2. **Release N, backfill** (idempotent): copy M1, convert M1 discussed and M2
    open in place, write the floors, and set `inert_at` on inbox items of type
    `annotation.activity` `created` that point at M1 untouched rows. It skips
@@ -183,7 +187,7 @@ changes, so those are ordered by hand.
 3. **Release N+1, switch:** the change list reads only `revision_changes`.
 4. **Release N+2, contract**, labelled `migration:contract`, with a backup taken
    that day: re-run the backfill to catch rows written by N−1 pods; delete M1
-   untouched and M2 closed rows; drop `annotation_notes` and
+   untouched and M2 closed rows that nobody discussed; drop `annotation_notes` and
    `annotation_bulk_notes`; drop the columns `change`, `found_in`, `found_at`,
    `points`, `reading`; narrow the CHECKs; remove `'change'` from
    `ANNOTATION_KINDS` (`item-facts.ts`) and the measure shapes from
@@ -206,12 +210,12 @@ changes, so those are ordered by hand.
 | Case | What happens |
 |---|---|
 | A pin set on Index B after C arrived | stored on B, carried to C at once with its verdict |
-| A pin on page 7 when the new Fassung has 6 | carried without a place: „Ort nicht nachgeprüft“, listed, not drawn |
+| A pin on page 7 when the new Fassung has 6, or on a sheet that left the set | carried without a place, listed, not drawn: „Blatt entfallen · Ort nicht nachgeprüft“ |
 | The first @ names someone who cannot open the document | „Anna Berger hat keinen Zugriff auf dieses Dokument“, and the draft is not set |
 | A member is removed from the project | what they held goes to the raiser, with a line in the thread |
 | A guest's round closes | what they held goes to the office's reviewer, as built |
 | Two people settle one Anmerkung at once | the second gets the existing conflict; the row shows the winner |
-| The 500th Anmerkung on a document | refused: „Höchstens 500 Anmerkungen je Dokument“ |
+| The 501st Anmerkung on a document | refused: „Höchstens 500 Anmerkungen je Dokument“ |
 | The 200th reply | the composer says to start a new Anmerkung |
 | Pins within 20 px (44 px on touch) | a stack badge (`pin-stacks.ts`) |
 | An image document | pins and framed regions as on a PDF page (#2424) |

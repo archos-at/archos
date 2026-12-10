@@ -28,8 +28,9 @@ corrections one asked for were made.
 - A fat red cloud reads as a toy and spends the colour meant for Brandschutz;
   a drafter's cloud reads as the office's own CAD markup and still says only
   where (the four variants the owner compared on 2026-12-10).
-- A fire-rating change reaches nobody outside the app today:
-  `document.new_revision` is in-app only (`bff/inbox/registry.ts`).
+- A fire-rating change reaches nobody by mail today: `document.new_revision`
+  sends no mail (`IN_APP_ONLY` in `bff/inbox/registry.ts`), only a low-urgency
+  activity push to those who turned push on, which does not say what changed.
 
 ## What stays
 
@@ -174,8 +175,12 @@ by itself, as a carry by the job's person, with „Rückgängig“ on the row:
 - „sieht erledigt aus“ stays hidden until the eval holds 0 of it on work not
   done;
 - a person presses erledigt; no holder changes on a verdict;
-- `revision_comparisons.answers` already stores `placed`; the carry uses it,
-  and nothing asks the recheck again.
+- `revision_comparisons.answers` already stores `placed`, for the pair it
+  compared. The carry uses it only when the Anmerkung lands on that pair's newer
+  Fassung; when it crosses further links (B to D, because D was linked before
+  the carry ran), it keeps its share of the page and says „Ort nicht
+  nachgeprüft“ until the C to D comparison places it. Nothing asks the recheck
+  again.
 
 ### Telling people
 
@@ -296,7 +301,7 @@ the score `revision-verdict-agreed` when a person settles a carried Anmerkung.
 | A dimension chain whose numbers shifted | the existing `on_chain` rule; no false change |
 | A freehand ink note added to the PDF | a change „Handnotiz im PDF“ |
 | A Planindex row that names another sheet | matched across the set, „auf einem anderen Blatt“ |
-| An asked Anmerkung on a sheet that left the set | „Blatt entfallen“; it stays on the older Fassung |
+| An asked Anmerkung on a sheet that left the set | carried without a place, listed and not drawn, its row saying „Blatt entfallen · Ort nicht nachgeprüft“ ([Anmerkungen](anmerkungen.md#edge-cases)) |
 | A delegated Anmerkung | its verdict is stored; it is not carried until the agent hands it back |
 | Index D before anyone looked at C | C against D is the list and the marks; B against C stays stored |
 | Engine version changes | stored lists are not rerun by themselves |

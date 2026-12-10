@@ -79,7 +79,7 @@ line: „Maßstab prüfen“. Opening it says the doubt and offers what helps:
 
 | Doubt | What „Maßstab prüfen“ says |
 |---|---|
-| The stamps fit another ratio | „Plankopf 1:100 · Raumstempel passen zu 1:101,3“ [1:101,3 übernehmen] [An einer Strecke festlegen] |
+| The stamps fit another ratio | „Plankopf 1:100 · Raumstempel passen zu 1:101,3“ [1:101,3 übernehmen] [An einer Strecke festlegen]; „übernehmen“ only when a printed dimension agrees with the ratio |
 | No scale found | „Kein Maßstab gefunden · Flächen ohne Wert“ [An einer Strecke festlegen] |
 | Two views at different scales | one line per view |
 
@@ -93,15 +93,21 @@ The stamp evidence: for each room with a printed area `Ap` and a measured area
 names a ratio only when at least three stamps put it more than 0.5 % from the
 hint, and the residuals follow the area (a scale error) rather than the
 perimeter (an outline error). Confirming writes a person's calibration through
-`drawing-calibration-set` (ADR-0183), from the longest agreeing dimension.
+`drawing-calibration-set` (ADR-0183), from the longest printed dimension that
+agrees with the ratio: its span on the page and its printed length. Where no
+dimension agrees, the stamps alone are evidence but no calibration, and only
+„An einer Strecke festlegen“ is offered.
 
-**The scale carries.** A confirmed scale carries to the next Fassung while its
-reference dimensions are unchanged. „Wie gemessen“ says „bestätigt in Index B,
+**The scale carries.** A confirmed scale carries to the next Fassung while the
+printed scale is the same and the calibration's reference span measures the
+same on the new page (within 0.5 %). A sheet redrawn from 1:100 to 1:200 keeps
+the building's dimensions but fails this, so its scale is read again. „Wie gemessen“ says „bestätigt in Index B,
 Bezugsmaße unverändert“. This amends ADR-0183's „no carry“.
 
 **Reading.** Rooms are read when the page opens, the first time anyone opens
 it, and a new Fassung of a document with rooms is read on arrival. Until they
-are read, resting on a room says nothing; Details does not list „Räume“. Rooms are stored per Fassung and
+are read, resting on a room says nothing; Details does not list „Räume“. Rooms
+are stored per Fassung and
 page. On a new Fassung, each corner correction applies again where the
 room's bounding walls are unchanged (within 2 cm at scale); where they changed,
 the row says „Wände geändert · Korrektur aus Index B nicht übernommen“
@@ -128,10 +134,11 @@ assignment, a stair hall with no line to the corridor, partitions shorter than
 they are thick, leaks through doors on Lacknergasse, tiling, and the wall
 fingerprint for the carry.
 
-**Export.** „Als Excel“ in the table builds an `.xlsx` in the BFF with exceljs: Geschoß ·
-Seite · Nr. · Raum · Fläche (m²) · Von · Bis · Stempel (m²) · Maßstab ·
-Grundlage · Fassung, with real numbers in each cell and a sum row. The columns
-match the BIM schedule's (`bff/bim/schedule.ts`).
+**Export.** „Als Excel“ in the table builds an `.xlsx` in the BFF with
+exceljs: Geschoß · Seite · Nr. · Raum · Fläche (m²) · Von · Bis · Stempel (m²) · Maßstab ·
+Grundlage · Fassung, with real numbers in each cell and a sum row. These
+columns are its own; the BIM schedule (`bff/bim/schedule.ts`) exports a model's
+spaces with other columns.
 
 **The agent** reads the stored rooms, never its own copy: `drawing_measure`'s
 `rooms_detected` reads `document-rooms-list`, corrections included. It states

@@ -176,7 +176,7 @@ operation. No file passes 600 lines.
 | The rendition never arrives | after 20 s the download offer; after failure the failed state with its reason |
 | Access lost or the document deleted while open | the next request fails, and the page says why and closes on OK |
 | The sidebar dragged to 280 px with Details open | Details comes up from the bottom over the plan; the plan stays behind it |
-| Keyboard only | Tab into the plan and through its pins and change marks; Enter opens; Escape steps back |
+| Keyboard only | Tab into the plan and through its pins and change marks; Enter opens; Escape steps back. Messen, Anmerkung or a frame taken up from the keyboard puts the crosshair of today's `KeyboardAim` at the middle of the view: the arrows move it, Enter holds a corner, the arrows draw the frame, Enter sets it and offers „Fragen · Anmerkung“ |
 | Screen reader | the existing announcer names each selection and each finished answer |
 | An office-shelf document (no project) | the view without project context; asking reads the office shelf |
 | Offline on a tablet | loaded pages stay; a draft waits on the device and is sent once on reconnect |
@@ -265,8 +265,10 @@ a frame asks about the whole document. The question carries its chip
 **The region, in the first call.** The chat's focus region
 (`CanvasFocusRegion` in `apps/workspace/ui/features/chat/lib/canvas-bridge.ts`)
 is a rectangle today. It becomes `{page, points}`, which holds the frame's
-rectangle and a change's box alike, and `agent-ask-create` takes the same field
-for an outside agent. The first model call receives, without a `look`:
+rectangle and a change's box alike, and keeps `annotationId` when the turn
+wakes in an Anmerkung's thread, so the answer is still posted there as a
+thread reply (`wake-job.ts`, `annotation_reply.py`). `agent-ask-create` takes
+the same field for an outside agent. The first model call receives, without a `look`:
 
 - the crop (KAN-104): the frame grown by max(20 %, 3 % of the page), the
   outside blended 50 % toward white, the frame outlined, plus a 768 px locator
@@ -288,7 +290,9 @@ Sources are a line of names, each opening where it was read („OIB-Richtlinie 3
 Punkt 9.1.1 · A-101, Index C“).
 
 **„Als Anmerkung“.** It drafts an Anmerkung at the frame, its text prefilled
-with the answer's point and its sources, for the person to edit and set
+with the answer's point and its sources, for the person to edit and set. An
+answer asked without a frame drafts at the first place it cites; with none, the
+draft waits for a click on the plan
 ([Anmerkungen](anmerkungen.md#the-draft)). This is how an answer becomes
 visible to everyone; there is no other share step.
 
@@ -339,7 +343,7 @@ and they have none.
 | A viewer without chat permission | Fragen is not offered; Anmerkung is, if they may annotate |
 | The budget is spent | the chat's existing refusal, worded |
 | Text in the plan reads like an instruction | it is plan text, read as data |
-| The answer cites a source some members may not see | „Als Anmerkung“ leaves that source out and says so |
+| The answer rests on a source some readers of the document may not see | the draft names that source and says who cannot see it („Quelle aus „Verträge“, nicht für alle Leser sichtbar“), leaves the reference out and does not prefill text quoted from it; what the person then sets is theirs, as any Anmerkung is |
 
 ### Proof of asking
 
