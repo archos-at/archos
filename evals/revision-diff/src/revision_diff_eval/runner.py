@@ -169,7 +169,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         dev_runs.record(args.raw, args.out, pages)
         print(f"recorded {sorted(p.name for p in args.out.glob('*.json'))} in {args.out}")
     else:
-        recorded = args.recorded if args.recorded is not None else (RECORDED if args.pairs.resolve() == COMMITTED.resolve() else None)
+        committed = args.pairs.resolve() == COMMITTED.resolve()
+        recorded = args.recorded if args.recorded is not None else (RECORDED if committed else None)
         results = run(golden.load(args.pairs), recorded)
         print(table(results))
         print("\nBars:\n" + bars(results))
