@@ -1,11 +1,4 @@
 import { foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import type {
-  PlanCheckFocus,
-  PlanCheckRole,
-  PlanCheckStarter,
-  PlanCheckStatus,
-  PointOutcome,
-} from '@/lib/plan-checks/wire'
 
 export const planChecks = pgTable(
   'plan_checks',
@@ -15,10 +8,10 @@ export const planChecks = pgTable(
     projectId: uuid('project_id').notNull(),
     title: text('title').notNull(),
     purpose: text('purpose'),
-    focus: text('focus').array().$type<PlanCheckFocus[]>(),
-    status: text('status').$type<PlanCheckStatus>().notNull().default('planned'),
+    focus: text('focus').array(),
+    status: text('status').notNull().default('planned'),
     startedBy: text('started_by').notNull(),
-    startedByKind: text('started_by_kind').$type<PlanCheckStarter>().notNull(),
+    startedByKind: text('started_by_kind').notNull(),
     confirmedBy: text('confirmed_by'),
     conversationId: text('conversation_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -42,7 +35,7 @@ export const planCheckDocuments = pgTable(
     documentId: uuid('document_id').notNull(),
     versionId: uuid('version_id').notNull(),
     position: integer('position').notNull(),
-    role: text('role').$type<PlanCheckRole>().notNull(),
+    role: text('role').notNull(),
     pages: integer('pages').array(),
     note: text('note'),
   },
@@ -64,7 +57,7 @@ export const planCheckPoints = pgTable(
     organizationId: text('organization_id').notNull(),
     position: integer('position').notNull(),
     text: text('text').notNull(),
-    outcome: text('outcome').$type<PointOutcome>().notNull().default('planned'),
+    outcome: text('outcome').notNull().default('planned'),
     reason: text('reason'),
   },
   (table) => [

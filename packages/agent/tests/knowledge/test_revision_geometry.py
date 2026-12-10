@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from agent_testing import plan_checks
+from agent_testing import drawing_sheets
 
 from agent.drawings import sheet_scale
 from agent.knowledge import revision_geometry
@@ -17,7 +17,7 @@ def _reading(state, ratio: int):
 
 
 def _moves(tmp_path):
-    older, newer = plan_checks.floor_plan(tmp_path, "B"), plan_checks.floor_plan(tmp_path, "C")
+    older, newer = drawing_sheets.floor_plan(tmp_path, "B"), drawing_sheets.floor_plan(tmp_path, "C")
     return revision_geometry.compare_pages(older, newer, 1).moves
 
 

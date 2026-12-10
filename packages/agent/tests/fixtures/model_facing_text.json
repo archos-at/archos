@@ -5700,47 +5700,6 @@
       "type": "object"
     }
   },
-  "card:plan_check": {
-    "description": null,
-    "schema": {
-      "description": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start,\nChange and Discard while it is planned, its progress while it runs, its counts once done.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``plan-check-create`` result; the model\ncannot emit it (``SYSTEM_CARD_TYPES``). The card carries ids only and reads the check live.",
-      "properties": {
-        "plan_check_id": {
-          "description": "The plan check's id",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Plan Check Id",
-          "type": "string"
-        },
-        "project_id": {
-          "description": "The project the check belongs to",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Project Id",
-          "type": "string"
-        },
-        "title": {
-          "description": "The check's title when it was drawn up; the live check's title wins",
-          "maxLength": 200,
-          "minLength": 1,
-          "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
-          "title": "Title",
-          "type": "string"
-        },
-        "type": {
-          "const": "plan_check",
-          "default": "plan_check",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "plan_check_id",
-        "project_id",
-        "title"
-      ],
-      "title": "PlanCheckCard",
-      "type": "object"
-    }
-  },
   "card:project_profile_patch": {
     "description": "Building blocks (reused object shapes):\n  ProjectProfilePatchOperation = { op*: \"add\" | \"replace\" | \"remove\", path*: string (For a confirmed hard fact use \"/facts/<key>\" with op \"add\" (works for both new and changed values). For an uncertain inference use \"/assumptions/<key>\". Known fact keys and values: main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; building_class: GK1|GK2|GK3|GK4|GK5; escape_level: <=7m|7-11m|11-22m|>22m; existing_or_new: existing|new_build|extension_and_conversion; land_designation: building_land|traffic_area|open_land|core|mixed; development_pattern: open|semi_detached|closed; safety_category: low|medium|high; existing_age: <10|10-30|30-50|>50; storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; high_rise_details: free text), value: Any (The PLAIN value only (e.g. \"GK4\", 3, true) — never wrap it in an object; the app adds provenance metadata when the user accepts.) }\n  ProjectProfilePatchPreviewItem = { label*: string, before*: string, after*: string }\n\nCard types:\n  - \"project_profile_patch\"\n      shape: { title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation], preview: [ProjectProfilePatchPreviewItem] }\n\nEvery text field is PLAIN TEXT:\n  No card renders markdown. Write the words, not the markup — no [text](url) links, no\n  **bold**, no `code`. A card that needs a link to its source already has one: the card\n  builds it from the fields you filled in, so writing one yourself adds a second, unchecked\n  claim next to the checked one.\n\nWorked examples (copy the nesting exactly):\n  project_profile_patch:\n    {\"type\": \"project_profile_patch\", \"title\": \"Projektkontext aktualisieren: Fluchtniveau\", \"rationale\": \"Sie haben angegeben, dass das oberste Fluchtniveau bei 25 m liegt — damit ist das Gebäude ein Hochhaus (> 22 m) und OIB-Richtlinie 2.3 wird anwendbar.\", \"patch\": [{\"op\": \"add\", \"path\": \"/facts/fluchtniveau\", \"value\": \">22m\"}], \"preview\": [{\"label\": \"Escape level\", \"before\": \"11–22m\", \"after\": \"> 22m\"}]}",
     "schema": {
@@ -9358,39 +9317,6 @@
           "model": "RevisionCompareCard",
           "summary": "The same page of an older and a newer Fassung, side by side, with the changes boxed on each.",
           "type": "revision_compare"
-        },
-        {
-          "emittedBy": "system",
-          "example": null,
-          "fields": [
-            {
-              "constraints": [],
-              "description": "The plan check's id",
-              "name": "plan_check_id",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "constraints": [],
-              "description": "The project the check belongs to",
-              "name": "project_id",
-              "required": true,
-              "type": "string"
-            },
-            {
-              "constraints": [
-                "non-empty"
-              ],
-              "description": "The check's title when it was drawn up; the live check's title wins",
-              "name": "title",
-              "required": true,
-              "type": "string"
-            }
-          ],
-          "interaction": "interactive",
-          "model": "PlanCheckCard",
-          "summary": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start, Change and Discard while it is planned, its progress while it runs, its counts once done.",
-          "type": "plan_check"
         },
         {
           "emittedBy": "agent",

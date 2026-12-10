@@ -1,336 +1,398 @@
 # The document workspace
 
-Status: accepted, 2026-12-10, as [ADR-0218](../adr/0218-a-document-opens-into-a-workspace-of-four-objects-and-only-the-anmerkung-is-an-issue.md).
-Replaces the review as one list of Anmerkungen („Prüfansicht“,
+Status: decided with
+[ADR-0218](../adr/0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md)
+on 2026-12-10, when the owner approved the
+[One Document View](https://claude.ai/artifact/UD3Wtxy8FrFdY3iu6p4CJn), which
+draws each trigger and nine moments at real size.
+[Decided on 2026-12-10](#decided-on-2026-12-10) lists what was decided. It
+replaces the preview and the review („Prüfansicht“,
 `apps/workspace/ui/features/documents/components/review/document-review.tsx`).
 
-A document opens into its workspace: the page in the middle, one panel beside
-it. The panel holds four kinds of things, each its own object with its own
-shape. Only one of them is an issue. Each can become one with a click, and that
-link is how the four stay in one place without wearing one shape.
+A document opens as the plan, its name, its Index chip and two words on the
+plan: **Messen** and **Anmerkung**. On touch the bar also carries **Fragen**.
+Nothing else shows until something calls it, so the page and the sidebar beside
+the chat are the same view at two widths:
 
-Nothing in it is taught. There is no legend, no tour, no „So funktioniert“
-dialog and no intro of the keys. Each behaviour below names what makes it
-explain itself.
+- **Point.** Resting the pointer on a room, a pin, a change or a model element
+  says what it is; a click offers what fits. On touch a tap is the click.
+- **Frame.** A rectangle dragged on the paper offers „Fragen · Anmerkung“ at
+  its edge. Counting is a question about what one framed.
+- **The document speaks once.** One line on the plan, only when a new upload
+  looks like the next Fassung or the scale is in doubt.
+- **Details is the index.** One word in the header lists in words what this
+  document has.
 
-## The four objects
+Nothing is taught: there is no legend, tour or intro, and a feature that would
+need one was cut.
 
-| Object | The question it answers | Made by | Ends | Is not |
+## The trigger map
+
+Each feature has a trigger; without it the feature shows nothing.
+
+| Feature | Appears when | One gesture | Otherwise |
+|---|---|---|---|
+| The plan | a file is clicked: in the Ablage, a shelf, an answer, the bell, the inbox | the click people already make | — |
+| Details | always, as one word | a click; it opens at the side when wide, from the bottom when narrow | closed |
+| Messen | always, on a desktop and a tablet | two clicks make a length; three or more points, or closing the shape, an area | no value, no „Als Anmerkung“ |
+| „Als Anmerkung“ on a measurement | a measurement is finished | a click | the measurement goes with the next one |
+| Anmerkung | always, as one word; pins once one exists | a drag or a click on the plan, one sentence with @person | no pins, no list |
+| A room's area | the pointer rests on a read room | rest; a click for the card and its corners; a corner dragged | no outlines, no corners |
+| Räume, the table | rooms were read | „Alle Räume“ on a card, or „Räume“ in Details | not listed |
+| Changes | the newest Fassung has changes | a click on the Index chip or a change mark | the chip reads „EG · M 1:100 · Index A“ |
+| Linking a Fassung | an upload looks like the next Fassung | „Ja“ on the one line | no line |
+| The scale | it is in doubt and a value is shown | „Maßstab prüfen“ | no line, no „≈“ |
+| Asking | always | „{productName} fragen“, or a frame and „Fragen“ | no letters, no composer in the view |
+| Counting | a question asks for it | „Wie viele Steckdosen?“, typed or on a frame | no counting tool |
+| Models | the file is a model | rest or click on an element | no explorer, inspector or tables |
+| Prüfrunde, guests, meetings | the office has `review-invites`, `review-meetings` | the row in Details; Einladen inside the round and in ⋯ | not listed |
+| Live faces | a second person has the document open (`collaboration`) | — | none |
+| Mail | a Brandschutz change, or a verdict on one's own Anmerkung, unread after 60 minutes | open the mail: it lands on the place | none |
+
+## The specs
+
+Each feature that stays answers five questions: the job it does for the
+architect, the evidence, what stays, what is cut, and the measured signal that
+would bring a cut back.
+
+| Spec | What it settles |
+|---|---|
+| [The view, and asking](document-workspace/frame-and-ask.md) | one view in every host; the default screen, the header and Details; point and frame; the one line; one rule on width and one on the device; links; models in the view; asking as a chat turn with the framed region, its places on the plan, „Als Anmerkung“, cost and latency |
+| [Anmerkungen](document-workspace/anmerkungen.md) | place, text, @person, number, erledigt and the thread; the list in Details; carrying on; the migration of today's rows |
+| [Änderungen](document-workspace/aenderungen.md) | the one engine, the Index chip, the list in words, the change marks, Vorher/Nachher, the Planindex, linking a Fassung, the verdict, the inbox row and the two mails, the eval |
+| [Flächen und Messen](document-workspace/flaechen-und-messen.md) | rooms read and stored per Fassung and shown on rest, the card and its corners, what deviates, the scale only when in doubt, the export; the ruler; counting as a question |
+
+## What the numbers say
+
+Production, `customer_events`, the 90 days to 2026-12-10, our own offices left
+out:
+
+| Fact | Number | What follows |
+|---|---|---|
+| Plans uploaded | 1,726 | the change list pays off on upload, with nothing prepared |
+| Documents opened | 477 by 16 people in 4 offices; 316 (66 %) from a chat card, 113 from Dateien; all on a desktop | the sidebar beside the chat is the view; asking is a chat turn |
+| „Prüfansicht öffnen“ | 4 clicks by 3 people | a second door is not found; the tools live on the plan |
+| A drawing tool clicked in the preview | 0; each first sends the person to the Prüfansicht | Messen and Anmerkung work where the plan opens |
+| Questions about a model | 61 in chat, against 4 opens of the model view | the model joins the view, also beside the chat |
+| Uploads linked to an earlier Fassung | 0 of 1,518 uploads made one at a time (of 1,726 plans), with the upload dialog and the side panel both offering it | the plan asks once, in one line, when someone looks |
+| Anmerkungen a person set | 2 | design for first use; every field in the draft is a hurdle |
+| Agent hints written unasked | 97 on about 50 documents, 0 dismissed | nobody looked; the agent speaks only when asked |
+| Compares and carries | 0 `revision_compared`, 0 `annotation_carried` | changes show without a press; Anmerkungen carry on arrival |
+| Scale confirmed | 1 `drawing_calibration_set` | the scale speaks only when it is in doubt |
+| Team inbox | 118 uses by 14 people | the inbox is read; mail only where a missed message costs |
+| Exports of Anmerkungen | 0 `report_exported` of kind `annotations` | the Protokoll export sits at the head of the list in Details and in ⋯; no new format |
+
+On dev a question about a place cost $0.10 to $0.12 and took 13 to 53 s (traces
+`558449fa`, `c1361549`); a chat turn cost $0.019 and took 10.5 s. The `look`
+round trip alone took 3.5 to 4.9 s, and the two generations wrote the cache
+twice and read it never.
+
+PR #2428 measured the three engines that compare Fassungen today, on a
+committed set of generated pairs and on an office set:
+
+| Engine | Changes found | Guarded found · guard named | Verdicts on asked Anmerkungen | False changes | Misses |
+|---|---|---|---|---|---|
+| change items (`revision_items.py`) | 15/15 · 24/25 | 7/7 · 8/8, named 7/7 · 6/8 | 29/30 · 39/41 | 0 | the title block, PDF ink markups |
+| on-demand compare (`revision_geometry` and a model triage) | 15/15 · 25/25 | no guard | none | — | stores nothing; 7.39 s a page |
+| vision notice (ADR-0130) | **0/7** | 0/4 | none | — | everything on vector plans |
+
+The one engine is the change items' pipeline with the on-demand compare's two
+extra readers (the title block, ink markups):
+[Änderungen, the engine](document-workspace/aenderungen.md#the-engine).
+
+## How it is built
+
+Three layers, built from the bottom. The person sees only the top one, and the
+top is the target.
+
+| Layer | What it holds | The rule it keeps |
+|---|---|---|
+| **The experience** | the plan, its two words, the Index chip, the change marks, Details and the cards it opens, a room on rest, the answer's places | every number explained one click away, in the office's words; every state drawn; the motion and planes of [`design-language.md`](design-language.md) |
+| **The engines, measured** | the change engine, the room reader, the answer about a place, the count | each ships only when it beats today on every line of its eval, and reports its run count, spread and limits |
+| **The data model** | the Anmerkung narrowed to an issue; `revision_changes`; rooms per Fassung | a wrong state cannot be stored: CHECKs refuse a measurement or a change stored as an Anmerkung |
+
+Each lane cuts through the layers it owns, and nothing reaches a person half
+drawn.
+
+### Everything explainable
+
+Anything on the screen answers „woher kommt das?“ in one click, with the
+evidence itself, never a help text.
+
+| What is shown | The click shows | Spec |
+|---|---|---|
+| a change mark, „△ Tür 80 → 90 cm“ | the older ink dashed in place, and the card with Vorher/Nachher crops | [Änderungen](document-workspace/aenderungen.md#change-marks) |
+| a verdict, „sieht erledigt aus“ | the Anmerkung's text beside the two crops | [Änderungen](document-workspace/aenderungen.md#the-verdict-and-the-carry) |
+| a Planindex line, „im Plan nicht gefunden“ | the line as printed, and the changes it was held against | [Änderungen](document-workspace/aenderungen.md#the-planindex) |
+| a carried Anmerkung | from where to where, and „Rückgängig“; „Ort nicht nachgeprüft“ when the place is unsure | [Anmerkungen](document-workspace/anmerkungen.md#carrying-on) |
+| a room that „weicht ab“ | the stamp, the measured area and why they differ | [Flächen](document-workspace/flaechen-und-messen.md#flächen) |
+| an area | „Wie gemessen“: the outline, the scale and its evidence, the interval, the judgements | [Flächen](document-workspace/flaechen-und-messen.md#flächen) |
+| an answer | letters on the plan at its places, and a line of sources that open where they were read | [Asking](document-workspace/frame-and-ask.md#asking) |
+| a count in an answer | a ring at every place, unsure ones dashed, and what a count can miss | [Messen](document-workspace/flaechen-und-messen.md#messen) |
+| a failure („Ausrichtung unsicher“, „Seite zu dicht“) | the reason and the one action that helps | each spec |
+
+What acts on its own says what it did and can be undone: the carry, a room
+correction applied again, the scale carried to the next Fassung.
+
+### Stunning, as a gate
+
+„Stunning“ is held to the rubric of
+[Reviewing a reworked surface](design-language.md#reviewing-a-reworked-surface),
+which took Dateien from 5 to 10. A reviewer who sees only the screenshots scores
+its eight lines, 0 to 10, over the six first-day tasks, light and dark, at desk
+and tablet width, on the page and in the sidebar at 320 px. A lane merges at 9
+or more on every line. The approved
+[One Document View](https://claude.ai/artifact/UD3Wtxy8FrFdY3iu6p4CJn) is the
+reference each capture is held against.
+
+The bars the screenshots cannot show:
+
+| What | Bar | From |
+|---|---|---|
+| First paint of a page | p75 ≤ 1.5 s; ≤ 4 s on the 500k-segment Schulbau sheet (`b231ea72`) | [The view](document-workspace/frame-and-ask.md#proof-of-the-view) |
+| Zoom repaint | p75 ≤ 400 ms; ≤ 1.2 s on the densest decile | the same |
+| Rest to highlight | within one frame; nothing on the plan moves the layout | |
+| Motion | tokens of the motion vocabulary only; exits one step shorter than entrances | [`design-language.md`](design-language.md#motion-vocabulary) |
+| First sign that the agent works | p75 ≤ 2 s | [Asking](document-workspace/frame-and-ask.md#proof-of-asking) |
+| Every state | each spec's states drawn and captured: empty, reading, failed, offline | each spec |
+| Touch | no target under 44 px; a loupe under a dragged corner | [The view](document-workspace/frame-and-ask.md#proof-of-the-view) |
+
+## Rules across the workspace
+
+**The agent speaks when asked.**
+- *Job:* an architect trusts what appears on the plan, because only a person or
+  a question put it there.
+- *Evidence:* 97 unasked hints in 90 days and none dismissed. The document check
+  on upload has a reproduced false finding and was never measured.
+- *Stays:* every answer to a question, and the change list, which is
+  measured geometry rather than the agent's opinion.
+- *Cut:* proposals on the plan, hints on upload, the document check, the vision
+  notice. Both run behind the `revision-suggestions` flag: the NOISE lane turns
+  it off for every office, then deletes `bff/revision-notice/`,
+  `bff/document-check/`, the flag and every reference to it. Nothing is kept
+  behind a switch.
+- *Brings it back:* a source of unasked findings returns only with a measured
+  precision of at least 90 % on a labelled set, and if people ask for the same
+  check by hand, counted as at least 20 `answer_finished` turns a month whose
+  question names it.
+
+**Only Anmerkungen carry numbers.**
+- *Job:* „Nr. 7“ in a meeting or a mail means one thing.
+- *Evidence:* a digit meant up to four things side by side: an Anmerkung, a
+  change, a count hit, a source.
+- *Stays:* the Anmerkung's number per document, never reused.
+- *Cut:* change numbers, numbered count hits, digits as sources. A change is a
+  mark with a triangle and its words; an answer's places are letters; a count's
+  places are rings.
+- *Brings it back:* people refer to a change by number, seen as „Änderung 3“ in
+  20 or more thread replies or chat questions in 90 days.
+
+**Colour is a verdict.**
+- *Job:* a colour on the plan says what to do, not who someone is.
+- *Evidence:* the person inks at hue 56 (orange, brown) and 176 (green) sit 22°
+  to 25° from the verdict hues in `apps/workspace/ui/styles/tokens.css`: red
+  `--signal-error` 31, ochre `--source-office-text` 77.9, green
+  `--source-project-text` 151.5. The first change-mark mockup was a fat red
+  cloud, which spent Brandschutz's red on every change.
+- *Stays:* green only for erledigt, ochre only for „Sie sind dran“, red only for
+  Brandschutz and errors. Selection, a room under the pointer, count rings, the
+  change marks and a selected model element are neutral ink, never a person's
+  colour. Each person keeps one fixed ink everywhere (ADR-0211), and oneself
+  stands first among the faces in the header.
+- *Cut:* inks near a verdict hue. `avatar-identity.spec.ts` raises its bar from
+  20° to 35°, which removes hues 56 and 176 from `PERSON_INK_HUES` in
+  `apps/workspace/bff/person-inks/wire.ts`. Two new hues that hold the bar take
+  their slots, and the stored index stays, so a person keeps one ink while two
+  slots change colour once. This amends ADR-0211.
+- *Brings it back:* nothing reaches back into the verdict hues. If more
+  people work on one document than the palette tells apart, the palette grows.
+
+## Who sees what
+
+| Who | Plan and changes | Anmerkungen | Räume | Asking |
 |---|---|---|---|---|
-| **Anmerkung** (issue) | What has to be settled, and whose move is it? | a person, or the agent in triage | resolved or dismissed | a number, a fact read off the plan, a difference between revisions |
-| **Raum** | Which rooms does the plan hold, and how large are they? | read from the plan when it opens; a person corrects | never; it is what the plan says, at its Fassung | an issue; a person's measurement |
-| **Maß** | What did I measure or count? | a person | deleted by its author | an issue; a room |
-| **Änderung** | What did this Fassung do, and was it asked for? | read when a new Fassung arrives | seen by each person, or turned into an Anmerkung | an issue until someone makes it one |
+| Project member who writes | all | sets, replies, marks erledigt | reads, corrects corners, exports | asks; sets an answer as an Anmerkung |
+| Project member who views | all | reads; replies if allowed | reads, exports | asks when they may chat |
+| Guest of a round (`review-invites`) | the pair's changes | the round's Anmerkungen; raises and replies | none | none |
 
-A question to the agent is not a fifth object. It is an Anmerkung that starts
-private („Nur für Sie“) and is shared with one click (below, „Asking the agent“).
+The round, its meeting and guests stay as built behind `review-invites` and
+`review-meetings` (ADR-0210), which no office has. The Prüfrunde is a row in
+Details; „Einladen“ sits inside the round and in ⋯; a meeting opens inside a
+running round.
 
-### How they connect
+## Operations and data
 
-| From | To | How a person meets it |
+Every person action is one operation, the same for the UI, the agent and an
+outside agent ([`headless-first.md`](../contributing/headless-first.md)); each
+spec lists its own. Across them:
+
+- the chat's focus region becomes `{page, points}`, which holds a frame's
+  rectangle and a change's box, and `agent-ask-create` takes the same field;
+- `annotation-create` stores on the Fassung its `versionId` names;
+- `revision-changes-get` returns the list in words and what the marks draw, and
+  `revision-change-note` retires with „Gesehen“;
+- `document-rooms-keep` retires for the `document-rooms-*` operations;
+- confirming a scale stays a person's `drawing-calibration-set` (ADR-0183).
+
+`document_annotations` narrows to the issue. Changes move to
+`revision_changes`, and rooms to `document_room_pages`, `document_rooms` and
+`document_room_corrections`. There is no seen table, pair table, quantity table
+or forward table. Each move runs as expand, switch, contract under
+`ci/migration_contract.py`, with the safety notes in
+[Anmerkungen, the migration](document-workspace/anmerkungen.md#the-migration).
+
+## Telemetry
+
+Every event is listed in [`posthog-events.md`](../observability/posthog-events.md)
+and counted in `configs/product-features.yaml`. Every model call is a Langfuse
+trace tagged `surface:document-workspace`, which replaces
+`surface:review-canvas`.
+
+| Question | Existing events, and what they gain | New events |
 |---|---|---|
-| Raum, Maß, Änderung | Anmerkung | „Anmerkung setzen“ on the row or the selection: the Anmerkung opens at that place with the fact as its first line („1.05 Zimmer: 13,10 m², Fenster 1,20 m²“) and keeps a link back; the row shows the Anmerkung's number |
-| Änderung | Anmerkung of the earlier Fassung | the verdict on each asked Anmerkung: „Eingearbeitet“, „Hier nichts geändert“, „Anderswo geändert“, „Bitte ansehen“ |
-| Änderung | Raum, Maß | a room or a measurement whose walls or points the Fassung moved says „Wände geändert“ and names the change |
-| Anything selected | the agent | „{productName} fragen“ on the selection: the thread knows the object (the room's number, name and area; the change's before and after), not only a box |
+| Is it fast on real plans? | | `document_page_painted` (first and detail), every paint for 30 days |
+| Is the frame found and understood? | | `document_frame_drawn` (`outcome`: `asked`, `annotated`, `abandoned`; `started`: `drag`, `word`) |
+| Is Details called, and for what? | | `document_details_opened` (`width`: `side`, `sheet`; the row opened) |
+| Do people ask from the plan, and is it good? | `answer_finished` gains `focus` (`region`, `document`); `answer_feedback_submitted` | |
+| Do answers and measurements become Anmerkungen? | `annotation_created` gains `from` (`answer`, `change`, `room`, `measurement`, `plan`) | |
+| Do changes reach people? | | `revision_compared_on_arrival`, `revision_change_opened`, `revision_change_annotated` |
+| Does the link question link? | | `document_revision_linked` (`from`: `upload`, `plan`, `details`; `likely`: whether a predecessor was suggested) |
+| Does the loop close? | `annotation_carried` gains `verdict` and `place` (`sure`, `unchecked`); `annotation_closed` | `annotation_carry_undone` |
+| Are rooms found and right? | `report_exported` gains kind `room_list` | `document_rooms_read`, `document_room_opened`, `document_room_corrected` |
+| Is the ruler enough? | | `document_measured`, carrying no value |
 
-Each link is stored on the object that points (`about: {kind, id}` on the
-Anmerkung, `change_id` on the room), so every list can show what points at it
-without a search.
+## The lanes
 
-## Select, then act
+The build runs in lanes, each owning its files so that no two builders edit the
+same one. Each lane ships its measurement before and after, its captures on the
+PR (the QA lane attaches them) and its docs in the same commit; this record and
+its specs are the DOCS lane's.
 
-The page does one thing on a click: select what is under the pointer. Hover
-shows it first (the room lights up, the symbol, the pin, the change). Each
-selection shows a small bar at the selection with what can be done with it,
-and the panel turns to that object's tab with its row in view.
+| Lane | Owns | Ships | Gate |
+|---|---|---|---|
+| DOCS | ADR-0218 and these specs (PR #2425) | the record every lane builds from | the ADR check; the links resolve |
+| NOISE | `bff/revision-notice/`, `bff/document-check/`, the `revision-suggestions` flag and every reference to it; `document-measure` | the flag off for every office, then the code and the flag deleted; `document-measure` stops writing the page's symbol sorting from a read-only operation | the flag's state and the hint split in the PR |
+| PR #2426 | Abgleich and the room schedule check | deleted, code and data; approved on 2026-12-10 | the golden run on dev before and after |
+| FRAME | `apps/workspace/ui/features/documents/**`: the shell, every host, the header, Details, the width and device rules, links, the drawing layer moved into the view, Messen and the Anmerkung tool; `document_page_painted` | the view; the Prüfansicht as a mode deleted | the six tasks before and after; the paint bars; the rubric at 9 |
+| AEND-BE | the change engine and `revision_changes`; the Anmerkung narrowed (expand); the carry and its undo; the link question's data; the inbox row; the two mails; the data for the change marks; migrations of the annotation and revision tables | the one engine writing `revision_changes`, on arrival | every bar of [the change eval](document-workspace/aenderungen.md#proof) |
+| FLAE-BE | rooms read per Fassung, the `document_room_*` tables, the `document-rooms-*` operations, corrections and undo, the stamp comparison, the scale suggestion, the export, the Flächen eval; migrations of the room tables | stored rooms the plan can show on rest | ≥ 95 % right without a correction ([the bars](document-workspace/flaechen-und-messen.md#proof-of-flächen)) |
+| ASK | the frame's „Fragen“ as a chat turn with `{page, points}`, the letters, „Als Anmerkung“, a count's rings | asking from the plan | the golden frame set; the cost and latency bars; the AT golden run on dev |
+| AEND-UI | the Index chip, the list, change marks C and D, the change card, the link line | changes on the plan | first-day task 1 |
+| FLAE-UI | a room on rest, the card and its corners, „Alle Räume“, „Maßstab prüfen“ | rooms on the plan | first-day task 3 |
+| MODELS | the model stage as the view | a model beside the chat | a model at 320 px, or the half-screen fallback |
+| QA | the one local stack, the captures, the six tasks and the browser agent | the before-and-after of every lane | every tester does every task without help |
+| Contract | the old columns and tables, labelled `migration:contract` | the drop | Production has run the switch release, with a backup taken that day |
 
-| Gesture | Selects | The bar offers |
-|---|---|---|
-| Drag on empty paper | a free shape (the lasso) | „{productName} fragen“ · „Anmerkung“ · „Hier zählen“ |
-| Click a room | the room | „{productName} fragen“ · „Anmerkung“ · „Teilen“ · „Umbenennen“; „An der Tür teilen“ when the outline holds two room stamps |
-| Click a symbol | the symbol | „Alle gleichen zählen“ · „{productName} fragen“ |
-| Click a pin, a measurement, a change | that object | its own actions (below) |
-| Shift-click a second room | both | „Zusammenfügen“ |
+The order:
 
-Two tools stay for speed, both in the bottom bar and on a key: **Anmerkung**
-(C, each click sets a pin) and **Messen** (M, each click sets a point; a closed
-shape is an area). Everything else starts from a selection.
+1. DOCS, NOISE, PR #2426, FRAME, AEND-BE and FLAE-BE start at once. The change
+   and Flächen evals start before their engines change.
+2. ASK, AEND-UI, FLAE-UI and MODELS build on the merged frame; AEND-UI also
+   waits for AEND-BE's data, and FLAE-UI for FLAE-BE's rooms.
+3. Promotion to Production comes last, once every lane has merged.
+4. The contract step runs after Production has run the switch, with a backup
+   taken that day.
 
-*What makes it explain itself:* the bar names every action where the person is
-looking, and the panel following the selection teaches the tabs by use. The
-precedent is the selection bar of Google Docs and Notion („Kommentar“,
-„KI fragen“).
-
-The panel's tabs appear only when they have something: Räume once rooms were
-read, Änderungen once an earlier Fassung exists, Maße once something was
-measured. Anmerkungen is always there.
-
-## Asking the agent
-
-One gesture: select (drag a lasso, or click an object) and choose „{productName}
-fragen“, or press Enter. A composer opens at the place with the agent as the
-addressee. The question and the answer are a thread at that place, the same
-thread an Anmerkung has.
-
-- **Private until shared.** The thread is „Nur für Sie“, visibly. „Mit allen
-  teilen“ makes it an Anmerkung of the review with the whole exchange and its
-  sources. Nothing is copied or adopted.
-- **Whole document.** The composer at the foot of the Anmerkungen tab asks
-  without a place. „Plan prüfen“ is a suggested question there.
-- **In a shared Anmerkung**, @{productName} or the agent chip in a reply: the agent
-  answers in that thread for everyone. One runner, the server's wake job.
-- **What the agent receives:** the lasso's shape (its crop, the outside dimmed),
-  the selected object's facts, and the thread so far.
-
-What goes: cursor chat (nothing in it reaches the agent, and its button is
-labelled „{productName} fragen“ on a non-drawing document), the answer card that lives
-only in the browser, „Als Anmerkung behalten“ and „In den Verlauf übernehmen“,
-and five of the six entry points to the same ask. Today the lasso is a
-rectangle (`CanvasAskRegion`, `hooks/use-canvas-ask.ts:24`), and the agent sees
-neither the thread (only if it calls `canvas__marks`) nor which room was
-clicked (`askRoom` sends a bounding box).
-
-## Anmerkungen
-
-The list stays grouped by whose move it is (ADR-0210): „Bei Ihnen“, then each
-person. The round, the meeting and guests live in this tab, because they work
-on Anmerkungen only. The person's private questions are a group of their own at
-the end, „Ihre Fragen“, seen by nobody else.
-
-What leaves the list: changes (to Änderungen), measurements, kept rooms and
-kept counts (to Räume and Maße), and the findings filter (with Abgleich).
-
-## Änderungen
-
-When a new Fassung arrives, the tab answers three questions, in this order, and
-its summary line says all three: „1 von 2 Anmerkungen erledigt · 3 Änderungen
-ohne Anfrage · 1 Vermerk nicht gefunden“.
-
-1. **Angefragt.** Each Anmerkung that was open on the earlier Fassung, with its
-   verdict: „Eingearbeitet“ (changed there, and what changed matches the ask),
-   „Hier nichts geändert“, „Anderswo geändert“ (the pin moved with it), „Bitte
-   ansehen“. One click: „Erledigt“ resolves it, „Zurück an Anna“ sends it back.
-   The Anmerkung moves to the new Fassung at the place the comparison found.
-2. **Ohne Anfrage.** What changed that no Anmerkung asked for and the Planindex
-   does not name. Guarded changes first (fire rating, levels, dimensions), each
-   on its own; the rest can be seen together by area. Each: „Gesehen“ (per
-   person) or „Anmerkung setzen“.
-3. **Im Planindex vermerkt.** The lines of the title block's revision table
-   („C · 05.12. · Tür Bad verbreitert“), each matched to a change: „gefunden“
-   or „im Plan nicht gefunden“.
-
-On the page: „Fassung B | Überlagert | Fassung C“, the overlay in two inks with
-the key under it; hold B to see the earlier page, swipe to compare. A click on a
-change shows its before and after.
-
-A page that cannot be aligned still shows the overlay, says so („Ausrichtung
-unsicher“), offers „An zwei Achspunkten ausrichten“, and still lists the asked
-Anmerkungen for a look by eye. One page that fails never fails the others.
-
-**One engine.** Three engines compare Fassungen today and each puts its result
-somewhere else: the geometry diff that writes change items
-(`packages/agent/src/agent/knowledge/revision_items.py`), the on-demand
-„Vergleichen“ with a model triage that stores nothing
-(`/api/documents/[id]/revision-compare`), and the vision notice that proposes
-Anmerkungen (ADR-0130, flag `revision-suggestions`, on in Production). The
-workspace keeps the geometry diff, adds the model only to word a change and to
-decide a disputed place, and the vision model only for a scan. The other two
-retire.
-
-**Measured before it ships.** [`evals/revision-diff`](../../evals/revision-diff/README.md)
-holds pairs of Fassungen with their true changes and asked Anmerkungen. It
-measures, per engine:
-- recall of changes and of guarded changes;
-- false changes per sheet, and on re-exports with no change;
-- place accuracy and the verdicts;
-- failed alignments, seconds per page and model cost.
-
-The committed pairs are written into copies of our generator's plan. Office
-plans and real pairs on dev stay outside the repository. The bars are:
-- every guarded change found;
-- at least 95 % of all changes found;
-- at most one false change per sheet, and none on a re-export;
-- at least 95 % of verdicts right;
-- no failed alignment left silent.
-
-The first measurement (December 2026):
-- The geometry diff behind change items and „Vergleichen“ meets every bar on
-  the committed set and on 31 office pairs.
-- The change items miss the title-block line and a hand-drawn markup.
-- They name the guard on 6 of 8 guarded office changes.
-- The vision notice proposed nothing on six generator pairs, each linked in a
-  project of its own. It proposed six marks on the one real office pair where
-  it spoke.
-
-What is broken today and goes with it: the verdict on asked Anmerkungen is
-computed but neither the carry nor the list uses it; the `placed` answer is
-stored and read by nothing; „Neu platzieren“ never appears (`ball-row.tsx:131`
-passes no `onPlaceAgain`); the page cap is 40 changes in `sheet_diff.py:28`
-against 60 in `revisions.md`; the title block reading keeps only the code and
-the date (`bff/documents/title-block-reading.ts`).
-
-## Räume
-
-Rooms are read when a drawing page opens and **stored per Fassung**, so the
-list is the record: there is no „Behalten“ step, no kept copy and no duplicate.
-
-| Column | Comes from |
-|---|---|
-| Nr., Raum | the room stamp; edited in the cell |
-| Fläche | measured from the outline at the page's scale; „≈“ until the scale is confirmed |
-| Umfang | measured |
-
-A sum row closes the table; „Als Excel“ exports it.
-
-**A person corrects on the page**, through the selection bar:
-
-| Correction | Gesture |
-|---|---|
-| Split | „Teilen“, then a line across the room, snapping to wall faces and door jambs; offered directly as „An der Tür teilen“ when the outline holds two stamps |
-| Merge | shift-click two rooms, „Zusammenfügen“ |
-| Move a corner | drag it; it snaps to the wall's face |
-| Add a room | click inside an area nothing claimed, „Raum hier“ |
-| Remove | „Kein Raum“ for a shaft, a void, the outside |
-| What counts | where the outline is a judgement (a niche, piers, an open end), the row offers both areas: „mit Nische 13,10 m² · ohne 12,64 m²“ |
-
-A correction is stored as a change to the room with who made it. On the next
-Fassung the rooms are read again and each correction is applied again where its
-walls did not change. Where they did, the room says „Wände geändert“ and links
-the change.
-
-**Scale, asked once.** The tab's head says the scale once: „Maßstab 1:100
-geschätzt“ with „Bestätigen“. Where the stamps print areas and they agree with
-the measured ones, it says so: „Passt zu 7 von 7 Raumstempeln“. Confirming is
-the person's calibration (ADR-0183), with that evidence beside it.
-
-What changes underneath: the rooms come from the wall reader (recognising
-walls as pairs of face lines) rather than line weight, which merges rooms
-across thin partitions today; the detection returns its judgements and its
-reading, which the UI expects and never receives (`reading` in
-`bff/drawing-tape/wire.ts`; judgements only from a single click in Room mode).
-
-## Maße
-
-A Maß is a named quantity: a label the person gives („Fassade Nord“,
-„Steckdosen“), its kind (Länge, Fläche, Stück), its geometry, and a value the
-geometry and the current scale give. The value is never frozen: confirming the
-scale later turns „≈ 18,4 m“ into „18,42 m“.
-
-- **Edit in place.** Select it and drag its points; rename it in its row.
-- **A count keeps its hits.** Reopened, it shows every hit; a click on a hit
-  takes it out, a click on a missed symbol adds it. „Zu prüfen“ hits come
-  first. The example, the scope and the words it was asked with are kept.
-- **One label, one total.** „Steckdosen“ on three sheets is one row with its
-  sum and the sheets it comes from. Totals count the current Fassung only.
-- **A new Fassung** carries a Maß whose geometry is unchanged, and offers
-  „Neu zählen“ for a count, with the same example and scope.
-- „Als Excel“: label, value, unit, sheets, scale.
-
-## What goes
-
-- **Abgleich** (plan checks), entirely, code and data: `ui/features/plan-checks`,
-  `bff/plan-checks`, its routes and MCP operations, the agent's card and
-  skill, „Abgleichen“ in Dateien and the review, the `plan_check_*` tables and
-  the Anmerkungen that were a plan check's findings.
-- **The room schedule check** („Mit Raumbuch abgleichen“), entirely: the
-  panel, the picker, `project-room-schedule-compare`, and the readers behind it
-  in `packages/agent/src/agent/drawings/` that nothing else uses.
-- Cursor chat; the legend that opens itself on the first visit; „So
-  funktioniert ein Planlauf“; the intro of the tools.
-- The header's „{productName} prüfen lassen“ and its copy in ⋯; the ⋯ entries
-  „Räume erkennen“ and „Vergleichen mit …“; „Behalten“ and „Alle behalten“
-  for rooms.
-- The header keeps: close, name, „Fassung ▾“, the faces, „Einladen“, and ⋯
-  with export, link and window.
-
-## Data
-
-| Table | Holds | Replaces |
-|---|---|---|
-| `document_rooms` | Fassung, page, outline, number, name, measured and printed area, perimeter, provenance, judgement chosen, who corrected it | kept rooms as polygon `hint` Anmerkungen (`drawing-tape/kept-rooms.ts:37`) |
-| `document_quantities` | Fassung, page, label, kind, points or hits, the count's example and scope, author | measurements as Anmerkungen of shape `line`, `path`, `polygon`; counts as `hint` Anmerkungen with the text „{label}: {count}“ |
-| `revision_changes`, `revision_change_seen` | the change, its guard, before and after, its place on both Fassungen; who saw it | `document_annotations` of kind `change` and `annotation_notes` |
-| `document_annotations.about` | what an Anmerkung points at besides its place | nothing |
-| `document_annotations` visibility „Nur für Sie“ | the private thread of a question | the answer card and the per-document conversation as the only record |
-
-Each moves by expand, switch, contract.
-
-## Code shape
-
-`document-review.tsx` mounts every feature in one component. The workspace is
-a shell that knows a page, a selection and a panel, and one module per object
-that the shell asks the same five things:
-
-```ts
-interface WorkspaceObject<Item> {
-  tab: { label: string; count: number; shown: boolean }
-  List: ComponentType            // the tab's body
-  PageLayer: ComponentType<{ page: number }>
-  hit(page: number, at: PagePoint): Item | null   // what a hover or a click selects
-  actions(item: Item): SelectionAction[]          // the selection bar
-}
-```
-
-„Anmerkung setzen“ is one action every module offers through one function of
-the Anmerkungen module, which writes `about`. A module owns its table, its BFF
-folder (`bff/rooms/`, `bff/quantities/`, `bff/revision-changes/`, the existing
-`bff/annotations/`), its tab and its layer, and reads no other module's rows.
-
-## Order of work
-
-1. Delete Abgleich and the room schedule check.
-2. The shell: tabs, select then act, the one way to ask; cursor chat, the
-   legend, the dialog and the intro go.
-3. Änderungen: the eval of real pairs, then one engine, its table, the three
-   questions, the carry by verdict.
-4. Räume: stored rooms, corrections, the scale asked once; the wall reader
-   underneath.
-5. Maße: its table, editable geometry, counts that keep their hits, export.
+FRAME builds Messen straight into the view, not first into today's dock and
+modal: nothing reaches people before the promotion, so a first build in the
+dock would be built twice for nobody. When two lanes add a migration, whoever
+merges second renumbers.
 
 ## How it is proven
 
-Every step ships with a measurement before and after, on the same set, and
-replaces what it replaces only when it is better on every line of its table.
-The first run of each eval states where today stands against the bars.
+Every step ships with a measurement before and after on the same set, and
+replaces what it replaces only when it is better on every line. Each number is
+reported with its run count, spread and limits. The engine bars live in their
+specs: [Änderungen](document-workspace/aenderungen.md#proof),
+[Flächen](document-workspace/flaechen-und-messen.md#proof-of-flächen),
+[counting](document-workspace/flaechen-und-messen.md#messen) and
+[asking](document-workspace/frame-and-ask.md#proof-of-asking).
 
-**Änderungen.** An eval of pairs of Fassungen whose true changes are known:
-real vector plans with changes written into a copy (a wall moved, a dimension,
-a fire rating, a level, a door added or removed, a room stamp), the same plans
-re-exported with nothing changed (reordered content, split lines, a shifted
-sheet), and real pairs from offices labelled by hand. Each pair also carries
-Anmerkungen that were asked, some done and some not. All three of today's
-engines run on it first.
+Six tasks a person meets on the first day, done with no word of instruction, on
+the page and in the sidebar beside a chat:
 
-| Measure | Bar |
+1. find what the new Fassung changed and send a correction back;
+2. ask the agent about a detail;
+3. say how large room 1.05 is, and fix its outline;
+4. count the sockets;
+5. share an answer with colleagues;
+6. set an Anmerkung for a colleague.
+
+Five people from pilot offices run them before and after, and a browser agent
+given only the tasks runs them on every change. Bar: every tester does every
+task without help, in fewer steps and less time than today, and the screenshots
+score 9 or more on every line of the rubric.
+
+## Risks
+
+| Risk | What holds it |
 |---|---|
-| guarded changes found (fire rating, level, dimension) | every one |
-| all changes found | at least 95 % |
-| changes reported that are not there | at most 1 per sheet, 0 on an unchanged re-export |
-| verdict on an asked Anmerkung right | at least 95 % |
-| pages that fail to align | named with their reason, never silent |
-
-**Räume.** The 17-sheet ground-truth set and the real plans of
-[`drawing-measurement-build-spec.md`](../roadmap/drawing-measurement-build-spec.md):
-rooms right without a correction, and the actions a wrong room takes to fix.
-Bar: at least 95 % right on the real plans, every wrong one fixed in two
-actions or fewer.
-
-**The workspace.** Six tasks a person meets on the first day, done with no
-word of instruction: find what the new Fassung changed and send a correction
-back, ask the agent about a detail, say how large room 1.05 is and fix its
-outline, count the sockets, share a question with the round, set an Anmerkung
-for a colleague. Run before and after by five people from pilot offices, and
-on every change by a browser agent given only the tasks. Bar: every task done
-without help by every tester; steps and time per task lower than today on
-each task.
+| The view replaces surfaces a few people use; a regression there is felt | the six tasks before and after; `review=1&mark=` links resolve forever |
+| The drawing layer, built for a full screen, does not work at 320 px | the six tasks in the sidebar at 320 and 280 px; if it fails, a plan opens the sidebar at half the screen, and the tools still never leave for another view |
+| The model stage does not work at 320 px | the same test; if it fails, a model opens beside the chat at half the screen |
+| A feature without a trigger is not found: the Prüfrunde, the model tools | each is a row in Details, and each spec names the signal that tells; the Prüfrunde waits for an office that asks for a formal check |
+| On touch a drag pans, so the frame starts from a word | the bar carries „Fragen“, one word louder than the desktop; the tablet test covers it |
+| The migration moves rows that mail links, the inbox, meetings and outside agents point at | discussed rows stay where they are; moved change rows keep `from_annotation_id`, so old links resolve; the backfill is idempotent and counts per group |
+| The contract step deletes what only a backup restores | it runs last, after Production ran the switch, with a backup taken that day |
+| An automatic carry moves a pin to the wrong place | a pin moves only where the place is sure; otherwise the row says „Ort nicht nachgeprüft“; every carry has „Rückgängig“ |
+| A wrong „sieht erledigt aus“ makes a raiser close what was not done | its own bar of 0 before it shows; erledigt is always a person's press |
+| Dense plans (500k segments) stall the page or the room reader | the paint bars on the Schulbau sheet; a frame reads vectors in its window; a page past its time fails with its reason |
+| Mail becomes noise | two cases, only when unread after 60 minutes |
+| Room areas are taken as authoritative for a submission | the interval and the scale evidence behind „Wie gemessen“; „≈“ and „Maßstab prüfen“ while the scale is in doubt; no norm rule |
+| Cutting the Maße list loses a use we did not see | the ruler and counting stay; the signal in [Messen](document-workspace/flaechen-und-messen.md#messen) brings a kept list back |
+| PR #2428's eval harness loads `tests/fixtures/plan_checks/generate_fixture.py`, which PR #2426 moves | whichever merges second updates the path |
 
 ## Decided on 2026-12-10
 
-- Abgleich goes, code and data, including the Anmerkungen that were its
-  findings.
-- The room schedule check goes; Räume has no Raumbuch column.
-- `agent-thread-replies` is on for every organization in Production, and has
-  been since 2026-11-30.
-- The vision notice (`revision-suggestions`) and the on-demand triage retire
-  into the one Änderungen engine, once its eval beats each of them.
+The owner approved the [One Document View](https://claude.ai/artifact/UD3Wtxy8FrFdY3iu6p4CJn)
+and asked for it to be built. Each decision below can be turned back in a later
+change:
+
+1. One view per document, in every host; the sidebar is the same view,
+   narrower; the Prüfansicht stops being a second mode.
+2. A document opens as the plan, its name, the Index chip and two words,
+   Messen and Anmerkung; on touch also Fragen. No column.
+3. Details is closed at every width and lists only what the document has.
+4. One rule on the view's width (320 px to start, 280 to 960) and one on the
+   device: a phone has everything but Messen.
+5. Point and frame: resting says what a thing is, a click offers what fits, a
+   rectangle offers „Fragen · Anmerkung“.
+6. The document speaks once: one line, for a likely next Fassung or a scale in
+   doubt.
+7. Messen is always there and keeps nothing; „Als Anmerkung“ keeps a value as
+   text; no Weg.
+8. The Index chip, and change marks C (the patch with the change in words) and
+   D (the older ink dashed in place) instead of revision clouds; marks on the
+   newest Fassung only.
+9. Rooms answer on rest; a corner corrects one; „weicht ab“ is ink.
+10. Counting only through the agent, with rings in neutral ink.
+11. Asking is a chat turn with the framed region; „Als Anmerkung“ shares it. No
+    private Anmerkungen.
+12. Models join the view, also beside the chat.
+13. An Anmerkung is place, text, @person, number, erledigt and its thread; the
+    draft's due date, „Bei“ picker, photos and reminders go.
+14. The agent speaks only when asked; the hints, the document check and the
+    vision notice are deleted with their flag and code.
+15. Only Anmerkungen carry numbers; colour is a verdict, and person inks keep
+    35° from the verdict hues (amends ADR-0211).
+16. Open Anmerkungen carry on with „Rückgängig“; the model says at most „sieht
+    erledigt aus“.
+17. Mail in two cases: a Brandschutz change, a verdict on one's own Anmerkung,
+    each unread after 60 minutes.
+18. A confirmed scale carries to the next Fassung while its reference
+    dimensions are unchanged (amends ADR-0183).
+19. Kept but placed, as built behind their flags: the Prüfrunde, guests,
+    meetings, live faces.
+
+**One-way doors**, which delete data:
+
+- **PR #2426** deletes Abgleich and the room schedule check with their data.
+  Approved on 2026-12-10; the golden run on dev runs before and after.
+- **The contract step** drops the old columns and tables, deletes closed
+  measurements and the change rows that moved
+  ([Anmerkungen](document-workspace/anmerkungen.md#the-migration)). It is held
+  until Production has run the switch release, with a backup taken that day;
+  after it, only that backup restores them.
+
+Also decided on 2026-12-10: `agent-thread-replies` is on for every
+organization in Production, confirmed 2026-12-10.

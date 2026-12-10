@@ -207,32 +207,6 @@ Born as `proposed`, `open`. Final: none.
 | `dismissed` | `reopen` | `open` |
 | `dismissed` | `undoSetAside` | `proposed` |
 
-## plan-check
-
-A plan check: planned until a person starts it, running while the agent works it, then done or cancelled, keeping what it found.
-
-Stored in `plan_checks.status`. Declared in [`bff/plan-checks/wire.ts`](../../apps/workspace/bff/plan-checks/wire.ts).
-
-```mermaid
-stateDiagram-v2
-  [*] --> planned
-  planned --> running: start
-  planned --> cancelled: cancel
-  running --> done: finish
-  running --> cancelled: cancel
-  done --> [*]
-  cancelled --> [*]
-```
-
-Born as `planned`. Final: `done`, `cancelled`.
-
-| From | Move | To |
-|---|---|---|
-| `planned` | `start` | `running` |
-| `planned` | `cancel` | `cancelled` |
-| `running` | `finish` | `done` |
-| `running` | `cancel` | `cancelled` |
-
 ## agent-wake
 
 One time the agent was woken on a mark (a mention, a reply, a delegation) and what came of it (ADR-0106).

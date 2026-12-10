@@ -287,7 +287,7 @@ Consequences, where a reader looks for them.
 | [0215](0215-a-revisions-unasked-differences-are-items.md) | A new revision's unasked differences are numbered items, found by geometry and kept per page | Superseded by ADR-0218 |
 | [0216](0216-a-revision-keeps-its-title-block-and-an-older-upload-waits-for-a-yes.md) | A revision keeps its title block, and an older upload waits for a yes | Accepted |
 | [0217](0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md) | Callers of the file service prove their office by a token the BFF signs | Accepted |
-| [0218](0218-a-document-opens-into-a-workspace-of-four-objects-and-only-the-anmerkung-is-an-issue.md) | A document opens into a workspace of four objects, and only the Anmerkung is an issue | Accepted |
+| [0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) | A document opens as the plan with nothing beside it, and the agent adds nothing unasked | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

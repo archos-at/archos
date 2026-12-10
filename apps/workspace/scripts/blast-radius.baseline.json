@@ -364,7 +364,6 @@
   "bff/person-inks/variables.ts": 287,
   "bff/personal-shelf/repository.ts": 244,
   "bff/personal-shelf/service.ts": 244,
-  "bff/plan-checks/wire.ts": 248,
   "bff/pricing/repository.ts": 394,
   "bff/pricing/service.ts": 394,
   "bff/product-feedback/repository.ts": 461,

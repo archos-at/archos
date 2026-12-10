@@ -4093,8 +4093,7 @@
             "thread_reply",
             "assigned",
             "agent_consult",
-            "new_document",
-            "plan_check"
+            "new_document"
           ],
           "title": "Kind",
           "type": "string"

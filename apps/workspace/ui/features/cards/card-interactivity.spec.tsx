@@ -5,7 +5,6 @@ import type { AnswerCard } from '@/shared/cards/schemas'
 import { cardKeyOfDecisionKey, INTERACTIVE_CARD_TYPES, LIVE_CARD_TYPES } from './card-decision'
 import { AnswerCardItem, AnswerCards, AnswerCardView } from './components/AnswerCards'
 import { CARD_PREVIEW_FIXTURES } from './preview-fixtures'
-import { planCheckFixture } from '@/features/plan-checks/fixtures'
 
 const setCardDecision = vi.fn()
 
@@ -283,24 +282,6 @@ const LIVE_CASES: Partial<
       {
         name: 'undoing a change',
         press: async (user) => user.click(await screen.findByRole('button', { name: 'Undo the change to annotation 9' })),
-      },
-    ],
-  },
-  plan_check: {
-    card: {
-      type: 'plan_check',
-      plan_check_id: '00000000-0000-4000-8000-0000000000c1',
-      project_id: '00000000-0000-4000-8000-0000000000a1',
-      title: 'Floor plans against the room schedule',
-    } as AnswerCard,
-    routes: () => planCheckFixture(),
-    scenarios: [
-      {
-        name: 'changing the check plan',
-        press: async (user) => {
-          await user.click(await screen.findByRole('button', { name: 'Edit' }))
-          await user.click(await screen.findByRole('button', { name: 'Save' }))
-        },
       },
     ],
   },

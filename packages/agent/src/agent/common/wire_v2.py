@@ -824,7 +824,7 @@ class FocusRegion(_Model):
 
 
 class TurnTrigger(_Model):
-    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult", "new_document", "plan_check"]
+    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult", "new_document"]
     event_id: str = Field(min_length=1, max_length=128)
     annotation_id: str | None = Field(default=None, min_length=1, max_length=128)
 

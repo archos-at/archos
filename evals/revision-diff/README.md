@@ -2,7 +2,7 @@
 
 Measures how well each of today's three engines finds what changed between two Fassungen of a drawing. It
 also measures how each answers the Anmerkungen asked on the older one. The bars and the reason are in
-[`document-workspace.md`, "How it is proven"](../../docs/design/document-workspace.md#how-it-is-proven); this
+[`aenderungen.md`, "Proof"](../../docs/design/document-workspace/aenderungen.md#proof); this
 is the baseline the one Änderungen engine has to beat. No engine is changed here.
 
 ## The pairs
@@ -18,7 +18,7 @@ done, or look.
 
 | Set | Where | Made how | Labelled |
 |---|---|---|---|
-| committed, `g*` and `n*` | `fixtures/committed/` | Our generator's ground floor (`tests/fixtures/plan_checks/generate_fixture.py`, dev document `1ff98258`), with one controlled change written into a copy, or re-exported with none (`n*`: reordered, split lines, shifted 3 mm, recropped, all at once) | written: the place is what the edit wrote |
+| committed, `g*` and `n*` | `fixtures/committed/` | Our generator's ground floor (`tests/fixtures/drawing_sheets/generate_fixture.py`, dev document `1ff98258`), with one controlled change written into a copy, or re-exported with none (`n*`: reordered, split lines, shifted 3 mm, recropped, all at once) | written: the place is what the edit wrote |
 | committed, `r01` | `fixtures/committed/` | The generator's Index B → C, the two documents on dev (`7186991c` → `1ff98258`), byte for byte | by hand |
 | office, `basement-*` and `archicad-*` | outside the repository | Two office plans on dev, changes written into a copy the same way: `fde360e2` (1:50 basement, A1) and `b6626f46` (ArchiCAD, 3 pages, 1:100) | written |
 | office, `r02`–`r04` | outside the repository | Pairs already on dev: a QA floor plan B → C, an office elevation with a markup added, and an office section uploaded twice | by hand |

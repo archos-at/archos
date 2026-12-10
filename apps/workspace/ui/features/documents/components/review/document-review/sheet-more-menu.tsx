@@ -46,7 +46,6 @@ export function SheetMoreMenu({
   const check = agentOffered && !documentReviewOf(agent.asks) ? { busy: agent.busy, onCheck: () => agent.ask({ text: tf('review.reviewSeed'), region: null, effort: 'medium' }) } : null
   const rooms = { on: sheet.roomsLayer, ready: sheet.roomsReady, onChange: sheet.setRoomsLayer }
   const link = popoutHref ? { onCopy: () => copyText(new URL(popoutHref, window.location.href).toString()), onWindow: popout } : null
-  const comparing = compare.older || compare.other || compare.list
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -78,28 +77,14 @@ export function SheetMoreMenu({
             {rooms.ready ? t('layers.rooms') : t('layers.roomsWaiting')}
           </DropdownMenuCheckboxItem>
         )}
-        {comparing && (
+        {compare.older && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{t('compare.title')}</DropdownMenuLabel>
-            {compare.older && (
-              <DropdownMenuItem onSelect={compare.older.onPick} data-testid="review-compare-older" data-attr="review-compare-older">
-                <Columns2 aria-hidden />
-                {t('compare.older')}
-              </DropdownMenuItem>
-            )}
-            {compare.other && (
-              <DropdownMenuItem onSelect={compare.other} data-testid="review-compare-other" data-attr="review-compare-other">
-                <Columns2 aria-hidden />
-                {t('compare.other')}
-              </DropdownMenuItem>
-            )}
-            {compare.list && (
-              <DropdownMenuItem onSelect={compare.list} data-testid="review-compare-list" data-attr="review-compare-list">
-                <Columns2 aria-hidden />
-                {t('compare.list')}
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem onSelect={compare.older.onPick} data-testid="review-compare-older" data-attr="review-compare-older">
+              <Columns2 aria-hidden />
+              {t('compare.older')}
+            </DropdownMenuItem>
           </>
         )}
         {(exportMenu || link) && <DropdownMenuSeparator />}

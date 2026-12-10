@@ -37,7 +37,6 @@ export interface ProjectAnnotationPageQuery {
   statuses: readonly AnnotationStatus[]
   assigneeUserId?: string | null
   due?: DueRange | null
-  planCheckId?: string | null
   order: ProjectMarkOrder
   cursor: ProjectMarkCursor | null
   limit: number
@@ -89,9 +88,6 @@ function selectionWhere(organizationId: string, projectId: string, query: Select
     notInArray(documentAnnotations.shape, [...MEASURE_SHAPES]),
     ...(query.assigneeUserId ? [eq(documentAnnotations.assigneeUserId, query.assigneeUserId)] : []),
     ...dueWhere(query.due),
-    ...(query.planCheckId
-      ? [sql`${documentAnnotations.id} IN (SELECT f.annotation_id FROM plan_check_findings f WHERE f.check_id = ${query.planCheckId}::uuid)`]
-      : []),
   ]
 }
 
