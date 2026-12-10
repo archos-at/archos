@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view/document-view'
 import { DocumentReviewControls } from './document-review-controls'
 import type { DocumentVersionListResponse } from '@/lib/documents/lifecycle-types'
 
@@ -69,7 +69,7 @@ const renderPane = () => {
     })
   )
   return render(
-    <FilePreviewPane
+    <DocumentView placement="page"
       file={file}
       projectId="proj-1"
       projectName="Wohnbau Nord"

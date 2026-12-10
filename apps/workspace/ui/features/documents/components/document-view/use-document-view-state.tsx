@@ -1,89 +1,74 @@
 import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isPagePicture, isRenditionSource } from '@/lib/documents/preview-types'
-
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { isTextPageType } from './file-text-page'
-
-
 import { MessageSquarePlus } from 'lucide-react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
-
-
 import { useLocale, useTranslations } from '@/i18n'
-
 import { filesCopy } from '@/i18n/namespaces/files'
-
-import { inferDocumentKind } from '../document-kind'
-
-import type { OpenMarksAtApproval } from './document-review-controls'
-
 import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
-import { useMediaQuery } from '@/hooks/use-media-query'
-import { PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY } from '@/hooks/use-is-mobile'
-
-import { useDocumentActions } from './document-actions'
-import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from './document-status'
-
-import { useFileFacts } from '../hooks/use-file-facts'
-
 import { showsRevisionsSection } from '@/lib/documents/revision-timeline'
-
-
-import { useFilePreviewStore } from '../stores/file-preview-store'
-import { useDocumentReview } from '../hooks/use-document-review'
-import type { TapeMode } from '../hooks/use-sheet-tape'
-import { usePreviewLoader } from '../hooks/use-preview-loader'
-import { useReviewLink } from '../hooks/use-review-link'
-import { useVisualDetails } from '../hooks/use-visual-details'
-
-import { useRoomCompany } from './review/document-review'
-
-import { reviewFilesHref } from '../lib/open-review'
-import { isLive, isMeasurement, type MarkTally } from '@/lib/annotations/types'
-
+import { isLive, type MarkTally } from '@/lib/annotations/types'
 import { ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useCurrentProject } from '@/features/projects/lib/current-project'
-
-import { usePeekState } from './file-preview-peek-state'
-import { useMailThreadRail } from './mail-thread/use-mail-thread-rail'
-import { useMailThreadHeaderFacts } from './mail-thread/mail-thread-file'
-import { type ReaderAnnotate } from './file-preview-reader'
-import { DrawingTools, drawingToolsOffered } from './drawing-tools'
+import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
-
-import type { FilePreviewPaneProps } from './file-preview-pane-props'
-export type { FilePreviewPaneProps } from './file-preview-pane-props'
+import { isTextPageType } from '../file-text-page'
+import { inferDocumentKind } from '../../document-kind'
+import type { OpenMarksAtApproval } from '../document-review-controls'
+import { useDocumentActions } from '../document-actions'
+import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
+import { useFileFacts } from '../../hooks/use-file-facts'
+import { useFilePreviewStore } from '../../stores/file-preview-store'
+import { useDocumentReview } from '../../hooks/use-document-review'
+import type { TapeMode } from '../../hooks/use-sheet-tape'
+import { usePreviewLoader } from '../../hooks/use-preview-loader'
+import { useReviewLink } from '../../hooks/use-review-link'
+import { useVisualDetails } from '../../hooks/use-visual-details'
+import { useRoomCompany } from '../review/document-review'
+import { reviewFilesHref } from '../../lib/open-review'
+import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
+import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
+import { DrawingTools, drawingToolsOffered } from '../drawing-tools'
+import type { DocumentViewProps } from './document-view-props'
+import { measuresOn, type ViewLayout } from './view-layout'
 
 const PREVIEW_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
 const VISUAL_CONTENT_TYPES = ['drawing', 'image', 'chart']
 
-export function useFilePreviewController(props: FilePreviewPaneProps) {
+function useDetailsPanel(fileId: string) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    setOpen(false)
+  }, [fileId])
+  const openDetails = useCallback(() => setOpen(true), [])
+  return { detailsOpen: open, setDetailsOpen: setOpen, openDetails }
+}
+
+export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayout) {
   const {
-  file,
-  projectId,
-  projectName,
-  canManage = true,
-  lifecyclePermissions,
-  viewerUserId,
-  onLifecycleChanged,
-  onMarksChanged,
-  scope = 'files',
-  shelf = scope === 'officeShelf' ? 'office_shelf' : 'project',
-  onClose,
-  onReingested,
-  onTagsUpdated,
-  onOpenDocument,
-  onRevisionChanged,
-  onRenamed,
-  onDeleted,
-  showMetadataPanel = true,
-  showModels = true,
-  canCollaborate = false,
-  presentation = 'modal',
-  onAssigneesChanged,
+    file,
+    projectId,
+    projectName,
+    canManage = true,
+    lifecyclePermissions,
+    viewerUserId,
+    onLifecycleChanged,
+    onMarksChanged,
+    scope = 'files',
+    shelf = scope === 'officeShelf' ? 'office_shelf' : 'project',
+    onClose,
+    onReingested,
+    onTagsUpdated,
+    onOpenDocument,
+    onRevisionChanged,
+    onRenamed,
+    onDeleted,
+    showMetadataPanel = true,
+    showModels = true,
+    canCollaborate = false,
+    onAssigneesChanged,
   } = props
   const t = useTranslations(filesCopy)
   const currentProject = useCurrentProject()
@@ -107,21 +92,10 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     versionCount: file.versionCount,
     hasViewer: reviewViewer !== undefined,
   })
-  const storeMode = useFilePreviewStore((state) => state.mode)
-  const storeFileId = useFilePreviewStore((state) => state.file?.id)
-  const inChat =
-    presentation === 'peek' ||
-    presentation === 'expanded' ||
-    ((storeMode === 'peek' || storeMode === 'expanded') && storeFileId === file.id)
-  const peeking = presentation === 'peek'
-  const onPhone = useMediaQuery(PHONE_QUERY)
-  const sideways = useMediaQuery(PHONE_ON_ITS_SIDE_QUERY)
-  const reader = onPhone && !peeking
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  useEffect(() => {
-    setDetailsOpen(false)
-  }, [file.id])
-  const [isLargePreviewOpen, setIsLargePreviewOpen] = useState(false)
+  const chatHosted = useFilePreviewStore(
+    (state) => state.file?.id === file.id && (state.mode === 'peek' || state.mode === 'expanded'),
+  )
+  const { detailsOpen, setDetailsOpen, openDetails } = useDetailsPanel(file.id)
   const [shownPage, setShownPage] = useState<number | 'turning' | null>(null)
   const turnFrame = useRef<number | null>(null)
   const kind = inferDocumentKind({
@@ -138,30 +112,22 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   const {
     previewUrl,
     previewImageUrl,
-    renditionType,
     isLoading,
     previewFailed,
     previewFailures,
     previewGone,
     previewMissing,
     previewText,
-    setPreviewUrl,
-    setPreviewImageUrl,
-    setRenditionType,
-    setIsLoading,
-    setPreviewFailed,
-    setPreviewGone,
-    setPreviewText,
     previewRequest,
     loadPreview,
     handlePdfFailed,
+    renditionType,
   } = usePreviewLoader({ file, canPreview, isTextual, isOfficeRendition })
 
   const isImage = !isOfficeRendition && (file.contentType ?? '').startsWith('image/')
   const isPhoto = isImage && isSitePhoto(file)
   const pagePicture = isImage && isPagePicture(file.contentType)
   const shownType = isOfficeRendition ? renditionType : file.contentType
-  const canExpandPreview = shownType === 'application/pdf' || isImage
   const isFailed = file.status === 'failed'
   const isHeld = file.status === 'quarantined'
   const heldVerdict = useMemo(
@@ -178,13 +144,10 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     .filter(Boolean)
     .join(', ')
   const hasVisualContent = (file.contentTypes ?? []).some((c) => VISUAL_CONTENT_TYPES.includes(c))
-  const hasOwnershipBlock =
-    file.authoredBy === 'agent' || canCollaborate || Boolean(projectId && !inChat)
+  const hasOwnershipBlock = file.authoredBy === 'agent' || canCollaborate || Boolean(projectId && !chatHosted)
 
   const [wellRef, wellSeen] = useSeenOnce<HTMLDivElement>()
-  const showInlinePdf = wellSeen && !isLargePreviewOpen
   const pagesInWell = canPreview && Boolean(previewUrl) && (shownType === 'application/pdf' || pagePicture)
-  const wellHostsViewer = peeking && (isModel || pagesInWell)
   const reviewEnabled = pagesInWell && showMetadataPanel && !isHeld
   const replacedBy = file.revision?.supersededBy ?? null
   const replaces = file.revision?.supersedes
@@ -198,11 +161,9 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
       fileName: file.filename,
       versionState: file.versionState ?? null,
       shelf,
-      chatHosted: inChat,
+      chatHosted,
     },
   })
-  const liveMarks = review.annotations.filter((annotation) => isLive(annotation) && !isMeasurement(annotation)).length
-  const marked = review.annotations.some(isLive)
   const shownMarks = file.marks ?? null
   useEffect(() => {
     if (!reviewEnabled || review.load !== 'ready' || !onMarksChanged) return
@@ -218,7 +179,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     if (!same) onMarksChanged(file.id, tally)
   }, [reviewEnabled, review.load, review.counts, shownMarks, onMarksChanged, file.id])
   const [reviewOpen, setReviewOpen] = useState(false)
-  const inlineViewer = showInlinePdf && !reviewOpen
+  const inlineViewer = wellSeen && !reviewOpen
   const reviewPage = useRef<number | null>(null)
   const onReviewPage = useCallback((page: number) => {
     reviewPage.current = page
@@ -236,31 +197,16 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     if (was && page !== null) setShownPage(page)
   }, [reviewOpen])
 
-  const {
-    reviewFocus,
-    reviewTool,
-    setReviewFocus,
-    setReviewTool,
-    setReviewToolInHand,
-    showReview,
-    router,
-    searchParams,
-    pathname,
-    reviewLink,
-    linkedLocus,
-    addressed,
-    urlOpen,
-    pushedReview,
-    urlWasOpen,
-    reviewOpenRef,
-    replaceParams,
-    openReview,
-    linkTool,
-    onReviewOpenChange,
-  } = useReviewLink({ file, inChat, pagesInWell, reviewOpen, setReviewOpen, review })
+  const { reviewFocus, reviewTool, linkedLocus, openReview, onReviewOpenChange } = useReviewLink({
+    file,
+    inChat: chatHosted,
+    pagesInWell,
+    reviewOpen,
+    setReviewOpen,
+    review,
+  })
 
-  const { peekView, setPeekView } = usePeekState(peeking, file.id, reviewEnabled ? openReview : null)
-  const mailRail = useMailThreadRail({ projectId, file, peeking, reader, setPeekView, setDetailsOpen })
+  const mailRail = useMailThreadRail({ projectId, file, openDetails })
   const threadFacts = useMailThreadHeaderFacts(mailRail.mailThread)
   const openMarks = useMemo((): OpenMarksAtApproval | null => {
     if (!reviewEnabled) return null
@@ -285,7 +231,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
         })
       : null
   const annotateLead =
-    reviewEnabled && review.load === 'ready' && review.canAnnotate && !reader ? (
+    reviewEnabled && review.load === 'ready' && review.canAnnotate ? (
       <Tooltip>
         <TooltipTrigger asChild>
           <ToolbarTextButton
@@ -309,42 +255,37 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     },
     [setTapeMode, openReview]
   )
-  const drawingTools = reviewEnabled && drawingToolsOffered(review) ? <DrawingTools onOpen={openDrawingTool} /> : undefined
-  const readerAnnotate: ReaderAnnotate | null =
-    reviewEnabled && review.load === 'ready' && (review.canAnnotate || marked)
-      ? {
-          label: marked ? t('annotations.section') : t('annotations.annotate'),
-          count: liveMarks,
-          countLabel: t('annotations.readerCount', { count: liveMarks }),
-          onClick: () => (marked ? openReview() : openReview(undefined, 'point')),
-        }
-      : null
+  const drawingTools =
+    reviewEnabled && measuresOn(layout.device) && drawingToolsOffered(review) ? (
+      <DrawingTools onOpen={openDrawingTool} />
+    ) : undefined
 
   useEffect(() => {
     loadPreview()
     return () => previewRequest.current?.abort()
-  }, [loadPreview])
+  }, [loadPreview, previewRequest])
 
-  const {
-    details,
-    detailsBasis,
-    detailsFailed,
-    detailsLoading,
-    retryDetails,
-    setDetails,
-    setDetailsFailed,
-    setDetailsLoading,
-  } = useVisualDetails({ file, showMetadataPanel, hasVisualContent, setShownPage, turnFrame })
+  const { details, detailsFailed, detailsLoading, retryDetails } = useVisualDetails({
+    file,
+    showMetadataPanel,
+    hasVisualContent,
+    setShownPage,
+    turnFrame,
+  })
 
-  const showPage = useCallback((page: number) => {
-    setPeekView('document')
-    setShownPage('turning')
-    if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current)
-    turnFrame.current = requestAnimationFrame(() => {
-      turnFrame.current = null
-      setShownPage(page)
-    })
-  }, [setPeekView])
+  const narrow = layout.width === 'narrow'
+  const showPage = useCallback(
+    (page: number) => {
+      if (narrow) setDetailsOpen(false)
+      setShownPage('turning')
+      if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current)
+      turnFrame.current = requestAnimationFrame(() => {
+        turnFrame.current = null
+        setShownPage(page)
+      })
+    },
+    [narrow, setDetailsOpen]
+  )
   const viewerTarget = useFilePreviewStore((state) => (state.viewerTarget?.fileId === file.id ? state.viewerTarget : null))
   const viewerTargetKey = viewerTarget?.key ?? null
   const viewerTargetPage = viewerTarget?.page ?? null
@@ -375,18 +316,14 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
 
   return {
     actions,
-    addressed,
     annotateLead,
     assigneeNames,
     canCollaborate,
-    canExpandPreview,
     canManage,
     canPreview,
+    chatHosted,
     closedProjectName,
-    company,
-    currentProject,
     details,
-    detailsBasis,
     detailsFailed,
     detailsLoading,
     detailsOpen,
@@ -401,133 +338,74 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     hasOwnershipBlock,
     hasVisualContent,
     heldVerdict,
-    inChat,
-    indexedPending,
     indexedReady,
     inlineViewer,
     isFailed,
     isHeld,
+    isHtmlView,
     isImage,
-    isPhoto,
-    pagePicture,
-    isLargePreviewOpen,
     isLoading,
     isModel,
     isOfficeRendition,
-    isHtmlView,
+    isPhoto,
     isTextual,
     kind,
-    lifecyclePermissions,
-    linkTool,
+    layout,
     linkedLocus,
-    liveMarks,
     loadPreview,
-    locale,
     onAssigneesChanged,
     onClose,
-    onDeleted,
     onLifecycleChanged,
-    onMarksChanged,
     onOpenDocument,
-    onPhone,
-    onReingested,
     onRenamed,
+    onReingested,
     onReviewOpenChange,
     onReviewPage,
     onRevisionChanged,
     onTagsUpdated,
     openMarks,
     openReview,
-    pathname,
+    pagePicture,
     pagesInWell,
-    peekView,
-    peeking,
     popoutHref,
-    presenceNames,
     presenceSentence,
-    presentation,
     previewFailed,
     previewFailures,
     previewGone,
     previewImageUrl,
     previewMissing,
-    previewRequest,
     previewText,
     previewUrl,
     projectId,
-    projectName,
-    pushedReview,
-    reader,
-    readerAnnotate,
-    renditionType,
-    replaceParams,
-    replacedBy,
-    replaces,
     responsibleNames,
     retryDetails,
     review,
     reviewEnabled,
     reviewFocus,
-    reviewLink,
     reviewOpen,
-    reviewOpenRef,
-    reviewPage,
-    reviewRevision,
     reviewTool,
     reviewViewer,
-    reviewWasOpen,
     revisionsShown,
-    router,
     scope,
-    searchParams,
-    setDetails,
-    setDetailsFailed,
-    setDetailsLoading,
     setDetailsOpen,
-    setIsLargePreviewOpen,
-    setIsLoading,
-    setPeekView,
-    setPreviewFailed,
-    setPreviewGone,
-    setPreviewImageUrl,
-    setPreviewText,
-    setPreviewUrl,
-    setRenditionType,
-    setReviewFocus,
-    setReviewOpen,
-    setReviewTool,
-    setReviewToolInHand,
     setShownFinding,
     setShownPage,
     setSimilarAsk,
     showIndexedHeading,
-    showIndexedSection,
-    showInlinePdf,
     showMetadataPanel,
     showModels,
     showPage,
-    showReview,
     shownFinding,
-    shownMarks,
     shownPage,
     shownType,
-    sideways,
     similarAsk,
-    storeFileId,
-    storeMode,
     t,
-    turnFrame,
-    urlOpen,
-    urlWasOpen,
     viewerTarget,
-    viewerTargetKey,
-    viewerTargetPage,
     viewerUserId,
-    wellHostsViewer,
     wellRef,
     wellSeen,
     ...mailRail,
   }
 }
 
-export type FilePreviewController = ReturnType<typeof useFilePreviewController>
+export type DocumentViewState = ReturnType<typeof useDocumentViewState>

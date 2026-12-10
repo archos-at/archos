@@ -332,9 +332,40 @@ Same lens, applied to the surface that opens when a document is clicked:
 **Preview:** `/dev/file-preview` (`?variant=review` for the approval state,
 `?variant=pdf` for the page jump, `?variant=photo|photo-checked|photo-clear`
 for a site photo and its check against the open marks); `/dev/file-ask-split/chat?variant=pdf` for the
-chat peek's Details tab, which draws the same rail.
+same view beside the conversation.
 
-**The rail is an inspector.** Inset grouped lists on the sunken rail, the shape
+**One view, two widths.** Both hosts, the store's (`file-preview-host.tsx`: a
+page over the workspace, or the dock beside the conversation) and the citation
+dialog's (`file-preview-dialog.tsx`), render `document-view/document-view.tsx`.
+It is told only where it sits (`placement`: `page` or `beside`) and measures the
+rest itself (`document-view/view-layout.ts`, `use-view-layout.ts`): its own
+width decides whether it is `wide` (720 px and up) or `narrow`, the device
+whether it is a `phone`, a `touch` screen or a `pointer`. These two rules replace
+the old pairs of checks on peek, reader, sideways and presentation. A phone has
+no measuring (`measuresOn`).
+
+- **The page is a page, not a dialog over a scrim.** It covers the main column
+  and leaves the rail visible (measured from `#main-content`), keeps focus
+  inside, and lets Escape belong to what is inside it: Escape never closes the
+  document. Its head names the way back („← Ablage / Name“, „← Chat“ when it
+  was opened over the conversation).
+- **The head is one row everywhere:** way back, name, „{productName} fragen“ on
+  the page, „Details“, `⋯` (`DocumentActionsMenu`: Herunterladen, PDF, In neuem
+  Tab öffnen, Link kopieren, Umbenennen, Löschen), ⤢ beside the conversation,
+  ×. There is no separate Download press and no enlarged viewer: the plan in
+  the view zooms.
+- **Details are closed at first, at every width** (`view-details.tsx`). The
+  head's word opens them: a 320 px column beside the plan when the view is
+  wide, a sheet over its lower part when narrow. Escape and × close them and
+  hand focus back to the word; the next document opens with them closed.
+- **A status line speaks only when the agent cannot quote the document**
+  (`view-status.tsx`): being read, failed, held. The last two carry „Details“.
+- **The dock opens a drawing wider.** 320 px by default, 280 to 960 px by hand,
+  and a drawing (`isDrawingKind`: floor plan, section, site plan) at least
+  480 px (`peekWidthFor` in `stores/file-preview-store.ts`). The widening is
+  never stored as the reader's width.
+
+**Details are an inspector.** Inset grouped lists on the sunken rail, the shape
 of a macOS „Informationen" panel: a quiet label directly above each group, one
 white group per question, and one row anatomy (glyph, label, value) with
 hairlines inset past the glyph. The atoms are `components/ui/inspector-group.tsx`
@@ -342,9 +373,8 @@ hairlines inset past the glyph. The atoms are `components/ui/inspector-group.tsx
 both columns, which is what puts label and value on one baseline. Top to bottom:
 
 - **Who and what next.** A contact row (face, name, „Verantwortlich" under it,
-  „Bearbeiten"), then „Mit {productName} besprechen" with the agent's glyph, then
-  „Kollegin fragen". The primary button names the agent because „Besprechen" alone
-  did not say with whom, and beside „Kollegin fragen" it read as a team meeting.
+  „Bearbeiten"), then „Kollegin fragen". Asking the agent is the head's
+  „{productName} fragen“, on every document, so it is not repeated here.
 - **Von {productName} gelesen.** The summary, how much was read and what the agent took
   the file to be, in ONE group: they are one answer to "does the agent actually
   understand this file". The type chip is the ink tint, a discipline an ink
@@ -390,11 +420,12 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   keeps its own bytes, turned on the page as its EXIF orientation says; any other
   is decoded and kept lossless, at most 4096 × 4096 drawn. Nothing is converted
   or stored; `/api/documents/{id}/file` serves the picture as it is. GIF, BMP,
-  SVG and TIFF keep the browser's `<img>` and the enlarged viewer.
+  SVG and TIFF keep the browser's `<img>`.
 - **A drawing says what it can do, on the drawing.** Over the head of a drawing
   the review can measure (`tape.available`: a PDF drawing, the person may set
   marks) floats one strip, „Messen · Raumfläche · Zählen“ (`drawing-tools.tsx`,
-  the PDF viewer's `stageHead`), on a phone too. Each opens the review in one
+  the PDF viewer's `stageHead`), at every width but not on a phone, which has
+  no measuring. Each opens the review in one
   click with the tape in hand in that mode: distance, room, count. The tools used
   to appear only after „Anmerken“ or the review button, so nothing on the page
   said they existed. The header keeps its one shape; comparing Fassungen stays the
@@ -673,7 +704,7 @@ A same-name re-upload (ADR-0054's version chain) gets the same change line
 against its previous version.
 
 **One section, not two: „Fassungen und Freigabe“** (`document-revisions.tsx`,
-mounted once in `file-preview-pane.tsx`, directly under the agent's reading).
+mounted once in `document-view/view-details-content.tsx`, directly under the agent's reading).
 It replaced „Fassungen“ (the older documents linked under other names) and
 „Freigabe und Fassungen“ (this document's own uploads and the approval
 controls, last in the rail), which described one history in two places.
