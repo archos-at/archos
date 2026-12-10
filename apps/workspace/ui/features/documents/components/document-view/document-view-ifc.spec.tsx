@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { FilePreviewPane } from './file-preview-pane'
-import { mockFile } from './file-preview-pane.fixtures'
+import { DocumentView } from './document-view'
+import { mockFile } from './document-view.fixtures'
 
 vi.mock('@/features/bim/components/ifc-file-preview', () => ({
   IfcFilePreview: (props: { documentId: string; filename: string; projectId: string }) => (
@@ -14,7 +14,7 @@ vi.mock('@/features/bim/components/ifc-file-preview', () => ({
   ),
 }))
 
-describe('FilePreviewPane', () => {
+describe('DocumentView', () => {
   describe('an .ifc previews as the building', () => {
     const modelFile = {
       ...mockFile,
@@ -25,7 +25,7 @@ describe('FilePreviewPane', () => {
     }
 
     it('renders the model viewport instead of the "no inline preview" mock', async () => {
-      render(<FilePreviewPane file={modelFile} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={modelFile} projectId="proj-1" />)
 
       const preview = await screen.findByTestId('ifc-file-preview')
       expect(preview.dataset.document).toBe('doc-ifc')
@@ -36,7 +36,7 @@ describe('FilePreviewPane', () => {
 
     it('reads the format from the NAME, not from a tag a model may carry', async () => {
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...modelFile, filename: 'Grundriss EG.ifc', tags: ['Grundriss'] }}
           projectId="proj-1"
         />
@@ -45,7 +45,7 @@ describe('FilePreviewPane', () => {
     })
 
     it('previews the building in the org Archiv too, which has no project', async () => {
-      render(<FilePreviewPane file={modelFile} />)
+      render(<DocumentView placement="page" file={modelFile} />)
 
       const preview = await screen.findByTestId('ifc-file-preview')
       expect(preview.dataset.document).toBe('doc-ifc')
@@ -54,7 +54,7 @@ describe('FilePreviewPane', () => {
     })
 
     it('never routes an ordinary document to the viewport', () => {
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
       expect(screen.queryByTestId('ifc-file-preview')).toBeNull()
     })
   })

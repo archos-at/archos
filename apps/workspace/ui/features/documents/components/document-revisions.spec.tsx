@@ -227,10 +227,12 @@ describe('DocumentRevisions — shut at rest, open when it is the reader’s tur
 })
 
 describe('DocumentRevisions — controls only where the surface resolved permissions', () => {
-  it('draws no section at all for a plain upload on a surface without permissions', () => {
-    const { container } = renderSection({})
+  it('names the Fassung of a plain upload on a surface without permissions, with no review controls', async () => {
+    renderSection({ client: clientOf([makeVersion(1, 'published')]) })
 
-    expect(container).toBeEmptyDOMElement()
+    expect(await screen.findByTestId('revision-header-label')).toHaveTextContent('Fassung 1')
+    expect(screen.queryByTestId('document-review-controls')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Freigeben' })).toBeNull()
   })
 
   it('shows the timeline and the suggestion, and no review controls, without a viewer', async () => {
@@ -254,14 +256,14 @@ describe('DocumentRevisions — controls only where the surface resolved permiss
     expect(screen.queryByTestId('document-lifecycle-archive')).toBeNull()
   })
 
-  it('does not read the versions of a single-upload document without a viewer', () => {
-    const listVersions = vi.fn()
+  it('reads the versions of a single upload without a viewer too, so Details always say its Fassung', async () => {
+    const listVersions = vi.fn(() => clientOf([makeVersion(1, 'published')]).listVersions('doc_1'))
     renderSection({
       file: fileFixture({ revision: facts({ supersededBy: ref('doc_2', 'Grundriss_D.pdf') }) }),
       client: fakeClient({ listVersions }),
     })
 
-    expect(listVersions).not.toHaveBeenCalled()
+    await waitFor(() => expect(listVersions).toHaveBeenCalledTimes(1))
   })
 
   it('offers no decision to a reader who only holds project:view', async () => {

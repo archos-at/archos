@@ -1,6 +1,8 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import {
+  FILE_PEEK_WIDTH_DEFAULT,
+  FILE_PEEK_WIDTH_DRAWING,
   FILE_PEEK_WIDTH_MAX,
   FILE_PEEK_WIDTH_MIN,
   FILE_PEEK_WIDTH_STORAGE_KEY,
@@ -98,6 +100,39 @@ describe('file-preview-store', () => {
     expect(isFilePeekVisible({ file: FILE, hidden: true, mode: 'peek' })).toBe(false)
     expect(isFilePeekVisible({ file: FILE, hidden: false, mode: 'modal' })).toBe(false)
     expect(isFilePeekVisible({ file: null, hidden: false, mode: 'peek' })).toBe(false)
+  })
+
+  describe('a drawing opens the dock wide enough to measure in', () => {
+    const DOCUMENT: FileItem = { ...FILE, id: 'doc-2', filename: 'Baubeschreibung.pdf' }
+
+    it('opens a drawing beside the conversation wider than the default', () => {
+      useFilePreviewStore.getState().open(FILE, 'peek')
+
+      expect(useFilePreviewStore.getState().peekWidth).toBe(FILE_PEEK_WIDTH_DRAWING)
+      expect(window.localStorage.getItem(FILE_PEEK_WIDTH_STORAGE_KEY)).toBeNull()
+    })
+
+    it('keeps the width the reader has for a document that is no drawing', () => {
+      useFilePreviewStore.getState().open(DOCUMENT, 'peek')
+
+      expect(useFilePreviewStore.getState().peekWidth).toBe(FILE_PEEK_WIDTH_DEFAULT)
+    })
+
+    it('never narrows a dock the reader dragged wider', () => {
+      useFilePreviewStore.getState().setPeekWidth(720)
+      useFilePreviewStore.getState().open(FILE, 'peek')
+
+      expect(useFilePreviewStore.getState().peekWidth).toBe(720)
+    })
+
+    it('widens when a drawing open as a page moves beside the conversation', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal')
+      expect(useFilePreviewStore.getState().peekWidth).toBe(FILE_PEEK_WIDTH_DEFAULT)
+
+      useFilePreviewStore.getState().peek()
+
+      expect(useFilePreviewStore.getState().peekWidth).toBe(FILE_PEEK_WIDTH_DRAWING)
+    })
   })
 
   describe('the peek width belongs to the reader, so it outlives the session', () => {

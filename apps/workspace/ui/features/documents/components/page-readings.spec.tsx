@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { FilePreviewPane } from './file-preview-pane'
-import { mockFile } from './file-preview-pane.fixtures'
+import { DocumentView } from './document-view/document-view'
+import { mockFile, openDetails } from './document-view/document-view.fixtures'
 
-describe('FilePreviewPane', () => {
+describe('DocumentView', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -12,7 +12,8 @@ describe('FilePreviewPane', () => {
   describe('the "Read by" panel', () => {
     it('neither shows "On the pages" nor asks for descriptions when the document has no visual chunks', () => {
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, json: async () => ({}) } as Response)
-      render(<FilePreviewPane file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)
+      openDetails()
       expect(screen.queryByTestId('page-readings')).toBeNull()
       expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('/visual-details'))).toBe(false)
     })
@@ -33,7 +34,8 @@ describe('FilePreviewPane', () => {
           { page: 7, contentType: 'drawing', drawingType: 'floor_plan', scale: '1:100', text: 'Regelgeschoss.' },
           'https://example.test/plan.pdf',
         )
-        render(<FilePreviewPane file={{ ...mockFile, contentTypes: ['text', 'drawing'] }} projectId="proj-1" />)
+        render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text', 'drawing'] }} projectId="proj-1" />)
+        openDetails()
         expect((await screen.findByTitle('Show page 7 in the document')).tagName).toBe('BUTTON')
       })
 
@@ -43,11 +45,12 @@ describe('FilePreviewPane', () => {
           'https://example.test/photo.gif',
         )
         render(
-          <FilePreviewPane
+          <DocumentView placement="page"
             file={{ ...mockFile, filename: 'Baustelle.gif', contentType: 'image/gif', contentTypes: ['image'] }}
             projectId="proj-1"
           />
         )
+        openDetails()
         expect(await screen.findByText('Ein Baustellenfoto.')).toBeDefined()
         expect(screen.queryByTitle(/show page/i)).toBeNull()
       })
@@ -56,12 +59,13 @@ describe('FilePreviewPane', () => {
     it('asks for no descriptions when the metadata panel is off', () => {
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, json: async () => ({}) } as Response)
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...mockFile, contentTypes: ['text', 'drawing'] }}
           projectId="proj-1"
           showMetadataPanel={false}
         />
       )
+      openDetails()
       expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('/visual-details'))).toBe(false)
     })
 
@@ -145,11 +149,12 @@ describe('FilePreviewPane', () => {
     it('reveals the structured analysis behind an advanced disclosure', async () => {
       mockVisualDetails([structuredDetail])
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...mockFile, contentTypes: ['text', 'drawing'] }}
           projectId="proj-1"
         />
       )
+      openDetails()
 
       await screen.findByText('Grundriss des Erdgeschosses.')
 
@@ -210,11 +215,12 @@ describe('FilePreviewPane', () => {
         },
       ])
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...mockFile, contentTypes: ['text', 'image'] }}
           projectId="proj-1"
         />
       )
+      openDetails()
 
       await screen.findByText('Ein Baustellenfoto.')
 
@@ -232,11 +238,12 @@ describe('FilePreviewPane', () => {
         },
       ])
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...mockFile, contentTypes: ['text', 'drawing'] }}
           projectId="proj-1"
         />
       )
+      openDetails()
 
       expect(await screen.findByText('Ein Schnitt.')).toBeDefined()
       expect(screen.queryByRole('button', { name: /structured data/i })).toBeNull()

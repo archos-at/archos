@@ -502,7 +502,7 @@
    ],
    "canvas": {
     "kind": "rendering",
-    "component": "features/documents/components/file-preview-pane.tsx",
+    "component": "features/documents/components/document-view/document-view.tsx",
     "card": null,
     "step": null
    },

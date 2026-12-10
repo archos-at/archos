@@ -9,7 +9,7 @@ import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { MarkTally } from '@/lib/annotations/types'
 import type { DocumentScope } from './document-actions'
 import type { FileItem } from './project-file-workspace'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view/document-view'
 
 interface FilePreviewDialogProps {
   file: FileItem | null
@@ -78,14 +78,13 @@ export function FilePreviewDialog({
             opener.focus()
           }}
         >
-          {/* Radix requires a title for the accessible name. The pane renders
-              the filename visually, so this one is screen-reader only. */}
           <DialogTitle className="sr-only">
             {t('preview.dialogLabel', { name: documentDisplayName(file) })}
           </DialogTitle>
 
-          <FilePreviewPane
+          <DocumentView
             file={file}
+            placement="page"
             projectId={projectId}
             projectName={projectName}
             canManage={canManage}

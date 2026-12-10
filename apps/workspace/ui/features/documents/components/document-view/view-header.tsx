@@ -1,0 +1,144 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Maximize2, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { cn } from '@/lib/utils'
+import { askAboutFile } from '../../lib/ask-about-file'
+import { DocumentActionsMenu } from '../document-actions'
+import { ProjectClosedChip } from '@/components/projects/project-status'
+import { Presence } from '../review/document-review'
+import type { DocumentViewState } from './use-document-view-state'
+
+const HEADER_PRESS = 'h-8 shrink-0 pointer-coarse:h-11'
+const HEADER_ICON = 'size-8 shrink-0 pointer-coarse:size-11'
+
+export interface ViewHeaderProps {
+  state: DocumentViewState
+  placeLabel?: string
+  onExpand?: () => void
+}
+
+export function ViewHeader({ state, placeLabel, onExpand }: ViewHeaderProps): JSX.Element {
+  const t = useTranslations(filesCopy)
+  const router = useRouter()
+  const { actions, file, layout, onClose, projectId } = state
+  const onPage = layout.placement === 'page'
+  const asks = onPage && Boolean(projectId) && !state.chatHosted
+  return (
+    <header
+      data-testid="document-view-header"
+      className="flex min-h-12 shrink-0 items-center gap-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        {onPage && placeLabel && onClose && (
+          <>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('preview.view.back', { place: placeLabel })}
+              data-testid="document-view-back"
+              className="text-muted-foreground hover:text-foreground flex h-8 shrink-0 items-center gap-1 rounded-control text-sm pointer-coarse:h-11"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden />
+              <span className="max-[27.5rem]:sr-only">{placeLabel}</span>
+            </button>
+            <span aria-hidden className="text-muted-foreground max-[27.5rem]:hidden">
+              /
+            </span>
+          </>
+        )}
+        <h2
+          className="text-foreground min-w-0 truncate text-sm font-medium"
+          title={actions.isRenamed ? `${actions.name}\n${file.filename}` : actions.name}
+        >
+          {actions.name}
+        </h2>
+        {state.closedProjectName !== null && (
+          <ProjectClosedChip projectName={state.closedProjectName} className="shrink-0" />
+        )}
+      </div>
+      {state.reviewEnabled && state.presenceSentence && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              role="img"
+              tabIndex={0}
+              aria-label={state.presenceSentence}
+              data-testid="file-preview-presence"
+              className="flex h-8 shrink-0 items-center rounded-full outline-none focus-visible:ring-2"
+            >
+              <Presence review={state.review} />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{state.presenceSentence}</TooltipContent>
+        </Tooltip>
+      )}
+      {asks && projectId && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className={HEADER_PRESS}
+          title={state.discussHint}
+          data-testid="document-view-ask"
+          onClick={() => askAboutFile({ projectId, file, navigate: (href) => router.push(href) })}
+        >
+          {t('preview.view.ask', { productName: PRODUCT_NAME })}
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className={cn(HEADER_PRESS, state.detailsOpen && 'bg-accent text-foreground')}
+        aria-expanded={state.detailsOpen}
+        aria-controls={state.detailsOpen ? `document-details-${file.id}` : undefined}
+        onClick={() => state.setDetailsOpen(!state.detailsOpen)}
+        data-testid="document-view-details-toggle"
+      >
+        {t('preview.view.details')}
+      </Button>
+      <DocumentActionsMenu
+        document={file}
+        scope={state.scope}
+        actions={['download', 'downloadPdf', 'openNewTab', 'copyLink', 'rename', 'delete']}
+        canManage={state.canManage}
+        linkable={onPage && Boolean(placeLabel) && !state.chatHosted}
+        surface="toolbar"
+        onRenamed={state.onRenamed}
+        onDeleted={state.handleDeleted}
+      />
+      {!onPage && onExpand && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={HEADER_ICON}
+          onClick={onExpand}
+          aria-label={t('preview.view.openPage')}
+          title={t('preview.view.openPage')}
+          data-testid="document-view-expand"
+        >
+          <Maximize2 className="size-4" aria-hidden />
+        </Button>
+      )}
+      {onClose && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={HEADER_ICON}
+          onClick={onClose}
+          aria-label={t('preview.closePreview')}
+          data-testid="document-view-close"
+        >
+          <X className="size-4" aria-hidden />
+        </Button>
+      )}
+    </header>
+  )
+}
