@@ -354,7 +354,7 @@ export async function carryAnnotationToDocument(input: {
         )
         const [current] = await tx
           .select({
-            highest: sql<number | string | null>`max(${documentAnnotations.number})`,
+            highest: sql<number | string | null>`greatest(max(${documentAnnotations.number}), (${floorOf([target.documentId])}))`,
             count: sql<number | string>`count(*)`,
           })
           .from(documentAnnotations)
