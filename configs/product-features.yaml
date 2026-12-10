@@ -176,7 +176,7 @@ features:
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
-    clicks: [inline-annotate, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
+    clicks: [inline-annotate, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
   - id: docs.review_meetings
     capability: Documents and the Ablage
     label: Review meetings and minutes

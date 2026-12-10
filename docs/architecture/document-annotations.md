@@ -605,7 +605,11 @@ the document with the review's own `Presence`, without following. The round
 starts from ⋯: „Planlauf starten" (or „Einladen" while one runs) opens the
 round's own dialog with its guest links (`document-view/view-round.tsx`, the
 `useRoundControls` the guest page uses), on the current Fassung and only where
-the annotations read says `canInvite` (the `review-invites` flag). The full
+the annotations read says `canInvite` (the `review-invites` flag). Inside a
+running round, ⋯ also starts a meeting and writes its minutes, and a running
+meeting's bar, record, header and J/K keys come from the review's own
+`useMeetingInReview`, where the read says `canMeet` (the `review-meetings`
+flag). The full
 review screen (`DocumentReviewMode`) is the guest's page alone
 (`review/guests/guest-review-page.tsx`).
 

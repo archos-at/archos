@@ -37,17 +37,23 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
     <div
       ref={root}
       data-testid="document-view"
-      onKeyDown={(event) => planKey(event, plan)}
+      onKeyDown={(event) => planKey(event, plan, round.walkKey)}
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}
       className="@container bg-card relative flex h-full min-h-0 min-w-0 flex-col"
     >
-      <ViewHeader state={state} placeLabel={placeLabel} onExpand={props.onExpand} menuEntries={round.menuEntries} />
+      <ViewHeader
+        state={state}
+        placeLabel={placeLabel}
+        onExpand={props.onExpand}
+        menuEntries={round.menuEntries}
+        meeting={round.meeting.header}
+      />
       <ViewStatus state={state} />
       <ViewDownloadFailure state={state} />
       <div className="flex min-h-0 flex-1">
-        <ViewPlan state={state} />
+        <ViewPlan state={state} meeting={round.meeting} />
         {layout.width === 'wide' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
       </div>
       {layout.width === 'narrow' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
@@ -61,10 +67,15 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   )
 }
 
-function planKey(event: KeyboardEvent<HTMLElement>, plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>): void {
+function planKey(
+  event: KeyboardEvent<HTMLElement>,
+  plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>,
+  walkKey: (key: string) => boolean
+): void {
   if (event.defaultPrevented) return
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
-  const taken = event.key === 'Escape' ? plan.stepBack() : !typing(event.target) && plan.measureKey(event.key)
+  const plain = !typing(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey
+  const taken = event.key === 'Escape' ? plan.stepBack() : plain && (plan.measureKey(event.key) || walkKey(event.key))
   if (!taken) return
   event.preventDefault()
   event.stopPropagation()

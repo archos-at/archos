@@ -798,7 +798,12 @@ page's scale and sets it from a length you know.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:
-both open the round with its people, its due date and its guest links.
+both open the round with its people, its due date and its guest links. Where
+your office meets over its drawings, a running round's ⋯ also offers „Jour fixe
+starten“ and „Protokoll erstellen“. While the Jour fixe runs, its bar takes the
+place of the tools over the plan (J and K step to the next and the previous
+item), each Anmerkung's card records what was decided, and the header says who
+is there.
 
 **Beside a conversation** the document starts at 320 px; a drawing starts at
 480 px, so there is room to measure. Drag the edge between 280 px and 960 px; the

@@ -17,8 +17,9 @@ import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { IfcFilePreview } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
+import type { ViewMeeting } from './view-round'
 
-export function ViewPlan({ state }: { state: DocumentViewState }): JSX.Element {
+export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
   const { canPreview, file, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
   const fillsWell = isModel || pagesInWell
   return (
@@ -42,13 +43,28 @@ export function ViewPlan({ state }: { state: DocumentViewState }): JSX.Element {
           className="size-full"
         />
       ) : (
-        <PlanContent state={state} loading={(isTextual || canPreview) && isLoading} shown={canPreview && Boolean(previewUrl)} />
+        <PlanContent
+          state={state}
+          meeting={meeting}
+          loading={(isTextual || canPreview) && isLoading}
+          shown={canPreview && Boolean(previewUrl)}
+        />
       )}
     </div>
   )
 }
 
-function PlanContent({ state, loading, shown }: { state: DocumentViewState; loading: boolean; shown: boolean }): JSX.Element {
+function PlanContent({
+  state,
+  meeting,
+  loading,
+  shown,
+}: {
+  state: DocumentViewState
+  meeting: ViewMeeting
+  loading: boolean
+  shown: boolean
+}): JSX.Element {
   const { actions, file, isHtmlView, isOfficeRendition, isTextual, previewText, t } = state
   const bcfProject = isBcfFilename(file.filename) && state.showModels && state.scope !== 'officeShelf' ? state.projectId : null
   if (bcfProject) {
@@ -89,11 +105,11 @@ function PlanContent({ state, loading, shown }: { state: DocumentViewState; load
       />
     )
   }
-  if (shown) return state.pagesInWell ? <PlanPages state={state} /> : <PlanPicture state={state} />
+  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} /> : <PlanPicture state={state} />
   return <PlanUnavailable state={state} />
 }
 
-function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
+function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
   const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
   const [viewPage, setViewPage] = useState(1)
   const marks: PlanLayerProps = {
@@ -102,6 +118,7 @@ function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
     canPickAssignee: state.canCollaborate,
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
+    meetingBlock: meeting.cardBlock,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
   if (!state.wellSeen) return <PageMock skeleton />
@@ -132,7 +149,7 @@ function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
         pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
-        toolbarLead={<PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
+        toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
         stageHead={
           state.toolInHand === 'measure' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} />

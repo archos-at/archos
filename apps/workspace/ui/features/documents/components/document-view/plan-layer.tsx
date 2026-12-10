@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, type JSX } from 'react'
+import { useCallback, useEffect, type JSX, type ReactNode } from 'react'
 import { FloatingNote, FloatingToolbar } from '@/components/ui/floating-toolbar'
+import type { AnnotationView } from '@/lib/annotations/types'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useReviewCalibration, type ReviewCalibration } from '../../hooks/use-review-calibration'
@@ -21,6 +22,7 @@ export interface PlanLayerProps {
   canPickAssignee: boolean
   linkBase: string | null
   cardsBeside: boolean
+  meetingBlock?: (annotation: AnnotationView) => ReactNode
 }
 
 export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
@@ -32,7 +34,7 @@ export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
   return calibration
 }
 
-function usePlanCard({ review, canPickAssignee, linkBase }: PlanLayerProps) {
+function usePlanCard({ review, canPickAssignee, linkBase, meetingBlock }: PlanLayerProps) {
   const { copyLink } = useCopyLink({ popoutHref: linkBase, documentId: review.documentId })
   const selected = review.annotations.find((annotation) => annotation.id === review.selectedId) ?? null
   return (placement: CardPlacement): JSX.Element | null => {
@@ -50,6 +52,7 @@ function usePlanCard({ review, canPickAssignee, linkBase }: PlanLayerProps) {
         placement={placement}
         canPickAssignee={canPickAssignee}
         onCopyLink={copyLink}
+        meetingBlock={meetingBlock?.(selected)}
       />
     )
   }

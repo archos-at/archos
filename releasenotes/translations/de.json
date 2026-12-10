@@ -7524,6 +7524,10 @@
     "de": "„Erstelle ein Dokument über …“ startet jetzt eine Tiefenrecherche, deren fertiger Bericht im Projekt unter „Berichte“ abgelegt wird. Wer nur eine gründliche Antwort will, bekommt sie weiterhin im Chat."
   },
   {
+    "en": "„Jour fixe starten“ and „Protokoll erstellen“ are in ⋯ of a drawing while its review round runs, and a running Jour fixe walks the items on the document itself.",
+    "de": "„Jour fixe starten“ und „Protokoll erstellen“ stehen im ⋯ eines Plans, solange sein Planlauf läuft, und ein laufender Jour fixe geht die Punkte direkt im Dokument durch."
+  },
+  {
     "en": "„Kopieren nach …“ now copies files and folders to another place you may file in: another of your projects, the Bürobibliothek or Meine Ablage, for example a standard detail from the Bürobibliothek into a project or the plans of a previous project into a new one. Pick the place at the top of the folder list; the message afterwards names where the copies went, opens that folder, and undoes the copy.",
     "de": "„Kopieren nach …“ kopiert Dateien und Ordner jetzt an einen anderen Ort, an dem Sie sie ablegen können, etwa in ein anderes Ihrer Projekte, die Bürobibliothek oder Meine Ablage – zum Beispiel ein Standarddetail aus der Bürobibliothek in ein Projekt oder die Pläne eines früheren Projekts in ein neues. Wählen Sie den Ort oben in der Ordnerliste aus; die anschließende Meldung nennt den Zielort, öffnet den Ordner und bietet die Möglichkeit, den Kopiervorgang rückgängig zu machen."
   },

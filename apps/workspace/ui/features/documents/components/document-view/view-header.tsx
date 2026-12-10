@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Maximize2, X } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
@@ -24,9 +24,10 @@ export interface ViewHeaderProps {
   placeLabel?: string
   onExpand?: () => void
   menuEntries?: readonly ActionMenuEntry[]
+  meeting?: { status: ReactNode; people: ReactNode } | null
 }
 
-export function ViewHeader({ state, placeLabel, onExpand, menuEntries }: ViewHeaderProps): JSX.Element {
+export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting = null }: ViewHeaderProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const router = useRouter()
   const { actions, file, layout, onClose, projectId } = state
@@ -65,6 +66,12 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries }: ViewHea
           <ProjectClosedChip projectName={state.closedProjectName} className="shrink-0" />
         )}
       </div>
+      {meeting && (
+        <span data-testid="document-view-meeting-status" className="flex shrink-0 items-center gap-2">
+          {meeting.status}
+          {meeting.people}
+        </span>
+      )}
       {state.reviewEnabled && state.presenceSentence && (
         <Tooltip>
           <TooltipTrigger asChild>
