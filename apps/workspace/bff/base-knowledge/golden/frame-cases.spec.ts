@@ -30,7 +30,7 @@ describe('the frame golden cases', () => {
   it('are each asked about a place framed on a plan of their project, tagged as a frame', () => {
     for (const record of cases) {
       expect(record.context.projectName, record.key).toBe('plan-checks-detail')
-      expect(record.context.focus?.region?.points.length, record.key).toBe(4)
+      expect(record.context.focus?.file, record.key).toBe('EG_Grundriss_Index_C.pdf')
       expect(record.tags, record.key).toEqual(expect.arrayContaining(['reading-drawings', 'frame']))
     }
   })

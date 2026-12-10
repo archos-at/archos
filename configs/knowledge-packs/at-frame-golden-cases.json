@@ -12,28 +12,14 @@
         "projectName": "plan-checks-detail",
         "note": "Asked in the project plan-checks-detail, framed on EG_Grundriss_Index_C.pdf (our generator's Lindengasse 12 ground floor, 1:100, seven rooms each with a printed area), as on the development stack; the run asks in the project of that name in its own organization.",
         "focus": {
-          "fileName": "EG_Grundriss_Index_C.pdf",
-          "region": {
-            "page": 1,
-            "points": [
-              [
-                0.4,
-                0.33
-              ],
-              [
-                0.48,
-                0.33
-              ],
-              [
-                0.48,
-                0.46
-              ],
-              [
-                0.4,
-                0.46
-              ]
-            ]
-          }
+          "file": "EG_Grundriss_Index_C.pdf",
+          "page": 1,
+          "box": [
+            0.4,
+            0.33,
+            0.08,
+            0.13
+          ]
         }
       },
       "expected": {
@@ -95,28 +81,14 @@
         "projectName": "plan-checks-detail",
         "note": "Asked in the project plan-checks-detail, framed on EG_Grundriss_Index_C.pdf (our generator's Lindengasse 12 ground floor, 1:100, seven rooms each with a printed area), as on the development stack; the run asks in the project of that name in its own organization.",
         "focus": {
-          "fileName": "EG_Grundriss_Index_C.pdf",
-          "region": {
-            "page": 1,
-            "points": [
-              [
-                0.24,
-                0.535
-              ],
-              [
-                0.315,
-                0.535
-              ],
-              [
-                0.315,
-                0.63
-              ],
-              [
-                0.24,
-                0.63
-              ]
-            ]
-          }
+          "file": "EG_Grundriss_Index_C.pdf",
+          "page": 1,
+          "box": [
+            0.24,
+            0.535,
+            0.075,
+            0.095
+          ]
         }
       },
       "expected": {
@@ -178,28 +150,14 @@
         "projectName": "plan-checks-detail",
         "note": "Asked in the project plan-checks-detail, framed on EG_Grundriss_Index_C.pdf (our generator's Lindengasse 12 ground floor, 1:100, seven rooms each with a printed area), as on the development stack; the run asks in the project of that name in its own organization.",
         "focus": {
-          "fileName": "EG_Grundriss_Index_C.pdf",
-          "region": {
-            "page": 1,
-            "points": [
-              [
-                0.4,
-                0.535
-              ],
-              [
-                0.59,
-                0.535
-              ],
-              [
-                0.59,
-                0.63
-              ],
-              [
-                0.4,
-                0.63
-              ]
-            ]
-          }
+          "file": "EG_Grundriss_Index_C.pdf",
+          "page": 1,
+          "box": [
+            0.4,
+            0.535,
+            0.19,
+            0.095
+          ]
         }
       },
       "expected": {

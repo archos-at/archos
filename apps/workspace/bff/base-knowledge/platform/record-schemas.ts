@@ -20,8 +20,11 @@ function isDecisionTable(schema: unknown): boolean {
   return false
 }
 
+const saysOnlyOmitted = (value: unknown): boolean => value === null || (Array.isArray(value) && value.length === 0)
+
 function referenceTables(context: { zodSchema: unknown; jsonSchema: JsonSchema }): void {
   if (context.jsonSchema.format === 'date') delete context.jsonSchema.pattern
+  if ('default' in context.jsonSchema && saysOnlyOmitted(context.jsonSchema.default)) delete context.jsonSchema.default
   if (context.zodSchema === citationSchema) {
     for (const key of Object.keys(context.jsonSchema)) delete context.jsonSchema[key]
     context.jsonSchema.$ref = CITATION_REF

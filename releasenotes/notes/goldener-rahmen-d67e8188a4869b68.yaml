@@ -4,6 +4,6 @@
 operators:
   - >
     A golden case can now be asked about a place framed on a plan: its context
-    names the plan by file name in the case's project and the outline on a page,
+    names the plan by file name in the case's project and a box on one of its pages,
     and the golden run asks the first turn about that place. The first three
     cases of the frame set ask for a framed room's name and printed area.

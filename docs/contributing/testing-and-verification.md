@@ -969,9 +969,9 @@ dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, and th
 `reading-drawings` skill, asked in the dev project `plan-checks-detail`, are
 `at-reading-drawings-golden-cases.json`, each note naming the operation that produced its values).
 A case may frame a place, as a person does on a plan: `context.focus` names a document of the
-case's project by file name and, in `region`, an outline on one of its pages; the run finds the
-document there and asks the first turn with that `focus` (`golden/focus.ts`), so the answer looks at
-the place first. The frame set, rooms framed on `plan-checks-detail`'s ground floor, is
+case's project by `file`, a `page` and a `box` `[x, y, w, h]` in shares of the page; the run finds the
+document there and asks the first turn with the box as the ask's `focus` (`golden/focus.ts`), so the
+answer looks at the place first. The frame set, rooms framed on `plan-checks-detail`'s ground floor, is
 `at-frame-golden-cases.json`. An expected value may carry `after`, the labels
 it belongs to (a storey, a room, a model): it then counts only within 60 characters after one
 of them, with no other label of the turn nearer, so swapped storeys fail (both scorers). A golden run also records, per case and per turn,
