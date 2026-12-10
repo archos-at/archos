@@ -183,7 +183,8 @@ async function carryOnto(
     const result = await correctRoom(
       opened.version,
       { roomId: target.id, outline: old.outline, ...measured, premise, createdBy: old.createdBy, carriedFrom: old.id },
-      null
+      null,
+      opened.reader
     )
     if (result !== 'conflict') carried += 1
   }
@@ -297,7 +298,8 @@ export async function updateRoom(
       premise: { label: stored.room.label, labelAt: stored.room.labelAt },
       createdBy: session.userId,
     },
-    request.expectedRevision
+    request.expectedRevision,
+    opened.reader
   )
   if (result === 'conflict') throw roomChanged()
   corrected(session, opened, stored, 'corrected', await roomsOnPage(session, opened, stored.room.page))
