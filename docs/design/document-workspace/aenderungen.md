@@ -327,8 +327,10 @@ named.
 | PDF ink markups | every one | **misses r03** (the on-demand compare finds it) |
 | False changes per sheet | ≤ 1; 0 on unchanged re-exports | 0.00; 0 of 5 · 0 of 11 |
 | Placed within 10 mm | ≥ 90 % (the carry lands there) | **80 % · 75 %** |
+| Changes counted twice, each place counted for the true change nearest it | 0: one change is one row | **1/15** · 0/24 |
+| A redrawn page lists nothing | every one | **3 changes on g10** · no redrawn page in the set |
 | Sheets paired right in sets with inserted, removed or reordered sheets | every one | no such case in the set; page n to page n fails them by construction |
-| Verdict right, four ways (looks done, moved, unchanged, look) | ≥ 95 % | 29/30 · 39/41 on a three-way truth; every miss is a truth `look` that geometry cannot say |
+| Verdict right, four ways (looks done, moved, unchanged, look) | ≥ 95 % | 29/31 · 39/41 on a three-way truth; every miss is a truth `look` that geometry cannot say |
 | „Sieht erledigt aus“ where the work was not done | **0**, before it is shown | 2 of 71 |
 | Vermerke read, text title blocks | ≥ 95 % | 0 (not read) |
 | Vermerk matched to the right change or „nicht gefunden“ | ≥ 90 % | 0 |
