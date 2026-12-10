@@ -18,6 +18,7 @@ from agent.drawings import sheet_reading
 from agent.drawings.page_cells import PageCells
 from agent.drawings.page_cells import TooDense
 from agent.drawings.page_cells import page_cells
+from agent.drawings.page_cells import weight_cells
 from agent.drawings.room_hatch import hatched
 from agent.drawings.room_levels import MIN_CLEAR_WIDTH_M
 from agent.drawings.room_levels import Level
@@ -193,10 +194,8 @@ def _page(sheet: Sheet, plan: PageCells) -> _Page:
 
 def _by_weight(sheet: Sheet, metres: float) -> _Page | None:
     levels = _levels(sheet, metres)
-    level = next((level for level in levels if level.faces), None) if levels is not None else None
-    if level is None:
-        return None
-    return _page(sheet, PageCells((), tuple(level.drawn), metres, 1, level.weight))
+    plan = weight_cells(levels) if levels is not None else None
+    return _page(sheet, plan) if plan is not None else None
 
 
 def _clear(page: _Page, k: int) -> bool:
