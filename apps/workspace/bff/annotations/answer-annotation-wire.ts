@@ -32,11 +32,11 @@ export const answerAnnotationRequestSchema = z
       .describe('The annotation’s text as the person edited it. Omit to set the draft’s: the answer’s point and its sources.'),
     place: answerPlaceSchema
       .optional()
-      .describe('Where on the page to set it. Omit to set it at the first place the answer names, or else at the place its question framed.'),
+      .describe('Where on the page to set it. Omit for the draft’s place.'),
     kind: z
       .enum(PERSON_KINDS)
       .optional()
-      .describe('What the annotation is: hint, question or defect. Omit for a hint; an answer is a defect only when the person says so.'),
+      .describe('Omit for hint.'),
     mentions: markMentionsSchema.optional().describe('The people the text @mentions, who are told.'),
   })
   .strict()
