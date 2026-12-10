@@ -116,7 +116,7 @@ class TestThePlaceLook:
 
         shown = await run_place_look("Grundriss_EG.pdf", FRAME)
 
-        assert isinstance(shown, str) and "Could not fetch the picture of page 1" in shown
+        assert isinstance(shown, str) and "has no page 1 to show" in shown
 
 
 class TestTheOpening:
