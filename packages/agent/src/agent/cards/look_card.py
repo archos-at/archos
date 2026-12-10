@@ -161,7 +161,11 @@ class LookCount(CardModel):
     total: int = Field(ge=0, description="The places found for sure")
     unsure: int = Field(default=0, ge=0, description="The places to check: they may be one, but were not clearly so")
     rings: list[LookRing] = Field(
-        max_length=MAX_COUNT_RINGS, description="A ring per place found, sure ones first, in reading order"
+        max_length=MAX_COUNT_RINGS,
+        description=(
+            "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together "
+            "when the count listed fewer places than it found"
+        ),
     )
 
 

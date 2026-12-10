@@ -55,9 +55,16 @@ def test_a_count_the_answer_does_not_state_keeps_no_rings(registry, said):
     assert _cards(registry) == []
 
 
+def test_a_count_in_words_is_a_stated_count(registry):
+    note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS)
+
+    assert place_counts("Ich sehe zwei Steckdosen.", take_counts()) == 1
+
+
 @pytest.mark.parametrize(
     "said",
     [
+        "Raum 2 hat Steckdosen.",
         "Auf Seite 2 sind 6 Steckdosen.",
         "Plan 2 zeigt das Erdgeschoss. Dort sind 6 Steckdosen.",
         "Im 2. OG sind 6 Steckdosen.",

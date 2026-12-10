@@ -52,9 +52,25 @@ def take_counts() -> list[dict[str, Any]]:
 
 _SENTENCES = re.compile(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ])|\n+")
 _NUMBER = re.compile(r"(?<![\d.,/])(?<!\d:)\d{1,5}(?![\d,/]|[.:]\d)")
-_PAGE_OR_NUMBER_BEFORE = re.compile(r"\b(?:seite|s\.|page|p\.|blatt|nr\.|index|maßstab)\s*$", re.IGNORECASE)
+_PAGE_OR_NUMBER_BEFORE = re.compile(
+    r"\b(?:seite|s\.|page|p\.|blatt|nr\.|index|maßstab|raum|zimmer|room|top|achse|axis)\s*$", re.IGNORECASE
+)
 _UNIT_AFTER = re.compile(r"\s*(?:m²|m2|m³|m\b|cm|mm|%|€|°|\.\s*(?:og|ug|dg|stock|geschoss))", re.IGNORECASE)
 _ENDINGS = ("en", "es", "e", "n", "s")
+_WORDS = {
+    **dict.fromkeys(("zwei", "two"), 2),
+    **dict.fromkeys(("drei", "three"), 3),
+    **dict.fromkeys(("vier", "four"), 4),
+    **dict.fromkeys(("fünf", "five"), 5),
+    **dict.fromkeys(("sechs", "six"), 6),
+    **dict.fromkeys(("sieben", "seven"), 7),
+    **dict.fromkeys(("acht", "eight"), 8),
+    **dict.fromkeys(("neun", "nine"), 9),
+    **dict.fromkeys(("zehn", "ten"), 10),
+    **dict.fromkeys(("elf", "eleven"), 11),
+    **dict.fromkeys(("zwölf", "twelve"), 12),
+}
+_NUMBER_WORD = re.compile(r"\b(?:" + "|".join(_WORDS) + r")\b", re.IGNORECASE)
 
 
 def _stem(words: str) -> str:
@@ -64,11 +80,13 @@ def _stem(words: str) -> str:
 
 
 def _counted_numbers(sentence: str) -> set[int]:
+    found = [(match, int(match.group())) for match in _NUMBER.finditer(sentence)]
+    found += [(match, _WORDS[match.group().casefold()]) for match in _NUMBER_WORD.finditer(sentence)]
     return {
-        int(found.group())
-        for found in _NUMBER.finditer(sentence)
-        if not _PAGE_OR_NUMBER_BEFORE.search(sentence[: found.start()])
-        and not _UNIT_AFTER.match(sentence[found.end() :])
+        number
+        for match, number in found
+        if not _PAGE_OR_NUMBER_BEFORE.search(sentence[: match.start()])
+        and not _UNIT_AFTER.match(sentence[match.end() :])
     }
 
 

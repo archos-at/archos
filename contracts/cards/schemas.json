@@ -2847,7 +2847,7 @@
           "type": "integer"
         },
         "rings": {
-          "description": "A ring per place found, sure ones first, in reading order",
+          "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
           "items": {
             "$ref": "#/$defs/LookRing"
           },
