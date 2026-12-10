@@ -1,15 +1,12 @@
 import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isPagePicture, isRenditionSource } from '@/lib/documents/preview-types'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { MessageSquarePlus } from 'lucide-react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { showsRevisionsSection } from '@/lib/documents/revision-timeline'
-import type { MarkTally } from '@/lib/annotations/types'
-import { ToolbarTextButton } from '@/components/ui/floating-toolbar'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { isLive, type MarkTally } from '@/lib/annotations/types'
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
@@ -21,15 +18,13 @@ import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '..
 import { useFileFacts } from '../../hooks/use-file-facts'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useDocumentReview } from '../../hooks/use-document-review'
-import type { TapeMode } from '../../hooks/use-sheet-tape'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
-import { useReviewLink } from '../../hooks/use-review-link'
+import { usePlanMarks, type PlanTool } from './use-plan-marks'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
 import { reviewFilesHref } from '../../lib/open-review'
 import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
-import { DrawingTools, drawingToolsOffered } from '../drawing-tools'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 
@@ -178,48 +173,46 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
           shownMarks.forYou === tally.forYou
     if (!same) onMarksChanged(file.id, tally)
   }, [reviewEnabled, review.load, review.counts, shownMarks, onMarksChanged, file.id])
-  const [reviewOpen, setReviewOpen] = useState(false)
-  const inlineViewer = wellSeen && !reviewOpen
-  const reviewPage = useRef<number | null>(null)
-  const onReviewPage = useCallback((page: number) => {
-    reviewPage.current = page
-  }, [])
-  const reviewWasOpen = useRef(false)
-  useEffect(() => {
-    const was = reviewWasOpen.current
-    reviewWasOpen.current = reviewOpen
-    if (reviewOpen) {
-      if (!was) reviewPage.current = null
-      return
-    }
-    const page = reviewPage.current
-    reviewPage.current = null
-    if (was && page !== null) setShownPage(page)
-  }, [reviewOpen])
-
-  const { reviewFocus, reviewTool, linkedLocus, openReview, onReviewOpenChange } = useReviewLink({
-    file,
-    inChat: chatHosted,
-    pagesInWell,
-    reviewOpen,
-    setReviewOpen,
+  const narrow = layout.width === 'narrow'
+  const plan = usePlanMarks({
+    documentId: file.id,
     review,
+    enabled: reviewEnabled,
+    addressedWithoutDocument: chatHosted,
+    measures: measuresOn(layout.device),
   })
+  const { bring } = plan
+  const showMark = useCallback(
+    (annotationId: string) => {
+      if (narrow) setDetailsOpen(false)
+      bring(annotationId)
+    },
+    [narrow, setDetailsOpen, bring]
+  )
+  const planTools = useMemo(() => {
+    const offered = new Set<PlanTool>()
+    if (!reviewEnabled || review.load !== 'ready') return offered
+    if (review.tape.available && measuresOn(layout.device)) offered.add('measure')
+    if (review.canAnnotate) offered.add('point')
+    return offered
+  }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, layout.device])
+  const toolInHand: PlanTool | null = review.tool === 'measure' || review.tool === 'point' ? review.tool : null
 
   const mailRail = useMailThreadRail({ projectId, file, openDetails })
   const threadFacts = useMailThreadHeaderFacts(mailRail.mailThread)
+  const firstLiveMark = review.annotations.find((annotation) => annotation.onCurrentRevision && isLive(annotation))?.id ?? null
   const openMarks = useMemo((): OpenMarksAtApproval | null => {
     if (!reviewEnabled) return null
-    const onOpen = () => openReview()
+    const onOpen = () => (firstLiveMark ? showMark(firstLiveMark) : openDetails())
     if (review.load === 'ready') {
       return { status: 'counted', open: review.counts.open, proposed: review.counts.proposed, onOpen }
     }
     return review.load === 'loading' ? { status: 'loading' } : { status: 'unavailable', onOpen }
-  }, [reviewEnabled, review.load, review.counts.open, review.counts.proposed, openReview])
-  const popoutHref =
+  }, [reviewEnabled, review.load, review.counts.open, review.counts.proposed, firstLiveMark, showMark, openDetails])
+  const markLinkBase =
     projectId && scope !== 'officeShelf' && typeof window !== 'undefined'
       ? new URL(reviewFilesHref(projectId, { documentId: file.id }), window.location.origin).toString()
-      : undefined
+      : null
   const { locale } = useLocale()
   const company = useRoomCompany(review.room)
   const presenceNames = [...company.people.map((person) => person.name), ...(company.piloti ? [PRODUCT_NAME] : [])]
@@ -230,36 +223,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
           names: new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(presenceNames),
         })
       : null
-  const annotateLead =
-    reviewEnabled && review.load === 'ready' && review.canAnnotate ? (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <ToolbarTextButton
-            className="text-foreground gap-1 px-2 [&_svg]:size-3.5"
-            data-testid="inline-annotate"
-            onClick={() => openReview(undefined, 'point')}
-          >
-            <MessageSquarePlus aria-hidden />
-            {t('annotations.annotate')}
-          </ToolbarTextButton>
-        </TooltipTrigger>
-        <TooltipContent side="top">{t('annotations.annotateHint')}</TooltipContent>
-      </Tooltip>
-    ) : undefined
-  const { setMode: setTapeMode } = review.tape
-  const openDrawingTool = useCallback(
-    (mode: TapeMode) => {
-      if (mode === 'count') return openReview(undefined, 'count')
-      setTapeMode(mode)
-      openReview(undefined, 'measure')
-    },
-    [setTapeMode, openReview]
-  )
-  const drawingTools =
-    reviewEnabled && measuresOn(layout.device) && drawingToolsOffered(review) ? (
-      <DrawingTools onOpen={openDrawingTool} />
-    ) : undefined
-
   useEffect(() => {
     loadPreview()
     return () => previewRequest.current?.abort()
@@ -273,7 +236,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     turnFrame,
   })
 
-  const narrow = layout.width === 'narrow'
   const showPage = useCallback(
     (page: number) => {
       if (narrow) setDetailsOpen(false)
@@ -316,7 +278,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
 
   return {
     actions,
-    annotateLead,
     assigneeNames,
     canCollaborate,
     canManage,
@@ -328,7 +289,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     detailsLoading,
     detailsOpen,
     discussHint,
-    drawingTools,
     file,
     fileFacts: threadFacts ?? fileFacts,
     findSimilar,
@@ -339,7 +299,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     hasVisualContent,
     heldVerdict,
     indexedReady,
-    inlineViewer,
     isFailed,
     isHeld,
     isHtmlView,
@@ -351,7 +310,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     isTextual,
     kind,
     layout,
-    linkedLocus,
+    linkedLocus: plan.linkedLocus,
     loadPreview,
     onAssigneesChanged,
     onClose,
@@ -359,15 +318,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onOpenDocument,
     onRenamed,
     onReingested,
-    onReviewOpenChange,
-    onReviewPage,
     onRevisionChanged,
     onTagsUpdated,
     openMarks,
-    openReview,
     pagePicture,
     pagesInWell,
-    popoutHref,
     presenceSentence,
     previewFailed,
     previewFailures,
@@ -380,10 +335,12 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     responsibleNames,
     retryDetails,
     review,
+    plan,
+    planTools,
+    toolInHand,
+    showMark,
+    markLinkBase,
     reviewEnabled,
-    reviewFocus,
-    reviewOpen,
-    reviewTool,
     reviewViewer,
     revisionsShown,
     scope,

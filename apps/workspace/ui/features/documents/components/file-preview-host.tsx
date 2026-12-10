@@ -1,7 +1,7 @@
 'use client'
 
 import type { CSSProperties, JSX } from 'react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -14,6 +14,7 @@ import { useSettlingRefresh } from '../hooks/use-settling-refresh'
 import type { DocumentScope } from './document-actions'
 import { isCitableStatus, isSettlingStatus } from './document-status'
 import { DocumentView } from './document-view/document-view'
+import { MarkLinkRelease } from './mark-link-release'
 import { fileItemFromStatus } from '../lib/document-question'
 import { refreshedFileFields } from '../lib/file-item'
 import { STATUS_FIELDS } from '../lib/document-status-reads'
@@ -341,7 +342,14 @@ function FilePreviewSplit({
 
 export function FilePreviewBridge({ children }: { children: ReactNode }): JSX.Element {
   const split = useFilePeekBesideChat()
-  return <FilePreviewSplit split={split}>{children}</FilePreviewSplit>
+  return (
+    <>
+      <Suspense fallback={null}>
+        <MarkLinkRelease />
+      </Suspense>
+      <FilePreviewSplit split={split}>{children}</FilePreviewSplit>
+    </>
+  )
 }
 
 function dismissPeek(hide: () => void): void {

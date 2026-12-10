@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -10,8 +10,8 @@ import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
 import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
-import { ReviewPageLayer } from '../review/review-page-layer'
-import { InlineMarkPeek } from '../inline-mark-peek'
+import { PlanCardSheet, PlanMeasure, PlanPageLayer, usePlanCalibration, type PlanLayerProps } from './plan-layer'
+import { PlanTools } from './plan-tools'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { IfcFilePreview } from './ifc-viewers'
@@ -93,32 +93,46 @@ function PlanContent({ state, loading, shown }: { state: DocumentViewState; load
 }
 
 function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
-  const { actions, file, linkedLocus, openReview, review, shownFinding, shownPage, viewerTarget } = state
-  if (!state.inlineViewer) return <PageMock skeleton />
+  const { actions, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
+  const [viewPage, setViewPage] = useState(1)
+  const calibration = usePlanCalibration(review)
+  const marks: PlanLayerProps = {
+    review,
+    documentName: actions.name,
+    canPickAssignee: state.canCollaborate,
+    linkBase: state.markLinkBase,
+    cardsBeside: state.layout.width === 'wide',
+  }
+  const interactive = state.reviewEnabled && review.load === 'ready'
+  if (!state.wellSeen) return <PageMock skeleton />
   return (
-    <PdfDocumentView
-      key={file.id}
-      src={documentFileUrl(file.id)}
-      picture={state.pagePicture}
-      title={actions.name}
-      page={shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)}
-      highlight={
-        viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
-      }
-      regions={viewerTarget?.regions ?? null}
-      onFindSimilar={state.findSimilar}
-      onLoadError={state.handlePdfFailed}
-      bleed={state.layout.device === 'phone'}
-      pageOverlay={(page) => (
-        <>
-          <ReviewPageLayer page={page} review={review} focused={false} onOpenMark={openReview} />
-          <InlineMarkPeek page={page} review={review} onOpenMark={openReview} />
-        </>
-      )}
-      toolbarLead={state.annotateLead}
-      stageHead={state.drawingTools}
-      className="size-full"
-    />
+    <>
+      <PdfDocumentView
+        key={file.id}
+        src={documentFileUrl(file.id)}
+        picture={state.pagePicture}
+        title={actions.name}
+        page={shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)}
+        highlight={
+          viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
+        }
+        regions={viewerTarget?.regions ?? null}
+        focus={plan.focus}
+        onViewport={(viewport) => setViewPage(viewport.page)}
+        onFindSimilar={state.findSimilar}
+        onLoadError={state.handlePdfFailed}
+        bleed={state.layout.device === 'phone'}
+        pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
+        toolbarLead={<PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
+        stageHead={
+          state.toolInHand === 'measure' ? (
+            <PlanMeasure review={review} page={viewPage} touch={state.layout.device !== 'pointer'} calibration={calibration} />
+          ) : undefined
+        }
+        className="size-full"
+      />
+      {interactive && <PlanCardSheet calibration={calibration} {...marks} />}
+    </>
   )
 }
 

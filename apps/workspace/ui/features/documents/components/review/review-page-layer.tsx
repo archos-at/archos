@@ -165,7 +165,6 @@ export function ReviewPageLayer({
   page,
   review,
   focused,
-  onOpenMark,
   onPinByKeyboard,
   aim,
   renderThread,
@@ -181,7 +180,6 @@ export function ReviewPageLayer({
   blocked?: boolean
   dimmed?: boolean
   focused: boolean
-  onOpenMark?: (annotationId: string) => void
   onPinByKeyboard?: () => void
   aim?: { y: number; key: number } | null
   renderThread?: (anchor: CardAnchor) => JSX.Element | null
@@ -269,16 +267,13 @@ export function ReviewPageLayer({
   const agentThinking = agent.asks.some((ask) => ask.status === 'thinking')
   const onPin = useCallback(
     (annotationId: string, byKeyboard: boolean) => {
-      if (!focused) {
-        onOpenMark?.(annotationId)
-        return
-      }
+      if (!focused) return
       const opening = annotationId !== selectedId
       if (opening && byKeyboard) onPinByKeyboard?.()
       setDraft(null)
       select(opening ? annotationId : null)
     },
-    [focused, onOpenMark, onPinByKeyboard, selectedId, setDraft, select]
+    [focused, onPinByKeyboard, selectedId, setDraft, select]
   )
 
   const backToNavigate = (pointerType: string) => {

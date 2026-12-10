@@ -413,23 +413,24 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   a 404 reads as gone with the way out, whatever was open before.
 - **A photo is a page.** A JPG, PNG or WebP is drawn by the same viewer as a
   PDF, as a document of one page (`isPagePicture`, `bff/documents/preview-types.ts`,
-  the three the file service draws as one page): the zoom pill, the pinch, the
-  „Anmerken“ lead and the review come with it, and its marks are a PDF's marks.
+  the three the file service draws as one page): the zoom pill, the pinch and
+  „Anmerkung“ come with it, and its marks are a PDF's marks.
   The browser hands pdf.js the picture inside a one-page PDF it writes as it
   opens it (`ui/features/knowledge/lib/picture-page.ts`): a grey or RGB JPEG
   keeps its own bytes, turned on the page as its EXIF orientation says; any other
   is decoded and kept lossless, at most 4096 × 4096 drawn. Nothing is converted
   or stored; `/api/documents/{id}/file` serves the picture as it is. GIF, BMP,
   SVG and TIFF keep the browser's `<img>`.
-- **A drawing says what it can do, on the drawing.** Over the head of a drawing
-  the review can measure (`tape.available`: a PDF drawing, the person may set
-  marks) floats one strip, „Messen · Raumfläche · Zählen“ (`drawing-tools.tsx`,
-  the PDF viewer's `stageHead`), at every width but not on a phone, which has
-  no measuring. Each opens the review in one
-  click with the tape in hand in that mode: distance, room, count. The tools used
-  to appear only after „Anmerken“ or the review button, so nothing on the page
-  said they existed. The header keeps its one shape; comparing Fassungen stays the
-  „Ersetzt … · Änderungen zeigen“ row under it. Preview:
+- **Two words on the plan.** The viewer's pill carries „Messen“ and
+  „Anmerkung“ (`document-view/plan-tools.tsx`, its `toolbarLead`): „Anmerkung“
+  wherever the reader may set marks, „Messen“ beside it on a drawing
+  (`tape.available`) at every width but not on a phone, which has no measuring.
+  Each takes its tool in hand on the page and a second press lays it down; no
+  word opens another view. The tape's head (`MeasureStack`) floats over the
+  page while „Messen“ is in hand. The pins are live: a press opens the thread
+  beside the pin, or from the bottom on a narrow view, and Escape steps back
+  one thing at a time. The header keeps its one shape; comparing Fassungen
+  stays the „Ersetzt … · Änderungen zeigen“ row under it. Preview:
   `/dev/drawing-tape?variant=preview`.
 
 ## The card of a document that is still being read

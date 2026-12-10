@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { installLayoutObservers } from '@/test-utils/layout-observers'
+import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 
 import { FilePreviewDialog } from './file-preview-dialog'
+
+const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [{ items: [] }], destroyed: 0 }))
+vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -90,5 +95,37 @@ describe('FilePreviewDialog focus handling', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(document.activeElement?.isConnected).toBe(true)
+  })
+})
+
+describe('Escape in the dialog', () => {
+  it('lays the tool in hand down first, and closes the document only when nothing is held', async () => {
+    const restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, intersecting: true })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      const body = url.endsWith('/annotations')
+        ? { annotations: [], canAnnotate: true }
+        : url.endsWith('/preview')
+          ? { url: 'https://example.test/plan.pdf', contentType: 'application/pdf' }
+          : null
+      return { ok: body !== null, status: body ? 200 : 404, json: async () => body ?? {} } as Response
+    })
+    try {
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Open plan.pdf' }))
+      fireEvent.click(await screen.findByTestId('inline-annotate'))
+      expect(screen.getByTestId('inline-annotate')).toHaveAttribute('aria-pressed', 'true')
+
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.getByTestId('inline-annotate')).toHaveAttribute('aria-pressed', 'false')
+
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    } finally {
+      restoreLayout()
+      vi.restoreAllMocks()
+    }
   })
 })

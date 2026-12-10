@@ -1,10 +1,8 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useRef } from 'react'
+import { useImperativeHandle, useRef, type JSX, type KeyboardEvent, type Ref } from 'react'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
-import { ReviewDoor } from './review-door'
 import type { DocumentViewProps } from './document-view-props'
 import { useDocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
@@ -15,18 +13,26 @@ import { ViewDownloadFailure, ViewStatus } from './view-status'
 
 export type { DocumentViewProps } from './document-view-props'
 
-export interface DocumentViewHostProps extends DocumentViewProps {
-  placeLabel?: string
+export interface DocumentViewHandle {
+  stepBack: () => boolean
 }
 
-export function DocumentView({ placeLabel, ...props }: DocumentViewHostProps): JSX.Element {
+export interface DocumentViewHostProps extends DocumentViewProps {
+  placeLabel?: string
+  ref?: Ref<DocumentViewHandle>
+}
+
+export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.Element {
   const root = useRef<HTMLDivElement | null>(null)
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
+  const { stepBack } = state.plan
+  useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div
       ref={root}
       data-testid="document-view"
+      onKeyDown={(event) => stepBackOnEscape(event, stepBack)}
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}
@@ -40,7 +46,6 @@ export function DocumentView({ placeLabel, ...props }: DocumentViewHostProps): J
         {layout.width === 'wide' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
       </div>
       {layout.width === 'narrow' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
-      <ReviewDoor state={state} />
       <SimilarPassagesDialog
         request={state.similarAsk}
         source={{ src: documentFileUrl(state.file.id), fileName: state.actions.name, title: state.actions.name }}
@@ -48,4 +53,12 @@ export function DocumentView({ placeLabel, ...props }: DocumentViewHostProps): J
       />
     </div>
   )
+}
+
+function stepBackOnEscape(event: KeyboardEvent<HTMLElement>, stepBack: () => boolean): void {
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+  if (!stepBack()) return
+  event.preventDefault()
+  event.stopPropagation()
 }

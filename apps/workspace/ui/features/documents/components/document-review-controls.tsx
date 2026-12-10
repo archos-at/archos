@@ -374,7 +374,7 @@ export function DocumentReviewControls({
                     data-testid="document-review-approve-open-marks-link"
                     onClick={openMarks.onOpen}
                   >
-                    {t('annotations.openInReview')}
+                    {t('annotations.showOnPage')}
                   </Button>
                 </>
               )}
