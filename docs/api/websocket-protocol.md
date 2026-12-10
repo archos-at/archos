@@ -643,10 +643,15 @@ bounding box as `{page, x, y, w, h, annotation_id?}` instead (`forServer` in
 `turn-socket.ts`, which a headless sender's socket shares). The server still reads that box from a tab
 older than it, as the four corners of the box.
 
-What the turn does with them (`turn/payload.py`, `core/prompt.py`):
-the system prompt gains a „Fokusbereich“ section naming the document, page and
-the outline's bounding box in words, and telling the model to look at exactly that crop
-(`look` with `region=[x, y, w, h]`) before it answers. With
+What the turn does with them (`turn/payload.py`, `core/prompt.py`,
+`tools/look/place_look.py`): before the first model call, the turn looks at the
+place itself and hands the model that `look` already answered, after the question:
+the place outlined in blue with its surroundings (grown by a fifth of each side,
+at least 3 % of the page), everything outside the outline dimmed toward white, the
+printed text whose centre lies inside the outline, and the whole page at 768 px with
+the place outlined, which uses up no look. The turn note's „Fokusbereich“ section
+names the document, page and bounding box in words and says the place is shown, so
+the model calls `look` only to see more. With
 `reply_in_thread`, it is told it was asked in that mark's thread and to answer
 there with `canvas__reply`: nothing is posted on the model's behalf. Such a
 turn runs with no restricted folder in scope, because a thread is read by
