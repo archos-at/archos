@@ -191,6 +191,14 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   text and a locator of the whole page. The model answers in its first call instead of spending
   one on looking, and the look's step streams at once. The pair is stored like any tool round,
   so the next turn's prefix keeps it byte for byte.
+- **The answer carries its places; it does not point them out in a round.** With a document
+  open, the turn note asks the answer to name each spot as `:place[A]{page=… x=… y=… w=… h=…}`
+  (a point without `w` and `h`) where its sentence names it (`core/prompt.answer_places_line`).
+  Settle keeps each letter's first place as a lettered `answer` item on that document's look
+  card (`tools/look/cards.place_answer_places`), so the letters stay with the message; the
+  dialect leaves a letter with no place as plain text (`answer_dialect`, repair
+  `place_unread`). `canvas__highlight` and `canvas__point` show everyone in the document a spot
+  only when the person asks, so naming a place costs no extra model call.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
   typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open

@@ -75,6 +75,26 @@ class TestWhatItSays:
     def test_a_box_alone_asks_for_no_reply(self):
         assert "canvas__reply" not in focus_region_block(_state(focus_region=IN_A_THREAD), CANVAS_NAMES)
 
+    def test_it_says_how_the_answer_names_the_spots_it_points_to(self):
+        block = focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES)
+
+        assert ":place[A]{page=2 x=0.412 y=0.220 w=0.050 h=0.040}" in block
+        assert "the selected place itself needs no mark" in block
+        assert "`:place[" not in focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), ["read_file"])
+
+    def test_it_points_the_room_only_when_the_person_asks(self):
+        block = focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES)
+
+        assert "`canvas__highlight` or `canvas__point` only when the person asks" in block
+
+    def test_an_open_document_without_a_place_asks_for_place_marks_too(self):
+        rendered = _render(focus_file_name="Grundriss_EG.pdf")
+
+        assert "`:place[A]{page=2 x=0.430 y=0.240}`" in rendered
+        assert "selected place" not in rendered
+        assert rendered.count(":place[A]{page=2 x=0.412") == 1
+        assert _render(focus_file_name="Grundriss_EG.pdf", focus_region=REGION).count(":place[A]{page=2 x=0.412") == 1
+
     def test_a_model_that_cannot_see_is_told_not_to_guess(self):
         assert "do not guess" in focus_region_block(_state(focus_region=REGION), CANVAS_NAMES)
 

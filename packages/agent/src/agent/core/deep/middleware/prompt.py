@@ -33,6 +33,7 @@ from agent.core.deep.stack import BuildContext
 from agent.core.prompt import AGENT_DIR
 from agent.core.prompt import PROMPTS_DIR
 from agent.core.prompt import answer_excerpt_block
+from agent.core.prompt import answer_places_line
 from agent.core.prompt import focus_file_path
 from agent.core.prompt import focus_region_block
 from agent.core.prompt import record_static_prompt_metadata
@@ -214,7 +215,14 @@ def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
         f"## Open file: **{turn.focus_file_name}**" + (f" ({label})" if label else "") + (f", `{path}`" if path else "")
     )
     where = _IN_MEINE_ABLAGE if personal else ""
-    return f"{head}{where}\nA bare reference in the message („dieses Dokument“, „das PDF“, „it“) means this file."
+    places = (
+        f"\n{answer_places_line(selected=False)}"
+        if "look" in tool_names and getattr(turn, "focus_region", None) is None
+        else ""
+    )
+    return (
+        f"{head}{where}\nA bare reference in the message („dieses Dokument“, „das PDF“, „it“) means this file.{places}"
+    )
 
 
 def recalled_notes(turn: Any) -> str | None:

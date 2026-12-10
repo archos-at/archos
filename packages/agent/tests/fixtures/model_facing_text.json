@@ -5353,7 +5353,7 @@
           "type": "object"
         },
         "LookItem": {
-          "description": "One place on the document: a look the agent took, or a box or pointer it showed the room (`reference`).",
+          "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer names by its letter (`answer`).",
           "properties": {
             "frame": {
               "default": "page",
@@ -5394,12 +5394,27 @@
               "description": "A reference's label, as the room saw it",
               "title": "Label"
             },
+            "letter": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z]$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The letter the answer names an `answer` place by, A, B, … in this message only",
+              "title": "Letter"
+            },
             "origin": {
               "default": "look",
-              "description": "`look`: the agent looked here; `reference`: the agent pointed the room here",
+              "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`",
               "enum": [
                 "look",
-                "reference"
+                "reference",
+                "answer"
               ],
               "title": "Origin",
               "type": "string"
@@ -7424,10 +7439,17 @@
             "constraints": [
               "default \"look\""
             ],
-            "description": "`look`: the agent looked here; `reference`: the agent pointed the room here",
+            "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`",
             "name": "origin",
             "required": false,
-            "type": "\"look\" | \"reference\""
+            "type": "\"look\" | \"reference\" | \"answer\""
+          },
+          {
+            "constraints": [],
+            "description": "The letter the answer names an `answer` place by, A, B, … in this message only",
+            "name": "letter",
+            "required": false,
+            "type": "string"
           },
           {
             "constraints": [
@@ -12140,7 +12162,7 @@
     }
   },
   "tool:chat:canvas__highlight": {
-    "description": "Shows everyone in the document a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg 1,10 m“. For what your answer refers to; disappears when it is finished. Look first with `look`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+    "description": "Shows everyone in the document a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg 1,10 m“, when the person asks you to show it to them; a spot your answer names goes in the answer as `:place` instead. Disappears when your answer is finished. Look first with `look`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
     "schema": {
       "properties": {
         "document": {

@@ -13,6 +13,8 @@ from agent.cards.look_card import MAX_LOOK_ITEMS
 from agent.cards.models import answer_card_adapter
 from agent.cards.registry import extend_or_add
 from agent.cards.registry import get_card_registry
+from agent.common.answer_places import AnswerPlace
+from agent.common.answer_places import answer_places
 from agent.common.page_region_words import where_on_the_page
 from agent.common.retrieval_status import emit_look_step
 
@@ -225,20 +227,52 @@ def place_look_cards(held: Sequence[dict[str, Any]], cited: Iterable[Any] = ()) 
     except Exception:  # noqa: BLE001 - cards are an enhancement, never the answer
         logger.warning("Could not decide which looks the answer relies on", exc_info=True)
         return 0
-    landed = 0
-    for entry in kept:
-        document, key = entry["document"], _document_key(entry["document"])
+    return sum(_land(registry, entry["document"], entry["item"]) for entry in kept)
 
-        def owns(card: dict[str, Any], key: str = key) -> bool:
-            return card.get("type") == CARD_TYPE and _document_key(card.get("document") or {}) == key
 
-        def build(items: list[dict[str, Any]], document: dict[str, Any] = document) -> dict[str, Any]:
-            card = {"type": CARD_TYPE, "document": document, "items": items}
-            return answer_card_adapter.validate_python(card).model_dump(exclude_none=True)
+def _land(registry: Any, document: dict[str, Any], item: dict[str, Any]) -> bool:
+    key = _document_key(document)
 
-        if extend_or_add(registry, entry["item"], owns=owns, build=build, max_items=MAX_LOOK_ITEMS) is not None:
-            landed += 1
-    return landed
+    def owns(card: dict[str, Any]) -> bool:
+        return card.get("type") == CARD_TYPE and _document_key(card.get("document") or {}) == key
+
+    def build(items: list[dict[str, Any]]) -> dict[str, Any]:
+        card = {"type": CARD_TYPE, "document": document, "items": items}
+        return answer_card_adapter.validate_python(card).model_dump(exclude_none=True)
+
+    return extend_or_add(registry, item, owns=owns, build=build, max_items=MAX_LOOK_ITEMS) is not None
+
+
+def _answer_item(place: AnswerPlace) -> dict[str, Any] | None:
+    item: dict[str, Any] = {"origin": "answer", "letter": place.letter, "page": place.page, "frame": "page"}
+    if place.point is not None:
+        return {**item, "scope": "point", "point": [round(share, 4) for share in place.point]}
+    box = clamp_region(place.region)
+    return {**item, "scope": "region", "region": box, "where": _where(box)} if box is not None else None
+
+
+def _place_document(place: AnswerPlace, looked: dict[str, dict[str, Any]], focus: str | None) -> dict[str, Any] | None:
+    named = place.document or focus
+    if named and (document := looked.get(_key(named.rsplit("/", 1)[-1]))):
+        return document
+    return next(iter(looked.values())) if place.document is None and len(looked) == 1 else None
+
+
+def _land_place(registry: Any, place: AnswerPlace, looked: dict[str, dict[str, Any]], focus: str | None) -> bool:
+    document, item = _place_document(place, looked, focus), _answer_item(place)
+    return document is not None and item is not None and _land(registry, document, item)
+
+
+def place_answer_places(content: str, held: Sequence[dict[str, Any]], focus: str | None = None) -> int:
+    registry = get_card_registry()
+    if registry is None or not held:
+        return 0
+    try:
+        looked = {_key(e["document"].get("name")): e["document"] for e in held if e["item"]["origin"] == "look"}
+        return sum(_land_place(registry, place, looked, focus) for place in answer_places(content))
+    except Exception:  # noqa: BLE001 - the letters on the page are never worth the answer
+        logger.warning("The places the answer names could not be kept with it", exc_info=True)
+        return 0
 
 
 def drawing_value_status(
