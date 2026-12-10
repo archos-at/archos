@@ -17,10 +17,20 @@ Outline = tuple[tuple[float, float], ...]
 
 _BOX_KEYS = ("x", "y", "w", "h")
 _EDGE_EPSILON = 1e-6
+_ON_ONE_LINE = 1e-12
 
 
 def _edge(value: float) -> float:
-    return round(min(1.0, value), 6)
+    return min(1.0, round(value, 12))
+
+
+def _on_one_line(points: list[list[float]]) -> bool:
+    origin = points[0]
+    far = next((point for point in points if point != origin), None)
+    if far is None:
+        return True
+    dx, dy = far[0] - origin[0], far[1] - origin[1]
+    return all(abs(dx * (y - origin[1]) - dy * (x - origin[0])) <= _ON_ONE_LINE for x, y in points)
 
 
 def box_outline(x: float, y: float, w: float, h: float) -> list[list[float]]:
@@ -28,7 +38,7 @@ def box_outline(x: float, y: float, w: float, h: float) -> list[list[float]]:
         raise ValueError("a box is x and y from 0 to 1 and w and h above 0 up to 1, as shares of the page")
     if x + w > 1 + _EDGE_EPSILON or y + h > 1 + _EDGE_EPSILON:
         raise ValueError("the box reaches past the page: x + w and y + h are at most 1")
-    left, top = round(x, 6), round(y, 6)
+    left, top = x, y
     right, bottom = _edge(x + w), _edge(y + h)
     return [[left, top], [right, top], [right, bottom], [left, bottom]]
 
@@ -65,7 +75,7 @@ class FocusRegion(WireModel):
 
     @model_validator(mode="after")
     def _has_an_area(self) -> FocusRegion:
-        if self.w <= 0 or self.h <= 0:
+        if _on_one_line(self.points):
             raise ValueError("the region has no area: its points lie on one line")
         return self
 

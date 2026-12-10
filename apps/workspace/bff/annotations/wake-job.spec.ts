@@ -47,7 +47,8 @@ import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { onWakeEnded } from './attention'
 import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
-import { cornersOfBox, type PagePoint } from './measure-shapes'
+import { cornersOfBox, spansAnArea, type PagePoint } from './measure-shapes'
+import { markRegion } from './types'
 import { MAX_WAKE_WAITS, runAgentWake, waitAfter, WAKE_REQUIRES } from './wake-job'
 import { countWakes, findWake, handBackDelegation, settleWake } from './wake-repository'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from './wake-ids'
@@ -182,6 +183,20 @@ describe('a wake that runs', () => {
       points: cornersOfBox(0.46, 0.46, 0.08, 0.08),
       annotation_id: MARK_ID,
     })
+  })
+
+  it('hands a free shape whose points lie on one line over as the box around it, which the agent accepts', async () => {
+    const flat: PagePoint[] = [
+      [0.1, 0.2],
+      [0.4, 0.2],
+      [0.6, 0.2],
+    ]
+    const mark = { ...MARK, shape: 'polygon' as const, points: flat, w: null, h: null }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(mark)
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+    const sent = (sentRequest().message.focus_region?.points ?? []) as PagePoint[]
+    expect(sent).toEqual(cornersOfBox(...markRegion(mark)))
+    expect(spansAnArea(sent)).toBe(true)
   })
 
   it('opens the socket headless, with the signed envelope naming the person and their thread', async () => {
