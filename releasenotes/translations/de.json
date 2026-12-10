@@ -3712,6 +3712,10 @@
     "de": "Messungen in einer Zeichnung werden jetzt aufsummiert: Die Liste gespeicherter Messungen zeigt die Gesamtlängen und -flächen. Bei einer gemessenen Fläche wird auch ihr Umfang angezeigt, und bei einer gemessenen Strecke sehen Sie, ob das auf dem Plan angegebene Maß damit übereinstimmt."
   },
   {
+    "en": "Measuring a drawing through a connected assistant no longer changes how {productName} sorts that page's symbols: only a count you ask for in the chat keeps a sorting for the next question.",
+    "de": "Das Messen einer Zeichnung über einen verbundenen Assistenten ändert nicht mehr, wie {productName} die Symbole auf dieser Seite sortiert: Nur eine im Chat angeforderte Zählung behält die Sortierung für die nächste Frage bei."
+  },
+  {
     "en": "Measuring on a PDF drawing now works anywhere on the sheet, so you can measure several areas in a row; points still snap to corners and lines when close, and holding Ctrl (Cmd on a Mac) places a point exactly where the pointer is.",
     "de": "Das Messen auf einer PDF-Zeichnung funktioniert jetzt überall auf dem Blatt, sodass Sie mehrere Bereiche hintereinander messen können. Punkte rasten weiterhin in der Nähe von Ecken und Linien ein. Wenn Sie Strg (Cmd auf einem Mac) gedrückt halten, setzen Sie einen Punkt genau an der Position des Mauszeigers."
   },
