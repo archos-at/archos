@@ -104,7 +104,7 @@ describe('LookCard', () => {
     expect(screen.getByTestId('look-explanation')).not.toHaveTextContent('oben rechts')
   })
 
-  test('a card that holds only counts draws no row in the chat: its rings belong on the plan', () => {
+  test('a card that holds only counts still shows in the chat, until the plan draws its rings', () => {
     const rings = [{ region: [0.1, 0.2, 0.01, 0.01] }, { region: [0.5, 0.6, 0.01, 0.01], unsure: true }]
     const card = lookCardSchema.parse({
       document: DOCUMENT,
@@ -113,7 +113,7 @@ describe('LookCard', () => {
     })
     expect(card.counts?.[0]?.rings.map((ring) => ring.unsure)).toEqual([false, true])
     render(<AnswerCardView card={{ ...card, type: 'look' }} index={0} />)
-    expect(screen.queryByTestId('look-card')).not.toBeInTheDocument()
+    expect(screen.getByTestId('look-card')).toHaveTextContent(DOCUMENT.name)
   })
 
   test('an item that names its Fassung is drawn from that Fassung, not the current one', () => {

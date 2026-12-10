@@ -445,7 +445,6 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
   }
 
   if (card.type === 'look') {
-    if (card.items.length === 0) return null
     return (
       <FadeIn distance={6}>
         <LookCard document={card.document} items={card.items} />

@@ -55,6 +55,42 @@ def test_a_count_the_answer_does_not_state_keeps_no_rings(registry, said):
     assert _cards(registry) == []
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Auf Seite 2 sind 6 Steckdosen.",
+        "Plan 2 zeigt das Erdgeschoss. Dort sind 6 Steckdosen.",
+        "Im 2. OG sind 6 Steckdosen.",
+    ],
+)
+def test_a_page_storey_or_other_number_beside_the_count_is_no_stated_count(registry, said):
+    note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS)
+
+    assert place_counts(said, take_counts()) == 0
+
+
+POINTED_AT = (0.7, 0.7, 0.01, 0.01)
+
+
+def test_the_symbol_pointed_at_is_ringed_first_when_the_answer_counts_it(registry):
+    note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, POINTED_AT, SOCKETS.boxes, 2, looked_for="Steckdose"))
+
+    assert place_counts("Mit der gezeigten sind es 3 Steckdosen.", take_counts()) == 1
+    [count] = _cards(registry)[0]["counts"]
+    assert count["total"] == 3
+    assert [ring["region"] for ring in count["rings"]][:2] == [list(POINTED_AT), [0.1, 0.2, 0.01, 0.01]]
+
+
+@pytest.mark.parametrize(("said", "landed"), [("Es sind 3 Steckdosen.", 0), ("Es sind 2 Steckdosen.", 1)])
+def test_a_legend_sample_pointed_at_is_never_counted_or_ringed(registry, said, landed):
+    sample = Count(1, POINTED_AT, SOCKETS.boxes, 2, looked_for="Steckdose", example_in_legend=True)
+    note_count(PLAN_ID, "EG_Elektro.pdf", sample)
+
+    assert place_counts(said, take_counts()) == landed
+    rings = [ring["region"] for card in _cards(registry) for ring in card["counts"][0]["rings"]]
+    assert list(POINTED_AT) not in rings
+
+
 def test_a_count_made_again_replaces_the_first_and_two_counts_summed_both_land(registry):
     doors = Count(2, None, ((0.4, 0.4, 0.02, 0.02),) * 3, 3, looked_for="Tür")
     note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, ((0.1, 0.1, 0.01, 0.01),), 1, looked_for="Steckdose"))
