@@ -88,7 +88,9 @@ Fassungen or sit on two shelves.
   box around half the sheet finds everything and places nothing. The bar is 90 % of what was found.
 - **False changes.** A reported place that finds no change. Counted per sheet, and on the unchanged re-exports
   separately.
-- **Counted twice.** A change that two or more reported places find. The bar is 0: one change is one row.
+- **Counted twice.** A change that two or more reported places list. A place lists the true change nearest to it
+  among those it finds, so two neighbouring changes listed once each count once each. The bar is 0: one change is
+  one row.
 - **Redrawn.** `g10-redrawn` moves every line of the building and leaves its texts, so most of the page changed. Its
   truth lists no change and names the page redrawn; an engine scores right on it only when it lists nothing there.
 - **Guard named.** Only engine 1 names a guard on what it reports.
