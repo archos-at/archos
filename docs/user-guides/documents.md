@@ -669,17 +669,13 @@ People assigned to the older document, and whoever uploaded it, get a note in th
 inbox when a newer Fassung is linked or uploaded over it, if they
 may open the newer one (see „The inbox“ in the chat guide).
 
-### ARCHOS notices a new Fassung
+### ARCHOS adds nothing unasked
 
-When a document becomes the newer Fassung of another, ARCHOS can compare the
-pages that changed on its own and leave **proposed marks** where something
-moved, in the name of the person whose upload or link made the Fassung. Each
-mark waits for a person to take it over or dismiss it. That person gets one
-message in the document's chat and one inbox row, which opens the Prüfansicht at
-the first mark. Your organization's operator switches this on; with it off, nothing is compared
-until someone opens
-**Vergleichen**
-([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md)).
+ARCHOS writes nothing on a document unless someone asked. A new Fassung or a
+new upload is not checked by the agent on its own; what changed between two
+Fassungen is shown as the change list, which is measured from the drawings, and
+**Vergleichen** compares two Fassungen when you ask. Proposed marks ARCHOS left
+on documents earlier stay where they are, to take over or dismiss.
 
 ### Anmerkungen from an earlier Fassung, and the Protokoll
 
