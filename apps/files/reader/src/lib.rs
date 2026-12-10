@@ -22,6 +22,7 @@ const CONTENT_EXPANSION: u64 = 10;
 const READING_OVERHEAD: u64 = 16 << 20;
 
 pub use footprint::Footprint;
+use footprint::Shrunk;
 pub use geometry::{Rect, SMALLEST_PART};
 pub use image::ImageError;
 pub use pdf::{Linework, Stroke};
@@ -210,7 +211,8 @@ impl Pdf {
     pub fn footprint(&self, number: u32) -> Result<Footprint, PageError> {
         let parsed = self.parsed_again(number)?;
         let (page, _) = source(&parsed, number)?;
-        guarded(number, || footprint::measured(page, &InterpreterCache::new()))
+        let file: &[u8] = parsed.data().as_ref();
+        guarded(number, || footprint::measured(page, &InterpreterCache::new(), file))
     }
 
     pub fn reading_bytes(&self) -> u64 {
@@ -238,13 +240,11 @@ impl Pdf {
     }
 
     pub fn render_measured(&self, number: u32, footprint: &Footprint, part: Option<Rect>, long_side: u32) -> Result<Raster, PageError> {
-        let parsed = self.parsed_again(number)?;
+        let canvas = footprint.canvas(part, long_side).ok_or(PageError::TooLarge(number))?;
+        let shrunk = footprint.shrunk(canvas);
+        let parsed = if shrunk.is_empty() { self.parsed_again(number)? } else { self.parsed_shrunk(number, &shrunk)? };
         let (page, _) = source(&parsed, number)?;
-        let drawn = match part {
-            None => guarded(number, || render::render(page, footprint, long_side))?,
-            Some(shares) => guarded(number, || render::render_part(page, footprint, shares, long_side))?,
-        };
-        drawn.ok_or(PageError::TooLarge(number))
+        guarded(number, || render::drawn(page, footprint, canvas))?.ok_or(PageError::TooLarge(number))
     }
 
     pub fn words(&self, number: u32, shares: Option<Rect>) -> Result<Words, PageError> {
@@ -266,6 +266,12 @@ impl Pdf {
     fn parsed_again(&self, number: u32) -> Result<Parsed, PageError> {
         let data = self.parsed.data().clone();
         guarded(number, || Parsed::new(data))?.map_err(|_| not_opened_again(number))
+    }
+
+    fn parsed_shrunk(&self, number: u32, shrunk: &[Shrunk]) -> Result<Parsed, PageError> {
+        let mut file = AsRef::<[u8]>::as_ref(self.parsed.data()).to_vec();
+        guarded(number, || render::shrunk_in(&mut file, shrunk))?;
+        guarded(number, || Parsed::new(file))?.map_err(|_| not_opened_again(number))
     }
 }
 

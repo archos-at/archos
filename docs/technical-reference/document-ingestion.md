@@ -330,7 +330,8 @@ before it starts, in arrival order:
   drawing, and the footprint counts its paths and glyphs by height on the page,
   each embedded picture by its pixels and how it decodes (a JPEG to its
   components, a JPEG 2000 or progressive JPEG with its coefficients, a 1-bit
-  scan unpacked to a byte a pixel), and its soft masks. A page whose content
+  scan unpacked to a byte a pixel, a colour key with every sample unpacked
+  to two bytes and a mask beside them), and its soft masks. A page whose content
   would hold more than 48 MiB of drawing state at once is drawn in up to 64
   horizontal bands, each from the same parsed page; the renderer skips what
   lies outside a band. Drawing then claims the worst band, the pictures it
@@ -339,6 +340,14 @@ before it starts, in arrival order:
   JPEG is decoded straight to a half, a quarter or an eighth of its width when
   that still covers the size it is drawn at; any other picture is decoded whole
   and claims that.
+- A grey or RGB baseline JPEG embedded in a PDF is shrunk the same way before
+  the page is drawn, as the renderer decodes every picture whole, and further
+  until it holds at most 2^25 pixels however large it is drawn (an orthophoto
+  drawn metres wide behind a site plan shows a small window of itself, blurred
+  rather than decoded whole). The drawing works from a copy of the file in
+  which that picture's bytes are replaced by the smaller JPEG, and claims the
+  copy and the shrinking. A picture with its own soft mask, an indexed colour
+  space or decode parameters is decoded whole.
 - A page drawn for the models keeps four times its JPEGs claimed until the
   model has answered.
 
@@ -349,9 +358,9 @@ working set (`memory.current` less inactive file pages) is above seven eighths
 of the limit, so memory no claim counts still cannot push the pod over.
 
 What a footprint does not bound is a single embedded picture larger than the
-pod: the renderer decodes an embedded picture whole before it scales it, so a
-JPEG of well over 100 million pixels inside a PDF runs alone and needs its
-decoded size. `reader/tests/peaks.rs` and `memory/tests` measure peak memory for
+pod that cannot be shrunk: a progressive or CMYK JPEG, a JPEG 2000 or a
+compressed bitmap of well over 100 million pixels inside a PDF runs alone and
+needs its decoded size. `reader/tests/peaks.rs` and `memory/tests` measure peak memory for
 the worst pages and a bulk read at full concurrency on every pull request.
 
 The service keeps the system allocator. On that bulk read every allocator
