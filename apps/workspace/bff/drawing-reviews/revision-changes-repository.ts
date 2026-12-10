@@ -1,14 +1,22 @@
 import 'server-only'
-import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
-import { revisionChanges, type NewRevisionChange, type RevisionChangeRow } from '@/lib/db/schema/revision-changes'
+import {
+  MAX_CHANGES_PER_PAGE,
+  revisionChanges,
+  type NewRevisionChange,
+  type RevisionChangeRow,
+} from '@/lib/db/schema/revision-changes'
 import { withTenant } from '@/lib/db/tenant-context'
-
-export const MAX_CHANGES_READ = 2_000
 
 export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'createdAt' | 'updatedAt'>
 
-/** The changes of one page pair as the engine found them this run: each kept by its place in reading order, none twice. */
+/** A link set on the change found at this place holds only while the place still holds that change. */
+const sameChange = (column: AnyPgColumn) =>
+  sql`CASE WHEN ${revisionChanges.kind} = excluded.kind AND ${revisionChanges.newerBox} = excluded.newer_box THEN ${column} END`
+
+/** The changes of one page pair as the engine found them this run: each kept by its place in reading order, none twice, none left from a run before. */
 export async function saveChanges(
   organizationId: string,
   comparisonId: string,
@@ -20,7 +28,7 @@ export async function saveChanges(
       const stale = and(
         eq(revisionChanges.organizationId, organizationId),
         eq(revisionChanges.comparisonId, comparisonId),
-        gte(revisionChanges.foundAt, changes.length),
+        notInArray(revisionChanges.foundAt, changes.map((change) => change.foundAt)),
         isNull(revisionChanges.fromAnnotationId)
       )
       await tx.delete(revisionChanges).where(stale)
@@ -32,6 +40,8 @@ export async function saveChanges(
         .onConflictDoUpdate({
           target: [revisionChanges.comparisonId, revisionChanges.foundAt],
           set: {
+            annotationId: sameChange(revisionChanges.annotationId),
+            declaredRow: sameChange(revisionChanges.declaredRow),
             newerBox: sql`excluded.newer_box`,
             olderBox: sql`excluded.older_box`,
             kind: sql`excluded.kind`,
@@ -50,6 +60,7 @@ export async function saveChanges(
   )
 }
 
+/** The changes of the pages read, every one: a page holds at most MAX_CHANGES_PER_PAGE, so the bound never cuts one. */
 export async function listChanges(organizationId: string, comparisonIds: readonly string[]): Promise<RevisionChangeRow[]> {
   if (comparisonIds.length === 0) return []
   return withTenant({ organizationId }, () =>
@@ -58,6 +69,6 @@ export async function listChanges(organizationId: string, comparisonIds: readonl
       .from(revisionChanges)
       .where(and(eq(revisionChanges.organizationId, organizationId), inArray(revisionChanges.comparisonId, [...comparisonIds])))
       .orderBy(revisionChanges.comparisonId, revisionChanges.foundAt)
-      .limit(MAX_CHANGES_READ)
+      .limit(comparisonIds.length * MAX_CHANGES_PER_PAGE)
   )
 }

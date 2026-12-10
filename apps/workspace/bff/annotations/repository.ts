@@ -31,7 +31,7 @@ import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoin
 import type { AnnotationAnchor } from './viewpoint-wire'
 import type { BcfSourceWord } from './bcf-import-wire'
 import { latestViewpoints } from './viewpoint-repository'
-import { floorOf } from './sheet-number-floor'
+import { floorOf } from '@/lib/db/schema/annotation-number-floors'
 import { listNotes, listReplies } from './thread-reads'
 
 export interface CarryLink {

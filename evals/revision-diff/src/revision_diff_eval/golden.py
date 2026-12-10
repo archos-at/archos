@@ -60,9 +60,13 @@ class Pair:
     marks: tuple[AskedMark, ...] = ()
     page_mm: tuple[float, float] = (0.0, 0.0)
     notes: tuple[str, ...] = field(default=())
+    redrawn: tuple[int, ...] = ()
 
     def as_json(self) -> str:
-        return json.dumps(asdict(self), indent=1, ensure_ascii=False) + "\n"
+        data = asdict(self)
+        if not self.redrawn:
+            del data["redrawn"]
+        return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 
     @classmethod
     def from_json(cls, text: str) -> Pair:
@@ -71,6 +75,7 @@ class Pair:
         data["marks"] = tuple(AskedMark(**{**m, "box": tuple(m["box"])}) for m in data["marks"])
         data["page_mm"] = tuple(data["page_mm"])
         data["notes"] = tuple(data.get("notes", ()))
+        data["redrawn"] = tuple(data.get("redrawn", ()))
         pair = cls(**data)
         pair.check()
         return pair
@@ -78,6 +83,10 @@ class Pair:
     def check(self) -> None:
         if self.null and self.changes:
             raise ValueError(f"{self.name}: a null pair holds no change")
+        if self.null and self.redrawn:
+            raise ValueError(f"{self.name}: a null pair redraws no page")
+        if any(change.page in self.redrawn for change in self.changes):
+            raise ValueError(f"{self.name}: a redrawn page lists no change")
         for change in self.changes:
             if change.kind not in KINDS or (change.guard is not None and change.guard not in GUARDS):
                 raise ValueError(f"{self.name}/{change.id}: unknown kind or guard")

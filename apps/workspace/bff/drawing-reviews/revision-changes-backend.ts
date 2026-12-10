@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { CHANGE_GUARDS } from '@/lib/annotations/types'
+import { MAX_CHANGES_PER_PAGE } from '@/lib/db/schema/revision-changes'
 import { ANSWER_STATES } from './changes-wire'
 
 export const REVISION_CHANGES_PATH = '/v1/revision-changes'
@@ -63,7 +64,9 @@ export const declaredSchema = z.object({
 })
 export type Declared = z.infer<typeof declaredSchema>
 
-export const enginePageSchema = z.object({
+const UNREADABLE = { reason: 'unreadable', side: null, count: null } as const
+
+const pageShape = z.object({
   older_page: z.number().int().min(1),
   newer_page: z.number().int().min(1),
   paired_by: z.enum(['number', 'order', 'texts', 'only']),
@@ -82,12 +85,7 @@ export const enginePageSchema = z.object({
       not_compared: z.array(z.string().max(40)).max(10),
     })
     .nullable(),
-  changes: z.array(z.unknown()).transform((rows) =>
-    rows.flatMap((row) => {
-      const parsed = engineChangeSchema.safeParse(row)
-      return parsed.success ? [parsed.data] : []
-    })
-  ),
+  changes: z.array(z.unknown()),
   declared: declaredSchema.nullable(),
   answers: z.array(
     z.object({
@@ -98,7 +96,14 @@ export const enginePageSchema = z.object({
   ),
   more: z.number().int().min(0),
 })
-export type EnginePage = z.infer<typeof enginePageSchema>
+export type EnginePage = Omit<z.infer<typeof pageShape>, 'changes'> & { changes: EngineChange[] }
+
+/** A page whose change rows do not all parse fails as unreadable: listing it short could drop its Brandschutz change. */
+export const enginePageSchema = pageShape.transform((page): EnginePage => {
+  const changes = z.array(engineChangeSchema).max(MAX_CHANGES_PER_PAGE).safeParse(page.changes)
+  if (changes.success) return { ...page, changes: changes.data }
+  return { ...page, state: 'failed', reasons: [UNREADABLE], alignment: null, changes: [], declared: null, answers: [], more: 0 }
+})
 
 const sheetSchema = z.object({ page: z.number().int().min(1), number: z.string().max(40).nullable() })
 export type Sheet = z.infer<typeof sheetSchema>

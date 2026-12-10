@@ -30,6 +30,8 @@ def test_the_engine_does_no_worse_on_the_committed_set_than_its_recorded_baselin
     assert now.guarded_found >= then.guarded_found
     assert now.guard_named >= then.guard_named
     assert now.placed >= then.placed
+    assert now.counted_twice <= then.counted_twice
+    assert now.redrawn_listed <= then.redrawn_listed
     assert now.false_places <= then.false_places
     assert now.null_false_places <= then.null_false_places
     assert now.verdicts_right >= then.verdicts_right

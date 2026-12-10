@@ -24,6 +24,7 @@ export const NARROWING_GROUPS = [
   'changes_linked',
   'changes_unplaced',
   'changes_kept_discussed',
+  'changes_left_discussed',
   'measurements_converted',
   'proposals_converted',
   'inbox_inert',
@@ -149,10 +150,14 @@ async function moveChange(row: Candidate, counts: NarrowingCounts): Promise<void
   const copy = await withTenant(tenant, () =>
     getDb().transaction(async (tx) => {
       const done = row.copied ? null : await copyChange(tx, row, moved)
-      if (row.discussed) await keepAsDefect(tx, row)
+      if (row.discussed && done !== 'changes_unplaced') await keepAsDefect(tx, row)
       return done
     })
   )
+  if (row.discussed && copy === 'changes_unplaced') {
+    counts.changes_left_discussed += 1
+    return
+  }
   if (copy) counts[copy] += 1
   if (row.discussed) counts.changes_kept_discussed += 1
   if (row.discussed || copy === 'changes_unplaced') return

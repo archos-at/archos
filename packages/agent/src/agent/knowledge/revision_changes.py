@@ -138,9 +138,10 @@ def _listed(
     laid: _Aligned, places: revision_head.Places, pdfs: tuple[bytes, bytes], pair: Paired, matrix: list[float]
 ) -> tuple[list[dict[str, Any]], list[revision_geometry.Moved]]:
     moves = laid.found.moves([change.box for change in places.drawing])
-    moved = {id(move): revision_geometry.moved(laid.newer, move) for move in moves}
     cells = sheet_parts.Cells.of(laid.found, laid.older)
     parts = sheet_parts.split(cells, places.drawing, moves)
+    carried = [part.move for part in parts if part.move is not None]
+    moved = {id(move): revision_geometry.moved(laid.newer, move) for move in (*moves, *carried)}
     rows = [change_row(laid.older, laid.newer, part, moved.get(id(part.move))) for part in parts]
     rows += markup_rows(*pdfs, (pair.older, pair.newer), matrix)
     return sorted(rows, key=_reading_order), list(moved.values())

@@ -68,12 +68,13 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
       INSERT INTO revision_comparisons (organization_id, document_id, older_document_id, page)
       VALUES (${ORG}, ${documentId}, ${older}, 1) RETURNING id`)
     const base = { organizationId: ORG, documentId, versionId: null, createdBy: USER }
-    const [untouched, discussed] = await repo.insertDocumentAnnotations({
+    const [untouched, discussed, unplaced] = await repo.insertDocumentAnnotations({
       ...base,
       authorKind: 'agent',
       marks: [
         { ...change(0, 'Tür 80 → 90 cm'), foundIn: comparison!.id },
         { ...change(1, 'Brüstung 90 → 100 cm'), foundIn: comparison!.id },
+        { ...change(2, 'Fenster 1,20 → 1,40 m'), foundIn: null },
       ],
     })
     const [open, closed, issue] = await repo.insertDocumentAnnotations({
@@ -81,12 +82,14 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
       authorKind: 'person',
       marks: [kept, { ...kept, body: 'Strecke' }, { page: 1, shape: 'point', x: 0.2, y: 0.2, w: null, h: null, kind: 'defect', body: 'Sockelleiste fehlt', basis: null, assigneeUserId: null, dueOn: null }],
     })
-    await repo.insertAnnotationReply({ organizationId: ORG, annotationId: discussed!.id, authorKind: 'person', body: 'Ist so gewollt.', createdBy: USER })
+    for (const mark of [discussed, unplaced]) {
+      await repo.insertAnnotationReply({ organizationId: ORG, annotationId: mark!.id, authorKind: 'person', body: 'Ist so gewollt.', createdBy: USER })
+    }
     await fixtures.platform(
       'close one kept measurement',
       sql`UPDATE document_annotations SET status = 'resolved', closed_by = ${USER}, closed_at = now() WHERE id = ${closed!.id}`
     )
-    Object.assign(ids, { untouched: untouched!.id, discussed: discussed!.id, open: open!.id, closed: closed!.id, issue: issue!.id })
+    Object.assign(ids, { untouched: untouched!.id, discussed: discussed!.id, unplaced: unplaced!.id, open: open!.id, closed: closed!.id, issue: issue!.id })
   }, 60_000)
 
   afterAll(async () => {
@@ -99,7 +102,15 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
 
     expect(first.complete).toBe(true)
     expect(first.floors).toBe(1)
-    expect(first.counts).toMatchObject({ changes_copied: 2, changes_kept_discussed: 1, measurements_converted: 1, failed: 0, waiting_on_wakes: 0 })
+    expect(first.counts).toMatchObject({
+      changes_copied: 2,
+      changes_kept_discussed: 1,
+      changes_left_discussed: 1,
+      changes_unplaced: 0,
+      measurements_converted: 1,
+      failed: 0,
+      waiting_on_wakes: 0,
+    })
     const copied = await rows<{ from_annotation_id: string; words: string; kind: string; guard: string }>(
       sql`SELECT from_annotation_id, words, kind, guard FROM revision_changes WHERE organization_id = ${ORG} ORDER BY found_at`
     )
@@ -113,17 +124,20 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
     const byId = new Map(marks.map((mark) => [mark.id, mark]))
     expect(byId.get(ids.untouched!)).toMatchObject({ kind: 'change' })
     expect(byId.get(ids.discussed!)).toMatchObject({ kind: 'defect', change: null, accepted_by: USER, body: 'Brüstung 90 → 100 cm' })
+    expect(byId.get(ids.unplaced!)).toMatchObject({ kind: 'change', change: expect.objectContaining({ before: '80', after: '90' }) })
     expect(byId.get(ids.open!)).toMatchObject({ shape: 'region', body: 'Strecke 3,52 m', points: null })
     expect(byId.get(ids.closed!)).toMatchObject({ shape: 'line', body: 'Strecke' })
     expect(byId.get(ids.issue!)).toMatchObject({ kind: 'defect', shape: 'point', body: 'Sockelleiste fehlt' })
   }, 60_000)
 
-  it('finds nothing left to do the second time', async () => {
+  it('moves nothing the second time and counts again only the discussed change it left', async () => {
     const again = await backfill.narrowAnnotations({ organizationId: ORG })
 
     expect(again.complete).toBe(true)
     expect(again.floors).toBe(0)
-    expect(Object.values(again.counts).every((count) => count === 0)).toBe(true)
+    const { changes_left_discussed: left, ...moved } = again.counts
+    expect(left).toBe(1)
+    expect(Object.values(moved).every((count) => count === 0)).toBe(true)
   }, 60_000)
 
   it('never gives a removed number again', async () => {
