@@ -42,6 +42,7 @@ export type { PdfDocumentViewProps } from './pdf-document-view-props'
 export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const {
   src,
+  picture = false,
   title,
   page,
   highlight,
@@ -108,6 +109,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
 
   usePdfDocumentLoad({
     src,
+    picture,
     page,
     highlight,
     onLoadError,
@@ -266,8 +268,8 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   )
 
   useEffect(() => {
-    if (doc) capturePosthog('document_opened', { kind: 'pdf', library: 'pdfjs' })
-  }, [doc])
+    if (doc) capturePosthog('document_opened', { kind: picture ? 'image' : 'pdf', library: 'pdfjs' })
+  }, [doc, picture])
 
   const candidatePages =
     doc && page && highlight

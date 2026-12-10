@@ -20,6 +20,15 @@ export function hatchetBacklogQuery(namespace: string, workflow: string): string
   );
 }
 
+export interface QueueBacklog {
+  query: string;
+  auth: string;
+}
+
+export function hatchetBacklog(workflow: string): QueueBacklog {
+  return { query: hatchetBacklogQuery(hatchetNamespace(), workflow), auth: HATCHET_QUEUE_AUTH };
+}
+
 export const QUEUE_SCALE_BEHAVIOR = {
   scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: "Percent", value: 100, periodSeconds: 30 }] },
   scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: "Pods", value: 1, periodSeconds: 60 }] },
@@ -69,7 +78,7 @@ export interface QueueScaledTier {
   minReplicas: number;
   maxReplicas: number;
   concurrency: number;
-  workflow: string;
+  backlog: QueueBacklog;
   adoptHpa?: string;
   dependsOn: pulumi.Resource[];
 }
@@ -104,11 +113,11 @@ export function installQueueScaledObject(w: AppWiring, tier: QueueScaledTier): k
             type: "postgresql",
             metricType: "AverageValue",
             metadata: {
-              query: hatchetBacklogQuery(hatchetNamespace(), tier.workflow),
+              query: tier.backlog.query,
               targetQueryValue: String(tier.concurrency),
               activationTargetQueryValue: "0",
             },
-            authenticationRef: { name: HATCHET_QUEUE_AUTH },
+            authenticationRef: { name: tier.backlog.auth },
           },
         ],
       },

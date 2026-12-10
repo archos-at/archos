@@ -1,4 +1,4 @@
-import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isRenditionSource } from '@/lib/documents/preview-types'
+import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isPagePicture, isRenditionSource } from '@/lib/documents/preview-types'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { isTextPageType } from './file-text-page'
@@ -159,6 +159,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
 
   const isImage = !isOfficeRendition && (file.contentType ?? '').startsWith('image/')
   const isPhoto = isImage && isSitePhoto(file)
+  const pagePicture = isImage && isPagePicture(file.contentType)
   const shownType = isOfficeRendition ? renditionType : file.contentType
   const canExpandPreview = shownType === 'application/pdf' || isImage
   const isFailed = file.status === 'failed'
@@ -182,9 +183,9 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
 
   const [wellRef, wellSeen] = useSeenOnce<HTMLDivElement>()
   const showInlinePdf = wellSeen && !isLargePreviewOpen
-  const pdfInWell = canPreview && Boolean(previewUrl) && shownType === 'application/pdf'
-  const wellHostsViewer = peeking && (isModel || pdfInWell)
-  const reviewEnabled = pdfInWell && showMetadataPanel && !isHeld
+  const pagesInWell = canPreview && Boolean(previewUrl) && (shownType === 'application/pdf' || pagePicture)
+  const wellHostsViewer = peeking && (isModel || pagesInWell)
+  const reviewEnabled = pagesInWell && showMetadataPanel && !isHeld
   const replacedBy = file.revision?.supersededBy ?? null
   const replaces = file.revision?.supersedes
   const reviewRevision = useMemo(() => ({ replacedBy, replaces: replaces ?? [] }), [replacedBy, replaces])
@@ -256,7 +257,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     openReview,
     linkTool,
     onReviewOpenChange,
-  } = useReviewLink({ file, inChat, pdfInWell, reviewOpen, setReviewOpen, review })
+  } = useReviewLink({ file, inChat, pagesInWell, reviewOpen, setReviewOpen, review })
 
   const { peekView, setPeekView } = usePeekState(peeking, file.id, reviewEnabled ? openReview : null)
   const mailRail = useMailThreadRail({ projectId, file, peeking, reader, setPeekView, setDetailsOpen })
@@ -408,6 +409,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     isHeld,
     isImage,
     isPhoto,
+    pagePicture,
     isLargePreviewOpen,
     isLoading,
     isModel,
@@ -437,7 +439,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     openMarks,
     openReview,
     pathname,
-    pdfInWell,
+    pagesInWell,
     peekView,
     peeking,
     popoutHref,

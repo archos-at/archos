@@ -490,7 +490,7 @@ describe('IfcComplianceCard', () => {
         projectId="p1"
       />
     )
-    expect(await screen.findByText(/no legal advice and no Nachweis/)).toBeInTheDocument()
+    expect(await screen.findByText(/no legal advice and no formal proof of compliance/)).toBeInTheDocument()
   })
 
   it('runs the catalogue with the project’s Gebäudeklasse, like the model page does', async () => {

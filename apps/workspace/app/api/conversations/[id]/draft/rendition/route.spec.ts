@@ -26,7 +26,7 @@ vi.mock('@/lib/files/client', async (importOriginal) => ({
   files: { pdf },
 }))
 
-import { FilesRefusal } from '@/lib/files/client'
+import { FilesRefusal, FilesUnreachable } from '@/lib/files/client'
 import { forgetDraftRenditions } from '@/lib/conversations/draft-rendition'
 import { GET } from './route'
 
@@ -126,6 +126,14 @@ describe('GET /api/conversations/[id]/draft/rendition', () => {
 
   it('says 503 when the file service cannot make PDFs right now', async () => {
     pdf.mockRejectedValue(new FilesRefusal('pdf', 503, { error: 'unavailable', message: 'the converter is down' }))
+
+    const res = await get('/drafts/vermerk.docx')
+
+    expect(res.status).toBe(503)
+  })
+
+  it('says 503 when the file service cannot be reached, or gave no answer in time', async () => {
+    pdf.mockRejectedValue(new FilesUnreachable('pdf', 'TIMEOUT', new DOMException('aborted', 'AbortError')))
 
     const res = await get('/drafts/vermerk.docx')
 

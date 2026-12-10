@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    Going back with the browser to a page where a PDF was open now shows the
+    PDF again. Before, Safari could show an error page instead.

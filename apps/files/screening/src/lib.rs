@@ -163,7 +163,7 @@ impl Rules {
         let mut spans = terms::spans(seen.text, &self.patterns);
         for detector in &self.detectors {
             spans.extend(match detector {
-                Detector::Iban => numbers::iban_spans(&seen, &reading.soft),
+                Detector::Iban => numbers::iban_spans(&seen, &reading.soft, &reading.wraps),
                 Detector::AtSvnr => numbers::at_svnr_spans(&seen, &reading.soft),
                 Detector::CreditCard => cards::spans(&seen, &reading.soft),
                 Detector::DeSvnr => numbers::de_svnr_spans(&seen, &reading.soft),

@@ -87,7 +87,7 @@ Which rules govern which text:
 |---|---|---|
 | Identifiers, files, folders, routes, env vars, tables, events, flags | English, no brand | This page |
 | What an agent reads: operation names, descriptions, schemas, refusals, MCP instructions, cards over the wire | English, one word per concept | The [agent-surface table](../glossary.md#agent-surface-and-standard-terms); `bff/agent-api/english-only.spec.ts` |
-| UI copy | German and English, through i18n | Domain terms in [`CONTEXT.md`](../../CONTEXT.md); German copy rules in [`packages/brand/README.md`](../../packages/brand/README.md), which keep "Agent" and "LLM" out of German public copy, not out of the English agent surface |
+| UI copy | German and English, through i18n | Domain terms in [`CONTEXT.md`](../../CONTEXT.md); German copy rules in [`packages/brand/README.md`](../../packages/brand/README.md), which keep "Agent" and "LLM" out of German public copy, not out of the English agent surface. English copy names every place in English ("My files", "Office library", "revision", "bin"); only a proper name of Austrian law or a standard (ÖNORM, Gebäudeklasse) stays German: `i18n/english-copy-german-words.spec.ts` |
 | Public release notes | Plain words for architects | `PUBLIC_JARGON` in `scripts/release_notes.py`; [`release-notes.md`](release-notes.md) |
 | Comments, docstrings, engineering docs | English; a German domain word appears with its code name | The `unslop` skill, and [House words](#house-words) below |
 
@@ -313,6 +313,7 @@ CONTEXT.md), `room` (Liveblocks' word), `intake`, `inbox`, `skill`, `proposal`,
 | The name has one source | `tests/test_product_name_parity.py`; `sync.mjs --check` | |
 | No German stems in identifiers | `tests/test_english_names.py`, `english-names.spec.ts` | File names, routes and string tokens are review only |
 | English on the agent surface | `bff/agent-api/english-only.spec.ts` | |
+| No German word in English UI copy outside a proper name of law or a standard | `i18n/english-copy-german-words.spec.ts` | Whether a German name has no English one an office would recognise |
 | Operation names | `agent-reachability.spec.ts`, `backend-operations.spec.ts` | |
 | Event names | `PostHogEvent` and `ServerEvent` unions | Event shape and SDK-first are review only |
 | i18n keys present everywhere | `key-coverage.spec.ts` | Key shape is review only |

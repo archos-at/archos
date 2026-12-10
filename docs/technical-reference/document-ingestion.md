@@ -6,7 +6,7 @@ The file service (`apps/files`) stores every file and reads every file kind. The
 web app stores the bytes there, declares the document, and hears its state back;
 it holds no object store client and starts no ingest job. An IFC model is the one
 exception in the web app: the `bim_extract` job extracts it, and its digest is
-what gets declared.
+what gets declared, at the priority the read of the model was asked at.
 
 ---
 
@@ -84,6 +84,12 @@ file. The file service reads them itself and makes their PDF form; the web app
 queues no conversion and calls no converter. A reader who asks for the PDF form
 of such a file gets it from the service (`files.link` with `form: 'pdf'`).
 
+A workbook (`xlsx`, `xlsm`) is read from its cells. Its parts are first copied
+under local ZIP headers written from the central directory (`read/kind/sheet.rs`):
+calamine refuses a part whose local header differs from the directory in any
+field, the modified time included, and some exporters write the save time only
+into the local headers, which Excel and LibreOffice read without complaint.
+
 ---
 
 ## Step 3: Declaration
@@ -101,12 +107,12 @@ For each document the web app sends (`FilesDeclaredAs`):
 |---|---|
 | `id` | The document id |
 | `file` | The file to read: the document's file, the published version's file for a document the agent wrote, or the digest of an IFC model |
-| `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under |
+| `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under. The name goes without control characters (`\p{Cc}`), which the service refuses in a name, so a stored name holding one is still read |
 | `wanted` | `searchable`, or `kept` for a document that must not be in the index: archived, in the bin, a BCF file, an agent's document with no published version, a text held by the office's licence guard, a read a person stopped |
 | `round` | A counter that grows by one when a person asks for the file to be read again |
-| `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, the sweep) |
+| `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, „Alle erneut lesen“, the organization's re-read of failed documents, the copy job, the sweep). An IFC model's `bim_extract` job carries the priority in its payload, and the digest is declared at it |
 | `reading.facts` | What the reader needs to know and cannot find in the bytes: the office shelf's licence mark, the project's facts, whether it is filed mail, who wrote an agent's document |
-| `reading.screening` | The organization's upload screening policy, or `off` |
+| `reading.screening` | The organization's upload screening policy, or `off`; `released` with the sha256 of the declared `file` once a reviewer released the bytes the document holds. The service checks that sha256 against the file it is declared with, so a released IFC model names its digest's, which the web app asks the service for (`releasedSha256Of` in `bff/files/declaration.ts`) |
 
 The service refuses (`400`) a scope without an office prefix (`proj_`,
 `office_shelf_`, `archiv_`, `personal_`, `s_`) from any organization but
@@ -159,6 +165,15 @@ An answer outside 2xx that is no `Refused` is a 5xx the caller may retry
 (`503 FILES_UNAVAILABLE` with `Retry-After`) or, for a 4xx, a broken contract
 (`FilesContractBroken`): an internal error logged with its status and body,
 never reported as the service being unavailable.
+A call that gets no answer at all is `FilesUnreachable`, with the route and
+the reason: the socket's code (`ECONNREFUSED`, `ENOTFOUND`, `UND_ERR_SOCKET`)
+or `TIMEOUT` when the route's patience (`FILES_PATIENCE_MS` in
+`bff/files/client.ts`) ran out. The API wrapper answers it
+`503 FILES_UNREACHABLE` with `Retry-After` and logs one
+`[files] file service unreachable (<reason>) route=<route> requestId=…` line,
+before it asks whether the database is down, so a file service that is gone is
+never reported as the database. A call the caller aborted, or a `fetch` that
+failed for no transport reason (a bad URL), passes on unchanged.
 
 The bytes are stored and the row is written before the declaration, so a failed
 declaration loses nothing. The upload answers `uploaded` for that row; the
@@ -186,7 +201,12 @@ lost push or a failed declaration cost minutes and never strand a row.
 The service decides what is read and when. It screens the text against the
 declared policy before the first model call, reads the file by its kind, and
 writes the passages to the search index. A document moves through these states,
-each with a `revision` that only grows:
+each with a `revision` that only grows. Every revision is drawn from one sequence
+(`files.revision`), so a document forgotten and declared again under the same id
+starts its new life above every revision of the old one, even after the old
+life's tombstone was told and deleted. A change takes `files.next_revision(revision)`,
+the larger of the next sequence value and the row's revision plus one, so a
+revision a replica of the last release wrote during a rollout is passed too:
 
 | State | Meaning |
 |---|---|
@@ -203,6 +223,22 @@ deploy costs at most the pages still being asked. A pod asked to stop claims
 nothing more and gives back what it is reading without counting an attempt, so
 a deploy never makes a read `crashed`.
 
+A PDF page's own text is what its fonts map each glyph to, less any control
+character: a glyph a font maps to nothing but control characters (`U+0000`,
+`U+0003`) counts as unmapped like one it maps to nothing, so a page of such
+glyphs goes to the model to be transcribed, and no page text holds a character
+Postgres refuses.
+
+Postgres `text` and `jsonb` cannot hold `U+0000` at all, whatever a text came
+from: a model's answer, a spreadsheet cell, a mail body, a title block. The file
+service drops it where it writes: every free text and every JSON value it binds
+(page texts and reads, a document's name, folder and reading, what a read
+learned, its progress, a screening verdict, a booked model call) goes through
+`TextWithoutNul` or `JsonWithoutNul` in `storage/db/without_nul.rs`. A `NUL`
+never fails a read; the text is kept without it. Identifiers are not touched:
+an office, home or scope is a plain name, and an object key is minted by the
+service or refused with a control character where it is adopted.
+
 A document is findable long before it is `searchable`. Its text goes into the
 index first, in batches (16 passages, then 64 at a time), and the first batch
 raises `searchable_passages` above 0 and is pushed at once. Everything slower
@@ -210,15 +246,128 @@ streams in after it while the state stays `reading`:
 
 - Every page that is not plain text is drawn once and looked at by the decision
   model; a page whose look asks for it is described or transcribed as soon as
-  its own look returns, at most `FILES_PAGES_AT_ONCE` pages of one file at a time.
+  its own look returns, at most `FILES_PAGES_AT_ONCE` pages of one file at a time,
+  each once there is [memory](#memory) for it.
   A busy provider halves that number for the file and the page is asked again
   later; the file's other pages go on.
+- A page is plain text when its text layer reads, it shows no picture and fewer
+  than 1,500 line segments, and its text names no drawing. A picture counts when
+  any part of it shows on the page, cropped by a clip or reaching past the page
+  edge. Text names a drawing with a sheet number (*Plan-Nr.*) or with a view title
+  (*Grundriss*, *Schnitt*, *Ansicht*, *Detail*) and a scale or *nicht maßstäblich*,
+  each on a line of at most eight words.
+- A page the look calls a drawing or a photo is described, and so is any page it
+  is at least 0.8 sure must be looked at. A page of text is transcribed when its
+  own text is garbled, or when its only lettering is in a picture at least
+  1,000 px on its long side; below that the picture is described, not copied out
+  line by line. Without a decision model
+  the same rules settle the page, and linework or a text naming a drawing is
+  described.
+- A floor plan's storey comes from its own text first: a *Geschoss* field, a plan
+  title (*Grundriss EG*), or a line that is only a storey (*Hochparterre*). Two
+  different storeys name none. Without one, the look's answer counts from 0.8.
 - A described drawing's passages go into the index as each description returns.
 - The document's summary of a file whose every page is plain text is asked
   for as soon as the file is open; any other file's waits for its pages.
 - `progress` says how far the read has come: `drawings` (pages to describe),
   `drawings_read`, and `summary_pending`. It is pushed as it changes, at most
   about once a second per document, and is `null` once the document settles.
+
+### What a read again asks
+
+A read keeps each page's answers (`files.page.read`), and reading the same file
+again („Erneut lesen“, a project's re-index, a read taken up after a crash or a
+deploy) starts from them, so a page whose answers are still current costs no
+model call. Each answer is kept with the version of the step that gave it
+(`versions`), and a read asks again exactly the answers an older version gave:
+
+| Step | Version | Raise it when |
+|---|---|---|
+| Look: the decision model's answer and the rules that judge it (plain text or not, the picture count, the storey, which reading a page gets) | `look::VERSION` | the question, the picture it is sent, or a rule that routes a page or names its storey changes |
+| Transcribe | `transcribe::VERSION` | its prompt or the picture it is sent changes |
+| Describe | `describe::VERSION` | its prompt, the shape it asks for, or the picture it is sent changes |
+
+- What the rules settle (a page of plain text, the printed title block, a
+  storey its own text names) is worked out again on every read, at no cost.
+- A look the model gave is kept while its version is the current one; an older
+  one is asked again (about USD 0.00006 a page).
+- A transcript or a description is kept while its version is current and the
+  page's look still asks for it. An answer the look no longer asks for is
+  dropped, and a page the look now routes to a reading is asked for it (a
+  description about USD 0.0007 a page).
+- An answer stored without a version counts as version 0, older than any raised
+  version. A page that was not read (a failed answer, over the cap, not
+  drawable) is tried again.
+- The passages are cut from the pages as they now read. A passage whose text and
+  header the index already holds for this file, name and `CUT_VERSION` keeps its
+  vector, so only a passage that changed is embedded again.
+- The document's summary is asked again on every read.
+
+Each step's prompt and rule constants are pinned with its version in a unit test
+(`*_pinned_with_the_version_a_read_again_compares`), which fails on a change
+until the version is raised, or, when the answers already stored stay right, the
+digest is pinned again. A change to the code that judges an answer moves no
+constant, so raise the version by hand.
+
+### Memory
+
+**Code**: `apps/files/memory`, `apps/files/reader/src/footprint.rs`
+
+The service fits its work to its pod's memory, whatever mix of files a bulk
+read brings. At start it reads its limit from its cgroup (`memory.max`, or
+`memory.limit_in_bytes` under cgroup v1; the machine's memory outside a
+container) and shares it out: the file bytes get `FILES_MAX_BYTES`, a quarter
+stays in reserve for what nothing claims (the runtime, open connections, the
+allocator's slack), and the rest is the room for reading and drawing pages.
+`memory is shared out` in the log at start names each share.
+
+Work claims room by the bytes it will hold, not by a count, and waits for it
+before it starts, in arrival order:
+
+- Opening a PDF claims what reading its text takes: the content it keeps
+  decompressed (`KEPT_CONTENT`) and the largest page's content stream.
+- A page is measured before it is drawn: its content is interpreted without
+  drawing, and the footprint counts its paths and glyphs by height on the page,
+  each embedded picture by its pixels and how it decodes (a JPEG to its
+  components, a JPEG 2000 or progressive JPEG with its coefficients, a 1-bit
+  scan unpacked to a byte a pixel, a colour key with every sample unpacked
+  to two bytes and a mask beside them), and its soft masks. A page whose content
+  would hold more than 48 MiB of drawing state at once is drawn in up to 64
+  horizontal bands, each from the same parsed page; the renderer skips what
+  lies outside a band. Drawing then claims the worst band, the pictures it
+  meets and the drawn page.
+- An uploaded picture is held as its bytes until it is drawn. A grey or RGB
+  JPEG is decoded straight to a half, a quarter or an eighth of its width when
+  that still covers the size it is drawn at; any other picture is decoded whole
+  and claims that.
+- A grey or RGB baseline JPEG embedded in a PDF is shrunk the same way before
+  the page is drawn, as the renderer decodes every picture whole, and further
+  until it holds at most 2^25 pixels however large it is drawn (an orthophoto
+  drawn metres wide behind a site plan shows a small window of itself, blurred
+  rather than decoded whole). The drawing works from a copy of the file in
+  which that picture's bytes are replaced by the smaller JPEG, and claims the
+  copy and the shrinking. A picture with its own soft mask, an indexed colour
+  space or decode parameters is decoded whole.
+- A page drawn for the models keeps four times its JPEGs claimed until the
+  model has answered.
+
+A claim larger than the whole room waits until the room is empty and then runs
+alone: no page is skipped for its size. At most one claim per CPU works at
+once. While the room holds any claim, a new one also waits while the cgroup's
+working set (`memory.current` less inactive file pages) is above seven eighths
+of the limit, so memory no claim counts still cannot push the pod over.
+
+What a footprint does not bound is a single embedded picture larger than the
+pod that cannot be shrunk: a progressive or CMYK JPEG, a JPEG 2000 or a
+compressed bitmap of well over 100 million pixels inside a PDF runs alone and
+needs its decoded size. `reader/tests/peaks.rs` and `memory/tests` measure peak memory for
+the worst pages and a bulk read at full concurrency on every pull request.
+
+The service keeps the system allocator. On that bulk read every allocator
+`memory/tests/resident_*.rs` measures peaks below a third of the pod; jemalloc's
+peak is the lowest, about a tenth lower, and its read takes about a tenth
+longer; mimalloc's peak is the highest. The system allocator keeps what it
+freed for the next read rather than handing it back, which the reserve covers.
 
 ### How a read is cut into passages
 
@@ -244,8 +393,10 @@ whole and repeats no head, so the rows are packed by `table.rs`.
 document's passages were cut by is kept beside it (`files.document.shown_cut`).
 Raise it with any change that cuts the same page reads differently. A document
 read again („Erneut lesen“, a project's re-index, the base corpus's re-ingest)
-is cut the new way with its new read, and one declared again in the same round
-(a move, a rename) is cut again from its kept page reads. Every other document
+is cut the new way from its pages as they now read: the read keeps every page
+answer still current and asks again only what an older version of a step gave
+([What a read again asks](#what-a-read-again-asks)). One declared again in the
+same round (a move, a rename) is cut again from its kept page reads. Every other document
 cut by an older version is cut again by the service's own sweep
 (`read/recut.rs`), so after a deploy that raised it the index holds both cuts
 only until the sweep is through:
@@ -298,9 +449,17 @@ so one bad document or one listener's outage holds back nothing else.
 
 A state is applied to a row only when its `revision` is larger than the one the
 row last took (`documents.files_revision`) and its `file` is the one the row
-declared. The same three paths apply a state the same way: the push, the answer
-to a declaration, and a read of the row (`reconcileDocumentStatuses` asks
-`files.states` when a list or a status is read, about rows still in flight only).
+declared. Three paths apply a state: the push, the answer to a declaration, and
+a read of the row (`reconcileDocumentStatuses` asks `files.states` when a list or
+a status is read, about rows still in flight only). The push and the read hold to
+that larger revision. The answer to a declaration also applies at the revision
+the row already took, when the row is settled, not cancelled, and the answer
+moves its status: a declaration that
+changes nothing answers the state the service already holds, and the web app may
+have written the row on its own word since (the sweep failing a stuck IFC
+extraction `extraction_failed`), so the answer is the newer word. A row in flight
+keeps its status, since the web app started that work (an extraction) after the
+revision it took.
 A `completed` row keeps what reading learned (summary, page count, tags, dossier,
 coverage) in `metadata.filesReading`, written with the state, so a list answers
 settled rows from the row and needs no service; a `completed` row from before that
@@ -314,6 +473,17 @@ key is asked once and the answer is kept on it (`rememberReading`).
 | `kept` | `stored` (`cancelled` stays `cancelled`) |
 | `held` | `quarantined`, with the verdict on the row and a quarantine decision recorded |
 | `failed` | `failed`, with a message, a failure category and whether it can be read again |
+
+A failure the web app records itself (`markDocumentIngestFailed`: `dispatch_failed`,
+`allowance_spent`, `extraction_failed`, or a service reason met at the
+declaration, `refused` or `bytes_missing`) stores the category and the
+retryable its reason has in `READING_FAILURES`' table (`bff/documents/reading-failure.ts`):
+the service's reasons as the service reads them again, `dispatch_failed`
+`transient`, `allowance_spent` `configuration`, and `extraction_failed`
+`unknown`, because it covers a file that is no IFC model as well as a job that
+died; all three may be read again. The same table gives the category of a
+service's `failed` state, whose retryable is the service's `read_again`. No
+reason is stored without both (`repository/failing.spec.ts`).
 
 A row that is `completed` and is only being placed again (same file, same round:
 a move or a rename) stays `completed` while the service works. The service asks
@@ -374,7 +544,9 @@ answer is `cancelled`. „Erneut lesen“ reads it again.
 
 `POST /api/documents/{id}/reingest` (`reingestDocument`) declares the document
 with `readAgain`, which raises the `round`. A document still in flight answers
-409 `INGEST_RUNNING`.
+409 `INGEST_RUNNING`. The read keeps the page answers still current and asks
+only those an older version of a step gave
+([What a read again asks](#what-a-read-again-asks)).
 
 ### Which failures are read again
 
@@ -399,6 +571,43 @@ help is the file service's word (`read_again` on a `failed` state, from
 it as `ingest_retryable` and keeps no reader version of its own. The row keeps
 the reason code itself (`unreadable`, `crashed`, …) as `error_message`, and the
 UI says it in a sentence (`ingestFailureSentence`).
+
+### The operator reads named documents again
+
+A failure marked as one that would repeat stays so after the reader is fixed:
+the office cannot read the document again, and neither can the bulk rescan. The
+platform operator can, in any office, with `scripts/files_read_again.py` in the
+backend image. It asks `POST /api/internal/maintenance/read-again`
+([`bff-routes.md`](../api/bff-routes.md)), which finds each document's
+organization and declares the ones to read there with `readAgain` at `bulk`
+priority (`readDocumentsAgain` in `bff/files/read-again.ts`). It does not ask
+`canRetry`: the operator has decided. A document the screening holds is
+checked again, the way a reviewer's „Erneut prüfen“ does (`markForRescreening`,
+then a read): the screening of today runs again on it, so a hold a since-fixed
+detector made goes, and a real finding holds it again. Nothing is ever released
+this way; a reviewer still releases (ADR-0086). It skips, and says why:
+
+| Reason | Which document |
+|---|---|
+| `being_read` | still pending or being read |
+| `changed` | a held document that changed or was decided between the plan and the check |
+| `no_file` | its row names no file: uploading it again gives it one |
+| `kept` | one the file service keeps unread: archived, in the Papierkorb, a BCF file, an agent's document with no published version, a text the licence guard holds |
+| `allowance_spent` | every one of an office whose ingest allowance of the month is spent |
+
+Without `--apply` the script only checks: the route answers the same plan
+(`?check=1`) and declares nothing. Each document is one JSON line (`declared`,
+`would_declare`, `rechecking`, `would_recheck`, `skipped` with its reason, or
+`not_found`), then a total; the
+script exits 1 when one was skipped or not found, 2 when a call failed. It asks
+in calls of 100 ids. Run it in an `agent-worker` pod, which holds
+`FRONTEND_INTERNAL_URL` and `INTERNAL_API_TOKEN` (on dev the tier scales to
+zero; any pod of the backend image holds them too):
+
+```bash
+kubectl -n grid exec deploy/agent-worker -- python /app/scripts/files_read_again.py <document id> <document id>
+kubectl -n grid exec -i deploy/agent-worker -- python /app/scripts/files_read_again.py --apply < document-ids.txt
+```
 
 ---
 

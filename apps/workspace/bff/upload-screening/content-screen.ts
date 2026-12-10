@@ -8,7 +8,7 @@ import {
   SCREENING_PLACEHOLDERS,
 } from './content-types'
 import { cardSpans } from './card-spans'
-import { originalSpan, read } from './hyphenation'
+import { originalSpan, read, type Reading } from './hyphenation'
 import { deSvnrSpans, deTaxIdSpans, ibanSpans, svnrSpans } from './number-spans'
 import { termSpans } from './term-matching'
 
@@ -17,7 +17,7 @@ export { validAtSvnr } from './svnr-numbers'
 export { decimalDigitValue, SCREENING_WHITESPACE } from './screen-chars'
 export { buildContentRules, chatScreeningRules } from './content-rules'
 export { foldContent } from './content-folding'
-export { IBAN_LENGTHS, validIban } from './iban-numbers'
+export { IBAN_REGISTRY, validIban } from './iban-numbers'
 export { SCREENING_PLACEHOLDERS }
 export type { ContentFinding, ContentScreenKind, ContentScreenRules, ContentSpan, MaskedText }
 
@@ -26,7 +26,7 @@ function escapeRegExp(text: string): string {
 }
 
 const DETECTOR_SPANS: Readonly<
-  Record<ScreeningDetector, (text: string, soft: ReadonlySet<number>) => Iterable<ContentSpan>>
+  Record<ScreeningDetector, (reading: Reading) => Iterable<ContentSpan>>
 > =
   {
     iban: ibanSpans,
@@ -59,7 +59,7 @@ export function findSpans(text: string, rules: ContentScreenRules): ContentSpan[
   )
   const reading = read(text)
   const spans = [...termSpans(reading.text, rules)]
-  for (const name of rules.detectors) spans.push(...DETECTOR_SPANS[name](reading.text, reading.soft))
+  for (const name of rules.detectors) spans.push(...DETECTOR_SPANS[name](reading))
   return outsideIbans(spans)
     .map((span) => {
       const [start, end] = originalSpan(reading, span.start, span.end)

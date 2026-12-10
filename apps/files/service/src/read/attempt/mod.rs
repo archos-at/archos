@@ -34,6 +34,7 @@ pub(crate) struct Hands {
     pub(crate) tracer: Option<Tracer>,
     pub(crate) forms: Forms,
     pub(crate) office: Option<Office>,
+    pub(crate) books_usage: bool,
     pub(crate) breakers: Breakers,
     pub(crate) news: News,
 }
@@ -54,7 +55,7 @@ pub(super) fn dependency(waiting: Waiting, own_key: Option<&Org>) -> Dependency 
 
 pub(crate) async fn run(document: &Document, hands: &Hands) -> Outcome {
     let office = hands.office.as_ref().filter(|_| Collection::of(document.scope.as_str()) == Collection::Office);
-    let working = spend::booked(&hands.db, office.is_some(), document, async {
+    let working = spend::booked(&hands.db, hands.books_usage, document, async {
         match attempted(document, hands, office).await {
             outcome @ (Outcome::Failed(_) | Outcome::Held(_)) => withdrawn(document, hands, outcome).await,
             Outcome::Later(waiting) if document.waited_too_long() => {
@@ -158,7 +159,7 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
 }
 
 pub(crate) async fn cut_again(document: &Document, hands: &Hands) -> Option<Outcome> {
-    spend::booked(&hands.db, false, document, relabelled(document, hands)).await
+    spend::booked(&hands.db, hands.books_usage, document, relabelled(document, hands)).await
 }
 
 async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {

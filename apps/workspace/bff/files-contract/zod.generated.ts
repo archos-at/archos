@@ -251,6 +251,12 @@ export const filesPageKindSchema = z.enum([
     'form'
 ]);
 
+export const filesPageReadVersionsSchema = z.object({
+    depiction: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    look: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    transcript: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 export const filesPageReadingSchema = z.enum([
     'none',
     'transcribe',
@@ -600,7 +606,8 @@ export const filesPageReadSchema = z.object({
     page: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     title_block: filesTitleBlockSchema,
     title_block_frame: filesFrameSchema.nullish(),
-    transcript: z.string().nullish()
+    transcript: z.string().nullish(),
+    versions: filesPageReadVersionsSchema
 });
 
 export const filesPageTextSchema = z.object({

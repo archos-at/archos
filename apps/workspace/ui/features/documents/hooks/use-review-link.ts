@@ -16,14 +16,14 @@ import type { useDocumentReview } from './use-document-review'
 export function useReviewLink({
   file,
   inChat,
-  pdfInWell,
+  pagesInWell,
   reviewOpen,
   setReviewOpen,
   review,
 }: {
   file: FileItem
   inChat: boolean
-  pdfInWell: boolean
+  pagesInWell: boolean
   reviewOpen: boolean
   setReviewOpen: (open: boolean) => void
   review: ReturnType<typeof useDocumentReview>
@@ -46,7 +46,7 @@ export function useReviewLink({
   const reviewLink = readReviewParams(searchParams)
   const linkedLocus = readDocumentLocus(searchParams, file.id)
   const addressed = reviewLink.documentId === file.id || (reviewLink.documentId === null && inChat)
-  const urlOpen = reviewLink.open && addressed && pdfInWell
+  const urlOpen = reviewLink.open && addressed && pagesInWell
   const pushedReview = useRef(false)
   const urlWasOpen = useRef(false)
   const reviewOpenRef = useRef(reviewOpen)

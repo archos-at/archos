@@ -82,6 +82,9 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
     'the settled status of a row the file service just moved, into an analytics event, not a write',
   'bff/documents/reingest.ts: now.status': 'the row read back after a re-read was declared, returned to the caller',
   'bff/documents/reingest.ts: stopped.status': 'the row read back after a stop, returned to the caller',
+  'bff/files/declaration.ts: row.document.status': "the row's status read into the operator's read-again plan, not a write",
+  'bff/files/read-again.ts: plan.status': "the status a read-again plan read, answered to the operator, not a write",
+  'bff/files/read-again.ts: document.status': 'the row read back after the operator declared it again, answered to the operator, not a write',
   'bff/documents/repository/reconcile.ts: change.status':
     "what `changeOf` (bff/files/state-mapping.ts) decided; its literals are scanned there",
   'bff/files/changes.ts: after.status': 'the row a push just wrote, handed to the settle effects, not a write',

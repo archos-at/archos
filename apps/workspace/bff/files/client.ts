@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { InternalServiceUnavailableError } from '../internal-auth'
 import { FilesDestinationUnsafe, filesCallerHeaders } from '../../workers/files-caller-token'
+import { findCauseCode } from '../../workers/database-unavailable.js'
 import {
   filesChangedSchema,
   filesDocumentSchema,
@@ -24,10 +25,10 @@ import type {
   FilesUsage,
   FilesZipWanted,
 } from '../files-contract/types.generated'
-import { FilesContractBroken, FilesRefusal } from './refusal'
+import { FilesContractBroken, FilesRefusal, FilesUnreachable } from './refusal'
 import { FILES_ROUTES } from './routes'
 
-export { FilesContractBroken, FilesRefusal }
+export { FilesContractBroken, FilesRefusal, FilesUnreachable }
 
 const SECOND = 1000
 
@@ -53,6 +54,10 @@ export const FILES_PATIENCE_MS = {
   zip: 60 * SECOND,
   upload: 600 * SECOND,
 } as const satisfies Record<keyof typeof FILES_ROUTES, number>
+
+const TRANSPORT_CODE = /^(E[A-Z]+|EAI_[A-Z]+|UND_ERR_[A-Z_]+)$/
+
+const TIMED_OUT = 'TIMEOUT'
 
 const ANSWERED_IN_BYTES: ReadonlySet<Route> = new Set<Route>(['bytes', 'thumbnail', 'picture', 'pdf', 'zip'])
 
@@ -109,8 +114,11 @@ async function ask(organizationId: string, route: Route, asked: Asked = {}): Pro
     response = await fetch(address(route, asked.params ?? {}, asked.query ?? {}), init)
   } catch (error) {
     clearTimeout(timer)
-    if (!patience.signal.aborted || asked.signal?.aborted) throw error
-    throw new FilesRefusal(route, 504, { error: 'unavailable', message: `the file service did not answer within ${FILES_PATIENCE_MS[route]} ms` })
+    if (asked.signal?.aborted) throw error
+    if (patience.signal.aborted) throw new FilesUnreachable(route, TIMED_OUT, error)
+    const transport = findCauseCode(error, (code) => TRANSPORT_CODE.test(code))
+    if (transport) throw new FilesUnreachable(route, transport, error)
+    throw error
   }
   if (ANSWERED_IN_BYTES.has(route)) clearTimeout(timer)
   if (response.ok) return response

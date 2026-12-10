@@ -11,7 +11,7 @@ import { ReaderActions } from './file-preview-reader'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewFooter({ controller }: { controller: FilePreviewController }) {
-  const { actions, canCollaborate, canManage, closedProjectName, detailsOpen, discussHint, file, handleDeleted, inChat, onRenamed, onReviewOpenChange, onReviewPage, pdfInWell, popoutHref, projectId, reader, readerAnnotate, review, reviewFocus, reviewOpen, reviewTool, scope, setDetailsOpen, sideways, t } = controller
+  const { actions, canCollaborate, canManage, closedProjectName, detailsOpen, discussHint, file, handleDeleted, inChat, onRenamed, onReviewOpenChange, onReviewPage, pagePicture, pagesInWell, popoutHref, projectId, reader, readerAnnotate, review, reviewFocus, reviewOpen, reviewTool, scope, setDetailsOpen, sideways, t } = controller
   return (
     <>
         {reader && !sideways && (
@@ -56,12 +56,13 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
             the preview column ~32px of height on every document — the definition
             of a part that could be removed without losing anything. */}
 
-        {pdfInWell && (
+        {pagesInWell && (
           <DocumentReviewMode
             open={reviewOpen}
             onOpenChange={onReviewOpenChange}
             review={review}
             documentName={actions.name}
+            picture={pagePicture}
             revisionLabel={
               file.versionCount && file.versionCount > 1
                 ? t('review.revision', { number: file.versionCount })

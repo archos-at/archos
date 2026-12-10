@@ -90,7 +90,7 @@ describe('the three shelves share one head (ShelfHead)', () => {
   it('Meine Ablage stands still in a folder: its crumb, its title and count, its tool row, the folder on the path line under the head', () => {
     const band = show('personal', true)
     expect(within(band).getByTestId('page-header-crumb')).toHaveTextContent(/^Personal · Only you$/)
-    expect(within(band).getByRole('heading', { level: 1 })).toHaveTextContent(/^Meine Ablage12$/)
+    expect(within(band).getByRole('heading', { level: 1 })).toHaveTextContent(/^My files12$/)
     expect(within(band).getByTestId('shelf-head-count')).toHaveTextContent('12')
     expect(within(band).getByTestId('files-tool-row')).toContainElement(screen.getByRole('button', { name: 'Upload' }))
     expect(within(band).queryByTestId('page-header-up')).toBeNull()

@@ -1,4 +1,4 @@
-use super::{Db, DbError};
+use super::{Db, DbError, JsonWithoutNul, TextWithoutNul};
 use crate::domain::{FileId, Org, PageText};
 use crate::read::understanding::PageRead;
 use sqlx::types::Json;
@@ -8,8 +8,8 @@ impl Db {
         let numbers: Vec<i32> = pages.iter().map(|page| page.number).collect();
         let widths: Vec<f32> = pages.iter().map(|page| page.width).collect();
         let heights: Vec<f32> = pages.iter().map(|page| page.height).collect();
-        let texts: Vec<&str> = pages.iter().map(|page| page.text.as_str()).collect();
-        let reads: Vec<Option<Json<&PageRead>>> = pages.iter().map(|page| page.read.as_ref().map(|read| Json(&read.0))).collect();
+        let texts: Vec<TextWithoutNul<'_>> = pages.iter().map(|page| TextWithoutNul(&page.text)).collect();
+        let reads: Vec<Option<JsonWithoutNul<&PageRead>>> = pages.iter().map(|page| page.read.as_ref().map(|read| JsonWithoutNul(&read.0))).collect();
         let mut change = self.pool.begin().await?;
         sqlx::query("DELETE FROM files.page WHERE file = $1").bind(file).execute(&mut *change).await?;
         sqlx::query(
@@ -37,8 +37,8 @@ impl Db {
         .bind(page.number)
         .bind(page.width)
         .bind(page.height)
-        .bind(&page.text)
-        .bind(page.read.as_ref().map(|read| Json(&read.0)))
+        .bind(TextWithoutNul(&page.text))
+        .bind(page.read.as_ref().map(|read| JsonWithoutNul(&read.0)))
         .execute(&self.pool)
         .await?;
         Ok(())

@@ -15,6 +15,7 @@ export interface UploadFailureCopy {
   nameConflict: (name: string) => string
   heldReplace: (name: string) => string
   tooLarge: (name: string, limitBytes: number | null) => string
+  empty: (name: string) => string
   invalidType: (name: string, accepted: string[]) => string
 }
 
@@ -43,6 +44,8 @@ export function refusalSentence(refusal: UploadRefusal, copy: UploadFailureCopy,
       return copy.screeningUnavailable
     case 'too-large':
       return copy.tooLarge(fileName, refusal.limitBytes)
+    case 'empty':
+      return copy.empty(fileName)
     case 'storage-full':
       return copy.storageFull
     case 'invalid-type':

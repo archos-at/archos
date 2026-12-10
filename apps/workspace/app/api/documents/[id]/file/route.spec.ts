@@ -238,6 +238,39 @@ describe('GET /api/documents/[id]/file', () => {
     expect(cancelled).toBe(true)
   })
 
+  describe('a picture, which is its own page', () => {
+    it('streams its own bytes as what it is, recorded as a preview', async () => {
+      withRow({ ...PDF_ROW, contentType: 'image/jpeg', filename: 'Baustelle Nordseite.jpg' })
+      bytes.mockImplementation(async () => new Response('jpeg bytes'))
+
+      const response = await call()
+
+      expect(response.status).toBe(200)
+      expect(bytes).toHaveBeenCalledWith('org-1', FILE, { form: 'original', range: undefined })
+      expect(response.headers.get('Content-Type')).toBe('image/jpeg')
+      expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
+      expect(response.headers.get('Content-Disposition')).toBe(
+        `inline; filename="Baustelle Nordseite.jpg"; filename*=UTF-8''Baustelle%20Nordseite.jpg`,
+      )
+      expect(recordDocumentAccess).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'doc-1' }), 'preview')
+    })
+
+    it('names its type itself, never echoing the type the upload claimed', async () => {
+      withRow({ ...PDF_ROW, contentType: 'image/JPG', filename: 'Baustelle.jpg' })
+      bytes.mockImplementation(async () => new Response('jpeg bytes'))
+
+      expect((await call()).headers.get('Content-Type')).toBe('image/jpeg')
+    })
+
+    it('refuses a stored type that only starts like a picture, so no browser reads it as a page of HTML', async () => {
+      withRow({ ...PDF_ROW, contentType: 'image/png;x=1,text/html', filename: 'evil.png' })
+
+      await call()
+
+      expect(bytes).not.toHaveBeenCalledWith('org-1', FILE, expect.objectContaining({ form: 'original' }))
+    })
+  })
+
   describe('an office document', () => {
     const DOCX_ROW = {
       ...PDF_ROW,

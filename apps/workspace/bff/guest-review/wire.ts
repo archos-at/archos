@@ -61,7 +61,7 @@ export type InviteGuestResponse = z.infer<typeof inviteGuestResponseSchema>
 
 export const guestSessionViewSchema = z.object({
   guest: z.object({ id: z.string(), name: z.string(), label: z.string().nullable() }),
-  document: z.object({ id: z.string(), name: z.string() }),
+  document: z.object({ id: z.string(), name: z.string(), picture: z.boolean() }),
   reviewOpen: z.boolean(),
   expiresAt: z.string(),
 })

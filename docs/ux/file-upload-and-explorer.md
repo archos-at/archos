@@ -381,6 +381,16 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   preview request failed showed the previous file's picture under its own name.
   A failed request now reads „could not be loaded“ with „Erneut versuchen“, and
   a 404 reads as gone with the way out, whatever was open before.
+- **A photo is a page.** A JPG, PNG or WebP is drawn by the same viewer as a
+  PDF, as a document of one page (`isPagePicture`, `bff/documents/preview-types.ts`,
+  the three the file service draws as one page): the zoom pill, the pinch, the
+  „Anmerken“ lead and the review come with it, and its marks are a PDF's marks.
+  The browser hands pdf.js the picture inside a one-page PDF it writes as it
+  opens it (`ui/features/knowledge/lib/picture-page.ts`): a grey or RGB JPEG
+  keeps its own bytes, turned on the page as its EXIF orientation says; any other
+  is decoded and kept lossless, at most 4096 × 4096 drawn. Nothing is converted
+  or stored; `/api/documents/{id}/file` serves the picture as it is. GIF, BMP,
+  SVG and TIFF keep the browser's `<img>` and the enlarged viewer.
 - **A drawing says what it can do, on the drawing.** Over the head of a drawing
   the review can measure (`tape.available`: a PDF drawing, the person may set
   marks) floats one strip, „Messen · Raumfläche · Zählen“ (`drawing-tools.tsx`,
@@ -1015,7 +1025,7 @@ the plan dialog, the one-request folder creation and the new-version prompt
 need no knowledge of archives. Neither shelf's upload route, allow-list or quota
 check changed: the server only ever sees ordinary files.
 
-Three decisions worth keeping:
+Four decisions worth keeping:
 
 - **Refuse, never half-take.** The entry count and the unpacked size are read
   from the central directory before anything is inflated; past either ceiling
@@ -1029,6 +1039,13 @@ Three decisions worth keeping:
   (`withZipAccepted`, `acceptZip`), not through the accept-list the server
   enforces and not in the chat, where an archive is not a document. `.ifczip`
   stays a model: the pattern needs the dot.
+- **A member keeps the name it had on the packer's disk** (`unzipNamed`,
+  `lib/unzip-named.ts`). A name the archive marks as UTF-8 is read as UTF-8; an
+  unmarked one is read as UTF-8 when its bytes are UTF-8 (macOS's Archive
+  Utility, which also writes `ü` decomposed) and otherwise in DOS code page 850
+  (Windows), then composed (NFC). `fflate` alone reads an unmarked name as
+  Latin-1, so „Straße“ from a Mac arrived as „StraÃ\u009fe“, a name with a
+  control character in it, which the file service refuses to read.
 
 ### Moving one file or folder: the folder picker
 
@@ -1262,7 +1279,7 @@ handler asks it first. What holds at each stage:
 | Nobody took it | The window guard gives a file drag „no drop" and stops the browser opening the file; it leaves every in-page drag alone, so text still drops into a field | `useWindowDragGuard` |
 | Drop | The files are read synchronously from the event (`readDrop`): folders through the entries API, loose items an entry cannot describe (an Outlook attachment), and a root file the entries API cannot open from the plain list. NAS and VCS metadata directories (`@eaDir`, `.git`, `#recycle`, …) are skipped; what could not be read, and a bound reached, are said | `lib/dropped-entries.ts` |
 | After the drop | The drop goes to the folder it was aimed at, read once into `base` so walking elsewhere while the plan dialog is open changes nothing. A drop while another is being planned, shown or uploaded, or before the folders are loaded, is queued and goes next; the reader is told | `useShelfUpload` |
-| The plan says what will be skipped | Before anything is confirmed, the plan asks the uploader which files it will refuse (`refusalOf` on the shelf's upload, the same `uploadRefusal` predicate `validateFileUpload` applies: the accepted types with the image and IFC switches, the file size limit, the IFC limit for a model). Those rows are „Wird übersprungen“, never „neu“: the dialog counts them apart („3 Dateien werden übersprungen“), names the types („Dateityp wird nicht angenommen: .dwg (2)“) and the limits, lists every path, and copies them. They are not probed, not sent, and a folder that would hold only them is not created by the ensure request, since the planned folders come from the admitted files alone. A drop of loose files that needs no decision still goes straight to the upload, which says what it skipped. Which types are accepted is unchanged | `lib/folder-upload-plan.ts` (`refusalOf`, `admittedFiles`), `validation.ts` (`uploadRefusal`), `folder-upload-dialog/refused-section.tsx` |
+| The plan says what will be skipped | Before anything is confirmed, the plan asks the uploader which files it will refuse (`refusalOf` on the shelf's upload, the same `uploadRefusal` predicate `validateFileUpload` applies: the accepted types with the image and IFC switches, an empty file, the file size limit, the IFC limit for a model). Those rows are „Wird übersprungen“, never „neu“: the dialog counts them apart („3 Dateien werden übersprungen“), names the types („Dateityp wird nicht angenommen: .dwg (2)“), the limits and the empty files („1 Datei ist leer (0 Byte): bitte erneut hochladen“), lists every path, and copies them. An empty file most likely comes from a folder upload on Windows whose path is too long to read, where the browser hands over 0 bytes; it used to be stored and fail later as `unreadable`. A ZIP's empty member is listed the same way, since its members join the plan as files. The server refuses an empty file too (`422 FILE_EMPTY`), for a drop of loose files and every other door. They are not probed, not sent, and a folder that would hold only them is not created by the ensure request, since the planned folders come from the admitted files alone. A drop of loose files that needs no decision still goes straight to the upload, which says what it skipped. Which types are accepted is unchanged | `lib/folder-upload-plan.ts` (`refusalOf`, `admittedFiles`), `validation.ts` (`uploadRefusal`), `folder-upload-dialog/refused-section.tsx` |
 | A ZIP inside a dropped folder | Unpacks under that folder, beside the files it came with | `lib/expand-zip.ts` (`folderOf`) |
 | The report | The success toast counts what the server took (`uploadFiles` resolves with it), not what the plan selected | `useShelfUpload.applyFolderPlan` |
 | A move is answered | Optimistic, and the toast offers it back („Rückgängig", the same move the other way, with no undo of its own). A refusal is said by its reason, read from the answer's status and `details` and never its English (`lib/move-refusal.ts`): only readable (403), a namesake where a folder would land (`folder-name-taken`, which a rename and a create now say too, instead of a 500), an IFC model bound for a restricted folder, a folder deleted meanwhile. Live re-reads wait while a folder move is on the wire, as they do for documents | `useDocumentMoves`, `useFolderTree`, `lib/documents/folder-route-handlers.ts` |

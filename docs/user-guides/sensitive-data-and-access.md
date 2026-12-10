@@ -20,7 +20,13 @@ permission decide what must not be uploaded:
 - **Terms for the content**, such as „Lohnzettel" or „Honorarvereinbarung".
 - **Checks for numbers**: IBANs, Austrian social security numbers and card
   numbers, each validated by its check digit, so a reference number that merely
-  looks like one does not match.
+  looks like one does not match. An IBAN must also have its country's layout,
+  so a plan's title block or notes do not match: digits and letters where the
+  IBAN registry has them, and either no separator at all
+  („AT611904300234573201") or one and the same between all its groups. It ends
+  where its word ends: one that ends in a letter and runs straight on into a
+  word does not match, while one that ends in a digit still matches with a
+  label printed against it („AT611904300234573201BIC").
 
 An office that never saved a list works with ARCHOS's suggested one. The list
 can be switched off.

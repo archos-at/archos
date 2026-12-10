@@ -15,7 +15,7 @@ import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { answered, firstBytes, passedOn } from './file-answers'
 import { fileOf } from './file-of'
-import { INLINE_PREVIEW_CONTENT_TYPES, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
+import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, pagePictureType, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
 
 const PREVIEW_CONTENT_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -128,7 +128,10 @@ export async function streamDocumentFile(
   asked: { range?: string | null; ifNoneMatch?: string | null } = {}
 ): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
-  return streamPdfOf(doc, () => recordDocumentAccess(session, doc, 'pdf'), asked)
+  const served = isPagePicture(doc.contentType)
+    ? () => recordDocumentAccess(session, doc, 'preview')
+    : () => recordDocumentAccess(session, doc, 'pdf')
+  return streamPagesOf(doc, served, asked)
 }
 
 const servedTag = (doc: Pick<Document, 'contentHash' | 'updatedAt'>, file: string, form: 'original' | 'pdf'): string => {
@@ -136,14 +139,15 @@ const servedTag = (doc: Pick<Document, 'contentHash' | 'updatedAt'>, file: strin
   return `"${createHash('sha256').update(stamp).digest('base64url').slice(0, 27)}"`
 }
 
-/** The PDF of a document its caller already holds the right to: a member's session, or a guest's link (ADR-0214). */
-export async function streamPdfOf(
+/** The pages the document viewer draws (a PDF, a file's PDF form, or a picture as its own page) to a caller already holding the right: a member's session, or a guest's link (ADR-0214). */
+export async function streamPagesOf(
   doc: Document,
   served: () => Promise<unknown>,
   { range = null, ifNoneMatch = null }: { range?: string | null; ifNoneMatch?: string | null } = {}
 ): Promise<Response> {
-  const isPdf = doc.contentType === PDF
-  const form = isPdf ? 'original' : 'pdf'
+  const picture = pagePictureType(doc.contentType)
+  const asItIs = doc.contentType === PDF || picture !== null
+  const form = asItIs ? 'original' : 'pdf'
   const file = fileOf(doc)
   const etag = servedTag(doc, file, form)
   const cacheHeaders = { 'Cache-Control': 'private, no-cache', ETag: etag }
@@ -154,13 +158,14 @@ export async function streamPdfOf(
   const name = deliveredFilename(doc.filename)
   const bytes = await answered(
     files.bytes(doc.organizationId, file, { form, range: range ?? undefined }),
-    unsupported('Only PDF documents stream from this route', doc.contentType || 'application/octet-stream')
+    unsupported('Only PDF documents and pictures stream from this route', doc.contentType || 'application/octet-stream')
   )
   await releasedAfter(bytes, served)
 
   return passedOn(bytes, {
-    'Content-Type': PDF,
-    'Content-Disposition': contentDisposition('inline', isPdf ? name : pdfFilename(name)),
+    'Content-Type': picture ?? PDF,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': contentDisposition('inline', asItIs ? name : pdfFilename(name)),
     ...cacheHeaders,
     'X-Frame-Options': 'SAMEORIGIN',
     'Content-Security-Policy': "frame-ancestors 'self'",

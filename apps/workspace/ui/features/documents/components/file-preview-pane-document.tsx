@@ -29,7 +29,7 @@ import { IfcFilePreview } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewDocumentPanel({ controller }: { controller: FilePreviewController }) {
-  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewMissing, previewText, previewUrl, projectId, reader, review, scope, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
+  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pagePicture, pagesInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewMissing, previewText, previewUrl, projectId, reader, review, scope, showModels, shownFinding, shownPage, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
   const bcfProject = isBcfFilename(file.filename) && showModels && scope !== 'officeShelf' ? projectId : null
   return (
     <>
@@ -52,8 +52,8 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
               tabIndex={0}
               className={cn(
                 'focus-visible:ring-ring/60 flex min-w-0 justify-center focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-                !peeking && !pdfInWell && 'bg-desk',
-                wellHostsViewer || (reader && (isModel || pdfInWell))
+                !peeking && !pagesInWell && 'bg-desk',
+                wellHostsViewer || (reader && (isModel || pagesInWell))
                   ? cn(
                       'h-full min-h-0 flex-1 overflow-hidden',
                       reader && sideways && 'pb-[env(safe-area-inset-bottom)]',
@@ -64,7 +64,7 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                   : peeking
                   ? // THE GROUND IS THE DOCUMENT'S, and the document sits centred on
                     'scroll-fade-bottom h-full min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4 [&>*]:my-auto'
-                    : pdfInWell
+                    : pagesInWell
                       ? '@2xl:h-auto @2xl:min-h-0 @2xl:flex-1 @2xl:p-4 h-[50dvh] min-h-[50dvh] shrink-0 overflow-hidden p-3'
                       : '@2xl:h-auto @2xl:min-h-0 @2xl:flex-1 @2xl:overflow-y-auto @2xl:overscroll-contain @2xl:p-7 h-[50dvh] min-h-[50dvh] shrink-0 overflow-hidden p-5'
               )}
@@ -118,11 +118,12 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                   caption={isOfficeRendition ? t('preview.renditionPending') : undefined}
                 />
               ) : canPreview && previewUrl ? (
-                shownType === 'application/pdf' ? (
+                pagesInWell ? (
                   inlineViewer ? (
                     <PdfDocumentView
                       key={file.id}
                       src={documentFileUrl(file.id)}
+                      picture={pagePicture}
                       title={actions.name}
                       page={shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)}
                       highlight={

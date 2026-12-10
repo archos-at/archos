@@ -27,6 +27,7 @@ export interface PdfViewerDialogProps {
   title?: string
   src?: string
   isImage?: boolean
+  picture?: boolean
   highlight?: string | null
   highlightColor?: string
   regions?: readonly PageRegion[] | null
@@ -42,7 +43,7 @@ export interface PdfViewerDialogProps {
   aside?: ReactNode
 }
 
-export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, imageUnoptimized = true, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, description, children, aside }: PdfViewerDialogProps) {
+export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, imageUnoptimized = true, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, description, children, aside }: PdfViewerDialogProps) {
   const t = useTranslations(knowledgeCopy)
   const baseSrc = srcOverride ?? `/api/knowledge-base/documents/${encodeURIComponent(fileName)}`
   const src = page && !isImage ? `${baseSrc}#page=${page}` : baseSrc
@@ -139,6 +140,7 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
             ) : (
               <PdfDocumentView
                 src={baseSrc}
+                picture={picture}
                 bleed
                 title={title ?? fileName}
                 page={page}

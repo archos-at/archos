@@ -35,7 +35,7 @@ import { usePreviewStepsFor } from './preview-steps'
 
 export function FilePreviewChrome({ controller }: { controller: FilePreviewController }) {
   const steps = usePreviewStepsFor(controller.file.id)
-  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewMissing, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
+  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, onClose, onRenamed, openReview, pagePicture, peeking, presenceSentence, previewGone, previewImageUrl, previewMissing, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
   return (
     <>
         {/* Peek chrome lives on the host — this header is the modal/expanded one,
@@ -409,8 +409,9 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
             open={isLargePreviewOpen}
             onOpenChange={setIsLargePreviewOpen}
             fileName={actions.name}
-            src={isImage ? (previewImageUrl ?? previewUrl) : documentFileUrl(file.id)}
-            isImage={isImage}
+            src={isImage && !pagePicture ? (previewImageUrl ?? previewUrl) : documentFileUrl(file.id)}
+            isImage={isImage && !pagePicture}
+            picture={pagePicture}
             imageUnoptimized={!isOptimizerEligible(previewImageUrl ?? previewUrl)}
           />
         )}

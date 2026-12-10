@@ -103,11 +103,12 @@ describe("files", () => {
       }) as never;
 
     const files = loadFiles(config({}), images);
-    expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8 });
+    expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8, bulkMaxReplicas: 0 });
     expect(loadFiles(config({ filesImage: "r/x@sha256:1" }), images).image).toBe("r/x@sha256:1");
     expect(filesDbConnections()).toBe(2 + 3);
     expect(filesPgConnections(files)).toBe((2 + 1) * 5);
     expect(env.find((e) => e.name === "FILES_DB_CONNECTIONS")?.value).toBe("5");
+    expect(env.find((e) => e.name === "FILES_CLAIMS")?.value).toBe("all");
   });
 
   it("migrates its schema in a Job as the owning role, which grants the pods' role its rows and nothing more", async () => {
@@ -403,7 +404,9 @@ describe("files", () => {
     const { loadConfig } = await import("../config");
     const { CLUSTER_PRIVATE_RANGES } = await import("../platform/ci-runners");
     const pol = await resolve(find(NETPOL, "files-egress").inputs.spec);
-    expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "files" } });
+    expect(pol.podSelector).toEqual({
+      matchExpressions: [{ key: "app.kubernetes.io/name", operator: "In", values: ["files", "files-bulk"] }],
+    });
     expect(pol.policyTypes).toEqual(["Egress"]);
     expect(pol.egress).toHaveLength(filesEgress(loadConfig()).length);
     const blocks = pol.egress.flatMap((rule: { to: Array<{ ipBlock?: { cidr: string; except: string[] } }> }) => rule.to).filter((peer: { ipBlock?: unknown }) => peer.ipBlock);

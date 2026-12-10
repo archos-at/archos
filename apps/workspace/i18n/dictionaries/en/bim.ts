@@ -8,7 +8,7 @@ export const bim = {
     revisions: 'Revisions',
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Requirements are checked against Gebäudeklasse and Hauptnutzung, and both live in the project brief. Open this model inside a project to see the Prüfbuch. Structure, quantities and revisions are fully available here.',
+      'Requirements are checked against Gebäudeklasse and main use, and both live in the project brief. Open this model inside a project to see the requirement check. Structure, quantities and revisions are fully available here.',
   },
   loadFailed: {
     title: 'Models could not be loaded',
@@ -145,12 +145,12 @@ export const bim = {
   compliance: {
     title: 'Requirement check',
     description:
-      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a Nachweis: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
+      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a formal proof of compliance: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
     failed: 'The requirement check could not be run.',
     truncatedModel:
       'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
     disclaimer:
-      'An orienting check — no legal advice and no Nachweis. “Not decidable” means the model does not publish the value, not that the building fails.',
+      'An orienting check — no legal advice and no formal proof of compliance. “Not decidable” means the model does not publish the value, not that the building fails.',
     counts: '{passed} met · {failed} not met · {undecidable} not decidable',
     notApplicable: 'Not applicable',
     noElements: 'No affected elements in this model.',

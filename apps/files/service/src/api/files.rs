@@ -123,7 +123,7 @@ impl Adopted {
 
 async fn adoptable(app: &App, org: &Org, key: &str, bucket: Option<&str>) -> Result<Adopted, Refusal> {
     let segments: Vec<&str> = key.split('/').collect();
-    let inside = segments.iter().all(|segment| !matches!(*segment, "" | "." | ".."));
+    let inside = segments.iter().all(|segment| names_a_part(segment));
     let office_s = match segments.as_slice() {
         [LEGACY_OFFICE_KEYS, owner, _, ..] => *owner == org.as_str(),
         [LEGACY_CORPUS_KEYS, _, ..] => org.as_str() == PLATFORM,
@@ -185,4 +185,19 @@ pub(super) async fn forget_home(State(app): State<Arc<App>>, caller: Caller, Pat
 pub(super) async fn usage(State(app): State<Arc<App>>, caller: Caller) -> Result<Answered<Usage>, Refuses<()>> {
     let homes = app.db.usage(&caller.org).await?;
     Ok(Answered(Usage { bytes: homes.iter().map(|home| home.bytes).sum(), homes }))
+}
+
+fn names_a_part(segment: &str) -> bool {
+    !matches!(segment, "" | "." | "..") && !segment.chars().any(char::is_control)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::names_a_part;
+
+    #[test]
+    fn an_old_key_names_its_parts_by_printable_characters_only() {
+        assert!(names_a_part("02 Pläne"));
+        assert!(["", ".", "..", "a\nb", "a\u{7f}b"].iter().all(|segment| !names_a_part(segment)));
+    }
 }

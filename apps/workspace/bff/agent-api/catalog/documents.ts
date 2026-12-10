@@ -543,7 +543,8 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Read a document’s or a version’s bytes',
     description:
-      'The document’s current PDF (a stored PDF, or the PDF rendition of an office document), or with `versionId` that version’s ' +
+      'The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), ' +
+      'or with `versionId` that version’s ' +
       'own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; ' +
       'document-download gives a link.',
     method: 'GET',
