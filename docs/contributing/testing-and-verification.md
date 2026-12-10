@@ -605,6 +605,98 @@ It exits 3 when a read or a verdict errored. The scoring, the label rules and
 the source the prompts come from are covered offline by
 [`tests/test_drawing_reading_eval_scoring.py`](../../tests/test_drawing_reading_eval_scoring.py).
 
+## The rooms eval
+
+`task be:eval:rooms` reads every room of a page the way the plan view's
+Flächen do (`agent/drawings/sheet_rooms.py`) and scores each against what a
+person would list. Run it before and after a change to how rooms are read, and
+put both reports in the pull request.
+
+### The labels
+
+The ground truth is
+[`tests/fixtures/room_reading/rooms.yaml`](../../tests/fixtures/room_reading/rooms.yaml).
+It labels the dev plans the rooms spec names, keyed by document id and page, and
+holds no bytes:
+
+- `kind`: `rooms` for a page to read, `too_dense` for a sheet a reader must
+  refuse fast (the Schulbau sheets, about 500k segments), `scan` for a page
+  without linework.
+- `scale`: the page's true scale. The eval hands it to the reader as a
+  calibration, so a scale read wrong never hides an outline read right; the
+  scale is scored apart.
+- `rooms`: per room its `label` (the printed number, `null` for none), `name`,
+  `area_m2` at the true scale and `outline` as shares of the page (origin top
+  left, the reader's frame).
+
+A room is `required: false` when a person might leave it out of a list (a
+stair, a passage between stairs). It is then neither missed nor counted as a non-room.
+`alternatives` holds a second outline a person would also accept, such as a
+washroom with or without its cabins. `note` says why a room is labelled the way
+it is, for example a printed stamp that disagrees with the drawing.
+
+Outlines were traced from the wall faces on the page and closed at 0.1 m. The
+generated Lindengasse page takes its outlines from
+[`generate_fixture.py`](../../tests/fixtures/plan_checks/generate_fixture.py).
+
+### What it scores
+
+A room is right without a correction when all four hold:
+
+- the outline's IoU with the truth, or an alternative, is at least 0.95;
+- the true area lies in the stated interval;
+- the number is right (or absent where the plan prints none);
+- the name holds the true name.
+
+Found and true rooms are matched by greatest overlap, at least 0.5. A found room
+with no match is a non-room, and counts against the page when it is in the sum
+(it has an area). The report also lists the rooms missed, the pages refused
+rightly, and three times per page: reading the sheet, outlines without the
+decision model, and outlines with names, with the model. `--ground-truth` adds
+whether the reader keeps two rooms per view of the 17-sheet ground-truth set
+inside their interval.
+
+The bars are the spec's: at least 95 % right without a correction, no non-room
+in a sum, and names within 30 s on a page.
+
+Today's reader on 2026-12-10, with the decision model (`liquid/d1.3-ultra`):
+
+| | today |
+|---|---|
+| rooms right without a correction | 47/69 (68 %) |
+| outline IoU ≥ 0.95 | 48/69 |
+| true area inside the interval | 48/69 |
+| number and name right | 64/69 |
+| missed | 4 |
+| non-rooms in a sum | 24, on 4 of 5 pages |
+| slowest names | 82.2 s (Lacknergasse p3) |
+
+Most misses are rooms joined or split at a door: a gym and its wardrobe read
+as one, a washroom read as its cabins, a corridor cut at an arch.
+
+### Running it
+
+The documents come from dev, one folder each (`--documents <dir>/<document id>/<file>`),
+downloaded with the workspace's `document-download` operation. Keep them outside
+the repository.
+
+```bash
+task be:eval:rooms -- --documents ~/.local/share/rooms_eval/docs --key-file ~/code/archos/.env --out /tmp/rooms_eval/today
+task be:eval:rooms -- --documents <dir> --no-model --only b6626f46 --ground-truth   # outlines only, one document
+task be:eval:rooms -- --report /tmp/rooms_eval/today/results.json                     # re-render, no reading
+task be:eval:rooms -- --compare /tmp/rooms_eval/today/results.json /tmp/rooms_eval/new/results.json
+```
+
+Names need `OPENROUTER_API_KEY` or a `--key-file` with that line. Without one,
+or with `--no-model`, only outlines are read and names score as missing. A full
+run with the model makes a few dozen decision calls.
+
+`--reader` picks the reader; a new reader is added to `READERS` in
+[`run.py`](../../scripts/room_reading_eval/run.py) beside `today`, and replaces it
+in the product only when it beats it on every line of `--compare`. The scoring
+and the label rules are covered offline by
+[`tests/test_room_reading_eval_scoring.py`](../../tests/test_room_reading_eval_scoring.py).
+
 ## The loop eval
 
 `task be:eval:loop` measures the **shape** of a chat turn rather than the
