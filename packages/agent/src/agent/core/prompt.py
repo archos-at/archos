@@ -87,10 +87,6 @@ _TRIGGER_EVENTS = {
     "thread_reply": "replied in the thread of an Anmerkung you started",
     "assigned": "assigned an Anmerkung to you",
     "agent_consult": "asked you through a connected agent (such as Claude or Cursor)",
-    "plan_check": (
-        "started a plan check and handed it to you; its id is the event below. Read it with plan-check-get "
-        "and work it as the office's skill for running a plan check says"
-    ),
 }
 
 

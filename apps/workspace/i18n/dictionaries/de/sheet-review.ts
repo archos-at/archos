@@ -8,8 +8,6 @@ export const sheetReview: typeof en = {
   compare: {
     title: 'Vergleichen mit …',
     older: 'Älterer Fassung',
-    other: 'Anderer Zeichnung',
-    list: 'Raumliste',
     nothing: 'Noch nichts zum Vergleichen',
   },
   share: {
@@ -117,5 +115,17 @@ export const sheetReview: typeof en = {
     number: 'Unterschied {number}',
     end: 'Beenden',
     hint: 'Was Sie bestätigen, kommt ins Protokoll.',
+  },
+  notRaised: {
+    earlier: '{count, plural, one {Ein früher beiseitegelegter Befund wurde} other {# früher beiseitegelegte Befunde wurden}} nicht erneut gemeldet',
+    show: 'Anzeigen',
+    hide: 'Ausblenden',
+    page: 'Seite {page}',
+    byOn: '{name}, {date}',
+    reasons: {
+      intended: 'Gewollt',
+      agreed_with_client: 'Mit dem Bauherrn abgestimmt',
+      not_relevant: 'Hier nicht relevant',
+    },
   },
 }

@@ -493,11 +493,11 @@ export const collaboration: typeof en.collaboration = {
           one: { body: '1 Stelle als Vorschlag markiert, noch nicht übernommen.' },
           many: { body: '{marks} Stellen als Vorschlag markiert, noch nicht übernommen.' },
           check_one: {
-            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen abgeglichen',
+            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen verglichen',
             body: '1 Stelle als Vorschlag markiert, noch nicht übernommen.',
           },
           check_many: {
-            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen abgeglichen',
+            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen verglichen',
             body: '{marks} Stellen als Vorschlag markiert, noch nicht übernommen.',
           },
         },

@@ -169,8 +169,7 @@ visual turn costs.
 
 - The repro case of KAN-104 answers the counts with no cut-frame caveat.
   This needs the pilot's hotel floor plan, or a dev fixture plan with
-  furniture on the crop edges, added as a golden case in
-  [plan-checks-golden-cases.md](plan-checks-golden-cases.md).
+  furniture on the crop edges, added as a golden case of the golden run.
 - The golden run on dev, before and after, shows no lost case. The visual
   tokens per visual turn are reported for both runs; if the locator raises
   them without a gain, it goes to the first look per page only.

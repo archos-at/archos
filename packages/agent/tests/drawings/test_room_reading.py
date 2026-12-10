@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from agent_testing import plan_checks
+from agent_testing import drawing_sheets
 from agent_testing.sheets import plan_sheet
 
 from agent.common import decisions
@@ -37,7 +37,7 @@ def _yes_to_everything(state: Any, questions: dict[str, dict], **_: Any) -> Deci
 def test_a_reading_that_takes_every_text_and_space_for_a_room_still_finds_only_the_stamped_rooms(tmp_path, monkeypatch):
     monkeypatch.setenv("DECISIONS_ENABLED", "true")
     monkeypatch.setattr(decisions, "decide_blocking", _yes_to_everything)
-    sheet = plan_sheet(plan_checks.floor_plan(tmp_path, "C"))
+    sheet = plan_sheet(drawing_sheets.floor_plan(tmp_path, "C"))
 
     found = sheet_rooms.detect_rooms(sheet, Request(page=1))
 
@@ -58,7 +58,7 @@ def _rooms_but_not_marks(state: Any, questions: dict[str, dict], **_: Any) -> De
 def test_rooms_whose_windows_are_drawn_as_bare_gaps_in_the_wall_are_measured_whole(tmp_path, monkeypatch):
     monkeypatch.setenv("DECISIONS_ENABLED", "true")
     monkeypatch.setattr(decisions, "decide_blocking", _rooms_but_not_marks)
-    sheet = plan_sheet(plan_checks.engineer_plan(tmp_path))
+    sheet = plan_sheet(drawing_sheets.engineer_plan(tmp_path))
 
     found = sheet_rooms.detect_rooms(sheet, Request(page=1))
 

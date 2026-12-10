@@ -118,12 +118,3 @@ def test_a_question_from_a_connected_agent_names_the_door_and_answers_in_the_rep
 def test_a_new_document_is_no_trigger_since_the_agent_speaks_only_when_asked():
     with pytest.raises(ValidationError):
         TurnTrigger(kind="new_document", event_id="check-1")
-
-
-def test_a_plan_check_says_who_started_it_and_where_to_read_it():
-    trigger = TurnTrigger(kind="plan_check", event_id="check-2")
-    block = trigger_block(_state(trigger=trigger), [tool["name"] for tool in CANVAS])
-
-    assert "Anna Weber started a plan check" in block
-    assert "plan-check-get" in block
-    assert "`check-2`" in block

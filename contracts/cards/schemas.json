@@ -3258,44 +3258,6 @@
       "title": "OperationProposalCard",
       "type": "object"
     },
-    "PlanCheckCard": {
-      "description": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start,\nChange and Discard while it is planned, its progress while it runs, its counts once done.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``plan-check-create`` result; the model\ncannot emit it (``SYSTEM_CARD_TYPES``). The card carries ids only and reads the check live.",
-      "properties": {
-        "plan_check_id": {
-          "description": "The plan check's id",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Plan Check Id",
-          "type": "string"
-        },
-        "project_id": {
-          "description": "The project the check belongs to",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Project Id",
-          "type": "string"
-        },
-        "title": {
-          "description": "The check's title when it was drawn up; the live check's title wins",
-          "maxLength": 200,
-          "minLength": 1,
-          "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
-          "title": "Title",
-          "type": "string"
-        },
-        "type": {
-          "const": "plan_check",
-          "default": "plan_check",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "plan_check_id",
-        "project_id",
-        "title"
-      ],
-      "title": "PlanCheckCard",
-      "type": "object"
-    },
     "ProjectProfilePatchCard": {
       "description": "Propose an update to the project brief (hard project facts) \u2014 applied only if the user accepts.",
       "properties": {
@@ -4372,7 +4334,6 @@
       "look": "#/$defs/LookCard",
       "memory_proposal": "#/$defs/MemoryProposalCard",
       "operation_proposal": "#/$defs/OperationProposalCard",
-      "plan_check": "#/$defs/PlanCheckCard",
       "project_profile_patch": "#/$defs/ProjectProfilePatchCard",
       "revision_compare": "#/$defs/RevisionCompareCard",
       "setback_plan": "#/$defs/SetbackPlanCard",
@@ -4442,9 +4403,6 @@
     },
     {
       "$ref": "#/$defs/RevisionCompareCard"
-    },
-    {
-      "$ref": "#/$defs/PlanCheckCard"
     },
     {
       "$ref": "#/$defs/IfcViewerCard"

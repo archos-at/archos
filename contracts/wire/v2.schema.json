@@ -4092,8 +4092,7 @@
             "thread_mention",
             "thread_reply",
             "assigned",
-            "agent_consult",
-            "plan_check"
+            "agent_consult"
           ],
           "title": "Kind",
           "type": "string"
