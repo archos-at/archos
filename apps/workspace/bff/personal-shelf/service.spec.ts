@@ -4,18 +4,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/documents/shelf-upload', () => ({ uploadToShelf: vi.fn() }))
-vi.mock('@/lib/documents/forget', () => ({ forgetDocumentOrKeepRow: vi.fn() }))
+vi.mock('@/lib/documents/forget', () => ({ eraseDocument: vi.fn() }))
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/documents/personal-shelf-door', () => ({ requirePersonalShelfDoor: vi.fn() }))
 vi.mock('@/lib/compliance/holds', () => ({ assertNoActiveHold: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('./repository', () => ({ findPersonalShelfDocument: vi.fn(), deletePersonalShelfDocumentRow: vi.fn() }))
 
-import { ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
-import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
+import { eraseDocument } from '@/lib/documents/forget'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
 import { makeDocument } from '@/test-utils/db-fixtures'
@@ -40,7 +40,9 @@ const own = makeDocument({ id: 'doc_1', scope: 'personal', projectId: null, owne
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(findPersonalShelfDocument).mockResolvedValue(own)
-  vi.mocked(forgetDocumentOrKeepRow).mockResolvedValue(undefined)
+  vi.mocked(eraseDocument).mockImplementation(async (_id, _org, deleteRow) => {
+    await deleteRow({} as never)
+  })
 })
 
 describe('uploadToPersonalShelf', () => {
@@ -59,39 +61,35 @@ describe('uploadToPersonalShelf', () => {
 })
 
 describe('deletePersonalShelfDocument', () => {
-  it('forgets the document in the file service, then deletes the row, and audits', async () => {
-    const order: string[] = []
-    vi.mocked(forgetDocumentOrKeepRow).mockImplementation(async () => {
-      order.push('files')
-    })
-    vi.mocked(deletePersonalShelfDocumentRow).mockImplementation(async () => {
-      order.push('row')
+  it('deletes the row through the erase, in its transaction, and audits', async () => {
+    const tx = { tx: true }
+    vi.mocked(eraseDocument).mockImplementation(async (_id, _org, deleteRow) => {
+      await deleteRow(tx as never)
     })
 
     await deletePersonalShelfDocument(session, 'doc_1', REQUEST)
 
-    expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('doc_1', 'org_1')
-    expect(deletePersonalShelfDocumentRow).toHaveBeenCalledWith('doc_1', 'org_1', 'user_1')
-    expect(order).toEqual(['files', 'row'])
+    expect(eraseDocument).toHaveBeenCalledWith('doc_1', 'org_1', expect.any(Function))
+    expect(deletePersonalShelfDocumentRow).toHaveBeenCalledWith('doc_1', 'org_1', 'user_1', tx)
     expect(publishShelfChanged).toHaveBeenCalledWith('org_1', { kind: 'personal', userId: 'user_1' })
     expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'personal_shelf.document.deleted', targetId: 'doc_1' }))
   })
 
-  it('keeps the row, and audits nothing, when the file service does not confirm it forgot the document', async () => {
-    vi.mocked(forgetDocumentOrKeepRow).mockRejectedValue(new UpstreamError('nothing was removed'))
+  it('audits nothing when the erase does not delete the row', async () => {
+    vi.mocked(eraseDocument).mockRejectedValue(new NotFoundError())
 
-    await expect(deletePersonalShelfDocument(session, 'doc_1', REQUEST)).rejects.toBeInstanceOf(UpstreamError)
+    await expect(deletePersonalShelfDocument(session, 'doc_1', REQUEST)).rejects.toBeInstanceOf(NotFoundError)
 
-    expect(deletePersonalShelfDocumentRow).not.toHaveBeenCalled()
+    expect(publishShelfChanged).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
-  it('refuses a document under a legal hold before anything is forgotten', async () => {
+  it('refuses a document under a legal hold before anything is erased', async () => {
     vi.mocked(assertNoActiveHold).mockRejectedValueOnce(new ConflictError('held', { reason: 'legal_hold' }))
 
     await expect(deletePersonalShelfDocument(session, 'doc_1', REQUEST)).rejects.toBeInstanceOf(ConflictError)
 
-    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
+    expect(eraseDocument).not.toHaveBeenCalled()
     expect(deletePersonalShelfDocumentRow).not.toHaveBeenCalled()
   })
 
@@ -100,6 +98,6 @@ describe('deletePersonalShelfDocument', () => {
 
     await expect(deletePersonalShelfDocument(session, 'doc_x', REQUEST)).rejects.toBeInstanceOf(NotFoundError)
 
-    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
+    expect(eraseDocument).not.toHaveBeenCalled()
   })
 })

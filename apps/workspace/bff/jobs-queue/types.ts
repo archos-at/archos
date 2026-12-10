@@ -37,6 +37,7 @@ export const BFF_JOB_KINDS = [
   'erase_conversations',
   'site_photo_check',
   'reading_settled',
+  'forget_document',
 ] as const
 export type BffJobKind = (typeof BFF_JOB_KINDS)[number]
 
@@ -289,6 +290,9 @@ export interface JobSliceResult<TPayload> {
 
 export const readingSettledPayloadSchema = z.object({ documentId: z.string().min(1) })
 export type ReadingSettledPayload = z.infer<typeof readingSettledPayloadSchema>
+
+export const forgetDocumentPayloadSchema = z.object({ documentId: z.string().min(1), fileIds: z.array(z.string().min(1)) })
+export type ForgetDocumentPayload = z.infer<typeof forgetDocumentPayloadSchema>
 
 export const searchFacetsSyncPayloadSchema = z.object({
   shelfKey: z.string().min(1).max(60),
