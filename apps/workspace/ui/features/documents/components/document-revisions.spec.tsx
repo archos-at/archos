@@ -205,7 +205,7 @@ describe('DocumentRevisions — the next step names a person', () => {
 })
 
 describe('DocumentRevisions — shut at rest, open when it is the reader’s turn', () => {
-  it('names what is still open on the pages in the approve confirm, with the way into the review', async () => {
+  it('names what is still open on the pages in the approve confirm, with the way onto the page', async () => {
     const user = userEvent.setup()
     const onOpen = vi.fn()
     renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]), openMarks: { status: 'counted', open: 4, proposed: 0, onOpen } })
@@ -214,7 +214,7 @@ describe('DocumentRevisions — shut at rest, open when it is the reader’s tur
     expect(screen.getByTestId('document-review-approve-open-marks')).toHaveTextContent(
       '4 offene Anmerkungen – trotzdem freigeben?'
     )
-    await user.click(screen.getByRole('button', { name: 'In der Prüfansicht öffnen' }))
+    await user.click(screen.getByRole('button', { name: 'Auf der Seite zeigen' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 

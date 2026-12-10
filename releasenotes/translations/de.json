@@ -760,6 +760,10 @@
     "de": "Ein Link zu einem Projekt, das Sie nicht öffnen können, weil es gelöscht wurde oder nicht für Sie freigegeben ist, führt jetzt zur Seite „Seite nicht gefunden“ statt zu einer Fehlermeldung."
   },
   {
+    "en": "A link to an annotation, from Offene Punkte, the Postfach or a colleague, opens the document at that annotation; the Protokoll and the annotations of earlier Fassungen are under „Details“.",
+    "de": "Ein Link zu einer Anmerkung, aus den Offenen Punkten, dem Postfach oder von einer Kollegin, öffnet das Dokument an dieser Anmerkung; das Protokoll und die Anmerkungen früherer Fassungen stehen unter „Details“."
+  },
+  {
     "en": "A list you speak across a long dictation now comes back as one list.",
     "de": "Wenn Sie eine Liste über eine längere Diktierung hinweg sprechen, wird sie jetzt als eine einzige Liste ausgegeben."
   },
@@ -1898,6 +1902,10 @@
   {
     "en": "An uploaded folder is now matched against the project: Piloti recognises existing folders, even when spelled differently or coming from a Mac, creates only the missing ones and files every document where it stood in the folder tree.",
     "de": "Ein hochgeladener Ordner wird jetzt mit dem Projekt abgeglichen: Piloti erkennt vorhandene Ordner, auch anders geschrieben oder vom Mac, legt nur die fehlenden an und legt jede Datei dorthin, wo sie im Ordnerbaum stand."
+  },
+  {
+    "en": "Annotations and measuring happen on the document itself: press a pin to read its thread beside it, and „Anmerkung“ or „Messen“ under the page takes the tool in hand without a second screen.",
+    "de": "Anmerkungen und Messen geschehen im Dokument selbst: Ein Druck auf eine Nadel öffnet ihren Verlauf daneben, und „Anmerkung“ oder „Messen“ unter der Seite nimmt das Werkzeug in die Hand, ohne zweite Ansicht."
   },
   {
     "en": "Annotations on a model go out as a BCF file for Revit, ArchiCAD or Solibri and come back from one: a known topic gains only the comments it lacks and a later closing, a file never reopens an annotation, and new topics become annotations that show who wrote them in the other tool and when.",

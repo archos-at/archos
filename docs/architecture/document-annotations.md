@@ -569,49 +569,59 @@ the composer takes the mark's place with its text and whom it mentions
 and the server tells only whom the new text adds (`newlyMentioned`); Escape or
 „Abbrechen“ leaves it unchanged.
 
-**The review's address.** While the review is open the URL says so:
-`review=1`, `mark=<id>` for the selected mark and `tool=point|region` for a
-tool in hand (`features/documents/lib/open-review.ts` reads and writes them;
-the pane keeps them in step). Opening from the pane pushes, so Back closes the
-review; a new mark or tool replaces, so walking the marks is one entry; closing
-goes back, or takes them off when the review came in by a link. A link from
-another page of the app (an Offene Punkte row, a Postfach row) carries `back`,
-that page's own address with its filters (`reviewFilesHref(…, { back })`,
-`withReviewBack`), and closing a review the pane did not push goes there, so the
-reader lands where they left rather than in Dateien. When that page, query
-and all, is the entry one step back in this tab, closing is `router.back()`: a
-replace left the Postfach in history twice, and Back from it
-came back to it after the first. The tab's history answers that, not the return
-trail: `backLandsOn` in `apps/workspace/bff/navigation/history-step.ts` reads the entry before
+**The address of a mark.** A link names a mark as `review=1&mark=<id>`, a
+place as `spot=`, and a tool as `tool=point|region|measure`
+(`features/documents/lib/open-review.ts` reads them). The document view reads
+a link once (`document-view/use-plan-marks.ts`): `mark` selects that mark and
+brings its page to it, `spot` scrolls to the place, `tool=point|region` takes
+that tool in hand and `tool=measure` the tape where measuring is offered. The
+view keeps the address in step with the open card: another mark replaces
+`mark`, and closing the card takes `mark`, `spot` and `tool` off while
+`review=1` and `back` stay. A reload opens at the card that was open, and the
+same link followed again (the bell twice) lands again. The link goes
+when the document closes: the Files reconciler (`use-preview-channel.ts`)
+takes it off with `doc`, or goes to `back` when the link carried one
+(`readDocumentBack`). A link from another page of the app (an Offene Punkte
+row, a Postfach row) carries `back`, that page's own address with its filters
+(`reviewFilesHref(…, { back })`, `withReviewBack`), so the reader lands where
+they left rather than in Dateien. When that page, query and all, is the entry
+one step back in this tab, closing is `router.back()`: a replace left the
+Postfach in history twice, and Back from it came back to it after the first.
+The tab's history answers that, not the return trail: `backLandsOn` in
+`apps/workspace/bff/navigation/history-step.ts` reads the entry before
 `navigation.currentEntry` off the Navigation API, which sees each
 `replaceState`, and compares path and query with `back` (parameters in any
-order, the hash aside). The trail keeps paths only and cuts itself back on a
-revisit, so a Postfach row in the project the reader came from looked like
-Dateien behind, and a review reached by „Übernommen aus …“ looked like the
-Postfach behind when the first review was. Otherwise (a new tab, a shared link,
-a browser without the API) the entry is replaced with `back`. A link from one
-review to another („Übernommen aus …“, „Weiter in …“) replaces its entry
-too, as walking the marks does, so the review it opens has the page the first
-was reached from right behind it and closes there in one step. `back` is
-only ever a path of this app (`appReturnPath`, `apps/workspace/bff/utils/same-origin-path.ts`:
-no scheme, no other origin, no `//`, no backslash or control character, under
-`/app/`); anything else is dropped as if it were absent. A reload stays
-in the review, and the Files reconciler (`use-preview-channel.ts`) drops them
-when a different document opens. A mark's „Link kopieren“ is the mark's own
+order, the hash aside). Otherwise (a new tab, a shared link, a browser without
+the API) the entry is replaced with `back`. `back` is only ever a path of this
+app (`appReturnPath`, `apps/workspace/bff/utils/same-origin-path.ts`: no
+scheme, no other origin, no `//`, no backslash or control character, under
+`/app/`); anything else is dropped as if it were absent. A mark's „Link kopieren“ is the mark's own
 address, not this tab's: the document on its shelf at the review (the pop-out
 link, `reviewFilesHref`), else this page, with `clearReviewParams` first and
 then `doc`, `review` and `mark`, so neither the tool in hand nor `back` (the
-page this reader came from) goes to whoever opens it. The pane writes the address only where the URL
-names its document (Dateien's `doc`, or the chat's peek).
+page this reader came from) goes to whoever opens it.
 
-**Ways in from the file preview.** The header's „Prüfansicht öffnen" (a PDF,
-or a JPG, PNG or WebP drawn as its one page, opens full screen as the review,
-not as the enlarged viewer, which other images keep); „Anmerken" in the viewer's pill and at the phone
-reader's thumb, which opens the review with the point tool armed (`tool=point`,
-`initialTool`); the rail's „Anmerken und prüfen" and „Dazukommen"; and a pin's
-hover card („In der Prüfansicht öffnen", `inline-mark-peek.tsx`, a hovering
-pointer only: a tap on a pin opens the review as before). The pane header shows
-who is in the document with the review's own `Presence`, without following.
+**The marks in the view.** The drawing layer lives in the document view, not
+in a second mode (ADR-0218). The pins are live on the page
+(`document-view/plan-layer.tsx`, `ReviewPageLayer` focused): a click on one
+opens its thread card beside it when the view is wide, and in a sheet from the
+bottom when it is narrow (`ReviewCardSheet`). „Anmerkung" in the viewer's pill
+(`document-view/plan-tools.tsx`) takes the pin in hand, and the next click on
+the page sets it and opens the draft card there; „Messen" beside it takes the
+tape where measuring is offered (a drawing, a reader who may set marks, not a
+phone), and „Räume" the tape in its room mode, until the rooms of the Flächen
+work take its place. A JPG, PNG or WebP drawn as its one page carries the same.
+Escape steps back one thing at a time (`stepBack` of the view state): Details
+when the focus is in them (the focus goes back to the Details word), the draft,
+the tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
+(`DocumentViewHandle`), so Escape closes the document only when the view holds
+nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
+on the page, and closes the Details sheet first when the view is narrow. A
+pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
+mark's words; the click on the pin opens its card. The header shows who is in
+the document with the review's own `Presence`, without following. The full
+review screen (`DocumentReviewMode`) is the guest's page alone
+(`review/guests/guest-review-page.tsx`).
 
 ### A reply its author takes back or rewords
 
@@ -911,7 +921,7 @@ a stored mention becomes a chip.
 (`document-review-controls.tsx`, under „Freigabe und Fassungen“) names the
 live marks the pane's review holds, before the signature, the agent's untaken
 proposals apart from the open ones as the chip tells them: „2 offene
-Anmerkungen und 12 Vorschläge von {productName} – trotzdem freigeben?“, with „In der Prüfansicht öffnen“ beside it
+Anmerkungen und 12 Vorschläge von {productName} – trotzdem freigeben?“, with „Auf der Seite zeigen“ beside it
 as a link in the sentence (`openMarks`, handed down from `document-view/use-document-view-state.tsx`
 through `DocumentRevisions`; drawn as `Button variant="inline"`, underlined at
 rest, because `link` is ink like the sentence around it and underlines only on
@@ -1573,14 +1583,14 @@ an answer older than the record. Its actions:
    one a colleague just discarded.
 2. „Im Dokument zeigen" puts the document in the peek beside the chat (the
    preview store) and writes `review=1&mark=<id>` onto the chat's own URL with
-   `router.replace`. The pane opens the Prüfansicht at that mark and keeps
-   the params while it is open (below, „The review's address"). Closing the
-   review takes them off, and leaves the document in the peek and the
-   conversation where it was. On the chat the link never carries `doc`,
+   `router.replace`. The view beside the chat opens with that mark selected
+   (above, „The address of a mark"); closing or putting the document aside
+   takes the params off (`MarkLinkRelease`, `components/mark-link-release.tsx`)
+   and leaves the conversation where it was. On the chat the link never carries `doc`,
    because there `doc` is the subject of an ask. A copied link
    (`doc=…&review=1&mark=…`) still works: the chat opens that document
-   beside it, leaves the composer alone, and drops `doc` once the review has
-   closed and taken `review` off. Off the chat the card goes to Dateien with
+   beside it, leaves the composer alone, and drops `doc` once the document has
+   closed and `review` is off. Off the chat the card goes to Dateien with
    all three params.
 
 3. A change carries „Rückgängig“ while the record says it can be undone. The
@@ -1618,8 +1628,9 @@ an answer older than the record. Its actions:
 ## The export: Anmerkungen as a file
 
 A review ends outside the app: as the Protokoll of a Jour fixe, or sent to the
-client or a consultant. „Anmerkungen exportieren“ in the Prüfansicht's ⋯ menu
-(`features/documents/components/review/review-export-menu.tsx`) downloads one.
+client or a consultant. „Anmerkungen exportieren“ under the Anmerkungen in
+the document's Details, and in the guest review's ⋯ menu
+(`features/documents/components/review/review-export-menu.tsx`), downloads one.
 
 `GET /api/documents/[id]/annotations/export?format=pdf|docx|md&scope=open|all&revision=current|all&includeProposals=1`
 (`apps/workspace/bff/annotations/export.ts`; the query and the link in
@@ -1784,11 +1795,11 @@ organization's directory is read once per page.
 
 **The page** (`features/documents/components/open-points/`). Each row is the
 review list's row (`MarkRowContent`, `review/mark-row.tsx`, which the
-review's own list wears too), here a link into that document's review at the
-mark: Dateien with `doc`, `review=1` and `mark` (`reviewFilesHref`), which the
-pane already answers, and `back`, this page's address with its filters, so
-closing the review returns here (above, „The review's address“). Each
-document's heading has „Prüfansicht öffnen“ for the whole review. The filters
+review's own list wears too), here a link into that document at the mark:
+Dateien with `doc`, `review=1` and `mark` (`reviewFilesHref`), which the
+view answers with the mark selected, and `back`, this page's address with its
+filters, so closing the document returns here (above, „The address of a
+mark“). Each document's heading opens that document („„{name}“ öffnen“). The filters
 are „Zuständig: Alle | Für Sie“ (`isForReader`, the review's word) and „Frist: Alle | Überfällig | Bald“, kept in the
 page's address (`assignee=me`, `due=overdue|soon`); a change replaces the
 address with `window.history.replaceState`, which Next's App Router follows
@@ -1874,7 +1885,7 @@ restriction is the upload's `name_taken` 409, said as such. The toast says
 which („Abgelegt als …“, „Als neue Fassung von … abgelegt“, „liegt schon so im
 Projekt“) and opens the filed document in Dateien (`documentFilesHref`). Offered
 where the document is a project's (not the Bürobibliothek), the reader may manage
-it, and the project is not closed (`protocolFiling`, `document-view/review-door.tsx`).
+it, and the project is not closed (`protocolFiling`, `document-view/view-details-content.tsx`).
 
 ## Guests by link (ADR-0214)
 
