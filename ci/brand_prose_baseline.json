@@ -124,8 +124,6 @@
   "apps/workspace/bff/proposals/repository.integration.spec.ts": 3,
   "apps/workspace/bff/push/payload.spec.ts": 1,
   "apps/workspace/bff/realtime/document-channel.spec.ts": 1,
-  "apps/workspace/bff/revision-notice/job.spec.ts": 2,
-  "apps/workspace/bff/revision-notice/notice.spec.ts": 1,
   "apps/workspace/bff/skills/resolve-payload-contract.spec.ts": 5,
   "apps/workspace/eslint-rules/global-cache-keys.mjs": 1,
   "apps/workspace/eslint-rules/motion-vocabulary.mjs": 1,

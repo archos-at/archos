@@ -17,7 +17,8 @@ import { socketTurnHeaders } from '@/lib/turns/turn-headers.js'
 import { onWakeEnded } from './attention'
 import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
-import { regionAround } from './types'
+import { markRegion } from './types'
+import { cornersOfBox, spansAnArea } from './measure-shapes'
 import { auditSuppressedWake, capReached, wakesEnabled } from './wake'
 import { auditWakeEnded, auditWakeStarted, type AuditedWake } from './wake-audit'
 import { delegationEventId } from './wake-ids'
@@ -30,6 +31,7 @@ export const WAKE_REQUIRES = [
   'user_message.trigger',
   'user_message.if_idle',
   'user_message.focus_region',
+  'user_message.focus_region.points',
   'user_message.reply_in_thread',
 ] as const
 
@@ -51,11 +53,16 @@ function triggerLine(payload: AgentWakePayload, mark: AnnotationRecord, who: str
   return `${who} in Anmerkung ${mark.number}: „${text}“`
 }
 
+function outlineOf(mark: Pick<AnnotationRecord, 'shape' | 'page' | 'x' | 'y' | 'w' | 'h' | 'points'>): [number, number][] {
+  if (mark.shape === 'polygon' && mark.points && mark.points.length >= 3 && spansAnArea(mark.points)) return mark.points
+  return cornersOfBox(...markRegion(mark))
+}
+
 export function wakeMessage(input: {
   payload: AgentWakePayload
   conversationId: string
   doc: Pick<Document, 'id' | 'scope' | 'filename' | 'displayName'>
-  mark: Pick<AnnotationRecord, 'id' | 'page' | 'x' | 'y' | 'w' | 'h'>
+  mark: Pick<AnnotationRecord, 'id' | 'page' | 'shape' | 'x' | 'y' | 'w' | 'h' | 'points'>
   text: string
   authorName: string | null
 }): HeadlessUserMessage {
@@ -68,7 +75,7 @@ export function wakeMessage(input: {
     author_name: input.authorName,
     ...documentFocus(doc),
     focus_shelf: doc.scope === 'office_shelf' ? 'office_shelf' : 'project',
-    focus_region: { ...regionAround(mark), annotation_id: mark.id },
+    focus_region: { page: mark.page, points: outlineOf(mark), annotation_id: mark.id },
     reply_in_thread: true,
     trigger: { kind: payload.trigger, event_id: payload.eventId, annotation_id: payload.annotationId },
     if_idle: true,
