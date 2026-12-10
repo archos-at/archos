@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-10
+features:
+  - >
+    Your own AI assistant can now ask {productName} about one plan, or one
+    place on it: it names the document and outlines the place on a page, the
+    way you frame a place yourself. {productName} looks at that place first
+    and answers about it, in the plan's project.
