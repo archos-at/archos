@@ -178,9 +178,11 @@ export const files: typeof en.files = {
     drawingTools: {
       label: 'Messen und Anmerken',
       measure: 'Messen',
+      room: 'Räume',
       annotate: 'Anmerkung',
       hint: {
         measure: 'Strecken und Flächen im Maßstab der Zeichnung',
+        room: 'Ein Klick in einen Raum ergibt Umriss, Fläche und Umfang',
         annotate: 'Eine Anmerkung auf die Seite setzen',
       },
     },

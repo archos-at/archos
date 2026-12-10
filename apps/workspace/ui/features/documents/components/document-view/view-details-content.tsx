@@ -37,7 +37,7 @@ import type { DocumentViewState } from './use-document-view-state'
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { isOfficeRendition, previewUrl } = state
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, revisionsShown, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showMark, showPage, shownFinding, shownType, t, wellSeen } = state
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showMark, showPage, shownFinding, shownType, t, wellSeen } = state
   return (
     <div data-testid="file-preview-rail" className="flex flex-col">
               <ThreadRailViews
@@ -136,26 +136,24 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 </InspectorSection>
               )}
 
-              {revisionsShown && (
-                <DocumentRevisions
-                  key={file.id}
-                  file={file}
-                  projectId={projectId}
-                  canManage={canManage}
-                  viewer={reviewViewer}
-                  names={assigneeNames}
-                  onOpenDocument={onOpenDocument}
-                  onRevisionChanged={onRevisionChanged}
-                  onLifecycleChanged={(summary) =>
-                    onLifecycleChanged?.(file.id, {
-                      versionState: summary.state,
-                      versionCount: summary.versionCount,
-                    })
-                  }
-                  openMarks={openMarks}
-                  className={cn(showIndexedHeading && 'mt-5')}
-                />
-              )}
+              <DocumentRevisions
+                key={file.id}
+                file={file}
+                projectId={projectId}
+                canManage={canManage}
+                viewer={reviewViewer}
+                names={assigneeNames}
+                onOpenDocument={onOpenDocument}
+                onRevisionChanged={onRevisionChanged}
+                onLifecycleChanged={(summary) =>
+                  onLifecycleChanged?.(file.id, {
+                    versionState: summary.state,
+                    versionCount: summary.versionCount,
+                  })
+                }
+                openMarks={openMarks}
+                className={cn(showIndexedHeading && 'mt-5')}
+              />
 
               {reviewEnabled && (
                 <AnnotationsSummary
@@ -169,7 +167,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     />
                   }
                   protocol={exportMenuFor(review.annotations, file.id, protocolFiling(state))}
-                  className={cn((showIndexedHeading || revisionsShown) && 'mt-5')}
+                  className="mt-5"
                 />
               )}
 
@@ -178,7 +176,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   key={file.id}
                   photoId={file.id}
                   projectId={projectId}
-                  className={cn((showIndexedHeading || revisionsShown || reviewEnabled) && 'mt-5')}
+                  className="mt-5"
                 />
               )}
 
@@ -189,7 +187,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   failed={detailsFailed}
                   onRetry={retryDetails}
                   onShowPage={pagesInWell && wellSeen ? showPage : undefined}
-                  className={cn((showIndexedHeading || revisionsShown) && 'mt-5')}
+                  className="mt-5"
                 />
               )}
 
