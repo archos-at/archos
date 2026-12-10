@@ -443,6 +443,13 @@ row last took (`documents.files_revision`) and its `file` is the one the row
 declared. The same three paths apply a state the same way: the push, the answer
 to a declaration, and a read of the row (`reconcileDocumentStatuses` asks
 `files.states` when a list or a status is read, about rows still in flight only).
+The answer to a declaration also applies at the revision the row already took,
+when the row is settled and the answer moves its status: a declaration that
+changes nothing answers the state the service already holds, and the web app may
+have written the row on its own word since (the sweep failing a stuck IFC
+extraction `extraction_failed`), so the answer is the newer word. A row in flight
+keeps its status, since the web app started that work (an extraction) after the
+revision it took.
 A `completed` row keeps what reading learned (summary, page count, tags, dossier,
 coverage) in `metadata.filesReading`, written with the state, so a list answers
 settled rows from the row and needs no service; a `completed` row from before that

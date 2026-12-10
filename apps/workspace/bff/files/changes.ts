@@ -4,7 +4,7 @@ import type { Document } from '../db/schema/documents'
 import { announceSettledIngests, announceSettledShelves } from '../documents/announce-settled'
 import { IN_FLIGHT_DOCUMENT_STATUSES } from '../documents/document-status'
 import type { DocumentMetadata } from '../documents/reconcile-status/reading-metadata'
-import { applyFilesState } from '../documents/repository/reconcile'
+import { applyFilesState, type FilesStateSource } from '../documents/repository/reconcile'
 import { onDocumentsSettled } from '../upload-batches/settle'
 import type { FilesDocument } from '../files-contract/types.generated'
 import { isSearchable, metadataOfLearned } from './learned'
@@ -33,7 +33,8 @@ export interface AppliedEach {
 export async function applyEachFilesState(
   organizationId: string,
   told: readonly FilesDocument[],
-  settledBy: SettledBy
+  settledBy: SettledBy,
+  source: FilesStateSource = 'told'
 ): Promise<AppliedEach> {
   const outcomes = await Promise.allSettled(
     told.map((document) =>
@@ -42,7 +43,8 @@ export async function applyEachFilesState(
         document.id,
         document.revision,
         (row) => withReading(changeOf(row, document), document),
-        (after, tx) => (after.status === 'completed' && isSearchable(document) ? queueReadingSettled(organizationId, document.id, document.revision, tx) : Promise.resolve())
+        (after, tx) => (after.status === 'completed' && isSearchable(document) ? queueReadingSettled(organizationId, document.id, document.revision, tx) : Promise.resolve()),
+        source
       )
     )
   )
@@ -64,9 +66,10 @@ export async function applyEachFilesState(
 export async function applyFilesStates(
   organizationId: string,
   told: readonly FilesDocument[],
-  settledBy: SettledBy
+  settledBy: SettledBy,
+  source: FilesStateSource = 'told'
 ): Promise<AppliedFilesDocument[]> {
-  return (await applyEachFilesState(organizationId, told, settledBy)).applied
+  return (await applyEachFilesState(organizationId, told, settledBy, source)).applied
 }
 
 async function settleApplied(organizationId: string, applied: readonly AppliedFilesDocument[], settledBy: SettledBy): Promise<void> {

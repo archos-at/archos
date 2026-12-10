@@ -115,7 +115,7 @@ describe('declareDocuments', () => {
         reads: true,
       },
     ])
-    expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read')
+    expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read', 'declared')
   })
 
   it('declares a name with a control character in it without that character, which the file service refuses in a name', async () => {

@@ -110,6 +110,25 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
     expect(await stateOf(id)).toMatchObject({ status: 'failed', files_revision: 5 })
   })
 
+  it('settles from a declaration answered at the revision it holds a row the web app failed itself, never one it is reading', async () => {
+    const declared = (document: FilesDocument) =>
+      applyFilesState(ORG, document.id, document.revision, (row) => changeOf(row, document), undefined, 'declared')
+    const failed = await insertDocument('failed.ifc', 'pending')
+    const extracting = await insertDocument('extracting.ifc', 'pending')
+    await apply(ORG, filesDocument(failed, searchable(), { revision: 5 }))
+    await apply(ORG, filesDocument(extracting, searchable(), { revision: 5 }))
+    await inTenant(ORG, () => db.execute(sql`UPDATE documents SET status = 'failed', error_message = 'extraction_failed' WHERE id = ${failed}::uuid`))
+    await inTenant(ORG, () => db.execute(sql`UPDATE documents SET status = 'processing' WHERE id = ${extracting}::uuid`))
+
+    expect(await apply(ORG, filesDocument(failed, searchable(), { revision: 5 }))).toBeNull()
+    expect((await declared(filesDocument(failed, searchable(), { revision: 5 })))?.after.status).toBe('completed')
+    expect(await declared(filesDocument(failed, searchable(), { revision: 5 }))).toBeNull()
+    expect(await declared(filesDocument(extracting, searchable(), { revision: 5 }))).toBeNull()
+
+    expect(await stateOf(failed)).toMatchObject({ status: 'completed', files_revision: 5 })
+    expect(await stateOf(extracting)).toMatchObject({ status: 'processing', files_revision: 5 })
+  })
+
   it('holds a document with one decision row, however often the hold is told', async () => {
     const id = await insertDocument('c.pdf', 'processing')
 
