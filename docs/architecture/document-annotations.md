@@ -2108,7 +2108,8 @@ one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
    its „set“ inbox rows go inert. A discussed one (a reply, a photo, a meeting
    record, a carry, a holder, a date, a mention, a delegation, or a share with
    named guests) becomes an open `defect` with the change's words as its text,
-   accepted by the person the comparison ran for.
+   accepted by the person the comparison ran for; it keeps `found_in` and drops
+   `found_at`, which only a change item carries.
 3. It turns an open or proposed measurement or kept room, and a closed one
    somebody discussed, into a region at its points' box, grown to at least 1 %
    of the page each way, with its value in the text („Strecke 3,52 m“,
