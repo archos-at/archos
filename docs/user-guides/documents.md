@@ -566,8 +566,9 @@ rows, the raw preview, and download — unchanged behavior.
 A document goes through states: a drawing gets an index, a report is revised, a
 file is re-exported. ARCHOS shows all of it in **one section** of the file's
 preview, „Fassungen und Freigabe“, directly under what ARCHOS made of the
-document. It answers three questions: which Fassung is this, is it the one
-answers come from, and what happened before.
+document. Every document's Details have it, a single upload too („Fassung 1“).
+It answers three questions: which Fassung is this, is it the one answers come
+from, and what happened before.
 
 ### The header: where the document stands
 

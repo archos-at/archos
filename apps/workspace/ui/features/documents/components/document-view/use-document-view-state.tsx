@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
-import { showsRevisionsSection } from '@/lib/documents/revision-timeline'
 import type { MarkTally } from '@/lib/annotations/types'
 import { ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -87,11 +86,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const assigneeNames = Object.fromEntries(
     (file.assignees ?? []).flatMap((person) => (person.name ? [[person.userId, person.name] as const] : [])),
   )
-  const revisionsShown = showsRevisionsSection({
-    facts: file.revision ?? null,
-    versionCount: file.versionCount,
-    hasViewer: reviewViewer !== undefined,
-  })
   const chatHosted = useFilePreviewStore(
     (state) => state.file?.id === file.id && (state.mode === 'peek' || state.mode === 'expanded'),
   )
@@ -385,7 +379,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     reviewOpen,
     reviewTool,
     reviewViewer,
-    revisionsShown,
     scope,
     setDetailsOpen,
     setShownFinding,
