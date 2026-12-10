@@ -93,7 +93,8 @@ def score_pair(pair: Pair, report: Report) -> PairScore:
     near = {change.id: _grown(change.place(), REACH_MM, pair.page_mm) for change in pair.changes}
     loose = {change.id: _grown(change.place(), PLACED_MM, pair.page_mm) for change in pair.changes}
     scored = []
-    for change in pair.changes:
+    unmeasured = {page.page for page in report.pages if page.state == "not_run"}
+    for change in (change for change in pair.changes if change.page not in unmeasured):
         hits = [place for place in report.places if place.page == change.page and _meets(place.box, near[change.id])]
         best = min(hits, key=lambda place: _centre_mm(place.box, change.place(), pair.page_mm), default=None)
         named = None

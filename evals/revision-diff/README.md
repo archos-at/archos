@@ -64,20 +64,26 @@ To record a dev run:
    `document-upload` adds a new one.
 3. Link them with `document-revision-link-set` on the newer (`older`, `linked: true`). The link queues the
    notice, due 120 s later.
-4. At least 4 minutes after the link, read `annotation-list` on the newer Fassung.
+4. Once the notice has finished, read `annotation-list` on the newer Fassung. It is due after
+   `REVISION_NOTICE_DELAY_SECONDS` (120 on dev, up to 3600) and linking does not wait for it, so confirm its
+   outcome first: a Langfuse trace it caused, or its job's result in the queue (`ran`, or `skipped` with the
+   reason). Write `notice_ran: true`, or `notice_skipped` with the reason.
 5. Then call `document-revision-compare` per page, so its model calls do not overlap the notice's in Langfuse.
 6. Read the cost of the pair's observations in dev Langfuse. Mark each observation the notice caused
    `caused_by: notice`.
 7. Write one raw file per pair, then run `runner record-dev`.
 
-A notice that left nothing on a linked pair answered "nothing changed" and is scored that way. A pair the notice
-was never due on is "not run", with its reason. A pair is never due when its two documents are not linked as
+A notice that ran and left nothing on a linked pair answered "nothing changed" and is scored that way. A pair the
+notice was never due on is "not run", with its reason, and so is one whose outcome was not recorded: its changes
+are left out of that engine's counts, and the pages are named. The six notice runs recorded so far carry no
+outcome, so `e3-notice` measures nothing yet. A pair is never due when its two documents are not linked as
 Fassungen or sit on two shelves.
 
 ## What is measured
 
 - **Changes found.** A reported place finds a change when it meets the change's place, grown by 5 mm on paper,
-  on the same page. A guarded change carries a fire rating, level or dimension.
+  on the same page. A guarded change alters a fire rating, a level or a dimension's value; a
+  dimension that only moves with its element is a move.
 - **Placed.** A change counts as placed when a place that found it lies inside the change, grown by 10 mm. A
   box around half the sheet finds everything and places nothing.
 - **False changes.** A reported place that finds no change. Counted per sheet, and on the unchanged re-exports
