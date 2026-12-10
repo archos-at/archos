@@ -31,6 +31,7 @@ export const WAKE_REQUIRES = [
   'user_message.trigger',
   'user_message.if_idle',
   'user_message.focus_region',
+  'user_message.focus_region.points',
   'user_message.reply_in_thread',
 ] as const
 
