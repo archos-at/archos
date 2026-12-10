@@ -31,6 +31,7 @@ import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoin
 import type { AnnotationAnchor } from './viewpoint-wire'
 import type { BcfSourceWord } from './bcf-import-wire'
 import { latestViewpoints } from './viewpoint-repository'
+import { floorOf } from './sheet-number-floor'
 import { listNotes, listReplies } from './thread-reads'
 
 export interface CarryLink {
@@ -296,7 +297,7 @@ export async function insertDocumentAnnotations(
       )
       const [current] = await tx
         .select({
-          highest: sql<number | string | null>`max(${documentAnnotations.number})`,
+          highest: sql<number | string | null>`greatest(max(${documentAnnotations.number}), (${floorOf([input.documentId])}))`,
           count: sql<number | string>`count(*)`,
         })
         .from(documentAnnotations)

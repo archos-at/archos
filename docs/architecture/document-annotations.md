@@ -178,6 +178,21 @@ A mark's create and a reply also take `photoIds`: photos the writer uploaded
 to `/photos` and has not sent yet. Every view carries `photos`, on the mark and
 on each reply, each `{id, addedBy, addedAt}`, and only when it has any.
 
+A mark's create takes `versionId`, the Fassung on screen: the mark is stored on
+it (422 `not-this-document` when it belongs to another document), and when a
+newer Fassung of the same document is current, an open mark is carried on to it
+at once, as `carryToCurrent` does (`carryWhenSuperseded` in
+`annotation-carry.ts`). Without it, the mark goes on the current Fassung. The
+create's `kind` is optional and stays `defect` (ADR-0218: the kind is no longer
+asked or shown); `hint` and `question` rows keep theirs.
+
+A mark's number is one higher than the larger of the document's highest live
+number and its floor in `annotation_number_floors` (migration
+`apps/workspace/migrations/0317_annotation_number_floors.sql`), which the
+narrowing backfill writes before any row is removed, so a number named in old
+minutes is never given again. A sheet whose revisions are separate files counts
+its earlier files' numbers and floors too (`sheet-number-floor.ts`).
+
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
 (below, „A mark goes on with a new Fassung“): a closed or proposed mark is 422

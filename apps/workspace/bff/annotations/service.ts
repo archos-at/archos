@@ -79,7 +79,7 @@ import {
   traceChange,
 } from './annotation-notifications'
 import { delegationOfMark, delegationOf, takeBackAudit, auditHeldWake } from './annotation-delegation'
-import { carryToCurrent } from './annotation-carry'
+import { carryToCurrent, carryWhenSuperseded, versionNamed } from './annotation-carry'
 import { postReply } from './annotation-replies'
 import { holdBackSetAside, setAsideEarlier } from './set-aside'
 import { requireShareable } from '@/lib/drawing-reviews/service'
@@ -125,11 +125,12 @@ export async function createAnnotation(
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { agent: false, sharedWith: parsed.sharedWith })
   const [view] = await placeMarkViews(session, doc, [parsed.viewpoint])
   const reading = await keptReadingFor(session, doc, parsed)
+  const versionId = await versionNamed(session, doc, parsed.versionId)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
   const values = {
     organizationId: session.organizationId,
     documentId: doc.id,
-    versionId: doc.publishedVersionId ?? null,
+    versionId,
     authorKind: 'person' as const,
     createdBy: session.userId,
     marks: [{ ...toMark({ ...parsed, mentions, reading }), ...(parsed.viewpoint ? { anchor: 'view' as const } : {}) }],
@@ -138,7 +139,7 @@ export async function createAnnotation(
     await insertMarkViews(tx, [created], [view], {
       organizationId: session.organizationId,
       documentId: doc.id,
-      versionId: doc.publishedVersionId ?? null,
+      versionId,
       createdBy: session.userId,
       origin: 'captured',
     })
@@ -160,7 +161,7 @@ export async function createAnnotation(
   if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
   traceMentioned(session, doc, row, mentioned, row.body, mentions, row.assigneeUserId)
   traceSet(session, doc, 'created', [{ ...row, toldOtherwise: [row.assigneeUserId, ...mentioned] }])
-  return { annotation: await viewOf(session, doc, row.id) }
+  return (await carryWhenSuperseded(session, doc, row, actor)) ?? { annotation: await viewOf(session, doc, row.id) }
 }
 
 export async function createAnnotationBatch(

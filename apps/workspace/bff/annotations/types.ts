@@ -104,7 +104,7 @@ export const MAX_ANNOTATION_TITLE = 120
 const sharedWithSchema = z.array(z.string().trim().min(1).max(128)).max(50)
 
 export const content = {
-  kind: z.enum(PERSON_KINDS),
+  kind: z.enum(PERSON_KINDS).default('defect'),
   title: text(MAX_ANNOTATION_TITLE).nullable().optional(),
   sharedWith: sharedWithSchema.optional(),
   body: text(MAX_ANNOTATION_BODY),
@@ -121,6 +121,7 @@ export const createAnnotationRequestSchema = z
     mentions: markMentionsSchema.optional(),
     photoIds: photoIdsSchema.optional(),
     viewpoint: viewpointInputSchema.optional(),
+    versionId: z.guid().optional(),
   })
   .strict()
   .superRefine(checkPlace)
@@ -129,7 +130,7 @@ export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSche
 
 export const updateAnnotationRequestSchema = z
   .object({
-    kind: content.kind.optional(),
+    kind: z.enum(PERSON_KINDS).optional(),
     title: content.title,
     sharedWith: content.sharedWith,
     body: content.body.optional(),
@@ -461,7 +462,7 @@ export const internalAnnotationRequestSchema = z.discriminatedUnion('op', [
       status: z.enum(['open', 'resolved', 'dismissed']).optional(),
       assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_QUERY).nullable().optional(),
       dueOn: content.dueOn,
-      kind: content.kind.optional(),
+      kind: z.enum(PERSON_KINDS).optional(),
       body: content.body.optional(),
       expectedStatus: z.enum(ANNOTATION_STATUSES).optional(),
       note: content.body,

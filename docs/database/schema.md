@@ -1758,6 +1758,26 @@ without their trace to a comparison.
 
 ---
 
+## annotation_number_floors (migration 0317, ADR-0218)
+
+The highest number a document's Anmerkungen ever reached, written by the
+narrowing backfill before any row is removed, so old minutes that name „Nr. 12“
+never meet a new Nr. 12
+([`document-annotations.md`](../architecture/document-annotations.md#the-service-and-its-api)).
+A new mark's number is one higher than the larger of this floor and the live
+maximum. Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `document_id` | `uuid` | PK, FK `documents` (with the org), ON DELETE CASCADE | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `floor` | `integer` | NOT NULL, ≥ 0 | |
+| `updated_at` | `timestamptz` | | |
+
+The down drops the table; numbering then reads the live maximum alone.
+
+---
+
 ## project_memory.restricted_folder_ids (migration 0113, ADR-0087, ADR-0088)
 
 The table itself is described in
