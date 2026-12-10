@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import { readDocumentLocus } from '../../lib/document-locus'
 import { readReviewParams } from '../../lib/open-review'
 import { tapeInHand } from '../review/measure/measure-keys'
@@ -29,12 +30,14 @@ export interface PlanMarks {
 export function usePlanMarks({
   documentId,
   review,
+  calibration,
   enabled,
   addressedWithoutDocument,
   measures,
 }: {
   documentId: string
   review: DocumentReview
+  calibration: Pick<ReviewCalibration, 'setting' | 'back'>
   enabled: boolean
   addressedWithoutDocument: boolean
   measures: boolean
@@ -75,14 +78,16 @@ export function usePlanMarks({
     [select, setDraft, setMode, setTool, tool]
   )
 
+  const { setting, back } = calibration
   const stepBack = useCallback((): boolean => {
-    if (draft) setDraft(null)
+    if (setting) back()
+    else if (draft) setDraft(null)
     else if (tapeInHand(review)) clear()
     else if (tool !== 'select') setTool('select')
     else if (selectedId) select(null)
     else return false
     return true
-  }, [clear, draft, review, select, selectedId, setDraft, setTool, tool])
+  }, [back, clear, draft, review, select, selectedId, setDraft, setTool, setting, tool])
 
   const measureKey = useCallback(
     (key: string): boolean => {
