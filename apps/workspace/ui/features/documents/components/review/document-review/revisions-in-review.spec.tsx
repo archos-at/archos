@@ -60,6 +60,7 @@ function reviewOf({ current = true, state = 'aligned' as 'aligned' | 'failed', v
     revisionChanges: {
       changes: {
         comparisons: [{ state, olderDocumentId: 'doc_0', olderVersionId: 'v3', pickedBy: null }],
+        changes: [],
         answers: [{ annotationId: 'ann_11', state: 'changed_here', placed: null }],
         revision: { number: 4, olderNumber: 3, uploadedBy: null, uploadedByName: null, uploadedAt: null },
         bulkNotes: [],

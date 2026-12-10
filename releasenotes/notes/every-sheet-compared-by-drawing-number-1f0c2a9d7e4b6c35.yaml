@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - >
+    When a new revision of a drawing arrives, every sheet is now compared, not only the first
+    twelve. Sheets are matched by their drawing number, so an inserted or reordered sheet is
+    compared with the right one. Each change is listed once, at the place it was made: a door that
+    moved and its dimension are two entries, and a changed value is boxed where its figures
+    changed. A new revision letter in the title block is no longer listed as a change, and an ink
+    note added in the PDF is.

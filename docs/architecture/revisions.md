@@ -738,20 +738,32 @@ no switch and no model: the comparison is geometry only, from the two files.
    `SCREENED_ONLY` and stops while either revision's bytes are held. A
    same-name version is compared with the version before it; a confirmed link
    with the older document's published version.
-3. **Laid on each other.** `POST /v1/revision-items` (`agent.knowledge.revision_items`)
-   aligns each page by the texts both print once, else by the page itself,
-   else by two grid points a person picked. Per page it answers `aligned`, with
-   how (`aligned_by`, the grid labels, the largest deviation in mm on paper, the
-   shift it detects from), the differences found and the open marks of the
-   older revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
+3. **Laid on each other.** `POST /v1/revision-changes` (`agent.knowledge.revision_changes`,
+   [ADR-0218](../adr/0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md))
+   pairs the sheets by drawing number, else page order, else shared text, and
+   aligns each pair by the texts both print once, else by the page itself, else
+   by two grid points a person picked. The BFF asks in slices of 12 pairs
+   (`revisionChangesOf`). Per pair it answers `aligned`, with how (`aligned_by`,
+   the grid labels, the largest deviation in mm on paper, the shift it detects
+   from), every change once in reading order, what the title block declares
+   (its index before and after, its new lines) and the open marks of the older
+   revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
    `not_found`); or `failed`, with its reasons (`scanned`, `axes_unread`,
-   `page_size`, `few_shared`, `too_different`, `points_apart`, …). At most 12
-   pages and 60 changes per page are listed; the rest are counted (`left_out`).
-4. **Kept.** One `revision_comparisons` row per page of the pair holds that
-   answer. Only an aligned page writes items: each difference is one item,
-   shared with every guest of the round, numbered after the highest number the
-   sheet's earlier documents gave (`sheetNumberFloor`), and written once
-   (`found_in`, `found_at`), whatever reruns.
+   `page_size`, `few_shared`, `points_apart`, `too_heavy`, …). A page past 35 %
+   changed is `too_different`; a sheet with no sheet before it is
+   `page_missing`. Up to 400 changes per page are listed; the rest are counted
+   (`left_out`).
+4. **Kept.** One `revision_comparisons` row per page pair holds that answer,
+   with its `older_page` and `declared` block, and each change of an aligned
+   page is one `revision_changes` row: its kind, guard, area, words (by rule,
+   from its values), its box on the newer and on the older page, its move and
+   `ink_before`, the older strokes it replaced in ten-thousandths of the newer
+   page, which mark D draws dashed in place at any zoom. A rerun rewrites the
+   rows by their place in reading order (`found_at`). Until the review panel
+   reads these rows, each change is also written as an item, shared with every
+   guest of the round, numbered after the highest number the sheet's earlier
+   documents gave (`sheetNumberFloor`), and written once (`found_in`,
+   `found_at`), whatever reruns.
 5. **A failed page.** The panel says why and that nothing is listed or pinned.
    Where two points can help (`axes_unread`, `page_size`, `few_shared`,
    `points_apart`), a person with write access picks the same two grid points on
@@ -763,8 +775,9 @@ no switch and no model: the comparison is geometry only, from the two files.
    again and waits for other points (`releasePickedPages`).
 
 The panel reads it through `GET /api/documents/{id}/review/changes`
-(`readRevisionChanges`): the current version's comparisons, the answers on the
-aligned pages, the revision's number and uploader, and the bulk notes. The
+(`readRevisionChanges`, the operation `revision-changes-get`): the current
+version's comparisons, the changes of the aligned pages, the answers on them,
+the revision's number and uploader, and the bulk notes. The
 header counts the unasked changes and the asked items the revision touched
 (`changesHeader` in `ui/features/documents/lib/revision-changes.ts`); the lens
 narrows the list to those and counts the rest under "Also waiting on you", so

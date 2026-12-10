@@ -77,7 +77,6 @@ from .routes.project_experience import add_project_experience_routes
 from .routes.public_source_capture import add_public_source_capture_routes
 from .routes.revision_changes import add_revision_changes_routes
 from .routes.revision_compare import add_revision_compare_routes
-from .routes.revision_items import add_revision_items_routes
 from .routes.revision_recheck import add_revision_recheck_routes
 from .routes.ris import add_ris_routes
 from .routes.similar_passages import add_similar_passages_routes
@@ -214,8 +213,6 @@ _INTERNAL_SERVICE_ROUTERS: tuple[Callable[[APIRouter], None], ...] = (
     add_mail_routes,
     add_drawing_rendition_routes,
     add_public_source_capture_routes,
-    # A new revision's unasked differences as review items, from the two PDFs the BFF sends (ADR-0215).
-    add_revision_items_routes,
     add_revision_changes_routes,
 )
 

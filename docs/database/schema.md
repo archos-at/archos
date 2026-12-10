@@ -1719,6 +1719,40 @@ a `label` (1 to 60 characters) exactly when not `all`; `noted` ≥ 1 and `skippe
 CASCADE; behind `secure_table`. **`annotation_notes.bulk_note_id`** points each
 note at its bulk note (ON DELETE SET NULL).
 
+## revision_changes, and two columns of revision_comparisons (migration 0316, ADR-0218)
+
+What a newer Fassung changed, found once by the one engine
+([`revisions.md`](../architecture/revisions.md#a-new-revisions-unasked-changes-are-items)).
+Expand only: the change items are still written beside these rows.
+
+**`revision_comparisons.older_page`** (≥ 1) is the older page a newer page was
+paired with, by drawing number, page order or shared text.
+**`revision_comparisons.declared`** (`jsonb`) is what the title block declares on
+that page: `{ box, index: { before, after }, lines }`.
+
+**`revision_changes`**: one row per change of an aligned page pair, unique over
+(`comparison_id`, `found_at`), rewritten by its place in reading order when the
+job runs again. Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | `uuid` | PK | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `comparison_id` | `uuid` | FK `revision_comparisons` (with the org), ON DELETE CASCADE | The page pair |
+| `found_at` | `integer` | NOT NULL, ≥ 0 | Its place in reading order on the newer page |
+| `newer_box`, `older_box` | `jsonb` | `newer_box` NOT NULL | Shares of each page; no `older_box` for a PDF ink markup |
+| `kind` | `text` | `added`, `removed`, `changed`, `moved`, `markup` | |
+| `figures` | `jsonb` | array | `[{ kind, before, after }]`, the printed values that changed |
+| `guard` | `text` | `fire_rating`, `level`, `dimension`, or null | |
+| `area` | `text` | | The nearest room name |
+| `words`, `words_by` | `text` | 1 to 400 characters; `rule` or `model` | The change in words |
+| `move` | `jsonb` | | `{ before, after, shift_mm, shift_m, scale }` for a moved piece |
+| `ink_before` | `jsonb` | array | The older strokes the change replaced, `[x0, y0, x1, y1]` in ten-thousandths of the newer page |
+| `annotation_id` | `uuid` | FK `document_annotations`, ON DELETE SET NULL | The open Anmerkung it is evidence for |
+| `declared_row` | `integer` | | The title-block row that declared it |
+| `from_annotation_id` | `uuid` | unique where set | The change item a row was migrated from; such a row survives a rerun |
+| `created_at`, `updated_at` | `timestamptz` | | |
+
 The down drops both tables and the three columns; the change items stay,
 without their trace to a comparison.
 

@@ -36,6 +36,8 @@ export type ComparisonOutcome = Pick<
   | 'notCompared'
   | 'differences'
   | 'leftOut'
+  | 'olderPage'
+  | 'declared'
 > & { reasons: ComparisonReason[]; answers: ComparisonAnswer[] }
 
 const sameOrNull = (column: AnyPgColumn, value: string | null) =>

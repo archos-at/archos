@@ -24,7 +24,8 @@ import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { personLocale } from '@/lib/user-preferences/person-locale'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { changeItemOf } from './change-items'
+import type { Translator } from '@/i18n/translate'
+import { asItemChange, changeItemOf, changeTitle } from './change-items'
 import {
   listPairComparisons,
   releasePickedPages,
@@ -33,7 +34,14 @@ import {
   type ComparisonOutcome,
   type ComparisonPair,
 } from './comparisons-repository'
-import { askedMarkOf, revisionItemsOf, type BackendPage, type PickedPage } from './revision-items-backend'
+import {
+  askedMarkOf,
+  revisionChangesOf,
+  type EngineChange,
+  type EnginePage,
+  type PickedPage,
+} from './revision-changes-backend'
+import { saveChanges, type ChangeValues } from './revision-changes-repository'
 
 const PDF = 'application/pdf'
 
@@ -48,9 +56,11 @@ const skipped = (reason: string): ChangesOutcome => {
 
 const isPdf = (document: Document, version: DocumentVersion): boolean => (version.contentType ?? document.contentType) === PDF
 
-const failedOutcome = (reason: string): ComparisonOutcome => ({
+const failedOutcome = (reason: string, olderPage: number | null = null): ComparisonOutcome => ({
   state: 'failed',
   reasons: [{ reason, side: null, count: null }],
+  olderPage,
+  declared: null,
   answers: [],
   alignedBy: null,
   matrix: null,
@@ -65,12 +75,19 @@ const failedOutcome = (reason: string): ComparisonOutcome => ({
   leftOut: 0,
 })
 
-export function outcomeOf(page: BackendPage): ComparisonOutcome {
+const ENGINE_REASONS: Record<string, string> = { redrawn: 'too_different' }
+
+export function outcomeOf(page: EnginePage): ComparisonOutcome {
   const alignment = page.state === 'aligned' ? page.alignment : null
-  if (!alignment) return { ...failedOutcome('few_shared'), reasons: page.reasons }
+  if (!alignment) {
+    const reasons = page.reasons.map((reason) => ({ ...reason, reason: ENGINE_REASONS[reason.reason] ?? reason.reason }))
+    return { ...failedOutcome('few_shared', page.older_page), reasons }
+  }
   return {
     state: 'aligned',
     reasons: [],
+    olderPage: page.older_page,
+    declared: page.declared,
     answers: page.answers.map((answer) => ({ annotationId: answer.id, state: answer.state, placed: answer.placed })),
     alignedBy: alignment.by,
     matrix: alignment.matrix,
@@ -81,8 +98,24 @@ export function outcomeOf(page: BackendPage): ComparisonOutcome {
     scale: alignment.scale,
     titleBlockExcluded: alignment.title_block_excluded,
     notCompared: alignment.not_compared,
-    differences: page.differences,
+    differences: page.changes.length + page.more,
     leftOut: page.more,
+  }
+}
+
+export function changeValuesOf(found: EngineChange, words: string): ChangeValues {
+  return {
+    foundAt: found.found_at,
+    newerBox: found.newer_box,
+    olderBox: found.older_box,
+    kind: found.kind,
+    figures: found.figures,
+    guard: found.guard,
+    area: found.area,
+    words,
+    wordsBy: 'rule',
+    move: found.move,
+    inkBefore: found.ink_before,
   }
 }
 
@@ -156,20 +189,23 @@ async function pickedPages(pair: ComparisonPair): Promise<PickedPage[]> {
   return rows.flatMap((row) => (row.points ? [{ page: row.page, older: row.points.older, newer: row.points.newer }] : []))
 }
 
+interface Wording {
+  t: Translator
+  locale: string
+}
+
 async function writeItems(
   session: AuthorizedSession,
   revisions: Revisions,
   comparisonId: string,
-  page: BackendPage
+  page: EnginePage,
+  { t, locale }: Wording
 ): Promise<string[]> {
   if (page.state !== 'aligned' || page.changes.length === 0) return []
   const written = await writtenFindings(session.organizationId, comparisonId)
-  const locale = await personLocale(session)
-  const t = translatorFor(filesCopy, locale)
-  const marks = page.changes.flatMap((found, foundAt) =>
-    written.has(foundAt)
-      ? []
-      : [changeItemOf(found, foundAt, { t, locale, revision: revisions.number, olderRevision: revisions.olderNumber, comparisonId })]
+  const context = { t, locale, revision: revisions.number, olderRevision: revisions.olderNumber, comparisonId }
+  const marks = page.changes.flatMap((found) =>
+    written.has(found.found_at) ? [] : [changeItemOf(asItemChange(found, page.newer_page), found.found_at, context)]
   )
   if (marks.length === 0) return []
   const rows = await insertDocumentAnnotations({
@@ -184,7 +220,29 @@ async function writeItems(
   return rows.map((row) => row.id)
 }
 
-/** Lay the new revision on the one it replaces, page by page, and write what nobody asked for as items (ADR-0215). */
+async function keepPage(
+  session: AuthorizedSession,
+  revisions: Revisions,
+  pair: ComparisonPair,
+  page: EnginePage,
+  wording: Wording
+): Promise<{ failed: boolean; created: string[] }> {
+  const row = await saveComparison(pair, page.newer_page, revisions.number, outcomeOf(page))
+  const aligned = row.state === 'aligned'
+  const changes = aligned ? page.changes : []
+  const words = (found: EngineChange) => changeTitle(wording.t, asItemChange(found, page.newer_page), wording.locale)
+  await saveChanges(session.organizationId, row.id, changes.map((found) => changeValuesOf(found, words(found))))
+  if (!aligned) return { failed: true, created: [] }
+  try {
+    return { failed: false, created: await writeItems(session, revisions, row.id, page, wording) }
+  } catch (error) {
+    if (!(error instanceof AnnotationLimitReachedError)) throw error
+    console.warn(`[revision-changes] ${revisions.newer.id} holds as many items as a sheet may; page ${page.newer_page} adds none`)
+    return { failed: false, created: [] }
+  }
+}
+
+/** Lay the new Fassung on the one it replaces, sheet pair by sheet pair, and keep every change once (ADR-0218). */
 export async function compareRevisions(organizationId: string, payload: RevisionChangesPayload): Promise<ChangesOutcome> {
   const session = await resolvePinnedRequesterSession({ ...payload.actor, organizationId })
   if (!session) return skipped('the person is no longer a member')
@@ -212,33 +270,33 @@ export async function compareRevisions(organizationId: string, payload: Revision
 
   const asked = askedOf(await listDocumentAnnotations(organizationId, older.id), newer.id === older.id ? newerVersion.id : null)
   const [olderFile, newerFile] = await Promise.all([storedFileOf(olderVersion, 'older.pdf'), storedFileOf(newerVersion, 'newer.pdf')])
-  const pages = await revisionItemsOf({
+  const result = await revisionChangesOf({
     organizationId,
     older: olderFile,
     newer: newerFile,
     marks: asked.map(askedMarkOf),
     picked: await pickedPages(pair),
   })
+  if (result.unreadable) {
+    await saveComparison(pair, 1, revisions.number, failedOutcome('unreadable'))
+    return { status: 'compared', pages: 1, failed: 1, written: 0 }
+  }
 
   const only = payload.pages ? new Set(payload.pages) : null
-  const compared = only ? pages.filter((page) => only.has(page.page)) : pages
+  const compared = only ? result.pages.filter((page) => only.has(page.newer_page)) : result.pages
+  const came = only ? [] : result.came
+  const locale = await personLocale(session)
+  const wording = { t: translatorFor(filesCopy, locale), locale }
   const created: string[] = []
-  let failed = 0
+  let failed = came.length
   for (const page of compared) {
-    const row = await saveComparison(pair, page.page, revisions.number, outcomeOf(page))
-    if (row.state !== 'aligned') {
-      failed += 1
-      continue
-    }
-    try {
-      created.push(...(await writeItems(session, revisions, row.id, page)))
-    } catch (error) {
-      if (!(error instanceof AnnotationLimitReachedError)) throw error
-      console.warn(`[revision-changes] ${newer.id} holds as many items as a sheet may; page ${page.page} adds none`)
-    }
+    const kept = await keepPage(session, revisions, pair, page, wording)
+    if (kept.failed) failed += 1
+    created.push(...kept.created)
   }
+  for (const sheet of came) await saveComparison(pair, sheet.page, revisions.number, failedOutcome('page_missing'))
   if (created.length > 0) announce(session, newer.id, created, 'created', AGENT)
-  return { status: 'compared', pages: compared.length, failed, written: created.length }
+  return { status: 'compared', pages: compared.length + came.length, failed, written: created.length }
 }
 
 export async function runRevisionChanges(organizationId: string, payload: RevisionChangesPayload, attempt: JobAttempt): Promise<void> {

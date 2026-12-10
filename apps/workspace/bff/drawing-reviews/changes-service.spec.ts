@@ -6,6 +6,7 @@ vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.f
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
 vi.mock('./comparisons-repository', () => ({ listComparisons: vi.fn(), pickComparisonPoints: vi.fn(), releasePickedPages: vi.fn() }))
 vi.mock('./repository', () => ({ listBulkNotes: vi.fn(async () => []) }))
+vi.mock('./revision-changes-repository', () => ({ listChanges: vi.fn(async () => []) }))
 vi.mock('./service', () => ({ bulkNoteView: vi.fn() }))
 vi.mock('./changes-queue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./changes-queue')>()),
@@ -16,10 +17,12 @@ import { ConflictError } from '@/lib/api/errors'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
+import type { RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
 import { queueRevisionChanges, revisionChangesJobId } from './changes-queue'
-import { alignByPoints, answersOf, currentComparisons } from './changes-service'
+import { alignByPoints, answersOf, changesOf, currentComparisons } from './changes-service'
 import { listComparisons, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
+import { listChanges } from './revision-changes-repository'
 
 const SESSION = { userId: 'anna', organizationId: 'org-1', email: 'anna@office.test' } as AuthorizedSession
 
@@ -57,6 +60,47 @@ describe('answersOf', () => {
   it('says nothing for a page that did not align: its annotations stay "not checked"', () => {
     const answer = { annotationId: 'ann-11', state: 'changed_here' as const, placed: null }
     expect(answersOf([row({ answers: [answer] }), row({ state: 'failed', answers: [{ ...answer, annotationId: 'ann-12' }] })])).toEqual([answer])
+  })
+})
+
+describe('changesOf', () => {
+  const change = (overrides: Partial<RevisionChangeRow>): RevisionChangeRow =>
+    ({
+      id: 'chg',
+      comparisonId: 'p1',
+      foundAt: 0,
+      kind: 'changed',
+      guard: null,
+      area: 'Bad',
+      words: 'Bad: 0,90, war 0,80',
+      wordsBy: 'rule',
+      newerBox: { x: 0.2, y: 0.3, w: 0.01, h: 0.01 },
+      olderBox: { x: 0.2, y: 0.3, w: 0.01, h: 0.01 },
+      figures: [{ kind: 'changed', before: '0,80', after: '0,90' }],
+      move: null,
+      inkBefore: [[2000, 3000, 2100, 3000]],
+      annotationId: null,
+      ...overrides,
+    }) as RevisionChangeRow
+
+  it('lists the changes of the pages that aligned, by page and reading order, each with both boxes and the older ink', async () => {
+    vi.mocked(listChanges).mockResolvedValueOnce([
+      change({ id: 'b', comparisonId: 'p2', foundAt: 0 }),
+      change({ id: 'a2', foundAt: 1, kind: 'moved', move: { shift_mm: { x: 11, y: 0 }, shift_m: null, scale: null } }),
+      change({ id: 'a1', foundAt: 0 }),
+    ])
+    const rows = [row({ id: 'p1', page: 1, olderPage: 1 }), row({ id: 'p2', page: 2, olderPage: 3 }), row({ id: 'p3', page: 3, state: 'failed' })]
+
+    const changes = await changesOf('org-1', rows)
+
+    expect(vi.mocked(listChanges).mock.calls[0]).toEqual(['org-1', ['p1', 'p2']])
+    expect(changes.map((one) => [one.id, one.page, one.olderPage])).toEqual([
+      ['a1', 1, 1],
+      ['a2', 1, 1],
+      ['b', 2, 3],
+    ])
+    expect(changes[1].shiftMm).toEqual({ x: 11, y: 0 })
+    expect(changes[0].inkBefore).toEqual([[2000, 3000, 2100, 3000]])
   })
 })
 
