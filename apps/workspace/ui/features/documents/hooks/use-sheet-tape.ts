@@ -17,7 +17,7 @@ import {
   buildSnapIndex,
   provisionalArea,
   provisionalLength,
-  scaleOf,
+  scaleOf as scaleUnder,
   snapPoint,
   type SnapIndex,
   type SnapKind,
@@ -392,7 +392,7 @@ export function useSheetTape({
     if (value === null) return null
     return {
       provisional: { value, unit: closed ? ('m2' as const) : ('m' as const) },
-      doubtful: scaleOf(trail, scales, closed)?.state !== 'verified',
+      doubtful: scaleUnder(trail, scales, closed)?.state !== 'verified',
     }
   }, [shape, phase, loaded, hover, mode])
   const doubtful = answer.reading ? inDoubt(answer.reading) : (live?.doubtful ?? false)
