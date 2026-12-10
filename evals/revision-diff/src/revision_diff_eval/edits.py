@@ -157,7 +157,7 @@ def _same_place(now: Quad, was: Quad) -> bool:
     turned = math.atan2(now[1][1] - now[0][1], now[1][0] - now[0][0]) - math.atan2(
         was[1][1] - was[0][1], was[1][0] - was[0][0]
     )
-    return abs(math.remainder(turned, math.tau)) < 0.01
+    return abs((turned + math.pi) % math.tau - math.pi) < 0.01
 
 
 def _text_quads(page: Page) -> list[Quad]:
