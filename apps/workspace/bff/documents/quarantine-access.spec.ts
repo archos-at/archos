@@ -8,7 +8,7 @@ vi.mock('@/lib/authz/organizations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/organizations')>()),
   canManageOfficeShelf: vi.fn(() => false),
 }))
-vi.mock('./forget', () => ({ forgetDocumentOrKeepRow: vi.fn(), forgetLearnedFacts: vi.fn(async () => true) }))
+vi.mock('./forget', () => ({ eraseDocument: vi.fn() }))
 vi.mock('./repository', () => ({
   folderIsInBin: vi.fn(async () => false),
   findDocumentInOrg: vi.fn(),
@@ -41,7 +41,7 @@ import {
 } from './repository'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { deleteDocument, renameDocument } from './document-edits'
-import { forgetDocumentOrKeepRow } from './forget'
+import { eraseDocument } from './forget'
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
 
 const personOf = (userId: string, permissions: string[] = []): AuthorizedSession =>
@@ -85,7 +85,7 @@ describe('the write paths on a held document', () => {
 
   it('answers 404 to a member who would delete it', async () => {
     await expect(deleteDocument(member, 'doc-q', request())).rejects.toBeInstanceOf(NotFoundError)
-    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
+    expect(eraseDocument).not.toHaveBeenCalled()
   })
 
   it('answers 404 to a member who would rename it', async () => {

@@ -321,7 +321,7 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   },
   'lib/documents/repository/ingest-state.ts#organizationsOfDocuments': {
     makes: ['internal:ingest'],
-    why: 'The file service push names documents, not organizations: which organization each belongs to, so each is reconciled in its own. Ids only.',
+    why: 'The file service push and the operator’s read again name documents, not organizations: which organization each belongs to, so each is reconciled or declared in its own. Ids only.',
   },
   'lib/documents/repository/reconcile.ts#rememberReading': {
     makes: ['internal:ingest'],

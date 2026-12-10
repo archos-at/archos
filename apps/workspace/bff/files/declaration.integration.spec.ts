@@ -18,7 +18,7 @@ const STAMP = Date.now().toString(36)
 const ORG = `org_declare_ifc_${STAMP}`
 const USER = 'user_declare_ifc'
 
-const service = vi.hoisted(() => ({ revisions: new Map<string, number>(), declared: [] as FilesDeclaredAs[] }))
+const service = vi.hoisted(() => ({ revisions: new Map<string, number>(), declared: [] as FilesDeclaredAs[], read: new Map<string, FilesDocument>() }))
 const captureServer = vi.hoisted(() => vi.fn(() => true))
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer, getPosthogServer: () => null }))
@@ -29,6 +29,8 @@ vi.mock('@/lib/files/client', async (importOriginal) => {
   const { filesDocument } = await import('@/lib/files/files-document.fixtures')
   const answer = (one: FilesDeclaredAs): FilesDocument => {
     service.declared.push(one)
+    const read = service.read.get(one.id)
+    if (read && read.file === one.file && read.round === one.round && read.wanted === one.wanted) return read
     const revision = (service.revisions.get(one.id) ?? 0) + 1
     service.revisions.set(one.id, revision)
     return filesDocument(one.id, { state: 'queued' }, { revision, file: one.file, wanted: one.wanted, round: one.round })
@@ -54,6 +56,9 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
   let tenancy: typeof import('@/lib/db/tenant-context')
   let declareDocuments: typeof import('./declaration').declareDocuments
   let extraction: typeof import('../bim/extraction-repository')
+  let markDocumentIngestFailed: typeof import('../documents/repository/failing').markDocumentIngestFailed
+  let searchable: typeof import('./files-document.fixtures').searchable
+  let filesDocument: typeof import('./files-document.fixtures').filesDocument
   let projectId: string
 
   const run = <T extends Record<string, unknown>>(statement: SQL) =>
@@ -93,6 +98,8 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
     db = (await import('@/lib/db')).getDb()
     declareDocuments = (await import('./declaration')).declareDocuments
     extraction = await import('../bim/extraction-repository')
+    markDocumentIngestFailed = (await import('../documents/repository/failing')).markDocumentIngestFailed
+    ;({ searchable, filesDocument } = await import('./files-document.fixtures'))
     ;[{ id: projectId }] = await run<{ id: string }>(sql`
       INSERT INTO projects (organization_id, name, created_by, collection_name)
       VALUES (${ORG}, 'Modelle', ${USER}, ${`coll_ifc_${STAMP}`}) RETURNING id::text AS id`)
@@ -119,6 +126,31 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
 
     expect(service.declared.map((one) => one.file)).toEqual([digest])
     expect(await stateOf(documentId)).toEqual({ status: 'pending', job: null, file: digest })
+  })
+
+  it('settles a model the stuck-extraction sweep failed once a declaration answers the read of its digest, at the revision the row already holds', async () => {
+    const documentId = await seedIfc()
+    await tenancy.withSystemReader(ORG, 'ingestion', () => declareDocuments(ORG, [documentId]))
+    const { job } = await stateOf(documentId)
+    await run(sql`UPDATE documents SET files_revision = 5 WHERE id = ${documentId}::uuid`)
+
+    const digest = randomUUID()
+    await extractModel(documentId, digest)
+    await tenancy.withSystemReader(ORG, 'rendition', () => declareDocuments(ORG, [documentId]))
+    expect(await stateOf(documentId)).toEqual({ status: 'processing', job, file: digest })
+
+    service.read.set(documentId, filesDocument(documentId, searchable(), { revision: 5, file: digest }))
+    await tenancy.withSystemReader(ORG, 'ingestion-recovery', () =>
+      markDocumentIngestFailed(documentId, ORG, 'extraction_failed', 'sweep', { backgroundJobId: String(job) }),
+    )
+    expect((await stateOf(documentId)).status).toBe('failed')
+
+    await tenancy.withSystemReader(ORG, 'ingestion', () => declareDocuments(ORG, [documentId]))
+
+    const [row] = await run<{ status: string; error_message: string | null; files_revision: number }>(
+      sql`SELECT status, error_message, files_revision::int AS files_revision FROM documents WHERE id = ${documentId}::uuid`,
+    )
+    expect(row).toEqual({ status: 'completed', error_message: null, files_revision: 5 })
   })
 
   it('fails a document whose bytes never reached the file service as bytes_missing that reading again cannot cure, declares nothing for it, and announces the failure as found by the declaration', async () => {

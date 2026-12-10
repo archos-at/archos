@@ -749,6 +749,26 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
   })
 
+  it('names an empty file with its path and asks for it again, and uploads the rest', () => {
+    const emptyOrNot = (file: File) => (file.size === 0 ? { code: 'FILE_EMPTY' as const } : null)
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed('W/Einreichung/Leer.pdf', 0)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+        refusalOf: emptyOrNot,
+      })
+    )
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('1 file will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons).toEqual(['1 file is empty (0 bytes): upload the file again'])
+    expect(refused).toHaveTextContent('W/Einreichung/Leer.pdf')
+    expect(refused).toHaveTextContent('Empty (0 bytes), upload it again')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
   it('offers nothing to upload when every file would be skipped', () => {
     renderDialog(
       buildFolderUploadPlan({ files: [pathed('W/a.dwg')], documents: [], folders: [], currentFolderId: null, refusalOf })

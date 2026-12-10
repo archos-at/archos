@@ -1,4 +1,4 @@
-use super::{Db, DbError, FORGET_DOCUMENTS};
+use super::{Db, DbError, FORGET_DOCUMENTS, TextWithoutNul};
 use crate::domain::{Admission, Admitted, File, FileId, Home, HomeUsage, Org};
 use sqlx::{AssertSqlSafe, Postgres, Transaction};
 
@@ -22,7 +22,7 @@ impl Db {
         .bind(new.id)
         .bind(&new.org)
         .bind(&new.home)
-        .bind(&new.media)
+        .bind(TextWithoutNul(&new.media))
         .bind(new.size)
         .bind(&new.sha256)
         .bind(&new.key)

@@ -54,7 +54,7 @@ export const notifications = {
     },
     activity: {
       label: 'Activity',
-      hint: 'New messages in chats, finished uploads, new Fassungen of documents you follow.',
+      hint: 'New messages in chats, finished uploads, new revisions of documents you follow.',
     },
     office: {
       label: 'Office notices',

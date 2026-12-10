@@ -50,7 +50,7 @@ import { enqueueJob } from '../jobs-queue/enqueue'
 import { filesScreeningFor } from '../upload-screening/service'
 import { applyFilesStates } from './changes'
 import { FilesRefusal, files } from './client'
-import { declareDocuments } from './declaration'
+import { declareDocuments, readAgainPlans } from './declaration'
 import { FILE_ID, filesDocument } from './files-document.fixtures'
 
 const ORG = 'org-1'
@@ -115,7 +115,7 @@ describe('declareDocuments', () => {
         reads: true,
       },
     ])
-    expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read')
+    expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read', 'declared')
   })
 
   it('declares a name with a control character in it without that character, which the file service refuses in a name', async () => {
@@ -415,5 +415,37 @@ describe('declareDocuments', () => {
 
     expect(answered.map((document) => document.id)).toEqual(['fine'])
     expect(markDocumentIngestFailed).toHaveBeenCalledWith('malformed', ORG, 'refused', 'declaration')
+  })
+})
+
+describe('readAgainPlans', () => {
+  it('says how each document would be read again, whatever its failure, and starts nothing', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([
+      row({ id: 'unreadable', status: 'failed', ingestFailureCategory: 'deterministic', ingestRetryable: false }),
+      row({ id: 'model', filename: 'haus.ifc', status: 'failed' }),
+      row({ id: 'stopped', status: 'cancelled' }),
+      row({ id: 'held', status: 'quarantined' }),
+      row({ id: 'gone', status: 'failed', fileId: null }),
+      row({ id: 'archived', status: 'completed', lifecycle: 'archived' }),
+      row({ id: 'licensed', status: 'completed', scope: 'office_shelf' }),
+    ])
+    vi.mocked(heldAmong).mockResolvedValue(new Set(['licensed']))
+
+    const plans = await readAgainPlans(ORG, ['unreadable', 'model', 'stopped', 'held', 'gone', 'archived', 'licensed'])
+
+    expect(Object.fromEntries([...plans].map(([id, plan]) => [id, [plan.status, plan.way]]))).toEqual({
+      unreadable: ['failed', 'reads'],
+      model: ['failed', 'reads'],
+      stopped: ['cancelled', 'reads'],
+      held: ['quarantined', 'quarantined'],
+      gone: ['failed', 'no_file'],
+      archived: ['completed', 'kept'],
+      licensed: ['completed', 'kept'],
+    })
+    expect(heldAmong).toHaveBeenCalledWith(ORG, ['licensed'])
+    expect(files.declareMany).not.toHaveBeenCalled()
+    expect(enqueueJob).not.toHaveBeenCalled()
+    expect(markDocumentWithoutFile).not.toHaveBeenCalled()
+    expect(stampDeclarations).not.toHaveBeenCalled()
   })
 })

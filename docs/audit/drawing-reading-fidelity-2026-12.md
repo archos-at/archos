@@ -26,7 +26,8 @@ Fixes 1, 2, 4, 5 and 6 below are built; Describe stays on luna. The numbers are
 the eval's `--replay` on the same 56 pages, measured before the change reached
 dev: this checkout's gate on each page, Look asked afresh on the 13 pages it now
 sends to Look, and a fresh luna read of the 13 pages whose reading changed. One
-run per model.
+run per model. Read on dev after #2409, the same pages give 56 %, the same four
+gate misses and the same Look scores ([Measured on dev after #2409](#measured-on-dev-after-2409)).
 
 | page kind | pages with picture facts | gate misses | picture facts | luna, as prod reads → after | terra on Describe, after | Look kind → after | view → after | storey → after |
 |---|---|---|---|---|---|---|---|---|
@@ -96,7 +97,7 @@ does not take for a picture.
 *Per document*: the reads of the labelled pages of 41 documents, divided by 41.
 Terra finds 8 points more picture facts for ten times luna's cost.
 
-## Measured on dev after the deploy
+## Measured on dev after #2407
 
 Dev has run the fixes (#2407, `4bdd9e7d78`) since 20:06 on 2026-12-09. At 20:07–20:08
 the 41 labelled documents were read again with `document-reingest`. Every one
@@ -133,9 +134,8 @@ with fresh Look and luna reads, one run. It gives the same Look scores (kind
 `bb17c13b` p2 and the two forms of `26db8caf`. Luna's fresh reads of the text
 pages find 8 of 12 facts, against 6 of 12 in the first replay. Terra on Describe: 66 %.
 
-Open: the measured after needs the labelled files read without their kept page
-reads. No operation does that. Deleting their `files.page` rows on dev by hand
-would need the owner's yes. Prod's existing documents keep their reads the same way.
+#2409 closed this: a read again asks each step whose stored answer an older
+version gave. The measured after is in [Measured on dev after #2409](#measured-on-dev-after-2409).
 
 ### The golden run (AT, dev)
 
@@ -151,6 +151,75 @@ base corpus, not the labelled documents. The run shows that the deploy left the
 answers whole; it does not measure the gate.
 
 Model spend: eval USD 0.65, golden run USD 0.56.
+
+## Measured on dev after #2409
+
+Dev has run #2409 (`f8f9049c92`) since 21:47 on 2026-12-09. Each page answer
+now carries the version of each step (`versions`: look, transcript,
+depiction). A read again asks every step whose stored answer an older version
+gave, and embeds only the passages that changed. At 21:49 the 41 labelled
+documents were read again with `document-reingest`. All settled `completed` by
+21:49:50, and all 56 labelled pages hold `versions.look = 1` in
+`files.page.read`. The eval then fetched the stored reads (`--fetch --replay`,
+one run).
+
+| page kind | pages with picture facts | gate misses, before → after | luna, measured before | luna, measured after | luna, replayed in #2407 |
+|---|---|---|---|---|---|
+| vector floor plans | 11 | 6 → 0 | 21 % | 37 % | 37 % |
+| vector sections, elevations, details | 13 | 1 → 0 | 53 % | 50 % | 56 % |
+| vector site and figure-ground plans | 5 | 1 → 0 | 30 % | 40 % | 40 % |
+| scanned or raster plans, no text layer | 7 | 1 → 0 | 66 % | 81 % | 84 % |
+| photographs | 6 | 0 → 0 | 77 % | 85 % | 77 % |
+| text pages with a drawing or pictures | 7 | 6 → 2 | 8 % | 50 % | 50 % |
+| tables and schedules | 1 | 0 → 0 | 38 % | 25 % | 25 % |
+| forms | 2 | 2 → 2 | 0 % | 0 % | 0 % |
+| **all** | **52** | **17 → 4** | **46 %** | **56 %** | **57 %** |
+
+*Measured before*: the stored reads after the #2407 reingest. *Measured after*:
+the stored reads after this one, 72 of 129 picture facts.
+
+Look against the labels moves as replayed: kind 43/50 → 49/50, view 27/36 →
+34/36, storey 1/13 → 12/13. The four pages still unread are the replay's:
+`1a6bb06e` p2 (Look 0.72) and `bb17c13b` p2 (0.75), both under 0.8 with no
+kind, and the two forms of `26db8caf`. Replayed on the new stored reads, this
+checkout's gate changes no page: dev reads as the replay predicted.
+
+Where the measured after differs from the replay, the model or the judge
+differs, not the gate:
+
+- `76deb675` p1, read for the first time, gives 5 of its 7 picture facts. The
+  replay's fresh read gave 6. Raster plans: 81 % against 84 %.
+- Of the sections and photographs, only `c2c52b04` p1 was described again. The
+  ledger (`llm_usage_events`, `agent_group = describe`) holds no describe call
+  for the other pages, so their descriptions are the ones measured before.
+  `c2c52b04` p1 adds one fact (the arched entrance). The judge scores the
+  unchanged section pages two facts lower than before (15 against 17), and
+  the photographs one higher (11/13 against 10/13).
+
+The reingest asked Look 59 times and Describe 14 times on 11 documents: the
+pages the new gate sends to Describe, and `e3053193`, whose small photo is now
+described instead of transcribed. It embedded 11 documents' changed passages.
+Each document also gets one `understand` call. In all, USD 0.026.
+
+**The files pods.** During the reingest (`kubectl top` every 5 s, 21:48:51–21:50:39)
+the busier pod peaked at a 194 MiB working set, the other at 8 MiB, against a
+2 GiB limit. After the eval and the golden run they held 244 MiB and 165 MiB.
+No restart, no `OOMKilled`.
+
+### The golden run after #2409 (AT, dev)
+
+| | run | release | passed | medianSeconds | medianCostUsd |
+|---|---|---|---|---|---|
+| after #2409 | `b24cd77b-b093-4426-baa2-cd463ad68fb9` | 758 | 28/28 | 12.25 | 0.0229 |
+
+No case changed its verdict against the two runs above. Seven of their nine
+failing checks that do not decide failed again: the expected wording in
+`at-a4`, `at-a7`, `at-b04`, `at-b07` (with its citation), `at-b12` and
+`at-b16`. `at-b15` and `at-b19` found theirs. No check failed that passed
+before. The slowest case, `at-a6`, took 80.8 s in 6 rounds (trace
+`06318a8e152257108cf819893deefc8e`) and passed.
+
+Model spend: eval USD 0.67, golden run USD 0.64, reingest USD 0.026.
 
 ## Picture facts found, per page kind
 
@@ -268,4 +337,4 @@ Built: 1, 2, 4 (as *every drawing or photo*), 5 and 6, measured in
 - One judge, `anthropic/claude-sonnet-5.5`, settles 66 of 198 facts: the ones string match cannot decide. Two runs per model.
 - The Python pipeline's own gate no longer runs, so its *every page read* column is the comparison, not a measurement of Python.
 - Model spend for building and running the eval: USD 1.23. The replay and its variants: USD 0.66.
-- The after numbers are a replay, not a read on dev: pdfium counts the pictures and linework, Python mirrors the rule, and the read of an unchanged page is the stored one. A reingest on dev does not change that ([Measured on dev after the deploy](#measured-on-dev-after-the-deploy)).
+- [After the gate fixes, replayed](#after-the-gate-fixes-replayed) is a replay: pdfium counts the pictures and linework, Python mirrors the rule, and the read of an unchanged page is the stored one. The read on dev is [Measured on dev after #2409](#measured-on-dev-after-2409), one run of the eval; it lands one point under the replay.

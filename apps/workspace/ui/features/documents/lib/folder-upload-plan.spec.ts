@@ -822,6 +822,16 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
     expect(result.files[2].refusal).toEqual({ code: 'FILE_TOO_LARGE', limit: 1000 })
   })
 
+  it('marks an empty file as refused for being empty, whatever its type would allow', () => {
+    const result = plan({ refusalOf, files: [pathed('Drop/a.pdf'), pathed('Drop/Tief/leer.pdf', 0), pathed('Drop/leer.dwg', 0)] })
+    expect(result.files.map((file) => [file.file.name, file.action, file.refusal])).toEqual([
+      ['a.pdf', 'new', undefined],
+      ['leer.pdf', 'refused', { code: 'FILE_EMPTY' }],
+      ['leer.dwg', 'refused', { code: 'INVALID_TYPE' }],
+    ])
+    expect(admittedFiles(result).map((file) => file.name)).toEqual(['a.pdf'])
+  })
+
   it('names an image the environment cannot read as refused for its own reason', () => {
     const result = plan({ refusalOf, files: [pathed('Drop/photo.jpg')] })
     expect(result.files[0].refusal).toEqual({ code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' })

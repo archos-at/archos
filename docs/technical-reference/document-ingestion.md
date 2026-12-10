@@ -229,6 +229,16 @@ character: a glyph a font maps to nothing but control characters (`U+0000`,
 glyphs goes to the model to be transcribed, and no page text holds a character
 Postgres refuses.
 
+Postgres `text` and `jsonb` cannot hold `U+0000` at all, whatever a text came
+from: a model's answer, a spreadsheet cell, a mail body, a title block. The file
+service drops it where it writes: every free text and every JSON value it binds
+(page texts and reads, a document's name, folder and reading, what a read
+learned, its progress, a screening verdict, a booked model call) goes through
+`TextWithoutNul` or `JsonWithoutNul` in `storage/db/without_nul.rs`. A `NUL`
+never fails a read; the text is kept without it. Identifiers are not touched:
+an office, home or scope is a plain name, and an object key is minted by the
+service or refused with a control character where it is adopted.
+
 A document is findable long before it is `searchable`. Its text goes into the
 index first, in batches (16 passages, then 64 at a time), and the first batch
 raises `searchable_passages` above 0 and is pushed at once. Everything slower
@@ -320,7 +330,8 @@ before it starts, in arrival order:
   drawing, and the footprint counts its paths and glyphs by height on the page,
   each embedded picture by its pixels and how it decodes (a JPEG to its
   components, a JPEG 2000 or progressive JPEG with its coefficients, a 1-bit
-  scan unpacked to a byte a pixel), and its soft masks. A page whose content
+  scan unpacked to a byte a pixel, a colour key with every sample unpacked
+  to two bytes and a mask beside them), and its soft masks. A page whose content
   would hold more than 48 MiB of drawing state at once is drawn in up to 64
   horizontal bands, each from the same parsed page; the renderer skips what
   lies outside a band. Drawing then claims the worst band, the pictures it
@@ -329,6 +340,14 @@ before it starts, in arrival order:
   JPEG is decoded straight to a half, a quarter or an eighth of its width when
   that still covers the size it is drawn at; any other picture is decoded whole
   and claims that.
+- A grey or RGB baseline JPEG embedded in a PDF is shrunk the same way before
+  the page is drawn, as the renderer decodes every picture whole, and further
+  until it holds at most 2^25 pixels however large it is drawn (an orthophoto
+  drawn metres wide behind a site plan shows a small window of itself, blurred
+  rather than decoded whole). The drawing works from a copy of the file in
+  which that picture's bytes are replaced by the smaller JPEG, and claims the
+  copy and the shrinking. A picture with its own soft mask, an indexed colour
+  space or decode parameters is decoded whole.
 - A page drawn for the models keeps four times its JPEGs claimed until the
   model has answered.
 
@@ -339,9 +358,9 @@ working set (`memory.current` less inactive file pages) is above seven eighths
 of the limit, so memory no claim counts still cannot push the pod over.
 
 What a footprint does not bound is a single embedded picture larger than the
-pod: the renderer decodes an embedded picture whole before it scales it, so a
-JPEG of well over 100 million pixels inside a PDF runs alone and needs its
-decoded size. `reader/tests/peaks.rs` and `memory/tests` measure peak memory for
+pod that cannot be shrunk: a progressive or CMYK JPEG, a JPEG 2000 or a
+compressed bitmap of well over 100 million pixels inside a PDF runs alone and
+needs its decoded size. `reader/tests/peaks.rs` and `memory/tests` measure peak memory for
 the worst pages and a bulk read at full concurrency on every pull request.
 
 The service keeps the system allocator. On that bulk read every allocator
@@ -430,9 +449,17 @@ so one bad document or one listener's outage holds back nothing else.
 
 A state is applied to a row only when its `revision` is larger than the one the
 row last took (`documents.files_revision`) and its `file` is the one the row
-declared. The same three paths apply a state the same way: the push, the answer
-to a declaration, and a read of the row (`reconcileDocumentStatuses` asks
-`files.states` when a list or a status is read, about rows still in flight only).
+declared. Three paths apply a state: the push, the answer to a declaration, and
+a read of the row (`reconcileDocumentStatuses` asks `files.states` when a list or
+a status is read, about rows still in flight only). The push and the read hold to
+that larger revision. The answer to a declaration also applies at the revision
+the row already took, when the row is settled, not cancelled, and the answer
+moves its status: a declaration that
+changes nothing answers the state the service already holds, and the web app may
+have written the row on its own word since (the sweep failing a stuck IFC
+extraction `extraction_failed`), so the answer is the newer word. A row in flight
+keeps its status, since the web app started that work (an extraction) after the
+revision it took.
 A `completed` row keeps what reading learned (summary, page count, tags, dossier,
 coverage) in `metadata.filesReading`, written with the state, so a list answers
 settled rows from the row and needs no service; a `completed` row from before that
@@ -544,6 +571,43 @@ help is the file service's word (`read_again` on a `failed` state, from
 it as `ingest_retryable` and keeps no reader version of its own. The row keeps
 the reason code itself (`unreadable`, `crashed`, …) as `error_message`, and the
 UI says it in a sentence (`ingestFailureSentence`).
+
+### The operator reads named documents again
+
+A failure marked as one that would repeat stays so after the reader is fixed:
+the office cannot read the document again, and neither can the bulk rescan. The
+platform operator can, in any office, with `scripts/files_read_again.py` in the
+backend image. It asks `POST /api/internal/maintenance/read-again`
+([`bff-routes.md`](../api/bff-routes.md)), which finds each document's
+organization and declares the ones to read there with `readAgain` at `bulk`
+priority (`readDocumentsAgain` in `bff/files/read-again.ts`). It does not ask
+`canRetry`: the operator has decided. A document the screening holds is
+checked again, the way a reviewer's „Erneut prüfen“ does (`markForRescreening`,
+then a read): the screening of today runs again on it, so a hold a since-fixed
+detector made goes, and a real finding holds it again. Nothing is ever released
+this way; a reviewer still releases (ADR-0086). It skips, and says why:
+
+| Reason | Which document |
+|---|---|
+| `being_read` | still pending or being read |
+| `changed` | a held document that changed or was decided between the plan and the check |
+| `no_file` | its row names no file: uploading it again gives it one |
+| `kept` | one the file service keeps unread: archived, in the Papierkorb, a BCF file, an agent's document with no published version, a text the licence guard holds |
+| `allowance_spent` | every one of an office whose ingest allowance of the month is spent |
+
+Without `--apply` the script only checks: the route answers the same plan
+(`?check=1`) and declares nothing. Each document is one JSON line (`declared`,
+`would_declare`, `rechecking`, `would_recheck`, `skipped` with its reason, or
+`not_found`), then a total; the
+script exits 1 when one was skipped or not found, 2 when a call failed. It asks
+in calls of 100 ids. Run it in an `agent-worker` pod, which holds
+`FRONTEND_INTERNAL_URL` and `INTERNAL_API_TOKEN` (on dev the tier scales to
+zero; any pod of the backend image holds them too):
+
+```bash
+kubectl -n grid exec deploy/agent-worker -- python /app/scripts/files_read_again.py <document id> <document id>
+kubectl -n grid exec -i deploy/agent-worker -- python /app/scripts/files_read_again.py --apply < document-ids.txt
+```
 
 ---
 

@@ -1,22 +1,45 @@
 import 'server-only'
-import { UpstreamError } from '@/lib/api/errors'
+import { NotFoundError } from '@/lib/api/errors'
+import { getDb } from '@/lib/db'
+import type { DbExecutor } from '@/lib/db/executor'
+import { withTenant } from '@/lib/db/tenant-context'
 import { files } from '@/lib/files/client'
 import { blobsKeptWithDocument } from '@/lib/files/kept-with-document'
+import { enqueueJob } from '@/lib/jobs-queue/enqueue'
+import { BFF_JOB_PRIORITY, type ForgetDocumentPayload, type JobAttempt } from '@/lib/jobs-queue/types'
 import { declareOrLeaveToReconcile } from './declare-changed'
 import { listFileIdsOnlyOf } from './forget-repository'
 import { releaseSupersededBy } from './repository/person-facts'
 
-export async function forgetDocumentOrKeepRow(documentId: string, organizationId: string): Promise<void> {
-  try {
-    const fileIds = await listFileIdsOnlyOf(documentId, organizationId)
-    const blobs = await blobsKeptWithDocument(organizationId, documentId)
-    await files.forgetDocument(organizationId, documentId)
-    for (const fileId of new Set([...fileIds, ...blobs])) await files.forgetFile(organizationId, fileId)
-  } catch (error) {
-    console.error('[documents] delete aborted, row retained for retry:', documentId, String(error).slice(0, 200))
-    throw new UpstreamError('Deleting the document failed; nothing was removed. Please try again.')
-  }
+export type DeleteDocumentRow = (executor: DbExecutor) => Promise<number>
+
+export async function eraseDocument(documentId: string, organizationId: string, deleteRow: DeleteDocumentRow): Promise<void> {
+  await withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      const fileIds = await listFileIdsOnlyOf(documentId, organizationId, tx)
+      const blobs = await blobsKeptWithDocument(organizationId, documentId, tx)
+      if ((await deleteRow(tx)) === 0) throw new NotFoundError()
+      const payload: ForgetDocumentPayload = { documentId, fileIds: [...new Set([...fileIds, ...blobs])] }
+      await enqueueJob({ kind: 'forget_document', organizationId, payload, priority: BFF_JOB_PRIORITY.interactive }, tx)
+    }),
+  )
   await releaseReplacedRevisions(documentId, organizationId)
+}
+
+export async function runForgetDocument(organizationId: string, payload: ForgetDocumentPayload, attempt: JobAttempt): Promise<void> {
+  try {
+    await files.forgetDocument(organizationId, payload.documentId)
+    for (const fileId of payload.fileIds) await files.forgetFile(organizationId, fileId)
+  } catch (error) {
+    if (attempt.last) {
+      console.error(
+        `[documents] the files of deleted document ${payload.documentId} stay stored, unnamed, after the last attempt:`,
+        payload.fileIds.join(', '),
+        String(error).slice(0, 200),
+      )
+    }
+    throw error
+  }
 }
 
 async function releaseReplacedRevisions(documentId: string, organizationId: string): Promise<void> {

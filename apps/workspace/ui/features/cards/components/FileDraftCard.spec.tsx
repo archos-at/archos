@@ -128,16 +128,16 @@ describe('FileDraftCard — filing', () => {
     const user = userEvent.setup()
     render(<FileDraftCard {...XLSX} />)
 
-    await user.click(screen.getByRole('button', { name: 'Save to Meine Ablage' }))
-    await screen.findByRole('heading', { name: 'Save to Meine Ablage' })
+    await user.click(screen.getByRole('button', { name: 'Save to My files' }))
+    await screen.findByRole('heading', { name: 'Save to My files' })
     expect(fetch).toHaveBeenCalledWith('/api/personal-shelf/folders')
     await user.click(await screen.findByRole('button', { name: 'Open folder “Planung”' }))
     await user.click(screen.getByTestId('save-to-project-submit'))
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Saved in Meine Ablage'))
+    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Saved in My files'))
     expect(filingBody()).toEqual(expect.objectContaining({ path: XLSX.path, title: XLSX.title, force: false, folderId: 'f-plan' }))
-    expect(screen.getByText('In Meine Ablage')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open in Meine Ablage' })).toHaveAttribute(
+    expect(screen.getByText('In My files')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open in My files' })).toHaveAttribute(
       'href',
       '/app/personal-shelf?doc=doc-1',
     )

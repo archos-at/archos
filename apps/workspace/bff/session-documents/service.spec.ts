@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const files = vi.hoisted(() => ({ upload: vi.fn(), forgetFile: vi.fn() }))
 vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
-vi.mock('@/lib/documents/forget', () => ({ forgetDocumentOrKeepRow: vi.fn() }))
+vi.mock('@/lib/documents/forget', () => ({ eraseDocument: vi.fn() }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
   insertDocumentVersion: vi.fn(),
@@ -73,7 +73,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { findDocumentInOrg, findLiveDocumentByFilename, insertDocument, replaceDocumentFile } from '@/lib/documents/repository'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import type { DocumentStatus } from '@/lib/documents/document-status'
-import { ConflictError, UpstreamError } from '@/lib/api/errors'
+import { ConflictError } from '@/lib/api/errors'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
 import { FilesRefusal } from '@/lib/files/client'
 import { declareDocuments } from '@/lib/files/declaration'
@@ -88,7 +88,7 @@ import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { deleteSessionDocument, listSessionDocuments, uploadSessionDocument } from './service'
 import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
 import { insertPublishedVersion } from '@/lib/documents/version-repository'
-import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
+import { eraseDocument } from '@/lib/documents/forget'
 import { makeLiveDocumentMatch } from '@/test-utils/db-fixtures'
 
 const session = {
@@ -136,7 +136,9 @@ beforeEach(() => {
   vi.mocked(findDocumentInOrg).mockImplementation(async (id) => sessionRow(id, 'completed'))
   vi.mocked(insertDocument).mockResolvedValue(undefined)
   vi.mocked(replaceDocumentFile).mockResolvedValue(undefined)
-  vi.mocked(forgetDocumentOrKeepRow).mockResolvedValue(undefined)
+  vi.mocked(eraseDocument).mockImplementation(async (_id, _org, deleteRow) => {
+    await deleteRow({} as never)
+  })
 })
 
 describe('uploadSessionDocument, a genuinely new file', () => {
@@ -370,13 +372,13 @@ describe('deleteSessionDocument under a legal hold', () => {
     expect(error).toBeInstanceOf(ConflictError)
     expect(requireResourceAccess).toHaveBeenCalledWith(session, 'conversation', CONVERSATION_ID, 'collaborator')
     expect(isCoveredByActiveHold).toHaveBeenCalledWith(ORG_ID, 'document', 'doc-existing')
-    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
+    expect(eraseDocument).not.toHaveBeenCalled()
     expect(deleteSessionDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
 
-describe('deleteSessionDocument forgets the document in the service before its row goes', () => {
+describe('deleteSessionDocument erases the row, and its files after it', () => {
   const attached = {
     ...existing,
     conversationId: CONVERSATION_ID,
@@ -389,29 +391,24 @@ describe('deleteSessionDocument forgets the document in the service before its r
     vi.mocked(findSessionDocument).mockResolvedValue(attached as never)
   })
 
-  it('forgets the document and its files, then deletes the row, and audits', async () => {
-    const order: string[] = []
-    vi.mocked(forgetDocumentOrKeepRow).mockImplementation(async () => {
-      order.push('files')
-    })
-    vi.mocked(deleteSessionDocumentRow).mockImplementation(async () => {
-      order.push('row')
+  it('deletes the attachment row through the erase, in its transaction, and audits', async () => {
+    const tx = { tx: true }
+    vi.mocked(eraseDocument).mockImplementation(async (_id, _org, deleteRow) => {
+      await deleteRow(tx as never)
     })
 
     await deleteSessionDocument(session, 'doc-existing', REQUEST)
 
-    expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('doc-existing', ORG_ID)
-    expect(order).toEqual(['files', 'row'])
-    expect(deleteSessionDocumentRow).toHaveBeenCalledWith('doc-existing', ORG_ID, CONVERSATION_ID)
+    expect(eraseDocument).toHaveBeenCalledWith('doc-existing', ORG_ID, expect.any(Function))
+    expect(deleteSessionDocumentRow).toHaveBeenCalledWith('doc-existing', ORG_ID, CONVERSATION_ID, tx)
     expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'session.document.deleted', targetId: 'doc-existing' }))
   })
 
-  it('keeps the row, and audits nothing, when the service does not confirm it forgot the document', async () => {
-    vi.mocked(forgetDocumentOrKeepRow).mockRejectedValue(new UpstreamError('nothing was removed'))
+  it('audits nothing when the erase does not delete the row', async () => {
+    vi.mocked(eraseDocument).mockRejectedValue(new Error('connection lost'))
 
-    await expect(deleteSessionDocument(session, 'doc-existing', REQUEST)).rejects.toMatchObject({ status: 502 })
+    await expect(deleteSessionDocument(session, 'doc-existing', REQUEST)).rejects.toThrow('connection lost')
 
-    expect(deleteSessionDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
