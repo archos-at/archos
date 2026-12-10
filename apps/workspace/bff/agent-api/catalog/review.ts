@@ -278,7 +278,8 @@ export const reviewOperations = [
     summary: 'Change, resolve or reassign an annotation',
     description:
       'Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. ' +
-      '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision.',
+      '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes ' +
+      'back the move a new Fassung made on arrival.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,

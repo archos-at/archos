@@ -1778,6 +1778,23 @@ The down drops the table; numbering then reads the live maximum alone.
 
 ---
 
+## document_annotations: the carry on arrival (migration 0318, ADR-0218)
+
+Open Anmerkungen move to a newer Fassung by themselves when its comparison has
+run, and a person can take the move back
+([`document-annotations.md`](../architecture/document-annotations.md#on-arrival)).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `carry_place` | `text` | `placed`, `unchecked` or `sheet_gone` (`…_carry_place_known`) | where an arrival left the pin; null on a mark no arrival moved |
+| `carry_before` | `jsonb` | an object (`…_carry_before_shape`) | `{versionId, page, x, y, w, h}` before an in-place move, what „Rückgängig“ restores |
+| `carry_declined_to` | `uuid` | | the Fassung a person took the mark back from; the next arrival there leaves it |
+
+The down drops the three columns and their checks; a carried mark stays where
+it went.
+
+---
+
 ## project_memory.restricted_folder_ids (migration 0113, ADR-0087, ADR-0088)
 
 The table itself is described in

@@ -39,6 +39,7 @@ vi.mock('@/lib/inbox/service', () => ({
   markInboxItemsInertAnchoredOn: vi.fn().mockResolvedValue(1),
 }))
 vi.mock('@/lib/annotations/carry-place', () => ({ placeOnReplacement: vi.fn(async () => null) }))
+vi.mock('@/lib/annotations/carry-repository', () => ({ undoInPlace: vi.fn(async () => true), undoAcross: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
 vi.mock('@/lib/annotations/attention', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/attention')>()),
@@ -78,6 +79,7 @@ import {
 } from '@/lib/annotations/repository'
 import { NotFoundError } from '@/lib/api/errors'
 import { placeOnReplacement } from '@/lib/annotations/carry-place'
+import { undoAcross, undoInPlace } from '@/lib/annotations/carry-repository'
 import { carryPicture, insertCarriedView, prepareViewCarry, readyModelOf } from '@/lib/annotations/viewpoint-carry'
 import { UnprocessableError } from '@/lib/api/errors'
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -576,5 +578,69 @@ describe('an Anmerkung set on the Fassung on screen', () => {
 
     await expect(createAnnotation('doc_a', { ...pin, versionId: EARLIER }, { run })).rejects.toMatchObject({ status: 422 })
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
+  })
+})
+
+describe('„Rückgängig“ on an Anmerkung a new Fassung carried', () => {
+  const before = { versionId: 'doc_a_ver_1', page: 2, x: 0.2, y: 0.3, w: 0.1, h: 0.05 }
+  const CARRIED: AnnotationRecord = { ...MARK, versionId: 'doc_a_ver_2', page: 3, x: 0.4, carryPlace: 'unchecked', carryBefore: before }
+  const CARRIED_TO_C: AnnotationRecord = { ...ON_C, carryPlace: 'placed' }
+  const undo = (documentId: string, annotationId: string) => updateAnnotation(documentId, annotationId, { undoCarry: true }, { run })
+
+  it('offers it on the row, with where the pin landed', async () => {
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([CARRIED, MARK])
+
+    const { annotations } = await listAnnotations('doc_a', run)
+
+    expect(annotations.map((mark) => [mark.carryPlace, mark.canUndoCarry])).toEqual([
+      ['unchecked', true],
+      [null, false],
+    ])
+  })
+
+  it('puts it back where it was in place, so this Fassung does not take it again', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValueOnce(CARRIED).mockResolvedValueOnce({ ...MARK, carryDeclinedTo: 'doc_a_ver_2' })
+
+    const annotation = await undo('doc_a', 'ann_1')
+
+    expect(undoInPlace).toHaveBeenCalledWith(CARRIED)
+    expect(annotation).toMatchObject({ id: 'ann_1', page: 2, x: 0.2, carryPlace: null, canUndoCarry: false })
+    expect(captureServer).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'annotation_carry_undone', properties: { document_id: 'doc_a', way: 'in_place', by: 'person' } })
+    )
+  })
+
+  it('takes a copy on the replacing document back and opens the original again', async () => {
+    vi.mocked(findDocumentAnnotation).mockImplementation(async (_org, _doc, id) => (id === 'ann_c' ? CARRIED_TO_C : ON_B))
+
+    const annotation = await undo('doc_c', 'ann_c')
+
+    expect(undoAcross).toHaveBeenCalledWith(CARRIED_TO_C, 'ann_b')
+    expect(annotation).toMatchObject({ id: 'ann_b', documentId: 'doc_b' })
+    expect(publishToDocumentRoom).toHaveBeenCalledWith('doc_c', expect.objectContaining({ annotationIds: ['ann_c'], change: 'deleted' }))
+  })
+
+  it('leaves a copy someone answered on the newer Fassung, and refuses a mark no Fassung carried', async () => {
+    const reply = { id: 'reply_1' } as AnnotationRecord['replies'][number]
+    vi.mocked(findDocumentAnnotation).mockResolvedValueOnce({ ...CARRIED_TO_C, replies: [reply] })
+    await expect(undo('doc_c', 'ann_c')).rejects.toMatchObject({ status: 422 })
+
+    vi.mocked(findDocumentAnnotation).mockResolvedValueOnce(MARK)
+    await expect(undo('doc_a', 'ann_1')).rejects.toMatchObject({ status: 422 })
+    expect(undoAcross).not.toHaveBeenCalled()
+    expect(undoInPlace).not.toHaveBeenCalled()
+  })
+
+  it('is a conflict when it moved on a moment ago, and changes nothing else with it', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValueOnce(CARRIED)
+    vi.mocked(undoInPlace).mockResolvedValueOnce(false)
+    await expect(undo('doc_a', 'ann_1')).rejects.toMatchObject({ status: 409 })
+
+    const mixed = await run('/api/documents/doc_a/annotations/ann_1', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ undoCarry: true, body: 'anders' }),
+    })
+    expect(mixed.status).toBe(400)
   })
 })

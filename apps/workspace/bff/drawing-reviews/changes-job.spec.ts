@@ -20,6 +20,7 @@ vi.mock('@/lib/annotations/repository', () => ({
   listDocumentAnnotations: vi.fn(),
 }))
 vi.mock('@/lib/annotations/sheet-number-floor', () => ({ sheetNumberFloor: vi.fn() }))
+vi.mock('@/lib/annotations/carry-on-arrival', () => ({ carryOnArrival: vi.fn(async () => []) }))
 vi.mock('./comparisons-repository', () => ({ listPairComparisons: vi.fn(), releasePickedPages: vi.fn(), saveComparison: vi.fn(), writtenFindings: vi.fn() }))
 vi.mock('./revision-changes-backend', () => ({
   revisionChangesOf: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('./revision-changes-backend', () => ({
 vi.mock('./revision-changes-repository', () => ({ saveChanges: vi.fn(async () => 0) }))
 
 import { announce } from '@/lib/annotations/annotation-events'
+import { carryOnArrival } from '@/lib/annotations/carry-on-arrival'
 import { insertDocumentAnnotations, listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
 import { sheetNumberFloor } from '@/lib/annotations/sheet-number-floor'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
@@ -329,5 +331,46 @@ describe('askedOf', () => {
       { ...base, id: 'e', shape: 'line' },
     ] as AnnotationRecord[]
     expect(askedOf(marks, 'v2').map((mark) => mark.id)).toEqual(['a'])
+  })
+})
+
+describe('the open Anmerkungen of the older Fassung', () => {
+  const payload = { documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3', actor: { userId: 'anna', email: null } }
+  const arrival = { newer: doc('doc-a'), older: doc('doc-a'), newerVersionId: 'v4', olderVersionId: 'v3' }
+
+  beforeEach(() => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(doc('doc-a'))
+    vi.mocked(findDocumentVersion).mockImplementation(async (id) => (id === 'v4' ? version('v4', 'doc-a', 4) : version('v3', 'doc-a', 3)))
+    vi.mocked(saveComparison).mockImplementation(
+      async (_pair, page, _number, outcome) => ({ id: 'cmp-1', page, olderPage: outcome.olderPage, state: outcome.state, answers: outcome.answers }) as RevisionComparisonRow
+    )
+  })
+
+  it('go on to the newer one after every page is compared, with what each page answered', async () => {
+    const answers = [{ id: 'ann-11', state: 'changed_here' as const, placed: { page: 2, x: 0.1, y: 0.1, w: 0, h: 0 } }]
+    vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([]), { ...alignedPage([], 2), answers }]))
+
+    await compareRevisions('org-1', payload)
+
+    expect(carryOnArrival).toHaveBeenCalledWith(SESSION, arrival, [
+      { page: 1, olderPage: 1, state: 'aligned', answers: [] },
+      { page: 2, olderPage: 2, state: 'aligned', answers: [{ annotationId: 'ann-11', state: 'changed_here', placed: answers[0].placed }] },
+    ])
+  })
+
+  it('go on unchecked when the Fassungen could not be read', async () => {
+    vi.mocked(revisionChangesOf).mockResolvedValue({ ...compared([]), unreadable: true })
+
+    await compareRevisions('org-1', payload)
+
+    expect(carryOnArrival).toHaveBeenCalledWith(SESSION, arrival, null)
+  })
+
+  it('stay where they are on a run for the points a person picked', async () => {
+    vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([])]))
+
+    await compareRevisions('org-1', { ...payload, pages: [1] })
+
+    expect(carryOnArrival).not.toHaveBeenCalled()
   })
 })

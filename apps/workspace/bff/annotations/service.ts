@@ -80,6 +80,7 @@ import {
 } from './annotation-notifications'
 import { delegationOfMark, delegationOf, takeBackAudit, auditHeldWake } from './annotation-delegation'
 import { carryToCurrent, carryWhenSuperseded, versionNamed } from './annotation-carry'
+import { undoCarry } from './carry-undo'
 import { postReply } from './annotation-replies'
 import { holdBackSetAside, setAsideEarlier } from './set-aside'
 import { requireShareable } from '@/lib/drawing-reviews/service'
@@ -308,6 +309,7 @@ export async function updateAnnotation(
   if (!existing) throw new NotFoundError()
   if (parsed.expectedStatus && parsed.expectedStatus !== existing.status) throw conflict()
   if (parsed.carryToCurrent) return carryToCurrent(session, doc, existing, actor)
+  if (parsed.undoCarry) return undoCarry(session, doc, existing, actor)
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
   if (existing.setAsideReason && parsed.finding === null) {
     throw new UnprocessableError('A finding set aside stays a finding; undo the set-aside first.', { reason: SET_ASIDE_REFUSALS.notSetAside })

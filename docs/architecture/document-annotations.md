@@ -204,6 +204,14 @@ and `carriedTo`: the other end of a carry, `{annotationId, documentId, number,
 documentName}`, or null, named only to a reader who may open that document
 (`linkedDocuments`, through `getAccessibleDocument`).
 
+A PATCH with `undoCarry: true` (alone, like `carryToCurrent`) takes back the
+move a new Fassung made on arrival (below, „On arrival“): in place the mark
+returns to its Fassung and place; across, the linked mark is deleted and the
+original opened again. A mark no arrival moved is 422 `not-carried`, a linked
+mark someone answered or added a photo to 422 `answered`, and a colleague's
+move first 409. Every view carries `carryPlace` (`placed`, `unchecked`,
+`sheet_gone`, or null) and `canUndoCarry`.
+
 The list answers `pilotiWakes`, whether the organization lets events wake
 the agent. A reply answers `{annotation, replyId, wake}` and a PATCH that
 delegates `{annotation, wake}`, where `wake` is `none` (no rule met), `off`
@@ -216,7 +224,8 @@ The UI and the agent are equal clients of one service (ADR-0055).
 events about marks are sent there and nowhere else: `annotation_created`
 (who set it, person or the agent, its kind, open or proposed), `annotation_closed`
 (resolved or dismissed, by whom, whose mark, from which status) and
-`annotation_carried` (in place or across). Kinds and statuses only, never a
+`annotation_carried` (in place, across, or on arrival with its place and the
+comparison's verdict) and `annotation_carry_undone`. Kinds and statuses only, never a
 word of a mark or a name ([`posthog-events.md`](../observability/posthog-events.md)).
 
 **Who may do what.** Every right is a permission on the document, asked through
@@ -840,6 +849,34 @@ A carry is a person's edit of a mark, content activity like every other, so it
 is not in the admin audit trail
 ([`workos-provisioning.md`](../deployment/workos-provisioning.md#5-audit-logs-native-workos-product));
 the room hears it, and a carried mark names its source on the mark itself.
+
+### On arrival
+
+The comparison carries by itself (ADR-0218). When `compareRevisions`
+(`apps/workspace/bff/drawing-reviews/changes-job.ts`) has laid every page of a newer
+Fassung on the older one, `carryOnArrival` (`carry-on-arrival.ts`) moves every
+open Anmerkung of the older one on, as a carry by the person the job runs for,
+in place or across exactly as above. It leaves a closed mark, a change item, a
+measurement, a mark on a model view, one the agent works, and one a person took
+back from this Fassung before (`carry_declined_to`). The target is the end of
+the chain (`replacingDocumentOf`) and its published Fassung; a person who may
+not write it carries nothing.
+
+- **Where the pin lands** (`arrivalPlace`, kept as `carry_place`): where the
+  comparison placed it (`revision_comparisons.answers`, `placed`) when its page
+  aligned; otherwise it keeps its share of the paired page, `unchecked`, which
+  the row says as „Ort nicht nachgeprüft“; a page no newer page pairs with is
+  `sheet_gone`, listed and not drawn. Only the pair the job compared places a
+  pin: a mark of an earlier Fassung, or a carry that crosses a link made since,
+  lands `unchecked`. A run for the points a person picked carries nothing; an
+  unreadable or non-PDF pair carries everything `unchecked`.
+- **„Rückgängig“** (`undoCarry`, `carry-undo.ts`): in place the mark returns to
+  `carry_before`, its Fassung and place before the move; across the linked mark
+  goes and the original opens again, only while nobody answered on the newer
+  Fassung. Either way `carry_declined_to` names the Fassung it left, so the next
+  comparison does not take it again.
+- The comparison's verdict is counted, never shown: „sieht erledigt aus“ waits
+  for its bar, and erledigt stays a person's press.
 
 ### Mentioning a colleague
 

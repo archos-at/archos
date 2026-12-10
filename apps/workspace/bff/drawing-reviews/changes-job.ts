@@ -8,6 +8,7 @@ import {
   listDocumentAnnotations,
   type AnnotationRecord,
 } from '@/lib/annotations/repository'
+import { carryOnArrival, type Arrival, type ComparedPage } from '@/lib/annotations/carry-on-arrival'
 import { sheetNumberFloor } from '@/lib/annotations/sheet-number-floor'
 import { isOpenItem } from '@/lib/annotations/types'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
@@ -226,19 +227,20 @@ async function keepPage(
   pair: ComparisonPair,
   page: EnginePage,
   wording: Wording
-): Promise<{ failed: boolean; created: string[] }> {
+): Promise<{ failed: boolean; created: string[]; compared: ComparedPage }> {
   const row = await saveComparison(pair, page.newer_page, revisions.number, outcomeOf(page))
+  const compared = { page: row.page, olderPage: row.olderPage, state: row.state, answers: row.answers }
   const aligned = row.state === 'aligned'
   const changes = aligned ? page.changes : []
   const words = (found: EngineChange) => changeTitle(wording.t, asItemChange(found, page.newer_page), wording.locale)
   await saveChanges(session.organizationId, row.id, changes.map((found) => changeValuesOf(found, words(found))))
-  if (!aligned) return { failed: true, created: [] }
+  if (!aligned) return { failed: true, created: [], compared }
   try {
-    return { failed: false, created: await writeItems(session, revisions, row.id, page, wording) }
+    return { failed: false, created: await writeItems(session, revisions, row.id, page, wording), compared }
   } catch (error) {
     if (!(error instanceof AnnotationLimitReachedError)) throw error
     console.warn(`[revision-changes] ${revisions.newer.id} holds as many items as a sheet may; page ${page.newer_page} adds none`)
-    return { failed: false, created: [] }
+    return { failed: false, created: [], compared }
   }
 }
 
@@ -260,8 +262,10 @@ export async function compareRevisions(organizationId: string, payload: Revision
     await saveComparison(pair, 1, revisions.number, failedOutcome('older_missing'))
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
+  const arrival: Arrival = { newer, older, newerVersionId: newerVersion.id, olderVersionId: olderVersion.id }
   if (!isPdf(newer, newerVersion) || !isPdf(older, olderVersion)) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('not_a_drawing'))
+    if (!payload.pages) await carryOnArrival(session, arrival, null)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
   if (!versionBytesPassedScreening(newer, newerVersion) || !versionBytesPassedScreening(older, olderVersion)) {
@@ -279,6 +283,7 @@ export async function compareRevisions(organizationId: string, payload: Revision
   })
   if (result.unreadable) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('unreadable'))
+    if (!payload.pages) await carryOnArrival(session, arrival, null)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
 
@@ -288,14 +293,17 @@ export async function compareRevisions(organizationId: string, payload: Revision
   const locale = await personLocale(session)
   const wording = { t: translatorFor(filesCopy, locale), locale }
   const created: string[] = []
+  const pages: ComparedPage[] = []
   let failed = came.length
   for (const page of compared) {
     const kept = await keepPage(session, revisions, pair, page, wording)
     if (kept.failed) failed += 1
     created.push(...kept.created)
+    pages.push(kept.compared)
   }
   for (const sheet of came) await saveComparison(pair, sheet.page, revisions.number, failedOutcome('page_missing'))
   if (created.length > 0) announce(session, newer.id, created, 'created', AGENT)
+  if (!only) await carryOnArrival(session, arrival, pages)
   return { status: 'compared', pages: compared.length + came.length, failed, written: created.length }
 }
 

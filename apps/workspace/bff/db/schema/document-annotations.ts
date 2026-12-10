@@ -38,6 +38,7 @@ import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
 import { SET_ASIDE_REASONS, type SetAsideReason } from '@/lib/annotations/set-aside-wire'
 import { MAX_MEASURE_POINTS, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
 import type { BcfSourceWord } from '@/lib/annotations/bcf-import-wire'
+import { CARRY_PLACES, type CarryBefore, type CarryPlace } from '@/lib/annotations/carry-wire'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
 import { bcfImports } from './bcf-imports'
@@ -99,6 +100,9 @@ export const documentAnnotations = pgTable(
     /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0215). */
     foundIn: uuid('found_in'),
     foundAt: integer('found_at'),
+    carryPlace: text('carry_place').$type<CarryPlace>(),
+    carryBefore: jsonb('carry_before').$type<CarryBefore>(),
+    carryDeclinedTo: uuid('carry_declined_to'),
     anchor: text('anchor').$type<AnnotationAnchor>().notNull().default('page'),
     sourceTopicGuid: uuid('source_topic_guid'),
     importId: uuid('import_id'),
@@ -189,6 +193,8 @@ export const documentAnnotations = pgTable(
     ),
     sentAfterDone: check('document_annotations_sent_after_done', sql`${table.sentAt} IS NULL OR ${table.doneAt} IS NOT NULL`),
     changeShape: check('document_annotations_change_shape', sql`${table.change} IS NULL OR jsonb_typeof(${table.change}) = 'object'`),
+    carryPlaceKnown: check('document_annotations_carry_place_known', sql`${table.carryPlace} IS NULL OR ${table.carryPlace} IN (${list(CARRY_PLACES)})`),
+    carryBeforeShape: check('document_annotations_carry_before_shape', sql`${table.carryBefore} IS NULL OR jsonb_typeof(${table.carryBefore}) = 'object'`),
     closingComplete: check(
       'document_annotations_closing_complete',
       sql`(${table.status} IN ('resolved', 'dismissed')) = (${table.closedBy} IS NOT NULL) AND (${table.closedBy} IS NULL) = (${table.closedAt} IS NULL)`
