@@ -107,8 +107,9 @@ export async function carryOnArrival(session: AuthorizedSession, compared: Arriv
   announce(session, arrival.newer.id, ids, arrival.newer.id === arrival.older.id ? 'updated' : 'created', PERSON)
   if (arrival.newer.id !== arrival.older.id) announce(session, arrival.older.id, marks.map((mark) => mark.id), 'updated', PERSON)
   for (const done of carried) {
-    const verdict = done.verdict ? { verdict: done.verdict } : {}
-    markEvent(session, 'annotation_carried', arrival.older.id, { way: 'on_arrival', by: 'person', place: done.carryPlace, ...verdict })
+    const properties: Record<string, string> = { way: 'on_arrival', by: 'person', place: done.carryPlace }
+    if (done.verdict) properties.verdict = done.verdict
+    markEvent(session, 'annotation_carried', arrival.older.id, properties)
   }
   return ids
 }
