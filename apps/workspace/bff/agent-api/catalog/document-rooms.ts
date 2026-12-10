@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import {
+  exportRoomsQuerySchema,
   listRoomsQuerySchema,
   ROOM_LIST_MEDIA_TYPE,
   readRoomsRequestSchema,
@@ -52,7 +53,7 @@ export const documentRoomOperations = [
     method: 'GET',
     path: '/api/documents/[id]/rooms/export',
     params: documentParams,
-    query: listRoomsQuerySchema,
+    query: exportRoomsQuerySchema,
     binaryResponse: [ROOM_LIST_MEDIA_TYPE],
     load: () => import('@/app/api/documents/[id]/rooms/export/route'),
   },

@@ -46,6 +46,13 @@ export const listRoomsQuerySchema = z
   .strict()
 export type ListRoomsQuery = z.infer<typeof listRoomsQuerySchema>
 
+export const exportRoomsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(100_000).optional().describe('Only this page; every page read so far without it.'),
+  })
+  .strict()
+export type ExportRoomsQuery = z.infer<typeof exportRoomsQuerySchema>
+
 export const readRoomsRequestSchema = z
   .object({
     page: pageNumber.describe('The page to read, starting at 1.'),

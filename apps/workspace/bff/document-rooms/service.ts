@@ -31,11 +31,13 @@ import {
   type StoredRoom,
 } from './repository'
 import {
+  exportRoomsQuerySchema,
   listRoomsQuerySchema,
   readRoomsRequestSchema,
   ROOM_PAGES_PER_ANSWER,
   revertCorrectionRequestSchema,
   updateRoomRequestSchema,
+  type ExportRoomsQuery,
   type ListRoomsQuery,
   type ReadRoomsRequest,
   type RevertCorrectionRequest,
@@ -319,8 +321,8 @@ export async function revertCorrection(
   return { room: roomView(after) }
 }
 
-export async function exportRooms(session: AuthorizedSession, documentId: string, input: ListRoomsQuery): Promise<RoomListFile> {
-  const query = listRoomsQuerySchema.parse(input)
+export async function exportRooms(session: AuthorizedSession, documentId: string, input: ExportRoomsQuery): Promise<RoomListFile> {
+  const query = exportRoomsQuerySchema.parse(input)
   const opened = await openForRooms(session, documentId, 'read')
   const { pages } = await listed(session, opened, query.page)
   const read = pages.filter((page) => page.rooms.length > 0)
