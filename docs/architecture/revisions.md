@@ -604,8 +604,25 @@ name, each labelled as what it is.
 - **When.** A person confirms a link; a same-name version is published; or an
   upload settles after screening. A link written at ingestion exists before the
   job ends, so `announceSettledVersions` (called from
-  `lib/upload-batches/settle.ts`) tells people the moment the document is
+  `lib/upload-batches/settle.ts`) announces it the moment the document is
   readable.
+- **After the comparison** (ADR-0218). Where a comparison is queued (below, „A
+  new revision's unasked changes“), the announcement only claims and queues: the
+  comparison job carries what to tell (`tell` in its payload) and writes the
+  rows once every page is compared, before the open Anmerkungen move on, so the
+  row says what it found (`variant` `compared`, `compared_guarded` or
+  `compared_none`, with `changes` and `guarded`, the changes to a fire rating).
+  A `revision_told` job queued in the same transaction for ten minutes later
+  writes the row without numbers (`not_compared`, or the open marks' wording)
+  for whoever the comparison has not told by then (`revision-told.ts`,
+  `revision-told-queue.ts`). An unreadable or non-PDF pair tells at once
+  without numbers. An announcement no comparison waits for (no person made it)
+  writes its rows at once, as before.
+- **A fire rating changed.** The same recipients get a
+  `document.fire_rating_changed` row of its own when the comparison found a
+  change to a fire rating; it, and `annotation.looks_done` (written only once
+  „sieht erledigt aus“ is shown), are mailed when still unread after 60 minutes
+  (`{ send: 'if-unread', afterMinutes: 60 }`), once a mail sender exists.
 - **Who.** The people assigned to the older document and its uploaders, and
   everyone working on an open Anmerkung the new Fassung leaves behind (its
   `markParticipants`: who set it, its Zuständige, who delegated it, answered or

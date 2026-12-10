@@ -24250,7 +24250,9 @@
                 "inbound_mail.expired",
                 "mail_thread.follow_ended",
                 "inbound_mail.fraud_reported",
-                "base_knowledge.new_edition"
+                "base_knowledge.new_edition",
+                "document.fire_rating_changed",
+                "annotation.looks_done"
               ]
             },
             "description": "Only this item type."

@@ -9,6 +9,8 @@ import {
   type AnnotationRecord,
 } from '@/lib/annotations/repository'
 import { carryOnArrival, type Arrival, type ComparedPage } from '@/lib/annotations/carry-on-arrival'
+import { tellNewRevision } from '@/lib/documents/revision-told'
+import type { RevisionFound } from '@/lib/documents/revision-told-queue'
 import { sheetNumberFloor } from '@/lib/annotations/sheet-number-floor'
 import { isOpenItem } from '@/lib/annotations/types'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
@@ -118,6 +120,33 @@ export function changeValuesOf(found: EngineChange, words: string): ChangeValues
     move: found.move,
     inkBefore: found.ink_before,
   }
+}
+
+export function foundIn(pages: readonly EnginePage[]): RevisionFound | null {
+  const aligned = pages.filter((page) => page.state === 'aligned')
+  if (aligned.length === 0) return null
+  return {
+    changes: aligned.reduce((sum, page) => sum + page.changes.length + page.more, 0),
+    guarded: aligned.reduce((sum, page) => sum + page.changes.filter((found) => found.guard === 'fire_rating').length, 0),
+  }
+}
+
+async function tellAfter(organizationId: string, payload: RevisionChangesPayload, found: RevisionFound | null): Promise<void> {
+  if (!payload.tell || payload.pages) return
+  await tellNewRevision(organizationId, payload.documentId, payload.olderDocumentId, payload.tell, found).catch((error: unknown) => {
+    console.warn(`[revision-changes] could not tell about ${payload.documentId}; the fallback row tells without numbers:`, error)
+  })
+}
+
+async function settle(
+  session: AuthorizedSession,
+  payload: RevisionChangesPayload,
+  arrival: Arrival,
+  pages: readonly EnginePage[] | null,
+  compared: ComparedPage[] | null
+): Promise<void> {
+  await tellAfter(session.organizationId, payload, pages ? foundIn(pages) : null)
+  if (!payload.pages) await carryOnArrival(session, arrival, compared)
 }
 
 /** The open items that asked the older revision for something: the new revision answers them, it does not list them again. */
@@ -260,12 +289,13 @@ export async function compareRevisions(organizationId: string, payload: Revision
   }
   if (!olderVersion) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('older_missing'))
+    await tellAfter(organizationId, payload, null)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
   const arrival: Arrival = { newer, older, newerVersionId: newerVersion.id, olderVersionId: olderVersion.id }
   if (!isPdf(newer, newerVersion) || !isPdf(older, olderVersion)) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('not_a_drawing'))
-    if (!payload.pages) await carryOnArrival(session, arrival, null)
+    await settle(session, payload, arrival, null, null)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
   if (!versionBytesPassedScreening(newer, newerVersion) || !versionBytesPassedScreening(older, olderVersion)) {
@@ -283,7 +313,7 @@ export async function compareRevisions(organizationId: string, payload: Revision
   })
   if (result.unreadable) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('unreadable'))
-    if (!payload.pages) await carryOnArrival(session, arrival, null)
+    await settle(session, payload, arrival, null, null)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
 
@@ -303,7 +333,7 @@ export async function compareRevisions(organizationId: string, payload: Revision
   }
   for (const sheet of came) await saveComparison(pair, sheet.page, revisions.number, failedOutcome('page_missing'))
   if (created.length > 0) announce(session, newer.id, created, 'created', AGENT)
-  if (!only) await carryOnArrival(session, arrival, pages)
+  await settle(session, payload, arrival, compared, pages)
   return { status: 'compared', pages: compared.length + came.length, failed, written: created.length }
 }
 

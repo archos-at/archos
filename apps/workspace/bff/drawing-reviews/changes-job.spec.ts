@@ -21,6 +21,7 @@ vi.mock('@/lib/annotations/repository', () => ({
 }))
 vi.mock('@/lib/annotations/sheet-number-floor', () => ({ sheetNumberFloor: vi.fn() }))
 vi.mock('@/lib/annotations/carry-on-arrival', () => ({ carryOnArrival: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/revision-told', () => ({ tellNewRevision: vi.fn(async () => 0) }))
 vi.mock('./comparisons-repository', () => ({ listPairComparisons: vi.fn(), releasePickedPages: vi.fn(), saveComparison: vi.fn(), writtenFindings: vi.fn() }))
 vi.mock('./revision-changes-backend', () => ({
   revisionChangesOf: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('./revision-changes-repository', () => ({ saveChanges: vi.fn(async () =>
 
 import { announce } from '@/lib/annotations/annotation-events'
 import { carryOnArrival } from '@/lib/annotations/carry-on-arrival'
+import { tellNewRevision } from '@/lib/documents/revision-told'
 import { insertDocumentAnnotations, listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
 import { sheetNumberFloor } from '@/lib/annotations/sheet-number-floor'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
@@ -40,7 +42,7 @@ import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { findDocumentVersion, findPreviousVersion, findPublishedVersion } from '@/lib/documents/version-repository'
-import { askedOf, compareRevisions, runRevisionChanges } from './changes-job'
+import { askedOf, compareRevisions, foundIn, runRevisionChanges } from './changes-job'
 import { listPairComparisons, releasePickedPages, saveComparison, writtenFindings } from './comparisons-repository'
 import { revisionChangesOf, type Compared, type EngineChange, type EnginePage } from './revision-changes-backend'
 import { saveChanges } from './revision-changes-repository'
@@ -372,5 +374,52 @@ describe('the open Anmerkungen of the older Fassung', () => {
     await compareRevisions('org-1', { ...payload, pages: [1] })
 
     expect(carryOnArrival).not.toHaveBeenCalled()
+  })
+})
+
+describe('telling people after the comparison', () => {
+  const tell = { anchorId: 'v4', actorUserId: 'anna', versionId: 'v4', previousUploaderIds: ['ben'], changeSummary: null }
+  const payload = { documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3', actor: { userId: 'anna', email: null }, tell }
+
+  beforeEach(() => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(doc('doc-a'))
+    vi.mocked(findDocumentVersion).mockImplementation(async (id) => (id === 'v4' ? version('v4', 'doc-a', 4) : version('v3', 'doc-a', 3)))
+    vi.mocked(saveComparison).mockResolvedValue(savedRow('aligned'))
+  })
+
+  it('counts the changes of the pages that aligned, and those to a fire rating', () => {
+    const fire = change({ found_at: 1, guard: 'fire_rating' })
+    const failed: EnginePage = { ...alignedPage([change()], 3), state: 'failed', alignment: null }
+    expect(foundIn([alignedPage([change(), fire]), { ...alignedPage([], 2), more: 3 }, failed])).toEqual({ changes: 5, guarded: 1 })
+    expect(foundIn([failed])).toBeNull()
+  })
+
+  it('tells once every page is compared, before the open Anmerkungen move on', async () => {
+    vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([change({ guard: 'fire_rating' })])]))
+    const order: string[] = []
+    vi.mocked(tellNewRevision).mockImplementationOnce(async () => (order.push('tell'), 1))
+    vi.mocked(carryOnArrival).mockImplementationOnce(async () => (order.push('carry'), []))
+
+    await compareRevisions('org-1', payload)
+
+    expect(tellNewRevision).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-a', tell, { changes: 1, guarded: 1 })
+    expect(order).toEqual(['tell', 'carry'])
+  })
+
+  it('tells without numbers when the Fassungen could not be read', async () => {
+    vi.mocked(revisionChangesOf).mockResolvedValue({ ...compared([]), unreadable: true })
+
+    await compareRevisions('org-1', payload)
+
+    expect(tellNewRevision).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-a', tell, null)
+  })
+
+  it('tells nothing on a run for picked points, or for a comparison nobody announced', async () => {
+    vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([])]))
+
+    await compareRevisions('org-1', { ...payload, pages: [1] })
+    await compareRevisions('org-1', { ...payload, tell: undefined })
+
+    expect(tellNewRevision).not.toHaveBeenCalled()
   })
 })

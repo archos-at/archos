@@ -476,7 +476,20 @@ export const collaboration = {
           marks: { body: 'Check {marks} open annotations from revision {revision}' },
           mark_earlier: { body: 'Check 1 open annotation from the previous revision' },
           marks_earlier: { body: 'Check {marks} open annotations from the previous revision' },
+          compared: { body: '{changes, plural, one {1 change} other {# changes}}' },
+          compared_guarded: { body: '{changes, plural, one {1 change} other {# changes}}, {guarded} to a fire rating' },
+          compared_none: { body: 'Compared: nothing changed' },
+          not_compared: { body: 'Not compared yet: open the revision to see what changed.' },
         },
+      },
+      documentFireRatingChanged: {
+        title: '“{subject}”: {guarded, plural, one {1 change to a fire rating} other {# changes to fire ratings}}',
+        titleNoActor: '“{subject}”: {guarded, plural, one {1 change to a fire rating} other {# changes to fire ratings}}',
+        body: 'Open the revision to see the change.',
+      },
+      annotationLooksDone: {
+        title: 'Your annotation {related} “{excerpt}” looks done in “{subject}”',
+        body: 'Open it to check, and mark it done if it is.',
       },
       agentRevisionChecked: {
         title: '{productName} compared the new revision “{subject}”',

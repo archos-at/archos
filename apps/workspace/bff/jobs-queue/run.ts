@@ -24,6 +24,7 @@ export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
   reading_settled: 'ingestion',
   revision_notice: 'document-notices',
   revision_changes: 'document-notices',
+  revision_told: 'document-notices',
   document_check: 'document-notices',
   annotation_due_reminders: 'document-notices',
 }

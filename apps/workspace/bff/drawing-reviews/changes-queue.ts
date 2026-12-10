@@ -4,7 +4,7 @@ import type { DbExecutor } from '@/lib/db/executor'
 import type { PickedPoints } from '@/lib/db/schema/revision-comparisons'
 import { withTenant } from '@/lib/db/tenant-context'
 import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
-import { BFF_JOB_PRIORITY, type RevisionChangesPayload } from '@/lib/jobs-queue/types'
+import { BFF_JOB_PRIORITY, type RevisionChangesPayload, type RevisionTell } from '@/lib/jobs-queue/types'
 
 export interface RevisionChangesRequest {
   organizationId: string
@@ -14,6 +14,7 @@ export interface RevisionChangesRequest {
   versionId: string | null
   olderDocumentId: string
   olderVersionId?: string | null
+  tell?: RevisionTell
 }
 
 export type RevisionChangesJob = Parameters<typeof insertJobIfAbsent>[0]
@@ -39,6 +40,7 @@ export function planRevisionChanges(request: RevisionChangesRequest, picked: Pic
     olderVersionId: request.olderVersionId ?? null,
     actor: { userId: request.actorUserId, email: request.actorEmail ?? null },
     ...(picked ? { pages: [picked.page] } : {}),
+    ...(request.tell && !picked ? { tell: request.tell } : {}),
   }
   return {
     kind: 'revision_changes',
