@@ -1,7 +1,6 @@
 # Ground truth of the rooms eval: every room a person would list on each dev page, keyed by document id and page, no bytes.
 # Outlines are shares of the page as shown (origin top left), areas at the page's true scale.
 # An area leaves out what stands inside the outline: piers, and the partitions of cabins, as the reader measures.
-# How it is scored: docs/contributing/testing-and-verification.md#the-rooms-eval
 
 pages:
   - doc: 1ff98258-d47c-4636-9d9c-81149342c013
