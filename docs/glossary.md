@@ -27,6 +27,8 @@ list here. A cleanup shrinks the ratchet's baseline
 |---|---|---|
 | Fassung | `revision` (`lib/documents/revision-*`, `DocumentRevisions`, `revision_diff.py`) | `version`, which is the approval states |
 | the links between Fassungen | `RevisionLinks` (`revision-links.ts`) | `RevisionFacts`, the Index and Rev printed in a title block |
+| Änderung, one change between two Fassungen, drawn as a change mark | `RevisionChange` (`revision_changes`, ADR-0218) | an annotation of kind `change` (ADR-0215, retired) |
+| the Index chip | `IndexChip` | `badge`, which holds no action |
 | Bürobibliothek (formerly Büroablage, before that Archiv) | `officeShelf` (`OFFICE_SHELF`, `lib/office-shelf`, `canManageOfficeShelf`) | `archive`, which already means soft-archived |
 | Ablage (a project's documents; its first place is „Dateien“) | `files` (`/app/projects/[id]/files`, `sections.files`) | |
 | Steckbrief | `projectRecord` (`ProjectRecordView`, `project-record-types.ts`, `/api/projects/{id}/project-record`) | |

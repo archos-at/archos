@@ -191,6 +191,32 @@ is printed in it from the PDF's text; a value not printed there stays empty.
 _From_: the title block of a technical drawing (ISO 7200).
 _Code_: `title_block`; what it says about a document is `revision_facts`.
 
+**Index chip**:
+The small label at a plan's top left that names the sheet, its scale and its
+index („EG · M 1:100 · Index A“). On the newest revision with changes it says
+how many („Index B · 3 Änderungen“), on an older one that a newer exists
+(„Index A · Index B ist neuer“), and a click lists the changes in words. It is
+the one place a plan says what changed (ADR-0218).
+_From_: the chip of Material Design, a compact label that is also a control;
+the index is the one printed in the **Title block**.
+_Avoid_: badge, which holds no action; banner, which interrupts; a heading
+„Neu in Index C“ beside the plan.
+
+**Change mark**:
+How one change between two revisions shows on the newer plan: a soft patch
+over the change's box with a small label in words („△ Tür 80 → 90 cm“), and
+after a click the older revision's ink inside the box, drawn dashed and faint
+in place. Neutral ink; red only for a fire-rating change. Marks show on the
+newest revision only, until the next index, and none on a page more than 35 %
+changed (ADR-0218).
+_From_: the revision cloud and delta triangle drafters draw around a change,
+reworked to say what changed; a drafter's cloud reads as the office's own CAD
+markup and says only where.
+_Avoid_: revision cloud, „Wolke“, for it; „Markierung“, which is an issue's
+drawn region; a number on a change, since only an issue carries one.
+_Code_: one row of `revision_changes`, drawn from `newer_box`, `older_box` and
+the comparison's `matrix`.
+
 **Sheet index** (Planliste):
 The project's list of its drawing sheets: one row per page the page map
 recognised, with its drawing number, index, view (plan, section, elevation,
