@@ -112,26 +112,33 @@ def look_call(frame: FocusRegion, document: str) -> dict[str, Any]:
     }
 
 
-def shown_place(call: dict[str, Any], result: list[dict[str, Any]] | str) -> list[BaseMessage]:
-    return [
-        AIMessage(content="", tool_calls=[call]),
-        ToolMessage(content=result, tool_call_id=call["id"], name=TOOL),
-    ]
-
-
 UNSHOWN = "The place could not be shown before the question. Look at it with `look` and the region above."
 
 
-async def place_look(turn: Any, tool_names: Sequence[str]) -> list[BaseMessage]:
+async def _admitted_place(document: str, frame: FocusRegion, call: dict[str, Any], model_id: str | None) -> list[Any]:
+    from agent.common.model_vision import chat_model_scope
+    from agent.knowledge.restricted_use import admit_tool_results
+    from agent.knowledge.restricted_use import report_collections_read
+
+    from .register import run_place_look
+
+    async def shown(_: Any) -> list[ToolMessage]:
+        return [ToolMessage(content=await run_place_look(document, frame), tool_call_id=call["id"], name=TOOL)]
+
+    with chat_model_scope(model_id):
+        read = await report_collections_read(None, shown)
+    return await admit_tool_results(read)
+
+
+async def place_look(turn: Any, tool_names: Sequence[str], model_id: str | None = None) -> list[BaseMessage]:
     frame = getattr(turn, "focus_region", None)
     if frame is None or TOOL not in tool_names:
         return []
-    from .register import run_place_look
-
     document = getattr(turn, "focus_file_name", None) or ""
+    call = look_call(frame, document)
     try:
-        shown = await run_place_look(document, frame)
+        shown = await _admitted_place(document, frame, call, model_id)
     except Exception:
         logger.warning("The place of the question could not be shown before the first call", exc_info=True)
-        shown = UNSHOWN
-    return shown_place(look_call(frame, document), shown)
+        shown = [ToolMessage(content=UNSHOWN, tool_call_id=call["id"], name=TOOL)]
+    return [AIMessage(content="", tool_calls=[call]), *shown]
