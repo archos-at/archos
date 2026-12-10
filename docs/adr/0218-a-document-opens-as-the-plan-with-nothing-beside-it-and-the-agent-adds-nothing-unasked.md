@@ -30,7 +30,7 @@ out:
 - 61 questions about a model in chat, against 4 opens of the model view;
 - people set 2 Anmerkungen; the agent wrote 97 hints unasked, and none was
   dismissed: nobody looked;
-- 0 of 1,518 uploads were linked to an earlier Fassung, with both offers live
+- 0 of 1,518 uploads made one at a time were linked to an earlier Fassung, with both offers live
   (the upload dialog and the Fassungen section in the side panel);
 - 0 `revision_compared`, 0 `annotation_carried`.
 
@@ -155,7 +155,8 @@ page and the sidebar beside the chat are the same view at two widths.
 **Cut**, with the data kept where it exists unless the migration says
 otherwise: cursor chat; the draft's due date, „Bei“ picker, photos and
 reminders; the overlay modes (Überlagert, Wischen, Halten); Abgleich and the
-room schedule check (PR #2426); the Prüfansicht as a mode; the Auswählen button;
+room schedule check (PR #2426, which deletes their code and data; approved on
+2026-12-10); the Prüfansicht as a mode; the Auswählen button;
 Weg; private Anmerkungen; „Gesehen“. **Kept but placed**, as built behind
 `review-invites`, `review-meetings` and `collaboration`: the Prüfrunde in
 Details, Einladen inside the round and in ⋯, meetings inside a running round,
@@ -186,7 +187,8 @@ carries) and ADR-0211 (the ink palette keeps 35° from the verdict hues).
   is private until its answer is set as an Anmerkung.
 * Bad, because the migration's contract step deletes columns, closed
   measurements and the change rows that moved; after it, only a backup restores
-  them.
+  them. It runs only after Production has run the switch, with a backup taken
+  that day.
 * Bad, because two of the eight person inks change colour once when the palette
   moves away from the verdict hues.
 

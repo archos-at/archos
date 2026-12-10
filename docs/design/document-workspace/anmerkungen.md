@@ -19,7 +19,8 @@ it, see whose move it is, and see it settled, across Fassungen.
 - 97 agent hints, 0 dismissed: the list was filled with what nobody asked for.
 - 0 exports of Anmerkungen (`report_exported`, kind `annotations`).
 - The thread, its handshake and the round work as built (ADR-0210, ADR-0213),
-  and `agent-thread-replies` has been on for every office since 2026-11-30.
+  and `agent-thread-replies` is on for every office in Production, confirmed
+  2026-12-10.
 
 ## What stays
 
@@ -191,7 +192,10 @@ changes, so those are ordered by hand.
    `annotation_bulk_notes`; drop the columns `change`, `found_in`, `found_at`,
    `points`, `reading`; narrow the CHECKs; remove `'change'` from
    `ANNOTATION_KINDS` (`item-facts.ts`) and the measure shapes from
-   `measure-shapes.ts`. After this step only the backup restores them.
+   `measure-shapes.ts`. After this step only the backup restores them. This
+   release is held until Production has run release N+1, the switch: it is not
+   merged before then, so one promotion never carries the switch and the contract
+   together.
 
 **Every reader of an id that moves or goes:**
 

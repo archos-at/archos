@@ -74,7 +74,7 @@ out:
 | „Prüfansicht öffnen“ | 4 clicks by 3 people | a second door is not found; the tools live on the plan |
 | A drawing tool clicked in the preview | 0; each first sends the person to the Prüfansicht | Messen and Anmerkung work where the plan opens |
 | Questions about a model | 61 in chat, against 4 opens of the model view | the model joins the view, also beside the chat |
-| Uploads linked to an earlier Fassung | 0 of 1,518, with the upload dialog and the side panel both offering it | the plan asks once, in one line, when someone looks |
+| Uploads linked to an earlier Fassung | 0 of 1,518 uploads made one at a time (of 1,726 plans), with the upload dialog and the side panel both offering it | the plan asks once, in one line, when someone looks |
 | Anmerkungen a person set | 2 | design for first use; every field in the draft is a hurdle |
 | Agent hints written unasked | 97 on about 50 documents, 0 dismissed | nobody looked; the agent speaks only when asked |
 | Compares and carries | 0 `revision_compared`, 0 `annotation_carried` | changes show without a press; Anmerkungen carry on arrival |
@@ -394,5 +394,5 @@ change:
   until Production has run the switch release, with a backup taken that day;
   after it, only that backup restores them.
 
-Also decided on 2026-12-10: `agent-thread-replies` has been on for every
-organization in Production since 2026-11-30.
+Also decided on 2026-12-10: `agent-thread-replies` is on for every
+organization in Production, confirmed 2026-12-10.

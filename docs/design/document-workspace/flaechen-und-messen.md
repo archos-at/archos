@@ -288,7 +288,7 @@ page's symbol sorting from a read-only operation; the kept sorting
 | Legend samples counted | 0 | 0 on pc04 |
 | First count on a page, p95 | ≤ 20 s; with kept sorting ≤ 3 s | not measured |
 | The answer says what a count can miss | every count | not said |
-| Plan opens with a measurement (`document_measured`) | ≥ 2 % after four weeks; below, Messen moves behind a click on the plan | 0 |
+| Plan opens with a measurement (`document_measured`) | ≥ 2 % after four weeks; below, the owner decides whether Messen moves behind a click | 0 |
 | Measurements that end in „Als Anmerkung“ | reported; at 20 % a kept list comes back (below) | none |
 
 The count sets: pc04 (14 sockets), Lacknergasse (about 30 doors, 6 WCs, 6

@@ -15,7 +15,7 @@ corrections one asked for were made.
 
 - 1,726 plans uploaded in 90 days, 0 `revision_compared`: nobody pressed
   compare. What is useful must be there without a press.
-- 0 of 1,518 uploads were linked to an earlier Fassung, with both offers live:
+- 0 of 1,518 uploads made one at a time were linked to an earlier Fassung, with both offers live:
   the upload dialog (`use-upload-decision.ts`, `revisionOffers`) and the
   Fassungen section that opens itself on a suggestion
   (`document-revisions.tsx`, from `bff/documents/revision-candidates.ts`).
