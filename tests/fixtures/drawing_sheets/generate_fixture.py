@@ -1,4 +1,4 @@
-"""The plan-checks-detail fixture: A3 sheets at 1:100, model units in metres; argv[1] is the output folder."""
+"""A ground floor at Index B and C, its engineer's and electrical sheets at 1:100, a site photo; argv[1]: the folder."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from openpyxl import Workbook
 from PIL import Image
 from PIL import ImageDraw
 from PIL import ImageFilter
@@ -436,33 +435,6 @@ def engineer_plan(path: Path) -> None:
     c.save()
 
 
-def room_schedule(path: Path) -> dict:
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Raumbuch EG"
-    ws.append(["Raumbuch Wohnhaus Lindengasse 12 – Erdgeschoss"])
-    ws.append([])
-    ws.append(["Raum-Nr.", "Bezeichnung", "NF m²", "Bodenbelag"])
-    finishes = {"0.05": "Fliesen", "0.06": "Estrich", "0.04": "Fliesen"}
-    rows = []
-    for room in ROOMS:
-        area = 18.50 if room.number == "0.02" else room.area
-        rows.append((room.number, room.name, area))
-        ws.append([room.number, room.name, area, finishes.get(room.number, "Parkett")])
-    ws.append(["0.08", "WC", 2.10, "Fliesen"])
-    rows.append(("0.08", "WC", 2.10))
-    for cell in ws["A"]:
-        cell.number_format = "@"
-    for row in ws.iter_rows(min_row=4, min_col=3, max_col=3):
-        row[0].number_format = "0.00"
-    ws.column_dimensions["A"].width = 10
-    ws.column_dimensions["B"].width = 18
-    ws.column_dimensions["C"].width = 10
-    ws.column_dimensions["D"].width = 14
-    wb.save(path)
-    return {"rows": rows}
-
-
 def site_image(path: Path) -> None:
     px_per_m = 100
     x0m, x1m, y0m, y1m = 7.6, 11.4, 1.4, 5.4
@@ -523,14 +495,12 @@ def main() -> None:
     floor_plan(out / "EG_Grundriss_Index_C.pdf", "C")
     engineer_plan(out / "TWP_Durchbrueche_EG.pdf")
     electrical_plan(out / "EG_Elektro.pdf")
-    schedule = room_schedule(out / "Raumbuch.xlsx")
     site_image(out / "Baustelle_2026-12-03.jpg")
     legend_xy = (300 * mm + 8 * mm, 90 * mm + 12 * mm)
     facts = {
         "rooms": [
             {"number": r.number, "name": r.name, "area": r.area, "centre_share": share(*r.centre)} for r in ROOMS
         ],
-        "schedule": schedule["rows"],
         "sockets_in_rooms": len(SOCKETS),
         "legend_socket_share": [round(legend_xy[0] / PAGE_W, 4), round(1 - legend_xy[1] / PAGE_H, 4)],
         "legend_socket_box_share": [

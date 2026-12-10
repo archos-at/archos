@@ -19,7 +19,6 @@ import {
 } from '@/lib/documents/lifecycle-types'
 import { revisionCandidatesRequestSchema } from '@/lib/documents/name-probe-types'
 import { revisionCompareBodySchema } from '@/lib/documents/revision-compare-types'
-import { roomScheduleCompareBodySchema } from '@/lib/documents/room-schedule-compare-wire'
 import {
   ANNOTATION_EXPORT_FORMATS,
   ANNOTATION_EXPORT_REVISIONS,
@@ -456,26 +455,6 @@ export const reviewOperations = [
     body: revisionCompareBodySchema,
     readOnly: true,
     load: () => import('@/app/api/documents/[id]/revision-compare/route'),
-  },
-  {
-    name: 'project-room-schedule-compare',
-    domain: 'review',
-    summary: 'Compare the rooms of floor plans with a room schedule',
-    description:
-      'Reads the room stamps (number, name, printed area, floor finish) of this project\'s PDF plans and the rows of a room schedule ' +
-      '(`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check ' +
-      'plans against a room schedule or area list. Answers matched rooms with a check per column (area within ' +
-      '±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
-      '(with `measured`: the detected room\'s area, deciding only at a confirmed scale), ' +
-      'and every page or file not read. Each plan room has its page and box (page shares). Read-only: record ' +
-      'each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. ' +
-      'Document ids: a project document listing.',
-    method: 'POST',
-    path: '/api/projects/[id]/room-schedule-compare',
-    params: projectParams,
-    body: roomScheduleCompareBodySchema,
-    readOnly: true,
-    load: () => import('@/app/api/projects/[id]/room-schedule-compare/route'),
   },
   {
     name: 'document-revision-link-set',

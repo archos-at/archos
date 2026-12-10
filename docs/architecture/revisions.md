@@ -715,8 +715,7 @@ It never links, unlinks, sets a mark open or says whether a change is allowed.
 Checking what a new document states against the project's other documents is
 the second notice, the `document_check` job: a headless turn that proposes cited
 marks only where facts disagree, queued for a first upload too
-(ADR-0130, „Second slice“). Its instruction, like a plan check's run request,
-names the language to write in (`personLocale`, `writtenLanguageLine` in
+(ADR-0130, „Second slice“). Its instruction names the language to write in (`personLocale`, `writtenLanguageLine` in
 `apps/workspace/bff/turns/written-language.ts`), and the agent takes no answer language from the
 wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
 `common/question_language.py`): before, the English instruction made the turn

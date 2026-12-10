@@ -4,7 +4,6 @@ import { act, renderHook } from '@testing-library/react'
 import { I18nProvider } from '@/i18n'
 import type { CanvasAskState } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
 import { useSheetScreen } from './use-sheet-screen'
 
 function reviewWithMeasuring() {
@@ -54,9 +53,6 @@ const screenOf = (review: DocumentReview) =>
         open: true,
         page: 1,
         documentName: 'plan.pdf',
-        projectId: null,
-        planCheck: null,
-        roomCheck: { items: [] } as unknown as RoomScheduleCheck,
         docked: false,
       }),
     { wrapper }

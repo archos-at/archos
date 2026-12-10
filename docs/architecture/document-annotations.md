@@ -73,14 +73,13 @@ check (below, "Findings"):
 | `document_annotations.finding_group_id` | the same finding on several documents: one uuid per finding, minted for a finding that names none | set exactly on a finding (`…_finding_grouped`); `idx_document_annotations_finding_group` (partial) for "also in" |
 
 Migration `0292_finding_set_aside.sql` lets a person set a finding aside with
-a reason, so a later check does not raise it again ([plan-checks.md, "Set
-aside, not raised again"](plan-checks.md#set-aside-not-raised-again)):
+a reason, so a later check does not raise it again (below, "Set aside, not
+raised again" under Findings):
 
 | Where | Holds | CHECK |
 |---|---|---|
 | `document_annotations.set_aside_reason`, `set_aside_note` | why a person set the finding aside (`intended`, `agreed_with_client`, `not_relevant`) and an optional line; who and when are `closed_by`, `closed_at` | a known reason (`…_set_aside_reason_known`); only on a dismissed finding (`…_set_aside_closes_a_finding`); a note of 1 to 200 characters only with a reason (`…_set_aside_note_with_reason`); `idx_document_annotations_set_aside` (partial) for the later check |
-| `document_annotations.finding_subject` | what the finding is about (a room number, a schedule row), part of the match key | 1 to 120 characters, only on a finding (`…_subject_on_a_finding`) |
-| `plan_check_not_raised` | a running plan check that held back a set-aside finding | `(check_id, annotation_id)`; RLS on the organization |
+| `document_annotations.finding_subject` | what the finding is about (a room number, a door type), part of the match key | 1 to 120 characters, only on a finding (`…_subject_on_a_finding`) |
 
 Migration `0142_piloti_changes.sql` adds the change record: every change the agent
 applied to a mark or a thread, with the turn that made it. The chat card reads
@@ -250,7 +249,7 @@ Why there is no table of its own and no copy of anything:
 
 - **The evidence is the `basis`** every mark has (up to 300 characters, lines
   apart by a line break): the measured value with its tolerance, the printed
-  figure, the room-schedule row, the clause. A measured reading stays on a
+  figure, the row of a door list, the clause. A measured reading stays on a
   measurement mark (`reading`), which is never a finding.
 - **The group is a value**, `finding_group_id`, with no attributes of its own
   and so no table. "Also in" is read, never stored: `listFindingSiblings`
@@ -287,6 +286,54 @@ has any) defaults to all but met, on the list and on the page alike
 (`showsUnderFindingFilter`), and says how many it hides. The protocol (one
 document's and the project's open points') names the state in each heading,
 the `basis` as evidence and the other marks as "also in".
+
+### Set aside, not raised again
+
+An architect re-checks every index, so an intended deviation that came back
+each time would teach them to stop reading the checks. A finding set aside with
+a reason is not raised again by a later mark.
+
+**The operations.** `POST /api/documents/[id]/annotations/[annotationId]/set-aside`
+`{reason, note?}` (`annotation-set-aside`) and `DELETE` on the same path
+(`annotation-set-aside-undo`), in `apps/workspace/bff/annotations/set-aside.ts`.
+A proposal or an open finding not delegated to the agent can be set aside
+(`not-a-finding` 422, `not-live` 409); the undo takes a proposal nobody took
+over back to `proposed`, anything else to `open` (`not-set-aside` 409). Both are
+compare-and-swap on the status read. A PATCH still dismisses only a proposal
+(`dismissesByUpdate` in `lifecycles.ts`). The in-product agent's call is a
+proposal the person accepts (ADR-0105), an outside agent runs it as the person;
+`set-aside/route.spec.ts` proves the same refusal and the same result for both.
+No control in the review sets a finding aside yet: its one control was on the
+plan check's page, which went with plan checks (the `setFindingAside` gap in
+`bff/surface-parity/parity.config.ts`).
+
+**The match key** (`apps/workspace/bff/annotations/set-aside-match.ts`, tested
+in `set-aside-match.spec.ts`). A finding about to be raised is the same as a
+set-aside one when all three hold:
+
+| Part | Same when |
+|---|---|
+| kind | the same finding state (`deviation`, `undecidable`, `met`, `not_read`) |
+| subject | `subjectKey` equal: case, separators and leading zeros of a number do not count (`Raum 1.04` = `raum 1-4`, never `1.40`); neither names one counts as equal |
+| place | the same page, and two regions overlap by half the smaller, or the centres lie within 2 % of the page, or a point lies in the region grown by 2 % |
+
+A set-aside finding on an earlier revision (the document's `supersedes` and
+history from the revision links, each read again through
+`getAccessibleDocument`) is first placed on the newer sheet by the alignment
+the recheck uses (`placeOnNewer` in `carry-place.ts`, the backend's
+`revision-recheck`). One the alignment cannot place is not matched: it is
+raised rather than lost silently.
+
+**Where it applies.** `holdBackSetAside` runs before every finding is
+inserted: `annotation-batch-create` (a count's "Mark as findings"), the agent's
+`canvas__mark` (propose and create, a recheck of the next index), and
+`annotation-create`, which refuses a single held-back finding with 409
+`set-aside-earlier` and the set-aside one in `details.notRaised`. The batch and
+the agent's marks answer `notRaised`: number, page, text, reason, note, who and
+when; the agent's tool result says it in one line. After marking, the count
+says the same in one quiet line, "2 findings dismissed earlier were not raised
+again", and "Show" lists them with their reasons
+(`ui/features/documents/components/review/measure/not-raised-earlier.tsx`).
 
 ## The Prüfansicht
 
@@ -335,19 +382,18 @@ over the select tool, and nothing has to be chosen first:
   title, the revision menu, the changes chip, then Invite (behind its flag), the
   panel toggle and ⋯ (`document-review/sheet-more-menu.tsx`): „{productName}
   prüfen lassen“ until it was asked, Zählen, Räume (their labels on the sheet),
-  Vergleichen mit (an older Fassung in the sliding compare, another drawing
-  through the plan check, a room list), the export and the link. The pill at the
+  Vergleichen mit (an older Fassung in the sliding compare), the export and
+  the link. The pill at the
   foot reads Annotate · Measure | Ask {productName} | the pages | the scale ·
   the zoom | the key (`controls="compact"` on the viewer: no thumbnail rail, no
   search, no rotate; `ScaleControl chip` in the warning colour while the scale
-  is only estimated). Differences of a room-list compare are numbered alike in
-  the list and on the sheet (`differenceNumbers`). On a phone-wide stage the
+  is only estimated). On a phone-wide stage the
   tools get a row of their own and the zoom steps drop out (pinch zooms). No
   strip, hint or dock says what a click does: the sheet answers the click.
 
 Every one of these is an operation the agent runs too; the screen adds none of
-its own. `/dev/sheet-review` shows it on the annotations sheet with doors, a
-room list and `?scan=1` for a scan.
+its own. `/dev/sheet-review` shows it on the annotations sheet with doors,
+rooms and `?scan=1` for a scan.
 
 Keys:
 
@@ -1611,7 +1657,7 @@ an entry names its page.
 on the document: format, scope, Fassung, whether proposals were included, and
 the counts, never a name or a word of the marks. A download is also the
 browser's `report_exported` with `kind: 'annotations'` and the format, the
-trigger of the CSAT survey the answer and room-schedule exports fire. Nothing
+trigger of the CSAT survey the answer and the model's Raumbuch exports fire. Nothing
 calls a model, so nothing is traced to Langfuse.
 
 ## The review meeting and its minutes (ADR-0212)

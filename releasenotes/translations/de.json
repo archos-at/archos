@@ -7464,6 +7464,10 @@
     "de": "Die Übersicht befindet sich jetzt bei den anderen Projektbereichen unter dem Projektwechsler und nicht mehr unten in der Seitenleiste bei Büroablage, Suche und Postfach der Organisation."
   },
   {
+    "en": "„Abgleichen“ in Dateien and in the review, and „Mit Raumbuch abgleichen“, are gone, with the checks they started and the findings those checks marked. Comparing a drawing with an older Fassung stays under „Vergleichen mit …“.",
+    "de": "„Abgleichen“ in Dateien und in der Prüfansicht sowie „Mit Raumbuch abgleichen“ gibt es nicht mehr, ebenso die damit gestarteten Abgleiche und die Befunde, die sie markiert haben. Eine Zeichnung mit einer älteren Fassung vergleichen Sie weiterhin unter „Vergleichen mit …“."
+  },
+  {
     "en": "„Alle Chats löschen“ now deletes the chats you started on the side you are on, Persönlich or this project, and they no longer come back after a reload. A chat that cannot be deleted stays in the list, with a message saying why.",
     "de": "„Alle Chats löschen“ löscht jetzt die Chats, die Sie im aktuellen Bereich – Persönlich oder dieses Projekt – gestartet haben. Nach dem Neuladen werden sie nicht wieder angezeigt. Ein Chat, der nicht gelöscht werden kann, bleibt mit einer Begründung in der Liste."
   },

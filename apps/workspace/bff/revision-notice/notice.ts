@@ -10,7 +10,7 @@ import { isAgentKind } from '@/lib/agent-kind'
 import type { Locale } from '@/i18n/config'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
+import { documentNoticesCopy } from '@/i18n/namespaces/document-notices'
 import type { Translator } from '@/i18n/translate'
 
 export function pagesToCompare(
@@ -41,7 +41,7 @@ export interface NoticeWords {
 }
 
 export const noticeWords = (locale: Locale): NoticeWords => ({
-  notice: translatorFor(planChecksCopy, locale, 'notice'),
+  notice: translatorFor(documentNoticesCopy, locale),
   files: translatorFor(filesCopy, locale),
 })
 

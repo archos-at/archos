@@ -194,7 +194,7 @@ describe('runDocumentCheckSlice — starting the turn', () => {
 
     expect(personLocale).toHaveBeenCalledWith(session)
     expect(vi.mocked(insertConversation).mock.calls[0][0].title).toBe(
-      'Plan check: Brandschutzkonzept.pdf'
+      'Checked against the project: Brandschutzkonzept.pdf'
     )
     const [[request]] = vi.mocked(runHeadlessTurn).mock.calls
     expect(request.message.text).toContain('Write everything you write for the person in English')

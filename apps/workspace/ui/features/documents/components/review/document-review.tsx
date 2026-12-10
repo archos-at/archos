@@ -24,7 +24,6 @@ import { ReviewAnnouncer } from './review-announcer'
 import { exportMenuFor } from './review-export-menu'
 import { SheetMoreMenu } from './document-review/sheet-more-menu'
 import { useCheckFixed } from './check-fixed'
-import { PlanCheckAction } from './plan-check-action'
 import { ReviewToaster, reviewToast } from './review-toaster'
 import { ReviewStageContext, STAGE_FOOT, STAGE_HEAD, type StageBounds } from './review-stage'
 import { DraftCard, ThreadCard, toggleDelegation, type CardPlacement } from './thread-card'
@@ -52,11 +51,6 @@ import { CalibrationPageLayer } from './calibration-page-layer'
 import { useReviewCalibration } from '../../hooks/use-review-calibration'
 import { pageWideRatio } from '../../lib/sheet-snap'
 import { measureKey, tapeInHand } from './measure/measure-keys'
-import { useRoomScheduleCheck } from '../../hooks/use-room-schedule-check'
-import type { Finding } from '../../lib/room-schedule-findings'
-import { RoomSchedulePanel, panelShown } from './room-schedule/room-schedule-panel'
-import { SchedulePicker } from './room-schedule/schedule-picker'
-import { StampHighlight } from './room-schedule/stamp-highlight'
 import { roomCentreY } from '../../lib/detected-rooms'
 import { DetectedRoomsPanel } from './measure/detected-rooms-panel'
 import { useSheetScreen } from './sheet/use-sheet-screen'
@@ -83,7 +77,6 @@ export function DocumentReviewMode({
   initialTool,
   onPage,
   protocolFiling = null,
-  planCheck = null,
   projectId = null,
 }: DocumentReviewModeProps): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -125,17 +118,10 @@ export function DocumentReviewMode({
     setFocus({ page, y, key: `jump:${state.peer.peerId}:${Date.now()}` })
   }, [])
   const openAsk = agent.asks.find((ask) => ask.id === agent.openId) ?? null
-  const roomCheck = useRoomScheduleCheck({ projectId: projectId ?? '', documentId: review.documentId })
-  const stampShown = roomCheck.items.find((item) => item.key === roomCheck.activeKey) ?? null
-  const { setActiveKey } = roomCheck
-  const showStamp = useCallback((finding: Finding) => {
-    setActiveKey(finding.key)
-    if (finding.plan) setFocus({ page: finding.plan.page, y: finding.plan.box[1] + finding.plan.box[3] / 2, key: `stamp:${finding.key}:${Date.now()}` })
-  }, [setActiveKey])
   const list = useReviewList(review)
   const { beside: listBeside, sheetOpen: listOpen, setSheetOpen: setListOpen } = list
   const docked = useMediaQuery(DOCKED_CARDS)
-  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, projectId, planCheck, roomCheck, docked, onShow: (page, [x, y]) => setFocus({ page, x, y, anchor: docked ? 0.25 : 0.5, key: `count:${Date.now()}` }) })
+  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, docked, onShow: (page, [x, y]) => setFocus({ page, x, y, anchor: docked ? 0.25 : 0.5, key: `count:${Date.now()}` }) })
 
   const [intro, setIntro] = useState(false)
   useEffect(() => {
@@ -339,7 +325,6 @@ export function DocumentReviewMode({
     else if (tool === 'measure' && selectedId) select(null)
     else if (tool !== 'select') setTool('select')
     else if (selectedId) select(null)
-    else if (panelShown(roomCheck)) roomCheck.close()
     else close()
   }
 
@@ -484,10 +469,8 @@ export function DocumentReviewMode({
               copyText={copyText}
             />
           }
-          planCheckAction={planCheck && !sheet.drawing ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
           walkProposals={walkProposals}
           agentOffered={agent.available && review.canAnnotate && (!sheet.drawing || documentReviewOf(agent.asks) !== null)}
-          onRoomSchedule={projectId && !sheet.drawing ? roomCheck.open : undefined}
           onInvite={revisions.current ? round.onInvite : undefined}
           meeting={meeting.header}
           revisionMenu={revisions.menu}
@@ -586,7 +569,6 @@ export function DocumentReviewMode({
                   {revisions.underlay(page)}
                   <CalibrationPageLayer page={page} calibration={calibration} />
                   {sheet.pageLayer(page)}
-                  <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
                   <ReviewPageLayer
                     page={page}
                     dimmed={sheet.counting}
@@ -612,11 +594,10 @@ export function DocumentReviewMode({
               {sheet.card}
               <ReviewToaster foot={foot} />
             </div>
-            {panelShown(roomCheck) && <RoomSchedulePanel check={roomCheck} review={review} onShow={showStamp} />}
-            {sheet.roomsLayer && !panelShown(roomCheck) && (
+            {sheet.roomsLayer && (
               <DetectedRoomsPanel column rooms={review.rooms} onClose={() => sheet.setRoomsLayer(false)} onShow={(page, shown) => setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })} />
             )}
-            <div hidden={!list.columnOpen || panelShown(roomCheck) || sheet.roomsLayer} className="flex shrink-0" data-testid="review-list-column">
+            <div hidden={!list.columnOpen || sheet.roomsLayer} className="flex shrink-0" data-testid="review-list-column">
               {revisions.panel?.('rail') ?? <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} meeting={meeting.panel} />}
             </div>
           </div>
@@ -645,7 +626,6 @@ export function DocumentReviewMode({
           />
         )}
         <ReviewAnnouncer review={review} />
-        {projectId && <SchedulePicker check={roomCheck} />}
         {sheet.overlays}
       </DialogContent>
     </Dialog>

@@ -1,4 +1,4 @@
-"""The plan-checks-detail fixture's sheets, drawn by its generator (tests/fixtures/plan_checks) into a test's folder."""
+"""Drawing sheets of one ground floor, drawn by their generator (tests/fixtures/drawing_sheets) into a test's folder."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from functools import cache
 from pathlib import Path
 from types import ModuleType
 
-GENERATOR = Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "plan_checks" / "generate_fixture.py"
+GENERATOR = Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "drawing_sheets" / "generate_fixture.py"
 
 
 @cache
 def generator() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("plan_checks_fixture", GENERATOR)
+    spec = importlib.util.spec_from_file_location("drawing_sheets_fixture", GENERATOR)
     assert spec is not None and spec.loader is not None, GENERATOR
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
