@@ -303,7 +303,6 @@
   "apps/workspace/ui/features/collaboration/hooks/use-mark-answer.ts": 3,
   "apps/workspace/ui/features/diagrams/diagram-palette.ts": 1,
   "apps/workspace/ui/features/documents/components/file-grid.tsx": 1,
-  "apps/workspace/ui/features/documents/components/file-preview-locus.spec.tsx": 1,
   "apps/workspace/ui/features/documents/components/file-preview-review-entry.spec.tsx": 3,
   "apps/workspace/ui/features/documents/components/file-preview-review-page.spec.tsx": 1,
   "apps/workspace/ui/features/documents/components/open-points/open-points-panel.spec.tsx": 1,
@@ -332,7 +331,6 @@
   "apps/workspace/ui/features/documents/components/review/thread-card/agent-rows.tsx": 14,
   "apps/workspace/ui/features/documents/components/review/thread-card/draft-card.tsx": 4,
   "apps/workspace/ui/features/documents/components/review/thread-card/reply-entry.tsx": 2,
-  "apps/workspace/ui/features/documents/components/use-file-preview-controller.tsx": 2,
   "apps/workspace/ui/features/documents/hooks/use-annotation-list.ts": 3,
   "apps/workspace/ui/features/documents/hooks/use-canvas-ask.ts": 1,
   "apps/workspace/ui/features/documents/hooks/use-document-review.inbox.spec.tsx": 1,
@@ -499,5 +497,7 @@
   "tests/knowledge_layer_tests/test_trace_lanes.py": 1,
   "tests/knowledge_layer_tests/test_vector_store_reading_payload.py": 1,
   "tests/test_image_inputs.py": 1,
-  "tests/test_workspace_eval.py": 1
+  "tests/test_workspace_eval.py": 1,
+  "apps/workspace/ui/features/documents/components/document-view/use-document-view-state.tsx": 2,
+  "apps/workspace/ui/features/documents/components/document-view/document-view-locus.spec.tsx": 1
 }

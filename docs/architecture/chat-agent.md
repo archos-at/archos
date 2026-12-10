@@ -184,6 +184,14 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   turn binds the same set (`test_deep_harness_resume.py`). The full results live in a turn
   ContextVar only, so a turn resumed in another process settles from the (possibly evicted)
   messages in the checkpoint.
+- **A place a question carries is shown before the first call.** With a `focus_region` and
+  `look` bound, `prepare_turn` runs the place's look after the static prompt's stamp, in the
+  turn's own context so the trace keeps what the stamp records, and
+  appends it after the question as a `look` call already answered (`tools/look/place_look.py`,
+  `register.run_place_look`): the place outlined with its dimmed surroundings, its printed
+  text and a locator of the whole page. The model answers in its first call instead of spending
+  one on looking, and the look's step streams at once. The pair is stored like any tool round,
+  so the next turn's prefix keeps it byte for byte.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
   typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open

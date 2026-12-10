@@ -344,6 +344,10 @@
     "de": "Ein Dokument wird jetzt als bereit angezeigt, sobald es gelesen wurde, statt erst, wenn jemand die Dateiliste erneut öffnet, und eine Datei, deren Upload durch eine vorübergehende Speicherstörung unterbrochen wurde, wird innerhalb von Sekunden erneut gelesen, statt fehlzuschlagen."
   },
   {
+    "en": "A document opens the same way everywhere, as a page beside the rail or beside the chat, with its name, „{productName} fragen“, „Details“ and ⋯ in one row; „Details“ stays closed until you open it, beside the document when there is room and from the bottom when there is not.",
+    "de": "Ein Dokument öffnet sich überall gleich, als Seite neben der Leiste oder neben dem Chat, mit seinem Namen, „{productName} fragen“, „Details“ und ⋯ in einer Zeile; „Details“ bleibt zu, bis Sie es öffnen, neben dem Dokument, wenn Platz ist, sonst von unten."
+  },
+  {
     "en": "A document says how many of its pages were fully read, and why the rest were not, instead of looking complete when a drawing or scan could not be read.",
     "de": "Ein Dokument weist aus, wie viele seiner Seiten vollständig gelesen wurden und warum die übrigen nicht gelesen wurden, statt vollständig zu erscheinen, wenn eine Zeichnung oder ein Scan nicht gelesen werden konnte."
   },
@@ -1054,6 +1058,10 @@
   {
     "en": "A question about a place outside the covered region is answered at once, saying that the place is not covered, without a web search.",
     "de": "Eine Frage zu einem Ort außerhalb der abgedeckten Region wird sofort beantwortet: Der Ort ist nicht abgedeckt – ohne Websuche."
+  },
+  {
+    "en": "A question about a place you framed on a drawing is answered sooner and at lower cost: {productName} sees that place, with its surroundings and where it sits on the page, before it starts to answer. It no longer spends a first step deciding to look at it.",
+    "de": "Eine Frage zu einem Bereich, den Sie in einer Zeichnung eingerahmt haben, wird schneller und kostengünstiger beantwortet: {productName} erkennt diesen Bereich samt Umgebung und seiner Position auf der Seite, bevor es antwortet. Es muss nicht mehr zuerst entscheiden, sich den Bereich anzusehen."
   },
   {
     "en": "A question about a whole OIB-Richtlinie now reads every part of it — OIB-Richtlinie 2 covers 2, 2.1, 2.2 and 2.3 — and says plainly when a part was not read, instead of quietly answering from the parts it happened to find.",
@@ -2178,6 +2186,10 @@
   {
     "en": "Bereits abgerufen now marks only a passage that really was fetched again.",
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
+  },
+  {
+    "en": "Beside the chat a drawing opens wider, so there is room to measure, and ⤢ opens the document as a page.",
+    "de": "Neben dem Chat öffnet sich eine Zeichnung breiter, damit Platz zum Messen ist, und ⤢ öffnet das Dokument als Seite."
   },
   {
     "en": "Blog posts now use the ARCHOS name, and their links no longer lead to pages that do not exist; old post addresses forward to the new ones.",
@@ -4614,6 +4626,10 @@
   {
     "en": "Projects keep the building class they already had while the law at their site cannot be read, and a project with no location recorded is again treated as being in your office's home region until you confirm or change it.",
     "de": "Projekte behalten ihre bisherige Gebäudeklasse bei, solange die am Standort geltenden Vorschriften nicht ausgelesen werden können, und ein Projekt ohne erfassten Standort wird wieder der Heimatregion Ihres Büros zugeordnet, bis Sie den Standort bestätigen oder ändern."
+  },
+  {
+    "en": "Proposed marks {productName} left earlier stay on their documents, to take over or dismiss, and their inbox entries still open them.",
+    "de": "Die früher von {productName} vorgeschlagenen Markierungen bleiben auf den jeweiligen Dokumenten, damit Sie sie übernehmen oder verwerfen können; die zugehörigen Einträge im Posteingang führen weiterhin zu ihnen."
   },
   {
     "en": "Prüfbuch confirmations (the IFC check log) on an IFC model still under review, and the number of such files in a folder in the Papierkorb, are no longer shown to colleagues who may not see the model or the file.",
@@ -7104,6 +7120,10 @@
     "de": "Wenn Ihr eigener Assistent mit Piloti verbunden ist, erscheinen die Vorschläge von Piloti jetzt als Piloti-Karte in Claude, ChatGPT und VS Code – in den Farben und der Sprache Ihres Assistenten. Mit einem Klick übernehmen oder verwerfen Sie die Änderung dort, mit Ihren Berechtigungen. Die Schaltflächen auf der Karte stammen weiterhin vom eigenen Modell des Assistenten."
   },
   {
+    "en": "When {productName} is asked about an Anmerkung drawn as a free shape, it now receives the shape as you drew it, not only the rectangle around it. This is the groundwork for answers about exactly the place you outlined.",
+    "de": "Wenn {productName} zu einer als Freiform gezeichneten Anmerkung befragt wird, erhält es nun die Form so, wie Sie sie gezeichnet haben, und nicht nur das umgebende Rechteck. Das ist die Grundlage für Antworten zu genau dem Bereich, den Sie umrissen haben."
+  },
+  {
     "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
     "de": "Wenn {productName} das Gesetz über einen Link zu einem einzelnen Paragraphen in einem Gesetzblatt aufruft, liest und zitiert es diesen Paragraphen jetzt, statt zu melden, dass es das Gesetz gefunden, aber nicht lesen konnte. Ein Link zum Inhaltsverzeichnis eines Gesetzes wird nicht mehr so zitiert, als wären dessen Überschriften der Gesetzestext."
   },
@@ -7392,6 +7412,10 @@
     "de": "Die Wahl des KI-Modells Ihrer Organisation lässt sich wieder speichern. Das Speichern war fehlgeschlagen, solange noch eine Einstellung einer ausgemusterten Funktion gespeichert war."
   },
   {
+    "en": "Your own AI assistant can now ask {productName} about one plan, or one place on it: it names the document and outlines the place on a page, the way you frame a place yourself. {productName} looks at that place first and answers about it, in the plan's project.",
+    "de": "Ihr eigener KI-Assistent kann {productName} jetzt zu einem Plan oder einem Bereich darauf befragen: Er nennt das Dokument und umrandet den Bereich auf einer Seite, so wie Sie selbst einen Bereich markieren würden. {productName} betrachtet diesen Bereich zuerst und beantwortet Fragen dazu im Projekt des Plans."
+  },
+  {
     "en": "Your own AI assistant now sees English operation names and descriptions; tasks are named task and task-run, and a held upload is allowed, not released. Old names keep working for one release.",
     "de": "Ihr eigener KI-Assistent zeigt jetzt englische Operationsnamen und -beschreibungen; Aufgaben heißen task und task-run, und ein zurückgehaltener Upload ist zulässig, aber nicht freigegeben. Alte Namen funktionieren noch ein Release lang."
   },
@@ -7450,6 +7474,10 @@
   {
     "en": "{productName} can now make real Word, Excel, PowerPoint and PDF files and calculate exactly, so totals and ratios are worked out rather than estimated. When you ask, it files them into the project as drafts, marked as made by AI, for you to check and send for review.",
     "de": "{productName} kann jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien erstellen und exakt berechnen, sodass Summen und Verhältnisse berechnet statt geschätzt werden. Auf Ihre Anfrage legt es sie als Entwürfe im Projekt ab, gekennzeichnet als von KI erstellt, damit Sie sie prüfen und zur Prüfung weiterleiten können."
+  },
+  {
+    "en": "{productName} no longer leaves proposed marks on a document nobody asked about: a new Fassung is no longer compared by the vision model on its own, and a new upload is no longer checked against the project's other documents. Ask in the chat when you want a document checked, and use Vergleichen to compare two Fassungen.",
+    "de": "{productName} hinterlässt keine vorgeschlagenen Markierungen mehr auf einem Dokument, nach dem niemand gefragt hat: Eine neue Fassung wird nicht mehr eigenständig vom Vision-Modell verglichen, und ein neuer Upload wird nicht mehr mit den übrigen Dokumenten des Projekts abgeglichen. Fragen Sie im Chat nach einer Dokumentenprüfung und verwenden Sie Vergleichen, um zwei Fassungen zu vergleichen."
   },
   {
     "en": "{productName} now places a chart or drawing right where the answer talks about it, with a sentence before it and the takeaway after it, and uses one only when it shows what words cannot. Views keep the app's colours in light and dark mode, and a copied or exported answer names each view where it stood.",

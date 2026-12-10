@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { FilePreviewPane } from './file-preview-pane'
-import { mockFile } from './file-preview-pane.fixtures'
+import { DocumentView } from './document-view'
+import { mockFile, openDetails } from './document-view.fixtures'
 
-describe('FilePreviewPane', () => {
+describe('DocumentView', () => {
   describe('a file held back by the content check (ADR-0086)', () => {
     const HELD = {
       ...mockFile,
@@ -37,7 +37,9 @@ describe('FilePreviewPane', () => {
       const fetchMock = stubHeld({ canReview: true, canAskForReview: false })
       const onReingested = vi.fn()
       const user = userEvent.setup()
-      render(<FilePreviewPane file={HELD} projectId="proj-1" onReingested={onReingested} />)
+      render(<DocumentView placement="page" file={HELD} projectId="proj-1" onReingested={onReingested} />)
+      expect(screen.getByTestId('document-view-status')).toHaveAttribute('data-tone', 'held')
+      await user.click(screen.getByTestId('document-view-status-details'))
 
       await user.click(await screen.findByTestId('preview-held-release'))
       expect(screen.getByRole('dialog')).toHaveTextContent(/language models see its content/)
@@ -54,7 +56,8 @@ describe('FilePreviewPane', () => {
       const onDeleted = vi.fn()
       const onClose = vi.fn()
       const user = userEvent.setup()
-      render(<FilePreviewPane file={HELD} projectId="proj-1" onDeleted={onDeleted} onClose={onClose} />)
+      render(<DocumentView placement="page" file={HELD} projectId="proj-1" onDeleted={onDeleted} onClose={onClose} />)
+      openDetails()
 
       await user.click(await screen.findByTestId('preview-held-delete'))
       expect(await screen.findByRole('dialog')).toHaveTextContent(/does not go to the bin/)
@@ -69,7 +72,8 @@ describe('FilePreviewPane', () => {
     it('offers the uploader who may not decide „Prüfung anfragen" instead', async () => {
       const fetchMock = stubHeld({ canReview: false, canAskForReview: true })
       const user = userEvent.setup()
-      render(<FilePreviewPane file={HELD} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={HELD} projectId="proj-1" />)
+      openDetails()
 
       const ask = await screen.findByTestId('preview-held-request-review')
       expect(ask).toHaveTextContent('Ask for a review')
@@ -83,7 +87,8 @@ describe('FilePreviewPane', () => {
 
     it('offers nothing to a reader who may do neither, and still says what was found', async () => {
       const fetchMock = stubHeld({ canReview: false, canAskForReview: false })
-      render(<FilePreviewPane file={HELD} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={HELD} projectId="proj-1" />)
+      openDetails()
 
       await waitFor(() =>
         expect(fetchMock.mock.calls.some(([url]) => url === '/api/documents/doc-1/quarantine')).toBe(true)

@@ -1,3 +1,5 @@
+import { fireEvent, screen } from '@testing-library/react'
+
 export const mockFile = {
   id: 'doc-1',
   filename: 'plan.pdf',
@@ -15,4 +17,8 @@ export const mockFile = {
   tags: null,
   topics: null,
   capture: null,
+}
+
+export function openDetails(): void {
+  fireEvent.click(screen.getByTestId('document-view-details-toggle'))
 }
