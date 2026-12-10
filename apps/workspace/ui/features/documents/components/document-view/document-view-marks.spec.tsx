@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import type { AnnotationView } from '@/lib/annotations/types'
+import type { SnapTargets } from '@/lib/drawing-tape/snap-wire'
+import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { HOVER_QUERY } from '../inline-mark-peek'
 import { DocumentView } from './document-view'
 import { mockFile, openDetails } from './document-view.fixtures'
@@ -64,10 +66,47 @@ const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView => ({
 const json = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response
 
+const TARGETS: SnapTargets = {
+  documentId: 'doc-1',
+  versionId: 'ver-1',
+  page: 1,
+  widthPt: 1000,
+  heightPt: 1000,
+  widthMm: 420,
+  heightMm: 297,
+  rotation: 0,
+  scan: false,
+  vertices: [],
+  segments: [],
+  totalSegments: 0,
+  truncated: false,
+  scales: [{ region: null, state: 'verified', source: 'calibration', metresPerShare: [10, 10], ratio: 100 }],
+}
+
+const READING: TapeMeasurement = {
+  quantity: 'length',
+  value: 3,
+  unit: 'm',
+  low: 2.98,
+  high: 3.02,
+  provenance: 'vector_verified',
+  scaleState: 'verified',
+  scaleRatio: 100,
+  printed: null,
+  verdict: null,
+  reasons: [],
+  points: [],
+}
+
 function serve(marks: AnnotationView[] | 'error', { canAnnotate = true, canMeasure = false } = {}) {
-  const calls = { annotations: 0 }
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  const calls = { annotations: 0, measured: [] as unknown[] }
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('/snap-targets')) return json({ targets: TARGETS })
+    if (url.endsWith('/measure')) {
+      calls.measured.push(JSON.parse(String(init?.body)))
+      return json({ measurement: READING })
+    }
     if (url.endsWith('/annotations')) {
       calls.annotations += 1
       if (marks === 'error') return json({ error: 'down' }, 500)
@@ -162,6 +201,35 @@ describe('the drawing layer is the view', () => {
     expect(pressed('inline-annotate')).toBe('false')
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(pressed('plan-tool-measure')).toBe('false')
+  })
+
+  it('measures the moment Messen is taken: two clicks and Enter make a length, and „As annotation" writes it into a draft', async () => {
+    restoreLayout()
+    restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, frameHeight: 1000, intersecting: true })
+    const rect = HTMLElement.prototype.getBoundingClientRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function measured(this: HTMLElement) {
+      return this.dataset.testid?.startsWith('measure-capture')
+        ? ({ left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) } as DOMRect)
+        : rect.call(this)
+    })
+    const calls = serve([], { canMeasure: true })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    const capture = await screen.findByTestId('measure-capture-1')
+
+    fireEvent.click(capture, { clientX: 100, clientY: 100 })
+    fireEvent.click(capture, { clientX: 400, clientY: 100 })
+    expect(calls.measured).toEqual([])
+    fireEvent.keyDown(capture, { key: 'Enter' })
+
+    const chip = await screen.findByTestId('measure-value')
+    expect(calls.measured).toEqual([{ page: 1, operation: 'distance', points: [[0.1, 0.1], [0.4, 0.1]] }])
+    expect(within(chip).getByText('3.00 m')).toBeInTheDocument()
+    expect(screen.queryByTestId('plan-scale-line')).toBeNull()
+
+    fireEvent.click(within(chip).getByRole('button', { name: 'As annotation' }))
+    expect(await screen.findByTestId('review-draft-body')).toHaveValue('3.00 m')
+    expect(screen.queryByTestId('measure-value')).toBeNull()
   })
 
   it('offers neither word to a reader who may not set marks', async () => {

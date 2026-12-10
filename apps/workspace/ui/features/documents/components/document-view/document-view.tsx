@@ -3,6 +3,8 @@
 import { useImperativeHandle, useRef, type JSX, type KeyboardEvent, type Ref } from 'react'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
+import { typing } from '../../lib/typing-target'
+import type { PlanMarks } from './use-plan-marks'
 import type { DocumentViewProps } from './document-view-props'
 import { useDocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
@@ -26,13 +28,14 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   const root = useRef<HTMLDivElement | null>(null)
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
-  const { stepBack } = state.plan
+  const { plan } = state
+  const { stepBack } = plan
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div
       ref={root}
       data-testid="document-view"
-      onKeyDown={(event) => stepBackOnEscape(event, stepBack)}
+      onKeyDown={(event) => planKey(event, plan)}
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}
@@ -55,10 +58,11 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   )
 }
 
-function stepBackOnEscape(event: KeyboardEvent<HTMLElement>, stepBack: () => boolean): void {
-  if (event.key !== 'Escape' || event.defaultPrevented) return
+function planKey(event: KeyboardEvent<HTMLElement>, plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>): void {
+  if (event.defaultPrevented) return
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
-  if (!stepBack()) return
+  const taken = event.key === 'Escape' ? plan.stepBack() : !typing(event.target) && plan.measureKey(event.key)
+  if (!taken) return
   event.preventDefault()
   event.stopPropagation()
 }

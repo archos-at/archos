@@ -126,12 +126,12 @@ function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
         toolbarLead={<PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
         stageHead={
           state.toolInHand === 'measure' ? (
-            <PlanMeasure review={review} page={viewPage} touch={state.layout.device !== 'pointer'} calibration={calibration} />
+            <PlanMeasure review={review} page={viewPage} calibration={calibration} />
           ) : undefined
         }
         className="size-full"
       />
-      {interactive && <PlanCardSheet calibration={calibration} {...marks} />}
+      {interactive && <PlanCardSheet {...marks} />}
     </>
   )
 }

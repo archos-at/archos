@@ -3748,6 +3748,10 @@
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
   },
   {
+    "en": "Messen works the moment a drawing opens: two clicks make a length, three or more points an area, and Enter or a double click ends it. The value stands at the line, „Als Anmerkung“ beside it writes it into an annotation, and „≈“ with „Maßstab prüfen“ shows only when the scale is in doubt.",
+    "de": "Messen geht, sobald ein Plan offen ist: Zwei Klicks ergeben eine Strecke, drei oder mehr Punkte eine Fläche, Enter oder ein Doppelklick beendet. Der Wert steht an der Linie, „Als Anmerkung“ daneben schreibt ihn in eine Anmerkung, und „≈“ mit „Maßstab prüfen“ erscheint nur, wenn der Maßstab unsicher ist."
+  },
+  {
     "en": "Mind maps show their topics without quotation marks, and on a phone only the outline appears instead of an unreadably small tree.",
     "de": "Mindmaps zeigen ihre Themen ohne Anführungszeichen, und auf dem Smartphone erscheint nur die Gliederung statt eines Baums, der zu klein zum Lesen ist."
   },

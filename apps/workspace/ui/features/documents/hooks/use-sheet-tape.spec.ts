@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TapeRequestError } from '@/lib/drawing-tape/client'
 import type { MeasureRequest, MeasureResponse, TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { SnapTargets } from '@/lib/drawing-tape/snap-wire'
-import { useSheetTape, type TapeMeasure, type TapePlace, type TapeTargets } from './use-sheet-tape'
+import { useSheetTape, type TapeMeasure, type TapeTargets } from './use-sheet-tape'
 
 const SIZE = { width: 1000, height: 1000 }
 
@@ -65,33 +64,18 @@ function setup({
   active = true,
   available = true,
 }: { measure?: TapeMeasure; targets?: TapeTargets; active?: boolean; available?: boolean } = {}) {
-  const placed: Array<TapePlace | null> = []
   const hook = renderHook(
-    ({ active: on }) => {
-      const [draft, setDraft] = useState<TapePlace | null>(null)
-      const tape = useSheetTape({
-        documentId: 'doc_1',
-        available,
-        active: on,
-        draftOpen: Boolean(draft?.points),
-        placeDraft: (place) => {
-          placed.push(place)
-          setDraft(place)
-        },
-        measure,
-        targets,
-      })
-      return { tape, draft, setDraft }
-    },
+    ({ active: on }) => useSheetTape({ documentId: 'doc_1', available, active: on, measure, targets }),
     { initialProps: { active } }
   )
-  const tape = () => hook.result.current.tape
+  const tape = () => hook.result.current
   const loadPage = async (page = 1) => {
     act(() => tape().pointer(page, [0.01, 0.01], SIZE))
     await waitFor(() => expect(tape().scaleOf(page)).not.toBeNull())
   }
   const click = (at: [number, number], page = 1) => act(() => tape().add(page, at, SIZE))
-  return { hook, tape, placed, measure, targets, loadPage, click }
+  const finish = () => act(() => tape().finish())
+  return { hook, tape, measure, targets, loadPage, click, finish }
 }
 
 describe('the tape snapping points on a sheet', () => {
@@ -109,7 +93,6 @@ describe('the tape snapping points on a sheet', () => {
   it('snaps to a corner within reach, then to an edge, and leaves a point far from both free', async () => {
     const t = setup({ measure: vi.fn<TapeMeasure>(() => new Promise(() => {})) })
     await t.loadPage()
-    act(() => t.tape().setMode('path'))
     t.click([0.505, 0.506])
     t.click([0.4, 0.805])
     t.click([0.7, 0.4])
@@ -123,7 +106,6 @@ describe('the tape snapping points on a sheet', () => {
   it('places a point exactly where it is put when the snap is overridden, hover included', async () => {
     const t = setup({ measure: vi.fn<TapeMeasure>(() => new Promise(() => {})) })
     await t.loadPage()
-    act(() => t.tape().setMode('path'))
     act(() => t.tape().pointer(1, [0.198, 0.203], SIZE, true))
     expect(t.tape().hover).toEqual({ page: 1, at: [0.198, 0.203], kind: 'free' })
     act(() => t.tape().add(1, [0.198, 0.203], SIZE, true))
@@ -154,12 +136,17 @@ describe('the tape snapping points on a sheet', () => {
   })
 })
 
-describe('measuring a distance', () => {
-  it('asks the engine at the second point and places a draft with the points', async () => {
+describe('two clicks make a length', () => {
+  it('waits after the second point, and asks the engine for the length once it is finished', async () => {
     const t = setup()
     await t.loadPage()
     t.click([0.2, 0.2])
+    expect(t.tape().canFinish).toBe(false)
     t.click([0.5, 0.5])
+    expect(t.tape().phase).toBe('placing')
+    expect(t.measure).not.toHaveBeenCalled()
+    expect(t.tape().canFinish).toBe(true)
+    t.finish()
     expect(t.tape().phase).toBe('measuring')
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
     expect(t.measure).toHaveBeenCalledWith('doc_1', {
@@ -171,21 +158,21 @@ describe('measuring a distance', () => {
       ],
     })
     expect(t.tape().reading).toEqual(reading())
-    expect(t.placed.at(-1)).toEqual({
-      page: 1,
-      shape: 'line',
-      x: 0.2,
-      y: 0.2,
-      w: null,
-      h: null,
-      points: [
-        [0.2, 0.2],
-        [0.5, 0.5],
-      ],
-    })
+    expect(t.tape().points).toHaveLength(2)
   })
 
-  it('shows a provisional length from the page scale while placing, never once measured', async () => {
+  it('ends with a double click: the second click on the same point adds nothing', async () => {
+    const t = setup()
+    await t.loadPage()
+    t.click([0.1, 0.1])
+    t.click([0.4, 0.1])
+    t.click([0.4001, 0.1])
+    t.finish()
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(t.measure.mock.calls[0][1]).toMatchObject({ operation: 'distance', points: [[0.1, 0.1], [0.4, 0.1]] })
+  })
+
+  it('shows a provisional length while placing and while the engine measures, never once measured', async () => {
     const pending = deferred<MeasureResponse>()
     const t = setup({ measure: vi.fn<TapeMeasure>(() => pending.promise) })
     await t.loadPage()
@@ -194,7 +181,8 @@ describe('measuring a distance', () => {
     expect(t.tape().provisional?.unit).toBe('m')
     expect(t.tape().provisional?.value).toBeCloseTo(3)
     t.click([0.4, 0.1])
-    expect(t.tape().provisional).toBeNull()
+    t.finish()
+    expect(t.tape().provisional?.value).toBeCloseTo(3)
     await act(async () => pending.resolve({ measurement: reading() }))
     expect(t.tape().provisional).toBeNull()
   })
@@ -207,7 +195,7 @@ describe('measuring a distance', () => {
     expect(t.tape().provisional).toBeNull()
   })
 
-  it('keeps the engine refusal and places no draft', async () => {
+  it('keeps the engine refusal and no reading', async () => {
     const noNumber = {
       code: 'uncalibrated' as const,
       reason: 'Kein Maßstab',
@@ -219,10 +207,10 @@ describe('measuring a distance', () => {
     await t.loadPage()
     t.click([0.2, 0.2])
     t.click([0.5, 0.5])
+    t.finish()
     await waitFor(() => expect(t.tape().phase).toBe('refused'))
     expect(t.tape().refusal).toEqual(noNumber)
     expect(t.tape().reading).toBeNull()
-    expect(t.placed).toEqual([])
   })
 
   it('reads a 422 as a refusal and any other failure as failed', async () => {
@@ -231,6 +219,7 @@ describe('measuring a distance', () => {
     })
     refusing.click([0.2, 0.2])
     refusing.click([0.5, 0.5])
+    refusing.finish()
     await waitFor(() => expect(refusing.tape().phase).toBe('refused'))
     expect(refusing.tape().refusal).toBeNull()
 
@@ -239,8 +228,8 @@ describe('measuring a distance', () => {
     })
     broken.click([0.2, 0.2])
     broken.click([0.5, 0.5])
+    broken.finish()
     await waitFor(() => expect(broken.tape().phase).toBe('failed'))
-    expect(broken.placed).toEqual([])
   })
 
   it('drops an answer that comes back after the mode changed', async () => {
@@ -248,35 +237,25 @@ describe('measuring a distance', () => {
     const t = setup({ measure: vi.fn<TapeMeasure>(() => pending.promise) })
     t.click([0.2, 0.2])
     t.click([0.5, 0.5])
-    act(() => t.tape().setMode('area'))
+    t.finish()
+    act(() => t.tape().setMode('room'))
     await act(async () => pending.resolve({ measurement: reading() }))
     expect(t.tape().phase).toBe('placing')
     expect(t.tape().reading).toBeNull()
-    expect(t.tape().mode).toBe('area')
-    expect(t.placed.filter(Boolean)).toEqual([])
+    expect(t.tape().mode).toBe('room')
   })
 
-  it('starts a new tape with the next click after a measurement, closing the old draft', async () => {
+  it('lets the value go when the next measurement starts', async () => {
     const t = setup()
     await t.loadPage()
     t.click([0.2, 0.2])
     t.click([0.5, 0.5])
+    t.finish()
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
     t.click([0.7, 0.4])
-    expect(t.placed.at(-1)).toBeNull()
     expect(t.tape().phase).toBe('placing')
-    expect(t.tape().points).toEqual([[0.7, 0.4]])
-  })
-
-  it('clears when the draft card closes', async () => {
-    const t = setup()
-    t.click([0.2, 0.2])
-    t.click([0.5, 0.5])
-    await waitFor(() => expect(t.tape().phase).toBe('measured'))
-    act(() => t.hook.result.current.setDraft(null))
-    expect(t.tape().phase).toBe('placing')
-    expect(t.tape().points).toEqual([])
     expect(t.tape().reading).toBeNull()
+    expect(t.tape().points).toEqual([[0.7, 0.4]])
   })
 
   it('clears when the tool is put down', () => {
@@ -287,51 +266,19 @@ describe('measuring a distance', () => {
   })
 })
 
-describe('measuring a path and an area', () => {
-  it('collects path points until finish, and skips a click on the last point', async () => {
-    const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ value: 6 }) }))
+describe('three or more points make an area', () => {
+  it('reads a provisional area from the third point on, and measures an area when finished', async () => {
+    const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', value: 4.5 }) }))
     const t = setup({ measure })
     await t.loadPage()
-    act(() => t.tape().setMode('path'))
-    t.click([0.1, 0.1])
-    expect(t.tape().canFinish).toBe(false)
-    t.click([0.3, 0.1])
-    t.click([0.3001, 0.1])
-    t.click([0.3, 0.4])
-    expect(t.tape().points).toHaveLength(3)
-    expect(measure).not.toHaveBeenCalled()
-    expect(t.tape().canFinish).toBe(true)
-    expect(t.tape().provisional?.value).toBeCloseTo(5)
-    act(() => t.tape().finish())
-    await waitFor(() => expect(t.tape().phase).toBe('measured'))
-    expect(measure.mock.calls[0][1]).toEqual<MeasureRequest>({
-      page: 1,
-      operation: 'path',
-      points: [
-        [0.1, 0.1],
-        [0.3, 0.1],
-        [0.3, 0.4],
-      ],
-    })
-    expect(t.placed.at(-1)?.shape).toBe('path')
-  })
-
-  it('closes an area by clicking near its first point, and reads a provisional area before', async () => {
-    const measure = vi.fn<TapeMeasure>(async () => ({
-      measurement: reading({ unit: 'm2', value: 9 }),
-    }))
-    const t = setup({ measure })
-    await t.loadPage()
-    act(() => t.tape().setMode('area'))
     t.click([0.6, 0.1])
     t.click([0.9, 0.1])
-    expect(t.tape().canFinish).toBe(false)
-    t.click([0.9, 0.4])
+    act(() => t.tape().pointer(1, [0.9, 0.4], SIZE))
     expect(t.tape().provisional).toEqual({ value: expect.closeTo(4.5), unit: 'm2' })
-    expect(t.tape().canFinish).toBe(true)
-    t.click([0.604, 0.103])
+    t.click([0.9, 0.4])
+    t.finish()
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
-    expect(measure.mock.calls[0][1]).toEqual({
+    expect(measure.mock.calls[0][1]).toEqual<MeasureRequest>({
       page: 1,
       operation: 'area',
       points: [
@@ -340,12 +287,23 @@ describe('measuring a path and an area', () => {
         [0.9, 0.4],
       ],
     })
-    expect(t.placed.at(-1)).toMatchObject({ shape: 'polygon', x: 0.6, y: 0.1 })
+  })
+
+  it('ends an area by clicking near its first point', async () => {
+    const measure = vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', value: 9 }) }))
+    const t = setup({ measure })
+    await t.loadPage()
+    t.click([0.6, 0.1])
+    t.click([0.9, 0.1])
+    t.click([0.9, 0.4])
+    t.click([0.604, 0.103])
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(measure.mock.calls[0][1]).toMatchObject({ operation: 'area' })
+    expect(t.tape().points).toHaveLength(3)
   })
 
   it('starts over on another page instead of joining the two', async () => {
     const t = setup()
-    act(() => t.tape().setMode('path'))
     t.click([0.1, 0.1])
     t.click([0.3, 0.3], 2)
     expect(t.tape().page).toBe(2)
@@ -353,10 +311,49 @@ describe('measuring a path and an area', () => {
   })
 })
 
+describe('the scale in doubt', () => {
+  const estimated = { ...TARGETS, scales: [{ ...TARGETS.scales[0], state: 'estimated' as const, source: 'scale_note' as const }] }
+
+  it('is not in doubt on a confirmed scale', async () => {
+    const t = setup()
+    await t.loadPage()
+    t.click([0.1, 0.1])
+    act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
+    expect(t.tape().doubtful).toBe(false)
+  })
+
+  it('doubts a live value on a scale read from the drawing', async () => {
+    const t = setup({ targets: vi.fn<TapeTargets>(async () => estimated) })
+    await t.loadPage()
+    t.click([0.1, 0.1])
+    act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
+    expect(t.tape().doubtful).toBe(true)
+  })
+
+  it('doubts a reading on an estimated scale, never one read off a printed figure', async () => {
+    const doubted = setup({
+      measure: vi.fn<TapeMeasure>(async () => ({ measurement: reading({ provenance: 'vector_estimated', scaleState: 'estimated' }) })),
+    })
+    doubted.click([0.2, 0.2])
+    doubted.click([0.5, 0.5])
+    doubted.finish()
+    await waitFor(() => expect(doubted.tape().phase).toBe('measured'))
+    expect(doubted.tape().doubtful).toBe(true)
+
+    const printed = setup({
+      measure: vi.fn<TapeMeasure>(async () => ({ measurement: reading({ provenance: 'printed_figure', scaleState: 'estimated' }) })),
+    })
+    printed.click([0.2, 0.2])
+    printed.click([0.5, 0.5])
+    printed.finish()
+    await waitFor(() => expect(printed.tape().phase).toBe('measured'))
+    expect(printed.tape().doubtful).toBe(false)
+  })
+})
+
 describe('taking points back', () => {
   it('takes back the last point, and the shape once none are left', () => {
     const t = setup()
-    act(() => t.tape().setMode('path'))
     t.click([0.1, 0.1])
     t.click([0.3, 0.3])
     act(() => t.tape().undo())
@@ -366,28 +363,28 @@ describe('taking points back', () => {
     expect(t.tape().page).toBeNull()
   })
 
-  it('undoes a whole measurement, closing its draft', async () => {
+  it('undoes a whole measurement', async () => {
     const t = setup()
     t.click([0.2, 0.2])
     t.click([0.5, 0.5])
+    t.finish()
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
     act(() => t.tape().undo())
-    expect(t.placed.at(-1)).toBeNull()
     expect(t.tape().points).toEqual([])
+    expect(t.tape().reading).toBeNull()
     expect(t.tape().phase).toBe('placing')
   })
 
   it('clears the points when the mode changes', () => {
     const t = setup()
-    act(() => t.tape().setMode('path'))
     t.click([0.1, 0.1])
-    act(() => t.tape().setMode('distance'))
+    act(() => t.tape().setMode('room'))
     expect(t.tape().points).toEqual([])
-    expect(t.tape().mode).toBe('distance')
+    expect(t.tape().mode).toBe('room')
   })
 })
 
-describe('the tape on a page without a scale, and taking a discarded measurement back', () => {
+describe('the tape on a page without a scale, and measuring a kept shape again', () => {
   it('places no point on a page that has no scale, and says so', async () => {
     const t = setup({ targets: vi.fn<TapeTargets>(async () => ({ ...TARGETS, scales: [] })) })
     await t.loadPage()
@@ -406,31 +403,19 @@ describe('the tape on a page without a scale, and taking a discarded measurement
     await waitFor(() => expect(t.tape().unscaled(1)).toBe(false))
   })
 
-  it('measures the same points again and opens the draft once more', async () => {
+  it('measures a kept shape as what it was kept as', async () => {
     const t = setup()
-    act(() =>
-      t.tape().again({
-        page: 2,
-        shape: 'polygon',
-        points: [
-          [0.1, 0.1],
-          [0.5, 0.1],
-          [0.5, 0.5],
-        ],
-      })
-    )
+    const corners: [number, number][] = [
+      [0.1, 0.1],
+      [0.5, 0.1],
+      [0.5, 0.5],
+    ]
+    act(() => t.tape().again({ page: 2, shape: 'polygon', points: corners }))
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
-    expect(t.tape().mode).toBe('area')
-    expect(t.measure).toHaveBeenCalledWith('doc_1', {
-      page: 2,
-      operation: 'area',
-      points: [
-        [0.1, 0.1],
-        [0.5, 0.1],
-        [0.5, 0.5],
-      ],
-    })
-    expect(t.placed.at(-1)).toMatchObject({ page: 2, shape: 'polygon' })
+    expect(t.tape().mode).toBe('drawn')
+    expect(t.measure).toHaveBeenLastCalledWith('doc_1', { page: 2, operation: 'area', points: corners })
+    act(() => t.tape().again({ page: 2, shape: 'path', points: corners }))
+    await waitFor(() => expect(t.measure).toHaveBeenLastCalledWith('doc_1', { page: 2, operation: 'path', points: corners }))
   })
 })
 
@@ -442,7 +427,7 @@ describe('the room at a point and counting by example', () => {
     [0.1, 0.3],
   ]
 
-  it('asks for the room at one click, unsnapped, and keeps the outline the engine found as a polygon draft', async () => {
+  it('asks for the room at one click, unsnapped, and holds the outline the engine found', async () => {
     const t = setup({
       measure: vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', points: outline, room: ['Bathroom'] }) })),
     })
@@ -452,12 +437,11 @@ describe('the room at a point and counting by example', () => {
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
     expect(t.measure).toHaveBeenCalledWith('doc_1', { page: 1, operation: 'room', points: [[0.505, 0.505]] })
     expect(t.tape().points).toEqual(outline)
-    expect(t.placed.at(-1)).toMatchObject({ page: 1, shape: 'polygon', x: 0.1, y: 0.1, points: outline })
     expect(t.tape().provisional).toBeNull()
     expect(t.tape().canFinish).toBe(false)
   })
 
-  it('counts at the second corner of the box and places no draft', async () => {
+  it('counts at the second corner of the box', async () => {
     const count = {
       total: 3,
       withExample: 4,
@@ -484,7 +468,7 @@ describe('the room at a point and counting by example', () => {
       ],
     })
     expect(t.tape().count).toEqual(count)
-    expect(t.placed.filter(Boolean)).toEqual([])
+    expect(t.tape().reading).toBeNull()
   })
 })
 
@@ -512,7 +496,7 @@ describe('what the page names, read once', () => {
     expect(t.tape().kindsOf(1)).toEqual({ state: 'read', kinds: KINDS })
     act(() => t.tape().readKinds(1))
     expect(t.measure).toHaveBeenCalledTimes(1)
-    expect([t.tape().phase, t.tape().count, t.tape().mode]).toEqual(['placing', null, 'distance'])
+    expect([t.tape().phase, t.tape().count, t.tape().mode]).toEqual(['placing', null, 'drawn'])
   })
 
   it('holds nothing when the read fails, and reads again when asked again', async () => {

@@ -22,6 +22,7 @@ export interface PlanMarks {
   bring: (annotationId: string) => void
   arm: (tool: PlanTool) => void
   stepBack: () => boolean
+  measureKey: (key: string) => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
 }
 
@@ -59,7 +60,7 @@ export function usePlanMarks({
     [annotations, show]
   )
 
-  const { setMode, clear } = tape
+  const { setMode, clear, canFinish, finish, points, undo } = tape
   const arm = useCallback(
     (next: PlanTool) => {
       setDraft(null)
@@ -68,7 +69,7 @@ export function usePlanMarks({
         setTool('select')
         return
       }
-      if (next === 'measure') setMode('distance')
+      if (next === 'measure') setMode('drawn')
       setTool(next)
     },
     [select, setDraft, setMode, setTool, tool]
@@ -82,6 +83,17 @@ export function usePlanMarks({
     else return false
     return true
   }, [clear, draft, review, select, selectedId, setDraft, setTool, tool])
+
+  const measureKey = useCallback(
+    (key: string): boolean => {
+      if (tool !== 'measure') return false
+      if (key === 'Enter' && canFinish) finish()
+      else if ((key === 'Backspace' || key === 'Delete') && points.length > 0) undo()
+      else return false
+      return true
+    },
+    [canFinish, finish, points.length, tool, undo]
+  )
 
   const searchParams = useSearchParams()
   const link = readReviewParams(searchParams)
@@ -105,5 +117,5 @@ export function usePlanMarks({
     else if (link.tool === 'measure' && measures) arm('measure')
   }, [enabled, linkKey, link.annotationId, link.spot, link.tool, load, bring, setTool, arm, measures])
 
-  return { focus, bring, arm, stepBack, linkedLocus }
+  return { focus, bring, arm, stepBack, measureKey, linkedLocus }
 }

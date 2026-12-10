@@ -787,6 +787,15 @@ thread. **Details** list every open Anmerkung; pressing one shows it on its page
 A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
 the document at that Anmerkung.
 
+**Messen works the moment a drawing opens.** Two clicks make a length; Enter or
+a double click ends it (on a tablet, „Fertig“ at the value). Three or more
+points make an area, and so does a click back on the first point. The value
+stands at the line until the next measurement starts: „Als Anmerkung“ beside it
+writes the value into an ordinary Anmerkung at that place, and ✕ drops it.
+Nothing else keeps a measurement. A „≈“ before the value, and the one line
+„Maßstab prüfen“ above the plan, say the scale is in doubt; the line shows the
+page's scale and sets it from a length you know.
+
 **Beside a conversation** the document starts at 320 px; a drawing starts at
 480 px, so there is room to measure. Drag the edge between 280 px and 960 px; the
 width is kept for next time. ⤢ opens the document as a page, and closing that

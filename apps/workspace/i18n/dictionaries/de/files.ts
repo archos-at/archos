@@ -2409,43 +2409,24 @@ export const files: typeof en.files = {
     measure: {
       label: 'Messen',
       modesLabel: 'Was messen',
-      modes: { distance: 'Strecke', path: 'Weg', area: 'Fläche', room: 'Raum' },
+      modes: { drawn: 'Strecke · Fläche', room: 'Raum' },
       modeHelp: {
-        distance: 'Abstand zwischen zwei Punkten',
-        path: 'Länge über mehrere Punkte, etwa einen Fluchtweg',
-        area: 'Fläche aus ihren Ecken, etwa einen Raum',
+        drawn: 'Zwei Punkte ergeben eine Strecke, drei oder mehr eine Fläche; Enter oder Doppelklick beendet',
         room: 'Ein Klick in einen Raum ergibt seine Fläche, Türöffnungen werden geschlossen',
       },
       hint: {
-        distance: {
-          start: 'Klicken Sie auf den Anfang der Strecke',
-          next: 'Jetzt auf das Ende der Strecke klicken',
-        },
-        path: {
-          start: 'Klicken Sie auf den Anfang des Wegs',
-          next: 'Weiter entlang des Wegs klicken, Doppelklick oder „Fertig“ beendet',
-        },
-        area: {
-          start: 'Klicken Sie auf eine Ecke der Fläche',
-          next: 'Die nächste Ecke anklicken, der Reihe nach',
-          close:
-            'Weitere Ecken anklicken, ein Klick auf die erste Ecke oder „Fertig“ schließt die Fläche',
+        drawn: {
+          start: 'Klicken Sie auf den ersten Punkt',
+          next: 'Enter oder Doppelklick beendet die Strecke, weitere Punkte ergeben eine Fläche',
+          close: 'Weitere Ecken anklicken; Enter, Doppelklick oder die erste Ecke beendet die Fläche',
         },
         room: { start: 'Klicken Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
         escape: 'Esc bricht ab',
       },
       hintTouch: {
-        distance: {
-          start: 'Tippen Sie auf den Anfang der Strecke',
-          next: 'Jetzt auf das Ende der Strecke tippen',
-        },
-        path: {
-          start: 'Tippen Sie auf den Anfang des Wegs',
-          next: 'Weiter entlang des Wegs tippen, dann „Fertig“',
-        },
-        area: {
-          start: 'Tippen Sie auf eine Ecke der Fläche',
-          next: 'Die nächste Ecke antippen, der Reihe nach',
+        drawn: {
+          start: 'Tippen Sie auf den ersten Punkt',
+          next: '„Fertig“ beendet die Strecke, weitere Punkte ergeben eine Fläche',
           close: 'Weitere Ecken antippen, dann die erste Ecke oder „Fertig“',
         },
         room: { start: 'Tippen Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
@@ -2456,13 +2437,14 @@ export const files: typeof en.files = {
       noScale:
         'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie messen.',
       exit: 'Messen beenden',
-      discarded: 'Messung verworfen',
-      restore: 'Rückgängig',
       finish: 'Fertig',
+      measured: 'Gemessen: {value}',
+      asNote: 'Als Anmerkung',
+      discardMeasured: 'Messung verwerfen',
+      checkScale: 'Maßstab prüfen',
       undoPoint: 'Letzten Punkt zurücknehmen',
       provisional: 'vorläufig',
       provisionalLabel: 'Vorläufig {value}, wird beim Abschluss gemessen',
-      readingLabel: 'Messung',
       withTolerance: '{value} ± {tolerance}',
       printedCheck: { true: 'Maßzahl {figure} stimmt überein', false: 'Maßzahl {figure} weicht ab, bitte prüfen', null: 'Maßzahl {figure} gedruckt, nicht verglichen' },
       printedAreaCheck: {
@@ -2493,7 +2475,7 @@ export const files: typeof en.files = {
         detecting: 'Räume dieser Seite werden gesucht …',
         close: 'Raumliste schließen',
         empty: 'Auf dieser Seite wurden keine geschlossenen Räume gefunden.',
-        emptyHelp: 'Räume werden aus geschlossenen Wänden erkannt; ein Fenster gilt als Wand, eine Öffnung ohne Fenster über 1,2 m bleibt offen. Messen Sie einen Raum stattdessen mit „Raum“ oder „Fläche“.',
+        emptyHelp: 'Räume werden aus geschlossenen Wänden erkannt; ein Fenster gilt als Wand, eine Öffnung ohne Fenster über 1,2 m bleibt offen. Messen Sie einen Raum stattdessen mit „Raum“ oder an seinen Ecken.',
         failed: 'Die Räume konnten nicht gelesen werden. Bitte versuchen Sie es erneut.',
         retry: 'Erneut versuchen',
         noScale: 'Für diese Seite ist kein Maßstab bekannt: Die Räume sind umrandet, aber nicht gemessen.',
@@ -2556,16 +2538,12 @@ export const files: typeof en.files = {
         scan: 'Diese Seite ist ein Scan ohne Linien. Darauf lässt sich nicht messen.',
         not_an_area: 'Diese Ecken ergeben keine Fläche. Klicken Sie der Reihe nach um die Fläche.',
         no_room:
-          'Hier ist kein geschlossener Raum zu finden. Versuchen Sie es mitten im Raum oder messen Sie ihn mit „Fläche“.',
+          'Hier ist kein geschlossener Raum zu finden. Versuchen Sie es mitten im Raum oder messen Sie ihn an seinen Ecken.',
         no_symbol: 'Im Kasten liegt kein ganzes Symbol. Ziehen Sie den Kasten um das ganze Symbol.',
         other: 'Das lässt sich hier nicht messen.',
       },
       measuring: 'Wird gemessen …',
       failed: 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
-      notePlaceholder: 'Name auf dem Blatt (optional), z. B. Flurbreite',
-      notePlaceholderArea: 'Name auf dem Blatt (optional), z. B. Zimmer 2',
-      keep: 'Behalten',
-      discard: 'Verwerfen',
       kept: 'Anmerkung {number}, Messung: {value}',
       announced: '{shape}: {value}',
       scaleNone: 'Ohne Maßstab',

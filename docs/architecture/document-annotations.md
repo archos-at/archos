@@ -590,7 +590,10 @@ bottom when it is narrow (`ReviewCardSheet`). „Anmerkung" in the viewer's pill
 (`document-view/plan-tools.tsx`) takes the pin in hand, and the next click on
 the page sets it and opens the draft card there; „Messen" beside it takes the
 tape where measuring is offered (a drawing, a reader who may set marks, not a
-phone). A JPG, PNG or WebP drawn as its one page carries the same. Escape steps
+phone). A measurement is no mark: the engine's value stands at the line until
+the next one starts, and „Als Anmerkung" writes it as the words of an ordinary
+point draft (`ReviewDraft.body`). Enter ends the tape's shape and Backspace
+takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG or WebP drawn as its one page carries the same. Escape steps
 back one thing at a time (`stepBack`): the draft, the tape's points, the tool,
 the open card. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds

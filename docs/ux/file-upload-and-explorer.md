@@ -426,8 +426,15 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   wherever the reader may set marks, „Messen“ beside it on a drawing
   (`tape.available`) at every width but not on a phone, which has no measuring.
   Each takes its tool in hand on the page and a second press lays it down; no
-  word opens another view. The tape's head (`MeasureStack`) floats over the
-  page while „Messen“ is in hand. The pins are live: a press opens the thread
+  word opens another view. With „Messen“ in hand the points decide: two make a
+  length, three or more an area (`closesShape` in `use-sheet-tape.ts`), and
+  Enter, a double click, „Fertig“ at the value on touch or a click on the first
+  point end it. The engine's value then stands at the line with „Als
+  Anmerkung“ and ✕ (`MeasuredChip` in `measure-layer.tsx`); „Als Anmerkung“
+  opens an ordinary point draft holding the value (`ReviewDraft.body`). No
+  hint floats over the page: the only line is „Maßstab prüfen“
+  (`PlanMeasure`), while the scale is in doubt and a value shows, or the page
+  has none, and with it „≈“ before the value. The pins are live: a press opens the thread
   beside the pin, or from the bottom on a narrow view, and Escape steps back
   one thing at a time. The header keeps its one shape; comparing Fassungen
   stays the „Ersetzt … · Änderungen zeigen“ row under it. Preview:

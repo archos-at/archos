@@ -1,6 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, type JSX } from 'react'
+import { FloatingNote, FloatingToolbar } from '@/components/ui/floating-toolbar'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { useReviewCalibration, type ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { pageWideRatio } from '../../lib/sheet-snap'
@@ -8,7 +11,6 @@ import { InlineMarkPeek } from '../inline-mark-peek'
 import { CalibrationPageLayer } from '../review/calibration-page-layer'
 import { ReviewCardSheet } from '../review/document-review/review-card-sheet'
 import { useCopyLink } from '../review/document-review/copy-link'
-import { MeasureStack } from '../review/measure/measure-stack'
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
@@ -30,19 +32,13 @@ export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
   return calibration
 }
 
-function usePlanCard({ review, canPickAssignee, linkBase, calibration }: PlanLayerProps & { calibration: ReviewCalibration }) {
+function usePlanCard({ review, canPickAssignee, linkBase }: PlanLayerProps) {
   const { copyLink } = useCopyLink({ popoutHref: linkBase, documentId: review.documentId })
   const selected = review.annotations.find((annotation) => annotation.id === review.selectedId) ?? null
   return (placement: CardPlacement): JSX.Element | null => {
     if (review.draft) {
       return (
-        <DraftCard
-          review={review}
-          draft={review.draft}
-          placement={placement}
-          canPickAssignee={canPickAssignee}
-          onSetScale={calibration.beginSetting}
-        />
+        <DraftCard review={review} draft={review.draft} placement={placement} canPickAssignee={canPickAssignee} />
       )
     }
     if (!selected) return null
@@ -65,7 +61,7 @@ export function PlanPageLayer({
   ...props
 }: PlanLayerProps & { page: number; calibration: ReviewCalibration }): JSX.Element {
   const { review, cardsBeside } = props
-  const card = usePlanCard({ ...props, calibration })
+  const card = usePlanCard(props)
   return (
     <>
       <CalibrationPageLayer page={page} calibration={calibration} />
@@ -83,9 +79,9 @@ export function PlanPageLayer({
   )
 }
 
-export function PlanCardSheet({ calibration, ...props }: PlanLayerProps & { calibration: ReviewCalibration }): JSX.Element | null {
+export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   const { review, documentName, cardsBeside } = props
-  const card = usePlanCard({ ...props, calibration })
+  const card = usePlanCard(props)
   const { draft, select, setDraft } = review
   const closeCard = useCallback(() => {
     if (draft) setDraft(null)
@@ -104,25 +100,56 @@ export function PlanCardSheet({ calibration, ...props }: PlanLayerProps & { cali
   )
 }
 
+function useTrouble(tape: DocumentReview['tape']): string | null {
+  const t = useTranslations(filesCopy)
+  if (tape.phase === 'failed') return t('review.measure.failed')
+  if (tape.phase === 'refused') return t(`review.measure.refused.${tape.refusal?.code ?? 'other'}`)
+  return null
+}
+
 export function PlanMeasure({
   review,
   page,
-  touch,
   calibration,
 }: {
   review: DocumentReview
   page: number
-  touch: boolean
   calibration: ReviewCalibration
 }): JSX.Element | null {
+  const t = useTranslations(filesCopy)
+  const { tape } = review
+  const shownPage = tape.page ?? page
+  const { load } = tape
+  useEffect(() => {
+    load(shownPage)
+  }, [load, shownPage])
+  const trouble = useTrouble(tape)
+  const valueShown = tape.reading !== null || tape.provisional !== null
+  const doubt = tape.unscaled(shownPage) || (tape.doubtful && valueShown) || calibration.open
+  if (!doubt && !trouble) return null
   return (
-    <MeasureStack
-      review={{ tool: review.tool, setTool: review.setTool, tape: review.tape }}
-      page={page}
-      touch={touch}
-      scale={<ScaleControl calibration={calibration} page={page} estimatedRatio={pageWideRatio(review.tape.scaleOf(page))} />}
-      onSetScale={calibration.beginSetting}
-      settingScale={calibration.setting}
-    />
+    <div className="flex flex-col items-center gap-1.5">
+      {doubt && (
+        <FloatingToolbar className="pointer-events-auto" data-testid="plan-scale-line">
+          <ScaleControl
+            calibration={calibration}
+            page={shownPage}
+            estimatedRatio={pageWideRatio(tape.scaleOf(shownPage))}
+            label={t('review.measure.checkScale')}
+          />
+        </FloatingToolbar>
+      )}
+      {trouble && !calibration.setting && (
+        <FloatingNote
+          role="alert"
+          data-testid="review-tool-hint"
+          data-phase={tape.phase}
+          data-code={tape.refusal?.code}
+          title={tape.refusal ? [tape.refusal.reason, tape.refusal.remedy].filter(Boolean).join(' ') : undefined}
+        >
+          {trouble}
+        </FloatingNote>
+      )}
+    </div>
   )
 }

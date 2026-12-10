@@ -9,7 +9,6 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { PdfDocumentView } from '@/features/knowledge/components/pdf-document-view'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { isMeasureShape } from '@/lib/annotations/measure-shapes'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import { sameValue } from '@/lib/utils/same-value'
 import { useRoomSelector, type RoomPeerState } from '../../hooks/use-document-room'
@@ -296,19 +295,9 @@ export function DocumentReviewMode({
     if (dockedAsk) {
       if (dockedAsk.status === 'thinking') agent.open(null)
       else agent.dismiss(dockedAsk.id)
-    } else if (draft?.points && isMeasureShape(draft.shape)) {
-      const kept = { page: draft.page, shape: draft.shape, points: draft.points }
-      setDraft(null)
-      toast(
-        t('review.measure.discarded'),
-        reviewToast({
-          duration: 10_000,
-          action: { label: t('review.measure.restore'), onClick: () => review.tape.again(kept) },
-        })
-      )
     } else if (draft) setDraft(null)
     else select(null)
-  }, [dockedAsk, agent, draft, setDraft, select, t, review.tape])
+  }, [dockedAsk, agent, draft, setDraft, select])
 
   const stepBack = (event: KeyboardEvent) => {
     event.preventDefault()
@@ -397,7 +386,6 @@ export function DocumentReviewMode({
           draft={draft}
           placement={placement}
           canPickAssignee={canPickAssignee}
-          onSetScale={calibration.beginSetting}
         />
       )
     if (!selected) return null
