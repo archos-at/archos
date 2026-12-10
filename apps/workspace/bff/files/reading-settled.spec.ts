@@ -8,6 +8,7 @@ vi.mock('../documents/repository/lookup', () => ({ findDocumentInOrg: vi.fn() })
 vi.mock('../documents/revision-service', () => ({ linkChosenRevision: vi.fn().mockResolvedValue(false) }))
 vi.mock('../search/facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
 vi.mock('../jobs-queue/enqueue', () => ({ enqueueJobIfAbsent: vi.fn().mockResolvedValue(true) }))
+vi.mock('../jobs-queue/repository', () => ({ clearDeadJob: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./learned-records', () => ({
   storePageMapOf: vi.fn().mockResolvedValue(undefined),
   storePermitRecordOf: vi.fn().mockResolvedValue(undefined),
@@ -17,6 +18,7 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 import { findDocumentInOrg } from '../documents/repository/lookup'
 import { linkChosenRevision } from '../documents/revision-service'
 import { enqueueJobIfAbsent } from '../jobs-queue/enqueue'
+import { clearDeadJob } from '../jobs-queue/repository'
 import { projectReadings } from '../search/facets-projector'
 import { files } from './client'
 import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
@@ -33,6 +35,14 @@ describe('reading_settled', () => {
     expect(vi.mocked(enqueueJobIfAbsent).mock.calls[0][0]).toMatchObject({ kind: 'reading_settled', jobId: readingSettledJobId('doc-1', 4), payload: { documentId: 'doc-1' } })
     expect(readingSettledJobId('doc-1', 4)).toBe(readingSettledJobId('doc-1', 4))
     expect(readingSettledJobId('doc-1', 5)).not.toBe(readingSettledJobId('doc-1', 4))
+  })
+
+  it('clears a dead job of the same revision first, so a row settled again at its revision is projected', async () => {
+    const executor = {} as never
+    await queueReadingSettled('org_1', 'doc-1', 5, executor)
+
+    expect(vi.mocked(clearDeadJob).mock.calls).toEqual([[readingSettledJobId('doc-1', 5), executor]])
+    expect(vi.mocked(clearDeadJob).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(enqueueJobIfAbsent).mock.invocationCallOrder[0])
   })
 
   it("stores the facets, the page map and the permit record from the service's current reading, then links the chosen Fassung", async () => {

@@ -440,11 +440,12 @@ so one bad document or one listener's outage holds back nothing else.
 
 A state is applied to a row only when its `revision` is larger than the one the
 row last took (`documents.files_revision`) and its `file` is the one the row
-declared. The same three paths apply a state the same way: the push, the answer
-to a declaration, and a read of the row (`reconcileDocumentStatuses` asks
-`files.states` when a list or a status is read, about rows still in flight only).
-The answer to a declaration also applies at the revision the row already took,
-when the row is settled and the answer moves its status: a declaration that
+declared. Three paths apply a state: the push, the answer to a declaration, and
+a read of the row (`reconcileDocumentStatuses` asks `files.states` when a list or
+a status is read, about rows still in flight only). The push and the read hold to
+that larger revision. The answer to a declaration also applies at the revision
+the row already took, when the row is settled, not cancelled, and the answer
+moves its status: a declaration that
 changes nothing answers the state the service already holds, and the web app may
 have written the row on its own word since (the sweep failing a stuck IFC
 extraction `extraction_failed`), so the answer is the newer word. A row in flight

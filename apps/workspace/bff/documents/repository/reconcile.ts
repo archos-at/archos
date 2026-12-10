@@ -40,7 +40,7 @@ export interface AppliedFilesState {
 export type FilesStateSource = 'told' | 'declared'
 
 function settlesAtHeldRevision(before: Document, change: FilesStateChange): boolean {
-  return !IN_FLIGHT_DOCUMENT_STATUSES.has(before.status) && change.status !== before.status
+  return !IN_FLIGHT_DOCUMENT_STATUSES.has(before.status) && before.status !== 'cancelled' && change.status !== before.status
 }
 
 export async function applyFilesState(

@@ -110,23 +110,28 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
     expect(await stateOf(id)).toMatchObject({ status: 'failed', files_revision: 5 })
   })
 
-  it('settles from a declaration answered at the revision it holds a row the web app failed itself, never one it is reading', async () => {
+  it('settles from a declaration answered at the revision it holds a row the web app failed itself, never one it is reading or one cancelled', async () => {
     const declared = (document: FilesDocument) =>
       applyFilesState(ORG, document.id, document.revision, (row) => changeOf(row, document), undefined, 'declared')
     const failed = await insertDocument('failed.ifc', 'pending')
     const extracting = await insertDocument('extracting.ifc', 'pending')
+    const cancelled = await insertDocument('cancelled.ifc', 'pending')
     await apply(ORG, filesDocument(failed, searchable(), { revision: 5 }))
     await apply(ORG, filesDocument(extracting, searchable(), { revision: 5 }))
+    await apply(ORG, filesDocument(cancelled, searchable(), { revision: 5 }))
     await inTenant(ORG, () => db.execute(sql`UPDATE documents SET status = 'failed', error_message = 'extraction_failed' WHERE id = ${failed}::uuid`))
     await inTenant(ORG, () => db.execute(sql`UPDATE documents SET status = 'processing' WHERE id = ${extracting}::uuid`))
+    await inTenant(ORG, () => db.execute(sql`UPDATE documents SET status = 'cancelled' WHERE id = ${cancelled}::uuid`))
 
     expect(await apply(ORG, filesDocument(failed, searchable(), { revision: 5 }))).toBeNull()
     expect((await declared(filesDocument(failed, searchable(), { revision: 5 })))?.after.status).toBe('completed')
     expect(await declared(filesDocument(failed, searchable(), { revision: 5 }))).toBeNull()
     expect(await declared(filesDocument(extracting, searchable(), { revision: 5 }))).toBeNull()
+    expect(await declared(filesDocument(cancelled, searchable(), { revision: 5 }))).toBeNull()
 
     expect(await stateOf(failed)).toMatchObject({ status: 'completed', files_revision: 5 })
     expect(await stateOf(extracting)).toMatchObject({ status: 'processing', files_revision: 5 })
+    expect(await stateOf(cancelled)).toMatchObject({ status: 'cancelled', files_revision: 5 })
   })
 
   it('holds a document with one decision row, however often the hold is told', async () => {
@@ -179,6 +184,19 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
 
     expect(await stateOf(id)).toMatchObject({ status: 'completed', files_revision: 3 })
     expect(await queuedFor(id)).toEqual([readingSettled.readingSettledJobId(id, 3)])
+  })
+
+  it('queues the reading again when the job of that revision died, so a row settled again at its revision is projected', async () => {
+    const id = await insertDocument('h.pdf', 'processing')
+    const jobId = readingSettled.readingSettledJobId(id, 6)
+    await inTenant(ORG, () => readingSettled.queueReadingSettled(ORG, id, 6, db))
+    await inTenant(ORG, () => db.execute(sql`UPDATE bff_job_queue SET status = 'dead', dead_at = now() WHERE job_id = ${jobId}::uuid`))
+
+    expect(await inTenant(ORG, () => readingSettled.queueReadingSettled(ORG, id, 6, db))).toBe(true)
+    expect(await inTenant(ORG, () => readingSettled.queueReadingSettled(ORG, id, 6, db))).toBe(false)
+
+    const rows = await inTenant(ORG, () => db.execute<{ status: string }>(sql`SELECT status FROM bff_job_queue WHERE job_id = ${jobId}::uuid`))
+    expect(Array.from(rows)).toEqual([{ status: 'queued' }])
   })
 
   it('keeps a reading only on a completed row still at the revision it was told for', async () => {
