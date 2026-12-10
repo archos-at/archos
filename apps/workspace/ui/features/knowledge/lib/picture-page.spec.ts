@@ -45,11 +45,40 @@ const cornerOf = ({ height, matrix: [a, b, c, d, e, f] }: Placement, s: number, 
   return `${y === height ? 'top' : 'bottom'}-${x === 0 ? 'left' : 'right'}` as Corner
 }
 
+const segmentAt = (jpeg: Uint8Array, at: number) => at + 2 + (((jpeg[at + 2] ?? 0) << 8) | (jpeg[at + 3] ?? 0))
+
+const withSecondExif = (jpeg: Uint8Array, orientation: number): Uint8Array => {
+  const at = jpeg.findIndex((byte, i) => byte === 0xff && jpeg[i + 1] === 0xe1)
+  const end = segmentAt(jpeg, at)
+  const segment = jpeg.slice(at, end)
+  const tag = segment.findIndex((byte, i) => i > 10 && ((byte === 0x01 && segment[i + 1] === 0x12) || (byte === 0x12 && segment[i + 1] === 0x01)))
+  segment.set(segment[tag] === 0x01 ? [0, orientation] : [orientation, 0], tag + 8)
+  return Uint8Array.from([...jpeg.slice(0, end), ...segment, ...jpeg.slice(end)])
+}
+
+const withoutHuffmanTables = (jpeg: Uint8Array): Uint8Array => {
+  const kept = [0xff, 0xd8]
+  for (let at = 2; ; ) {
+    const end = segmentAt(jpeg, at)
+    if (jpeg[at + 1] === 0xda) return Uint8Array.from([...kept, ...jpeg.slice(at)])
+    if (jpeg[at + 1] !== 0xc4) kept.push(...jpeg.slice(at, end))
+    at = end
+  }
+}
+
 describe('a picture as a page', () => {
   it('reads a JPEG’s size, its colours and how it stands', () => {
     expect(readJpeg(TURNED_JPEG)).toEqual({ width: 4, height: 2, orientation: 6, colorSpace: 'DeviceRGB' })
     expect(readJpeg(GREY_PROGRESSIVE_JPEG)).toEqual({ width: 3, height: 5, orientation: 1, colorSpace: 'DeviceGray' })
     expect(readJpeg(PNG)).toBeNull()
+  })
+
+  it('stands a JPEG as its first EXIF block says, as a browser does', () => {
+    expect(readJpeg(withSecondExif(TURNED_JPEG, 1))?.orientation).toBe(6)
+  })
+
+  it('decodes a JPEG that leans on the standard tables (as a camera stream writes it) rather than handing its bytes on', () => {
+    expect(readJpeg(withoutHuffmanTables(TURNED_JPEG))).toEqual({ width: 4, height: 2, orientation: 6, colorSpace: null })
   })
 
   it('drops the EXIF block, so no decoder turns the picture a second time', () => {

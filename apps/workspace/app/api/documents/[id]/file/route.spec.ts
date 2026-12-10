@@ -229,6 +229,21 @@ describe('GET /api/documents/[id]/file', () => {
       )
       expect(recordDocumentAccess).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'doc-1' }), 'preview')
     })
+
+    it('names its type itself, never echoing the type the upload claimed', async () => {
+      withRow({ ...PDF_ROW, contentType: 'image/JPG', filename: 'Baustelle.jpg' })
+      bytes.mockImplementation(async () => new Response('jpeg bytes'))
+
+      expect((await call()).headers.get('Content-Type')).toBe('image/jpeg')
+    })
+
+    it('refuses a stored type that only starts like a picture, so no browser reads it as a page of HTML', async () => {
+      withRow({ ...PDF_ROW, contentType: 'image/png;x=1,text/html', filename: 'evil.png' })
+
+      await call()
+
+      expect(bytes).not.toHaveBeenCalledWith('org-1', FILE, expect.objectContaining({ form: 'original' }))
+    })
   })
 
   describe('an office document', () => {

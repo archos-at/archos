@@ -36,6 +36,7 @@ const HUFFMAN_FRAMES = new Set([0xc0, 0xc1, 0xc2])
 const FRAMES = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf])
 const START_OF_SCAN = 0xda
 const APP1 = 0xe1
+const HUFFMAN_TABLE = 0xc4
 const ORIENTATION_TAG = 0x0112
 
 const startsWith = (bytes: Uint8Array, magic: readonly number[], at = 0) =>
@@ -98,10 +99,12 @@ function exifOrientation(bytes: Uint8Array, tiff: number, end: number): Orientat
 
 export function readJpeg(bytes: Uint8Array): JpegFacts | null {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null
-  let orientation: Orientation = 1
+  let orientation: Orientation | null = null
+  let ownTables = false
   let frame: { marker: number; precision: number; height: number; width: number; components: number } | null = null
   for (const { marker, body, end } of segments(bytes)) {
-    if (marker === APP1 && isExif(bytes, body)) orientation = exifOrientation(bytes, body + EXIF_HEADER.length, end) ?? orientation
+    if (marker === APP1 && orientation === null && isExif(bytes, body)) orientation = exifOrientation(bytes, body + EXIF_HEADER.length, end) ?? 1
+    if (marker === HUFFMAN_TABLE) ownTables = true
     if (FRAMES.has(marker) && body + 6 <= end) {
       frame = {
         marker,
@@ -113,9 +116,9 @@ export function readJpeg(bytes: Uint8Array): JpegFacts | null {
     }
   }
   if (!frame || frame.width === 0 || frame.height === 0) return null
-  const keepsBytes = frame.precision === 8 && HUFFMAN_FRAMES.has(frame.marker)
+  const keepsBytes = ownTables && frame.precision === 8 && HUFFMAN_FRAMES.has(frame.marker)
   const colorSpace = !keepsBytes ? null : frame.components === 1 ? 'DeviceGray' : frame.components === 3 ? 'DeviceRGB' : null
-  return { width: frame.width, height: frame.height, orientation, colorSpace }
+  return { width: frame.width, height: frame.height, orientation: orientation ?? 1, colorSpace }
 }
 
 export function withoutExif(bytes: Uint8Array): Uint8Array {

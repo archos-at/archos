@@ -14,7 +14,7 @@ import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { answered, firstBytes, passedOn } from './file-answers'
 import { fileOf } from './file-of'
-import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
+import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, pagePictureType, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
 
 const PREVIEW_CONTENT_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -135,8 +135,8 @@ export async function streamDocumentFile(
 
 /** The pages the document viewer draws (a PDF, a file's PDF form, or a picture as its own page) to a caller already holding the right: a member's session, or a guest's link (ADR-0214). */
 export async function streamPagesOf(doc: Document, served: () => Promise<unknown>, range: string | null = null): Promise<Response> {
-  const picture = isPagePicture(doc.contentType)
-  const asItIs = doc.contentType === PDF || picture
+  const picture = pagePictureType(doc.contentType)
+  const asItIs = doc.contentType === PDF || picture !== null
   const name = deliveredFilename(doc.filename)
   const bytes = await answered(
     files.bytes(doc.organizationId, fileOf(doc), { form: asItIs ? 'original' : 'pdf', range: range ?? undefined }),
@@ -145,7 +145,7 @@ export async function streamPagesOf(doc: Document, served: () => Promise<unknown
   await releasedAfter(bytes, served)
 
   return passedOn(bytes, {
-    'Content-Type': picture && doc.contentType ? doc.contentType : PDF,
+    'Content-Type': picture ?? PDF,
     'X-Content-Type-Options': 'nosniff',
     'Content-Disposition': contentDisposition('inline', asItIs ? name : pdfFilename(name)),
     // Private: these bytes are tenant data.

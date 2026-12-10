@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  pagePictureType,
   DRAWING_RENDITION_CONTENT_TYPES,
   DRAWING_RENDITION_EXTENSIONS,
   INLINE_PREVIEW_CONTENT_TYPES,
@@ -130,5 +131,22 @@ describe('storedContentType', () => {
   it('stores a DXF as application/dxf whatever the browser called it, so nothing takes it for a picture', () => {
     expect(storedContentType({ name: 'Kataster.dxf', type: 'image/vnd.dxf' })).toBe('application/dxf')
     expect(storedContentType({ name: 'Kataster.DXF', type: '' })).toBe('application/dxf')
+  })
+})
+
+describe('pagePictureType', () => {
+  it('names a JPG, PNG or WebP by the one type it is served as', () => {
+    expect(pagePictureType('image/jpg')).toBe('image/jpeg')
+    expect(pagePictureType(' Image/JPEG ')).toBe('image/jpeg')
+    expect(pagePictureType('image/png')).toBe('image/png')
+    expect(pagePictureType('image/webp')).toBe('image/webp')
+  })
+
+  it('takes no other type, nor one with anything after it', () => {
+    expect(pagePictureType('image/gif')).toBeNull()
+    expect(pagePictureType('image/svg+xml')).toBeNull()
+    expect(pagePictureType('image/png;x=1,text/html')).toBeNull()
+    expect(pagePictureType('constructor')).toBeNull()
+    expect(pagePictureType(null)).toBeNull()
   })
 })

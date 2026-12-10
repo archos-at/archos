@@ -10,12 +10,19 @@ export const INLINE_PREVIEW_CONTENT_TYPES = [
   'image/tiff',
 ] as const
 
-export const PAGE_PICTURE_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'] as const
+export type PagePictureType = 'image/png' | 'image/jpeg' | 'image/webp'
 
-const pagePictures = new Set<string>(PAGE_PICTURE_CONTENT_TYPES)
+const PAGE_PICTURES = new Map<string, PagePictureType>([
+  ['image/png', 'image/png'],
+  ['image/jpeg', 'image/jpeg'],
+  ['image/jpg', 'image/jpeg'],
+  ['image/webp', 'image/webp'],
+])
 
-export const isPagePicture = (contentType: string | null | undefined): boolean =>
-  contentType != null && pagePictures.has(contentType.split(';', 1)[0]?.trim().toLowerCase() ?? '')
+export const pagePictureType = (contentType: string | null | undefined): PagePictureType | null =>
+  contentType == null ? null : (PAGE_PICTURES.get(contentType.trim().toLowerCase()) ?? null)
+
+export const isPagePicture = (contentType: string | null | undefined): boolean => pagePictureType(contentType) !== null
 
 export const TEXT_PREVIEW_CONTENT_TYPES = [
   'text/plain',
