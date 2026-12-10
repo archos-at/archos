@@ -174,9 +174,11 @@ export const files = {
     drawingTools: {
       label: 'Measure and annotate',
       measure: 'Measure',
+      room: 'Rooms',
       annotate: 'Annotation',
       hint: {
         measure: 'Distances and areas, in the drawing’s scale',
+        room: 'One click inside a room gives its outline, area and perimeter',
         annotate: 'Put an annotation on the page',
       },
     },

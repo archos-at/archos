@@ -30,14 +30,13 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
   const round = useViewRound(state)
-  const { plan } = state
-  const { stepBack } = plan
+  const { plan, stepBack } = state
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div
       ref={root}
       data-testid="document-view"
-      onKeyDown={(event) => planKey(event, plan, round.walkKey)}
+      onKeyDown={(event) => planKey(event, { stepBack, measureKey: plan.measureKey }, round.walkKey)}
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}

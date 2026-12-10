@@ -151,7 +151,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
         toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
         stageHead={
-          state.toolInHand === 'measure' ? (
+          state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} />
           ) : undefined
         }
