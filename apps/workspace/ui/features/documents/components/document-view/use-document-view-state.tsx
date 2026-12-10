@@ -19,6 +19,7 @@ import { useFileFacts } from '../../hooks/use-file-facts'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
+import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool } from './use-plan-marks'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
@@ -174,9 +175,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (!same) onMarksChanged(file.id, tally)
   }, [reviewEnabled, review.load, review.counts, shownMarks, onMarksChanged, file.id])
   const narrow = layout.width === 'narrow'
+  const calibration = usePlanCalibration(review)
   const plan = usePlanMarks({
     documentId: file.id,
     review,
+    calibration,
     enabled: reviewEnabled,
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
@@ -335,6 +338,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     responsibleNames,
     retryDetails,
     review,
+    calibration,
     plan,
     planTools,
     toolInHand,

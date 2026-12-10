@@ -10,7 +10,7 @@ import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
 import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
-import { PlanCardSheet, PlanMeasure, PlanPageLayer, usePlanCalibration, type PlanLayerProps } from './plan-layer'
+import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools } from './plan-tools'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
@@ -93,9 +93,8 @@ function PlanContent({ state, loading, shown }: { state: DocumentViewState; load
 }
 
 function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
-  const { actions, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
+  const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
   const [viewPage, setViewPage] = useState(1)
-  const calibration = usePlanCalibration(review)
   const marks: PlanLayerProps = {
     review,
     documentName: actions.name,
