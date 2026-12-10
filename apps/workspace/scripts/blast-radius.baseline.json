@@ -223,6 +223,7 @@
   "bff/documents/revision-announcement-repository.ts": 463,
   "bff/documents/revision-candidates-repository.ts": 245,
   "bff/documents/revision-candidates.ts": 245,
+  "bff/documents/revision-link-events.ts": 466,
   "bff/documents/revision-link-names.ts": 468,
   "bff/documents/revision-links-loader.ts": 466,
   "bff/documents/revision-notify.ts": 461,
