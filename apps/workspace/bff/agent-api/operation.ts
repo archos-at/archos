@@ -48,7 +48,6 @@ export interface AgentOperation {
   readonly readOnly?: boolean
   readonly destructive?: boolean
   readonly personDecides?: true
-  readonly agentRecordsOwnWork?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true

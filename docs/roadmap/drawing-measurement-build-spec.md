@@ -1031,15 +1031,10 @@ for the person's review view (`document-measure`, no points), the agent
     older version of the drawing than the one shown is refused (409). One call takes
     every room a page can hold (400). Export list downloads the list as CSV. Without a scale the rooms
     are outlined without areas, with Set scale.
-  * *The room schedule check* takes the measured area of the room a stamp sits in when
-    the stamp prints none (`drawings/room_areas.py`), shown with its interval; it
-    decides the area only at a confirmed scale, and the check reads the plan's bytes
-    without the person's calibrations, so for now it shows the area and decides
-    nothing.
   * *Not built:* a lighter partition inside a heavier envelope is not followed (the
     first weight that yields rooms wins, as `room` does), so a flat drawn with heavy
     outer walls and light partitions is one room; an opening wider than 2.5 m leaves
-    a labelled room open, and wider than 1.2 m an unlabelled one; the room schedule check does not yet pass the person's calibrations.
+    a labelled room open, and wider than 1.2 m an unlabelled one.
 
 ### One reading of the whole sheet (2026-12-03)
 

@@ -367,36 +367,8 @@
     "step": "action"
    }
   },
-  "planCheck": {
-   "summary": "Check plans against each other: a check plan a person starts, its findings set on the sheets",
-   "tool": null,
-   "annotationOp": null,
-   "operations": [
-    "plan-check-create",
-    "plan-check-get",
-    "plan-check-list",
-    "plan-check-update",
-    "plan-check-start",
-    "plan-check-point-record",
-    "plan-check-finding-add",
-    "plan-check-finish",
-    "plan-check-cancel"
-   ],
-   "canvas": {
-    "kind": "rendering",
-    "component": "features/documents/components/review/plan-check-action.tsx",
-    "card": null,
-    "step": null
-   },
-   "chat": {
-    "kind": "rendering",
-    "component": "features/plan-checks/components/plan-check-card.tsx",
-    "card": "plan_check",
-    "step": null
-   }
-  },
   "setFindingAside": {
-   "summary": "Set a finding aside with its reason, so a later check does not raise it again; and undo it",
+   "summary": "Set a finding aside with its reason, so a later mark does not raise it again; and undo it",
    "tool": null,
    "annotationOp": null,
    "operations": [
@@ -404,8 +376,9 @@
     "annotation-set-aside-undo"
    ],
    "canvas": {
-    "kind": "rendering",
-    "component": "features/plan-checks/components/set-aside.tsx",
+    "kind": "gap",
+    "slice": "document-workspace slice 2",
+    "reason": "Its one control was on the plan check page, which went with plan checks (ADR-0218); in the review a person can dismiss a proposed finding, not give the reason that keeps it from coming back.",
     "card": null,
     "step": null
    },
@@ -602,26 +575,6 @@
     "component": "features/cards/components/CalibrationProposalPreview.tsx",
     "card": "operation_proposal",
     "step": null
-   }
-  },
-  "roomScheduleCheck": {
-   "summary": "Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations",
-   "tool": null,
-   "annotationOp": null,
-   "operations": [
-    "project-room-schedule-compare"
-   ],
-   "canvas": {
-    "kind": "rendering",
-    "component": "features/documents/components/review/room-schedule/room-schedule-panel.tsx",
-    "card": null,
-    "step": null
-   },
-   "chat": {
-    "kind": "rendering",
-    "component": null,
-    "card": null,
-    "step": "action"
    }
   }
  }

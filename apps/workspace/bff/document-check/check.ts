@@ -1,7 +1,7 @@
 import { v5 as uuidv5 } from 'uuid'
 import type { Locale } from '@/i18n/config'
 import { translatorFor } from '@/i18n/namespace'
-import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
+import { documentNoticesCopy } from '@/i18n/namespaces/document-notices'
 import type { AnnotationRecord } from '@/lib/annotations/repository'
 import { writtenLanguageLine } from '@/lib/turns/written-language'
 
@@ -31,7 +31,7 @@ export function checkInstruction(document: { id: string; name: string }, locale:
 }
 
 export const checkTitle = (name: string, locale: Locale): string =>
-  translatorFor(planChecksCopy, locale, 'dialog')('defaultTitle', { names: name })
+  translatorFor(documentNoticesCopy, locale)('checkTitle', { name })
 
 const clip = (text: string, max: number): string => {
   const one = text.replace(/\s+/g, ' ').trim()
@@ -44,7 +44,7 @@ export function checkMessage(
   input: { documentName: string; marks: ReadonlyArray<NoticeMark> },
   locale: Locale
 ): string {
-  const t = translatorFor(planChecksCopy, locale, 'notice')
+  const t = translatorFor(documentNoticesCopy, locale)
   const { marks } = input
   return [
     t('checkIntro', { name: input.documentName, count: marks.length }),
@@ -61,11 +61,7 @@ export function checkExcerpt(marks: ReadonlyArray<NoticeMark>, locale: Locale): 
   const first = marks[0]
   return first
     ? clip(
-        translatorFor(
-          planChecksCopy,
-          locale,
-          'notice'
-        )('excerpt', { page: first.page, body: first.body }),
+        translatorFor(documentNoticesCopy, locale)('excerpt', { page: first.page, body: first.body }),
         200
       )
     : null

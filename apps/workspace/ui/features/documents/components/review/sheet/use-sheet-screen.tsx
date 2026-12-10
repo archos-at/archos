@@ -2,16 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { PlanCheckDialog, type PlanCheckFile } from '@/features/plan-checks'
 import { useLocale, useTranslations } from '@/i18n'
 import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import { cn } from '@/lib/utils'
 import { askRegionOf, type CanvasAskState } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
 import { roomName } from '../../../lib/detected-rooms'
-import { differenceNumbers } from '../../../lib/room-schedule-findings'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../../lib/sheet-snap'
 import { countName, sentenceCase } from '../../../lib/count-label'
 import { decidedRun, fallsBackToRoom, keptRun } from '../../../lib/count-run'
@@ -96,11 +93,9 @@ const freshCount = (page: number, fields: Partial<CountPointed>): CountPointed =
   ...fields,
 })
 
-/** What the ⋯ menu offers to lay beside the sheet: the revision before, another drawing through the plan check, a room list. */
+/** What the ⋯ menu offers to lay beside the sheet: the revision before. */
 export interface SheetCompareChoices {
   older: { name: string; onPick: () => void } | null
-  other: (() => void) | null
-  list: (() => void) | null
 }
 
 export interface SheetScreen {
@@ -126,9 +121,6 @@ export function useSheetScreen({
   open,
   page,
   documentName,
-  projectId,
-  planCheck,
-  roomCheck,
   docked,
   onShow,
 }: {
@@ -137,9 +129,6 @@ export function useSheetScreen({
   open: boolean
   page: number
   documentName: string
-  projectId: string | null
-  planCheck: { projectId: string; file: PlanCheckFile } | null
-  roomCheck: RoomScheduleCheck
   docked: boolean
   onShow?: (page: number, at: PagePoint) => void
 }): SheetScreen {
@@ -152,7 +141,6 @@ export function useSheetScreen({
   const [roomsLayer, setRoomsLayer] = useState(false)
   const [keptRooms, setKeptRooms] = useState<ReadonlySet<string>>(new Set())
   const [keeping, setKeeping] = useState(false)
-  const [checkingOther, setCheckingOther] = useState(false)
   const [tallies, setTallies] = useState<Readonly<Record<number, Readonly<Record<string, SymbolTally>>>>>({})
   const [hovered, setHovered] = useState<number | null>(null)
   const { openRevisionCompare, compareElement } = useRevisionCompare()
@@ -503,15 +491,6 @@ export function useSheetScreen({
     return mean > 0.55 ? 'left' : 'right'
   })()
 
-  const numbers = differenceNumbers(roomCheck.items)
-  const differencesOn = (at: number) =>
-    roomCheck.items.flatMap((item) => {
-      const number = numbers.get(item.key)
-      return number && item.plan && item.plan.page === at && item.plan.source === review.documentId
-        ? [{ number, box: item.plan.box as ShareBox, active: item.key === roomCheck.activeKey }]
-        : []
-    })
-
   const pageLayer = (at: number): JSX.Element | null => {
     if (!drawing || tool !== 'select') return null
     const view: SheetPointerView = {
@@ -524,7 +503,6 @@ export function useSheetScreen({
       picking: pointed?.kind === 'count' && pointed.page === at && pointed.picking,
       trace,
       value: trace && tape.reading && tape.page === trace.page ? formatRounded(tape.reading, locale) : null,
-      differences: differencesOn(at),
     }
     return (
       <SheetPointer
@@ -539,8 +517,6 @@ export function useSheetScreen({
   const older = review.revision?.replaces[0] ?? null
   const compare: SheetCompareChoices = {
     older: older ? { name: older.filename, onPick: () => openRevisionCompare(older, { id: review.documentId, filename: documentName }, [], { page }) } : null,
-    other: planCheck ? () => setCheckingOther(true) : null,
-    list: projectId ? roomCheck.open : null,
   }
 
   const stepBack = () => {
@@ -559,12 +535,7 @@ export function useSheetScreen({
     return false
   }
 
-  const overlays = (
-    <>
-      {compareElement}
-      {checkingOther && planCheck && <PlanCheckDialog open onOpenChange={setCheckingOther} projectId={planCheck.projectId} files={[planCheck.file]} />}
-    </>
-  )
+  const overlays = <>{compareElement}</>
 
   return {
     drawing,

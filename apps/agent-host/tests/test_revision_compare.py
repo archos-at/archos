@@ -728,7 +728,7 @@ class TestTheFixturesNewIndex:
     async def test_an_index_letter_in_its_own_cell_is_the_title_blocks_index_not_a_place_of_its_own(
         self, pages, ingested, stored_pdfs, looked, tmp_path
     ):
-        from agent_testing import plan_checks
+        from agent_testing import drawing_sheets
 
         from agent.common.decisions import Decision
 
@@ -738,8 +738,8 @@ class TestTheFixturesNewIndex:
                 "matters": {"type": "noul", "noul": 0.9},
             }
         )
-        stored_pdfs[OLDER] = plan_checks.floor_plan(tmp_path, "B")
-        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+        stored_pdfs[OLDER] = drawing_sheets.floor_plan(tmp_path, "B")
+        stored_pdfs[NEWER] = drawing_sheets.floor_plan(tmp_path, "C")
         looked["answers"].extend([opening] * 12)
 
         body = (await _post())[0].json()
@@ -760,10 +760,10 @@ class TestAConsultantsOpeningPlan:
     async def test_the_answer_names_the_opening_without_a_counterpart_by_its_printed_tag(
         self, pages, ingested, stored_pdfs, tmp_path
     ):
-        from agent_testing import plan_checks
+        from agent_testing import drawing_sheets
 
-        stored_pdfs[OLDER] = plan_checks.engineer_plan(tmp_path)
-        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+        stored_pdfs[OLDER] = drawing_sheets.engineer_plan(tmp_path)
+        stored_pdfs[NEWER] = drawing_sheets.floor_plan(tmp_path, "C")
 
         body = (await _post())[0].json()
 
@@ -783,10 +783,10 @@ class TestAConsultantsOpeningPlan:
     async def test_labels_only_our_plan_prints_are_left_out_and_both_indexes_are_read(
         self, pages, ingested, stored_pdfs, looked, tmp_path
     ):
-        from agent_testing import plan_checks
+        from agent_testing import drawing_sheets
 
-        stored_pdfs[OLDER] = plan_checks.engineer_plan(tmp_path)
-        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+        stored_pdfs[OLDER] = drawing_sheets.engineer_plan(tmp_path)
+        stored_pdfs[NEWER] = drawing_sheets.floor_plan(tmp_path, "C")
 
         body = (await _post())[0].json()
 
@@ -806,10 +806,10 @@ class TestAMovedDoor:
     async def test_the_answer_carries_the_door_moved_along_its_wall_on_the_sheet_and_in_metres_where_the_scale_holds(
         self, pages, ingested, stored_pdfs, tmp_path
     ):
-        from agent_testing import plan_checks
+        from agent_testing import drawing_sheets
 
-        stored_pdfs[OLDER] = plan_checks.floor_plan(tmp_path, "B")
-        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+        stored_pdfs[OLDER] = drawing_sheets.floor_plan(tmp_path, "B")
+        stored_pdfs[NEWER] = drawing_sheets.floor_plan(tmp_path, "C")
 
         body = (await _post())[0].json()
 

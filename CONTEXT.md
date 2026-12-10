@@ -293,15 +293,14 @@ person weighs.
 
 **Room schedule** (Raumbuch, also Raumprogramm or Flächenaufstellung):
 The project's list of rooms: number, name, area, often the floor finish, kept
-as a spreadsheet or printed as a table. The *room schedule check* compares it
-with the room stamps of the plans and names every room that matches, deviates,
-stands on one side only or cannot be decided.
+as a spreadsheet or printed as a table, or read from the building model's
+spaces (`ifc_query` `schedule`).
 _From_: the room schedule (room data sheet) of architectural practice.
 _Avoid_: room book, room list for the file itself.
 
 **Check finding** (Befund):
-An issue that is the result of a check or a comparison (two plans, a plan
-and the room schedule, a plan and a clause), in one of four states:
+An issue that is the result of a check or a comparison (two revisions, a
+consultant's plan and ours, a count, a plan and a clause), in one of four states:
 `deviation` (the plan says something other than it should), `undecidable`
 (the check could not decide), `met` (checked and in order; hidden unless asked
 for) or `not_read` (a region the check could not read). Its evidence is what a
@@ -319,13 +318,11 @@ the check's, a finding is one place).
 **Set aside** (Beiseitegelegt):
 A finding a person closed on purpose, with a reason: intended, agreed with the
 client, or not relevant here, and an optional line. Who and when are the close.
-A later check (a recheck on the next index, a plan check, a count, the room
-schedule) does not raise the same finding again: same state, same subject (a
-room number, a schedule row), at the same place mapped onto the newer sheet.
-It says quietly how many it held back, with their reasons. Undoing it brings
-the finding back where it was.
-The English screen says "Dismiss" with a reason, and the group "Dismissed";
-it is never a plain discard, which keeps no reason and raises it again.
+A later check (a recheck on the next index, a count, the agent's marks) does
+not raise the same finding again: same state, same subject (a room number, a
+door type), at the same place mapped onto the newer sheet. It says quietly how
+many it held back, with their reasons. Undoing it brings the finding back where
+it was. It is never a plain discard, which keeps no reason and raises it again.
 _From_: a dismissed code-scanning alert (GitHub), closed with a reason and not
 raised again.
 _Code_: `setAsideReason`, `annotation-set-aside`; held back: `notRaised`.
@@ -686,18 +683,6 @@ The one person an issue or a document is assigned to, who answers it and closes
 it: someone who may change the document.
 _From_: the assignee of Linear and GitHub.
 _Avoid_: „Verantwortlich“; a second assignee.
-
-**Plan check** (Abgleich):
-A check of plans against each other or against a list: the files compared, each
-at its revision, a focus, the check points, and what came of each. A person
-confirms the plan before anything runs; the agent then works it in a project
-conversation and sets its findings on the plans. What was not checked, and why,
-is part of the result.
-_From_: the drawing review of a design check, planned before it runs like a
-deep-research plan.
-_Avoid_: „Prüfung“ or check alone, which name a single verdict; comparison,
-which is the comparison of two revisions of one document.
-_Code_: `plan_checks`; the states are `planned`, `running`, `done`, `cancelled`.
 
 **Ask** (Anfrage eines Agenten):
 A question an agent the person connected (Claude, Cursor, an A2A agent) puts
