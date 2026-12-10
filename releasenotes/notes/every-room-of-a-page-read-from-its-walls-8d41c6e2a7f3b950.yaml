@@ -3,13 +3,12 @@
 # date: 2026-12-10
 fixes:
   - |
-    The rooms of a whole plan page are read from its walls, as a click into
-    one room already was: light partitions inside heavy outer walls part the
+    Every room of a plan page is read from its walls, as a click into one
+    room already was: light partitions inside heavy outer walls part the
     rooms, a WC's cabins belong to the WC, and wall fills and door pockets no
     longer count as rooms. On real office plans, 61 of 69 room outlines now
-    follow the room as drawn, against 48 before, 59 areas lie within 1 % of
-    the true one, against 45, and the names arrive within 20 seconds instead
-    of over a minute.
+    follow the room as drawn (48 before), 59 areas lie within 1 % (45
+    before), and names arrive within 20 seconds.
   - |
     Where the walls and the line weights outline a room differently and the
     model cannot tell which is right, the room says its outline is in doubt
