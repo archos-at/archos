@@ -1221,6 +1221,51 @@ referee where the two disagree.
   A page of more than 40,000 lines gets no second opinion. The rooms are read again
   each time; storing them per version and a person's corrections come next.
 
+### The rooms of a page kept per version (2026-12-10)
+
+The rooms of a page were read again each time the page opened, and a room a person
+redrew lived only as a measurement on the sheet. They are now read once per page and
+version and kept, and a person's correction is kept beside the reading.
+
+* **As built:**
+  * *Tables* (migration 0316, `bff/db/schema/document-rooms.ts`). `document_room_pages`
+    holds one row per page of a version: its `state` (`reading`, `read`, `failed`,
+    `scan`, `too_dense`), the scales the reading found, whether the decision model read
+    the sheet, and `generation`, which counts the readings. `document_rooms` holds the
+    rooms of each reading in order, as the tape answered them, with a `revision` that
+    every correction and undo raises. `document_room_corrections` holds a person's
+    outline over the read one, measured on the page, with what it was drawn against
+    (the room's label and where it is printed); undoing one stamps who and when and
+    keeps the row. All three are tenant-pinned and read only behind
+    `documentVisibleTo`.
+  * *Reading once* (`bff/document-rooms/service.ts`, `readRooms`). The first reader
+    of a page claims it under an advisory lock and reads with the tape's
+    `rooms_detected`; a second one at the same time is told the page is being read.
+    A page is read again when its last reading failed, when the active calibrations of
+    the page are no longer those it was read with (the list says `stale` until then),
+    or when a reading has not answered for three minutes. A late answer of a reading
+    taken over writes nothing.
+  * *Corrections* (`updateRoom`, `revertCorrection`). A correction names the
+    `revision` it was drawn on; a room changed since is refused (409, `room-changed`).
+    Only the newest correction can be undone (409, `not-latest`), which shows the one
+    before it or the reading. A correction replaces the outline, the measurement and
+    clears the other outline in doubt.
+  * *Carried to a reading again.* After a page is read again, each correction of the
+    reading before that was not undone is applied to the room of the same label
+    printed in the same place, or whose outline holds where the label was, measured
+    again on the page (`carried`, `carry_outcome: applied`).
+  * *Operations* (`bff/agent-api/catalog/document-rooms.ts`). `document-rooms-list`
+    and `document-rooms-read` are offered to both agents; `document-room-update` and
+    `document-room-correction-revert` only to an outside agent, as a person's own
+    correction. `document-rooms-keep` stays until the review view reads from these.
+  * *Analytics.* `document_rooms_read` once per reading, `document_room_corrected`
+    per correction and undo ([the events](../observability/posthog-events.md)).
+* **Not built:** the review view still reads the tape directly; it moves to these
+  operations with the rooms panel, and `document-rooms-keep` retires then. The agent's
+  `rooms_detected` does not read the stored rooms yet. A correction is not carried to
+  a newer version, the room list is not exported as `room_list`, and the deviation
+  from the stamp and the scale suggestion come with later slices.
+
 ### Not in this build
 
 Computing a scale for a sheet that gives no hint; sheet facts at ingestion; layer
