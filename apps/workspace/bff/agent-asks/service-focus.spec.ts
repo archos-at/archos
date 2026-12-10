@@ -118,9 +118,9 @@ describe('an ask about a place on a document', () => {
     })
   })
 
-  it('needs a server that reads the region, so the place is never dropped on the way', async () => {
+  it('needs a server that reads the outline, so the place is never dropped or refused on the way', async () => {
     await askAgent(SESSION, { question: 'Was ist hier?', focus: { documentId: DOCUMENT, region: FRAME } }, { waitMs: 0 })
-    expect(turnRequest().requires).toEqual([...ASK_REQUIRES, 'user_message.focus_region'])
+    expect(turnRequest().requires).toEqual([...ASK_REQUIRES, 'user_message.focus_region.points'])
   })
 
   it('asks about the whole document when it names no place', async () => {
