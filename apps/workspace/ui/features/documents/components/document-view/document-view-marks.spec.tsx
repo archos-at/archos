@@ -102,11 +102,17 @@ const READING: TapeMeasurement = {
   points: [],
 }
 
-function serve(marks: AnnotationView[] | 'error', { canAnnotate = true, canMeasure = false } = {}) {
+function serve(
+  marks: AnnotationView[] | 'error',
+  { canAnnotate = true, canMeasure = false, canCalibrate = null as boolean | null, scaled = true } = {}
+) {
   const calls = { annotations: 0, measured: [] as unknown[] }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.includes('/snap-targets')) return json({ targets: TARGETS })
+    if (url.includes('/snap-targets')) return json({ targets: scaled ? TARGETS : { ...TARGETS, scales: [] } })
+    if (canCalibrate !== null && url.includes('/calibrations')) {
+      return json({ calibrations: [], nextCursor: null, versionId: '11111111-1111-4111-8111-111111111111', canCalibrate })
+    }
     if (url.endsWith('/measure')) {
       calls.measured.push(JSON.parse(String(init?.body)))
       return json({ measurement: READING })
@@ -203,6 +209,25 @@ describe('the drawing layer is the view', () => {
 
     expect(pressed('plan-tool-measure')).toBe('true')
     expect(pressed('inline-annotate')).toBe('false')
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    expect(pressed('plan-tool-measure')).toBe('false')
+  })
+
+  it('steps a scale being set back on Escape before it lays Messen down, on a touch screen too', async () => {
+    media((query) => query.includes('pointer: coarse'))
+    serve([], { canMeasure: true, canCalibrate: true, scaled: false })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    await waitFor(() => expect(screen.getByTestId('scale-button')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('scale-button'))
+    fireEvent.click(await screen.findByTestId('calibration-start'))
+    const dock = await screen.findByTestId('calibration-step-dock')
+    expect(within(dock).getByTestId('calibration-steps')).toHaveAttribute('data-step', 'firstPoint')
+
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    expect(screen.queryByTestId('calibration-steps')).toBeNull()
+    expect(pressed('plan-tool-measure')).toBe('true')
+
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(pressed('plan-tool-measure')).toBe('false')
   })
