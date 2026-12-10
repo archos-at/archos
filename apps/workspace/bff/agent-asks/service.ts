@@ -35,6 +35,16 @@ import { answerEvidence } from './answer-evidence'
 import { citationStylesFor } from '@/lib/citations/style'
 import { answerTextForAgent } from './answer-text'
 import {
+  FOCUS_REGION_FIELD,
+  findFocusedDocument,
+  focusFields,
+  projectOfFocus,
+  requireFocusFits,
+  type FocusedDocument,
+  type FocusFields,
+  type FocusThread,
+} from './ask-focus'
+import {
   ASK_WAIT_SECONDS,
   DEFAULT_ASK_MAX_SECONDS,
   isTerminalAskState,
@@ -81,10 +91,13 @@ function requireEnabled(session: AuthorizedSession): void {
   })
 }
 
+type AskThread = FocusThread & { created: boolean }
+
 async function threadFor(
   session: AuthorizedSession,
   input: CreateAskRequest,
-): Promise<{ conversationId: string; projectId: string | null; created: boolean }> {
+  focused: FocusedDocument | null,
+): Promise<AskThread> {
   if (input.conversationId) {
     const conversation = await findConversationInOrg(input.conversationId, session.organizationId)
     const continues =
@@ -102,19 +115,29 @@ async function threadFor(
       })
     }
     if (conversation.projectId) await requireProjectAccess(session, conversation.projectId, CHAT_PERMISSIONS)
-    return { conversationId: conversation.id, projectId: conversation.projectId ?? null, created: false }
+    const thread = {
+      conversationId: conversation.id,
+      projectId: conversation.projectId ?? null,
+      personal: conversation.startedInPersonal,
+      created: false,
+    }
+    if (focused) requireFocusFits(focused, thread)
+    return thread
   }
-  if (input.projectId) await requireProjectAccess(session, input.projectId, CHAT_PERMISSIONS)
-  const conversationId = newConversationId()
+  const projectId = input.projectId ?? projectOfFocus(focused) ?? null
+  if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
+  const personal = !projectId && input.personal !== false
+  const thread = { conversationId: newConversationId(), projectId, personal, created: true }
+  if (focused) requireFocusFits(focused, thread)
   await insertConversation({
-    id: conversationId,
+    id: thread.conversationId,
     organizationId: session.organizationId,
     createdBy: session.userId,
     title: clip(input.question, MAX_TITLE),
-    projectId: input.projectId ?? null,
-    startedInPersonal: !input.projectId && input.personal !== false,
+    projectId,
+    startedInPersonal: thread.personal,
   })
-  return { conversationId, projectId: input.projectId ?? null, created: true }
+  return thread
 }
 
 export function askMessage(input: {
@@ -122,6 +145,7 @@ export function askMessage(input: {
   conversationId: string
   question: string
   authorName: string | null
+  focus?: FocusFields
 }): HeadlessUserMessage {
   return {
     type: 'user_message',
@@ -129,6 +153,7 @@ export function askMessage(input: {
     message_id: input.askId,
     text: input.question,
     author_name: input.authorName,
+    ...input.focus,
     trigger: { kind: 'agent_consult', event_id: input.askId, annotation_id: null },
     if_idle: true,
   }
@@ -156,6 +181,7 @@ async function startTurn(
   ask: AgentAskRow,
   projectId: string | null,
   question: string,
+  focus?: FocusFields,
 ): Promise<AskEnd | 'ended' | null> {
   let context: Awaited<ReturnType<typeof resolveTurnContext>>
   try {
@@ -181,8 +207,8 @@ async function startTurn(
       ...HEADLESS_MODE_HEADERS,
       ...turnDoorHeaders(actingDoor()),
     },
-    message: askMessage({ askId: ask.id, conversationId: ask.conversationId, question, authorName: session.name }),
-    requires: ASK_REQUIRES,
+    message: askMessage({ askId: ask.id, conversationId: ask.conversationId, question, authorName: session.name, focus }),
+    requires: focus?.focus_region ? [...ASK_REQUIRES, FOCUS_REGION_FIELD] : ASK_REQUIRES,
   })
   switch (outcome.kind) {
     case 'started':
@@ -314,8 +340,10 @@ export async function askAgent(
 ): Promise<AskView> {
   requireEnabled(session)
   const deadline = Date.now() + (options.waitMs ?? (input.waitSeconds ?? ASK_WAIT_SECONDS) * 1_000)
-  const thread = await threadFor(session, input)
+  const focused = input.focus ? await findFocusedDocument(session, input.focus.documentId) : null
+  const thread = await threadFor(session, input, focused)
   const { conversationId, projectId } = thread
+  const focus = focused && input.focus ? focusFields(focused, input.focus) : undefined
   const id = randomUUID()
   const ask = await insertAsk({ id, organizationId: session.organizationId, conversationId, requestedBy: session.userId })
   await insertMessages([
@@ -332,7 +360,7 @@ export async function askAgent(
   let started: Awaited<ReturnType<typeof startTurn>>
   try {
     await options.beforeTurn?.({ id, conversationId })
-    started = await startTurn(session, ask, projectId, input.question)
+    started = await startTurn(session, ask, projectId, input.question, focus)
   } catch (error) {
     console.error('[piloti-ask] the turn could not be started:', error)
     started = { state: 'failed', reason: PRODUCT_NAME + ' could not start the turn.' }
