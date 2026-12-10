@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
-import { showsRevisionsSection } from '@/lib/documents/revision-timeline'
 import { isLive, type MarkTally } from '@/lib/annotations/types'
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -82,11 +81,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const assigneeNames = Object.fromEntries(
     (file.assignees ?? []).flatMap((person) => (person.name ? [[person.userId, person.name] as const] : [])),
   )
-  const revisionsShown = showsRevisionsSection({
-    facts: file.revision ?? null,
-    versionCount: file.versionCount,
-    hasViewer: reviewViewer !== undefined,
-  })
   const chatHosted = useFilePreviewStore(
     (state) => state.file?.id === file.id && (state.mode === 'peek' || state.mode === 'expanded'),
   )
@@ -342,7 +336,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     markLinkBase,
     reviewEnabled,
     reviewViewer,
-    revisionsShown,
     scope,
     setDetailsOpen,
     setShownFinding,
