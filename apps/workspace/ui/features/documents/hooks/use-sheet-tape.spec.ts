@@ -169,7 +169,7 @@ describe('two clicks make a length', () => {
     t.click([0.4001, 0.1])
     t.finish()
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
-    expect(t.measure.mock.calls[0][1]).toMatchObject({ operation: 'distance', points: [[0.1, 0.1], [0.4, 0.1]] })
+    expect(vi.mocked(t.measure).mock.calls[0]?.[1]).toMatchObject({ operation: 'distance', points: [[0.1, 0.1], [0.4, 0.1]] })
   })
 
   it('shows a provisional length while placing and while the engine measures, never once measured', async () => {
