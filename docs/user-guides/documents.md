@@ -784,8 +784,9 @@ one and its thread opens beside it (on a narrow view, from the bottom). In the
 bar under the document, **Anmerkung** takes a pin in hand: press where it goes
 and write. On a drawing **Messen** stands beside it, and **Räume**: a click
 inside a room gives its outline, area and perimeter. Escape puts back one thing
-at a time: Details when you are in them, what you were writing, the points you
-measured, the tool, the open thread. **Details** list every open Anmerkung;
+at a time: Details when you are in them, what you were writing, the step of a
+scale you are setting and then its panel, the points you measured, the tool, the
+open thread. **Details** list every open Anmerkung;
 pressing one shows it on its page.
 A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
 the document at that Anmerkung.
