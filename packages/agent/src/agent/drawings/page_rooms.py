@@ -324,7 +324,7 @@ def _weights(levels: Levels | None, place: Point, others: np.ndarray, owners: li
             continue
         inside = shapely.contains_xy(Polygon(face.exterior), others[:, 0], others[:, 1])
         if len({owners[index] for index in np.flatnonzero(inside)}) == 1:
-            return Candidate(Polygon(face.exterior), None, level.weight)
+            return Candidate(face, None, level.weight)
     return None
 
 

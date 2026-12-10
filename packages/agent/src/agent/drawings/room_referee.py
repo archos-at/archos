@@ -15,6 +15,7 @@ from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
 
 SLOT = "rooms:referee"
+PICKS = "room_referee_picks"
 TIMEOUT_S = 20.0
 MAX_DISPUTES = 12
 SURE = 0.7
@@ -49,13 +50,22 @@ class Dispute:
 
 
 def settle(sheet: Sheet, disputes: Sequence[Dispute]) -> list[Method | None]:
-    """Each dispute's pick, None where the model is unsure, unreachable or was not asked."""
+    """Each dispute's pick, None where the model is unsure, unreachable or was not asked; each is asked once a sheet."""
     if not disputes:
         return []
-    asked = list(disputes[:MAX_DISPUTES])
+    known: dict[tuple[str, bytes, bytes], Method | None] = sheet.memo.setdefault(PICKS, {})
+    keys = [(dispute.label, dispute.walls.wkb, dispute.weights.wkb) for dispute in disputes]
+    open_ = [n for n, key in enumerate(keys) if key not in known][:MAX_DISPUTES]
+    picks = _asked(sheet, [disputes[n] for n in open_]) if open_ else None
+    if picks is not None:
+        known.update({keys[n]: pick for n, pick in zip(open_, picks, strict=True)})
+    return [known.get(key) for key in keys]
+
+
+def _asked(sheet: Sheet, asked: Sequence[Dispute]) -> list[Method | None] | None:
     if not decisions.enabled():
         decisions.record_skipped(SLOT, decisions.SKIPPED_DISABLED)
-        return [None] * len(disputes)
+        return None
     state = [decisions.text_part(_SHOWN)]
     questions = {}
     for n, dispute in enumerate(asked, start=1):
@@ -64,9 +74,10 @@ def settle(sheet: Sheet, disputes: Sequence[Dispute]) -> list[Method | None]:
     try:
         decision = decisions.decide_blocking(state, questions, slot=SLOT, timeout=TIMEOUT_S)
     except Exception:  # noqa: BLE001 - an unsettled room keeps both outlines
-        decision = None
-    picks = [_pick(decision, n) for n in range(1, len(asked) + 1)]
-    return [_method(n, pick) for n, pick in enumerate(picks, start=1)] + [None] * (len(disputes) - len(asked))
+        return None
+    if decision is None:
+        return None
+    return [_method(n, _pick(decision, n)) for n in range(1, len(asked) + 1)]
 
 
 def _panels(n: int, dispute: Dispute) -> tuple[Polygon, Polygon]:

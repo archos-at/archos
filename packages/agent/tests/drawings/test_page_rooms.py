@@ -85,3 +85,24 @@ def test_the_referee_names_the_reading_whose_panel_it_picked_and_leaves_an_unsur
 
 def test_without_the_decision_model_every_disputed_room_keeps_both_outlines():
     assert room_referee.settle(_sheet([]), _disputes(2)) == [None, None]
+
+
+def test_the_referee_is_asked_once_a_sheet_and_again_only_after_a_call_that_failed(monkeypatch):
+    monkeypatch.setenv("DECISIONS_ENABLED", "true")
+    monkeypatch.setattr(room_referee, "_pair_png", lambda *_: b"png")
+    answer = _referee({"room1": ("A", 0.9), "room2": ("A", 0.9)})
+    calls: list[list[str]] = []
+
+    def decide(state: Any, questions: dict[str, dict], **options: Any) -> Decision:
+        calls.append(sorted(questions))
+        if len(calls) == 1:
+            raise TimeoutError("no answer")
+        return answer(state, questions, **options)
+
+    monkeypatch.setattr(decisions, "decide_blocking", decide)
+    sheet = _sheet([])
+
+    assert room_referee.settle(sheet, _disputes(2)) == [None, None]
+    assert room_referee.settle(sheet, _disputes(2)) == ["walls", "weights"]
+    assert room_referee.settle(sheet, _disputes(2)) == ["walls", "weights"]
+    assert len(calls) == 2
