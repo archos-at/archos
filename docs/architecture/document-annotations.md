@@ -558,8 +558,10 @@ place as `spot=`, and a tool as `tool=point|region|measure`
 a link once (`document-view/use-plan-marks.ts`): `mark` selects that mark and
 brings its page to it, `spot` scrolls to the place, `tool=point|region` takes
 that tool in hand and `tool=measure` the tape where measuring is offered. The
-view never writes the URL back: another mark or a tool laid down leaves the
-address as it came, so a reload opens at the linked mark again. The link goes
+view keeps the address in step with the open card: another mark replaces
+`mark`, and closing the card takes `mark`, `spot` and `tool` off while
+`review=1` and `back` stay. A reload opens at the card that was open, and the
+same link followed again (the bell twice) lands again. The link goes
 when the document closes: the Files reconciler (`use-preview-channel.ts`)
 takes it off with `doc`, or goes to `back` when the link carried one
 (`readDocumentBack`). A link from another page of the app (an Offene Punkte
@@ -590,12 +592,15 @@ bottom when it is narrow (`ReviewCardSheet`). „Anmerkung" in the viewer's pill
 (`document-view/plan-tools.tsx`) takes the pin in hand, and the next click on
 the page sets it and opens the draft card there; „Messen" beside it takes the
 tape where measuring is offered (a drawing, a reader who may set marks, not a
-phone). A measurement is no mark: the engine's value stands at the line until
-the next one starts, and „Als Anmerkung" writes it as the words of an ordinary
-point draft (`ReviewDraft.body`). Enter ends the tape's shape and Backspace
-takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG or WebP drawn as its one page carries the same. Escape steps
-back one thing at a time (`stepBack`): the draft, the tape's points, the tool,
-the open card. In `FilePreviewDialog` the dialog asks the view first
+phone), and „Räume" the tape in its room mode, until the rooms of the Flächen
+work take its place. A measurement is no mark: the engine's value stands at the
+line until the next one starts, and „Als Anmerkung" writes it as the words of
+an ordinary point draft (`ReviewDraft.body`). Enter ends the tape's shape and
+Backspace takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG
+or WebP drawn as its one page carries the same. Escape steps back one thing at
+a time (`stepBack` of the view state): Details when the focus is in them (the
+focus goes back to the Details word), the scale being set, the draft, the
+tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. A

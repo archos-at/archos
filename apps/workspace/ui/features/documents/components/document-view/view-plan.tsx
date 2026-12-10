@@ -124,7 +124,7 @@ function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
         pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
         toolbarLead={<PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
         stageHead={
-          state.toolInHand === 'measure' ? (
+          state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} />
           ) : undefined
         }
