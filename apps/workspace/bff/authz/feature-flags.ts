@@ -21,7 +21,6 @@ export const FEATURE_FLAGS = {
   postAnswerFollowUps: 'post-answer-follow-ups',
   threadReplies: 'agent-thread-replies',
   agentActs: 'agent-direct-edits',
-  agentNotices: 'revision-suggestions',
   drawingMeasure: 'drawing-measure',
   agentMcp: 'agent-mcp',
   agentMcpAccess: 'agent-mcp-access',
@@ -52,7 +51,6 @@ export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'roll
   'mail-import': 'entitlement',
   'agent-thread-replies': 'entitlement',
   'agent-direct-edits': 'entitlement',
-  'revision-suggestions': 'entitlement',
   'drawing-measure': 'entitlement',
   'agent-mcp': 'entitlement',
   'agent-mcp-access': 'entitlement',
@@ -129,10 +127,6 @@ export function isAgentWakesEnabled(session: Pick<UserSession, 'featureFlags'>):
 
 export function isAgentAskEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.agentAsk)
-}
-
-export function isAgentNoticesEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
-  return isFeatureEnabled(session, FEATURE_FLAGS.agentNotices)
 }
 
 export function isAgentActsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
