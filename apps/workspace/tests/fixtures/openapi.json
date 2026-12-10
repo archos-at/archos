@@ -42132,6 +42132,37 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "focus": {
+                                  "description": "A place framed on a plan of the project, asked about in the first turn: its file, page and box [x, y, w, h] in shares of the page.",
+                                  "type": "object",
+                                  "properties": {
+                                    "file": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    "page": {
+                                      "type": "integer",
+                                      "minimum": 1
+                                    },
+                                    "box": {
+                                      "minItems": 4,
+                                      "maxItems": 4,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "file",
+                                    "page",
+                                    "box"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               }
                             },

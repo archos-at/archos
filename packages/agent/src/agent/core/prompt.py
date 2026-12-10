@@ -58,18 +58,20 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
         "place.",
         _shown_place(region) if "look" in tool_names else _unseen_place(),
     ]
+    if "look" in tool_names:
+        lines.append(answer_places_line(selected=True))
     if canvas:
         lines.append(
-            "Show with `canvas__highlight` or `canvas__point` what you refer to; you propose findings with "
-            "`canvas__mark` as Anmerkungen, the spot read off what you saw. What the person "
-            "explicitly asks for, you do in their name: `canvas__mark` with `open=true`, `canvas__update`, "
-            "`canvas__delete`."
+            "Point everyone in the document at a spot with `canvas__highlight` or `canvas__point` only when the "
+            "person asks you to show it to them; you propose findings with `canvas__mark` as Anmerkungen, the spot "
+            "read off what you saw. What the person explicitly asks for, you do in their name: `canvas__mark` with "
+            "`open=true`, `canvas__update`, `canvas__delete`."
         )
     if getattr(state, "reply_in_thread", False) and region.annotation_id and canvas:
         lines.append(
             f"You were asked in the thread of the Anmerkung with id `{region.annotation_id}`: answer there with "
             "`canvas__reply` (`annotation` = this id), briefly, understandable on its own "
-            "and without source marks, and "
+            "and without source or place marks, and "
             "give the same answer here."
         )
     lines.append(
@@ -86,6 +88,16 @@ def _shown_place(region: Any) -> str:
         "the place marked. Answer about what lies within the outline from that. Call `look` only to see more: a "
         "sharper detail, something outside the place that the answer needs (say so), or the same place in an "
         "earlier Fassung."
+    )
+
+
+def answer_places_line(*, selected: bool) -> str:
+    return (
+        "Mark each spot your answer points to where the sentence names it: `:place[A]{page=2 x=0.412 y=0.220 "
+        "w=0.050 h=0.040}` for a box, `:place[A]{page=2 x=0.430 y=0.240}` for a point, as shares of the page with "
+        "the origin top left, read off what you saw. Letter them A, B, C in the order you name them, write "
+        '`:place[A]` alone to name one again, and add `doc="file name"` for a place on another document. The app '
+        "draws each letter on the page" + ("; the selected place itself needs no mark." if selected else ".")
     )
 
 
