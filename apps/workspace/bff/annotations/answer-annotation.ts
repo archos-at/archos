@@ -9,10 +9,7 @@ import { isUuid } from '@/lib/ids'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { stripDirectives } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
-import { sourceLabel } from '@/shared/citation-sources'
-import { buildCitationModel } from '@/features/chat/lib/citations/build'
-import { citedLoci, type CitedDocument } from '@/features/chat/lib/citations/model'
-import { decodeCitations } from '@/features/chat/lib/citations/persistence'
+import { storedSourceLabels, type CitedSourceFacts } from '@/shared/citation-sources'
 import type { AnnotationActor } from './annotation-access'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
 import { createAnnotation } from './service'
@@ -57,8 +54,10 @@ export function answerPoint(content: string, cards: unknown): string {
   return lead ? clipAtSentence(plain(lead), POINT_CHARS) : ''
 }
 
-const sharedWithReaders = (document: CitedDocument, documentId: string): boolean =>
-  document.storedDocumentId === documentId || PUBLIC_KINDS.has(document.kind)
+const sharedWithReaders =
+  (documentId: string) =>
+  (source: CitedSourceFacts): boolean =>
+    source.storedDocumentId === documentId || PUBLIC_KINDS.has(source.kind)
 
 export function answerSources(
   metadata: unknown,
@@ -66,12 +65,8 @@ export function answerSources(
   documentId: string,
   styles?: CitationStylePayload
 ): string {
-  const citations = decodeCitations(isRecord(metadata) ? metadata.citations : undefined, answeredAt)
-  if (!citations) return ''
-  const labels = buildCitationModel({ citations })
-    .filter((document) => sharedWithReaders(document, documentId))
-    .flatMap((document) => citedLoci(document).map((locus) => sourceLabel({ document, locus }, { untitled: UNTITLED, now: answeredAt, styles })))
-  return [...new Set(labels)].join(' · ')
+  const citations = isRecord(metadata) ? metadata.citations : undefined
+  return storedSourceLabels(citations, answeredAt, { untitled: UNTITLED, styles }, sharedWithReaders(documentId)).join(' · ')
 }
 
 interface LookItemLike {
