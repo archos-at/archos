@@ -124,6 +124,7 @@ export const common = {
     recommended: 'recommended',
     excerptSource: 'Source',
     energyClass: 'Energy efficiency class {rating}',
+    placeLetter: 'Place {letter}, drawn on the page',
     details: 'Details',
     figureLimit: 'Limit',
     caseNotApplies: 'does not apply',
