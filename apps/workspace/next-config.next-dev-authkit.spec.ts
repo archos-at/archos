@@ -38,8 +38,14 @@ describe('next dev without WorkOS settings', () => {
   it('applies only to the development server, never to a build or a production server', async () => {
     const { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } = await import('next/constants')
     const { default: config } = await import('./next.config')
-    vi.stubEnv('WORKOS_CLIENT_ID', '')
-    vi.stubEnv('REQUIRE_AUTH', '')
+    for (const name of [
+      'WORKOS_CLIENT_ID',
+      'WORKOS_API_KEY',
+      'WORKOS_COOKIE_PASSWORD',
+      'NEXT_PUBLIC_WORKOS_REDIRECT_URI',
+      'WORKOS_REDIRECT_URI',
+      'REQUIRE_AUTH',
+    ]) vi.stubEnv(name, '')
 
     config(PHASE_PRODUCTION_BUILD)
     config(PHASE_PRODUCTION_SERVER)
