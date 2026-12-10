@@ -233,7 +233,7 @@ row itself.
 | What the BFF does | Pushed | Undone by |
 |---|---|---|
 | Archive, the bin, a text the office may not quote: the document is declared `kept` (`wantedOf`, `bff/files/declaration.ts`) | `kept` | Declaring it searchable again, which pushes `searchable` |
-| Delete, Archiv delete, the bin's final purge: the document is forgotten (`forgetDocumentOrKeepRow`, `bff/documents/forget.ts`) | `forgotten` | Nothing |
+| Delete, Archiv delete, the bin's final purge: the document is forgotten (`eraseDocument`, `bff/documents/forget.ts`) | `forgotten` | Nothing |
 
 **On `kept`, `held` or `failed`** the row goes, and what a person made on it is kept under
 its document id (else `(collection, file name)`) in `document_revision_retained`: the row's own

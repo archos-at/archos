@@ -29,6 +29,7 @@ import { runSearchFacetsSyncSlice } from '@/lib/search/shelf-projection'
 import { runEraseConversationsSlice } from '@/lib/conversations/conversation-erasure'
 import { runSitePhotoCheckJob } from '@/lib/annotations/site-photo-job'
 import { runReadingSettled } from '@/lib/files/reading-settled'
+import { runForgetDocument } from '@/lib/documents/forget'
 import { isLastAttempt } from './attempts'
 import {
   annotationDueRemindersPayloadSchema,
@@ -57,6 +58,7 @@ import {
   rootSortPayloadSchema,
   searchFacetsSyncPayloadSchema,
   readingSettledPayloadSchema,
+  forgetDocumentPayloadSchema,
   sitePhotoCheckPayloadSchema,
   type BffJobKind,
   type JobAttempt,
@@ -172,4 +174,5 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   erase_conversations: handler(eraseConversationsPayloadSchema, runEraseConversationsSlice),
   site_photo_check: systemHandler(sitePhotoCheckPayloadSchema, runSitePhotoCheckJob),
   reading_settled: systemHandler(readingSettledPayloadSchema, runReadingSettled),
+  forget_document: systemHandler(forgetDocumentPayloadSchema, runForgetDocument),
 }

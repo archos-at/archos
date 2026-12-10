@@ -97,7 +97,9 @@ vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
 vi.mock('@/lib/upload-batches/settle', () => ({ onDocumentsSettled: vi.fn().mockResolvedValue(undefined) }))
 
 vi.mock('@/lib/documents/forget', () => ({
-  forgetDocumentOrKeepRow: vi.fn().mockResolvedValue(undefined),
+  eraseDocument: vi.fn(async (_id: string, _org: string, deleteRow: (tx: unknown) => Promise<number>) => {
+    await deleteRow({})
+  }),
 }))
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 
@@ -114,7 +116,7 @@ vi.mock('./access', async (importOriginal) => {
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countDrawingPages } from '@/lib/sheets/service'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
-import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
+import { eraseDocument } from '@/lib/documents/forget'
 import { declareDocuments } from '@/lib/files/declaration'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -652,7 +654,7 @@ describe('deleteDocument', () => {
     expect((error as ConflictError).details).toEqual({ reason: 'legal_hold', entityType: 'document' })
     expect(isCoveredByActiveHold).toHaveBeenCalledWith('org-1', 'document', 'doc-1')
     expect(mockFetch).not.toHaveBeenCalled()
-    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
+    expect(eraseDocument).not.toHaveBeenCalled()
     expect(deleteShelfDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
@@ -667,7 +669,7 @@ describe('deleteDocument', () => {
     expect(isCoveredByActiveHold).not.toHaveBeenCalled()
   })
 
-  it('forgets the document in the file service, deletes the row, and audits', async () => {
+  it('erases the document, deleting its row in the erase transaction, and audits', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
 
@@ -677,8 +679,8 @@ describe('deleteDocument', () => {
       'project:documents:write',
       'project:edit',
     ])
-    expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('doc-1', 'org-1')
-    expect(deleteShelfDocumentRow).toHaveBeenCalledWith('doc-1', 'org-1', { kind: 'project', projectId: 'proj-1' })
+    expect(eraseDocument).toHaveBeenCalledWith('doc-1', 'org-1', expect.any(Function))
+    expect(deleteShelfDocumentRow).toHaveBeenCalledWith('doc-1', 'org-1', { kind: 'project', projectId: 'proj-1' }, {})
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'document.deleted',
@@ -688,31 +690,14 @@ describe('deleteDocument', () => {
     )
   })
 
-  it('forgets the document before its row goes', async () => {
+  it('audits nothing when the erase does not delete the row', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    const order: string[] = []
-    vi.mocked(forgetDocumentOrKeepRow).mockImplementationOnce(async () => {
-      order.push('forget')
-    })
-    vi.mocked(deleteShelfDocumentRow).mockImplementationOnce(async () => {
-      order.push('row')
-    })
-
-    await deleteDocument(session, 'doc-1', new Request('http://x'))
-
-    expect(order).toEqual(['forget', 'row'])
-  })
-
-  it('keeps the row, and audits nothing, when the file service did not confirm', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    vi.mocked(forgetDocumentOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
+    vi.mocked(eraseDocument).mockRejectedValueOnce(new NotFoundError())
 
     await expect(deleteDocument(session, 'doc-1', new Request('http://x'))).rejects.toBeInstanceOf(
-      UpstreamError
+      NotFoundError
     )
-    expect(deleteShelfDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
