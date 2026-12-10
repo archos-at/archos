@@ -65,6 +65,17 @@ export const keptReadingSchema = z
   })
 export type KeptReading = z.infer<typeof keptReadingSchema>
 
+export function cornersOfBox(x: number, y: number, w: number, h: number): PagePoint[] {
+  const onPage = (value: number) => Math.min(Math.max(value, 0), 1)
+  const [left, top, right, bottom] = [onPage(x), onPage(y), onPage(x + w), onPage(y + h)]
+  return [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ]
+}
+
 export function boxOfPoints(points: readonly PagePoint[]): [number, number, number, number] {
   const xs = points.map(([x]) => x)
   const ys = points.map(([, y]) => y)

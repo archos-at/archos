@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+from typing import Annotated
+from typing import Any
+
+from pydantic import Field
+from pydantic import model_validator
+
+from agent.common.wire_model import WireModel
+
+MAX_REGION_POINTS = 64
+POINTS_FIELD = "user_message.focus_region.points"
+
+Share = Annotated[float, Field(ge=0, le=1)]
+RegionPoint = Annotated[list[Share], Field(min_length=2, max_length=2)]
+Outline = tuple[tuple[float, float], ...]
+
+_BOX_KEYS = ("x", "y", "w", "h")
+
+
+def _clamped(value: Any) -> float:
+    return round(min(1.0, max(0.0, float(value))), 6)
+
+
+def box_outline(x: float, y: float, w: float, h: float) -> list[list[float]]:
+    left, top = _clamped(x), _clamped(y)
+    right, bottom = _clamped(left + float(w)), _clamped(top + float(h))
+    return [[left, top], [right, top], [right, bottom], [left, bottom]]
+
+
+class FocusRegion(WireModel):
+    page: int = Field(ge=1, description="The page, from 1.")
+    points: list[RegionPoint] = Field(
+        min_length=3,
+        max_length=MAX_REGION_POINTS,
+        description=(
+            "The outline drawn on the page, as [x, y] shares of the page in drawing order, origin top left: a frame's "
+            "four corners, a change's box, or a free shape. Sent only to a server whose hello accepts "
+            f"'{POINTS_FIELD}'; an older server reads the outline's box as x, y, w, h."
+        ),
+    )
+    annotation_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        description="The Anmerkung this outline is the region of, when the question was asked in its thread.",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _a_box_is_its_corners(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or "points" in data or not all(key in data for key in _BOX_KEYS):
+            return data
+        rest = {key: value for key, value in data.items() if key not in _BOX_KEYS}
+        return {**rest, "points": box_outline(*(data[key] for key in _BOX_KEYS))}
+
+    @model_validator(mode="after")
+    def _has_an_area(self) -> FocusRegion:
+        if self.w <= 0 or self.h <= 0:
+            raise ValueError("the region has no area: its points lie on one line")
+        return self
+
+    @property
+    def outline(self) -> Outline:
+        return tuple((point[0], point[1]) for point in self.points)
+
+    @property
+    def x(self) -> float:
+        return min(point[0] for point in self.points)
+
+    @property
+    def y(self) -> float:
+        return min(point[1] for point in self.points)
+
+    @property
+    def w(self) -> float:
+        return max(point[0] for point in self.points) - self.x
+
+    @property
+    def h(self) -> float:
+        return max(point[1] for point in self.points) - self.y
+
+    @property
+    def box(self) -> tuple[float, float, float, float]:
+        return (self.x, self.y, self.w, self.h)
+
+    @property
+    def is_rectangle(self) -> bool:
+        xs = {round(point[0], 6) for point in self.points}
+        ys = {round(point[1], 6) for point in self.points}
+        return len(self.points) == 4 and len(xs) == 2 and len(ys) == 2

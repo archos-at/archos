@@ -231,6 +231,7 @@ class ChatSocket:
             envelope_user_id=self.signed_user_id,
             origin=answer_finished.origin_of(message.trigger, self.socket.scope["headers"], headless=headless),
             reply=reply,
+            focus=answer_finished.focus_of(message),
         )
         await wire.send(RunStartedBody(message_id=turn.message_id))
         if fence.refusal is not None:
