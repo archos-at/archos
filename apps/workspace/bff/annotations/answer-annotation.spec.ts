@@ -126,7 +126,9 @@ describe('answerAnnotationDraft', () => {
     expect(requireResourceAccess).toHaveBeenCalledWith(SESSION, 'conversation', THREAD, 'viewer')
     expect(getAccessibleDocument).toHaveBeenCalledWith(SESSION, PLAN, 'read')
     expect(draft).toMatchObject({ documentId: PLAN, versionId: 'v3', place: { page: 2, shape: 'region' } })
-    expect(draft.body).toMatch(/^Die Tür bei \(A\) .*\n\nA-101 Grundriss EG.* · OIB-Richtlinie 3/s)
+    const [point, sources] = draft.body.split('\n\n')
+    expect(point).toMatch(/^Die Tür bei \(A\) /)
+    expect(sources).toMatch(/^A-101 Grundriss EG.* · OIB-Richtlinie 3/)
   })
 
   it.each([
