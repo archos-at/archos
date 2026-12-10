@@ -1,6 +1,7 @@
 import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
+import { offsetPageOf, pageOfList, type OffsetPage } from '@/lib/api/offset-page'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { FEATURE_FLAGS, isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
@@ -32,6 +33,7 @@ import {
 import {
   listRoomsQuerySchema,
   readRoomsRequestSchema,
+  ROOM_PAGES_PER_ANSWER,
   revertCorrectionRequestSchema,
   updateRoomRequestSchema,
   type ListRoomsQuery,
@@ -46,6 +48,8 @@ import {
 } from './wire'
 
 type Place = [number, number]
+
+const MAX_PAGES = 100_000
 
 interface Opened {
   doc: Document
@@ -97,17 +101,24 @@ function pageView(row: DocumentRoomPageRow, rooms: readonly StoredRoom[], calibr
   }
 }
 
-async function listed(session: AuthorizedSession, opened: Opened, page?: number): Promise<RoomsListResponse> {
-  const [pages, writable] = await Promise.all([
+async function listed(
+  session: AuthorizedSession,
+  opened: Opened,
+  page?: number,
+  window: OffsetPage = { limit: MAX_PAGES, offset: 0 }
+): Promise<RoomsListResponse> {
+  const [all, writable] = await Promise.all([
     listRoomPages(opened.version, opened.reader, page),
     canWriteDocument(session, opened.doc.id),
   ])
+  const { rows: pages, nextCursor } = pageOfList(all, window)
   const [rooms, keys] = await Promise.all([
     listRoomsOfPages(opened.version, pages, opened.reader),
     Promise.all(pages.map((row) => calibrationKey(opened, row.page))),
   ])
   return {
     versionId: opened.version.versionId,
+    nextCursor,
     canCorrect: writable,
     pages: pages.map((row, index) => pageView(row, rooms, keys[index])),
   }
@@ -119,9 +130,10 @@ export async function listRooms(
   input: ListRoomsQuery
 ): Promise<RoomsListResponse> {
   const query = listRoomsQuerySchema.parse(input)
+  const window = offsetPageOf({ limit: query.limit ?? ROOM_PAGES_PER_ANSWER, cursor: query.cursor })
   const opened = await open(session, documentId, 'read')
-  if (!opened) return { versionId: null, canCorrect: false, pages: [] }
-  return listed(session, opened, query.page)
+  if (!opened) return { versionId: null, nextCursor: null, canCorrect: false, pages: [] }
+  return listed(session, opened, query.page, window)
 }
 
 async function measureOutline(

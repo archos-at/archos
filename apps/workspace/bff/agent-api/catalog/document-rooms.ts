@@ -31,7 +31,7 @@ export const documentRoomOperations = [
       'The rooms read on the document’s current version, by page: each with its number (`label`), `name`, outline `points` ' +
       '(shares of the page, origin top left), `measurement` with its interval, the stamp printed in it, `method` (`walls` or ' +
       '`weights`) and an `alternative` outline while the reading is in doubt; a person’s correction overrides the outline and ' +
-      'names who made it. A page not read yet is absent: read it with document-rooms-read. `stale` says the scale changed ' +
+      'names who made it. A page not read yet is absent: read it with document-rooms-read. Paged by `cursor`, `limit` pages at a time. `stale` says the scale changed ' +
       'since the reading. `canCorrect` says whether the caller may correct a room.',
     method: 'GET',
     path: '/api/documents/[id]/rooms',

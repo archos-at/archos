@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MAX_MEASURE_POINTS, pagePointSchema } from '@/lib/annotations/measure-shapes'
+import { pageQueryShape } from '@/lib/api/offset-page'
 import {
   MAX_DETECTED_ROOMS,
   ROOM_USES,
@@ -34,8 +35,12 @@ export interface RoomPremise {
 
 const pageNumber = z.number().int().min(1).max(100_000)
 
+export const ROOM_PAGES_PER_ANSWER = 5
+
 export const listRoomsQuerySchema = z
   .object({
+    limit: z.coerce.number().int().min(1).max(20).optional().describe(`Pages per answer: default ${ROOM_PAGES_PER_ANSWER}, max 20.`),
+    cursor: pageQueryShape.cursor,
     page: z.coerce.number().int().min(1).max(100_000).optional().describe('Only this page; every page read so far without it.'),
   })
   .strict()
@@ -125,6 +130,7 @@ export type RoomPageView = z.infer<typeof roomPageViewSchema>
 
 export interface RoomsListResponse {
   versionId: string | null
+  nextCursor: string | null
   canCorrect: boolean
   pages: RoomPageView[]
 }
