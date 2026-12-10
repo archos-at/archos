@@ -35,7 +35,7 @@ ws://<host>/websocket?v=2&projectId=<uuid>&conversationId=<session_id>
   is said to it in its own dialect.
 - **The server speaks first: `hello`.** Once the version and the caller have
   passed, the first frame on every socket is
-  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","steer"]}}`
+  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.focus_region.points","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","steer"]}}`
   (`build` is `GIT_SHA`, or `unknown`, as `/health` has it). `accepts`
   names the optional client fields this server reads, as `<type>.<field>`, and
   the one optional message type, `steer`, by its bare name; the
@@ -624,22 +624,28 @@ the bubble quotes after a reload and what a resend carries: the retry after a
 failed turn (`retryLastUserMessage`) and „Gründlicher neu beantworten“
 (`RetryThoroughButton`) send the question again with the same part.
 
-### The review canvas (`focus_region` / `reply_in_thread`)
+### A place on the document (`focus_region` / `reply_in_thread`)
 
-Two fields the review canvas sends, each only to a server whose hello lists it
+Two fields a question asked on a document carries, each only to a server whose hello lists it
 in `accepts` (`user_message.focus_region`, `user_message.reply_in_thread`); a
 key is omitted, never `null`, when there is nothing to say. An older server
 answers the question about the whole document and only in the chat, which is
-what it did before the canvas could ask.
+what it did before a question could carry a place.
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `focus_region` | `{page, x, y, w, h, annotation_id?}` | A box a person drew on a page of the document the question is about. `page` counts from 1; `x`, `y`, `w`, `h` are shares of the page **as shown** (its rotation applied), origin top left, the frame an Anmerkung's region uses: `0 ≤ x, y ≤ 1`, `0 < w, h ≤ 1`, `x + w ≤ 1` and `y + h ≤ 1` (a rounding slack of 1e-6 is allowed; the JSON Schema cannot state the sums, so the server's model does and refuses the message). `annotation_id` names the Anmerkung the box is the region of, when the question was asked in its thread. |
+| `focus_region` | `{page, points, annotation_id?}` | The place a person drew on a page of the document the question is about (`common/focus_region.py`). `page` counts from 1; `points` is the outline, 3 to 64 `[x, y]` pairs in drawing order, as shares of the page **as shown** (its rotation applied), origin top left, the frame an Anmerkung's region uses: each `0 ≤ x, y ≤ 1`. A drawn frame is its four corners clockwise from top left; a free shape, such as a polygon Anmerkung's own outline, is its points. An outline whose points lie on one line has no area and is refused. `annotation_id` names the Anmerkung the outline is the region of, when the question was asked in its thread. |
 | `reply_in_thread` | `boolean` | The question was asked in the thread of `focus_region.annotation_id`. Without an `annotation_id` it means nothing. |
+
+`points` is itself staged: a page sends it only to a server whose hello also
+lists `user_message.focus_region.points`, and sends an older one the outline's
+bounding box as `{page, x, y, w, h, annotation_id?}` instead (`forServer` in
+`turn-socket.ts`, which a headless sender's socket shares). The server still reads that box from a tab
+older than it, as the four corners of the box.
 
 What the turn does with them (`turn/payload.py`, `core/prompt.py`):
 the system prompt gains a „Fokusbereich“ section naming the document, page and
-box in words, and telling the model to look at exactly that crop
+the outline's bounding box in words, and telling the model to look at exactly that crop
 (`look` with `region=[x, y, w, h]`) before it answers. With
 `reply_in_thread`, it is told it was asked in that mark's thread and to answer
 there with `canvas__reply`: nothing is posted on the model's behalf. Such a
@@ -684,8 +690,8 @@ turn, not into a new one (`common/steering.py`, the steering research of
 - **Where it is typed.** The chat composer, while the asker's own turn runs
   and the hello offers `steer`: the placeholder says „{productName} lenken …“, a small
   „lenkt“ chip sits by the field, and Enter sends the note. The review
-  canvas: the working card takes a note, and a box drawn while the agent works is
-  sent as the note's `focus_region`.
+  canvas: the working card takes a note, and a frame drawn while the agent works is
+  sent as the note's `focus_region`, its outline staged as a question's is.
 
 Like every optional entry, `steer` is in `accepts` only while
 `WIRE_V2_ADDITIVE_FIELDS` is on, its default; with it set off, the composer keeps its
