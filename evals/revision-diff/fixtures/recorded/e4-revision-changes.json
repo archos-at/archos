@@ -1,0 +1,495 @@
+{
+ "engine": "e4-revision-changes",
+ "reports": [
+  {
+   "pair": "g01-dimension",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.054
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.27452,
+      0.68979,
+      0.00572,
+      0.00972
+     ],
+     "guard": "dimension"
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g02-fire-rating",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.055
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.48818,
+      0.51334,
+      0.003,
+      0.00972
+     ],
+     "guard": "fire_rating"
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g03-level",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.053
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.54463,
+      0.60494,
+      0.00595,
+      0.00972
+     ],
+     "guard": "level"
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g04-wall-moved",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.06
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.32083,
+      0.53283,
+      0.00833,
+      0.09933
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g05-door-swing-added",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.055
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.43988,
+      0.53283,
+      0.02262,
+      0.02694
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g06-door-swing-removed",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.061
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.34464,
+      0.53283,
+      0.02024,
+      0.02357
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g07-room-stamp-added",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.055
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.431,
+      0.48304,
+      0.04118,
+      0.00972
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.431,
+      0.49468,
+      0.01993,
+      0.00972
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g08-window-moved",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.054
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.43988,
+      0.64057,
+      0.00952,
+      0.00168
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.49107,
+      0.64057,
+      0.00952,
+      0.00168
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g09-several",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.053
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.30183,
+      0.53594,
+      0.00283,
+      0.00972
+     ],
+     "guard": "fire_rating"
+    },
+    {
+     "page": 1,
+     "box": [
+      0.43988,
+      0.53283,
+      0.02262,
+      0.02694
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.26072,
+      0.60494,
+      0.00268,
+      0.00972
+     ],
+     "guard": "level"
+    },
+    {
+     "page": 1,
+     "box": [
+      0.35047,
+      0.68979,
+      0.01144,
+      0.00972
+     ],
+     "guard": "dimension"
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "done",
+    "a3": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n01-reordered",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.052
+    }
+   ],
+   "places": [],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "not_done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n02-lines-split",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.056
+    }
+   ],
+   "places": [],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "not_done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n03-shifted",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.052
+    }
+   ],
+   "places": [],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "not_done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n04-recropped",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.054
+    }
+   ],
+   "places": [],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "not_done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n05-all-at-once",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.054
+    }
+   ],
+   "places": [],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "not_done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "r01-generator-index-b-to-c",
+   "engine": "e4-revision-changes",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.059
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.25499,
+      0.48979,
+      0.00858,
+      0.00972
+     ],
+     "guard": "dimension"
+    },
+    {
+     "page": 1,
+     "box": [
+      0.26131,
+      0.49579,
+      0.04881,
+      0.03367
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.2619,
+      0.53367,
+      0.04643,
+      0.02357
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.75238,
+      0.86195,
+      0.08571,
+      0.10774
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "done",
+    "a2": "not_done",
+    "a3": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  }
+ ]
+}

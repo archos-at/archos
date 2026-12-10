@@ -18,7 +18,13 @@ HERE = Path(__file__).resolve().parents[2]
 COMMITTED = HERE / "fixtures" / "committed"
 RECORDED = HERE / "fixtures" / "recorded"
 DESCRIPTION = "Builds the pairs, runs the engines, and prints the baseline table."
-ORDER = (engines.ENGINE_ITEMS, engines.ENGINE_GEOMETRY, engines.ENGINE_COMPARE, engines.ENGINE_NOTICE)
+ORDER = (
+    engines.ENGINE_ITEMS,
+    engines.ENGINE_GEOMETRY,
+    engines.ENGINE_COMPARE,
+    engines.ENGINE_NOTICE,
+    engines.ENGINE_CHANGES,
+)
 
 
 def run(pairs: Sequence[golden.Stored], recorded: Path | None) -> dict[str, list[score.PairScore]]:

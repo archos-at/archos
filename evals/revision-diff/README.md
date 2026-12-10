@@ -54,6 +54,7 @@ python -m revision_diff_eval.runner score --pairs ~/revision-eval-data/pairs --r
 | `e2-geometry` | `revision_geometry.compare_pages` per page: the regions and moves `/revision-compare` shows before its model ranks them | in process |
 | `e2-compare` | the deployed `document-revision-compare`, with the triage `decide.revision:triage` and the vision fallback `revision-visual-compare` | dev, recorded in `fixtures/recorded/raw/` |
 | `e3-notice` | the deployed revision notice (ADR-0130, flag `revision-suggestions`): the marks it proposed on the newer Fassung | dev, recorded the same way |
+| `e4-revision-changes` | `revision_changes.compare`, the one engine of ADR-0218, called once with the pair's marks: its changes, its declared title block, its answers | in process |
 
 To record a dev run:
 
@@ -82,13 +83,13 @@ Fassungen or sit on two shelves.
   box around half the sheet finds everything and places nothing.
 - **False changes.** A reported place that finds no change. Counted per sheet, and on the unchanged re-exports
   separately.
-- **Guard named.** Only engine 1 names a guard on what it reports.
-- **Verdicts.** Engine 1's answer to each asked mark: `changed_here` and `drawn_elsewhere` count as done,
-  `no_change_here` as not done, and `not_found` is wrong. Only engine 1 answers marks.
+- **Guard named.** Only engines 1 and 4 name a guard on what they report.
+- **Verdicts.** Engine 1's and engine 4's answer to each asked mark: `changed_here` and `drawn_elsewhere` count as done,
+  `no_change_here` as not done, and `not_found` is wrong. Only engines 1 and 4 answer marks.
 - **Pages failed.** A page that did not align, with its reason. A vision fallback with no reason counts as a
   silent failure.
 - **Title-block lines.** A changed title-block line is scored on its own row. The workspace lists it under „Im
-  Planindex vermerkt“, so it is not one of the drawn changes.
+  Planindex vermerkt“, so it is not one of the drawn changes; engine 4 reports it as its declared block.
 - **Seconds per page and model cost per pair.** Cost comes from the Langfuse generations of the pair.
 
 ## Tests

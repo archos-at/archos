@@ -18,6 +18,7 @@ ENGINE_ITEMS = "e1-change-items"
 ENGINE_GEOMETRY = "e2-geometry"
 ENGINE_COMPARE = "e2-compare"
 ENGINE_NOTICE = "e3-notice"
+ENGINE_CHANGES = "e4-revision-changes"
 
 ANSWERED: dict[str, Verdict] = {
     "changed_here": "done",
@@ -82,7 +83,40 @@ def geometry(stored: Stored) -> Report:
     return Report(pair.name, ENGINE_GEOMETRY, tuple(reports), tuple(places))
 
 
-LOCAL: dict[str, Callable[[Stored], Report]] = {ENGINE_ITEMS: change_items, ENGINE_GEOMETRY: geometry}
+def revision_changes(stored: Stored) -> Report:
+    from agent.knowledge import revision_changes as engine
+    from agent.knowledge import revision_recheck
+
+    pair = stored.pair
+    marks = [revision_recheck.mark(m.id, m.page, *m.box, m.text) for m in pair.marks]
+    started = time.perf_counter()
+    found = engine.compare(stored.older, stored.newer, marks, count=10_000)
+    pages = found["pages"]
+    seconds = (time.perf_counter() - started) / max(len(pages), 1)
+    places = [
+        Place(page["newer_page"], _box(change["newer_box"]), change.get("guard"))
+        for page in pages
+        for change in page["changes"]
+    ]
+    places += [Place(page["newer_page"], _box(page["declared"]["box"])) for page in pages if page["declared"]]
+    verdicts = {answer["id"]: ANSWERED.get(answer["state"]) for page in pages for answer in page["answers"]}
+    reports = tuple(
+        PageReport(
+            page["newer_page"],
+            "aligned" if page["state"] == "aligned" else "failed",
+            ",".join(r["reason"] for r in page["reasons"]) or None,
+            round(seconds, 3),
+        )
+        for page in pages
+    )
+    return Report(pair.name, ENGINE_CHANGES, reports, tuple(places), answers_marks=True, verdicts=verdicts)
+
+
+LOCAL: dict[str, Callable[[Stored], Report]] = {
+    ENGINE_ITEMS: change_items,
+    ENGINE_GEOMETRY: geometry,
+    ENGINE_CHANGES: revision_changes,
+}
 
 
 def report_json(report: Report) -> dict[str, Any]:

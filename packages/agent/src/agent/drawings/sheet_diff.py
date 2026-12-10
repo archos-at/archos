@@ -82,6 +82,9 @@ class FigureChange:
     after: str | None
     at: Point
     span: Box | None = None
+    box_after: Box | None = None
+    box_before: Box | None = None
+    direction: Point = (1.0, 0.0)
 
 
 @dataclass(frozen=True)
@@ -251,7 +254,7 @@ def _ends(sheet: Sheet) -> np.ndarray:
     return np.frombuffer(sheet.segments.coords, dtype=np.float64).reshape(-1, 4)
 
 
-def _moved_ends(sheet: Sheet, alignment: Alignment) -> np.ndarray:
+def moved_ends(sheet: Sheet, alignment: Alignment) -> np.ndarray:
     ends = _ends(sheet).copy()
     for column in (0, 2):
         moved = alignment.factor * (ends[:, column] + 1j * ends[:, column + 1]) + complex(*alignment.shift)
@@ -379,18 +382,24 @@ def _figure_changes(older: Sheet, newer: Sheet, alignment: Alignment) -> list[Fi
         if partner is None:
             partner = placed.on_chain(figure, same_text=False)
         if partner is None:
-            changes.append(FigureChange("added", None, _key(figure), figure.centre, figure.box))
+            changes.append(
+                FigureChange("added", None, _key(figure), figure.centre, figure.box, figure.box, None, figure.direction)
+            )
             continue
         placed.claimed.add(partner)
         before = placed.figures[partner][0]
-        span = _union(figure.box, _moved(before.box, alignment))
-        changes.append(FigureChange("changed", _key(before), _key(figure), figure.centre, span))
+        was = _moved(before.box, alignment)
+        span = union(figure.box, was)
+        changes.append(
+            FigureChange("changed", _key(before), _key(figure), figure.centre, span, figure.box, was, figure.direction)
+        )
     gone = [(figure, at) for index, (figure, at) in enumerate(placed.figures) if index not in placed.claimed]
-    return changes + [
-        FigureChange("removed", _key(figure), None, at, _moved(figure.box, alignment))
-        for figure, at in gone
-        if _key(figure)
-    ]
+    removed = []
+    for figure, at in gone:
+        if _key(figure):
+            was = _moved(figure.box, alignment)
+            removed.append(FigureChange("removed", _key(figure), None, at, was, None, was, figure.direction))
+    return changes + removed
 
 
 def _moved(box: Box, alignment: Alignment) -> Box:
@@ -399,11 +408,11 @@ def _moved(box: Box, alignment: Alignment) -> Box:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _union(a: Box, b: Box) -> Box:
+def union(a: Box, b: Box) -> Box:
     return min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
 
 
-def _box_before(box: Box, alignment: Alignment) -> Box:
+def box_before(box: Box, alignment: Alignment) -> Box:
     corners = [alignment.inverse(p) for p in ((box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3]))]
     xs, ys = [p[0] for p in corners], [p[1] for p in corners]
     return min(xs), min(ys), max(xs), max(ys)
@@ -444,7 +453,7 @@ class _Raster:
 def _raster(older: Sheet, newer: Sheet, alignment: Alignment, ignored: Sequence[Box]) -> _Raster:
     cell_pt = CELL_MM * _PT_PER_MM
     shape = (math.ceil(newer.height_pt / cell_pt) + 1, math.ceil(newer.width_pt / cell_pt) + 1)
-    before = _drawn_cells(_moved_ends(older, alignment), shape, cell_pt)
+    before = _drawn_cells(moved_ends(older, alignment), shape, cell_pt)
     after = _drawn_cells(_ends(newer), shape, cell_pt)
     _blank(before, ignored, cell_pt)
     _blank(after, ignored, cell_pt)
@@ -486,16 +495,36 @@ def _place(
     return Change(
         kind=_kind(inside, removed_mm, added_mm),
         box=box,
-        box_before=_box_before(box, alignment),
+        box_before=box_before(box, alignment),
         removed_mm=round(removed_mm, 1),
         added_mm=round(added_mm, 1),
         figures=tuple(inside),
     )
 
 
-def compare(
+@dataclass(frozen=True)
+class Diffed:
+    alignment: Alignment
+    changes: tuple[Change, ...]
+    removed: np.ndarray
+    added: np.ndarray
+    ignored: tuple[Box, ...]
+
+    @property
+    def removed_mm(self) -> float:
+        return round(float(self.removed.sum()) * CELL_MM, 1)
+
+    @property
+    def added_mm(self) -> float:
+        return round(float(self.added.sum()) * CELL_MM, 1)
+
+    def moves(self, boxes: Sequence[Box]) -> tuple[Move, ...]:
+        return sheet_moves.measured(self.removed, self.added, boxes, TOLERANCE_CELLS, CELL_MM)
+
+
+def diff(
     older: Sheet, newer: Sheet, alignment: Alignment, ignore: Sequence[Sequence[float]] = ()
-) -> SheetDiff | TooDifferent:
+) -> Diffed | TooDifferent:
     ignored = _ignored(newer, ignore)
     raster = _raster(older, newer, alignment, ignored)
     if raster.changed_share > MAX_CHANGED_SHARE:
@@ -508,14 +537,22 @@ def compare(
         (change for change in placed if change is not None),
         key=lambda change: -(len(change.figures) * 20 + change.removed_mm + change.added_mm),
     )
+    return Diffed(alignment, tuple(changes), raster.removed, raster.added, ignored)
+
+
+def compare(
+    older: Sheet, newer: Sheet, alignment: Alignment, ignore: Sequence[Sequence[float]] = ()
+) -> SheetDiff | TooDifferent:
+    found = diff(older, newer, alignment, ignore)
+    if isinstance(found, TooDifferent):
+        return found
+    kept = found.changes[:MAX_CHANGES]
     return SheetDiff(
         alignment=alignment,
-        changes=tuple(changes[:MAX_CHANGES]),
-        more=max(0, len(changes) - MAX_CHANGES),
-        removed_mm=round(float(raster.removed.sum()) * CELL_MM, 1),
-        added_mm=round(float(raster.added.sum()) * CELL_MM, 1),
-        ignored=ignored,
-        moves=sheet_moves.measured(
-            raster.removed, raster.added, [change.box for change in changes[:MAX_CHANGES]], TOLERANCE_CELLS, CELL_MM
-        ),
+        changes=kept,
+        more=max(0, len(found.changes) - MAX_CHANGES),
+        removed_mm=found.removed_mm,
+        added_mm=found.added_mm,
+        ignored=found.ignored,
+        moves=found.moves([change.box for change in kept]),
     )
