@@ -35,8 +35,8 @@ document id and the file name expected in the sources folder. To build them:
 2. Save the file under the expected name in a folder outside the checkout.
 3. Run `build-office` against that folder.
 
-Editing an office plan needs `pikepdf` (`uv pip install pikepdf`; it is not in the lock). The generator's plan
-needs none of it.
+Editing a plan whose pages draw from several content streams needs `pikepdf`, which is in the dev group of the
+lock. pdfium writes such pages itself, so every edited Fassung goes through it.
 
 ```bash
 cd evals/revision-diff && export PYTHONPATH=src:../../packages/agent/src
