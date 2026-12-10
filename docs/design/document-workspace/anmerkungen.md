@@ -151,6 +151,7 @@ WHERE EXISTS (SELECT 1 FROM document_annotation_replies r WHERE r.annotation_id 
 |---|---|---|---|
 | M1 change, untouched | `kind = 'change'`, not discussed | a `revision_changes` row with `from_annotation_id`, then deleted at contract | its seen notes (`annotation_notes`), since „Gesehen“ is cut |
 | M1 change, discussed | `kind = 'change'`, discussed | stays an Anmerkung of kind `defect`, the change's words as its first line; its change is also copied, with `from_annotation_id` | nothing |
+| M1 change, discussed, unplaced | `kind = 'change'`, discussed, and no comparison row to copy it to | stays a `change` row as it is, counted as `changes_left_discussed`; the contract decides it | nothing yet |
 | M2 measurement or kept room, open | `shape IN ('line','path','polygon')`, status open | stays an Anmerkung: shape `region` at its bounding box, grown to at least 1 % of the page in each direction (a horizontal or vertical line has none), its value in the text („Strecke 3,52 m“, „1.05 Zimmer: 13,10 m²“) | its points; Flächen reads rooms again per Fassung |
 | M2 measurement, closed and discussed | the same, status closed, discussed | converted in place as an open one is, and stays closed with its replies | its points |
 | M2 measurement, closed | the same, status closed, not discussed | **deleted at contract** (one-way) | closed measurements nobody reads |
@@ -188,7 +189,8 @@ changes, so those are ordered by hand.
    group to the log and to `annotations_migrated`.
 3. **Release N+1, switch:** the change list reads only `revision_changes`.
 4. **Release N+2, contract**, labelled `migration:contract`, with a backup taken
-   that day: re-run the backfill to catch rows written by N−1 pods; delete M1
+   that day: re-run the backfill to catch rows written by N−1 pods; decide the
+   discussed change rows it left (`changes_left_discussed`); delete M1
    untouched and M2 closed rows that nobody discussed; drop `annotation_notes` and
    `annotation_bulk_notes`; drop the columns `change`, `found_in`, `found_at`,
    `points`, `reading`; narrow the CHECKs; remove `writeItems` and its

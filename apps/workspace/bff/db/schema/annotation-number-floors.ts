@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { documents } from './documents'
 
@@ -22,3 +22,7 @@ export const annotationNumberFloors = pgTable(
   })
 )
 export type AnnotationNumberFloorRow = typeof annotationNumberFloors.$inferSelect
+
+/** The highest floor kept for any of these documents, as a subquery to compare with their own highest number. */
+export const floorOf = (documentIds: readonly string[]) =>
+  sql`SELECT max(${annotationNumberFloors.floor}) FROM ${annotationNumberFloors} WHERE ${inArray(annotationNumberFloors.documentId, [...documentIds])}`
