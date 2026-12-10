@@ -24,7 +24,7 @@ CELL_MM = 0.5
 TOLERANCE_CELLS = 2
 BLOCK_CELLS = 8
 MIN_CHANGE_MM = 4.0
-MAX_CHANGED_SHARE = 0.35
+MAX_CHANGED_SHARE = 0.15
 MAX_CHANGES = 40
 ANCHOR_TOLERANCE_SHARE = 0.003
 MIN_ANCHORS = 3
@@ -448,6 +448,7 @@ class _Raster:
     added_blocks: np.ndarray
     block_pt: float
     changed_share: float
+    drawn: sheet_moves.Drawn
 
 
 def _raster(older: Sheet, newer: Sheet, alignment: Alignment, ignored: Sequence[Box]) -> _Raster:
@@ -460,7 +461,8 @@ def _raster(older: Sheet, newer: Sheet, alignment: Alignment, ignored: Sequence[
     removed, added = before & ~grown(after, TOLERANCE_CELLS), after & ~grown(before, TOLERANCE_CELLS)
     drawn = int(before.sum() + after.sum())
     share = float(removed.sum() + added.sum()) / drawn if drawn else 0.0
-    return _Raster(removed, added, _blocks(removed), _blocks(added), BLOCK_CELLS * cell_pt, share)
+    drawn_cells = sheet_moves.Drawn(before, after)
+    return _Raster(removed, added, _blocks(removed), _blocks(added), BLOCK_CELLS * cell_pt, share, drawn_cells)
 
 
 def _marked(raster: _Raster, figures: Sequence[FigureChange]) -> np.ndarray:
@@ -509,6 +511,7 @@ class Diffed:
     removed: np.ndarray
     added: np.ndarray
     ignored: tuple[Box, ...]
+    drawn: sheet_moves.Drawn
 
     @property
     def removed_mm(self) -> float:
@@ -519,7 +522,7 @@ class Diffed:
         return round(float(self.added.sum()) * CELL_MM, 1)
 
     def moves(self, boxes: Sequence[Box]) -> tuple[Move, ...]:
-        return sheet_moves.measured(self.removed, self.added, boxes, TOLERANCE_CELLS, CELL_MM)
+        return sheet_moves.measured(self.removed, self.added, boxes, TOLERANCE_CELLS, CELL_MM, self.drawn)
 
 
 def diff(
@@ -537,7 +540,7 @@ def diff(
         (change for change in placed if change is not None),
         key=lambda change: -(len(change.figures) * 20 + change.removed_mm + change.added_mm),
     )
-    return Diffed(alignment, tuple(changes), raster.removed, raster.added, ignored)
+    return Diffed(alignment, tuple(changes), raster.removed, raster.added, ignored, raster.drawn)
 
 
 def compare(

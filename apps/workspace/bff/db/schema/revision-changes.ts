@@ -9,6 +9,8 @@ export type RevisionChangeKind = (typeof REVISION_CHANGE_KINDS)[number]
 export const REVISION_CHANGE_GUARDS = ['fire_rating', 'level', 'dimension'] as const
 export type RevisionChangeGuard = (typeof REVISION_CHANGE_GUARDS)[number]
 
+export const MAX_CHANGES_PER_PAGE = 400
+
 export const WORDS_BY = ['rule', 'model'] as const
 export type WordsBy = (typeof WORDS_BY)[number]
 

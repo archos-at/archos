@@ -66,6 +66,8 @@ def table(results: dict[str, list[score.PairScore]]) -> str:
             lambda t: f"{t.null_false_places} ({t.null_pairs_with_false} of {t.null_pairs} pairs)",
         ),
         ("placed within 10 mm", lambda t: f"{t.placed}/{t.found} ({_cell(t.placed_share, '.0%')})"),
+        ("changes counted twice", lambda t: f"{t.counted_twice}/{t.found}"),
+        ("redrawn pages listing changes", lambda t: f"{t.redrawn_listed}/{t.redrawn_pages}"),
         ("median centre offset", lambda t: _cell(t.off_mm_median, ".1f", " mm")),
         (
             "verdicts right",
@@ -102,10 +104,11 @@ def details(results: dict[str, list[score.PairScore]]) -> str:
             missed = [c.change.id + " " + c.change.what for c in s.changes if not c.found]
             wrong = [f"{mark}: {said} (truth {truth})" for mark, truth, said in s.verdicts if said != truth]
             failed = [f"p{p.page} {p.state} {p.reason or 'no reason given'}" for p in s.failed_pages]
-            if missed or s.false_places or wrong or failed:
+            twice = [f"{c.change.id} in {c.places} places" for c in s.changes if c.places > 1]
+            if missed or s.false_places or wrong or failed or twice:
                 lines.append(
                     f"- {s.pair.name}: missed {missed or '-'}; false {len(s.false_places)}; "
-                    f"verdicts {wrong or '-'}; failed {failed or '-'}"
+                    f"verdicts {wrong or '-'}; failed {failed or '-'}; twice {twice or '-'}"
                 )
     return "\n".join(lines)
 

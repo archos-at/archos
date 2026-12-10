@@ -43,5 +43,6 @@ SELECT secure_table('revision_changes', 'organization_id = current_org()');
 ALTER TABLE "revision_comparisons"
   ADD COLUMN IF NOT EXISTS "older_page" integer,
   ADD COLUMN IF NOT EXISTS "declared" jsonb;
+ALTER TABLE "revision_comparisons" DROP CONSTRAINT IF EXISTS revision_comparisons_older_page_positive;
 ALTER TABLE "revision_comparisons"
   ADD CONSTRAINT revision_comparisons_older_page_positive CHECK ("older_page" IS NULL OR "older_page" >= 1);
