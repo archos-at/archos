@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { DocumentView } from './document-view/document-view'
+import { openDetails } from './document-view/document-view.fixtures'
 import { DocumentReviewControls } from './document-review-controls'
 import type { DocumentVersionListResponse } from '@/lib/documents/lifecycle-types'
 
@@ -80,48 +81,22 @@ const renderPane = () => {
   )
 }
 
-describe('the review rail is a column on a wide container and a stacked block on a phone', () => {
-  it('mounts at all when the surface passes lifecycle permissions', async () => {
+describe('the revisions sit in Details, which open on the reader’s word', () => {
+  it('mounts them once Details open, when the surface passes lifecycle permissions', async () => {
     renderPane()
+    expect(screen.queryByTestId('document-revisions')).toBeNull()
+
+    openDetails()
+
     expect(await screen.findByTestId('document-revisions')).toBeInTheDocument()
   })
 
-  it('the rail is full width by default and only becomes a 280px column at @2xl', async () => {
-    const { container } = renderPane()
-    await screen.findByTestId('document-revisions')
-
-    const rail = container.querySelector('[data-testid="document-revisions"]')
-      ?.parentElement as HTMLElement
-    expect(rail).toBeTruthy()
-    const cls = rail.className
-    expect(cls).toContain('w-full')
-    expect(cls).toContain('@2xl:w-[280px]')
-    expect(cls).toContain('@2xl:shrink-0')
-    expect(cls).toContain('@2xl:overflow-y-auto')
-    expect(cls).toContain('bg-desk')
-    expect(cls).not.toMatch(/\bborder-[tl]\b/)
-    expect(container.querySelector('.\\@container')).toBeTruthy()
-  })
-
-  it('the body stacks vertically and only becomes a row at @2xl', async () => {
-    const { container } = renderPane()
-    await screen.findByTestId('document-revisions')
-
-    const rail = container.querySelector('[data-testid="document-revisions"]')
-      ?.parentElement as HTMLElement
-    const body = rail.parentElement as HTMLElement
-    expect(body.className).toContain('flex-col')
-    expect(body.className).toContain('@2xl:flex-row')
-    expect(body.className).toContain('overflow-y-auto')
-    expect(body.className).toContain('@2xl:overflow-hidden')
-  })
-
   it('the header carries no type chip, so nothing runs under the header controls', async () => {
-    const { container } = renderPane()
+    renderPane()
+    openDetails()
     await screen.findByTestId('document-revisions')
-    const nameColumn = container.querySelector('h3')?.parentElement as HTMLElement
-    expect(within(nameColumn).queryByText('Grundriss')).toBeNull()
-    expect(container.querySelector('.truncate')).toBeTruthy()
+
+    expect(within(screen.getByTestId('document-view-header')).queryByText('Grundriss')).toBeNull()
   })
 })
 

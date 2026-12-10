@@ -216,6 +216,7 @@ describe('the review keeps its address', () => {
     render(pane())
 
     expect((await screen.findByTestId('review-mode')).dataset.focus).toBe('ann-1')
+    openDetails()
     await waitFor(() => expect(screen.getAllByTestId('annotations-summary-row')).toHaveLength(1))
     for (const [href] of nav.replace.mock.calls) expect(href).toContain('review=1')
   })
@@ -258,6 +259,7 @@ describe('the review keeps its address', () => {
     nav.params = new URLSearchParams(`doc=doc-1&review=1&mark=ann-1&back=${encodeURIComponent(back)}`)
     render(pane())
     expect((await screen.findByTestId('review-mode')).dataset.focus).toBe('ann-1')
+    openDetails()
     await waitFor(() => expect(screen.getAllByTestId('annotations-summary-row')).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'close review' }))
     expect(nav.back).not.toHaveBeenCalled()
@@ -278,6 +280,7 @@ describe('the review keeps its address', () => {
   const closeSettled = async () => {
     render(pane())
     expect((await screen.findByTestId('review-mode')).dataset.focus).toBe('ann-1')
+    openDetails()
     await waitFor(() => expect(screen.getAllByTestId('annotations-summary-row')).toHaveLength(1))
     nav.replace.mockReset()
     fireEvent.click(screen.getByRole('button', { name: 'close review' }))
