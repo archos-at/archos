@@ -1,0 +1,430 @@
+{
+ "engine": "e2-geometry",
+ "reports": [
+  {
+   "pair": "g01-dimension",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.048
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.26667,
+      0.68687,
+      0.01905,
+      0.01347
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g02-fire-rating",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.047
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.47619,
+      0.51178,
+      0.01905,
+      0.01347
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g03-level",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.049
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.53333,
+      0.59259,
+      0.01905,
+      0.02694
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g04-wall-moved",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.049
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.30476,
+      0.51178,
+      0.0381,
+      0.13468
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g05-door-swing-added",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.048
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.42857,
+      0.51178,
+      0.04762,
+      0.06734
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g06-door-swing-removed",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.048
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.33333,
+      0.51178,
+      0.04762,
+      0.06734
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g07-room-stamp-added",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.049
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.42857,
+      0.47138,
+      0.04762,
+      0.0404
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g08-window-moved",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.047
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.42857,
+      0.61953,
+      0.0381,
+      0.0404
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.47619,
+      0.61953,
+      0.0381,
+      0.0404
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "g09-several",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.046
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.42857,
+      0.51178,
+      0.04762,
+      0.06734
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.28571,
+      0.52525,
+      0.02857,
+      0.02694
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.24762,
+      0.59259,
+      0.01905,
+      0.02694
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.34286,
+      0.68687,
+      0.02857,
+      0.01347
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n01-reordered",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.048
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n02-lines-split",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.048
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n03-shifted",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.048
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n04-recropped",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.047
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "n05-all-at-once",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.048
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  },
+  {
+   "pair": "r01-generator-index-b-to-c",
+   "engine": "e2-geometry",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.053
+    }
+   ],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.2381,
+      0.47138,
+      0.08571,
+      0.10774
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.75238,
+      0.86195,
+      0.08571,
+      0.10774
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.2619047961591908,
+      0.533670029405005,
+      0.04642857750094748,
+      0.02356902338066269
+     ],
+     "guard": null
+    }
+   ],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": null,
+   "notes": []
+  }
+ ]
+}

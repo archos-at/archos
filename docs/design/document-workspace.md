@@ -138,12 +138,30 @@ workspace keeps the geometry diff, adds the model only to word a change and to
 decide a disputed place, and the vision model only for a scan. The other two
 retire.
 
-**Measured before it ships.** No real pair of Fassungen is tested today
-(`packages/agent/tests/knowledge/test_revision_items.py` builds synthetic
-sheets) and no accuracy is stated. The first slice is an eval of real pairs
-with their true changes: recall of changes, false changes per sheet, recall of
-guarded changes, and the verdict on asked Anmerkungen. The bar for each is set
-from the first measurement.
+**Measured before it ships.** [`evals/revision-diff`](../../evals/revision-diff/README.md)
+holds pairs of Fassungen with their true changes and asked Anmerkungen. It
+measures, per engine:
+- recall of changes and of guarded changes;
+- false changes per sheet, and on re-exports with no change;
+- place accuracy and the verdicts;
+- failed alignments, seconds per page and model cost.
+
+The committed pairs are written into copies of our generator's plan. Office
+plans and real pairs on dev stay outside the repository. The bars are:
+- every guarded change found;
+- at least 95 % of all changes found;
+- at most one false change per sheet, and none on a re-export;
+- at least 95 % of verdicts right;
+- no failed alignment left silent.
+
+The first measurement (December 2026):
+- The geometry diff behind change items and „Vergleichen“ meets every bar on
+  the committed set and on 31 office pairs.
+- The change items miss the title-block line and a hand-drawn markup.
+- They name the guard on 6 of 8 guarded office changes.
+- The vision notice proposed nothing on six generator pairs, each linked in a
+  project of its own. It proposed six marks on the one real office pair where
+  it spoke.
 
 What is broken today and goes with it: the verdict on asked Anmerkungen is
 computed but neither the carry nor the list uses it; the `placed` answer is

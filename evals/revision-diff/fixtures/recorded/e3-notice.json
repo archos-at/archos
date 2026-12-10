@@ -1,0 +1,119 @@
+{
+ "engine": "e3-notice",
+ "reports": [
+  {
+   "pair": "g01-dimension",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": [
+    "silent: no proposal by 2026-12-10T11:33:00Z"
+   ]
+  },
+  {
+   "pair": "g02-fire-rating",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": [
+    "silent: no proposal by 2026-12-10T12:12:15Z"
+   ]
+  },
+  {
+   "pair": "g03-level",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": [
+    "silent: no proposal by 2026-12-10T12:12:15Z"
+   ]
+  },
+  {
+   "pair": "g04-wall-moved",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": [
+    "silent: no proposal by 2026-12-10T12:12:15Z"
+   ]
+  },
+  {
+   "pair": "n03-shifted",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": [
+    "silent: no proposal by 2026-12-10T12:12:15Z"
+   ]
+  },
+  {
+   "pair": "r01-generator-index-b-to-c",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": [
+    "silent: no proposal by 2026-12-10T12:12:15Z"
+   ]
+  }
+ ]
+}
