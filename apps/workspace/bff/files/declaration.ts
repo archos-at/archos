@@ -279,6 +279,6 @@ export async function declareDocuments(
     const { id, filename } = plan.row.document
     if (taken.has(id)) announceIngestStarted(organizationId, { documentId: id, filename, attempt: attempts.get(id) ?? null, round: plan.round })
   }
-  await applyFilesStates(organizationId, answered, 'read')
+  await applyFilesStates(organizationId, answered, 'read', 'declared')
   return answered
 }
