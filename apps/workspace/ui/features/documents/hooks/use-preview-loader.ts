@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
+import { isDrawingRenditionSource, isPagePicture } from '@/lib/documents/preview-types'
 import type { FileItem } from '../file-types'
 
 export type PreviewFailureStage = 'request' | 'status' | 'viewer'
@@ -23,6 +23,7 @@ export function previewOpenedKind(
   if (isOfficeRendition) {
     return { kind: isDrawingRenditionSource(file) ? 'dxf' : 'office', library: 'rendition' }
   }
+  if (isPagePicture(file.contentType)) return null
   if ((file.contentType ?? '').startsWith('image/')) return { kind: 'image', library: 'browser' }
   return null
 }

@@ -2,12 +2,13 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useEffect } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
-import { documentParameters, loadPdfjs } from '../lib/pdfjs-runtime'
+import { documentDataParameters, documentParameters, loadPdfjs } from '../lib/pdfjs-runtime'
+import { fetchPageDocument } from '../lib/picture-page'
 import type { PassageIndex } from '../lib/passage-highlight'
 import type { PdfDocumentViewProps } from '../components/pdf-document-view-props'
 import { passwordState, type LoadState, type PassageHit } from '../components/pdf-document-view-helpers'
 
-export interface PdfDocumentLoadArgs extends Pick<PdfDocumentViewProps, 'src' | 'page' | 'highlight' | 'onLoadError'> {
+export interface PdfDocumentLoadArgs extends Pick<PdfDocumentViewProps, 'src' | 'picture' | 'page' | 'highlight' | 'onLoadError'> {
   password: string | null
   attempt: number
   doc: PDFDocumentProxy | null
@@ -26,6 +27,7 @@ export interface PdfDocumentLoadArgs extends Pick<PdfDocumentViewProps, 'src' | 
 
 export function usePdfDocumentLoad({
   src,
+  picture = false,
   page,
   highlight,
   onLoadError,
@@ -48,8 +50,13 @@ export function usePdfDocumentLoad({
     let cancelled = false
     setDoc(null)
     setLoadState('loading')
-    const parameters = password ? { ...documentParameters(src), password } : documentParameters(src)
-    const task = loadPdfjs().then((pdfjs) => pdfjs.getDocument(parameters))
+    const reading = new AbortController()
+    const source = picture
+      ? fetchPageDocument(src, reading.signal).then(documentDataParameters)
+      : Promise.resolve(documentParameters(src))
+    const task = Promise.all([loadPdfjs(), source]).then(([pdfjs, parameters]) =>
+      pdfjs.getDocument(password ? { ...parameters, password } : parameters)
+    )
     task
       .then((loading) => loading.promise)
       .then((loaded) => {
@@ -62,9 +69,10 @@ export function usePdfDocumentLoad({
       })
     return () => {
       cancelled = true
+      reading.abort()
       void task.then((loading) => loading.destroy()).catch(() => {})
     }
-  }, [src, password, attempt])
+  }, [src, picture, password, attempt])
 
   useEffect(() => {
     pageIndexes.current = new Map()

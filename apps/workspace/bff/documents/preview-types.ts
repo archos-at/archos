@@ -10,6 +10,13 @@ export const INLINE_PREVIEW_CONTENT_TYPES = [
   'image/tiff',
 ] as const
 
+export const PAGE_PICTURE_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'] as const
+
+const pagePictures = new Set<string>(PAGE_PICTURE_CONTENT_TYPES)
+
+export const isPagePicture = (contentType: string | null | undefined): boolean =>
+  contentType != null && pagePictures.has(contentType.split(';', 1)[0]?.trim().toLowerCase() ?? '')
+
 export const TEXT_PREVIEW_CONTENT_TYPES = [
   'text/plain',
   'text/markdown',
