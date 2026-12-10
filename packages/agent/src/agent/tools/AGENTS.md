@@ -13,7 +13,7 @@ Tools that act on the user's workspace: drafts, files, the canvas, the MCP door,
 - A tool declares its status key, step kind, evidence and writes on its `ToolDeclaration` beside its code; the registries read nothing else ([how to add a tool](../../../../../docs/architecture/agent-tool-surface.md#how-to-add-a-tool), ADR-0205).
 - In drafts, NFC-normalise model text against stored text (`draft_store.normalize_draft_text`), and re-stamp any key of yours in `DraftBackend._record`.
 - Every BIM number keeps its provenance (`declared`, `computed` with tolerance, `inferred`); `decidable: false` is an answer, never an error.
-- A changed BIM operation or enum value updates the `ifc-spatial-reasoning` platform skill in Platform → Skills in the same release; it lives in the database and no test reads it (ADR-0206). A reworded description regenerates `backend-tools.schema.json` (`test_backend_tools_schema.py`, `english-only.spec.ts`).
+- A changed BIM operation or enum value updates the `ifc-spatial-reasoning` platform skill, and a changed `drawing_measure` operation, `canvas` member or annotation, revision, sheet or site-photo operation the `reading-drawings` one (migration 0315), in Platform → Skills in the same release; they live in the database and no test reads them (ADR-0206). A reworded description regenerates `backend-tools.schema.json` (`test_backend_tools_schema.py`, `english-only.spec.ts`).
 - A tool's usage rule goes in its description, not the prompt (ADR-0060).
 
 Before you change a file verb, the envelope path, proposals, the MCP client, cross-project reads or `bim/`, read [`workspace-tools.md`](../../../../../docs/architecture/workspace-tools.md).
