@@ -46,7 +46,7 @@ MAX_WEIGHTS_TRIED = 4
 MAX_SEGMENTS_IN_WINDOW = 40_000
 _REACH_PT = 0.5
 _SIMPLIFY_PT = (0.05, 0.25, 0.5, 1.0, 2.0, 4.0)
-_AREA = re.compile(r"(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE)
+AREA_TEXT = re.compile(r"(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE)
 
 NO_ROOM_REMEDY = (
     "click inside a room whose walls are drawn closed, or measure its corners with 'area' (an opening wider than "
@@ -166,8 +166,8 @@ def page_stamps(sheet: Sheet) -> list[tuple[Stamp, tuple[Point, ...]]]:
 
 def _stamp(sheet: Sheet, block: Sequence[int]) -> tuple[Stamp, tuple[Point, ...]]:
     figures = [sheet.figures[index] for index in block]
-    area = next((figure for figure in figures if _AREA.search(figure.text)), None)
-    parsed = _AREA.search(area.text) if area is not None else None
+    area = next((figure for figure in figures if AREA_TEXT.search(figure.text)), None)
+    parsed = AREA_TEXT.search(area.text) if area is not None else None
     stamp = Stamp(
         tuple(inert(figure.text) for figure in figures if figure is not area),
         inert(area.text) if area is not None else None,

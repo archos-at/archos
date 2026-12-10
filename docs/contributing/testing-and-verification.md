@@ -659,20 +659,26 @@ inside their interval.
 The bars are the spec's: at least 95 % right without a correction, no non-room
 in a sum, and names within 30 s on a page.
 
-Today's reader on 2026-12-10, with the decision model (`liquid/d1.3-ultra`):
+On 2026-12-10, with the decision model (`liquid/d1.3-ultra`): the line-weight
+reader before, and the page-wide wall reader that replaced it
+(`agent/drawings/page_rooms.py`):
 
-| | today |
-|---|---|
-| rooms right without a correction | 47/69 (68 %) |
-| outline IoU ≥ 0.95 | 48/69 |
-| true area inside the interval | 48/69 |
-| number and name right | 64/69 |
-| missed | 4 |
-| non-rooms in a sum | 24, on 4 of 5 pages |
-| slowest names | 82.2 s (Lacknergasse p3) |
+| | line weights | walls |
+|---|---|---|
+| rooms right without a correction | 47/69 (68 %) | 59/69 (86 %) |
+| outline IoU ≥ 0.95 | 48/69 | 61/69 |
+| true area inside the interval | 48/69 | 60/69 |
+| number and name right | 64/69 | 68/69 |
+| missed | 4 | 1 |
+| non-rooms in a sum | 24, on 4 of 5 pages | 5, on 3 of 5 pages |
+| slowest outlines | 3.4 s | 4.2 s |
+| slowest names | 76.6 to 82.2 s (Lacknergasse p3) | 17.6 s |
+| Schulbau sheets | not done after 13 min | refused as too dense in 1.3 s |
 
-Most misses are rooms joined or split at a door: a gym and its wardrobe read
-as one, a washroom read as its cabins, a corridor cut at an arch.
+The line weights joined or split rooms at a door: a gym and its wardrobe read
+as one, a washroom read as its cabins, a corridor cut at an arch. The walls
+still join that gym and wardrobe, where a dashed line crosses the foot of the
+partition, and leave a shower apart from the WC vestibule it opens into.
 
 ### Running it
 
