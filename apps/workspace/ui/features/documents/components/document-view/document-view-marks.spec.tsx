@@ -227,7 +227,7 @@ describe('the drawing layer is the view', () => {
     expect(pressed('plan-tool-measure')).toBe('false')
   })
 
-  it('steps a scale being set back on Escape before it lays Messen down, on a touch screen too', async () => {
+  it('steps a scale being set back on Escape one layer at a time, its panel next, before it lays Messen down, on a touch screen too', async () => {
     media((query) => query === '(pointer: coarse)')
     serve([], { canMeasure: true, canCalibrate: true, scaled: false })
     render(view())
@@ -240,6 +240,11 @@ describe('the drawing layer is the view', () => {
 
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(screen.queryByTestId('calibration-steps')).toBeNull()
+    expect(await screen.findByTestId('scale-popover')).toBeInTheDocument()
+    expect(pressed('plan-tool-measure')).toBe('true')
+
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('scale-popover')).toBeNull())
     expect(pressed('plan-tool-measure')).toBe('true')
 
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
