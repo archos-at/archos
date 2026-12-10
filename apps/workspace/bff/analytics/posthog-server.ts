@@ -44,6 +44,7 @@ export type ServerEvent =
   | 'drawing_calibration_withdrawn'
   | 'document_rooms_read'
   | 'document_room_corrected'
+  | 'report_exported'
   | 'proposal_decided'
   | 'agent_operation_missing'
   | 'product_feedback_ticket_opened'

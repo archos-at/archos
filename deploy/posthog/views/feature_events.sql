@@ -15,6 +15,7 @@ SELECT * FROM (
             e.event = 'document_uploaded' AND JSONExtractString(e.properties, 'source') IN ('web') AND JSONExtractString(e.properties, 'shelf') IN ('personal_shelf'), 'docs.personal_shelf',
             e.event = 'document_downloaded' AND JSONExtractString(e.properties, 'access') IN ('open'), 'docs.preview',
             e.event = 'report_exported' AND JSONExtractString(e.properties, 'kind') IN ('annotations', 'open_points'), 'docs.annotations',
+            e.event = 'report_exported' AND JSONExtractString(e.properties, 'kind') IN ('room_list'), 'docs.measure',
             e.event = 'report_exported' AND JSONExtractString(e.properties, 'kind') IN ('plan_list'), 'docs.search',
             e.event = 'proposal_decided' AND JSONExtractString(e.properties, 'kind') IN ('file_operation'), 'docs.filing',
             e.event = 'document_downloaded' AND JSONExtractString(e.properties, 'access') IN ('download'), 'docs.download',

@@ -11,6 +11,9 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
 }))
 vi.mock('@/lib/drawing-calibrations/repository', () => ({ listDrawingCalibrations: vi.fn(async () => []) }))
 vi.mock('@/lib/drawing-tape/service', () => ({ measureOnReadDocument: vi.fn() }))
+vi.mock('./export', () => ({
+  roomListFile: vi.fn(async (filename: string) => ({ filename: `${filename}.xlsx`, mediaType: 'xlsx', bytes: new Uint8Array([1]) })),
+}))
 vi.mock('./repository', () => ({
   claimRoomPage: vi.fn(),
   correctionsToCarry: vi.fn(async () => []),
@@ -42,7 +45,8 @@ import {
   listRoomsOfPages,
   revertRoomCorrection,
 } from './repository'
-import { listRooms, readRooms, revertCorrection, updateRoom } from './service'
+import { roomListFile } from './export'
+import { exportRooms, listRooms, readRooms, revertCorrection, updateRoom } from './service'
 
 type Place = [number, number]
 
@@ -328,5 +332,24 @@ describe('undoing a correction', () => {
     await expect(revertCorrection(session(), DOC_ID, ROOM_ID, CORRECTION_ID, {})).rejects.toMatchObject({
       details: { reason: 'not-latest' },
     })
+  })
+})
+
+describe('exporting the room list', () => {
+  it('lists the pages read, and tells analytics a room list was exported', async () => {
+    vi.mocked(listRoomPages).mockResolvedValue([page(), page({ id: 'page-2', page: 2 })])
+    vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room(), correction: null }])
+    const file = await exportRooms(session(), DOC_ID, {})
+    expect(file.filename).toBe('EG_Grundriss.pdf.xlsx')
+    const [, pages] = vi.mocked(roomListFile).mock.calls[0]
+    expect(pages.map((read) => read.page)).toEqual([1])
+    expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({
+      event: 'report_exported',
+      properties: { kind: 'room_list', format: 'xlsx', document_id: DOC_ID, pages: 1, rooms: 1 },
+    })
+  })
+
+  it('refuses while no page has rooms read', async () => {
+    await expect(exportRooms(session(), DOC_ID, {})).rejects.toMatchObject({ status: 409, details: { reason: 'not-read' } })
   })
 })

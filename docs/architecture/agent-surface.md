@@ -1180,7 +1180,7 @@ organization does not hold the flag is not offered the operation; naming it in
 (`withheldFeature`). The flag is no reason to shut a door: an operation behind
 one is `external: true` like any other. `feature-gate.spec.ts` holds this for the
 drawing operations, `document-measure`, the rooms operations (`document-rooms-list`,
-`document-rooms-read`, `document-room-update`, `document-room-correction-revert`,
+`document-rooms-read`, `document-rooms-export`, `document-room-update`, `document-room-correction-revert`,
 `document-rooms-keep`) and `drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
 
 A backend operation that needs the turn to state a file kind names it in

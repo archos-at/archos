@@ -1,0 +1,32 @@
+export const roomListExport = {
+  fileName: '{name} rooms',
+  sheet: 'Rooms',
+  columns: {
+    page: 'Page',
+    number: 'No.',
+    name: 'Room',
+    area: 'Area (m²)',
+    low: 'At least (m²)',
+    high: 'At most (m²)',
+    stamp: 'Stamp',
+    stampCheck: 'Stamp check',
+    scale: 'Scale',
+    outline: 'Outline',
+  },
+  stampAgrees: 'agrees',
+  stampDiffers: 'differs',
+  scaleStates: {
+    verified: 'confirmed',
+    estimated: 'estimated',
+    uncalibrated: 'not set',
+  },
+  outlines: {
+    walls: 'from the walls',
+    weights: 'from the line weights',
+    doubt: 'in doubt',
+    corrected: 'corrected',
+    open: 'walls do not close',
+  },
+  notMeasured: 'not measured',
+  total: 'Total, rooms: {count}',
+}

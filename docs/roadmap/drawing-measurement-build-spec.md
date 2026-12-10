@@ -1258,13 +1258,18 @@ version and kept, and a person's correction is kept beside the reading.
     and `document-rooms-read` are offered to both agents; `document-room-update` and
     `document-room-correction-revert` only to an outside agent, as a person's own
     correction. `document-rooms-keep` stays until the review view reads from these.
+  * *Room list* (`bff/document-rooms/export.ts`, `document-rooms-export`). The rooms
+    read on the version, or on one page, as an xlsx: page, number, name, area with
+    its interval, the stamp and whether the area agrees with it, the scale, where the
+    outline came from (walls, line weights, in doubt, corrected), and a total row of
+    the measured areas. Refused while no page is read (409, `not-read`).
   * *Analytics.* `document_rooms_read` once per reading, `document_room_corrected`
-    per correction and undo ([the events](../observability/posthog-events.md)).
+    per correction and undo, `report_exported` with `kind: room_list` per export
+    ([the events](../observability/posthog-events.md)).
 * **Not built:** the review view still reads the tape directly; it moves to these
   operations with the rooms panel, and `document-rooms-keep` retires then. The agent's
   `rooms_detected` does not read the stored rooms yet. A correction is not carried to
-  a newer version, the room list is not exported as `room_list`, and the deviation
-  from the stamp and the scale suggestion come with later slices.
+  a newer version, and the scale suggestion comes with a later slice.
 
 ### Not in this build
 

@@ -218,6 +218,7 @@ export const EXPOSURE = {
   'document-annotations-export': OFFERED,
   'document-measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },
   'document-rooms-keep': OFFERED,
+  'document-rooms-export': OFFERED,
   'document-rooms-list': OFFERED,
   'document-rooms-read': OFFERED,
   'document-room-update': externalOnly(

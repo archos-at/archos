@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import {
   listRoomsQuerySchema,
+  ROOM_LIST_MEDIA_TYPE,
   readRoomsRequestSchema,
   revertCorrectionRequestSchema,
   updateRoomRequestSchema,
@@ -37,6 +38,23 @@ export const documentRoomOperations = [
     params: documentParams,
     query: listRoomsQuerySchema,
     load: () => import('@/app/api/documents/[id]/rooms/route'),
+  },
+  {
+    name: 'document-rooms-export',
+    feature: FEATURE_FLAGS.drawingMeasure,
+    domain: 'review',
+    summary: 'Export the rooms read on a PDF drawing as an Excel room list',
+    description:
+      'The rooms read on the document’s current version, or on one `page`, as an xlsx room list: per room its page, number, ' +
+      'name, area with the interval it lies in, the stamp printed in it and whether the area agrees with it, the scale and ' +
+      'where the outline came from (a person’s correction named as such), and a total row. Pages not read yet are left out; ' +
+      'with none read the export is refused (409, reason `not-read`): read a page with document-rooms-read first.',
+    method: 'GET',
+    path: '/api/documents/[id]/rooms/export',
+    params: documentParams,
+    query: listRoomsQuerySchema,
+    binaryResponse: [ROOM_LIST_MEDIA_TYPE],
+    load: () => import('@/app/api/documents/[id]/rooms/export/route'),
   },
   {
     name: 'document-rooms-read',

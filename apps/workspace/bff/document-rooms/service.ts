@@ -15,6 +15,7 @@ import { measureOnReadDocument } from '@/lib/drawing-tape/service'
 import { isTapeDocument, type MeasureResponse } from '@/lib/drawing-tape/wire'
 import { isUuid } from '@/lib/ids'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
+import { roomListFile, type RoomListFile } from './export'
 import { newRoom, outcomeOf, roomView, sameRoom, scaleStateOf } from './rooms'
 import {
   claimRoomPage,
@@ -304,4 +305,28 @@ export async function revertCorrection(
   const after = await storedRoom(opened, roomId)
   corrected(session, opened, after, 'undone', await roomsOnPage(session, opened, after.room.page))
   return { room: roomView(after) }
+}
+
+export async function exportRooms(session: AuthorizedSession, documentId: string, input: ListRoomsQuery): Promise<RoomListFile> {
+  const query = listRoomsQuerySchema.parse(input)
+  const opened = await openForRooms(session, documentId, 'read')
+  const { pages } = await listed(session, opened, query.page)
+  const read = pages.filter((page) => page.rooms.length > 0)
+  if (read.length === 0) {
+    throw new ConflictError('No page of this drawing has rooms read yet. Read a page first.', { field: 'page', reason: 'not-read' })
+  }
+  const file = await roomListFile(opened.doc.filename, read)
+  captureServer({
+    event: 'report_exported',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: {
+      kind: 'room_list',
+      format: 'xlsx',
+      document_id: opened.doc.id,
+      pages: read.length,
+      rooms: read.reduce((sum, page) => sum + page.rooms.length, 0),
+    },
+  })
+  return file
 }

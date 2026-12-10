@@ -24,6 +24,7 @@ const MEASURING = [
   'document-measure',
   'document-room-correction-revert',
   'document-room-update',
+  'document-rooms-export',
   'document-rooms-keep',
   'document-rooms-list',
   'document-rooms-read',

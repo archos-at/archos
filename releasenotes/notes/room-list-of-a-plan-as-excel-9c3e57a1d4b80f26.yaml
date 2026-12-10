@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - |
+    The rooms read on a plan can be exported as an Excel room list: each
+    room with its number, name and area, the range the area lies in, the
+    stamp printed in the room and whether the area agrees with it, the scale,
+    and whether the outline was corrected by hand, with the total at the end.

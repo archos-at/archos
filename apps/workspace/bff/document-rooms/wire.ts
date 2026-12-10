@@ -9,6 +9,8 @@ import {
   type TapeNoNumber,
 } from '@/lib/drawing-tape/wire'
 
+export const ROOM_LIST_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 export const ROOM_PAGE_STATES = ['reading', 'read', 'failed', 'scan', 'too_dense'] as const
 export type RoomPageState = (typeof ROOM_PAGE_STATES)[number]
 export const ROOM_READ_TRIGGERS = ['opened', 'agent', 'scale'] as const
