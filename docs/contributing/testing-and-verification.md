@@ -636,8 +636,7 @@ washroom with or without its cabins. `note` says why a room is labelled the way
 it is, for example a printed stamp that disagrees with the drawing.
 
 Outlines were traced from the wall faces on the page and closed at 0.1 m. The
-generated Lindengasse page takes its outlines from
-[`generate_fixture.py`](../../tests/fixtures/plan_checks/generate_fixture.py).
+generated Lindengasse page takes its outlines from the rooms it was drawn with.
 
 ### What it scores
 
