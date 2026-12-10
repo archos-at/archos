@@ -865,8 +865,9 @@ presence channel.
 - **Migration.**
   - `line`, `path` and `polygon` marks that are not kept rooms become Maße. The label is the body, unless the body is
     the shape's default name; then it is „Strecke n“.
-  - Region `hint` marks whose body matches `^(.{1,60}): (\d{1,4})$`, with no replies, become counts with no hits and
-    `carry_state: recount_offered`.
+  - Region `hint` marks stay Anmerkungen, kept counts among them. A kept count is stored as a plain region hint with
+    the body „{label}: {count}“ and nothing else, so it cannot be told from a person's typed „Steckdosen: 12“
+    ([Anmerkungen M4](anmerkungen.md)); moving the matches would take real issues out of the list.
   - Marks with replies stay Anmerkungen, with `about` set.
   - Then contract: remove `line`, `path` and `polygon` from `ANNOTATION_SHAPES` (ADR-0218, Confirmation).
 
@@ -941,7 +942,7 @@ presence channel.
 | Guest | No Maße | Decision B-1 |
 | Drag on empty paper | Lasso, not a measurement | Select-then-act; today a drag measures (`use-sheet-screen.tsx:297`) |
 | Click on a symbol | Selects; counting is „Alle gleichen zählen“ | Today a click counts at once and calls the model (`:275-280`) |
-| Kept counts from before | Counts without hits, „Neu zählen“ offered | Migration |
+| Kept counts from before | Stay Anmerkungen; select the region and „Alle gleichen zählen“ to make a Maß | Migration (nothing tells them from typed hints) |
 
 ## B.7 Proof
 

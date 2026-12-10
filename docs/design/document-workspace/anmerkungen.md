@@ -8,7 +8,7 @@ The Anmerkung's part of [`document-workspace.md`](../document-workspace.md), fol
 Premises taken as given:
 
 - PR #2426 is not merged, but Abgleich (plan checks) and the room schedule check are treated as gone. That PR removes `noteNotRaisedOnRunningChecks` and records `setFindingAside.canvas` as a gap for "document-workspace slice 2".
-- Measurements, kept rooms and kept counts move to Maße and Räume, and kind `change` moves to Änderungen. Each of those has its own slice.
+- Measurements and kept rooms move to Maße and Räume, and kind `change` moves to Änderungen. Each of those has its own slice. New counts are kept as Maße; old kept counts stay Anmerkungen (M4).
 - This slice owns what stays: the Anmerkung, its thread, whose move it is, proposals, carrying, private questions, export, and the `about` link that every other object writes through.
 
 ---
@@ -491,11 +491,10 @@ SELECT id FROM document_annotations WHERE shape IN ('line','path','polygon');
 SELECT id FROM document_annotations
 WHERE shape = 'polygon' AND reading ? 'printed';
 
--- M4: kept counts → a count Maß (heuristic; use-sheet-screen.tsx:417-434, keptBody '{label}: {count}')
-SELECT id FROM document_annotations
-WHERE kind = 'hint' AND shape = 'region' AND author_kind = 'person'
-  AND finding IS NULL AND title IS NULL
-  AND body ~ '^[^\n]{1,120}: [0-9]+$';
+-- M4: kept counts stay Anmerkungen. keepCount (use-sheet-screen.tsx:417-434) stores a plain region hint
+-- with body '{label}: {count}' and nothing else, so a person's typed „Steckdosen: 12“ is the same row.
+-- Moving matches would take real issues out of the list; leaving kept counts loses nothing.
+-- No query: the backfill moves no region hint.
 
 -- M5: revision-notice proposals → Änderungen "Ohne Anfrage" (D6)
 SELECT id FROM document_annotations
@@ -511,7 +510,6 @@ WHERE c.origin_conversation_id LIKE 's\_%';   -- documentCheckConversationId (do
 **Before running them, verify:**
 
 - M3: that a polygon drawn with the measure tool never carries `reading.printed`. Run `SELECT count(*) … WHERE shape='polygon' AND reading ? 'printed'` against the keep-rooms audit trail on dev.
-- M4: count the false positives on dev, for example a person's Hinweis whose body is „Steckdosen: 12“.
 - M5: the English basis copy comes from `en/` and must be checked against the dictionary.
 
 | Group | Becomes | Lost |
@@ -521,7 +519,7 @@ WHERE c.origin_conversation_id LIKE 's\_%';   -- documentCheckConversationId (do
 | M2 measurement, open | `document_quantities` row (kind by shape, points, reading, label from body) | nothing |
 | M2 measurement, closed | dropped at contract (D10) | closed measurements nobody reads |
 | M3 kept room | where its outline matches a room Räume read (IoU ≥ 0.95), a `rename` correction of that room when the body differs; otherwise an area Maß labelled „1.05 Zimmer“ ([Räume A-11](raeume-und-masse.md#a8-decisions-for-the-owner)). Runs once slice 4 has read the page's rooms | nothing where it matches; otherwise its link to the detected room |
-| M4 kept count | a count Maß with label, value and the region as scope | the hits, which were never stored; the Maß says „Treffer nicht gespeichert · Neu zählen“ |
+| M4 kept count | stays an Anmerkung (kind hint, region), since nothing stored tells it from a typed hint; new counts are kept as Maße from release N | nothing; an old count reads as a sentence until someone resolves it or counts again |
 | M5 notice proposal, undecided | an Änderung without request on that Fassung pair | the proposal's 'hint' framing; dismissed ones are dropped |
 | M6 document check | stays; `finding='deviation'`, `finding_subject` from the check, `agent_source='document_check'` | nothing |
 

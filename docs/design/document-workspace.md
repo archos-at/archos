@@ -237,8 +237,9 @@ person's private questions are a group of their own at the end, „Ihre Fragen�
 seen by nobody else. Export adds a marked PDF and Excel to the Protokoll, for a
 consultant without an account and for the Bauherr.
 
-What leaves the list: changes (to Änderungen), measurements, kept rooms and
-kept counts (to Räume and Maße), and the findings filter (with Abgleich).
+What leaves the list: changes (to Änderungen), measurements and kept rooms (to
+Räume and Maße), and the findings filter (with Abgleich). Counts kept before
+the switch stay, because nothing stored tells them from a typed hint.
 
 Detail, with every reader that must apply the private predicate and the
 migration of today's rows: [Anmerkungen](document-workspace/anmerkungen.md).
@@ -476,7 +477,7 @@ after, captures on its PR, and its doc in the same commit.
 | 4b | Änderungen engine and tab | both | one pipeline, its tables, the three questions, the carry on arrival, the inbox after the comparison, mail in two cases, the Planindex | every bar met; the vision notice and the on-demand triage retire |
 | 5a | Räume eval | engines | today's reading labelled on the five dev plans and the 17-sheet ground-truth set | a measured today on every line of [A.7](document-workspace/raeume-und-masse.md#a7-proof) |
 | 5b | Räume | both | stored per Fassung, the read job, corrections and undo, the scale line, the wall engine with the referee, the carry, the export | ≥ 95 % rooms right without a correction; every wrong one fixed in two actions or fewer |
-| 6 | Maße | UI | its table, editable geometry, counts that keep their hits, project totals, export; measurements and kept counts move out of Anmerkungen | the count eval of [B.7](document-workspace/raeume-und-masse.md#b7-proof) |
+| 6 | Maße | UI | its table, editable geometry, counts that keep their hits, project totals, export; measurements move out of Anmerkungen; new counts are kept as Maße | the count eval of [B.7](document-workspace/raeume-und-masse.md#b7-proof) |
 | 7 | Contract | — | the old columns and tables dropped, labelled `migration:contract` | Production has run the switch release |
 
 Slices 4a and 5a start at once. Slice 4b's tab waits for slice 2's shell, and
