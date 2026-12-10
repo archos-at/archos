@@ -295,8 +295,8 @@ async def prepare_turn(
 ) -> list[BaseMessage]:
     from agent.tools.look.place_look import place_look
 
-    static, place = await asyncio.gather(stamp_static_prompt_for_turn([question]), place_look(context.turn, tool_names))
-    context.extras[STATIC_KEY] = static
+    context.extras[STATIC_KEY] = await stamp_static_prompt_for_turn([question])
+    place = await place_look(context.turn, tool_names)
     return [*turn_messages(context, stored, question, tool_names), *place]
 
 
