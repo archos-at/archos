@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SOURCE_KINDS } from '@/shared/vocabularies.generated'
+import { askRegionSchema } from '@/lib/agent-asks/ask-wire'
 import { EDITION_ROLES } from './vocab'
 
 export const GOLDEN_GROUNDINGS = ['records', 'text', 'project', 'conversation', 'unconfirmed'] as const
@@ -69,6 +70,13 @@ function expectedSchema(recordKey: z.ZodType<string>) {
   })
 }
 
+const goldenFocus = z
+  .object({
+    fileName: z.string().trim().min(1).max(300).describe('The document, by its file name in the case’s project.'),
+    region: askRegionSchema.optional().describe('The place on one of its pages, as an outline; absent: the whole document.'),
+  })
+  .strict()
+
 const question = z.string().trim().min(1).max(1000)
 const mustNots = z.array(mustNot).max(12).default([])
 
@@ -96,6 +104,9 @@ export function goldenCaseFields(territoryId: z.ZodType<string>, recordKey: z.Zo
           .default(null)
           .describe('Asked in the project of this name in the run’s organization, which gives the site and facts.'),
         note: z.string().trim().min(1).max(500).nullable().default(null).describe('What else the scenario needs that a run cannot state, e.g. an office document.'),
+        focus: goldenFocus
+          .optional()
+          .describe('The document of the case’s project, and a place on it, the first turn is asked about, as a person frames it on the plan.'),
       })
       .default({ territoryId: null, facts: {}, referenceDate: null, projectName: null, note: null }),
     expected,

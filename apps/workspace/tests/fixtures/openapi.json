@@ -42132,6 +42132,61 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "focus": {
+                                  "description": "The document of the case’s project, and a place on it, the first turn is asked about, as a person frames it on the plan.",
+                                  "type": "object",
+                                  "properties": {
+                                    "fileName": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300,
+                                      "description": "The document, by its file name in the case’s project."
+                                    },
+                                    "region": {
+                                      "description": "The place on one of its pages, as an outline; absent: the whole document.",
+                                      "type": "object",
+                                      "properties": {
+                                        "page": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "description": "The page, from 1."
+                                        },
+                                        "points": {
+                                          "minItems": 3,
+                                          "maxItems": 64,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "array",
+                                            "prefixItems": [
+                                              {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "maximum": 1
+                                              },
+                                              {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "maximum": 1
+                                              }
+                                            ],
+                                            "minItems": 2,
+                                            "maxItems": 2
+                                          },
+                                          "description": "The place as an outline: [x, y] shares of the page from 0 to 1, origin top left, in drawing order. A box is its four corners."
+                                        }
+                                      },
+                                      "required": [
+                                        "page",
+                                        "points"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "fileName"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               }
                             },
