@@ -365,6 +365,13 @@ export const files = {
     retryingIngestion: 'Retrying…',
     retryIngestionError: "Reading couldn't be restarted. Please try again.",
     dialogLabel: 'File preview: {name}',
+    view: {
+      ask: 'Ask {productName}',
+      details: 'Details',
+      closeDetails: 'Close details',
+      openPage: 'Open as a page',
+      back: 'Back to {place}',
+    },
     peekViews: {
       details: 'Details',
     },

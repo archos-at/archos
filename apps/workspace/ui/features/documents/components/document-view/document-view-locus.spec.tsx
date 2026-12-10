@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view'
 
 const search = vi.hoisted(() => ({ current: '' }))
 
@@ -68,7 +68,7 @@ afterEach(() => {
 describe('a link to a place in the document', () => {
   it('opens the viewer at the page, with the passage to light up', async () => {
     search.current = 'doc=doc-1&page=7&highlight=Die%20maximale%20Gehwegl%C3%A4nge'
-    render(<FilePreviewPane file={FILE} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
     const viewer = await screen.findByTestId('inline-viewer')
     expect(viewer.dataset.page).toBe('7')
     expect(viewer.dataset.highlight).toBe('Die maximale Gehweglänge')
@@ -76,7 +76,7 @@ describe('a link to a place in the document', () => {
 
   it('opens another document at its start', async () => {
     search.current = 'doc=doc-2&page=7&highlight=x'
-    render(<FilePreviewPane file={FILE} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
     const viewer = await screen.findByTestId('inline-viewer')
     expect(viewer.dataset.page).toBe('')
     expect(viewer.dataset.highlight).toBe('')

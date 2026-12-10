@@ -344,6 +344,10 @@
     "de": "Ein Dokument wird jetzt als bereit angezeigt, sobald es gelesen wurde, statt erst, wenn jemand die Dateiliste erneut öffnet, und eine Datei, deren Upload durch eine vorübergehende Speicherstörung unterbrochen wurde, wird innerhalb von Sekunden erneut gelesen, statt fehlzuschlagen."
   },
   {
+    "en": "A document opens the same way everywhere, as a page beside the rail or beside the chat, with its name, „{productName} fragen“, „Details“ and ⋯ in one row; „Details“ stays closed until you open it, beside the document when there is room and from the bottom when there is not.",
+    "de": "Ein Dokument öffnet sich überall gleich, als Seite neben der Leiste oder neben dem Chat, mit seinem Namen, „{productName} fragen“, „Details“ und ⋯ in einer Zeile; „Details“ bleibt zu, bis Sie es öffnen, neben dem Dokument, wenn Platz ist, sonst von unten."
+  },
+  {
     "en": "A document says how many of its pages were fully read, and why the rest were not, instead of looking complete when a drawing or scan could not be read.",
     "de": "Ein Dokument weist aus, wie viele seiner Seiten vollständig gelesen wurden und warum die übrigen nicht gelesen wurden, statt vollständig zu erscheinen, wenn eine Zeichnung oder ein Scan nicht gelesen werden konnte."
   },
@@ -2182,6 +2186,10 @@
   {
     "en": "Bereits abgerufen now marks only a passage that really was fetched again.",
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
+  },
+  {
+    "en": "Beside the chat a drawing opens wider, so there is room to measure, and ⤢ opens the document as a page.",
+    "de": "Neben dem Chat öffnet sich eine Zeichnung breiter, damit Platz zum Messen ist, und ⤢ öffnet das Dokument als Seite."
   },
   {
     "en": "Blog posts now use the ARCHOS name, and their links no longer lead to pages that do not exist; old post addresses forward to the new ones.",

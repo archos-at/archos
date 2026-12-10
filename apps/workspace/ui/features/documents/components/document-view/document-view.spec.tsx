@@ -1,28 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { FilePreviewPane } from './file-preview-pane'
-import { mockFile } from './file-preview-pane.fixtures'
+import { DocumentView } from './document-view'
+import { mockFile } from './document-view.fixtures'
 
-describe('FilePreviewPane', () => {
+describe('DocumentView', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-  })
-
-  it('offers the expand affordance for an image once its preview URL has loaded (FB-15a)', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ url: 'https://example.test/diagram.gif' }),
-    } as Response)
-
-    render(
-      <FilePreviewPane
-        file={{ ...mockFile, filename: 'diagram.gif', contentType: 'image/gif' }}
-        projectId="proj-1"
-      />
-    )
-
-    await waitFor(() => expect(screen.getByAltText('diagram.gif')).toBeDefined())
-    expect(await screen.findByRole('button', { name: /open large preview/i })).toBeDefined()
   })
 
   it('falls back to the failed caption and a retry action when the preview image cannot load', async () => {
@@ -32,7 +15,7 @@ describe('FilePreviewPane', () => {
     } as Response)
 
     render(
-      <FilePreviewPane
+      <DocumentView placement="page"
         file={{ ...mockFile, filename: 'diagram.gif', contentType: 'image/gif' }}
         projectId="proj-1"
       />
@@ -49,7 +32,7 @@ describe('FilePreviewPane', () => {
 
     it('says so, and offers the one move left instead of a retry that cannot work', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
 
       expect(await screen.findByText(/no longer available/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /stop asking about it/i })).toBeInTheDocument()
@@ -58,7 +41,7 @@ describe('FilePreviewPane', () => {
 
     it('still offers the retry for a failure that might not repeat', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
 
       expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument()
       expect(screen.queryByText(/no longer available/i)).not.toBeInTheDocument()
@@ -81,8 +64,8 @@ describe('FilePreviewPane', () => {
       ({ ok: true, status: 200, json: async () => ({ url }) }) as Response
     const image = { ...mockFile, filename: 'a.gif', contentType: 'image/gif' }
 
-    const { rerender } = render(<FilePreviewPane file={image} projectId="proj-1" />)
-    rerender(<FilePreviewPane file={{ ...image, id: 'doc-2', filename: 'b.gif' }} projectId="proj-1" />)
+    const { rerender } = render(<DocumentView placement="page" file={image} projectId="proj-1" />)
+    rerender(<DocumentView placement="page" file={{ ...image, id: 'doc-2', filename: 'b.gif' }} projectId="proj-1" />)
 
     pending.get('/api/documents/doc-2/preview')?.(answer('https://example.test/b.gif'))
     await waitFor(() =>
@@ -106,10 +89,10 @@ describe('FilePreviewPane', () => {
 
     it('shows no picture of the previous file, and offers the retry', async () => {
       serve({ ok: false, status: 500 })
-      const { rerender } = render(<FilePreviewPane file={image} projectId="proj-1" />)
+      const { rerender } = render(<DocumentView placement="page" file={image} projectId="proj-1" />)
       await screen.findByAltText('a.gif')
 
-      rerender(<FilePreviewPane file={next} projectId="proj-1" />)
+      rerender(<DocumentView placement="page" file={next} projectId="proj-1" />)
 
       expect(await screen.findByText(/preview couldn't be loaded/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
@@ -119,10 +102,10 @@ describe('FilePreviewPane', () => {
 
     it('says a next file that is gone is gone', async () => {
       serve({ ok: false, status: 404 })
-      const { rerender } = render(<FilePreviewPane file={image} projectId="proj-1" />)
+      const { rerender } = render(<DocumentView placement="page" file={image} projectId="proj-1" />)
       await screen.findByAltText('a.gif')
 
-      rerender(<FilePreviewPane file={next} projectId="proj-1" />)
+      rerender(<DocumentView placement="page" file={next} projectId="proj-1" />)
 
       expect(await screen.findByText(/no longer available/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /stop asking about it/i })).toBeInTheDocument()

@@ -1,27 +1,30 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { mockFile } from './file-preview-pane.fixtures'
+import { mockFile, openDetails } from './document-view.fixtures'
 
-describe('FilePreviewPane', () => {
+describe('DocumentView', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('renders file metadata', () => {
-    render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
-    expect(screen.getByText('plan.pdf')).toBeDefined()
-    expect(screen.getByText(/1 MB/i)).toBeDefined()
+  it('names the document in the header and keeps its facts in Details, closed at first', () => {
+    render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
+    expect(screen.getByRole('heading', { name: 'plan.pdf' })).toBeInTheDocument()
+    expect(screen.queryByTestId('document-details')).toBeNull()
+
+    openDetails()
+    expect(screen.getByTestId('file-preview-facts')).toHaveTextContent(/1 MB/i)
   })
 
   it("names a closed project's file as such, under its name (ADR-0090)", () => {
     const closed = { id: 'proj-1', name: 'Seestadt D12', status: 'closed' as const, closedAt: null, readsBecauseClosed: false }
     const { unmount } = render(
       <CurrentProjectProvider value={closed}>
-        <FilePreviewPane file={mockFile} projectId="proj-1" />
+        <DocumentView placement="page" file={mockFile} projectId="proj-1" />
       </CurrentProjectProvider>
     )
     expect(screen.getByText('Seestadt D12 · closed')).toBeDefined()
@@ -29,7 +32,7 @@ describe('FilePreviewPane', () => {
 
     render(
       <CurrentProjectProvider value={{ ...closed, status: 'active' }}>
-        <FilePreviewPane file={mockFile} projectId="proj-1" />
+        <DocumentView placement="page" file={mockFile} projectId="proj-1" />
       </CurrentProjectProvider>
     )
     expect(screen.queryByText('Seestadt D12 · closed')).toBeNull()
@@ -38,72 +41,81 @@ describe('FilePreviewPane', () => {
   it("does not mark an Archiv file previewed inside a closed project", () => {
     render(
       <CurrentProjectProvider value={{ id: 'proj-1', name: 'Seestadt D12', status: 'closed', closedAt: null, readsBecauseClosed: false }}>
-        <FilePreviewPane file={mockFile} scope="officeShelf" />
+        <DocumentView placement="page" file={mockFile} scope="officeShelf" />
       </CurrentProjectProvider>
     )
     expect(screen.queryByText('Seestadt D12 · closed')).toBeNull()
   })
 
-  it('shows the status chip only when the agent cannot quote the document', () => {
-    const { unmount } = render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
-    expect(screen.queryByText('Citable')).toBeNull()
+  it('says above the plan only that the agent cannot quote the document yet', () => {
+    const { unmount } = render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
+    expect(screen.queryByTestId('document-view-status')).toBeNull()
     unmount()
 
-    render(<FilePreviewPane file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />)
-    expect(screen.getAllByText('Reading')).toHaveLength(1)
+    render(<DocumentView placement="page" file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />)
+    const status = screen.getByTestId('document-view-status')
+    expect(status).toHaveAttribute('data-tone', 'reading')
+    expect(status).toHaveTextContent(`${PRODUCT_NAME} cannot cite this file until it has been read.`)
+    expect(screen.queryByTestId('document-view-status-details')).toBeNull()
   })
 
   it('says the previous version is still searched when a new version failed', () => {
     const failed = { ...mockFile, status: 'failed', errorMessage: 'PDF is encrypted' }
     const { unmount } = render(
-      <FilePreviewPane file={{ ...failed, versionState: 'published', versionCount: 2 }} projectId="proj-1" />
+      <DocumentView placement="page" file={{ ...failed, versionState: 'published', versionCount: 2 }} projectId="proj-1" />
     )
+    expect(screen.getByTestId('document-view-status')).toHaveTextContent(/still citing the previous revision/)
+    openDetails()
     expect(screen.getByText(`${PRODUCT_NAME} couldn't read this document, so search can't find it.`)).toBeInTheDocument()
     expect(screen.getByText(/still use the previous revision/)).toBeInTheDocument()
     unmount()
 
-    render(<FilePreviewPane file={{ ...failed, versionState: 'published', versionCount: 1 }} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={{ ...failed, versionState: 'published', versionCount: 1 }} projectId="proj-1" />)
+    expect(screen.getByTestId('document-view-status')).toHaveTextContent(`Reading failed. ${PRODUCT_NAME} cannot cite this file.`)
+    openDetails()
     expect(screen.queryByText(/still use the previous revision/)).toBeNull()
   })
 
-  it('offers the review for a PDF once its preview URL has loaded, in place of the enlarged viewer', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+  it('draws a PDF in the view itself, with no door to a second mode and no enlarged viewer', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({ url: 'https://example.test/plan.pdf' }),
     } as Response)
 
-    render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
 
-    expect(await screen.findByRole('button', { name: 'Open review' })).toBeDefined()
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull()
     expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
   })
 
-  describe('where the document stands, in the header', () => {
-    it('says the state beside the name once the document has a history', () => {
-      render(<FilePreviewPane file={{ ...mockFile, versionState: 'in_review', versionCount: 2 }} />)
+  describe('where the document stands, in Details', () => {
+    it('says the state beside the facts once the document has a history', () => {
+      render(<DocumentView placement="page" file={{ ...mockFile, versionState: 'in_review', versionCount: 2 }} />)
+      openDetails()
 
       expect(screen.getByTestId('file-preview-lifecycle-badge')).toHaveTextContent('In review')
     })
 
     it('stays silent on an ordinary upload', () => {
-      render(<FilePreviewPane file={{ ...mockFile, versionState: 'published', versionCount: 1 }} />)
+      render(<DocumentView placement="page" file={{ ...mockFile, versionState: 'published', versionCount: 1 }} />)
+      openDetails()
 
       expect(screen.queryByTestId('file-preview-lifecycle-badge')).not.toBeInTheDocument()
     })
 
     it('says so when the file has been taken out of the working set', () => {
-      render(
-        <FilePreviewPane
-          file={{ ...mockFile, versionState: 'published', versionCount: 1, lifecycle: 'archived' }}
-        />,
-      )
+      render(<DocumentView placement="page" file={{ ...mockFile, versionState: 'published', versionCount: 1, lifecycle: 'archived' }} />)
+      openDetails()
 
       expect(screen.getByTestId('file-preview-lifecycle-badge')).toHaveTextContent('Retired')
     })
   })
 
   it('surfaces the failure reason and a retry-ingestion affordance for failed documents', () => {
-    render(<FilePreviewPane file={{ ...mockFile, status: 'failed', errorMessage: 'dispatch_failed' }} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={{ ...mockFile, status: 'failed', errorMessage: 'dispatch_failed' }} projectId="proj-1" />)
+    fireEvent.click(screen.getByTestId('document-view-status-details'))
+    expect(screen.getByTestId('document-details')).toBeInTheDocument()
     expect(screen.getByText('Reading failed')).toBeDefined()
     expect(screen.getByText("Reading couldn't be started. Try again.")).toBeDefined()
     expect(screen.getByRole('button', { name: /read again/i })).toBeDefined()
@@ -111,21 +123,23 @@ describe('FilePreviewPane', () => {
   })
 
   describe('the file operations', () => {
-    it('puts them in the header, beside Download, and not in the metadata rail', async () => {
+    it('puts them behind the header ⋯ with Download, and not in Details', async () => {
       const user = userEvent.setup()
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
+      openDetails()
 
       expect(screen.queryByRole('button', { name: /delete document/i })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^download$/i })).toBeNull()
       await user.click(screen.getByTestId('document-actions-trigger'))
 
       expect(await screen.findByRole('menuitem', { name: /rename/i })).toBeInTheDocument()
       expect(screen.getByRole('menuitem', { name: /delete/i })).toBeInTheDocument()
-      expect(screen.queryByRole('menuitem', { name: /download/i })).toBeNull()
+      expect(screen.getByRole('menuitem', { name: /^download/i })).toBeInTheDocument()
     })
 
     it('shows the rename, and keeps the file name reachable on the title', () => {
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...mockFile, displayName: 'Einreichplan EG.pdf' }}
           projectId="proj-1"
         />
@@ -141,7 +155,7 @@ describe('FilePreviewPane', () => {
       const onDeleted = vi.fn()
       const user = userEvent.setup()
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={mockFile}
           projectId="proj-1"
           onClose={onClose}
@@ -157,9 +171,14 @@ describe('FilePreviewPane', () => {
       expect(onClose).toHaveBeenCalled()
     })
 
-    it('offers a read-only viewer nothing that mutates', () => {
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" canManage={false} />)
-      expect(screen.queryByTestId('document-actions-trigger')).toBeNull()
+    it('offers a read-only viewer nothing that mutates', async () => {
+      const user = userEvent.setup()
+      render(<DocumentView placement="page" file={mockFile} projectId="proj-1" canManage={false} />)
+      await user.click(screen.getByTestId('document-actions-trigger'))
+
+      expect(await screen.findByRole('menuitem', { name: /^download/i })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: /rename/i })).toBeNull()
+      expect(screen.queryByRole('menuitem', { name: /delete/i })).toBeNull()
     })
   })
 })

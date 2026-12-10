@@ -4,7 +4,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import type * as ReviewModule from './review/document-review'
-import { FilePreviewPane } from './file-preview-pane'
+import { PHONE_QUERY } from '@/hooks/use-is-mobile'
+import { DocumentView } from './document-view/document-view'
+import { openDetails } from './document-view/document-view.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -79,7 +81,7 @@ describe('the tools of a drawing, on the drawing', () => {
     ['Room area', 'room'],
   ])('„%s" opens the review in one click with that tool in hand', async (name, mode) => {
     serve()
-    render(<FilePreviewPane file={DRAWING} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
     fireEvent.click(await screen.findByRole('button', { name }))
 
     const review = await screen.findByTestId('review-mode')
@@ -90,7 +92,7 @@ describe('the tools of a drawing, on the drawing', () => {
 
   it('„Count" opens the count on the sheet, not a box in the measuring tools', async () => {
     serve()
-    render(<FilePreviewPane file={DRAWING} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Count' }))
 
     const review = await screen.findByTestId('review-mode')
@@ -101,14 +103,34 @@ describe('the tools of a drawing, on the drawing', () => {
 
   it('is not offered on a PDF that is no drawing, nor to a reader who may not measure', async () => {
     serve({ canMeasure: false })
-    const { unmount } = render(<FilePreviewPane file={DRAWING} projectId="proj-1" />)
+    const { unmount } = render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    openDetails()
     await screen.findByTestId('annotations-summary-empty')
     expect(screen.queryByTestId('drawing-tools')).toBeNull()
     unmount()
 
     serve({ canAnnotate: false })
-    render(<FilePreviewPane file={DRAWING} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    openDetails()
     await screen.findByTestId('annotations-summary-empty')
+    expect(screen.queryByTestId('drawing-tools')).toBeNull()
+  })
+
+  it('is not offered on a phone, where everything else of the drawing stays', async () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === PHONE_QUERY,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia
+    serve()
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    expect(await screen.findByTestId('inline-annotate')).toBeInTheDocument()
+    expect(screen.getByTestId('document-view').dataset.device).toBe('phone')
     expect(screen.queryByTestId('drawing-tools')).toBeNull()
   })
 })

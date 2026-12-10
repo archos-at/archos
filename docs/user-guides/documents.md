@@ -21,7 +21,7 @@ In a project chat that already has a file attached, **Dateien verwalten** also o
 
 Every way of uploading takes several files at once.
 
-In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen. Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
+In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens it as a page over the Ablage, with the rail still beside it; on a phone it fills the screen. „← Ablage“ at the start of its head takes you back (see [The open document](#the-open-document)). Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
 
 ### Folders
 
@@ -518,8 +518,9 @@ User uploads file
 
 ## The "Read by ARCHOS" Panel
 
-The preview pane leads with a **Read by ARCHOS** panel showing what ingestion
-extracted from the document (the compact peek of a cited source leaves it out):
+The document's **Details** (the word „Details“ in its head) lead with a **Read by
+ARCHOS** panel showing what ingestion extracted from the document (the compact
+peek of a cited source leaves it out):
 
 - the one-sentence **AI summary** that grounds the agent's answers
 - key-value rows from real metadata only: detected **document type** (first
@@ -565,8 +566,9 @@ rows, the raw preview, and download — unchanged behavior.
 A document goes through states: a drawing gets an index, a report is revised, a
 file is re-exported. ARCHOS shows all of it in **one section** of the file's
 preview, „Fassungen und Freigabe“, directly under what ARCHOS made of the
-document. It answers three questions: which Fassung is this, is it the one
-answers come from, and what happened before.
+document. Every document's Details have it, a single upload too („Fassung 1“).
+It answers three questions: which Fassung is this, is it the one answers come
+from, and what happened before.
 
 ### The header: where the document stands
 
@@ -757,6 +759,27 @@ How it works underneath, from upload to answer:
 
 ## Viewing and Downloading Documents
 
+### The open document
+
+Every document opens in one view, whether it fills the page or stands beside a
+conversation; only its width differs. The head holds the way back („← Ablage“,
+or „← Chat“ when you came from one), the name, **ARCHOS fragen**, **Details**,
+the `⋯` menu (Herunterladen, In neuem Tab öffnen, Link kopieren, Umbenennen,
+Löschen) and ×. Under it is the document itself. A line above the document
+speaks only when ARCHOS cannot quote it yet: while it is read, when reading
+failed and when the content check held it back, the last two with „Details“ to
+see why.
+
+**Details** are closed when a document opens, at every width, and closed again
+for the next one. On a wide view they stand beside the document; on a narrow one
+they rise from the bottom over it. Escape or × closes them.
+
+**Beside a conversation** the document starts at 320 px; a drawing starts at
+480 px, so there is room to measure. Drag the edge between 280 px and 960 px; the
+width is kept for next time. ⤢ opens the document as a page, and closing that
+page brings it back beside the conversation. On a phone there is no measuring:
+everything else of a drawing stays.
+
 The list view (`file-list-view.tsx`) shows each document with:
 
 - **Filename** (truncated if long)
@@ -773,7 +796,7 @@ Anmerkungen on it with **Anmerken** or in the **Prüfansicht**, exactly as on a
 plan. Its Anmerkungen show up wherever a PDF's do: the open count on its card,
 Offene Punkte, the Protokoll, and ARCHOS can answer and set them. A phone photo
 taken in portrait stands upright, for you and for ARCHOS alike. Other pictures
-(GIF, BMP, SVG, TIFF) keep the plain preview.
+(GIF, BMP, SVG, TIFF) show as the picture itself.
 
 ### Word, Excel and PowerPoint files
 
