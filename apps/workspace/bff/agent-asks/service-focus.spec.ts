@@ -79,6 +79,7 @@ const turnRequest = (): HeadlessTurnRequest => vi.mocked(runHeadlessTurn).mock.c
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubEnv('INTERNAL_API_TOKEN', 'internal-secret')
+  vi.stubEnv('REQUIRE_AUTH', 'true')
   vi.mocked(getAccessibleDocument).mockResolvedValue(plan as Document)
   vi.mocked(insertAsk).mockImplementation(async (values) => {
     const times = { createdAt: new Date(), updatedAt: new Date(), endedAt: null }
