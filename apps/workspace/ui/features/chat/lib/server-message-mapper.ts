@@ -62,12 +62,6 @@ function markedAt(mark: unknown): string | undefined {
   return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : undefined
 }
 
-function readPlanCheckRun(value: unknown): { checkId: string; title: string } | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const { checkId, title } = value as { checkId?: unknown; title?: unknown }
-  return typeof checkId === 'string' && typeof title === 'string' ? { checkId, title } : undefined
-}
-
 export const mapServerMessageToChatMessage = (message: ServerMessageInput): ChatMessage | null => {
   const mapped = mapStoredMessage(message)
   return mapped ? settleStoredConfidence(mapped) : null
@@ -141,10 +135,6 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
     ...(() => {
       const answerExcerpt = readStoredExcerpt(metadata.answerExcerpt)
       return answerExcerpt ? { answerExcerpt } : {}
-    })(),
-    ...(() => {
-      const run = readPlanCheckRun(metadata.planCheck)
-      return run ? { planCheckRun: run } : {}
     })(),
     ...(() => {
       const stages = sanitizeStages(metadata.stages)

@@ -27,9 +27,10 @@ def _spanned(before: dict[str, float], after: dict[str, float]) -> tuple[float, 
 
 def _cost(raw: dict[str, Any], names: tuple[str, ...], traces: set[str]) -> float | None:
     rows = [r for r in raw.get("langfuse", []) if r.get("name") in names and r["traceId"] in traces]
-    costs = [r["totalCost"] for r in rows if r.get("totalCost") is not None]
-    if costs:
-        return round(sum(costs), 6)
+    if any(r.get("totalCost") is None for r in rows):
+        return None
+    if rows:
+        return round(sum(r["totalCost"] for r in rows), 6)
     return 0.0 if raw.get("langfuse_checked") else None
 
 
@@ -56,10 +57,11 @@ def notice(raw: dict[str, Any], pages: int) -> Report:
     proposed = [a for a in raw.get("annotations", []) if _by_agent(a)]
     places = tuple(Place(a.get("page", 1), _box(a)) for a in proposed if all(k in a for k in "xywh"))
     traces = {r["traceId"] for r in raw.get("langfuse", []) if r.get("caused_by") == "notice"}
-    skipped = raw.get("notice_skipped")
-    reports = tuple(PageReport(page, "not_run" if skipped else "aligned", skipped) for page in range(1, pages + 1))
+    ran = bool(raw.get("notice_ran") or traces or proposed)
+    why = raw.get("notice_skipped") or (None if ran else "outcome not recorded")
+    reports = tuple(PageReport(page, "not_run" if why else "aligned", why) for page in range(1, pages + 1))
     cost = None if raw.get("notice_cost_unknown") else _cost(raw, COMPARE_MODELS, traces)
-    silent = () if proposed or skipped else (f"silent: no proposal by {raw.get('notice_checked_at')}",)
+    silent = () if proposed or why else (f"silent: no proposal by {raw.get('notice_checked_at')}",)
     return Report(raw["pair"], ENGINE_NOTICE, reports, places, cost_usd=cost, notes=silent)
 
 

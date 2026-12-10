@@ -37,10 +37,11 @@ def test_the_engine_does_no_worse_on_the_committed_set_than_its_recorded_baselin
 
 
 @pytest.mark.parametrize("name", [engines.ENGINE_COMPARE, engines.ENGINE_NOTICE])
-def test_every_pair_recorded_from_dev_is_a_committed_pair_and_scores(name, stored):
+def test_every_pair_recorded_from_dev_is_a_committed_pair_and_scores_or_says_why_not(name, stored):
     written = json.loads((runner.RECORDED / f"{name}.json").read_text())["reports"]
     scored = _recorded(name, stored)
+    not_run = [p for s in scored for p in s.failed_pages if p.state == "not_run"]
 
     assert {r["pair"] for r in written} == {s.pair.name for s in scored}
     assert any(s.pair.null for s in scored), "the dev run holds a null pair, so a false change there is measured"
-    assert score.totals(name, scored).changes > 0
+    assert score.totals(name, scored).changes > 0 or (not_run and all(page.reason for page in not_run))

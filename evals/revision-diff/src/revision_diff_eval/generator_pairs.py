@@ -15,13 +15,13 @@ from revision_diff_eval.golden import Share
 
 SOURCE = "generator"
 DEV_DOCUMENT = "1ff98258-d47c-4636-9d9c-81149342c013"
-GENERATOR = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "plan_checks" / "generate_fixture.py"
+GENERATOR = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "drawing_sheets" / "generate_fixture.py"
 TEXT_PT = 7.0
 
 
 @cache
 def generator() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("plan_checks_fixture", GENERATOR)
+    spec = importlib.util.spec_from_file_location("drawing_sheets_fixture", GENERATOR)
     assert spec is not None and spec.loader is not None, GENERATOR
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module

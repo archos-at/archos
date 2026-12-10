@@ -117,7 +117,7 @@ class Plan:
         placed = {number: _text_quads(self.page(number)) for number in range(1, len(self) + 1)}
         written = self._written()
         again = Plan.open(written)
-        if not any(again._put_texts_back(number, quads) for number, quads in placed.items()):
+        if not any([again._put_texts_back(number, quads) for number, quads in placed.items()]):
             return written
         rewritten = again._written()
         check = Plan.open(rewritten)

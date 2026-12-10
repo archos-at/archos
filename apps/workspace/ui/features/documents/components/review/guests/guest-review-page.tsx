@@ -92,7 +92,6 @@ function GuestReview({ session }: { session: GuestSessionView }): JSX.Element {
       focusRequest={focusRequest}
       popoutHref={null}
       protocolFiling={null}
-      planCheck={null}
       projectId={null}
     />
   )

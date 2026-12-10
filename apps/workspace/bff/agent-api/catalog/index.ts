@@ -16,7 +16,6 @@ import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
-import { planCheckOperations } from './plan-checks'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
@@ -44,7 +43,6 @@ export type OperationName = (
   | typeof sheetRevisionOperations
   | typeof drawingReviewOperations
   | typeof reviewMeetingOperations
-  | typeof planCheckOperations
   | typeof sitePhotoOperations
   | typeof conversationsOperations
   | typeof consultOperations
@@ -78,7 +76,6 @@ const unordered: readonly AgentOperation[] = [
   ...sheetRevisionOperations,
   ...drawingReviewOperations,
   ...reviewMeetingOperations,
-  ...planCheckOperations,
   ...sitePhotoOperations,
   ...conversationsOperations,
   ...consultOperations,

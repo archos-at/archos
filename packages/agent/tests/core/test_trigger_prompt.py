@@ -121,12 +121,3 @@ def test_a_new_document_check_says_what_woke_it_and_has_no_anmerkung():
     assert "`check-1`" in block
     assert "canvas__reply" not in block
     assert "do not wait" in block
-
-
-def test_a_plan_check_says_who_started_it_and_where_to_read_it():
-    trigger = TurnTrigger(kind="plan_check", event_id="check-2")
-    block = trigger_block(_state(trigger=trigger), [tool["name"] for tool in CANVAS])
-
-    assert "Anna Weber started a plan check" in block
-    assert "plan-check-get" in block
-    assert "`check-2`" in block

@@ -88,10 +88,6 @@ _TRIGGER_EVENTS = {
     "assigned": "assigned an Anmerkung to you",
     "agent_consult": "asked you through a connected agent (such as Claude or Cursor)",
     "new_document": "uploaded a new document that has just been indexed, and this check was queued for it",
-    "plan_check": (
-        "started a plan check and handed it to you; its id is the event below. Read it with plan-check-get "
-        "and work it as the office's skill for running a plan check says"
-    ),
 }
 
 

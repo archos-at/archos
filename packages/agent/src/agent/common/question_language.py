@@ -64,7 +64,7 @@ class QuestionLanguage(NamedTuple):
 
 UNDECIDED = QuestionLanguage(code=DEFAULT_LANGUAGE, confidence=0.0)
 
-SENDER_WRITTEN_TRIGGERS = frozenset({"new_document", "plan_check"})
+SENDER_WRITTEN_TRIGGERS = frozenset({"new_document"})
 
 
 @functools.cache

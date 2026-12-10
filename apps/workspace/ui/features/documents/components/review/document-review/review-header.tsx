@@ -1,14 +1,13 @@
 'use client'
 
 import { type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react'
-import { ExternalLink, Link2, MoreHorizontal, PanelRight, ScanSearch, TableProperties, UserPlus, X } from 'lucide-react'
+import { ExternalLink, Link2, MoreHorizontal, PanelRight, ScanSearch, UserPlus, X } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import { hasLiveMarks, openMarksLabel, openMarksShortLabel } from '../../open-marks-chip'
 import type { useReviewList } from '../review-list'
@@ -28,10 +27,8 @@ export function ReviewHeader({
   copyText,
   list,
   exportMenu,
-  planCheckAction = null,
   walkProposals,
   agentOffered,
-  onRoomSchedule,
   onInvite,
   revisionMenu = null,
   changesControl = null,
@@ -50,10 +47,8 @@ export function ReviewHeader({
   copyText: (text: string) => void
   list: ReturnType<typeof useReviewList>
   exportMenu: ReactNode
-  planCheckAction?: ReactNode
   walkProposals: () => void
   agentOffered: boolean
-  onRoomSchedule?: () => void
   /** Starts a review round, or invites into the open one. */
   onInvite?: () => void
   /** "Revision 4 ▾": the revisions of this sheet. */
@@ -65,7 +60,6 @@ export function ReviewHeader({
   sheetMore?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const schedule = useTranslations(roomScheduleCopy)
   const { locale } = useLocale()
   const { room } = review
   const { beside: listBeside } = list
@@ -99,9 +93,6 @@ export function ReviewHeader({
             },
           },
         ]
-      : []),
-    ...(onRoomSchedule
-      ? [{ type: 'item' as const, id: 'schedule', label: schedule('action'), icon: TableProperties, testId: 'review-room-schedule', attr: 'review-room-schedule', onSelect: onRoomSchedule }]
       : []),
   ]
   return (
@@ -155,7 +146,6 @@ export function ReviewHeader({
           </span>
         )}
         {meeting ? meeting.people : !sheet && <Presence review={review} following={following} onFollow={setFollowing} />}
-        {planCheckAction}
         {listBeside && !sheet && exportMenu}
         {agentOffered && <AgentReview review={review} onWalk={walkProposals} primary={sheet} />}
         {onInvite && !meeting && (

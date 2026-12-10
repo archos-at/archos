@@ -58,7 +58,7 @@ def table(results: dict[str, list[score.PairScore]]) -> str:
         ("guarded changes found", lambda t: f"{t.guarded_found}/{t.guarded} ({_cell(t.guarded_recall, '.0%')})"),
         (
             "guard named on what was found",
-            lambda t: f"{t.guard_named}/{t.guarded}" if t.engine in guarding else "names none",
+            lambda t: f"{t.guard_named}/{t.guarded_found}" if t.engine in guarding else "names none",
         ),
         ("false changes per sheet", lambda t: f"{_cell(t.false_per_sheet, '.2f')} ({t.false_places})"),
         (
@@ -169,7 +169,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         dev_runs.record(args.raw, args.out, pages)
         print(f"recorded {sorted(p.name for p in args.out.glob('*.json'))} in {args.out}")
     else:
-        recorded = args.recorded if args.recorded is not None else (RECORDED if args.pairs == COMMITTED else None)
+        recorded = args.recorded if args.recorded is not None else (RECORDED if args.pairs.resolve() == COMMITTED.resolve() else None)
         results = run(golden.load(args.pairs), recorded)
         print(table(results))
         print("\nBars:\n" + bars(results))

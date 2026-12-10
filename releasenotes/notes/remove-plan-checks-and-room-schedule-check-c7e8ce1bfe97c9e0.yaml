@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-10
+deprecations:
+  - >
+    „Abgleichen“ in Dateien and in the review, and „Mit Raumbuch abgleichen“, are gone,
+    with the checks they started and the findings those checks marked. Comparing a
+    drawing with an older Fassung stays under „Vergleichen mit …“.

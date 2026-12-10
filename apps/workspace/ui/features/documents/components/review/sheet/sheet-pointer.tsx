@@ -31,7 +31,6 @@ export interface SheetPointerView {
   picking: boolean
   trace: Trace | null
   value: string | null
-  differences: ReadonlyArray<{ number: number; box: ShareBox; active: boolean }>
 }
 
 const share = (element: HTMLElement, event: { clientX: number; clientY: number }): PagePoint | null => {
@@ -217,22 +216,6 @@ export function SheetPointer({
           </span>
         )
       })}
-      {view.differences.map(({ number, box, active }) => (
-        <span
-          key={number}
-          aria-hidden
-          data-testid="sheet-difference"
-          className={cn(
-            'border-paper-ink pointer-events-none absolute z-20 rounded-[2px] border-2 border-dashed',
-            active && 'border-solid'
-          )}
-          style={{ left: box[0] * size.width - 4, top: box[1] * size.height - 4, width: box[2] * size.width + 8, height: box[3] * size.height + 8 }}
-        >
-          <span className="bg-paper-ink text-paper-ink-foreground text-meta absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full font-medium tabular-nums">
-            {number}
-          </span>
-        </span>
-      ))}
       {traced && view.value && (
         <MeasureLabel x={lx} y={ly} surface="paper" className="z-30" data-testid="sheet-trace-value">
           {view.value}
