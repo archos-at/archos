@@ -5,7 +5,7 @@ import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
-import { documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { revisionChanges } from '@/lib/db/schema/revision-changes'
 import { revisionComparisons } from '@/lib/db/schema/revision-comparisons'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
@@ -39,12 +39,12 @@ export interface NarrowingResult {
   complete: boolean
 }
 
-interface Candidate {
+type Candidate = {
   id: string
   organization_id: string
   created_by: string
   kind: string
-  shape: string
+  shape: DocumentAnnotationRow['shape']
   status: string
   page: number
   x: number
@@ -135,6 +135,7 @@ async function keepAsDefect(tx: DbTransaction, row: Candidate): Promise<void> {
     .set({
       kind: 'defect',
       change: null,
+      foundAt: null,
       acceptedBy: sql`coalesce(${documentAnnotations.acceptedBy}, ${documentAnnotations.createdBy})`,
       acceptedAt: sql`coalesce(${documentAnnotations.acceptedAt}, ${documentAnnotations.createdAt})`,
       updatedAt: new Date(),
