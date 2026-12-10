@@ -19,6 +19,7 @@ vi.mock('./repository', () => ({
   correctionsToCarry: vi.fn(async () => []),
   correctRoom: vi.fn(),
   findStoredRoom: vi.fn(),
+  finishCarry: vi.fn(),
   finishRoomPage: vi.fn(),
   listRoomPages: vi.fn(async () => []),
   listRoomsOfPages: vi.fn(async () => []),
@@ -40,6 +41,7 @@ import {
   correctionsToCarry,
   correctRoom,
   findStoredRoom,
+  finishCarry,
   finishRoomPage,
   listRoomPages,
   listRoomsOfPages,
@@ -98,6 +100,11 @@ const page = (overrides: Partial<DocumentRoomPageRow> = {}): DocumentRoomPageRow
   trigger: 'opened',
   startedAt: new Date('2026-12-01T10:00:00Z'),
   readAt: new Date('2026-12-01T10:00:04Z'),
+  roomsGeneration: 1,
+  roomsCalibrations: '',
+  carryFrom: null,
+  attempts: 0,
+  retryAt: null,
   ...overrides,
 })
 
@@ -178,7 +185,7 @@ describe('listing the rooms of a drawing', () => {
   })
 
   it('says a page is stale once the scale of the page changed since it was read', async () => {
-    vi.mocked(listRoomPages).mockResolvedValue([page({ calibrations: 'cal-a' })])
+    vi.mocked(listRoomPages).mockResolvedValue([page({ calibrations: 'cal-a', roomsCalibrations: 'cal-a' })])
     vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room(), correction: null }])
     vi.mocked(listDrawingCalibrations).mockResolvedValue([{ id: 'cal-b' }] as never)
     const listed = await listRooms(session(), DOC_ID, { page: 1 })
@@ -239,7 +246,7 @@ describe('reading the rooms of a page', () => {
     vi.mocked(measureOnReadDocument).mockRejectedValue(new UpstreamError('the engine is away'))
     vi.mocked(finishRoomPage).mockResolvedValue({ page: page({ state: 'failed' }), rooms: [] })
     await readRooms(session(), DOC_ID, { page: 1 })
-    expect(vi.mocked(finishRoomPage).mock.calls[0][2]).toMatchObject({ state: 'failed', reason: 'the engine is away' })
+    expect(vi.mocked(finishRoomPage).mock.calls[0][2]).toMatchObject({ state: 'failed', reason: 'the engine is away', retryable: true })
   })
 
   it('marks the page failed and passes on an error it does not expect', async () => {
@@ -247,11 +254,11 @@ describe('reading the rooms of a page', () => {
     vi.mocked(measureOnReadDocument).mockRejectedValue(new Error('boom'))
     vi.mocked(finishRoomPage).mockResolvedValue(null)
     await expect(readRooms(session(), DOC_ID, { page: 1 })).rejects.toThrow('boom')
-    expect(vi.mocked(finishRoomPage).mock.calls[0][2]).toMatchObject({ state: 'failed' })
+    expect(vi.mocked(finishRoomPage).mock.calls[0][2]).toMatchObject({ state: 'failed', retryable: false })
   })
 
   it('applies a person’s correction again to the same room of a reading again', async () => {
-    const again = page({ generation: 2, calibrations: 'cal-b' })
+    const again = page({ generation: 2, calibrations: 'cal-b', roomsGeneration: 2, roomsCalibrations: 'cal-b', carryFrom: 1 })
     vi.mocked(claimRoomPage).mockResolvedValue({ claimed: true, row: page({ state: 'reading', readAt: null, generation: 2 }) })
     vi.mocked(measureOnReadDocument)
       .mockResolvedValueOnce({ rooms: { rooms: [detected('1.01', [0.2, 0.2])], scales: [], capped: false } })
@@ -269,7 +276,30 @@ describe('reading the rooms of a page', () => {
       expect.objectContaining({ roomId: 'room-new', carriedFrom: 'correction-old', measurement: expect.objectContaining({ value: 48.1 }) }),
       null
     )
+    expect(finishCarry).toHaveBeenCalledWith(expect.anything(), again)
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ properties: { again: true } })
+  })
+
+  it('takes up a carry that stopped halfway when the page is opened next, without reading it again', async () => {
+    const pending = page({ generation: 2, roomsGeneration: 2, carryFrom: 1 })
+    vi.mocked(claimRoomPage).mockResolvedValue({ claimed: false, row: pending })
+    vi.mocked(measureOnReadDocument).mockResolvedValue({ measurement: measurement(48.1) })
+    vi.mocked(listRoomPages).mockResolvedValue([pending])
+    vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room({ id: 'room-new', generation: 2 }), correction: null }])
+    vi.mocked(correctionsToCarry).mockResolvedValue([correction({ id: 'correction-old' })])
+    vi.mocked(correctRoom).mockResolvedValue({ room: room(), correction: correction() })
+
+    await readRooms(session(), DOC_ID, { page: 1 })
+
+    expect(correctRoom).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ carriedFrom: 'correction-old' }), null)
+    expect(finishCarry).toHaveBeenCalledWith(expect.anything(), pending)
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+
+  it('leaves a carry to the read that holds the page', async () => {
+    vi.mocked(claimRoomPage).mockResolvedValue({ claimed: false, row: page({ state: 'reading', readAt: null, generation: 3, roomsGeneration: 2, carryFrom: 1 }) })
+    await readRooms(session(), DOC_ID, { page: 1 })
+    expect(correctionsToCarry).not.toHaveBeenCalled()
   })
 })
 

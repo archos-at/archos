@@ -69,7 +69,13 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
 
   const of = (documentId = ids.document, versionId = ids.version) => ({ organizationId: ORG, documentId, versionId })
   const member = () => readers.memberReader(USER)
-  const READ = { state: 'read' as const, scales: [], modelRead: false, capped: false, reason: null }
+  const READ = { state: 'read' as const, scales: [], modelRead: false, capped: false, reason: null, retryable: false }
+  const AWAY = { ...READ, state: 'failed' as const, reason: 'unreachable', retryable: true }
+  const shown = async (page: number) =>
+    (await repo.listRoomsOfPages(of(), await repo.listRoomPages(of(), member(), page), member())).map((found) => [
+      found.room.id,
+      found.correction?.id ?? null,
+    ])
 
   const room = (label: string, at: [number, number]): import('./repository').NewRoom => ({
     label,
@@ -199,11 +205,63 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
     expect(stored.map((found) => found.room.label)).toEqual(['3.02'])
   })
 
-  it('reads a failed page again', async () => {
-    const claim = await repo.claimRoomPage(of(), { page: 4, calibrations: '', trigger: 'opened' }, member())
-    await repo.finishRoomPage(of(), claim.row, { ...READ, state: 'failed', reason: 'unreachable' }, [])
-    const again = await repo.claimRoomPage(of(), { page: 4, calibrations: '', trigger: 'opened' }, member())
-    expect(again).toMatchObject({ claimed: true, row: { generation: 2, reason: null } })
+  it('reads a failed page again only while the engine was away, each time after a longer wait, and then stops', async () => {
+    const claimAt = (at: number) => repo.claimRoomPage(of(), { page: 4, calibrations: '', trigger: 'opened' }, member(), at)
+    let at = Date.now()
+    let claim = await claimAt(at)
+    for (const wait of repo.RETRY_AFTER_MS) {
+      const failed = await repo.finishRoomPage(of(), claim.row, AWAY, [], at)
+      expect(failed?.page.retryAt?.getTime()).toBe(at + wait)
+      expect((await claimAt(at + wait - 1000)).claimed).toBe(false)
+      at += wait
+      claim = await claimAt(at)
+      expect(claim).toMatchObject({ claimed: true, row: { reason: null, retryAt: null } })
+    }
+    const last = await repo.finishRoomPage(of(), claim.row, AWAY, [], at)
+    expect(last?.page).toMatchObject({ attempts: repo.RETRY_AFTER_MS.length + 1, retryAt: null })
+    expect((await claimAt(at + 86_400_000)).claimed).toBe(false)
+    expect((await repo.claimRoomPage(of(), { page: 4, calibrations: 'cal-a', trigger: 'scale' }, member())).row).toMatchObject({
+      state: 'reading',
+      attempts: 0,
+    })
+  })
+
+  it('does not read again a page the engine answered with nothing it could use, until its scale changes', async () => {
+    const claim = await repo.claimRoomPage(of(), { page: 10, calibrations: '', trigger: 'opened' }, member())
+    await repo.finishRoomPage(of(), claim.row, { ...AWAY, reason: 'no rooms', retryable: false }, [])
+    const later = Date.now() + 86_400_000
+    expect((await repo.claimRoomPage(of(), { page: 10, calibrations: '', trigger: 'opened' }, member(), later)).claimed).toBe(false)
+    expect((await repo.claimRoomPage(of(), { page: 10, calibrations: 'cal-a', trigger: 'scale' }, member())).claimed).toBe(true)
+  })
+
+  it('keeps showing the last rooms read while a reading again runs or fails, and carries their corrections on', async () => {
+    const { rooms } = await readPage(11, ['11.01'])
+    const fix = await repo.correctRoom(of(), correction(rooms[0].id, '11.01'), null)
+    if (fix === 'conflict') throw new Error('the correction conflicted')
+    const failing = await repo.claimRoomPage(of(), { page: 11, calibrations: 'cal-a', trigger: 'scale' }, member())
+    expect(await shown(11)).toEqual([[rooms[0].id, fix.correction.id]])
+    await repo.finishRoomPage(of(), failing.row, AWAY, [])
+    expect(await shown(11)).toEqual([[rooms[0].id, fix.correction.id]])
+
+    const again = await readPage(11, ['11.01'], 'cal-b')
+    expect(again.page).toMatchObject({ generation: 3, roomsGeneration: 3, roomsCalibrations: 'cal-b', carryFrom: 1 })
+    expect((await repo.correctionsToCarry(of(), again.page, member())).map((row) => row.id)).toEqual([fix.correction.id])
+  })
+
+  it('refuses a correction of a room a reading again replaced, and undoing one there', async () => {
+    const { rooms } = await readPage(12, ['12.01'])
+    const fix = await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), null)
+    if (fix === 'conflict') throw new Error('the correction conflicted')
+    await readPage(12, ['12.01'], 'cal-a')
+    expect(await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), null)).toBe('conflict')
+    expect(await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), 2)).toBe('conflict')
+    expect(
+      await repo.revertRoomCorrection(
+        of(),
+        { roomId: rooms[0].id, correctionId: fix.correction.id, expectedRevision: null, revertedBy: USER },
+        member()
+      )
+    ).toBe('conflict')
   })
 
   it('keeps a correction apart from the reading, refuses a stale revision, and undoes only the newest one', async () => {
@@ -248,15 +306,19 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
     )
 
     const again = await readPage(6, ['6.01', '6.02'], 'cal-b')
+    expect(again.page.carryFrom).toBe(1)
     const carried = await repo.correctionsToCarry(of(), again.page, member())
     expect(carried.map((row) => row.id)).toEqual([kept.correction.id])
 
-    const applied = await repo.correctRoom(
-      of(),
-      { ...correction(again.rooms[0].id, '6.01'), carriedFrom: kept.correction.id },
-      null
-    )
-    expect(applied).toMatchObject({ correction: { carriedFrom: kept.correction.id, carryOutcome: 'applied' } })
+    const carry = () =>
+      repo.correctRoom(of(), { ...correction(again.rooms[0].id, '6.01'), carriedFrom: kept.correction.id }, null)
+    expect(await carry()).toMatchObject({ correction: { carriedFrom: kept.correction.id, carryOutcome: 'applied' } })
+    expect(await carry()).toBe('conflict')
+    expect(await repo.correctionsToCarry(of(), again.page, member())).toEqual([])
+
+    await repo.finishCarry(of(), again.page)
+    const [after] = await repo.listRoomPages(of(), member(), 6)
+    expect(after.carryFrom).toBeNull()
   })
 
   it('shows a held document’s rooms only to those the document is not held from', async () => {
@@ -283,6 +345,18 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
         )
       )
     ).toBe('document_room_pages_document_fk')
+  })
+
+  it('refuses a read page that waits for a retry', async () => {
+    expect(
+      await refusal(() =>
+        inOrg(ORG, () =>
+          db.execute(sql`
+            insert into document_room_pages (organization_id, document_id, version_id, page, state, trigger, read_at, retry_at)
+            values (${ORG}, ${ids.document}::uuid, ${ids.version}::uuid, 13, 'read', 'opened', now(), now())`)
+        )
+      )
+    ).toBe('document_room_pages_retry_failed')
   })
 
   it('refuses a page whose state and reading time disagree', async () => {

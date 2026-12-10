@@ -6,7 +6,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { FEATURE_FLAGS, isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
 import type { Document } from '@/lib/db/schema/documents'
-import type { DocumentRoomPageRow } from '@/lib/db/schema/document-rooms'
+import type { DocumentRoomCorrectionRow, DocumentRoomPageRow } from '@/lib/db/schema/document-rooms'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import type { DocumentReader } from '@/lib/documents/visibility'
@@ -23,6 +23,7 @@ import {
   correctionsToCarry,
   correctRoom,
   findStoredRoom,
+  finishCarry,
   finishRoomPage,
   listRoomPages,
   listRoomsOfPages,
@@ -93,7 +94,7 @@ function pageView(row: DocumentRoomPageRow, rooms: readonly StoredRoom[], calibr
   return {
     page: row.page,
     state: row.state,
-    stale: row.state !== 'reading' && row.calibrations !== calibrations,
+    stale: row.roomsCalibrations !== null && row.roomsCalibrations !== calibrations,
     scales: row.scales,
     read: row.modelRead,
     capped: row.capped,
@@ -161,7 +162,17 @@ async function readPage(session: AuthorizedSession, doc: Document, page: number)
 
 async function carryCorrections(session: AuthorizedSession, opened: Opened, page: DocumentRoomPageRow): Promise<number> {
   const previous = await correctionsToCarry(opened.version, page, opened.reader)
-  if (previous.length === 0) return 0
+  const carried = previous.length === 0 ? 0 : await carryOnto(session, opened, page, previous)
+  await finishCarry(opened.version, page)
+  return carried
+}
+
+async function carryOnto(
+  session: AuthorizedSession,
+  opened: Opened,
+  page: DocumentRoomPageRow,
+  previous: readonly DocumentRoomCorrectionRow[]
+): Promise<number> {
   const { rooms } = (await listed(session, opened, page.page)).pages[0] ?? { rooms: [] }
   let carried = 0
   for (const old of previous) {
@@ -195,7 +206,10 @@ export async function readRooms(
     { page: request.page, calibrations, trigger: request.trigger },
     opened.reader
   )
-  if (!claim.claimed) return listed(session, opened, request.page)
+  if (!claim.claimed) {
+    if (claim.row.carryFrom !== null && claim.row.state !== 'reading') await carryCorrections(session, opened, claim.row)
+    return listed(session, opened, request.page)
+  }
   const started = Date.now()
   let answer: MeasureResponse | Error
   try {
@@ -206,7 +220,7 @@ export async function readRooms(
   }
   const rooms = 'rooms' in answer ? answer.rooms.rooms.map(newRoom) : []
   const finished = await finishRoomPage(opened.version, claim.row, outcomeOf(answer), rooms)
-  if (finished && finished.page.generation > 1) await carryCorrections(session, opened, finished.page)
+  if (finished && finished.page.carryFrom !== null) await carryCorrections(session, opened, finished.page)
   if (finished) {
     captureServer({
       event: 'document_rooms_read',

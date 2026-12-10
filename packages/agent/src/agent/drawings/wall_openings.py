@@ -40,10 +40,15 @@ def openings(walls: list[Wall], metres: float, dashed: np.ndarray) -> list[Wall]
     out = []
     for members in groups:
         members.sort(key=lambda wall: wall.along[0])
-        pairs = zip(members, members[1:], strict=False)
+        pairs = [(a, b) for a, b in zip(members, members[1:], strict=False) if not (_stub(a) and _stub(b))]
         found = [_opening_between(a, b, (walls, tree), dashed, metres) for a, b in pairs]
         out.extend(opening for opening in found if opening is not None)
     return out
+
+
+def _stub(wall: Wall) -> bool:
+    """Shorter than it is thick: a doorway's two caps or a wall's end seen across, never a piece of a wall's line."""
+    return not wall.curved and wall.length_m < wall.thickness_m
 
 
 def _opening_between(

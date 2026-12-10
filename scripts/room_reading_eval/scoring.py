@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import re
+import statistics
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
@@ -15,6 +17,9 @@ from scripts.room_reading_eval.labels import TrueRoom
 
 RIGHT_IOU = 0.95
 SAME_ROOM_IOU = 0.5
+AREA_ERROR = 0.01  # the stated area within 1 % of the truth
+AREA_SPREAD = 0.02  # and its interval at most 2 % of the truth wide
+SCALE_ERROR = 0.01
 
 
 @dataclass(frozen=True)
@@ -25,6 +30,7 @@ class Found:
     value_m2: float | None = None
     low_m2: float | None = None
     high_m2: float | None = None
+    scale: float | None = None  # the ratio the area was measured at, 100.0 for 1:100
 
     @property
     def in_sum(self) -> bool:
@@ -38,6 +44,7 @@ class Found:
             "value_m2": self.value_m2,
             "low_m2": self.low_m2,
             "high_m2": self.high_m2,
+            "scale": self.scale,
         }
 
     @classmethod
@@ -49,6 +56,7 @@ class Found:
             raw.get("value_m2"),
             raw.get("low_m2"),
             raw.get("high_m2"),
+            raw.get("scale"),
         )
 
 
@@ -96,11 +104,22 @@ class Verdict:
         return self.found is not None and self.iou >= RIGHT_IOU
 
     @property
+    def area_error(self) -> float | None:
+        if self.found is None or self.found.value_m2 is None:
+            return None
+        return abs(self.found.value_m2 - self.outline.area_m2) / self.outline.area_m2
+
+    @property
+    def area_close(self) -> bool:
+        error = self.area_error
+        return error is not None and error <= AREA_ERROR
+
+    @property
     def area_right(self) -> bool:
         found = self.found
-        if found is None or found.low_m2 is None or found.high_m2 is None:
+        if not self.area_close or found is None or found.low_m2 is None or found.high_m2 is None:
             return False
-        return found.low_m2 <= self.outline.area_m2 <= found.high_m2
+        return found.high_m2 - found.low_m2 <= AREA_SPREAD * self.outline.area_m2
 
     @property
     def label_right(self) -> bool:
@@ -127,8 +146,12 @@ class Verdict:
         if not self.outline_right:
             reasons.append(f"outline IoU {self.iou:.2f}")
         if not self.area_right:
-            interval = "no area" if found.low_m2 is None else f"{found.low_m2:.2f} to {found.high_m2:.2f}"
-            reasons.append(f"true {self.outline.area_m2:.2f} m2, stated {interval}")
+            stated = (
+                "no area"
+                if found.value_m2 is None or found.low_m2 is None
+                else f"{found.value_m2:.2f} ({found.low_m2:.2f} to {found.high_m2:.2f})"
+            )
+            reasons.append(f"true {self.outline.area_m2:.2f} m2, stated {stated}")
         if not self.label_right:
             reasons.append(f"label {found.label!r}")
         if not self.name_right:
@@ -143,6 +166,12 @@ class PageScore:
     extra: list[Found] = field(default_factory=list)
     refused: str | None = None
     seconds: dict[str, float] = field(default_factory=dict)
+    scale: float | None = None  # the scale the reader found without a calibration
+
+    @property
+    def scale_right(self) -> bool:
+        true = self.page.scale
+        return true is not None and self.scale is not None and abs(self.scale - true) <= SCALE_ERROR * true
 
     @property
     def required(self) -> list[Verdict]:
@@ -164,8 +193,20 @@ class PageScore:
         return self.page.kind != "rooms" and self.refused == self.page.kind
 
 
-def score(page: Page, found: list[Found] | None, refused: str | None, seconds: dict[str, float]) -> PageScore:
-    result = PageScore(page, refused=refused, seconds=seconds)
+def found_scale(found: list[Found]) -> float | None:
+    """The scale most measured rooms of a page were measured at; None when none was measured."""
+    ratios = Counter(round(item.scale, 1) for item in found if item.in_sum and item.scale)
+    return ratios.most_common(1)[0][0] if ratios else None
+
+
+def score(
+    page: Page,
+    found: list[Found] | None,
+    refused: str | None,
+    seconds: dict[str, float],
+    scale: float | None = None,
+) -> PageScore:
+    result = PageScore(page, refused=refused, seconds=seconds, scale=scale)
     if found is None:
         result.verdicts = [Verdict(room, None) for room in page.rooms]
         return result
@@ -197,16 +238,24 @@ class Totals:
     right: int = 0
     outline_right: int = 0
     area_right: int = 0
+    area_close: int = 0
     named_right: int = 0
     missed: int = 0
     non_rooms_in_sum: int = 0
     pages_with_non_rooms: int = 0
     refusals_right: int = 0
     refusals: int = 0
+    scales: int = 0
+    scales_right: int = 0
+    errors: list[float] = field(default_factory=list)
 
     @property
     def share_right(self) -> float | None:
         return self.right / self.rooms if self.rooms else None
+
+    @property
+    def median_error(self) -> float | None:
+        return statistics.median(self.errors) if self.errors else None
 
 
 def totals(scores: list[PageScore]) -> Totals:
@@ -220,6 +269,10 @@ def totals(scores: list[PageScore]) -> Totals:
         out.right += page.count("right")
         out.outline_right += page.count("outline_right")
         out.area_right += page.count("area_right")
+        out.area_close += page.count("area_close")
+        out.errors += [error for verdict in page.required if (error := verdict.area_error) is not None]
+        out.scales += 1
+        out.scales_right += int(page.scale_right)
         out.named_right += sum(1 for v in page.required if v.label_right and v.name_right)
         out.missed += page.missed
         out.non_rooms_in_sum += page.non_rooms_in_sum

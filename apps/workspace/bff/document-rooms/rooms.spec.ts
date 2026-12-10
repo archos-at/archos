@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { UpstreamError } from '@/lib/api/errors'
+import { ServiceUnavailableError, UpstreamError } from '@/lib/api/errors'
 import type { DocumentRoomCorrectionRow, DocumentRoomRow } from '@/lib/db/schema/document-rooms'
 import type { DetectedRoom, TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { newRoom, outcomeOf, roomView, sameRoom, scaleStateOf } from './rooms'
@@ -128,6 +128,7 @@ describe('the outcome of a reading', () => {
       modelRead: true,
       capped: false,
       reason: null,
+      retryable: false,
     })
   })
 
@@ -143,6 +144,13 @@ describe('the outcome of a reading', () => {
   it('fails with the reason the service gave, cut to what the row holds', () => {
     expect(outcomeOf(new UpstreamError('x'.repeat(1500)))).toMatchObject({ state: 'failed' })
     expect(outcomeOf(new UpstreamError('x'.repeat(1500))).reason).toHaveLength(1000)
+  })
+
+  it('tries again later only when the engine was away, never after an answer it could not use', () => {
+    expect(outcomeOf(new UpstreamError('away')).retryable).toBe(true)
+    expect(outcomeOf(new ServiceUnavailableError('busy')).retryable).toBe(true)
+    expect(outcomeOf(new Error('boom')).retryable).toBe(false)
+    expect(outcomeOf({ noNumber: { code: 'other', reason: 'r', remedy: '', scaleState: null, candidates: [] } }).retryable).toBe(false)
   })
 })
 
