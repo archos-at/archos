@@ -23,8 +23,8 @@ from agent.common.prompt_store import ResolvedPrompt
 from agent.common.prompt_store import git_blob_version
 from agent.common.prompt_store import prompt_store
 from agent.common.question_language import answer_language_line
+from agent.common.question_language import question_language
 from agent.common.question_language import trace_metadata as question_language_metadata
-from agent.common.question_language import turn_language
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.core.deep.context import ChatTurnContext
@@ -123,10 +123,10 @@ def resolve_static_block() -> ResolvedPrompt:
     return resolved
 
 
-async def stamp_static_prompt_for_turn(messages: Sequence[BaseMessage] = (), trigger_kind: str | None = None) -> str:
+async def stamp_static_prompt_for_turn(messages: Sequence[BaseMessage] = ()) -> str:
     static_text = await asyncio.to_thread(lambda: render_static_block(resolve_static_block().text))
     record_static_prompt_metadata()
-    record_trace_metadata(**question_language_metadata(turn_language(messages, trigger_kind)))
+    record_trace_metadata(**question_language_metadata(question_language(messages)))
     return static_text
 
 
@@ -257,13 +257,8 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     return f"{NOTE_OPEN}\n{body}\n{NOTE_CLOSE}"
 
 
-def _trigger_kind(context: ChatTurnContext) -> str | None:
-    trigger = getattr(context.turn, "trigger", None)
-    return trigger.kind if trigger is not None else None
-
-
-def with_answer_language(note: str, question: BaseMessage, trigger_kind: str | None = None) -> str:
-    line = answer_language_line(turn_language([question], trigger_kind))
+def with_answer_language(note: str, question: BaseMessage) -> str:
+    line = answer_language_line(question_language([question]))
     return note if line is None else f"{note.rstrip()}\n\n{line}"
 
 
@@ -278,7 +273,7 @@ def turn_messages(
     context.extras[OFFICE_KEY] = delivered[0] if delivered else current
     changed = bool(delivered) and delivered[-1] != current
     note = HumanMessage(
-        content=with_answer_language(render_turn_note(context, tool_names), question, _trigger_kind(context)),
+        content=with_answer_language(render_turn_note(context, tool_names), question),
         additional_kwargs={TURN_NOTE_TAG: True} if delivered else {TURN_NOTE_TAG: True, OFFICE_TAG: current},
     )
     return [*head_messages(context, stored), *([office_update(current)] if changed else []), note, question]
@@ -290,7 +285,7 @@ async def prepare_turn(
     question: HumanMessage,
     tool_names: Sequence[str] = (),
 ) -> list[BaseMessage]:
-    context.extras[STATIC_KEY] = await stamp_static_prompt_for_turn([question], _trigger_kind(context))
+    context.extras[STATIC_KEY] = await stamp_static_prompt_for_turn([question])
     return turn_messages(context, stored, question, tool_names)
 
 
