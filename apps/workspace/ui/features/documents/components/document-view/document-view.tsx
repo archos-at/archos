@@ -26,7 +26,7 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   const root = useRef<HTMLDivElement | null>(null)
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
-  const { stepBack } = state.plan
+  const { stepBack } = state
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div

@@ -33,11 +33,20 @@ const VISUAL_CONTENT_TYPES = ['drawing', 'image', 'chart']
 
 function useDetailsPanel(fileId: string) {
   const [open, setOpen] = useState(false)
+  const detailsPanel = useRef<HTMLElement | null>(null)
   useEffect(() => {
     setOpen(false)
   }, [fileId])
   const openDetails = useCallback(() => setOpen(true), [])
-  return { detailsOpen: open, setDetailsOpen: setOpen, openDetails }
+  const closeDetails = useCallback(() => {
+    const word = detailsPanel.current
+      ?.closest('[data-testid="document-view"]')
+      ?.querySelector<HTMLElement>('[data-testid="document-view-details-toggle"]')
+    setOpen(false)
+    requestAnimationFrame(() => word?.focus())
+  }, [])
+  const focusInDetails = useCallback(() => detailsPanel.current?.contains(document.activeElement) ?? false, [])
+  return { detailsOpen: open, setDetailsOpen: setOpen, openDetails, closeDetails, detailsPanel, focusInDetails }
 }
 
 export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayout) {
@@ -84,7 +93,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const chatHosted = useFilePreviewStore(
     (state) => state.file?.id === file.id && (state.mode === 'peek' || state.mode === 'expanded'),
   )
-  const { detailsOpen, setDetailsOpen, openDetails } = useDetailsPanel(file.id)
+  const { detailsOpen, setDetailsOpen, openDetails, closeDetails, detailsPanel, focusInDetails } = useDetailsPanel(file.id)
   const [shownPage, setShownPage] = useState<number | 'turning' | null>(null)
   const turnFrame = useRef<number | null>(null)
   const kind = inferDocumentKind({
@@ -175,7 +184,12 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
-  const { bring } = plan
+  const { bring, stepBack: planStepBack } = plan
+  const stepBack = useCallback((): boolean => {
+    if (!focusInDetails()) return planStepBack()
+    closeDetails()
+    return true
+  }, [closeDetails, focusInDetails, planStepBack])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -186,11 +200,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const planTools = useMemo(() => {
     const offered = new Set<PlanTool>()
     if (!reviewEnabled || review.load !== 'ready') return offered
-    if (review.tape.available && measuresOn(layout.device)) offered.add('measure')
+    if (review.tape.available && measuresOn(layout.device)) {
+      offered.add('measure')
+      offered.add('room')
+    }
     if (review.canAnnotate) offered.add('point')
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, layout.device])
-  const toolInHand: PlanTool | null = review.tool === 'measure' || review.tool === 'point' ? review.tool : null
+  const toolInHand = plan.inHand
 
   const mailRail = useMailThreadRail({ projectId, file, openDetails })
   const threadFacts = useMailThreadHeaderFacts(mailRail.mailThread)
@@ -282,6 +299,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     detailsFailed,
     detailsLoading,
     detailsOpen,
+    detailsPanel,
+    closeDetails,
+    stepBack,
     discussHint,
     file,
     fileFacts: threadFacts ?? fileFacts,

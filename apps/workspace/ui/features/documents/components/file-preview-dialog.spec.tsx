@@ -98,18 +98,45 @@ describe('FilePreviewDialog focus handling', () => {
   })
 })
 
+function servePlan(): () => void {
+  const restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, intersecting: true })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const body = url.endsWith('/annotations')
+      ? { annotations: [], canAnnotate: true }
+      : url.endsWith('/preview')
+        ? { url: 'https://example.test/plan.pdf', contentType: 'application/pdf' }
+        : null
+    return { ok: body !== null, status: body ? 200 : 404, json: async () => body ?? {} } as Response
+  })
+  return () => {
+    restoreLayout()
+    vi.restoreAllMocks()
+  }
+}
+
 describe('Escape in the dialog', () => {
+  it('closes Details first when it is pressed inside them, and gives the Details word its focus back', async () => {
+    const restore = servePlan()
+    try {
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Open plan.pdf' }))
+      await user.click(await screen.findByTestId('document-view-details-toggle'))
+      expect(document.activeElement).toBe(screen.getByTestId('document-details'))
+
+      await user.keyboard('{Escape}')
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.queryByTestId('document-details')).toBeNull()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('document-view-details-toggle')))
+    } finally {
+      restore()
+    }
+  })
+
   it('lays the tool in hand down first, and closes the document only when nothing is held', async () => {
-    const restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, intersecting: true })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-      const body = url.endsWith('/annotations')
-        ? { annotations: [], canAnnotate: true }
-        : url.endsWith('/preview')
-          ? { url: 'https://example.test/plan.pdf', contentType: 'application/pdf' }
-          : null
-      return { ok: body !== null, status: body ? 200 : 404, json: async () => body ?? {} } as Response
-    })
+    const restore = servePlan()
     try {
       const user = userEvent.setup()
       render(<Harness />)
@@ -124,8 +151,7 @@ describe('Escape in the dialog', () => {
       await user.keyboard('{Escape}')
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     } finally {
-      restoreLayout()
-      vi.restoreAllMocks()
+      restore()
     }
   })
 })

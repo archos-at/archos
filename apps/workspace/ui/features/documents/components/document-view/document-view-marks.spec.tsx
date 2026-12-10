@@ -157,6 +157,20 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByAltText('Baustelle.jpg')).toBeNull()
   })
 
+  it('offers „Rooms" beside „Measure", the tape in its room mode, until the rooms of FLAE-UI take its place', async () => {
+    serve([], { canMeasure: true })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-room'))
+
+    expect(pressed('plan-tool-room')).toBe('true')
+    expect(pressed('plan-tool-measure')).toBe('false')
+    fireEvent.click(screen.getByTestId('plan-tool-measure'))
+    expect(pressed('plan-tool-measure')).toBe('true')
+    expect(pressed('plan-tool-room')).toBe('false')
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    expect(pressed('plan-tool-measure')).toBe('false')
+  })
+
   it('offers „Measure" beside „Annotation" to a reader who may measure, and Escape lays the tool down', async () => {
     serve([], { canMeasure: true })
     render(view())
@@ -235,6 +249,25 @@ describe('a link to a mark opens the view at it', () => {
     expect(screen.queryByTestId('review-mode')).toBeNull()
     expect(nav.replace).not.toHaveBeenCalled()
     expect(nav.push).not.toHaveBeenCalled()
+  })
+
+  it('lands again when the same link comes twice, because closing the card takes the mark off the url and keeps the rest', async () => {
+    serve([mark(), mark({ id: 'ann-2', number: 2, body: 'Brüstung zu niedrig' })])
+    nav.params = new URLSearchParams('doc=doc-1&review=1&mark=ann-2&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen')
+    nav.replace.mockImplementation((href) => {
+      nav.params = new URLSearchParams(href.split('?')[1] ?? '')
+    })
+    const { rerender } = render(view())
+    expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
+
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('review-thread')).toBeNull())
+    expect(nav.replace.mock.lastCall?.[0]).toBe('/app/projects/proj-1/files?doc=doc-1&review=1&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen')
+    rerender(view())
+
+    nav.params = new URLSearchParams('doc=doc-1&review=1&mark=ann-2')
+    rerender(view())
+    expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
   })
 
   it('arms the pin for a link that hands one over', async () => {

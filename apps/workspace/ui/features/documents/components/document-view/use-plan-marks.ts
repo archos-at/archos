@@ -1,14 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { readDocumentLocus } from '../../lib/document-locus'
-import { readReviewParams } from '../../lib/open-review'
+import { hrefWithParams, readReviewParams, setReviewParams, type ReviewParams } from '../../lib/open-review'
 import { tapeInHand } from '../review/measure/measure-keys'
 
-export type PlanTool = 'point' | 'measure'
+export type PlanTool = 'point' | 'measure' | 'room'
+
+const keyOf = (link: Pick<ReviewParams, 'annotationId' | 'tool' | 'spot'>): string =>
+  [link.annotationId, link.tool, link.spot && `${link.spot.page}:${link.spot.x}:${link.spot.y}`].join('|')
 
 export interface PlanFocus {
   page: number
@@ -21,6 +24,7 @@ export interface PlanMarks {
   focus: PlanFocus | null
   bring: (annotationId: string) => void
   arm: (tool: PlanTool) => void
+  inHand: PlanTool | null
   stepBack: () => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
 }
@@ -60,18 +64,23 @@ export function usePlanMarks({
   )
 
   const { setMode, clear } = tape
+  const inHand: PlanTool | null = tool === 'measure' ? (tape.mode === 'room' ? 'room' : 'measure') : tool === 'point' ? 'point' : null
   const arm = useCallback(
     (next: PlanTool) => {
       setDraft(null)
       select(null)
-      if (tool === next) {
+      if (inHand === next) {
         setTool('select')
         return
       }
-      if (next === 'measure') setMode('distance')
-      setTool(next)
+      if (next === 'point') {
+        setTool('point')
+        return
+      }
+      setMode(next === 'room' ? 'room' : 'distance')
+      setTool('measure')
     },
-    [select, setDraft, setMode, setTool, tool]
+    [inHand, select, setDraft, setMode, setTool]
   )
 
   const stepBack = useCallback((): boolean => {
@@ -87,12 +96,25 @@ export function usePlanMarks({
   const link = readReviewParams(searchParams)
   const linkedLocus = readDocumentLocus(searchParams, documentId)
   const addressed = link.open && (link.documentId === documentId || (link.documentId === null && addressedWithoutDocument))
-  const linkKey = addressed
-    ? [link.annotationId, link.tool, link.spot && `${link.spot.page}:${link.spot.x}:${link.spot.y}`].join('|')
-    : null
+  const linkKey = addressed ? keyOf(link) : null
   const handled = useRef<string | null>(null)
+  const moving = useRef<{ from: string; to: string | null } | null>(null)
   useEffect(() => {
-    if (!enabled || linkKey === null || handled.current === linkKey) return
+    if (linkKey === null) {
+      handled.current = null
+      moving.current = null
+      return
+    }
+    if (moving.current) {
+      if (linkKey === moving.current.from) return
+      const arrived = linkKey === moving.current.to
+      moving.current = null
+      if (arrived) {
+        handled.current = linkKey
+        return
+      }
+    }
+    if (!enabled || handled.current === linkKey) return
     if (link.annotationId) {
       if (load !== 'ready') return
       handled.current = linkKey
@@ -105,5 +127,22 @@ export function usePlanMarks({
     else if (link.tool === 'measure' && measures) arm('measure')
   }, [enabled, linkKey, link.annotationId, link.spot, link.tool, load, bring, setTool, arm, measures])
 
-  return { focus, bring, arm, stepBack, linkedLocus }
+  const router = useRouter()
+  const pathname = usePathname()
+  const seenSelection = useRef(selectedId)
+  useEffect(() => {
+    const changed = seenSelection.current !== selectedId
+    seenSelection.current = selectedId
+    if (!changed || !enabled || linkKey === null || moving.current || handled.current !== linkKey) return
+    if (link.annotationId === selectedId) return
+    const next = setReviewParams(
+      new URLSearchParams(searchParams?.toString() ?? ''),
+      { documentId, annotationId: selectedId },
+      { withDocument: false }
+    )
+    moving.current = { from: linkKey, to: keyOf({ annotationId: selectedId, tool: null, spot: null }) }
+    router.replace(hrefWithParams(pathname ?? '', next), { scroll: false })
+  }, [enabled, linkKey, link.annotationId, selectedId, searchParams, documentId, pathname, router])
+
+  return { focus, bring, arm, inHand, stepBack, linkedLocus }
 }
