@@ -140,6 +140,13 @@ afterEach(() => {
 const sentRequest = (): HeadlessTurnRequest => vi.mocked(runHeadlessTurn).mock.calls[0][0]
 
 describe('a wake that runs', () => {
+  it('asks for an agent host that reads an outline, since the wake always sends one: an older host would refuse it', async () => {
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    expect(sentRequest().requires).toContain('user_message.focus_region.points')
+    expect(sentRequest().message).toMatchObject({ focus_region: { points: expect.any(Array) } })
+  })
+
   it('sends the user_message the contract names, as the person, in their thread', async () => {
     await expect(runAgentWake('org_1', PAYLOAD, NOT_LAST)).resolves.toEqual({ done: true, payload: PAYLOAD })
 
