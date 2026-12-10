@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Maximize2, X } from 'lucide-react'
+import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
@@ -22,9 +23,10 @@ export interface ViewHeaderProps {
   state: DocumentViewState
   placeLabel?: string
   onExpand?: () => void
+  menuEntries?: readonly ActionMenuEntry[]
 }
 
-export function ViewHeader({ state, placeLabel, onExpand }: ViewHeaderProps): JSX.Element {
+export function ViewHeader({ state, placeLabel, onExpand, menuEntries }: ViewHeaderProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const router = useRouter()
   const { actions, file, layout, onClose, projectId } = state
@@ -110,6 +112,7 @@ export function ViewHeader({ state, placeLabel, onExpand }: ViewHeaderProps): JS
         actions={['download', 'downloadPdf', 'openNewTab', 'copyLink', 'rename', 'delete']}
         canManage={state.canManage}
         linkable={onPage && Boolean(placeLabel) && !state.chatHosted}
+        extraEntries={menuEntries}
         surface="toolbar"
         onRenamed={state.onRenamed}
         onDeleted={state.handleDeleted}

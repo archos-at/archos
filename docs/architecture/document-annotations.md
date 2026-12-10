@@ -601,7 +601,11 @@ nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. A
 pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
 mark's words; the click on the pin opens its card. The header shows who is in
-the document with the review's own `Presence`, without following. The full
+the document with the review's own `Presence`, without following. The round
+starts from ⋯: „Planlauf starten" (or „Einladen" while one runs) opens the
+round's own dialog with its guest links (`document-view/view-round.tsx`, the
+`useRoundControls` the guest page uses), on the current Fassung and only where
+the annotations read says `canInvite` (the `review-invites` flag). The full
 review screen (`DocumentReviewMode`) is the guest's page alone
 (`review/guests/guest-review-page.tsx`).
 

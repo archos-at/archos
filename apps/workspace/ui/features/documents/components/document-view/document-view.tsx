@@ -11,6 +11,7 @@ import { useViewLayout } from './use-view-layout'
 import { ViewDetails } from './view-details'
 import { ViewHeader } from './view-header'
 import { ViewPlan } from './view-plan'
+import { useViewRound } from './view-round'
 import { ViewDownloadFailure, ViewStatus } from './view-status'
 
 export type { DocumentViewProps } from './document-view-props'
@@ -28,6 +29,7 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   const root = useRef<HTMLDivElement | null>(null)
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
+  const round = useViewRound(state)
   const { plan } = state
   const { stepBack } = plan
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
@@ -41,7 +43,7 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
       data-device={layout.device}
       className="@container bg-card relative flex h-full min-h-0 min-w-0 flex-col"
     >
-      <ViewHeader state={state} placeLabel={placeLabel} onExpand={props.onExpand} />
+      <ViewHeader state={state} placeLabel={placeLabel} onExpand={props.onExpand} menuEntries={round.menuEntries} />
       <ViewStatus state={state} />
       <ViewDownloadFailure state={state} />
       <div className="flex min-h-0 flex-1">
@@ -54,6 +56,7 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
         source={{ src: documentFileUrl(state.file.id), fileName: state.actions.name, title: state.actions.name }}
         onClose={() => state.setSimilarAsk(null)}
       />
+      {round.dialog}
     </div>
   )
 }

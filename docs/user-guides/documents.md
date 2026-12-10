@@ -796,6 +796,10 @@ Nothing else keeps a measurement. A „≈“ before the value, and the one line
 „Maßstab prüfen“ above the plan, say the scale is in doubt; the line shows the
 page's scale and sets it from a length you know.
 
+**A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
+current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:
+both open the round with its people, its due date and its guest links.
+
 **Beside a conversation** the document starts at 320 px; a drawing starts at
 480 px, so there is room to measure. Drag the edge between 280 px and 960 px; the
 width is kept for next time. ⤢ opens the document as a page, and closing that
