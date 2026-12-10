@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PERSON_KINDS } from './item-facts'
 import { markMentionsSchema, MAX_ANNOTATION_BODY, unit } from './types'
 
 export const answerPlaceSchema = z
@@ -31,7 +32,11 @@ export const answerAnnotationRequestSchema = z
       .describe('The annotation’s text as the person edited it. Omit to set the draft’s: the answer’s point and its sources.'),
     place: answerPlaceSchema
       .optional()
-      .describe('Where on the page to set it, such as the place the question framed. Omit to set it at the first place the answer names.'),
+      .describe('Where on the page to set it. Omit to set it at the first place the answer names, or else at the place its question framed.'),
+    kind: z
+      .enum(PERSON_KINDS)
+      .optional()
+      .describe('What the annotation is: hint, question or defect. Omit for a hint; an answer is a defect only when the person says so.'),
     mentions: markMentionsSchema.optional().describe('The people the text @mentions, who are told.'),
   })
   .strict()

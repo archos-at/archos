@@ -88,14 +88,17 @@ function placeOf(item: LookItemLike): AnswerPlace | null {
   return box ? { page: item.page, shape: 'region', x: box[0], y: box[1], w: box[2], h: box[3] } : null
 }
 
+const letterOf = (item: LookItemLike): string => (typeof item.letter === 'string' ? item.letter : '')
+
 export function firstAnswerPlace(cards: unknown, documentId: string): AnswerPlace | null {
   const looks = Array.isArray(cards) ? cards.filter(isRecord) : []
   const items = looks
     .filter((card) => card.type === 'look' && isRecord(card.document) && card.document.id === documentId)
     .flatMap((card) => (Array.isArray(card.items) ? (card.items as LookItemLike[]) : []))
-    .filter((item) => item.origin === 'answer' && typeof item.letter === 'string')
-    .sort((a, b) => String(a.letter).localeCompare(String(b.letter)))
-  return items.map(placeOf).find((place) => place !== null) ?? null
+    .filter((item) => item.origin === 'answer')
+  const lettered = items.filter(letterOf).sort((a, b) => letterOf(a).localeCompare(letterOf(b)))
+  const framed = items.filter((item) => !letterOf(item))
+  return [...lettered, ...framed].map(placeOf).find((place) => place !== null) ?? null
 }
 
 async function readableDocument(session: AuthorizedSession, documentId: string) {
@@ -135,10 +138,12 @@ export async function setAnswerAsAnnotation(
   const draft = await answerAnnotationDraft(session, conversationId, messageId, input.documentId)
   const place = input.place ?? draft.place
   if (!place) {
-    throw new UnprocessableError('The answer names no place on this document: send place, the spot on the page to set it at.')
+    throw new UnprocessableError(
+      'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at.'
+    )
   }
   const body = input.body ?? draft.body
   if (!body) throw new UnprocessableError('The answer has no text to set: send body.')
-  const mark = { ...place, kind: 'defect' as const, body, ...(input.mentions && { mentions: input.mentions }) }
+  const mark = { ...place, kind: input.kind ?? 'hint', body, ...(input.mentions && { mentions: input.mentions }) }
   return createAnnotation(session, draft.documentId, mark, actor, ANSWER_ORIGIN)
 }

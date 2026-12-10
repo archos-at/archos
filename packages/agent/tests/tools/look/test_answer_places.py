@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 from pydantic import ValidationError
 
@@ -58,11 +60,39 @@ def test_without_an_open_document_the_one_document_looked_at_holds_the_places(re
 @pytest.mark.parametrize(
     "item",
     [
-        {"origin": "answer", "page": 1, "scope": "point", "point": [0.1, 0.1]},
         {"origin": "reference", "letter": "A", "page": 1, "scope": "point", "point": [0.1, 0.1]},
+        {"origin": "look", "letter": "A", "page": 1, "scope": "point", "point": [0.1, 0.1]},
         {"origin": "answer", "letter": "AB", "page": 1, "scope": "point", "point": [0.1, 0.1]},
     ],
 )
-def test_only_a_place_the_answer_names_has_a_letter_and_it_always_has_one(item):
+def test_only_a_place_the_answer_is_about_has_a_letter(item):
     with pytest.raises(ValidationError):
         LookItem.model_validate(item)
+
+
+FRAMED = SimpleNamespace(page=2, box=(0.3, 0.4, 0.1, 0.05))
+
+
+def test_an_answer_that_names_no_place_keeps_the_place_the_question_framed_without_a_letter(registry):
+    assert place_answer_places("Das ist die Küche, 17,77 m².", _held(PLAN), "Grundriss_EG.pdf", FRAMED) == 1
+    [card] = _cards(registry)
+    [asked] = card["items"]
+    assert card["document"] == PLAN
+    assert (asked["origin"], asked["page"], asked["scope"], asked["region"]) == (
+        "answer",
+        2,
+        "region",
+        [0.3, 0.4, 0.1, 0.05],
+    )
+    assert "letter" not in asked and asked["where"]
+
+
+def test_an_answer_that_names_its_places_keeps_only_those(registry):
+    assert place_answer_places(NAMED, _held(PLAN), "Grundriss_EG.pdf", FRAMED) == 2
+    [card] = _cards(registry)
+    assert [item.get("letter") for item in card["items"]] == ["A", "B"]
+
+
+def test_the_framed_place_lands_only_on_the_document_it_was_framed_on(registry):
+    assert place_answer_places("Das ist die Küche.", _held(SECTION), "Grundriss_EG.pdf", FRAMED) == 0
+    assert _cards(registry) == []

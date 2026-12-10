@@ -202,14 +202,17 @@ The UI and the agent are equal clients of one service (ADR-0055).
 a reader of the document, and answers what would be set: the answer's point
 (its first paragraph of prose, at most 600 characters, ending at a sentence),
 then its sources, and the first place the answer names on that document (its
-letter A, from the answer's look card), or none. The sources name only the
-document itself, building law and the web: an Anmerkung is read by everyone
-who may open the document, and another of the office's documents the answer
-cited may be one some of them cannot open. `answer-annotation-create` sets it
-through `createAnnotation`, as the person, with the text and place the person
-edited or the draft's, kind `defect`, and refuses (422) an answer with no place
-on that document when no place is sent; a client that framed the question
-sends that frame.
+letter A, from the answer's look card), or else the place its question framed
+there, or none. A place question's answer often names no place, since the
+selected place needs no mark; the agent then keeps the frame on the look card as
+an `answer` place without a letter (`place_answer_places`). The sources name
+only the document itself, building law and the web: an Anmerkung is read by
+everyone who may open the document, and another of the office's documents the
+answer cited may be one some of them cannot open. `answer-annotation-create`
+sets it through `createAnnotation`, as the person, with the text and place the
+person edited or the draft's, kind `hint` unless the person picks `question` or
+`defect`, and refuses (422) when no place is sent and the answer has none on
+that document.
 
 **What PostHog counts.** Because every client passes the service, the product
 events about marks are sent there and nowhere else: `annotation_created`

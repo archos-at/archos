@@ -114,6 +114,17 @@ describe('the first place the answer names on the document', () => {
     expect(firstAnswerPlace(CARDS, OTHER)).toEqual({ page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null })
   })
 
+  it('is the place the question framed when the answer names none there', () => {
+    const framed = { origin: 'answer', page: 3, region: [0.3, 0.4, 0.1, 0.05] }
+    expect(firstAnswerPlace([look(PLAN, [framed])], PLAN)).toEqual({ page: 3, shape: 'region', x: 0.3, y: 0.4, w: 0.1, h: 0.05 })
+  })
+
+  it('is a lettered place before the framed one', () => {
+    const framed = { origin: 'answer', page: 3, region: [0.3, 0.4, 0.1, 0.05] }
+    const lettered = { origin: 'answer', letter: 'A', page: 2, point: [0.5, 0.5] }
+    expect(firstAnswerPlace([look(PLAN, [framed, lettered])], PLAN)).toMatchObject({ page: 2, shape: 'point' })
+  })
+
   it('is none when the answer names no place there, whatever it looked at', () => {
     expect(firstAnswerPlace([look(PLAN, [{ origin: 'look', page: 2, region: [0.1, 0.1, 0.2, 0.2] }])], PLAN)).toBeNull()
     expect(firstAnswerPlace(undefined, PLAN)).toBeNull()
@@ -150,7 +161,7 @@ describe('setAnswerAsAnnotation', () => {
     await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN }, PERSON)
     const call = vi.mocked(createAnnotation).mock.calls[0]
     expect(call?.[1]).toBe(PLAN)
-    expect(call?.[2]).toMatchObject({ page: 2, shape: 'region', x: 0.41, y: 0.22, w: 0.05, h: 0.04, kind: 'defect' })
+    expect(call?.[2]).toMatchObject({ page: 2, shape: 'region', x: 0.41, y: 0.22, w: 0.05, h: 0.04, kind: 'hint' })
     expect(call?.[2].body).toMatch(/^Die Tür bei \(A\)/)
     expect(call?.[3]).toBe(PERSON)
     expect(call?.[4]).toBe(ANSWER_ORIGIN)
@@ -160,6 +171,11 @@ describe('setAnswerAsAnnotation', () => {
     const place = { page: 2, shape: 'point' as const, x: 0.3, y: 0.3, w: null, h: null }
     await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN, body: 'Tür verbreitern, @Anna', place }, PERSON)
     expect(vi.mocked(createAnnotation).mock.calls[0]?.[2]).toMatchObject({ ...place, body: 'Tür verbreitern, @Anna' })
+  })
+
+  it('is a defect or a question only when the person says so', async () => {
+    await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN, kind: 'defect' }, PERSON)
+    expect(vi.mocked(createAnnotation).mock.calls[0]?.[2]).toMatchObject({ kind: 'defect' })
   })
 
   it('asks for a place when the answer names none on the document', async () => {

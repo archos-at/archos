@@ -6,4 +6,5 @@ features:
     Your own AI assistant can now set an answer of {productName} as an
     Anmerkung on the plan it was about, for everyone who may open the plan. It
     gets a draft first, the answer's point, its sources and the place the
-    answer named, which you can change before it is set.
+    answer named or the question framed, set as a Hinweis unless you call it a
+    Frage or a Mangel, and you can change it before it is set.

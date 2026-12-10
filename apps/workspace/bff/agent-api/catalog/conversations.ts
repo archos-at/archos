@@ -316,7 +316,8 @@ export const conversationsOperations = [
     description:
       'What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: ' +
       'the text (the answer’s point and its sources, naming only the document itself, building law and the web) and the ' +
-      'first place the answer names on that document, or none. Changes nothing; show it to the person to edit.',
+      'first place the answer names on that document, or else the place its question framed there, or none. Changes ' +
+      'nothing; show it to the person to edit.',
     method: 'GET',
     path: '/api/conversations/[id]/messages/[messageId]/annotation',
     params: messageParams,
@@ -330,7 +331,8 @@ export const conversationsOperations = [
     description:
       'Sets one answer as an annotation on the document’s current version, visible to everyone who may open it, and ' +
       'returns it with its number. Without body it sets the draft’s text (answer-annotation-draft); without place it ' +
-      'sets it at the first place the answer names on that document, and is refused (422) when the answer names none.',
+      'sets it at the first place the answer names on that document, or else at the place its question framed there, ' +
+      'and is refused (422) when there is neither. It is a hint unless kind says otherwise.',
     method: 'POST',
     path: '/api/conversations/[id]/messages/[messageId]/annotation',
     params: messageParams,
