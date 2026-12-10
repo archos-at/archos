@@ -50,6 +50,7 @@ describe('the view says how fast it draws a page', () => {
         ms: expect.any(Number),
         operators: expect.any(Number),
         megapixels: expect.any(Number),
+        sampled: 1,
       }),
     )
   })

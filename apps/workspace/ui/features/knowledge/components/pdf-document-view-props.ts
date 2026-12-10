@@ -8,6 +8,7 @@ export interface PagePaint {
   ms: number
   operators: number
   megapixels: number
+  sampled: number
 }
 
 export interface PdfDocumentViewProps {
