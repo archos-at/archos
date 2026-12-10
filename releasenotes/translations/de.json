@@ -1056,6 +1056,10 @@
     "de": "Eine Frage zu einem Ort außerhalb der abgedeckten Region wird sofort beantwortet: Der Ort ist nicht abgedeckt – ohne Websuche."
   },
   {
+    "en": "A question about a place you framed on a drawing is answered sooner and at lower cost: {productName} sees that place, with its surroundings and where it sits on the page, before it starts to answer. It no longer spends a first step deciding to look at it.",
+    "de": "Eine Frage zu einem Bereich, den Sie in einer Zeichnung eingerahmt haben, wird schneller und kostengünstiger beantwortet: {productName} erkennt diesen Bereich samt Umgebung und seiner Position auf der Seite, bevor es antwortet. Es muss nicht mehr zuerst entscheiden, sich den Bereich anzusehen."
+  },
+  {
     "en": "A question about a whole OIB-Richtlinie now reads every part of it — OIB-Richtlinie 2 covers 2, 2.1, 2.2 and 2.3 — and says plainly when a part was not read, instead of quietly answering from the parts it happened to find.",
     "de": "Bei einer Frage zur gesamten OIB-Richtlinie werden jetzt alle Teile gelesen – bei der OIB-Richtlinie 2 die Teile 2, 2.1, 2.2 und 2.3 – und klar darauf hingewiesen, wenn ein Teil nicht gelesen wurde, statt stillschweigend nur anhand der gefundenen Teile zu antworten."
   },
@@ -7398,6 +7402,10 @@
   {
     "en": "Your organization's choice of AI model can be saved again. Saving had failed while a setting from a retired feature was still stored.",
     "de": "Die Wahl des KI-Modells Ihrer Organisation lässt sich wieder speichern. Das Speichern war fehlgeschlagen, solange noch eine Einstellung einer ausgemusterten Funktion gespeichert war."
+  },
+  {
+    "en": "Your own AI assistant can now ask {productName} about one plan, or one place on it: it names the document and outlines the place on a page, the way you frame a place yourself. {productName} looks at that place first and answers about it, in the plan's project.",
+    "de": "Ihr eigener KI-Assistent kann {productName} jetzt zu einem Plan oder einem Bereich darauf befragen: Er nennt das Dokument und umrandet den Bereich auf einer Seite, so wie Sie selbst einen Bereich markieren würden. {productName} betrachtet diesen Bereich zuerst und beantwortet Fragen dazu im Projekt des Plans."
   },
   {
     "en": "Your own AI assistant now sees English operation names and descriptions; tasks are named task and task-run, and a held upload is allowed, not released. Old names keep working for one release.",
