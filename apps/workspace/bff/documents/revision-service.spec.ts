@@ -16,6 +16,8 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: 
 vi.mock('@/lib/search/refresh-rows', () => ({ refreshSearchRows: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./declare-changed', () => ({ declareOrLeaveToReconcile: vi.fn().mockResolvedValue(true) }))
 vi.mock('./repository/lookup', () => ({ findDocumentInOrg: vi.fn() }))
+vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn().mockResolvedValue(null) }))
+vi.mock('./revision-link-events', () => ({ markRevisionLinked: vi.fn(), markLikelyPredecessor: vi.fn() }))
 vi.mock('./repository/person-facts', () => ({
   setSupersededBy: vi.fn().mockResolvedValue(undefined),
   forgetChosenRevision: vi.fn().mockResolvedValue(undefined),
@@ -29,6 +31,8 @@ import { loadRevisionLinks } from './revision-links-loader'
 import { announceNewRevision } from './revision-notify'
 import { linkChosenRevision, setRevisionLink } from './revision-service'
 import { declareOrLeaveToReconcile } from './declare-changed'
+import { markLikelyPredecessor, markRevisionLinked } from './revision-link-events'
+import { readRevisionLinkNames } from './revision-link-names'
 import { findDocumentInOrg } from './repository/lookup'
 import { forgetChosenRevision, setSupersededBy } from './repository/person-facts'
 
@@ -324,6 +328,25 @@ describe('setRevisionLink', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
+  it('counts a link a person makes, from where, and whether it was the suggested one', async () => {
+    vi.mocked(markRevisionLinked).mockClear()
+    vi.mocked(readRevisionLinkNames).mockResolvedValueOnce({
+      supersededBy: null,
+      supersedes: [],
+      suggestion: { of: 'doc-a', confidence: 0.9, reason: 'Index B folgt auf A', basis: 'name' },
+      change: null,
+    })
+
+    await setRevisionLink(session, 'doc-b', 'doc-a', true, request, 'plan')
+    await setRevisionLink(session, 'doc-b', 'doc-a', true, request)
+    await setRevisionLink(session, 'doc-b', 'doc-a', false, request)
+
+    expect(vi.mocked(markRevisionLinked).mock.calls).toEqual([
+      [session, 'doc-b', 'plan', true],
+      [session, 'doc-b', 'details', false],
+    ])
+  })
+
   it('maps an unreachable backend to 502', async () => {
     mockFetch.mockRejectedValue(new Error('connect ECONNREFUSED'))
 
@@ -405,6 +428,24 @@ describe('the Fassung chosen at the upload', () => {
     expect((init.headers as Record<string, string>)['x-user-id']).toBe('user-1')
     expect(forgetChosenRevision).toHaveBeenCalledWith('org-1', 'doc-b')
     expect(setSupersededBy).toHaveBeenCalledWith('org-1', OLDER_ID, 'doc-b')
+  })
+
+  it('counts the upload as one with a likely predecessor when its suggestion named the chosen one', async () => {
+    vi.mocked(markRevisionLinked).mockClear()
+    vi.mocked(markLikelyPredecessor).mockClear()
+    vi.mocked(findDocumentInOrg).mockResolvedValue(doc({ id: OLDER_ID, filename: 'Grundriss_A.pdf' }))
+    vi.mocked(readRevisionLinkNames).mockResolvedValueOnce({
+      supersededBy: null,
+      supersedes: [],
+      suggestion: { of: 'Grundriss_A.pdf', confidence: 1, reason: 'Planindex B folgt auf A', basis: 'title_block' },
+      change: null,
+    })
+
+    await linkChosenRevision('org-1', chosen(OLDER_ID))
+
+    const actor = { organizationId: 'org-1', userId: 'user-1' }
+    expect(markLikelyPredecessor).toHaveBeenCalledWith(actor, 'doc-b', 'title_block')
+    expect(markRevisionLinked).toHaveBeenCalledWith(actor, 'doc-b', 'upload', true)
   })
 
   it('is dropped when the older document left the collection or was archived since', async () => {

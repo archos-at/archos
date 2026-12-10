@@ -31,6 +31,7 @@ import {
 } from './revision-announcement-repository'
 import type { RevisionLinkNames } from './revision-links'
 import { mayOpenDocument } from './may-open'
+import { markLikelyPredecessor } from './revision-link-events'
 import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import {
   findDocumentInOrg,
@@ -277,6 +278,8 @@ async function announceSettledLinks(
 ): Promise<void> {
   const ref = collectionFileRef(document)
   const names = ref ? await readRevisionLinkNames(ref) : null
+  if (names?.suggestion && names.supersedes.length === 0)
+    markLikelyPredecessor({ organizationId, userId: document.createdBy }, document.id, names.suggestion.basis)
   if (!names || names.supersedes.length === 0) return
   const found = await findRevisionCounterparts(
     organizationId,
