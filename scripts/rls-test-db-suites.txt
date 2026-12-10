@@ -57,6 +57,7 @@ batch              bff/annotations/project-repository.integration.spec.ts
 batch              bff/annotations/site-photo-repository.integration.spec.ts
 batch              bff/annotations/set-aside-repository.integration.spec.ts
 batch              bff/annotations/view-frame.integration.spec.ts
+batch              bff/annotations/narrowing-backfill.integration.spec.ts
 batch              bff/drawing-reviews/repository.integration.spec.ts
 batch              bff/review-meetings/repository.integration.spec.ts
 batch              bff/annotation-photos/repository.integration.spec.ts

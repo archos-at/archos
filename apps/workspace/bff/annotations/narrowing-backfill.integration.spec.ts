@@ -1,0 +1,143 @@
+/**
+ * @vitest-environment node
+ *
+ * The narrowing backfill of ADR-0218 against a REAL Postgres through the restricted runtime role. `task db:test:rls`
+ * (scripts/rls-test-db.sh) runs it with the other suites; it touches only its own organization.
+ */
+
+import { randomUUID } from 'node:crypto'
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
+
+const url = process.env.TEST_DATABASE_URL
+const ORG = `org_narrowing_${randomUUID()}`
+const USER = `user_narrowing_${randomUUID()}`
+
+describe('the narrowing suite is not silently skipped in CI', () => {
+  it('has a database to run against', () => {
+    if (!process.env.RLS_SUITE_REQUIRED) return
+    expect(url, 'TEST_DATABASE_URL is unset while RLS_SUITE_REQUIRED is set').toBeTruthy()
+  })
+})
+
+describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', () => {
+  let fixtures: typeof import('@/lib/bim/query.fixtures')
+  let repo: typeof import('./repository')
+  let backfill: typeof import('./narrowing-backfill')
+  let documentId = ''
+  const ids: Record<string, string> = {}
+
+  const change = (foundAt: number, body: string) => ({
+    page: 1,
+    shape: 'region' as const,
+    x: 0.4,
+    y: 0.4,
+    w: 0.1,
+    h: 0.05,
+    kind: 'change' as const,
+    body,
+    basis: null,
+    assigneeUserId: null,
+    dueOn: null,
+    change: { revision: 2, guard: 'dimension' as const, kind: 'value' as const, area: 'Flur', before: '80', after: '90' },
+    foundAt,
+  })
+  const line = { page: 1, shape: 'line' as const, x: 0.1, y: 0.5, w: null, h: null, points: [[0.1, 0.5], [0.4, 0.5]] as [number, number][] }
+  const kept = {
+    ...line,
+    kind: 'hint' as const,
+    body: 'Strecke',
+    basis: null,
+    assigneeUserId: null,
+    dueOn: null,
+    reading: { value: 3.52, unit: 'm' as const, low: 3.5, high: 3.54, provenance: 'vector_verified' as const, scaleState: 'verified' as const },
+  }
+  const rows = <T extends Record<string, unknown>>(statement: ReturnType<typeof sql>) =>
+    fixtures.platform<T>('read the narrowing fixture', statement).then((found) => Array.from(found))
+
+  beforeAll(async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    fixtures = await import('@/lib/bim/query.fixtures')
+    repo = await import('./repository')
+    backfill = await import('./narrowing-backfill')
+    documentId = await fixtures.seedDocument(ORG, 'Grundriss EG Index B.pdf')
+    const older = await fixtures.seedDocument(ORG, 'Grundriss EG Index A.pdf')
+    const [comparison] = await rows<{ id: string }>(sql`
+      INSERT INTO revision_comparisons (organization_id, document_id, older_document_id, page)
+      VALUES (${ORG}, ${documentId}, ${older}, 1) RETURNING id`)
+    const base = { organizationId: ORG, documentId, versionId: null, createdBy: USER }
+    const [untouched, discussed] = await repo.insertDocumentAnnotations({
+      ...base,
+      authorKind: 'agent',
+      marks: [
+        { ...change(0, 'Tür 80 → 90 cm'), foundIn: comparison!.id },
+        { ...change(1, 'Brüstung 90 → 100 cm'), foundIn: comparison!.id },
+      ],
+    })
+    const [open, closed, issue] = await repo.insertDocumentAnnotations({
+      ...base,
+      authorKind: 'person',
+      marks: [kept, { ...kept, body: 'Strecke' }, { page: 1, shape: 'point', x: 0.2, y: 0.2, w: null, h: null, kind: 'defect', body: 'Sockelleiste fehlt', basis: null, assigneeUserId: null, dueOn: null }],
+    })
+    await repo.insertAnnotationReply({ organizationId: ORG, annotationId: discussed!.id, authorKind: 'person', body: 'Ist so gewollt.', createdBy: USER })
+    await fixtures.platform(
+      'close one kept measurement',
+      sql`UPDATE document_annotations SET status = 'resolved', closed_by = ${USER}, closed_at = now() WHERE id = ${closed!.id}`
+    )
+    Object.assign(ids, { untouched: untouched!.id, discussed: discussed!.id, open: open!.id, closed: closed!.id, issue: issue!.id })
+  }, 60_000)
+
+  afterAll(async () => {
+    if (!url) return
+    await fixtures.platform('remove the narrowing fixture', sql`DELETE FROM documents WHERE organization_id = ${ORG}`)
+  })
+
+  it('copies every change item, keeps the discussed one as a defect, writes a measurement’s value into its text, and counts each group', async () => {
+    const first = await backfill.narrowAnnotations({ organizationId: ORG })
+
+    expect(first.complete).toBe(true)
+    expect(first.floors).toBe(1)
+    expect(first.counts).toMatchObject({ changes_copied: 2, changes_kept_discussed: 1, measurements_converted: 1, failed: 0, waiting_on_wakes: 0 })
+    const copied = await rows<{ from_annotation_id: string; words: string; kind: string; guard: string }>(
+      sql`SELECT from_annotation_id, words, kind, guard FROM revision_changes WHERE organization_id = ${ORG} ORDER BY found_at`
+    )
+    expect(copied).toEqual([
+      { from_annotation_id: ids.untouched, words: 'Tür 80 → 90 cm', kind: 'changed', guard: 'dimension' },
+      { from_annotation_id: ids.discussed, words: 'Brüstung 90 → 100 cm', kind: 'changed', guard: 'dimension' },
+    ])
+    const marks = await rows<{ id: string; kind: string; shape: string; body: string; change: unknown; accepted_by: string | null; points: unknown }>(
+      sql`SELECT id, kind, shape, body, change, accepted_by, points FROM document_annotations WHERE organization_id = ${ORG}`
+    )
+    const byId = new Map(marks.map((mark) => [mark.id, mark]))
+    expect(byId.get(ids.untouched!)).toMatchObject({ kind: 'change' })
+    expect(byId.get(ids.discussed!)).toMatchObject({ kind: 'defect', change: null, accepted_by: USER, body: 'Brüstung 90 → 100 cm' })
+    expect(byId.get(ids.open!)).toMatchObject({ shape: 'region', body: 'Strecke 3,52 m', points: null })
+    expect(byId.get(ids.closed!)).toMatchObject({ shape: 'line', body: 'Strecke' })
+    expect(byId.get(ids.issue!)).toMatchObject({ kind: 'defect', shape: 'point', body: 'Sockelleiste fehlt' })
+  }, 60_000)
+
+  it('finds nothing left to do the second time', async () => {
+    const again = await backfill.narrowAnnotations({ organizationId: ORG })
+
+    expect(again.complete).toBe(true)
+    expect(again.floors).toBe(0)
+    expect(Object.values(again.counts).every((count) => count === 0)).toBe(true)
+  }, 60_000)
+
+  it('never gives a removed number again', async () => {
+    const [highest] = await rows<{ number: number }>(sql`SELECT max(number)::int AS number FROM document_annotations WHERE document_id = ${documentId}`)
+    await fixtures.platform('remove the highest Anmerkung', sql`DELETE FROM document_annotations WHERE document_id = ${documentId} AND number = ${highest!.number}`)
+
+    const [next] = await repo.insertDocumentAnnotations({
+      organizationId: ORG,
+      documentId,
+      versionId: null,
+      authorKind: 'person',
+      createdBy: USER,
+      marks: [{ page: 1, shape: 'point', x: 0.3, y: 0.3, w: null, h: null, kind: 'defect', body: 'Nr. bleibt frei', basis: null, assigneeUserId: null, dueOn: null }],
+    })
+    expect(next!.number).toBe(highest!.number + 1)
+  }, 60_000)
+})

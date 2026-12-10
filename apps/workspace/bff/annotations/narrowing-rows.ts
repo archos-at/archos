@@ -1,0 +1,82 @@
+import type { ChangedFigure, RevisionChangeKind, ShareBox } from '@/lib/db/schema/revision-changes'
+import type { ChangeFacts } from './item-facts'
+import type { KeptReading, PagePoint } from './measure-shapes'
+import { MAX_ANNOTATION_BODY } from './types'
+
+const MIN_SHARE = 0.01
+const MAX_WORDS = 400
+
+export interface PlacedRow {
+  shape: string
+  x: number
+  y: number
+  w: number | null
+  h: number | null
+  points: PagePoint[] | null
+}
+
+export interface ChangeRow extends PlacedRow {
+  body: string
+  change: ChangeFacts | null
+  foundIn: string | null
+  foundAt: number | null
+}
+
+export interface MovedChange {
+  comparisonId: string
+  foundAt: number
+  newerBox: ShareBox
+  olderBox: ShareBox | null
+  kind: RevisionChangeKind
+  figures: ChangedFigure[]
+  guard: ChangeFacts['guard']
+  area: string | null
+  words: string
+}
+
+const KIND_OF: Record<NonNullable<ChangeFacts['kind']>, RevisionChangeKind> = { value: 'changed', moved: 'moved', drawing: 'changed' }
+
+const grown = (low: number, high: number): [number, number] => {
+  const size = Math.min(Math.max(high - low, MIN_SHARE), 1)
+  return [Math.min(Math.max((low + high) / 2 - size / 2, 0), 1 - size), size]
+}
+
+export function regionOf(row: PlacedRow): ShareBox {
+  const { w, h } = row
+  if (!row.points?.length && w != null && h != null && w >= MIN_SHARE && h >= MIN_SHARE) return { x: row.x, y: row.y, w, h }
+  const corners: PagePoint[] = row.points?.length ? row.points : [[row.x, row.y], [row.x + (row.w ?? 0), row.y + (row.h ?? 0)]]
+  const xs = corners.map(([x]) => x)
+  const ys = corners.map(([, y]) => y)
+  const [x, w] = grown(Math.min(...xs), Math.max(...xs))
+  const [y, h] = grown(Math.min(...ys), Math.max(...ys))
+  return { x, y, w, h }
+}
+
+const figuresOf = ({ before, after }: ChangeFacts): ChangedFigure[] =>
+  before || after ? [{ kind: before && after ? 'changed' : after ? 'added' : 'removed', before, after }] : []
+
+export function movedChange(row: ChangeRow): MovedChange | null {
+  if (!row.change || !row.foundIn || row.foundAt === null || row.foundAt < 0) return null
+  const words = row.body.split('\n')[0]?.trim().slice(0, MAX_WORDS)
+  if (!words) return null
+  return {
+    comparisonId: row.foundIn,
+    foundAt: row.foundAt,
+    newerBox: regionOf(row),
+    olderBox: row.change.beforeBox ?? null,
+    kind: KIND_OF[row.change.kind ?? 'drawing'],
+    figures: figuresOf(row.change),
+    guard: row.change.guard,
+    area: row.change.area,
+    words,
+  }
+}
+
+export function measuredText(mark: { body: string; reading: KeptReading | null }, shapeWord: string, locale: string): string {
+  if (!mark.reading) return mark.body
+  const figure = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(mark.reading.value)
+  if (mark.body.includes(figure)) return mark.body
+  const value = `${mark.reading.scaleState === 'verified' ? '' : '≈ '}${figure} ${mark.reading.unit === 'm2' ? 'm²' : 'm'}`
+  const joint = mark.body === shapeWord ? ' ' : ': '
+  return `${mark.body.slice(0, MAX_ANNOTATION_BODY - value.length - joint.length)}${joint}${value}`
+}

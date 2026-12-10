@@ -2089,6 +2089,38 @@ the file names another IfcProject than this model's. The import is audited as
 through `annotation-viewpoint-get`, `annotation-viewpoint-snapshot-get`,
 `model-marks-bcf-export` and `model-marks-bcf-import`.
 
+## Narrowing to issues (ADR-0218)
+
+Today a change item, a kept measurement, a kept room and a proposal are rows of
+`document_annotations`; after the switch only issues are
+([the migration](../design/document-workspace/anmerkungen.md#the-migration)).
+This release is the expand: `revision_changes` holds every change, the number
+floor keeps numbers from falling, and the backfill moves what can move.
+
+**The backfill.** `bun run narrow:annotations` (from `apps/workspace`, after
+`bun run build:jobs`; `workers/narrow-annotations.js`, `--organization <id>` for
+one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
+
+1. It writes each document's highest number to `annotation_number_floors`.
+2. It copies every change item to `revision_changes` with `from_annotation_id`,
+   or names the item on the row the engine already wrote for the same place
+   (`changes_linked`). A change item nobody discussed stays until the contract;
+   its „set“ inbox rows go inert. A discussed one (a reply, a photo, a meeting
+   record, a carry, a holder, a date, a mention, a delegation, or a share with
+   named guests) becomes an open `defect` with the change's words as its text,
+   accepted by the person the comparison ran for.
+3. It turns an open or proposed measurement or kept room, and a closed one
+   somebody discussed, into a region at its points' box, grown to at least 1 %
+   of the page each way, with its value in the text („Strecke 3,52 m“,
+   „1.05 Zimmer: 13,10 m²“) in its author's language (`narrowing-rows.ts`).
+4. It leaves any row the agent is working on (a queued or started wake) for a
+   later run.
+
+It is idempotent: a second run finds nothing, and every run prints its counts
+and sends one `annotations_migrated` per organization. It exits 1 while a row
+failed or waits on a wake. The contract (deleting what nobody discussed,
+dropping the change and measurement columns) is a later release the owner holds.
+
 ## Known debts
 
 - A guest's actions (a reply, a done, a new item) reach the office live on the room and in the review, but raise no notification yet.
