@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-10
+improvements:
+  - >
+    When you ask {productName} about a place on a drawing, it now reads the
+    outline you drew, a free shape included, instead of the rectangle around
+    it. A question about an Anmerkung with a drawn shape is answered about that
+    shape alone, not about what lies beside it.

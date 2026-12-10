@@ -33,9 +33,14 @@ def test_an_older_sender_s_box_is_read_as_its_corners():
     }
 
 
-def test_a_box_reaching_past_the_page_is_clamped_to_its_edge():
-    region = FocusRegion.model_validate({"page": 1, "x": 0.9, "y": 0.9, "w": 0.3, "h": 0.3})
-    assert region.box == pytest.approx((0.9, 0.9, 0.1, 0.1))
+def test_a_box_reaching_past_the_page_is_refused():
+    with pytest.raises(ValidationError, match="reaches past the page"):
+        FocusRegion.model_validate({"page": 1, "x": 0.9, "y": 0.5, "w": 0.3, "h": 0.3})
+
+
+def test_a_box_flush_with_the_edge_ends_on_it_despite_float_noise():
+    region = FocusRegion.model_validate({"page": 1, "x": 0.3, "y": 0.2, "w": 0.7000000000000001, "h": 0.8})
+    assert region.points[1] == [1.0, 0.2]
 
 
 @pytest.mark.parametrize(
@@ -48,6 +53,8 @@ def test_a_box_reaching_past_the_page_is_clamped_to_its_edge():
         {"page": 1, "points": [[0.1, 0.1, 0.2], [0.2, 0.1], [0.2, 0.3]]},
         {"page": 1, "points": [[0.1 + i / 1000, 0.1 + (i % 2) / 10] for i in range(MAX_REGION_POINTS + 1)]},
         {"page": 1, "x": 0.1, "y": 0.1, "w": 0, "h": 0.2},
+        {"page": 1, "x": -0.1, "y": 0.1, "w": 0.2, "h": 0.2},
+        {"page": 1, "x": "0.1", "y": 0.1, "w": 0.2, "h": 0.2},
         {"page": 1, "points": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3]], "x": 0.1},
     ],
 )
