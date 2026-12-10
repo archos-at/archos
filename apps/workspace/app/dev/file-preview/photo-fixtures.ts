@@ -1,5 +1,7 @@
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import type { SitePhotoCheck, SitePhotoMark } from '@/lib/annotations/site-photo-wire'
+import type { AnnotationView } from '@/lib/annotations/types'
+import { ANNA, base } from '../annotations/fixtures'
 
 const PHOTO_VARIANTS = ['photo', 'photo-checked', 'photo-clear'] as const
 type PhotoVariant = (typeof PHOTO_VARIANTS)[number]
@@ -104,4 +106,53 @@ export function sitePhotoCheckAnswer(url: string, method: string): Promise<Respo
   if (photoId === 'dev-photo-checked') return Promise.resolve(Response.json(CHECKED))
   if (photoId === 'dev-photo-clear') return Promise.resolve(Response.json(clear))
   return Promise.resolve(Response.json({ ...clear, outcome: 'never', asked: 0, checkedAt: null }))
+}
+
+export async function sitePhotoJpeg(): Promise<Blob> {
+  const picture = new Image()
+  picture.src = SITE_PHOTO_SVG
+  await picture.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = picture.naturalWidth
+  canvas.height = picture.naturalHeight
+  canvas.getContext('2d')?.drawImage(picture, 0, 0)
+  return new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no JPEG'))), 'image/jpeg', 0.9)
+  )
+}
+
+const photoMarks = (documentId: string): AnnotationView[] => [
+  {
+    ...base,
+    documentId,
+    revisionNumber: 1,
+    id: `${documentId}-ann-1`,
+    number: 1,
+    shape: 'region',
+    x: 0.36,
+    y: 0.28,
+    w: 0.25,
+    h: 0.5,
+    kind: 'question',
+    body: 'Türblatt ohne sichtbares Brandschutz-Kennzeichen. Bitte das Typenschild am Falz fotografieren.',
+    assigneeUserId: ANNA.userId,
+    assigneeName: ANNA.name,
+  },
+  {
+    ...base,
+    documentId,
+    revisionNumber: 1,
+    id: `${documentId}-ann-2`,
+    number: 2,
+    shape: 'point',
+    x: 0.5,
+    y: 0.08,
+    kind: 'hint',
+    body: 'Brandschutzklappe: Revisionsöffnung frei zugänglich lassen.',
+  },
+]
+
+export function photoAnnotationsAnswer(url: string): Response | null {
+  const match = /\/api\/documents\/(dev-photo[a-z-]*)\/annotations$/.exec(url)
+  return match ? Response.json({ annotations: photoMarks(match[1]), canAnnotate: true }) : null
 }

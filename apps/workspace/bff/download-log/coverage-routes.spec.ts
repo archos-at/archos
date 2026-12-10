@@ -55,7 +55,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   },
   'guest/review/file/route.ts': {
     exempt:
-      'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPdfOf; the download log names members only, so it is not recorded there.',
+      'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPagesOf; the download log names members only, so it is not recorded there.',
   },
   'search/export/route.ts': {
     exempt: 'renders the documents a search finds as a Planliste (names, Plankopf facts, dates); none of a document’s bytes, and the audit event search.plan_list.exported records it.',

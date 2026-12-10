@@ -213,6 +213,24 @@ describe('GET /api/documents/[id]/file', () => {
     expect(cancelled).toBe(true)
   })
 
+  describe('a picture, which is its own page', () => {
+    it('streams its own bytes as what it is, recorded as a preview', async () => {
+      withRow({ ...PDF_ROW, contentType: 'image/jpeg', filename: 'Baustelle Nordseite.jpg' })
+      bytes.mockImplementation(async () => new Response('jpeg bytes'))
+
+      const response = await call()
+
+      expect(response.status).toBe(200)
+      expect(bytes).toHaveBeenCalledWith('org-1', FILE, { form: 'original', range: undefined })
+      expect(response.headers.get('Content-Type')).toBe('image/jpeg')
+      expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
+      expect(response.headers.get('Content-Disposition')).toBe(
+        `inline; filename="Baustelle Nordseite.jpg"; filename*=UTF-8''Baustelle%20Nordseite.jpg`,
+      )
+      expect(recordDocumentAccess).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'doc-1' }), 'preview')
+    })
+  })
+
   describe('an office document', () => {
     const DOCX_ROW = {
       ...PDF_ROW,

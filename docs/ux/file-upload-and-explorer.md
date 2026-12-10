@@ -381,6 +381,16 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   preview request failed showed the previous file's picture under its own name.
   A failed request now reads „could not be loaded“ with „Erneut versuchen“, and
   a 404 reads as gone with the way out, whatever was open before.
+- **A photo is a page.** A JPG, PNG or WebP is drawn by the same viewer as a
+  PDF, as a document of one page (`isPagePicture`, `bff/documents/preview-types.ts`,
+  the three the file service draws as one page): the zoom pill, the pinch, the
+  „Anmerken“ lead and the review come with it, and its marks are a PDF's marks.
+  The browser hands pdf.js the picture inside a one-page PDF it writes as it
+  opens it (`ui/features/knowledge/lib/picture-page.ts`): a grey or RGB JPEG
+  keeps its own bytes, turned on the page as its EXIF orientation says; any other
+  is decoded and kept lossless, at most 4096 × 4096 drawn. Nothing is converted
+  or stored; `/api/documents/{id}/file` serves the picture as it is. GIF, BMP,
+  SVG and TIFF keep the browser's `<img>` and the enlarged viewer.
 - **A drawing says what it can do, on the drawing.** Over the head of a drawing
   the review can measure (`tape.available`: a PDF drawing, the person may set
   marks) floats one strip, „Messen · Raumfläche · Zählen“ (`drawing-tools.tsx`,

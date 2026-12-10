@@ -40,7 +40,7 @@ import { isFindable } from '../lib/in-flight-wording'
 
 export function FilePreviewDetailsPanel({ controller, detailsLead }: { controller: FilePreviewController; detailsLead?: ReactNode }) {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = controller
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, detailsOpen, discussHint, file, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, inChat, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, openReview, pdfInWell, peekView, peeking, projectId, reader, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, revisionsShown, scope, setDetailsOpen, setShownFinding, setShownPage, showIndexedHeading, showInlinePdf, showMetadataPanel, showPage, shownFinding, shownType, t } = controller
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, detailsOpen, discussHint, file, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, inChat, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, openReview, pagesInWell, peekView, peeking, projectId, reader, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, revisionsShown, scope, setDetailsOpen, setShownFinding, setShownPage, showIndexedHeading, showInlinePdf, showMetadataPanel, showPage, shownFinding, shownType, t } = controller
   return (
     <>
           {/* Right: indexed-metadata panel (FB-8; off only in the peek).
@@ -297,7 +297,7 @@ export function FilePreviewDetailsPanel({ controller, detailsLead }: { controlle
                   loading={detailsLoading}
                   failed={detailsFailed}
                   onRetry={retryDetails}
-                  onShowPage={pdfInWell && showInlinePdf ? showPage : undefined}
+                  onShowPage={pagesInWell && showInlinePdf ? showPage : undefined}
                   className={cn((showIndexedHeading || revisionsShown) && 'mt-5')}
                 />
               )}

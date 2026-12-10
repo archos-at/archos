@@ -39,7 +39,7 @@ const opened = async (pdf: Uint8Array) => {
 
 type Corner = 'top-left' | 'top-right' | 'bottom-right' | 'bottom-left'
 
-const cornerOf = ({ width, height, matrix: [a, b, c, d, e, f] }: Placement, s: number, t: number): Corner => {
+const cornerOf = ({ height, matrix: [a, b, c, d, e, f] }: Placement, s: number, t: number): Corner => {
   const x = a * s + c * t + e
   const y = b * s + d * t + f
   return `${y === height ? 'top' : 'bottom'}-${x === 0 ? 'left' : 'right'}` as Corner

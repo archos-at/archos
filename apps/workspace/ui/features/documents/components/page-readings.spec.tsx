@@ -40,11 +40,11 @@ describe('FilePreviewPane', () => {
       it('offers no page link where the well is not the PDF viewer', async () => {
         withReading(
           { page: 1, contentType: 'image', drawingType: 'photo', scale: '', text: 'Ein Baustellenfoto.' },
-          'https://example.test/photo.jpg',
+          'https://example.test/photo.gif',
         )
         render(
           <FilePreviewPane
-            file={{ ...mockFile, filename: 'Baustelle.jpg', contentType: 'image/jpeg', contentTypes: ['image'] }}
+            file={{ ...mockFile, filename: 'Baustelle.gif', contentType: 'image/gif', contentTypes: ['image'] }}
             projectId="proj-1"
           />
         )

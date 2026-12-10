@@ -14,7 +14,7 @@ import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { answered, firstBytes, passedOn } from './file-answers'
 import { fileOf } from './file-of'
-import { INLINE_PREVIEW_CONTENT_TYPES, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
+import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
 
 const PREVIEW_CONTENT_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -127,22 +127,27 @@ export async function streamDocumentFile(
   range: string | null = null
 ): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
-  return streamPdfOf(doc, () => recordDocumentAccess(session, doc, 'pdf'), range)
+  const served = isPagePicture(doc.contentType)
+    ? () => recordDocumentAccess(session, doc, 'preview')
+    : () => recordDocumentAccess(session, doc, 'pdf')
+  return streamPagesOf(doc, served, range)
 }
 
-/** The PDF of a document its caller already holds the right to: a member's session, or a guest's link (ADR-0214). */
-export async function streamPdfOf(doc: Document, served: () => Promise<unknown>, range: string | null = null): Promise<Response> {
-  const isPdf = doc.contentType === PDF
+/** The pages the document viewer draws (a PDF, a file's PDF form, or a picture as its own page) to a caller already holding the right: a member's session, or a guest's link (ADR-0214). */
+export async function streamPagesOf(doc: Document, served: () => Promise<unknown>, range: string | null = null): Promise<Response> {
+  const picture = isPagePicture(doc.contentType)
+  const asItIs = doc.contentType === PDF || picture
   const name = deliveredFilename(doc.filename)
   const bytes = await answered(
-    files.bytes(doc.organizationId, fileOf(doc), { form: isPdf ? 'original' : 'pdf', range: range ?? undefined }),
-    unsupported('Only PDF documents stream from this route', doc.contentType || 'application/octet-stream')
+    files.bytes(doc.organizationId, fileOf(doc), { form: asItIs ? 'original' : 'pdf', range: range ?? undefined }),
+    unsupported('Only PDF documents and pictures stream from this route', doc.contentType || 'application/octet-stream')
   )
   await releasedAfter(bytes, served)
 
   return passedOn(bytes, {
-    'Content-Type': PDF,
-    'Content-Disposition': contentDisposition('inline', isPdf ? name : pdfFilename(name)),
+    'Content-Type': picture && doc.contentType ? doc.contentType : PDF,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': contentDisposition('inline', asItIs ? name : pdfFilename(name)),
     // Private: these bytes are tenant data.
     'Cache-Control': 'private, max-age=300',
     'X-Frame-Options': 'SAMEORIGIN',

@@ -28,6 +28,7 @@ export const fakeTextRun = (str: string, baseline: number, width: number): FakeT
 
 export const fakePdfjsRuntime = (state: FakePdfState) => ({
   documentParameters: (url: string) => ({ url }),
+  documentDataParameters: (data: Uint8Array) => ({ data }),
   renderTextLayer: async (page: { textItems?: FakeTextItem[] }, container: HTMLElement) => {
     for (const item of page.textItems ?? []) {
       const span = document.createElement('span')
