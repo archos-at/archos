@@ -199,7 +199,7 @@ Consequences, where a reader looks for them.
 | [0127](0127-search-finds-list-orients-read-reads.md) | Search finds, list orients, read reads: the office's files become navigable beside RAG, and a folder is a card | Proposed |
 | [0128](0128-one-look-in-every-turn-shown-where-it-looked.md) | One look in every turn: Piloti looks at a region of a page in chat, canvas and door alike, and the reader sees where | Proposed |
 | [0129](0129-piloti-learns-the-office-conventions.md) | Piloti learns the office's conventions: folder skeleton, where each Dokumentart is filed, Plannummer, Index and date patterns, counted from the office's projects and stated as "usually" | Accepted |
-| [0130](0130-piloti-notices-a-new-fassung.md) | Piloti notices a new Fassung: it compares it unasked and leaves proposed marks where it changed | Accepted |
+| [0130](0130-piloti-notices-a-new-fassung.md) | Piloti notices a new Fassung: it compares it unasked and leaves proposed marks where it changed | Superseded by ADR-0218 |
 | [0131](0131-the-agent-api-speaks-one-dialect.md) | The agent API speaks one dialect: one word, one id slot, lean pages, views not rows | Accepted |
 | [0132](0132-the-herleitung-shows-the-work-one-row-per-call.md) | The Herleitung shows the work: one row per call, grouped by round, with what it found | Proposed |
 | [0133](0133-piloti-reads-the-estate-through-standard-filesystem-tools.md) | Piloti reads the office's documents through ls, glob, grep and read_file over its own backend, beside ranked search | Accepted |
@@ -284,10 +284,10 @@ Consequences, where a reader looks for them.
 | [0212](0212-a-review-meeting-walks-a-sheet-set-and-its-minutes-are-a-snapshot.md) | A review meeting walks a sheet set, hides what is office only while outsiders are in the room, and its minutes are a snapshot | Accepted |
 | [0213](0213-a-photo-on-an-annotation-belongs-to-its-message.md) | A photo on an annotation or a reply belongs to its message, and is seen by whoever sees the annotation | Accepted |
 | [0214](0214-a-guest-comes-into-one-sheets-review-by-a-link-whose-token-is-stored-only-as-a-hash.md) | A guest comes into one sheet's review by a link whose token is stored only as a hash | Accepted |
-| [0215](0215-a-revisions-unasked-differences-are-items.md) | A new revision's unasked differences are numbered items, found by geometry and kept per page | Accepted |
+| [0215](0215-a-revisions-unasked-differences-are-items.md) | A new revision's unasked differences are numbered items, found by geometry and kept per page | Superseded by ADR-0218 |
 | [0216](0216-a-revision-keeps-its-title-block-and-an-older-upload-waits-for-a-yes.md) | A revision keeps its title block, and an older upload waits for a yes | Accepted |
 | [0217](0217-callers-of-the-file-service-prove-their-office-by-a-token-the-bff-signs.md) | Callers of the file service prove their office by a token the BFF signs | Accepted |
-| [0218](0218-a-document-opens-as-the-plan-with-one-column-and-the-agent-adds-nothing-unasked.md) | A document opens as the plan with one column beside it, and the agent adds nothing to it unasked | Proposed |
+| [0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) | A document opens as the plan with nothing beside it, and the agent adds nothing unasked | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

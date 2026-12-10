@@ -1,7 +1,7 @@
 # The document workspace
 
 Status: proposed with
-[ADR-0218](../adr/0218-a-document-opens-as-the-plan-with-one-column-and-the-agent-adds-nothing-unasked.md),
+[ADR-0218](../adr/0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md),
 2026-12-10. The owner answers each decision on the
 [decisions page](https://claude.ai/artifact/4ZpUJQDcchVxYbGq5FM5Ws), which
 holds the reason for each and what it cuts; [Open for the owner](#open-for-the-owner)
