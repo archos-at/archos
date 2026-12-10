@@ -21,7 +21,7 @@ export type FocusFields = Pick<
   'focus_file_name' | 'focus_document_id' | 'focus_shelf' | 'focus_region'
 >
 
-export const FOCUS_REGION_FIELD = 'user_message.focus_region'
+export const FOCUS_REGION_FIELD = 'user_message.focus_region.points'
 
 export async function findFocusedDocument(session: AuthorizedSession, documentId: string): Promise<FocusedDocument> {
   try {
