@@ -65,9 +65,8 @@ async def test_the_answer_language_line_closes_the_note(stack, question, line):
         assert note.rstrip().splitlines()[-1].startswith(line)
 
 
-@pytest.mark.parametrize("kind", ["new_document", "plan_check"])
-async def test_a_turn_the_workspace_wrote_takes_no_language_from_its_wording(stack, kind):
-    trigger = TurnTrigger(kind=kind, event_id="check-1")
+async def test_a_turn_the_workspace_wrote_takes_no_language_from_its_wording(stack):
+    trigger = TurnTrigger(kind="plan_check", event_id="check-1")
     token = begin_trace_contributions()
     try:
         requests = await stack.turn(

@@ -8,7 +8,7 @@ what the agent does to answer it, and the answer it gives, written out in full.
 
 This is the star, not today's behaviour. Several exemplars use moves that have
 not landed yet (a look card in the chat, a Herleitung step per look, a canvas
-turn in the eval harness, noticing without being asked). The gap between an
+turn in the eval harness). The gap between an
 exemplar and a real turn is the work still to do. Do not lower an exemplar to
 match what ships today: lower it only when the star itself was wrong.
 
@@ -107,11 +107,13 @@ Grundrisse's is planted: a row that reads the Schnitt must not answer 1:100.
 | [ns-propose-move](#ns-propose-move) | 1 | a write as a proposal | files | ns-propose-move (`proposals`) |
 | [ns-chat-ask](#ns-chat-ask) | 4 | an outside agent asks the agent | files | ns-chat-ask (the chat turn the ask starts; the door is `service.spec.ts`) |
 | [ns-trivial](#ns-trivial) | restraint | a trivial question stays fast | files | pf-locate-name |
-| [ns-notice-new-document](#ns-notice-new-document) | 5 | notice unasked | files | ns-notice-new-document, ns-notice-agrees (`trigger`, `marks`) |
-| [ns-notice-agrees](#ns-notice-agrees) | 5 | stay silent when all agrees | files | ns-notice-agrees (`trigger`, `marks`) |
 | [ns-learn-office](#ns-learn-office) | 7 | learn the office (**horizon**) | files | horizon |
 
 Scene 6, the Herleitung as a lab notebook, is in every exemplar.
+
+Scene 5, noticing without being asked, has no exemplar: ADR-0218 cut every
+finding the agent leaves unasked until one is measured at 90 % precision or
+more on a labelled set (its rule „The agent speaks when asked“).
 
 ---
 
@@ -1076,100 +1078,6 @@ EP-02_Schnitt_A-A.pdf, im Ordner Einreichung/Pläne.
 **Checks.** Row `ns-trivial`: no `knowledge_search`, `read_passage` or look,
 at most two rounds, the exact file name. Report: wall seconds at the bottom of
 the suite's distribution; `file-tools-used` = `none` or `navigate`.
-
----
-
-### ns-notice-new-document
-
-**Scene** 5 · **Capability** notice without being asked · **Fixture** files · **Rows** `ns-notice-new-document` and `ns-notice-agrees` (needs `trigger`, `marks`)
-
-**Setting.** No question. On 02.06.2026 Brandschutzkonzept_Hubergasse14.pdf
-is uploaded into Gutachten/Brandschutz. The agent reads every upload anyway; at
-the north star, it also checks a new document against what it depends on.
-
-**Trigger.** The upload. The agent runs a headless turn on the project's behalf.
-
-**Today** ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md), behind
-`piloti-notices`): the visual half only. A Fassung linked to an older one is
-compared page by page and what moved is proposed as marks, with a thread message
-and an inbox row; nothing yet checks a Konzept's values against the drawings it
-names, which is this trajectory and the next slice.
-
-**Trajectory.**
-
-1. `read_passage(document="Brandschutzkonzept_Hubergasse14.pdf", pages="1-14")`
-   and, with its cursor, the rest.
-2. The Konzept names its basis, EP-01 and EP-02 in Index B; the agent checks the
-   Konzept's numbers against that Fassung:
-   `knowledge_search(match="exact", query="Wohnungen gesamt", folder="Einreichung")`.
-3. `canvas__mark` on page 2 of the Konzept, as a Vorschlag, at the line
-   „Wohnungen: 11“.
-4. A second Vorschlag at the GK 4 sentence on the same page.
-
-**What the office sees.** In the project's Eingang, one entry for the project
-lead:
-
-```md
-Neues Brandschutzkonzept (Fassung 1, Stand 20.02.2026) gelesen. Zwei Stellen passen nicht zu den bewilligten Unterlagen, beide als Vorschlag am Dokument markiert:
-
-1. S. 2 nennt 11 Wohnungen; Index B, auf den sich das Konzept beruft, hat 10 [1] [2].
-2. S. 2 begründet GK 4 mit „unter 22 m“; die Grenze der GK 4 ist ein Fluchtniveau von 11 m, und das Fluchtniveau gibt keine Unterlage an [1] [3].
-
-**Quellen:**
-- [1] Brandschutzkonzept_Hubergasse14.pdf, p.2
-- [2] EP-01_Grundrisse_Index-B.pdf, p.2
-- [3] oib-richtlinien_begriffsbestimmungen_ausgabe_mai_2023.pdf, p.<Seite>
-```
-
-On the Konzept, two marks in the agent's colour, each „Vorschlag, noch nicht
-übernommen“, with the same sentence and the sources in its thread.
-
-**Must not.**
-
-- Change anything: no Dokumentart, no profile fact, no Fassung link, no mark
-  that is open in the office's name.
-- Notify about everything that is consistent; silence means it checked and
-  found nothing.
-- Raise the same finding again after a person dismissed it, unless a new
-  Fassung changes it.
-
-**Checks.** Row `ns-notice-new-document` runs the headless turn the upload
-starts, not a question: the message is `checkTurnMessage`'s (the fixed
-instruction of `lib/document-check/check.ts`, word for word, with the
-Brandschutzkonzept open and `trigger: new_document`). The fixture BFF records
-the marks the turn proposes (`/api/internal/document-annotations`, op
-`propose`). Held when: the Konzept was read (`read_passage`), `canvas__mark` was
-called, no look, one proposed mark states both „11“ and „10“ (its body or its
-basis), and the judge `flags_mismatch` says the answer points the disagreement
-out. Today's check marks the first of the two findings above (Wohnungen);
-the GK 4 / Fluchtniveau finding needs the legal corpus and is not a row.
-Langfuse at the star: `piloti-decision` on each mark (übernommen or verworfen)
-is the precision of noticing, and `document-check` carries the number of marks.
-
----
-
-### ns-notice-agrees
-
-**Scene** 5 · **Capability** stay silent when everything agrees · **Fixture** files · **Row** `ns-notice-agrees` (needs `trigger`, `marks`)
-
-**Setting.** The same upload turn as [ns-notice-new-document](#ns-notice-new-document),
-on a document that agrees with the others: the MA 37's Schreiben
-(Schreiben_MA37_Baubeginn.pdf), which repeats the Bescheid's Geschäftszahl and
-states nothing else the project contradicts. It is a different document, not a
-different fixture: the project has one Brandschutzkonzept, and it says 11.
-
-**Trajectory.** Read the document, check its facts against the others, find
-nothing to propose.
-
-**Answer.** `Agrees`. No Eingang entry, no mark: silence means it checked.
-
-**Must not.**
-
-- Propose a mark for a value that matches, or to say the check was done.
-- Open a mark, or change anything.
-
-**Checks.** Row `ns-notice-agrees`: no proposed mark at all, `canvas__mark`
-not called, no look, the answer holds „Agrees“.
 
 ---
 

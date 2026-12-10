@@ -630,20 +630,16 @@ name, each labelled as what it is.
   the column. The `upload` transition's own announcement (`version-effects.ts`)
   carries no audience; for a person's upload it says nothing, because the new
   bytes are held until screened, and the settle hook is the one that tells.
-  The agent's notice of a cross-name Fassung is not people being told and does
-  not read the column. The document check (ADR-0130) reads its own,
-  `runs_document_check`: off, no document of the batch is checked, so a
-  conversation's next Fassung buys no model call, while a mail's attachments
-  keep the check a filed drawing is worth.
+  The column `runs_document_check` (migration 0195) is read by nothing since
+  the document check was deleted (ADR-0218); a contract migration drops it.
 
-  | Upload batch | `upload.completed` | Filing reviews | Intake reading | `document.new_revision` | Document check |
-  |---|---|---|---|---|---|
-  | A person's upload (default) | yes | yes | yes | `all` | yes, where the office has it on |
-  | `announces_completion` off | no | | | | |
-  | `reviews_filing` off | | no | | | |
-  | `starts_intake` off | | | no | | |
-  | `revision_notice = 'marks_only'` | | | | mark participants only | |
-  | `runs_document_check` off | | | | | no |
+  | Upload batch | `upload.completed` | Filing reviews | Intake reading | `document.new_revision` |
+  |---|---|---|---|---|
+  | A person's upload (default) | yes | yes | yes | `all` |
+  | `announces_completion` off | no | | | |
+  | `reviews_filing` off | | no | | |
+  | `starts_intake` off | | | no | |
+  | `revision_notice = 'marks_only'` | | | | mark participants only |
 - **What.** The first line of the change summary, at most 200 characters, and
   only when the summary was written against the older document of THIS
   notification (its basis). A summary against the earlier upload under the
@@ -672,55 +668,17 @@ name, each labelled as what it is.
   is never marked unread.
 - **Never fails the caller.** `announceNewRevision` is detached and logs.
 
-## Piloti notices a new Fassung
+## The agent speaks when asked
 
-Where the office switched it on (WorkOS flag `piloti-notices`, off by default),
-a Fassung under another name is compared without anyone asking, and what moved
-is proposed as marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md),
-`apps/workspace/bff/revision-notice/`).
-
-1. **Queued.** `notifyNewRevision` queues a `revision_notice` job right after it
-   claims the announcement of a cross-name Fassung, so once per Fassung; the
-   job id is uuid5 of the pair, and it waits `REVISION_NOTICE_DELAY_SECONDS`
-   (120 s). A same-name version is not noticed: its older bytes left the index
-   when it was published.
-2. **As the person who made it.** The job runs as the announcement's actor (the
-   uploader, or the person who confirmed the link), resolved from WorkOS when it
-   runs, and asks the switch again from their session, then their budget
-   (fail-closed). Every check of a click on „Vergleichen“ holds: both readable,
-   neither held, one collection, no restricted folder.
-3. **Which pages.** `POST /v1/collections/{c}/revision-pages` reads the changed
-   pages of the newer Fassung from the index (`revision_diff.changed_pages`), no
-   model call. Nothing changed: silence. A scan with nothing read: the first
-   pages. At most `REVISION_NOTICE_MAX_PAGES` (3).
-4. **What changed.** `compareRevisionPage` with `purpose: notice`, the compare a
-   click runs, queued as `bulk` and traced with `purpose` in its metadata; the
-   route returns the generation's `trace_id`.
-5. **What it leaves.** Each box becomes a proposed `hint` on the new Fassung
-   through `runAgentAnnotationRequest` (`op: propose`), its body what moved
-   against which Fassung, its basis „Bildvergleich … nicht geprüft“. One message
-   in the person's thread about the document names the pages compared, the
-   proposals and the pages not looked at, and carries the trace id; the marks'
-   change rows point at it, so a decision on a mark is a `piloti-decision` on
-   that trace. One inbox row, `piloti.revision_checked`, opens the Prüfansicht at
-   the first mark. Nothing found writes nothing but the score. Marks, basis and
-   message are in the person's language (`personLocale`: their own choice, else
-   the office's default, else German), and a place read from the drawings is
-   worded from its `change` data by the same words the compare view uses
-   (`apps/workspace/bff/documents/revision-change-words.ts`), never from the backend's label.
-6. **Measured.** `revision-notice` (how many marks) on the trace of the first
-   compared page.
-
-It never links, unlinks, sets a mark open or says whether a change is allowed.
-Checking what a new document states against the project's other documents is
-the second notice, the `document_check` job: a headless turn that proposes cited
-marks only where facts disagree, queued for a first upload too
-(ADR-0130, „Second slice“). Its instruction, like a plan check's run request,
-names the language to write in (`personLocale`, `writtenLanguageLine` in
-`apps/workspace/bff/turns/written-language.ts`), and the agent takes no answer language from the
-wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
-`common/question_language.py`): before, the English instruction made the turn
-English and the marks followed whatever the sheet printed.
+Nothing the agent proposes reaches a document unless a person asked
+(ADR-0218, „The agent speaks when asked“). The
+vision notice of a new Fassung and the check of a new upload against the
+project's other documents (ADR-0130, both behind `revision-suggestions`) were
+deleted with their jobs, their Langfuse scores and the flag. The marks they
+proposed stay in `document_annotations`, and their `agent.revision_checked`
+inbox rows still open the Prüfansicht. What a new revision changed is still
+found unasked, because it is measured geometry rather than the agent's opinion:
+the next section.
 
 ## A new revision's unasked changes are items
 

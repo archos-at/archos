@@ -53,8 +53,6 @@ reach alike.
   `not_relevant`, and its undo; every later check (the next index, a plan
   check, a count, the Raumbuch) holds back the same finding at the mapped place
   and says how many ([plan-checks.md](../architecture/plan-checks.md#set-aside-not-raised-again)).
-- The new-Fassung notice (ADR-0130) runs the same comparison, now exact and
-  without a model call, for every vector pair.
 
 ## What the person must always see
 

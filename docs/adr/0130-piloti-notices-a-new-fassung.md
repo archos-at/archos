@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0218
 date: 2026-10-22
 decision-makers: Grid engineering
 consulted: product owner; north-star scene 5 (`docs/architecture/north-star-answers.md`, `ns-notice-new-document`)
