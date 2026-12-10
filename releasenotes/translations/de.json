@@ -68,6 +68,10 @@
     "de": "Der Filter „Freigabe ausstehend“ steht neben „Unvergeben“ und „Von Piloti“ und lässt sich mit beiden kombinieren."
   },
   {
+    "en": "A JPG, PNG or WebP now opens like a PDF: zoom in, move around, set „Anmerkungen“ and open the review, and its marks show up wherever a PDF's do. A phone photo stands upright, as it was taken.",
+    "de": "JPG-, PNG- oder WebP-Dateien öffnen sich jetzt wie PDFs: Sie können hineinzoomen, den Bildausschnitt verschieben, „Anmerkungen“ setzen und das Review öffnen. Die Markierungen erscheinen überall dort, wo auch PDF-Markierungen angezeigt werden. Ein Smartphone-Foto wird aufrecht angezeigt, so wie es aufgenommen wurde."
+  },
+  {
     "en": "A Katasterauszug is now read, not only shown: a page after the drawing lists every parcel with its area as drawn and its neighbours, so you can ask about your site in the chat and get a cited answer.",
     "de": "Ein Katasterauszug wird jetzt nicht nur angezeigt, sondern auch ausgelesen: Eine Seite nach der Zeichnung sind alle Grundstücke mit ihrer Fläche laut Zeichnung und ihren Nachbargrundstücken aufgelistet. So können Sie im Chat Fragen zu Ihrem Grundstück stellen und erhalten eine Antwort mit Quellenangabe."
   },
