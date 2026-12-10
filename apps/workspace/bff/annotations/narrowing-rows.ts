@@ -42,8 +42,8 @@ const grown = (low: number, high: number): [number, number] => {
 }
 
 export function regionOf(row: PlacedRow): ShareBox {
-  const { w, h } = row
-  if (!row.points?.length && w != null && h != null && w >= MIN_SHARE && h >= MIN_SHARE) return { x: row.x, y: row.y, w, h }
+  const kept = row.w != null && row.h != null && row.w >= MIN_SHARE && row.h >= MIN_SHARE
+  if (!row.points?.length && kept) return { x: row.x, y: row.y, w: row.w as number, h: row.h as number }
   const corners: PagePoint[] = row.points?.length ? row.points : [[row.x, row.y], [row.x + (row.w ?? 0), row.y + (row.h ?? 0)]]
   const xs = corners.map(([x]) => x)
   const ys = corners.map(([, y]) => y)
