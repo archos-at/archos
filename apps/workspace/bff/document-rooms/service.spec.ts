@@ -169,7 +169,7 @@ describe('listing the rooms of a drawing', () => {
 
   it('lists nothing for a document that is no PDF drawing', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Baubeschreibung.docx' }))
-    expect(await listRooms(session(), DOC_ID, {})).toEqual({ versionId: null, canCorrect: false, pages: [] })
+    expect(await listRooms(session(), DOC_ID, {})).toEqual({ versionId: null, nextCursor: null, canCorrect: false, pages: [] })
     expect(listRoomPages).not.toHaveBeenCalled()
   })
 
@@ -180,6 +180,16 @@ describe('listing the rooms of a drawing', () => {
     const listed = await listRooms(session(), DOC_ID, { page: 1 })
     expect(listed).toMatchObject({ versionId: VERSION_ID, canCorrect: true, pages: [{ page: 1, state: 'read', stale: true }] })
     expect(listed.pages[0].rooms).toHaveLength(1)
+  })
+
+  it('pages by pages read, and hands on where the next answer starts', async () => {
+    vi.mocked(listRoomPages).mockResolvedValue([1, 2, 3].map((number) => page({ id: `page-${number}`, page: number })))
+    const first = await listRooms(session(), DOC_ID, { limit: 2 })
+    expect(first.pages.map((read) => read.page)).toEqual([1, 2])
+    expect(first.nextCursor).toBe('2')
+    const second = await listRooms(session(), DOC_ID, { limit: 2, cursor: first.nextCursor ?? undefined })
+    expect(second.pages.map((read) => read.page)).toEqual([3])
+    expect(second.nextCursor).toBeNull()
   })
 })
 
