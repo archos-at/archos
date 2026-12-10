@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX, KeyboardEvent, ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+import type { JSX, ReactNode } from 'react'
+import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -9,34 +9,20 @@ import { ViewDetailsContent } from './view-details-content'
 import type { DocumentViewState } from './use-document-view-state'
 
 export function ViewDetails({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element | null {
-  const panel = useRef<HTMLElement | null>(null)
-  const { detailsOpen, file, layout, setDetailsOpen, t } = state
+  const { closeDetails, detailsOpen, detailsPanel, file, layout, t } = state
   useEffect(() => {
-    if (detailsOpen) panel.current?.focus({ preventScroll: true })
-  }, [detailsOpen])
+    if (detailsOpen) detailsPanel.current?.focus({ preventScroll: true })
+  }, [detailsOpen, detailsPanel])
   if (!detailsOpen) return null
   const side = layout.width === 'wide'
-  const close = () => {
-    setDetailsOpen(false)
-    requestAnimationFrame(() =>
-      panel.current?.closest('[data-testid="document-view"]')?.querySelector<HTMLElement>('[data-testid="document-view-details-toggle"]')?.focus(),
-    )
-  }
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return
-    event.preventDefault()
-    event.stopPropagation()
-    close()
-  }
   return (
     <section
-      ref={panel}
+      ref={detailsPanel}
       id={`document-details-${file.id}`}
       tabIndex={-1}
       aria-label={t('preview.view.details')}
       data-testid="document-details"
       data-shape={side ? 'side' : 'sheet'}
-      onKeyDown={onKeyDown}
       className={cn(
         'bg-card flex min-h-0 flex-col outline-none',
         side
@@ -51,7 +37,7 @@ export function ViewDetails({ state, detailsLead }: { state: DocumentViewState; 
           variant="ghost"
           size="icon"
           className="size-8 shrink-0 pointer-coarse:size-11"
-          onClick={close}
+          onClick={closeDetails}
           aria-label={t('preview.view.closeDetails')}
           data-testid="document-details-close"
         >

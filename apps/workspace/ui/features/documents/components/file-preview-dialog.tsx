@@ -9,7 +9,7 @@ import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { MarkTally } from '@/lib/annotations/types'
 import type { DocumentScope } from './document-actions'
 import type { FileItem } from './project-file-workspace'
-import { DocumentView } from './document-view/document-view'
+import { DocumentView, type DocumentViewHandle } from './document-view/document-view'
 
 interface FilePreviewDialogProps {
   file: FileItem | null
@@ -51,6 +51,7 @@ export function FilePreviewDialog({
   const t = useTranslations(filesCopy)
 
   const openerRef = useRef<HTMLElement | null>(null)
+  const view = useRef<DocumentViewHandle | null>(null)
   const isOpen = file !== null
 
   useEffect(() => {
@@ -67,6 +68,9 @@ export function FilePreviewDialog({
           className="flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[85dvh] sm:max-h-[85dvh] sm:max-w-[960px] sm:rounded-overlay phone:inset-0 phone:h-dvh phone:max-h-dvh phone:max-w-none phone:translate-x-0 phone:translate-y-0 phone:rounded-none phone:border-0"
           mobilePresentation="none"
           showCloseButton={false}
+          onEscapeKeyDown={(event) => {
+            if (view.current?.stepBack()) event.preventDefault()
+          }}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             ;(event.currentTarget as HTMLElement | null)?.focus()
@@ -83,6 +87,7 @@ export function FilePreviewDialog({
           </DialogTitle>
 
           <DocumentView
+            ref={view}
             file={file}
             placement="page"
             projectId={projectId}
