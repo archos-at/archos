@@ -132,7 +132,7 @@ function KeptMeasure({
 }
 
 const CHIP_PART =
-  'border-paper-ink-foreground/25 hover:bg-paper-ink-foreground/10 focus-visible:bg-paper-ink-foreground/15 border-l px-2 py-1 outline-none pointer-coarse:min-h-11 pointer-coarse:px-3'
+  'border-paper-ink-foreground/25 text-paper-ink-foreground/80 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline border-l px-2 py-1 outline-none pointer-coarse:min-h-11 pointer-coarse:px-3'
 
 const alone = (act: () => void) => (event: ReactMouseEvent) => {
   event.stopPropagation()
