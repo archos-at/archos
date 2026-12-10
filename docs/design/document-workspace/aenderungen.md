@@ -1,9 +1,9 @@
 # Änderungen
 
-Part of [the document workspace](../document-workspace.md), proposed with
-ADR-0218 on 2026-12-10. When a new Fassung of a plan arrives, the top of the
-column says what changed against the one before, in words, and the plan shows
-each place with a revision cloud.
+Part of [the document workspace](../document-workspace.md), decided with
+ADR-0218 on 2026-12-10. When a new Fassung of a plan arrives, the Index chip on
+the plan says how many changes it brought, a click lists them in words, and the
+plan marks each place with a change mark.
 
 ## Job
 
@@ -15,22 +15,44 @@ corrections one asked for were made.
 
 - 1,726 plans uploaded in 90 days, 0 `revision_compared`: nobody pressed
   compare. What is useful must be there without a press.
+- 0 of 1,518 uploads were linked to an earlier Fassung, with both offers live:
+  the upload dialog (`use-upload-decision.ts`, `revisionOffers`) and the
+  Fassungen section that opens itself on a suggestion
+  (`document-revisions.tsx`, from `bff/documents/revision-candidates.ts`).
 - The change engine is the strong part. On PR #2428's committed and office
   sets it found 15/15 and 24/25 changes, every guarded change (7/7, 8/8), and 0
   false changes, and judged asked Anmerkungen right 29/30 and 39/41.
 - The vision notice (ADR-0130) found 0 of 7 changes on vector plans.
 - The bookkeeping around the changes, „Gesehen“, Mit/Ohne Anfrage and the
   summary line, produced most of the faults the design review found.
+- A fat red cloud reads as a toy and spends the colour meant for Brandschutz;
+  a drafter's cloud reads as the office's own CAD markup and still says only
+  where (the four variants the owner compared on 2026-12-10).
 - A fire-rating change reaches nobody outside the app today:
   `document.new_revision` is in-app only (`bff/inbox/registry.ts`).
 
 ## What stays
 
+### The Index chip
+
+At the plan's top left, always: „EG · M 1:100 · Index A“, the sheet, its scale
+and its Index.
+
+- On the newest Fassung with changes, its Index part reads „Index B ·
+  3 Änderungen“.
+- On an older Fassung: „Index A · Index B ist neuer“, and a click opens the
+  newer one.
+- On a scan or an image: „Index B · nicht verglichen“.
+- While the comparison runs: „Index B · wird verglichen …“.
+
+A click opens the list.
+
 ### The list
 
-At the head of the column:
+The chip opens the list in words, where Details opens (at the side when wide,
+from the bottom when narrow):
 
-> **Neu in Index C** 4 · verglichen mit Index B
+> **Index C** · 4 Änderungen · verglichen mit Index B
 > △ Tür Bad 80 → 90 cm
 > △ Wand Küche/Bad REI 60 → REI 30 **Brandschutz**
 > △ Kaminofen im Wohnen neu
@@ -39,11 +61,8 @@ At the head of the column:
 
 - One row per change, in reading order (page, then top to bottom, left to
   right), each a triangle and its words. No numbers.
-- A fire-rating change carries the red word „Brandschutz“, and its triangle
-  and cloud are red. Level and dimension guards are stored and said in the
-  words, without red.
-- Each change is a revision cloud on the plan with a triangle at its corner,
-  as drafters draw them.
+- A fire-rating change carries the red word „Brandschutz“. Level and dimension
+  guards are stored and said in the words, without red.
 - Sheets that came or went in a set: „Blatt neu: A-103“, „Blatt entfallen:
   A-104“.
 - When only the title block changed: „Nur Index und Datum im Schriftfeld
@@ -51,22 +70,43 @@ At the head of the column:
 - A scan or an image: „Nicht verglichen: Index C ist ein Scan“.
 - A page that failed says its reason and the one action that helps
   („Ausrichtung unsicher · An zwei Achspunkten ausrichten“).
+- A page more than 35 % changed says „eher neu gezeichnet“ and lists no
+  changes for it.
+
+### Change marks
+
+Each change is marked on the plan where it lies, in two steps:
+
+1. **The patch**, always: a soft wash of ink over the change's box (about 7 %
+   opacity, a thin edge at about 28 %, corners rounded 8 px) with a small dark
+   label in words, „△ Tür 80 → 90 cm“. At sheet zoom the label shrinks to „△“,
+   and resting the pointer on it says the words. A Brandschutz change is the
+   only red one.
+2. **The change itself**, after a click on a patch or a row: the older
+   Fassung's ink inside the box is drawn dashed and faint in place, over the
+   newer one, so the door that was 80 cm shows where it was. The change card
+   opens beside it.
+
+Marks show on the newest Fassung only, until the next Index arrives, and none
+on a page more than 35 % changed. They are not a drafter's revision cloud: that
+reads as the office's own CAD markup and says only where; the patch says what.
 
 ### The change card
 
-A click on a row or a cloud opens the card in the column:
+A click on a row or a mark opens the card:
 
 > **Tür Bad 80 → 90 cm**
 > [Index B crop] [Index C crop]
 > ✓ Passt zu Nr. 7 „Badtür auf 90 cm verbreitern“: sieht erledigt aus
 > [Nr. 7 erledigt] [Fragen] [Anmerkung]
 
-- Vorher/Nachher: two crops of the same place, side by side, aligned.
+- Vorher/Nachher: two crops of the same place, side by side, aligned. They stay
+  for a change the dashed ink cannot show (a text, a hatch, a moved sheet).
 - When the change lies at an open Anmerkung and the verdict holds, the card
   names it and offers „Nr. 7 erledigt“, which is a person's resolve.
 - „Fragen“ asks the agent about the change, with its box as the region and its
   before and after as facts ([asking](frame-and-ask.md#asking)).
-- „Anmerkung“ drafts an Anmerkung at the cloud, its first line the change's
+- „Anmerkung“ drafts an Anmerkung at the mark, its first line the change's
   words.
 
 ### The Planindex
@@ -79,11 +119,15 @@ Index C kein Vermerk“. A table printed as SHX linework is unread and says so.
 
 ### Linking Fassungen
 
-A person sets which document is the next Fassung, as today (ADR-0216). When an
-upload looks like the next Fassung of another document (same drawing number,
-higher Index, or a name series) and nobody linked it, the existing question
-heads the column of the newer document, and the comparison runs on yes. A set
-of sheets is asked once, not once per sheet.
+A person sets which document is the next Fassung, as today (ADR-0216). The
+upload dialog's offer stays. When an upload looks like the next Fassung of
+another document (same drawing number, higher Index, or a name series) and
+nobody linked it, the newer document asks once, as the one line on its plan:
+„Neue Fassung von EG, Index A? Ja · Nein“. It asks the person who is looking at
+the plan, when they look, in one click. On „Ja“ the comparison runs and open
+Anmerkungen carry over, with „Rückgängig“; on „Nein“ the line goes and is not
+asked again for that pair. A set of sheets is asked once, not once per sheet.
+The Fassungen section no longer opens itself on a suggestion.
 
 ### The engine
 
@@ -139,7 +183,7 @@ by itself, as a carry by the job's person, with „Rückgängig“ on the row:
 so it says what it found: „Anna Berger hat Index C von „A-101 Grundriss EG“
 hochgeladen · 4 Änderungen, 1 Brandschutz · 1 Ihrer Anmerkungen sieht erledigt
 aus“. If the comparison has not finished within 10 minutes, the row is written
-without numbers and says so. Its action opens the plan.
+without numbers and says so. Its action opens the view with the list open.
 
 **Mail, in two cases**, each a new inbox type with the policy
 `{ send: 'if-unread', afterMinutes: 60 }`, as `agent.work_failed` has:
@@ -167,7 +211,12 @@ the document read, as opening a conversation does
   old row it was migrated from).
 - **`revision_comparisons`**, kept per page pair, gains `older_page` (pages
   pair by drawing number, not by index) and `declared` (the Vermerke with
-  their state `found`, `not_found`, `elsewhere`, `unread`).
+  their state `found`, `not_found`, `elsewhere`, `unread`). Its `matrix` lays
+  the older page on the newer one.
+- **The marks** need nothing stored beyond these: the patch is `newer_box` and
+  `words`; the change itself is the older page's ink inside `older_box`, drawn
+  through the comparison's `matrix`. `revision-changes-get` returns both boxes
+  and the matrix, and serves the older page's vectors clipped to the box.
 - No seen table, no numbers, no pair table. `annotation_notes` and
   `annotation_bulk_notes` are dropped at contract
   ([the migration](anmerkungen.md#the-migration)).
@@ -187,7 +236,7 @@ the document read, as opening a conversation does
 | Event | Answers |
 |---|---|
 | `revision_compared_on_arrival` (pages, aligned, failed, changes, guarded, declared, declared not found, asked, ms, engine version) | does it run, how often it fails, how fast |
-| `revision_change_opened` (guard, from: list, plan, inbox, mail) | do people look, from where |
+| `revision_change_opened` (guard, from: list, mark, inbox, mail) | do people look, from where |
 | `revision_change_annotated` (guard, kind) | which changes become issues |
 | `annotation_carried` gains `verdict` and `place` | does the carry land |
 
@@ -199,6 +248,11 @@ the score `revision-verdict-agreed` when a person settles a carried Anmerkung.
 
 - „Gesehen“ and „Alle gesehen“, the sections Mit/Ohne Anfrage, and the summary
   line.
+- Revision clouds, red or drawn as a drafter draws them: the patch says what
+  changed, and red stays for Brandschutz.
+- Marks on an older Fassung, and on a page past 35 % changed.
+- The Fassungen section opening itself on a suggestion: the one line on the plan
+  asks instead.
 - Numbers on changes, and the per-pair numbering that ate the sheet's
   Anmerkung numbers (`sheetNumberFloor`).
 - The overlay modes: Überlagert, Wischen, „Halten: B“.
@@ -222,6 +276,7 @@ the score `revision-verdict-agreed` when a person settles a carried Anmerkung.
 | Change numbers | „Änderung 3“ or the like in 20 thread replies or chat questions in 90 days |
 | Compare before linking | more than 30 % of uploads with a printed basis for the link stay unlinked after 7 days |
 | Vision on scans | a scan eval with a bar met, and scans at least 10 % of new Fassungen |
+| Marks on an older Fassung | at least 10 % of change lists are opened on a Fassung that is no longer the newest |
 | A „Gesehen“ record | a fire-rating change mailed and still unread after 7 days, more than once a month |
 
 ## Edge cases
@@ -229,6 +284,8 @@ the score `revision-verdict-agreed` when a person settles a carried Anmerkung.
 | Case | What happens |
 |---|---|
 | Same-name re-upload | this version against the version before; carry in place |
+| The link question answered „Nein“ | the line goes and is not asked again for that pair; the upload dialog and Details still link |
+| A change too small to read at sheet zoom | its patch stays at least 12 px with the label „△“ |
 | The same file uploaded twice | „Keine Änderung gegenüber Index B gefunden“ |
 | A link taken back | the comparison is hidden; carried Anmerkungen stay where they are, each with undo |
 | The older Fassung archived or purged | no list; the reason said |
@@ -241,7 +298,7 @@ the score `revision-verdict-agreed` when a person settles a carried Anmerkung.
 | A Planindex row that names another sheet | matched across the set, „auf einem anderen Blatt“ |
 | An asked Anmerkung on a sheet that left the set | „Blatt entfallen“; it stays on the older Fassung |
 | A delegated Anmerkung | its verdict is stored; it is not carried until the agent hands it back |
-| Index D before anyone looked at C | C against D is the list; B against C stays stored |
+| Index D before anyone looked at C | C against D is the list and the marks; B against C stays stored |
 | Engine version changes | stored lists are not rerun by themselves |
 | A text PDF | no Änderungen; the text diff stays where it is |
 | The uploader left the office before the job ran | the job ends quietly, as today |
@@ -271,6 +328,8 @@ named.
 | Time per page | reported | 0.47 s (e1); 7.39 s (the on-demand compare) |
 | Model cost per vector pair | ≤ $0.01 | $0 (e1), $0.0001 (the on-demand triage) |
 | Online: the person's action agrees with the verdict | ≥ 90 % once 50 settlements exist | no data |
+| Uploads with a likely predecessor that get linked | ≥ 30 % within 60 days of the line | 0 of 1,518, both offers live |
+| Changes looked at: opens of the list or a mark per open of a newest Fassung with changes (`revision_change_opened`) | reported; below 20 % after 60 days, the chip's wording is checked | 0 compares in 90 days |
 | First-day task 1 („find what changed and send a correction back“) | every tester without help, fewer steps than today | not run |
 
 **Next eval steps on #2428.**
