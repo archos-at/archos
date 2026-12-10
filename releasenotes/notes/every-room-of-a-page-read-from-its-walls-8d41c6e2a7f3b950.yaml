@@ -6,13 +6,19 @@ fixes:
     The rooms of a whole plan page are read from its walls, as a click into
     one room already was: light partitions inside heavy outer walls part the
     rooms, a WC's cabins belong to the WC, and wall fills and door pockets no
-    longer count as rooms. On real office plans, 86 % of rooms are now right
-    without a correction, against 68 % before, and the names arrive within
-    20 seconds instead of over a minute.
+    longer count as rooms. On real office plans, 61 of 69 room outlines now
+    follow the room as drawn, against 48 before, 59 areas lie within 1 % of
+    the true one, against 45, and the names arrive within 20 seconds instead
+    of over a minute.
   - |
     Where the walls and the line weights outline a room differently and the
     model cannot tell which is right, the room says its outline is in doubt
     and keeps the other outline beside it.
+  - |
+    A corridor with doors facing each other across it is measured whole, a
+    floor hatch no longer turns a hatched corridor into a wall, and a room
+    outlined by its line weights leaves its piers out of its area, as a room
+    read from its walls already did.
   - |
     A plan page too dense to read whole, such as a 500,000-line school plan,
     is refused within seconds with the advice to click into one room,
