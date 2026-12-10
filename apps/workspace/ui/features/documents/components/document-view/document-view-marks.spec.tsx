@@ -228,7 +228,7 @@ describe('the drawing layer is the view', () => {
   })
 
   it('steps a scale being set back on Escape before it lays Messen down, on a touch screen too', async () => {
-    media((query) => query.includes('pointer: coarse'))
+    media((query) => query === '(pointer: coarse)')
     serve([], { canMeasure: true, canCalibrate: true, scaled: false })
     render(view())
     fireEvent.click(await screen.findByTestId('plan-tool-measure'))
