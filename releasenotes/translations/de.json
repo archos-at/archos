@@ -4616,6 +4616,10 @@
     "de": "Projekte behalten ihre bisherige Gebäudeklasse bei, solange die am Standort geltenden Vorschriften nicht ausgelesen werden können, und ein Projekt ohne erfassten Standort wird wieder der Heimatregion Ihres Büros zugeordnet, bis Sie den Standort bestätigen oder ändern."
   },
   {
+    "en": "Proposed marks {productName} left earlier stay on their documents, to take over or dismiss, and their inbox entries still open them.",
+    "de": "Die früher von {productName} vorgeschlagenen Markierungen bleiben auf den jeweiligen Dokumenten, damit Sie sie übernehmen oder verwerfen können; die zugehörigen Einträge im Posteingang führen weiterhin zu ihnen."
+  },
+  {
     "en": "Prüfbuch confirmations (the IFC check log) on an IFC model still under review, and the number of such files in a folder in the Papierkorb, are no longer shown to colleagues who may not see the model or the file.",
     "de": "Bestätigungen im Prüfbuch (IFC-Prüfprotokoll) zu einem IFC-Modell, das noch in Prüfung ist, sowie die Anzahl solcher Dateien in einem Ordner im Papierkorb werden Kolleginnen und Kollegen nicht mehr angezeigt, die das Modell oder die Datei nicht sehen dürfen."
   },
@@ -7450,6 +7454,10 @@
   {
     "en": "{productName} can now make real Word, Excel, PowerPoint and PDF files and calculate exactly, so totals and ratios are worked out rather than estimated. When you ask, it files them into the project as drafts, marked as made by AI, for you to check and send for review.",
     "de": "{productName} kann jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien erstellen und exakt berechnen, sodass Summen und Verhältnisse berechnet statt geschätzt werden. Auf Ihre Anfrage legt es sie als Entwürfe im Projekt ab, gekennzeichnet als von KI erstellt, damit Sie sie prüfen und zur Prüfung weiterleiten können."
+  },
+  {
+    "en": "{productName} no longer leaves proposed marks on a document nobody asked about: a new Fassung is no longer compared by the vision model on its own, and a new upload is no longer checked against the project's other documents. Ask in the chat when you want a document checked, and use Vergleichen to compare two Fassungen.",
+    "de": "{productName} hinterlässt keine vorgeschlagenen Markierungen mehr auf einem Dokument, nach dem niemand gefragt hat: Eine neue Fassung wird nicht mehr eigenständig vom Vision-Modell verglichen, und ein neuer Upload wird nicht mehr mit den übrigen Dokumenten des Projekts abgeglichen. Fragen Sie im Chat nach einer Dokumentenprüfung und verwenden Sie Vergleichen, um zwei Fassungen zu vergleichen."
   },
   {
     "en": "{productName} now places a chart or drawing right where the answer talks about it, with a sentence before it and the takeaway after it, and uses one only when it shows what words cannot. Views keep the app's colours in light and dark mode, and a copied or exported answer names each view where it stood.",
