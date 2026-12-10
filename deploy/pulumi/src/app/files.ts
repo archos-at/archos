@@ -37,7 +37,7 @@ export const FILES_AGENT_CHANGES_PATH = "/v1/documents/learned";
 export const FILES = {
   ...FILES_ADDRESS,
   uid: 65532,
-  callers: ["frontend", "bff-jobs", "purger", CHAT_TIER, API_TIER, "agent-worker", BACKFILL_POD] as const,
+  callers: ["frontend", "bff-jobs", "purger", CHAT_TIER, API_TIER, "agent-worker", "folder-cards-worker", BACKFILL_POD] as const,
   leaseSeconds: 30,
   readDeadlineSeconds: 3600,
   pagesAtOnce: 32,
