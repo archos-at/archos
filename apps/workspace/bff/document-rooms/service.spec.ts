@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
@@ -167,11 +167,16 @@ const detected = (label: string, at: Place): DetectedRoom => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('REQUIRE_AUTH', 'true')
   vi.mocked(getAccessibleDocument).mockResolvedValue(doc())
   vi.mocked(listRoomPages).mockResolvedValue([])
   vi.mocked(listRoomsOfPages).mockResolvedValue([])
   vi.mocked(correctionsToCarry).mockResolvedValue([])
   vi.mocked(listDrawingCalibrations).mockResolvedValue([])
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 describe('listing the rooms of a drawing', () => {
@@ -275,7 +280,8 @@ describe('reading the rooms of a page', () => {
     expect(correctRoom).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ roomId: 'room-new', carriedFrom: 'correction-old', measurement: expect.objectContaining({ value: 48.1 }) }),
-      null
+      null,
+      expect.anything()
     )
     expect(finishCarry).toHaveBeenCalledWith(expect.anything(), again)
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ properties: { again: true } })
@@ -292,7 +298,12 @@ describe('reading the rooms of a page', () => {
 
     await readRooms(session(), DOC_ID, { page: 1 })
 
-    expect(correctRoom).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ carriedFrom: 'correction-old' }), null)
+    expect(correctRoom).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ carriedFrom: 'correction-old' }),
+      null,
+      expect.anything()
+    )
     expect(finishCarry).toHaveBeenCalledWith(expect.anything(), pending)
     expect(captureServer).not.toHaveBeenCalled()
   })
@@ -324,7 +335,8 @@ describe('correcting a room', () => {
     expect(correctRoom).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ roomId: ROOM_ID, outline: points, premise: { label: '1.01', labelAt: [0.2, 0.2] }, createdBy: 'user_1' }),
-      2
+      2,
+      expect.anything()
     )
     expect(view).toMatchObject({ points, revision: 3, correction: { id: CORRECTION_ID } })
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ event: 'document_room_corrected', properties: { action: 'corrected' } })

@@ -29,11 +29,10 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'List the rooms read on the pages of a PDF drawing',
     description:
-      'The rooms read on the document’s current version, by page: each with its number (`label`), `name`, outline `points` ' +
-      '(shares of the page, origin top left), `measurement` with its interval, the stamp printed in it, `method` (`walls` or ' +
-      '`weights`) and an `alternative` outline while the reading is in doubt; a person’s correction overrides the outline and ' +
-      'names who made it. A page not read yet is absent: read it with document-rooms-read. Paged by `cursor`, `limit` pages at a time. `stale` says the scale changed ' +
-      'since the reading. `canCorrect` says whether the caller may correct a room.',
+      'The rooms read on the document’s current version, by page: number (`label`), `name`, outline `points` (page shares, ' +
+      'origin top left), `measurement` with its interval, the printed stamp, `method` and, while in doubt, an `alternative` ' +
+      'outline; a person’s correction overrides the outline. Unread pages are absent: read them with document-rooms-read. ' +
+      'Paged by `cursor`. `stale`: the scale changed since the reading.',
     method: 'GET',
     path: '/api/documents/[id]/rooms',
     params: documentParams,
@@ -66,10 +65,9 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'Read every room of a page of a PDF drawing',
     description:
-      'Reads the rooms of one page of the document’s current version once and keeps them: a page already read answers what ' +
-      'was read, unless the scale changed since or the last reading failed. A re-reading applies the corrections people made ' +
-      'again to the rooms they belong to. Returns the page as document-rooms-list gives it; `state` is `scan` for a scanned ' +
-      'page and `too_dense` for one with too much linework to read, each with its `reason`.',
+      'Reads the rooms of one page of the current version once and keeps them; a page read answers what was read until its ' +
+      'scale changes. People’s corrections are carried to a reading again. Returns the page as document-rooms-list does; ' +
+      '`state` `scan` or `too_dense` comes with a `reason`.',
     method: 'POST',
     path: '/api/documents/[id]/rooms/read',
     params: documentParams,
@@ -84,9 +82,9 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'Correct the outline of a room read on a PDF drawing',
     description:
-      'Replaces the outline of one room (id from document-rooms-list) with `points`, shares of the page, and measures it again. ' +
-      'Send the `revision` you read as `expectedRevision`: a room someone changed since is refused (409, reason `room-changed`). ' +
-      'The correction is kept apart from the reading, so it can be undone with document-room-correction-revert. Returns the room.',
+      'Replaces a room’s outline with `points` (page shares) and measures it again. Send the `revision` you read as ' +
+      '`expectedRevision`: a room changed since is refused (409, `room-changed`). Undo with document-room-correction-revert. ' +
+      'Returns the room.',
     method: 'PATCH',
     path: '/api/documents/[id]/rooms/[roomId]',
     params: roomParams,
@@ -99,9 +97,9 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'Undo the latest correction of a room on a PDF drawing',
     description:
-      'Undoes the room’s latest correction (id from its `correction` in document-rooms-list), so the room shows the correction ' +
-      'before it or the outline as read. Only the latest one can be undone (409, reason `not-latest`); with `expectedRevision`, ' +
-      'a room changed since is refused (409, reason `room-changed`). Returns the room.',
+      'Undoes the room’s latest correction (its `correction.id` in document-rooms-list), showing the one before or the outline ' +
+      'as read. Only the latest can be undone (409, `not-latest`); with `expectedRevision`, a room changed since is refused ' +
+      '(409, `room-changed`). Returns the room.',
     method: 'POST',
     path: '/api/documents/[id]/rooms/[roomId]/corrections/[correctionId]/revert',
     params: correctionParams,

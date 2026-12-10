@@ -1127,9 +1127,10 @@ and falls back to the line-weight search only where no walls close around the cl
     stays a room (`wall_bands.hatch_count`). Along a wall's line, an opening up to 3.5 m
     is closed; one with a leaf drawn open in it is a door, one with two or more lines
     along it a window (`wall_openings.py`, `wall_doors.py`; roles in `wall_types.py`).
-    Two pieces each shorter than they are thick (a doorway between two end caps, the end
-    of a wall seen across) are no pieces of one line, so two doors facing each other
-    across a corridor leave it whole. Two pieces lie on
+    A line whose every piece is shorter than it is thick (a doorway between two end caps,
+    the end of a wall seen across) is no wall's, so two doors facing each other across a
+    corridor leave it whole; on a wall's line, short jambs between a door and two
+    T-junctions still close the door. Two pieces lie on
     one line when they point the same way within 0.25° and their centre lines and
     thicknesses differ by 1.5 cm at most (`lines_of`), so drawing noise and a thickness
     such as 17.5 cm, which rounds either way, keep a doorway closed. Round a circle the

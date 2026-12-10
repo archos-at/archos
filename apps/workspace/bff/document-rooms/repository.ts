@@ -398,7 +398,8 @@ export async function correctionsToCarry(
 }
 
 export async function finishCarry(version: RoomVersion, page: DocumentRoomPageRow): Promise<void> {
-  if (page.carryFrom === null || page.roomsGeneration === null) return
+  const { carryFrom, roomsGeneration } = page
+  if (carryFrom === null || roomsGeneration === null) return
   const db = getDb()
   await withTenant({ organizationId: version.organizationId }, () =>
     db
@@ -408,8 +409,8 @@ export async function finishCarry(version: RoomVersion, page: DocumentRoomPageRo
         and(
           eq(documentRoomPages.organizationId, version.organizationId),
           eq(documentRoomPages.id, page.id),
-          eq(documentRoomPages.roomsGeneration, page.roomsGeneration),
-          eq(documentRoomPages.carryFrom, page.carryFrom)
+          eq(documentRoomPages.roomsGeneration, roomsGeneration),
+          eq(documentRoomPages.carryFrom, carryFrom)
         )
       )
   )
@@ -427,33 +428,41 @@ export interface NewCorrection {
 
 export type Corrected = { room: DocumentRoomRow; correction: DocumentRoomCorrectionRow } | 'conflict'
 
-async function shownRoom(tx: DbTransaction, version: RoomVersion, roomId: string): Promise<{ revision: number } | undefined> {
+async function shownRoom(
+  tx: DbTransaction,
+  version: RoomVersion,
+  roomId: string,
+  reader: DocumentReader
+): Promise<{ revision: number } | undefined> {
   const [shown] = await tx
     .select({ revision: documentRooms.revision })
     .from(documentRooms)
     .innerJoin(documentRoomPages, eq(documentRoomPages.id, documentRooms.pageId))
+    .innerJoin(documents, eq(documents.id, documentRooms.documentId))
     .where(
       and(
         eq(documentRooms.organizationId, version.organizationId),
         eq(documentRooms.documentId, version.documentId),
         eq(documentRooms.id, roomId),
-        eq(documentRooms.generation, documentRoomPages.roomsGeneration)
+        eq(documentRooms.generation, documentRoomPages.roomsGeneration),
+        visible(version, reader)
       )
     )
     .limit(1)
-    .for('update')
+    .for('update', { of: [documentRooms, documentRoomPages] })
   return shown
 }
 
 export async function correctRoom(
   version: RoomVersion,
   correction: NewCorrection,
-  expectedRevision: number | null
+  expectedRevision: number | null,
+  reader: DocumentReader
 ): Promise<Corrected> {
   const db = getDb()
   return withTenant({ organizationId: version.organizationId }, () =>
     db.transaction(async (tx): Promise<Corrected> => {
-      const shown = await shownRoom(tx, version, correction.roomId)
+      const shown = await shownRoom(tx, version, correction.roomId, reader)
       if (!shown || (expectedRevision !== null && shown.revision !== expectedRevision)) return 'conflict'
       const [row] = await tx
         .insert(documentRoomCorrections)
@@ -491,7 +500,7 @@ export async function revertRoomCorrection(
   const db = getDb()
   return withTenant({ organizationId: version.organizationId }, () =>
     db.transaction(async (tx): Promise<Reverted> => {
-      const shown = await shownRoom(tx, version, target.roomId)
+      const shown = await shownRoom(tx, version, target.roomId, reader)
       if (!shown || (target.expectedRevision !== null && shown.revision !== target.expectedRevision)) return 'conflict'
       const [latest] = await tx
         .select({ id: documentRoomCorrections.id })

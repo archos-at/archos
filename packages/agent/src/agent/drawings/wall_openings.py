@@ -35,20 +35,21 @@ CAPS_SHARE = 0.5
 
 
 def openings(walls: list[Wall], metres: float, dashed: np.ndarray) -> list[Wall]:
-    groups = [[walls[k] for k in line] for line in lines_of(walls) if not walls[line[0]].curved]
+    lines = ([walls[k] for k in line] for line in lines_of(walls))
+    groups = [members for members in lines if _a_wall_line(members)]
     tree = STRtree([wall.strip for wall in walls])
     out = []
     for members in groups:
         members.sort(key=lambda wall: wall.along[0])
-        pairs = [(a, b) for a, b in zip(members, members[1:], strict=False) if not (_stub(a) and _stub(b))]
+        pairs = zip(members, members[1:], strict=False)
         found = [_opening_between(a, b, (walls, tree), dashed, metres) for a, b in pairs]
         out.extend(opening for opening in found if opening is not None)
     return out
 
 
-def _stub(wall: Wall) -> bool:
-    """Shorter than it is thick: a doorway's two caps or a wall's end seen across, never a piece of a wall's line."""
-    return not wall.curved and wall.length_m < wall.thickness_m
+def _a_wall_line(members: list[Wall]) -> bool:
+    """A wall's line holds a piece longer than it is thick; caps and wall ends seen across a corridor are no wall's."""
+    return not members[0].curved and any(wall.length_m >= wall.thickness_m for wall in members)
 
 
 def _opening_between(

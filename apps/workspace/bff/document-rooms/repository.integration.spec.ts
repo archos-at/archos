@@ -236,7 +236,7 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
 
   it('keeps showing the last rooms read while a reading again runs or fails, and carries their corrections on', async () => {
     const { rooms } = await readPage(11, ['11.01'])
-    const fix = await repo.correctRoom(of(), correction(rooms[0].id, '11.01'), null)
+    const fix = await repo.correctRoom(of(), correction(rooms[0].id, '11.01'), null, member())
     if (fix === 'conflict') throw new Error('the correction conflicted')
     const failing = await repo.claimRoomPage(of(), { page: 11, calibrations: 'cal-a', trigger: 'scale' }, member())
     expect(await shown(11)).toEqual([[rooms[0].id, fix.correction.id]])
@@ -250,11 +250,11 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
 
   it('refuses a correction of a room a reading again replaced, and undoing one there', async () => {
     const { rooms } = await readPage(12, ['12.01'])
-    const fix = await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), null)
+    const fix = await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), null, member())
     if (fix === 'conflict') throw new Error('the correction conflicted')
     await readPage(12, ['12.01'], 'cal-a')
-    expect(await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), null)).toBe('conflict')
-    expect(await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), 2)).toBe('conflict')
+    expect(await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), null, member())).toBe('conflict')
+    expect(await repo.correctRoom(of(), correction(rooms[0].id, '12.01'), 2, member())).toBe('conflict')
     expect(
       await repo.revertRoomCorrection(
         of(),
@@ -267,11 +267,11 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
   it('keeps a correction apart from the reading, refuses a stale revision, and undoes only the newest one', async () => {
     const { rooms } = await readPage(5, ['5.01'])
     const [read] = rooms
-    const firstFix = await repo.correctRoom(of(), correction(read.id, '5.01'), 1)
+    const firstFix = await repo.correctRoom(of(), correction(read.id, '5.01'), 1, member())
     if (firstFix === 'conflict') throw new Error('the first correction conflicted')
     expect(firstFix.room.revision).toBe(2)
-    expect(await repo.correctRoom(of(), correction(read.id, '5.01'), 1)).toBe('conflict')
-    const secondFix = await repo.correctRoom(of(), correction(read.id, '5.01'), 2)
+    expect(await repo.correctRoom(of(), correction(read.id, '5.01'), 1, member())).toBe('conflict')
+    const secondFix = await repo.correctRoom(of(), correction(read.id, '5.01'), 2, member())
     if (secondFix === 'conflict') throw new Error('the second correction conflicted')
 
     const found = await repo.findStoredRoom(of(), read.id, member())
@@ -296,8 +296,8 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
 
   it('hands the corrections of the reading before to a reading again, and only those not undone', async () => {
     const { rooms } = await readPage(6, ['6.01', '6.02'])
-    const kept = await repo.correctRoom(of(), correction(rooms[0].id, '6.01'), null)
-    const undone = await repo.correctRoom(of(), correction(rooms[1].id, '6.02'), null)
+    const kept = await repo.correctRoom(of(), correction(rooms[0].id, '6.01'), null, member())
+    const undone = await repo.correctRoom(of(), correction(rooms[1].id, '6.02'), null, member())
     if (kept === 'conflict' || undone === 'conflict') throw new Error('a correction conflicted')
     await repo.revertRoomCorrection(
       of(),
@@ -311,7 +311,7 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
     expect(carried.map((row) => row.id)).toEqual([kept.correction.id])
 
     const carry = () =>
-      repo.correctRoom(of(), { ...correction(again.rooms[0].id, '6.01'), carriedFrom: kept.correction.id }, null)
+      repo.correctRoom(of(), { ...correction(again.rooms[0].id, '6.01'), carriedFrom: kept.correction.id }, null, member())
     expect(await carry()).toMatchObject({ correction: { carriedFrom: kept.correction.id, carryOutcome: 'applied' } })
     expect(await carry()).toBe('conflict')
     expect(await repo.correctionsToCarry(of(), again.page, member())).toEqual([])
