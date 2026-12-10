@@ -20,7 +20,11 @@ const group = vi.hoisted(
   }),
 )
 
-vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }))
+vi.mock('next/navigation', () => ({
+  usePathname: () => nav.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
 vi.mock('./document-view/document-view', async () => {
