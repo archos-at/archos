@@ -116,6 +116,15 @@ def test_a_change_two_places_find_is_counted_twice_and_breaks_the_zero_bar():
     assert _bar(twice, "0 changes counted twice") is False
 
 
+def test_two_neighbouring_changes_listed_once_each_are_not_counted_twice():
+    beside = (0.52 + 3 / 297, 0.50, 0.02, 0.01)
+    level = golden.TrueChange("c2", 1, "value_changed", "level", "-0,02 -> -0,05", beside, beside)
+
+    scored = score.score_pair(_pair(FIRE, level), _report(score.Place(1, FIRE.after), score.Place(1, beside)))
+
+    assert [(c.found, c.places) for c in scored.changes] == [(True, 1), (True, 1)]
+
+
 def test_one_box_around_half_the_sheet_fails_the_placement_bar():
     loose = score.totals("engine", [score.score_pair(_pair(FIRE), _report(score.Place(1, (0.0, 0.0, 0.5, 1.0))))])
     tight = score.totals("engine", [score.score_pair(_pair(FIRE), _report(score.Place(1, FIRE.after)))])

@@ -104,10 +104,11 @@ def details(results: dict[str, list[score.PairScore]]) -> str:
             missed = [c.change.id + " " + c.change.what for c in s.changes if not c.found]
             wrong = [f"{mark}: {said} (truth {truth})" for mark, truth, said in s.verdicts if said != truth]
             failed = [f"p{p.page} {p.state} {p.reason or 'no reason given'}" for p in s.failed_pages]
-            if missed or s.false_places or wrong or failed:
+            twice = [f"{c.change.id} in {c.places} places" for c in s.changes if c.places > 1]
+            if missed or s.false_places or wrong or failed or twice:
                 lines.append(
                     f"- {s.pair.name}: missed {missed or '-'}; false {len(s.false_places)}; "
-                    f"verdicts {wrong or '-'}; failed {failed or '-'}"
+                    f"verdicts {wrong or '-'}; failed {failed or '-'}; twice {twice or '-'}"
                 )
     return "\n".join(lines)
 

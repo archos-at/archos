@@ -92,9 +92,16 @@ class PairScore:
     redrawn_listed: tuple[int, ...] = ()
 
 
+def _listing(pair: Pair, place: Place, near: dict[str, Share]) -> str | None:
+    met = [change for change in pair.changes if change.page == place.page and _meets(place.box, near[change.id])]
+    nearest = min(met, key=lambda change: _centre_mm(place.box, change.place(), pair.page_mm), default=None)
+    return None if nearest is None else nearest.id
+
+
 def score_pair(pair: Pair, report: Report) -> PairScore:
     near = {change.id: _grown(change.place(), REACH_MM, pair.page_mm) for change in pair.changes}
     loose = {change.id: _grown(change.place(), PLACED_MM, pair.page_mm) for change in pair.changes}
+    lists = [_listing(pair, place, near) for place in report.places]
     scored = []
     unmeasured = {page.page for page in report.pages if page.state == "not_run"}
     for change in (change for change in pair.changes if change.page not in unmeasured):
@@ -110,7 +117,7 @@ def score_pair(pair: Pair, report: Report) -> PairScore:
                 placed=any(_within(place.box, loose[change.id]) for place in hits),
                 off_mm=None if best is None else round(_centre_mm(best.box, change.place(), pair.page_mm), 1),
                 guard_named=named,
-                places=len(hits),
+                places=lists.count(change.id),
             )
         )
     false = tuple(
