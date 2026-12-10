@@ -7108,6 +7108,10 @@
     "de": "Wenn Ihr eigener Assistent mit Piloti verbunden ist, erscheinen die Vorschläge von Piloti jetzt als Piloti-Karte in Claude, ChatGPT und VS Code – in den Farben und der Sprache Ihres Assistenten. Mit einem Klick übernehmen oder verwerfen Sie die Änderung dort, mit Ihren Berechtigungen. Die Schaltflächen auf der Karte stammen weiterhin vom eigenen Modell des Assistenten."
   },
   {
+    "en": "When {productName} is asked about an Anmerkung drawn as a free shape, it now receives the shape as you drew it, not only the rectangle around it. This is the groundwork for answers about exactly the place you outlined.",
+    "de": "Wenn {productName} zu einer als Freiform gezeichneten Anmerkung befragt wird, erhält es nun die Form so, wie Sie sie gezeichnet haben, und nicht nur das umgebende Rechteck. Das ist die Grundlage für Antworten zu genau dem Bereich, den Sie umrissen haben."
+  },
+  {
     "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
     "de": "Wenn {productName} das Gesetz über einen Link zu einem einzelnen Paragraphen in einem Gesetzblatt aufruft, liest und zitiert es diesen Paragraphen jetzt, statt zu melden, dass es das Gesetz gefunden, aber nicht lesen konnte. Ein Link zum Inhaltsverzeichnis eines Gesetzes wird nicht mehr so zitiert, als wären dessen Überschriften der Gesetzestext."
   },
