@@ -60,6 +60,8 @@ def table(results: dict[str, list[score.PairScore]]) -> str:
             lambda t: f"{t.null_false_places} ({t.null_pairs_with_false} of {t.null_pairs} pairs)",
         ),
         ("placed within 10 mm", lambda t: f"{t.placed}/{t.found} ({_cell(t.placed_share, '.0%')})"),
+        ("changes counted twice", lambda t: f"{t.counted_twice}/{t.found}"),
+        ("redrawn pages listing changes", lambda t: f"{t.redrawn_listed}/{t.redrawn_pages}"),
         ("median centre offset", lambda t: _cell(t.off_mm_median, ".1f", " mm")),
         (
             "verdicts right",
