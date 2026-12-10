@@ -285,10 +285,13 @@ async def prepare_turn(
     question: HumanMessage,
     tool_names: Sequence[str] = (),
 ) -> list[BaseMessage]:
+    from agent.common.model_vision import model_name_of
     from agent.tools.look.place_look import place_look
 
+    from .turn import turn_model
+
     context.extras[STATIC_KEY] = await stamp_static_prompt_for_turn([question])
-    place = await place_look(context.turn, tool_names)
+    place = await place_look(context.turn, tool_names, model_name_of(turn_model(context)))
     return [*turn_messages(context, stored, question, tool_names), *place]
 
 

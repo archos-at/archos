@@ -165,3 +165,45 @@ class TestTheOpening:
 
         assert call.tool_calls[0]["args"]["document"] == ""
         assert result.content == place.UNSHOWN
+
+    async def test_the_place_is_shown_as_the_turns_model_sees_images(self, monkeypatch) -> None:
+        from agent.common.model_vision import current_chat_model
+
+        async def shown(document, frame, **_):
+            return current_chat_model()
+
+        class Turn:
+            focus_region = FRAME
+            focus_file_name = "Grundriss_EG.pdf"
+
+        monkeypatch.setattr(register, "run_place_look", shown)
+
+        _, result = await place.place_look(Turn(), ("look",), "vendor/text-only")
+
+        assert result.content == "vendor/text-only"
+
+    async def test_a_place_on_a_restricted_shelf_is_admitted_like_the_models_own_look(self, monkeypatch) -> None:
+        from agent.knowledge import restricted_use
+
+        shelf = "proj_holzbau_r0123456789ab"
+        carried: list[set[str]] = []
+
+        async def shown(document, frame, **_):
+            restricted_use.note_collections_read([shelf])
+            return "the place"
+
+        async def refused(messages):
+            carried.extend(restricted_use.collections_read(message) for message in messages)
+            return [message.model_copy(update={"content": restricted_use.WITHHELD_NOTICE}) for message in messages]
+
+        class Turn:
+            focus_region = FRAME
+            focus_file_name = "Grundriss_EG.pdf"
+
+        monkeypatch.setattr(register, "run_place_look", shown)
+        monkeypatch.setattr(restricted_use, "admit_tool_results", refused)
+
+        call, result = await place.place_look(Turn(), ("look",))
+
+        assert carried == [{shelf}]
+        assert isinstance(call, AIMessage) and result.content == restricted_use.WITHHELD_NOTICE
