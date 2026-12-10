@@ -119,6 +119,7 @@ function serve(marks: AnnotationView[] | 'error' | 'pending', { canAnnotate = tr
       if (marks === 'error') return json({ error: 'down' }, 500)
       return json({ annotations: marks, canAnnotate, pilotiWakes: false })
     }
+    if (url.endsWith('/file')) return new Response(new TextEncoder().encode('%PDF-1.4\n'))
     if (url.endsWith('/preview')) {
       return json(
         FILE.contentType === 'application/pdf' && !url.includes('img-')
@@ -177,6 +178,21 @@ describe('into the review from the header', () => {
     expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/files?doc=doc-1&review=1', { scroll: false })
   })
 
+  it('opens a photo as the review, its page in the document viewer, as it opens a PDF', async () => {
+    serve([])
+    nav.params = new URLSearchParams('doc=img-2')
+    render(pane({ file: { ...FILE, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
+    const open = await screen.findByRole('button', { name: 'Open review' })
+    expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
+    expect(screen.queryByAltText('Baustelle.jpg')).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Annotate' })).toBeInTheDocument()
+
+    fireEvent.click(open)
+
+    expect(await screen.findByTestId('review-mode')).toBeInTheDocument()
+    expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/files?doc=img-2&review=1', { scroll: false })
+  })
+
   it('hands the review a pop-out link to the document on its own shelf', async () => {
     serve([])
     render(pane())
@@ -201,7 +217,7 @@ describe('into the review from the peek’s full screen', () => {
 
   it('leaves full screen to the enlarged pane for an image, and takes its offer back on leaving the peek', async () => {
     serve([])
-    const { rerender } = render(pane({ presentation: 'peek', file: { ...FILE, id: 'img-1', filename: 'diagram.png', contentType: 'image/png' } }))
+    const { rerender } = render(pane({ presentation: 'peek', file: { ...FILE, id: 'img-1', filename: 'diagram.gif', contentType: 'image/gif' } }))
     await screen.findByTestId('file-preview-well')
     expect(useFilePreviewStore.getState().peekFullScreen).toBeNull()
 

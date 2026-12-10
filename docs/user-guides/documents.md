@@ -769,6 +769,16 @@ The list view (`file-list-view.tsx`) shows each document with:
 - **Error message** (if reading failed), as a sentence
 - **Download** — asks `/api/documents/{id}/download` for a link the file service signs, and the browser downloads it
 
+### Photos and pictures
+
+A JPG, PNG or WebP opens like a one-page PDF: zoom in and move around in it
+(the + and − in the bar under it, a pinch, or a double tap), and set
+Anmerkungen on it with **Anmerken** or in the **Prüfansicht**, exactly as on a
+plan. Its Anmerkungen show up wherever a PDF's do: the open count on its card,
+Offene Punkte, the Protokoll, and ARCHOS can answer and set them. A phone photo
+taken in portrait stands upright, for you and for ARCHOS alike. Other pictures
+(GIF, BMP, SVG, TIFF) keep the plain preview.
+
 ### Word, Excel and PowerPoint files
 
 Office files (`.docx`, `.xlsx`, `.pptx`, their older and OpenDocument

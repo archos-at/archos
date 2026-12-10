@@ -541,9 +541,9 @@ then `doc`, `review` and `mark`, so neither the tool in hand nor `back` (the
 page this reader came from) goes to whoever opens it. The pane writes the address only where the URL
 names its document (Dateien's `doc`, or the chat's peek).
 
-**Ways in from the file preview.** The header's „Prüfansicht öffnen" (a PDF
-that carries marks opens full screen as the review, not as the enlarged
-viewer, which images keep); „Anmerken" in the viewer's pill and at the phone
+**Ways in from the file preview.** The header's „Prüfansicht öffnen" (a PDF,
+or a JPG, PNG or WebP drawn as its one page, opens full screen as the review,
+not as the enlarged viewer, which other images keep); „Anmerken" in the viewer's pill and at the phone
 reader's thumb, which opens the review with the point tool armed (`tool=point`,
 `initialTool`); the rail's „Anmerken und prüfen" and „Dazukommen"; and a pin's
 hover card („In der Prüfansicht öffnen", `inline-mark-peek.tsx`, a hovering

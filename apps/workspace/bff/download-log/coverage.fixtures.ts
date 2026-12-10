@@ -14,7 +14,7 @@ type Disposition =
 export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::getDocumentDownload': { logged: ['download'] },
   'lib/documents/document-delivery.ts::getDocumentPreview': { logged: ['preview'] },
-  'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['pdf'] },
+  'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
@@ -30,10 +30,10 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'an uploaded image for streamDocumentImage: the Next image optimizer fetches it with no session, so there is no person to name. The signed URL it checks is minted by getDocumentPreview, which records the open (a download of the original goes through getDocumentDownload).',
   },
-  'lib/documents/document-delivery.ts::streamPdfOf': {
+  'lib/documents/document-delivery.ts::streamPagesOf': {
     servesPerson: true,
     exempt:
-      'the PDF stream two callers share, each having decided the right to it. streamDocumentFile, a member’s read, hands it the callback that records the pdf hand-over before the bytes leave. guestFile, a review guest’s read of the one sheet their link opens (ADR-0214), records nothing: the log names a member by their WorkOS id and a guest has none.',
+      'the page stream two callers share (a PDF, a PDF form, or a picture as its own page), each having decided the right to it. streamDocumentFile, a member’s read, hands it the callback that records the hand-over (pdf, or preview for a picture) before the bytes leave. guestFile, a review guest’s read of the one sheet their link opens (ADR-0214), records nothing: the log names a member by their WorkOS id and a guest has none.',
   },
   'lib/documents/version-content.ts::storedBytes': {
     exempt:

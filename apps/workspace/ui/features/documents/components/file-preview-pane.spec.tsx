@@ -11,34 +11,34 @@ describe('FilePreviewPane', () => {
   it('offers the expand affordance for an image once its preview URL has loaded (FB-15a)', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      json: async () => ({ url: 'https://example.test/diagram.png' }),
+      json: async () => ({ url: 'https://example.test/diagram.gif' }),
     } as Response)
 
     render(
       <FilePreviewPane
-        file={{ ...mockFile, filename: 'diagram.png', contentType: 'image/png' }}
+        file={{ ...mockFile, filename: 'diagram.gif', contentType: 'image/gif' }}
         projectId="proj-1"
       />
     )
 
-    await waitFor(() => expect(screen.getByAltText('diagram.png')).toBeDefined())
+    await waitFor(() => expect(screen.getByAltText('diagram.gif')).toBeDefined())
     expect(await screen.findByRole('button', { name: /open large preview/i })).toBeDefined()
   })
 
   it('falls back to the failed caption and a retry action when the preview image cannot load', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      json: async () => ({ url: 'https://example.test/expired.png' }),
+      json: async () => ({ url: 'https://example.test/expired.gif' }),
     } as Response)
 
     render(
       <FilePreviewPane
-        file={{ ...mockFile, filename: 'diagram.png', contentType: 'image/png' }}
+        file={{ ...mockFile, filename: 'diagram.gif', contentType: 'image/gif' }}
         projectId="proj-1"
       />
     )
 
-    fireEvent.error(await screen.findByAltText('diagram.png'))
+    fireEvent.error(await screen.findByAltText('diagram.gif'))
 
     expect(await screen.findByText(/preview couldn't be loaded/i)).toBeDefined()
     expect(screen.getByRole('button', { name: /try again/i })).toBeDefined()
@@ -79,54 +79,54 @@ describe('FilePreviewPane', () => {
     )
     const answer = (url: string) =>
       ({ ok: true, status: 200, json: async () => ({ url }) }) as Response
-    const image = { ...mockFile, filename: 'a.png', contentType: 'image/png' }
+    const image = { ...mockFile, filename: 'a.gif', contentType: 'image/gif' }
 
     const { rerender } = render(<FilePreviewPane file={image} projectId="proj-1" />)
-    rerender(<FilePreviewPane file={{ ...image, id: 'doc-2', filename: 'b.png' }} projectId="proj-1" />)
+    rerender(<FilePreviewPane file={{ ...image, id: 'doc-2', filename: 'b.gif' }} projectId="proj-1" />)
 
-    pending.get('/api/documents/doc-2/preview')?.(answer('https://example.test/b.png'))
+    pending.get('/api/documents/doc-2/preview')?.(answer('https://example.test/b.gif'))
     await waitFor(() =>
-      expect(screen.getByAltText('b.png').getAttribute('src')).toBe('https://example.test/b.png')
+      expect(screen.getByAltText('b.gif').getAttribute('src')).toBe('https://example.test/b.gif')
     )
-    pending.get('/api/documents/doc-1/preview')?.(answer('https://example.test/a.png'))
+    pending.get('/api/documents/doc-1/preview')?.(answer('https://example.test/a.gif'))
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(screen.getByAltText('b.png').getAttribute('src')).toBe('https://example.test/b.png')
+    expect(screen.getByAltText('b.gif').getAttribute('src')).toBe('https://example.test/b.gif')
   })
 
   describe('a next file whose preview fails', () => {
-    const image = { ...mockFile, filename: 'a.png', contentType: 'image/png' }
-    const next = { ...image, id: 'doc-2', filename: 'b.png' }
+    const image = { ...mockFile, filename: 'a.gif', contentType: 'image/gif' }
+    const next = { ...image, id: 'doc-2', filename: 'b.gif' }
     const serve = (second: Partial<Response>) =>
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) =>
         String(input) === '/api/documents/doc-1/preview'
-          ? ({ ok: true, status: 200, json: async () => ({ url: 'https://example.test/a.png' }) } as Response)
+          ? ({ ok: true, status: 200, json: async () => ({ url: 'https://example.test/a.gif' }) } as Response)
           : (second as Response)
       )
 
     it('shows no picture of the previous file, and offers the retry', async () => {
       serve({ ok: false, status: 500 })
       const { rerender } = render(<FilePreviewPane file={image} projectId="proj-1" />)
-      await screen.findByAltText('a.png')
+      await screen.findByAltText('a.gif')
 
       rerender(<FilePreviewPane file={next} projectId="proj-1" />)
 
       expect(await screen.findByText(/preview couldn't be loaded/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
-      expect(screen.queryByRole('img', { name: 'b.png' })).toBeNull()
-      expect(document.querySelector('img[src="https://example.test/a.png"]')).toBeNull()
+      expect(screen.queryByRole('img', { name: 'b.gif' })).toBeNull()
+      expect(document.querySelector('img[src="https://example.test/a.gif"]')).toBeNull()
     })
 
     it('says a next file that is gone is gone', async () => {
       serve({ ok: false, status: 404 })
       const { rerender } = render(<FilePreviewPane file={image} projectId="proj-1" />)
-      await screen.findByAltText('a.png')
+      await screen.findByAltText('a.gif')
 
       rerender(<FilePreviewPane file={next} projectId="proj-1" />)
 
       expect(await screen.findByText(/no longer available/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /stop asking about it/i })).toBeInTheDocument()
-      expect(document.querySelector('img[src="https://example.test/a.png"]')).toBeNull()
+      expect(document.querySelector('img[src="https://example.test/a.gif"]')).toBeNull()
     })
   })
 })

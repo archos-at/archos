@@ -4,6 +4,8 @@ import type { PageRegion } from '../lib/page-region'
 
 export interface PdfDocumentViewProps {
   src: string
+  /** `src` may be a picture: it is fetched whole, and a picture is shown as a page of its own. */
+  picture?: boolean
   title: string
   page?: number | null
   highlight?: string | null

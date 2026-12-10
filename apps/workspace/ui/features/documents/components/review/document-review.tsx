@@ -12,7 +12,6 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { isMeasureShape } from '@/lib/annotations/measure-shapes'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import { sameValue } from '@/lib/utils/same-value'
-import type { DocumentReview as ReviewState, ReviewTool } from '../../hooks/use-document-review'
 import { useRoomSelector, type RoomPeerState } from '../../hooks/use-document-room'
 import { askRegionOf } from '../../hooks/use-canvas-ask'
 import { CursorChat } from './cursor-chat'
@@ -24,12 +23,9 @@ import { useReviewList } from './review-list'
 import { ReviewAnnouncer } from './review-announcer'
 import { exportMenuFor } from './review-export-menu'
 import { SheetMoreMenu } from './document-review/sheet-more-menu'
-import type { ProtocolFilingTarget } from '../../lib/protocol-filing'
 import { useCheckFixed } from './check-fixed'
 import { PlanCheckAction } from './plan-check-action'
-import type { PlanCheckFile } from '@/features/plan-checks'
 import { ReviewToaster, reviewToast } from './review-toaster'
-import type { ReviewSpot } from '../../lib/open-review'
 import { ReviewStageContext, STAGE_FOOT, STAGE_HEAD, type StageBounds } from './review-stage'
 import { DraftCard, ThreadCard, toggleDelegation, type CardPlacement } from './thread-card'
 import { rememberToolsIntro, toolsIntroSeen } from '../../lib/review-tools-intro'
@@ -40,6 +36,7 @@ import { typing } from '../../lib/typing-target'
 import { documentReviewOf } from '../../lib/document-review-ask'
 import { ReviewHeader } from './document-review/review-header'
 import { ReviewCardSheet } from './document-review/review-card-sheet'
+import type { DocumentReviewModeProps } from './document-review/review-mode-props'
 import { ReviewListSheet } from './document-review/review-list-sheet'
 import { Elsewhere } from './document-review/elsewhere'
 import { ReviewTools } from './document-review/review-tools'
@@ -78,6 +75,7 @@ export function DocumentReviewMode({
   onOpenChange,
   review,
   documentName,
+  picture = false,
   revisionLabel,
   canPickAssignee,
   focusRequest,
@@ -87,22 +85,7 @@ export function DocumentReviewMode({
   protocolFiling = null,
   planCheck = null,
   projectId = null,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  review: ReviewState
-  documentName: string
-  revisionLabel?: string | null
-  canPickAssignee: boolean
-  focusRequest?: { annotationId: string; key: number } | { spot: ReviewSpot; key: number } | null
-  popoutHref?: string | null
-  initialTool?: ReviewTool | 'count'
-  onPage?: (page: number) => void
-  protocolFiling?: ProtocolFilingTarget | null
-  /** The file as a plan check starts from it; null where no check can be made (outside a project). */
-  planCheck?: { projectId: string; file: PlanCheckFile } | null
-  projectId?: string | null
-}): JSX.Element {
+}: DocumentReviewModeProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const calibration = useReviewCalibration(review, { eager: review.tape.available })
   const { refresh } = review.tape
@@ -588,6 +571,7 @@ export function DocumentReviewMode({
               )}
               <PdfDocumentView
                 src={revisions.src}
+                picture={picture}
                 stageCorner={revisions.corner}
                 title={documentName}
                 focus={focus}
