@@ -5,6 +5,7 @@ import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { DocumentView } from './document-view'
 import { mockFile } from './document-view.fixtures'
+import { serve as serveMarks } from './document-view-marks.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -107,21 +108,58 @@ describe('the bar of the one view (the default screen)', () => {
   it('fills an armed „Annotate“ dark, says in one line what it wants next, and takes both back when pressed again', async () => {
     render(view())
     const annotate = await screen.findByTestId('inline-annotate')
-    expect(screen.queryByTestId('plan-tool-armed')).toBeNull()
+    const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    expect(hint).toBeEmptyDOMElement()
+    expect(hint).toHaveClass('empty:sr-only')
 
     fireEvent.click(annotate)
     expect(annotate).toHaveAttribute('aria-pressed', 'true')
     expect(annotate).toHaveClass('bg-primary', 'text-primary-foreground')
     expect(annotate).not.toHaveClass('bg-accent')
-    const hint = await within(screen.getByTestId('pdf-floating-toolbar')).findByTestId('plan-tool-armed')
+    await waitFor(() => expect(hint).toHaveTextContent(/^(Click|Tap) the place\.$/))
     expect(hint).toHaveAttribute('role', 'status')
     expect(hint).toHaveAttribute('data-tool', 'point')
-    expect(hint).toHaveTextContent(/^(Click|Tap) the place\.$/)
 
     fireEvent.click(annotate)
     expect(annotate).toHaveAttribute('aria-pressed', 'false')
     expect(annotate).not.toHaveClass('bg-primary')
-    await waitFor(() => expect(screen.queryByTestId('plan-tool-armed')).toBeNull())
+    await waitFor(() => expect(hint).toBeEmptyDOMElement())
+    expect(screen.getByTestId('plan-tool-armed')).toBe(hint)
+  })
+
+  it('keeps the line a screen reader listens to in place while tools are taken and laid down, and changes only its words', async () => {
+    render(view())
+    const annotate = await screen.findByTestId('inline-annotate')
+    const region = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    expect(region).toHaveAttribute('role', 'status')
+
+    fireEvent.click(annotate)
+    await waitFor(() => expect(region).not.toBeEmptyDOMElement())
+    fireEvent.click(screen.getByTestId('plan-tool-measure'))
+    await waitFor(() => expect(region).toHaveTextContent(/^(Click|Tap) the first point\.$/))
+
+    expect(screen.getByTestId('plan-tool-armed')).toBe(region)
+  })
+
+  it('on a page with no scale says so when Messen is taken, and where to set it, rather than asking for a point a click would not set', async () => {
+    serveMarks([], { canMeasure: true, canCalibrate: true, scaled: false })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+
+    const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'setScale'))
+    expect(hint).toHaveTextContent('No scale found: set it from a known length under “Check the scale”.')
+    await waitFor(() => expect(screen.getByTestId('scale-button')).toHaveTextContent('Check the scale'))
+  })
+
+  it('tells a reader who may not set a scale that the page has none, and who sets it', async () => {
+    serveMarks([], { canMeasure: true, canCalibrate: false, scaled: false })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+
+    const hint = within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('plan-tool-armed')
+    await waitFor(() => expect(hint).toHaveAttribute('data-tool', 'noScale'))
+    expect(hint).toHaveTextContent('No scale found. It is set by whoever may edit files in this project.')
   })
 
   it('finds in the document from ⋯, not from the bar', async () => {

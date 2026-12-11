@@ -13,7 +13,7 @@ import { lookItemColor } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
-import { ArmedHint, PlanTools, offersWords } from './plan-tools'
+import { ArmedHint, PlanTools, offersWords, type ArmedWait } from './plan-tools'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
@@ -25,6 +25,7 @@ import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import type { PlanFrame } from './plan-frame'
+import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { PlanTool } from './use-plan-marks'
 import type { ViewMeeting } from './view-round'
 
@@ -158,7 +159,8 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const pointing = review.tool === 'select' && !review.draft && !calibration.setting
   const wide = state.layout.width === 'wide'
   const narrow = state.layout.width === 'narrow'
-  const waitingOn = calibration.setting ? null : waitingTool(state.toolInHand, review, state.frame)
+  const waitingOn = calibration.setting ? null : waitingTool(state.toolInHand, review, state.frame, { page: viewPage, calibration })
+  const wordsShown = !meeting.bar && offersWords(state.planTools)
   const scaleTool = state.planTools.has('measure') ? plan : null
   const checkScale = scaleCheck(calibration, scaleTool)
   if (!state.wellSeen) return <PageMock skeleton />
@@ -214,7 +216,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         }
         toolbarLead={
           meeting.bar ??
-          (offersWords(state.planTools) ? (
+          (wordsShown ? (
             <PlanTools
               offered={state.planTools}
               inHand={state.toolInHand}
@@ -223,9 +225,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
             />
           ) : null)
         }
-        toolbarNote={
-          !meeting.bar && waitingOn ? <ArmedHint tool={waitingOn} touch={state.layout.device !== 'pointer'} /> : null
-        }
+        toolbarNote={wordsShown ? <ArmedHint waiting={waitingOn} touch={state.layout.device !== 'pointer'} /> : null}
         controls="plan"
         searchRequest={state.searchRequest}
         stageHead={
@@ -253,13 +253,15 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
 const waitingTool = (
   inHand: PlanTool | null,
   review: Pick<DocumentReview, 'draft' | 'tape'>,
-  frame: Pick<PlanFrame, 'offered' | 'held'>
-): PlanTool | null => {
+  frame: Pick<PlanFrame, 'offered' | 'held'>,
+  { page, calibration }: { page: number; calibration: Pick<ReviewCalibration, 'canCalibrate' | 'shown'> }
+): ArmedWait | null => {
   if (inHand === 'point') return review.draft === null ? 'point' : null
   if (inHand === 'ask') return frame.offered === null && frame.held === null ? 'ask' : null
   if (inHand === null) return null
   const { tape } = review
   if (tape.mode === 'count' || tape.points.length > 0 || tape.reading !== null) return null
+  if (tape.unscaled(tape.page ?? page)) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
   return tape.mode === 'room' ? 'room' : 'measure'
 }
 

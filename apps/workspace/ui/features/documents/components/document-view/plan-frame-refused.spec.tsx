@@ -13,13 +13,14 @@ vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
 
 const OLDER = 'Asking works on the current revision'
 const SHEET = { left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) }
-const REVIEW = { tool: 'select', draft: null, canAnnotate: false, setDraft: vi.fn(), setTool: vi.fn() } as never
+type Review = Parameters<typeof usePlanFrame>[0]['review']
+const REVIEW: Review = { tool: 'select', draft: null, canAnnotate: false, setDraft: vi.fn(), setTool: vi.fn() }
 
 const drawn: { frame: PlanFrame | null } = { frame: null }
-function Plan({ askRefusal, onAsk }: { askRefusal: string | null; onAsk: (region: FramedRegion) => void }) {
+function Plan({ askRefusal, onAsk, review = REVIEW }: { askRefusal: string | null; onAsk: (region: FramedRegion) => void; review?: Review }) {
   const frame = usePlanFrame({
     documentId: 'doc-1',
-    review: REVIEW,
+    review,
     interactive: true,
     canAsk: true,
     askRefusal,
@@ -108,5 +109,23 @@ describe('„Ask" in the bar on an older Fassung', () => {
     fireEvent.click(word)
     expect(await screen.findByTestId('plan-tool-ask-refused')).toHaveTextContent(OLDER)
     expect(onArm).not.toHaveBeenCalled()
+  })
+})
+
+describe('„Ask“ in hand when the Fassung on screen turns older', () => {
+  it('is put down, so the plan selects again and no drag starts a question it would refuse', () => {
+    const inHand: Review = { ...REVIEW, tool: 'ask', setTool: vi.fn() }
+    const onAsk = vi.fn()
+    const { rerender } = render(<Plan askRefusal={null} onAsk={onAsk} review={inHand} />)
+    expect(inHand.setTool).not.toHaveBeenCalled()
+
+    rerender(<Plan askRefusal={OLDER} onAsk={onAsk} review={inHand} />)
+    expect(inHand.setTool).toHaveBeenCalledExactlyOnceWith('select')
+  })
+
+  it('leaves any other tool in hand where it is', () => {
+    const measuring: Review = { ...REVIEW, tool: 'measure', setTool: vi.fn() }
+    render(<Plan askRefusal={OLDER} onAsk={vi.fn()} review={measuring} />)
+    expect(measuring.setTool).not.toHaveBeenCalled()
   })
 })

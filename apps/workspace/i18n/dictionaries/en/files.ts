@@ -191,6 +191,8 @@ export const files = {
         measure: { pointer: 'Click the first point.', touch: 'Tap the first point.' },
         room: { pointer: 'Click inside a room.', touch: 'Tap inside a room.' },
         ask: { pointer: 'Drag a frame around the place.', touch: 'Drag a frame around the place.' },
+        setScale: 'No scale found: set it from a known length under “Check the scale”.',
+        noScale: 'No scale found. It is set by whoever may edit files in this project.',
       },
     },
     revision: {

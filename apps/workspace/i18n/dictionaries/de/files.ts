@@ -195,6 +195,8 @@ export const files: typeof en.files = {
         measure: { pointer: 'Klicken Sie auf den ersten Punkt.', touch: 'Tippen Sie auf den ersten Punkt.' },
         room: { pointer: 'Klicken Sie in einen Raum.', touch: 'Tippen Sie in einen Raum.' },
         ask: { pointer: 'Ziehen Sie einen Rahmen um die Stelle.', touch: 'Ziehen Sie einen Rahmen um die Stelle.' },
+        setScale: 'Kein Maßstab gefunden: Legen Sie ihn unter „Maßstab prüfen“ an einer bekannten Strecke fest.',
+        noScale: 'Kein Maßstab gefunden. Ihn legt fest, wer in diesem Projekt Dateien bearbeiten darf.',
       },
     },
     revision: {

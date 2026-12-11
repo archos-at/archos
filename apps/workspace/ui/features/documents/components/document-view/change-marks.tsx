@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState, type JSX, type PointerEvent, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent, type RefObject } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
@@ -8,7 +8,7 @@ import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { ChangeView, RevisionFactsView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
-import { layOutChangeLabels, PATCH_MIN_PX, type LabelLayout, type LabelSpot, type PxBox } from '../../lib/change-mark-layout'
+import { FOLD_COUNT_PX, layOutChangeLabels, PATCH_MIN_PX, type LabelLayout, type LabelSpot, type PxBox } from '../../lib/change-mark-layout'
 import { drawnPins, type PinView } from '../../lib/drawn-pins'
 import { marksOn, WORDS_FROM_PX, type ChangePage } from '../../lib/revision-change-list'
 import { useReasonWords } from '../review/revision-changes/reason-words'
@@ -58,10 +58,10 @@ export function ChangeMarks({
   touch: boolean
   inert: boolean
 }): JSX.Element | null {
+  const marks = useMemo(() => marksOn(changes.pages, page), [changes.pages, page])
   const entry = changes.pages.find((one) => one.page === page)
   if (!entry) return null
   if (entry.word === 'redrawn') return <RedrawnNotice entry={entry} revision={revision} />
-  const marks = marksOn(changes.pages, page)
   if (marks.length === 0) return null
   return (
     <PageMarks
@@ -96,7 +96,8 @@ function PageMarks({
   const [ref, size] = useLayerSize()
   const wordy = size.width >= WORDS_FROM_PX
   const opened = selected?.page === page ? selected : null
-  const layout = useSettledLabels({ marks, pins: pins.filter((pin) => pin.page === page), size, wordy, touch })
+  const pagePins = useMemo(() => pins.filter((pin) => pin.page === page), [pins, page])
+  const layout = useSettledLabels({ marks, pins: pagePins, size, wordy, touch })
   const spots = layout?.spots ?? []
   const own = new Map(spots.filter((spot) => spot.ids.length === 1).map((spot) => [spot.ids[0], spot]))
   const folds = spots.filter((spot) => spot.ids.length > 1)
@@ -128,7 +129,7 @@ function PageMarks({
   )
 }
 
-/** A label keeps its place across a zoom, but only from the last layout that came to rest, and new marks or pins lay the page out afresh: the same plan at the same size labels the same way, whatever the way there. */
+/** Each label keeps the place it had when the page last came to rest while that place stays free, and new marks or pins lay the page out afresh: the sizes passed on the way and the order marks arrived in never move a label. */
 function useSettledLabels({
   marks,
   pins,
@@ -144,9 +145,9 @@ function useSettledLabels({
 }): LabelLayout | null {
   const [layout, setLayout] = useState<LabelLayout | null>(null)
   const settled = useRef<{ field: string; layout: LabelLayout } | null>(null)
-  const field = `${touch}|${marks.map((change) => `${change.id}:${change.words}:${change.newerBox.x},${change.newerBox.y},${change.newerBox.w},${change.newerBox.h}`).join(';')}|${pins.map((pin) => `${pin.x},${pin.y}`).join(';')}`
   const { width, height } = size
   useLayoutEffect(() => {
+    const field = `${touch}|${marks.map((change) => `${change.id}:${change.words}:${change.newerBox.x},${change.newerBox.y},${change.newerBox.w},${change.newerBox.h}`).join(';')}|${pins.map((pin) => `${pin.x},${pin.y}`).join(';')}`
     if (settled.current?.field !== field) settled.current = null
     const next = layOutChangeLabels({
       marks: marks.map((change) => ({ id: change.id, box: change.newerBox, words: change.words })),
@@ -162,8 +163,7 @@ function useSettledLabels({
       settled.current = { field, layout: next }
     }, SETTLE_MS)
     return () => window.clearTimeout(rest)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [field, width, height, wordy, touch])
+  }, [marks, pins, width, height, wordy, touch])
   return layout
 }
 
@@ -297,7 +297,8 @@ function MarkFold({
                 <span
                   aria-hidden
                   data-testid="change-mark-fold-count"
-                  className="change-mark-fold-count absolute -top-2 -right-2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 font-mono text-[9px] leading-none font-semibold tabular-nums"
+                  className="change-mark-fold-count absolute flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 font-mono text-[9px] leading-none font-semibold tabular-nums"
+                  style={{ top: -FOLD_COUNT_PX, right: -FOLD_COUNT_PX }}
                 >
                   {`${changes.length}×`}
                 </span>

@@ -322,6 +322,10 @@ calibration first. Two clicks make a length; Enter or a double click ends;
 three or more points, or closing the shape, make an area. Escape takes back the
 last point. Points snap to wall faces. The value sits at the line, at the
 page's scale, and goes when the next measurement starts or the tool is left.
+On a page with no scale a click sets no point, and the line over the bar says
+so and how to set one: „Kein Maßstab gefunden: Legen Sie ihn unter „Maßstab
+prüfen“ an einer bekannten Strecke fest.“, or to a reader who may not, who
+may.
 
 Only then, beside the value, „Als Anmerkung“ shows: it writes the value as text
 („Strecke 3,52 m“, „Fläche 13,10 m²“) into an ordinary Anmerkung at the

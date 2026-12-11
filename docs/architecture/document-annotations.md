@@ -733,7 +733,8 @@ nothing. „Fragen" is offered where the person may chat (`project:chat` among
 the view's permissions), on a PDF beside a chat or in a project, never on an
 image or a site photo. On a Fassung that is not the current one „Fragen" stays
 at the frame and in the bar but asks nothing and says why (`askRefusal` of
-`usePlanFrame`, the bar's refused word): the agent looks at and renders the
+`usePlanFrame`, the bar's refused word), and a „Fragen" in hand goes back to
+select: the agent looks at and renders the
 current Fassung, so its letters would stand apart from a frame drawn on an older
 one. A question sent with no document in the chat's subject names the plan open
 beside the chat (`canvasBeside` of `apps/workspace/shared/canvas-beside.ts`,
@@ -760,7 +761,8 @@ press only for what is drawn: a mark, room or change still selected but not on
 screen (another Fassung, a page not read) takes none, so no press goes by
 without a visible change. Beside the chat the view lends this chain to the
 composer (`registerCanvasBeside`, `canvasStepBack`): Escape in an empty composer
-runs it and is consumed only when a step was taken, the cursor stays in the
+runs it, past an Anmerkung draft with words in it (`StepFrom` of
+`usePlanMarks`), and is consumed only when a step was taken, the cursor stays in the
 composer, and the document never
 closes this way; with text in the composer, while an answer can be stopped, or
 when a dialog or menu took the key first, Escape stays the composer's. In `FilePreviewDialog` the dialog asks the view first

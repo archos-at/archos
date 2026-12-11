@@ -51,7 +51,7 @@ and its Index.
 - On a scan or an image: „Index B · nicht verglichen“.
 - While the comparison runs: „Index B · wird verglichen …“.
 
-A click opens the list.
+A click opens the list, and its chevron turns down while the list stands open.
 
 ### The list
 
@@ -105,16 +105,21 @@ Each change is marked on the plan where it lies, in two steps:
    opacity, a thin edge at about 28 %, corners rounded 8 px) with a small dark
    label in words, „△ Tür 80 → 90 cm“. At sheet zoom the label shrinks to „△“,
    and resting the pointer on it says the words. A Brandschutz change is the
-   only red one.
+   only red one, in the light theme's red in both themes, since the page is
+   paper in both: its white words and the red count of its „△“ hold 4.5:1.
 
    A label stands beside its patch, above it first, where it covers no other
    label, no pin and no other patch's middle; on a touch screen it keeps a
-   finger's 44 px from each. Words that find no such place say „△“. Changes
-   too close for even that share one „△“, drawn as a small stack with how
-   many it holds on its corner, written „3×“ as a stack of pins is (a bare
-   digit is an Anmerkung's), which lists each in words („3 Änderungen
-   hier“); a press on one opens it. The open change is ringed, its patch and
-   its label, or the stack that holds it. On a touch
+   finger's 44 px from each. With a mouse a label takes only the box it draws,
+   so no invisible edge takes a click meant for its neighbour. Words that find
+   no such place say „△“. Changes too close for even that share one „△“, drawn
+   as a small stack with how many it holds on its corner, written „3×“ as a
+   stack of pins is (a bare digit is an Anmerkung's), which lists each in
+   words („3 Änderungen hier“); a press on one opens it. The count stands
+   8 px out past the stack's corner, and a „△“ folds only where that corner
+   is free as well. The open change is ringed, its patch and its label, or
+   the stack that holds it, and the ring takes nothing from inside the patch,
+   so its label does not move. On a touch
    screen a „△“ that takes in a neighbour stays inside the finger's room kept
    for the label it replaced. A change with no free place and no „△“ within a
    fold's reach keeps only its patch and its words on rest; it is never
@@ -124,9 +129,10 @@ Each change is marked on the plan where it lies, in two steps:
    zooming in gives a „△“ its words again where they find room. A folded change
    takes its own label again only with room to spare, so labels do not hop
    between the two. The place a label keeps is the one it had when the plan
-   last came to rest, and new marks or pins lay the page out afresh, so a pane
-   sliding in or the order the marks arrive in never moves a label: the same
-   plan draws its labels in the same places, light or dark. A label stays
+   last came to rest, and new marks or pins lay the page out afresh, so
+   neither the sizes a zoom or a sliding pane passes through nor the order the
+   marks arrive in moves a label: the same plan, at the same size and from the
+   same rest, draws its labels in the same places, light or dark. A label stays
    under the cards, the frame's offer and an answer's letters, so it never
    takes their presses.
 2. **The change itself**, after a click on a patch or a row: the older

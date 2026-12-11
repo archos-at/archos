@@ -24,14 +24,14 @@ export function useViewerTargetShown(
   }, [key, page, look])
 }
 
-export function useCanvasBeside(active: boolean, file: { id: string; filename: string }, stepBack: () => boolean): void {
+export function useCanvasBeside(active: boolean, file: { id: string; filename: string }, stepBack: (from: 'chat') => boolean): void {
   const stepBackNow = useRef(stepBack)
   useEffect(() => {
     stepBackNow.current = stepBack
   })
   useEffect(
     () =>
-      active ? registerCanvasBeside({ documentId: file.id, fileName: file.filename, stepBack: () => stepBackNow.current() }) : undefined,
+      active ? registerCanvasBeside({ documentId: file.id, fileName: file.filename, stepBack: () => stepBackNow.current('chat') }) : undefined,
     [active, file.id, file.filename]
   )
 }

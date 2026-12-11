@@ -122,6 +122,10 @@ export function usePlanFrame({
     [offered, record]
   )
   const { setDraft, setTool } = review
+  const askInHand = review.tool === 'ask'
+  useEffect(() => {
+    if (askRefusal && askInHand) setTool('select')
+  }, [askRefusal, askInHand, setTool])
   const ask = useCallback(
     (region: FramedRegion, started: FrameStart = 'drag') => {
       setOffered(null)
