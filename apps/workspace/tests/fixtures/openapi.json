@@ -13703,6 +13703,7 @@
                           "maximum": 1
                         },
                         "kind": {
+                          "default": "defect",
                           "type": "string",
                           "enum": [
                             "hint",
@@ -13741,7 +13742,6 @@
                         "shape",
                         "x",
                         "y",
-                        "kind",
                         "body"
                       ],
                       "additionalProperties": false
@@ -13798,7 +13798,7 @@
       "post": {
         "operationId": "annotation-create",
         "summary": "Place an annotation on a document",
-        "description": "Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.",
+        "description": "Sets an annotation (page position or text range) with a body; returns its number. It is stored on the revision `versionId` names (else the current one) and, when a newer revision is current, carried on to it at once; `kind` stays `defect` unless given. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.",
         "tags": [
           "review"
         ],
@@ -13900,6 +13900,7 @@
                     ]
                   },
                   "kind": {
+                    "default": "defect",
                     "type": "string",
                     "enum": [
                       "hint",
@@ -14390,6 +14391,10 @@
                     },
                     "additionalProperties": false,
                     "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [
@@ -14397,7 +14402,6 @@
                   "shape",
                   "x",
                   "y",
-                  "kind",
                   "body"
                 ],
                 "additionalProperties": false
@@ -14619,7 +14623,7 @@
       "patch": {
         "operationId": "annotation-update",
         "summary": "Change, resolve or reassign an annotation",
-        "description": "Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. `expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision.",
+        "description": "Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. `expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes back the move a new revision made on arrival.",
         "tags": [
           "review"
         ],
@@ -14828,6 +14832,9 @@
                     "type": "boolean"
                   },
                   "carryToCurrent": {
+                    "const": true
+                  },
+                  "undoCarry": {
                     "const": true
                   }
                 },
@@ -20530,7 +20537,7 @@
                   "page": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 12
+                    "maximum": 2000
                   },
                   "older": {
                     "type": "array",
@@ -20768,7 +20775,7 @@
       "get": {
         "operationId": "revision-changes-get",
         "summary": "List what changed on a drawing since the revision before",
-        "description": "How the current revision was compared with the one before: each comparison’s alignment and state, and the notes kept for a whole area or kind. The differences themselves are items of `kind: change` in annotation-list.",
+        "description": "How the current revision was compared with the one before, page by page: each comparison’s alignment, state, `olderPage` and what its title block `declared`, and the notes kept for a whole area or kind. `changes` lists each change once in `words`, with its `kind`, `guard`, its box on the newer and on the older page, and `inkBefore`: the older strokes it replaced, in ten-thousandths of the newer page.",
         "tags": [
           "review"
         ],
@@ -25195,7 +25202,9 @@
                 "inbound_mail.expired",
                 "mail_thread.follow_ended",
                 "inbound_mail.fraud_reported",
-                "base_knowledge.new_edition"
+                "base_knowledge.new_edition",
+                "document.fire_rating_changed",
+                "annotation.looks_done"
               ]
             },
             "description": "Only this item type."

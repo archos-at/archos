@@ -50,10 +50,11 @@ python -m revision_diff_eval.runner score --pairs ~/revision-eval-data/pairs --r
 
 | Engine | What runs | Where |
 |---|---|---|
-| `e1-change-items` | `revision_items.revision_items`, called twice: without marks for the items a sheet shows unasked, with the pair's marks for the answers | in process, the code of this checkout |
+| `e1-change-items` | the retired `revision_items.revision_items`, called twice: without marks for the items a sheet shows unasked, with the pair's marks for the answers | recorded in `fixtures/recorded/`; its code and route went with the storage of ADR-0218 |
 | `e2-geometry` | `revision_geometry.compare_pages` per page: the regions and moves `/revision-compare` shows before its model ranks them | in process |
 | `e2-compare` | the deployed `document-revision-compare`, with the triage `decide.revision:triage` and the vision fallback `revision-visual-compare` | dev, recorded in `fixtures/recorded/raw/` |
 | `e3-notice` | the deployed revision notice (ADR-0130, flag `revision-suggestions`): the marks it proposed on the newer Fassung | dev, recorded the same way |
+| `e4-revision-changes` | `revision_changes.compare`, the one engine of ADR-0218, called once with the pair's marks: its changes, its declared title block, its answers | in process |
 
 To record a dev run:
 
@@ -93,13 +94,14 @@ Fassungen or sit on two shelves.
   one row.
 - **Redrawn.** `g10-redrawn` moves every line of the building and leaves its texts, so most of the page changed. Its
   truth lists no change and names the page redrawn; an engine scores right on it only when it lists nothing there.
-- **Guard named.** Only engine 1 names a guard on what it reports.
-- **Verdicts.** Engine 1's answer to each asked mark: `changed_here` and `drawn_elsewhere` count as done,
-  `no_change_here` as not done, and `not_found` is wrong. Only engine 1 answers marks.
+- **Guard named.** Only engines 1 and 4 name a guard on what they report.
+- **Verdicts.** Engine 1's and engine 4's answer to each asked mark: `changed_here` and `drawn_elsewhere` count as done,
+  `no_change_here` as not done, and `not_found` is wrong. Only engines 1 and 4 answer marks. Engine 4 answers
+  nothing on a page it finds redrawn, which leaves each mark there for the person: look.
 - **Pages failed.** A page that did not align, with its reason. A vision fallback with no reason counts as a
   silent failure.
 - **Title-block lines.** A changed title-block line is scored on its own row. The workspace lists it under „Im
-  Planindex vermerkt“, so it is not one of the drawn changes.
+  Planindex vermerkt“, so it is not one of the drawn changes; engine 4 reports it as its declared block.
 - **Seconds per page and model cost per pair.** Cost comes from the Langfuse generations of the pair.
 
 ## Tests

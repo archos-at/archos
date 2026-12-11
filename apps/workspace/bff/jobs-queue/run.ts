@@ -23,6 +23,7 @@ export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
   search_facets_sync: 'search-projection',
   reading_settled: 'ingestion',
   revision_changes: 'document-notices',
+  revision_told: 'document-notices',
   annotation_due_reminders: 'document-notices',
 }
 
