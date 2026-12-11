@@ -145,6 +145,11 @@ tasks:
     cmds:
       - '{{.PY}} -m scripts.drawing_reading_eval.run {{.CLI_ARGS}}'
 
+  be:eval:rooms:
+    desc: 'Rooms eval — every room a reader finds on a page, against hand-labelled dev plans: outline, area in its interval, number and name, non-rooms in the sum, seconds (the documents downloaded with document-download; OPENROUTER_API_KEY for names, outlines without it; no backend)'
+    cmds:
+      - '{{.PY}} -m scripts.room_reading_eval.run {{.CLI_ARGS}}'
+
   be:eval:turn-census:
     desc: 'Turn census — run a chat question through the real agent and count every model call, token and second it cost; writes to /tmp/turn_census unless --out, takes --override KEY VALUE (NEEDS OPENROUTER_API_KEY and the corpus ingested locally)'
     cmds:
