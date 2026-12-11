@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { RaisedCard, RaisedCardBody } from '@/components/ui/raised-card'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Textarea } from '@/components/ui/textarea'
 import { ConversationPrivacyLineView, TemporaryChatToggleView } from '@/features/chat/conversation-privacy'
@@ -104,7 +105,7 @@ function Composer({ state }: { state: PreviewState }): JSX.Element {
   const startsTemporary = state === 'temporary' || state === 'temporary-shared'
   const [pressed, setPressed] = useState(startsTemporary)
   return (
-    <div>
+    <div className={CHAT_COLUMN}>
       <RaisedCard>
         <RaisedCardBody className="@container p-3">
           <Textarea rows={2} placeholder="Frage stellen …" aria-label="Nachricht" />

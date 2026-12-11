@@ -311,14 +311,21 @@ describe('InputArea', () => {
     expect(send).toHaveClass('shrink-0')
   })
 
-  test('folds its row by the card, not the screen, so a chat column beside a document on a tablet folds as a phone does', () => {
+  test('folds its row by the card and its sides by the chat column, not the screen, so a chat column beside a document on a tablet folds as a phone does', () => {
     render(<InputArea isAuthenticated={true} />)
+    const classesOf = (elements: Element[]): string[] => elements.flatMap((element) => [...element.classList])
     const row = screen.getByTestId('composer-actions').closest('.flex-wrap:not([data-testid])')
     expect(row).not.toBeNull()
-    const viewportFolds = [row!, ...row!.querySelectorAll('*')]
-      .flatMap((element) => [...element.classList])
-      .filter((name) => /(^|:)(max-)?(sm|md|lg|xl|2xl):/.test(name))
+    const viewportFolds = classesOf([row!, ...row!.querySelectorAll('*')]).filter((name) =>
+      /(^|:)(max-)?(sm|md|lg|xl|2xl):/.test(name)
+    )
     expect(viewportFolds).toEqual([])
+
+    const root = screen.getByTestId('composer-root')
+    const card = root.querySelector('.\\@container')!
+    const sides = classesOf([root, card])
+    expect(sides.filter((name) => /(^|:)(max-)?(sm|md|lg|xl|2xl):p[xlrse]-/.test(name))).toEqual([])
+    expect(sides.filter((name) => name.startsWith('@min-[40rem]/chat:p'))).toHaveLength(3)
   })
 
   test('does not render the Auto mode selector button', () => {

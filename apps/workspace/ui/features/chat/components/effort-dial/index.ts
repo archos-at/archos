@@ -1,1 +1,1 @@
-export { EffortDial } from './EffortDial'
+export { EffortDial, type EffortDialHandle } from './EffortDial'
