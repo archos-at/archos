@@ -32,6 +32,7 @@ import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { RevisionCompareRow } from '../revision-compare-row'
 import { isFindable } from '../../lib/in-flight-wording'
+import { RoomsDetails } from './rooms-table'
 import type { DocumentViewState } from './use-document-view-state'
 
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
@@ -154,6 +155,8 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 openMarks={openMarks}
                 className={cn(showIndexedHeading && 'mt-5')}
               />
+
+              {reviewEnabled && <RoomsDetails rooms={state.rooms} className="mt-5" />}
 
               {reviewEnabled && (
                 <AnnotationsSummary

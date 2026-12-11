@@ -7,7 +7,8 @@ import { roomListExportCopy } from '@/i18n/namespaces/room-list-export'
 import { getLocale } from '@/i18n/server'
 import { interpolate } from '@/i18n/translate'
 import { storeyLabel } from '@/lib/sheets/storey-label'
-import { ROOM_LIST_MEDIA_TYPE, type RoomPageView, type RoomUse, type RoomView } from './wire'
+import { outdoor, printedArea, roundArea, stampAgrees } from './room-facts'
+import { ROOM_LIST_MEDIA_TYPE, type RoomPageView, type RoomView } from './wire'
 
 export type RoomListCopy = Dictionary['roomListExport']
 
@@ -28,39 +29,24 @@ interface Line {
 }
 
 const AREA_FORMAT = '0.00'
-const OUTDOOR_USES: ReadonlySet<RoomUse | null> = new Set<RoomUse | null>(['balcony', 'terrace', 'outside'])
-const OUTDOOR_NAME = /balkon|loggia|terrass|balcon|terrace/i
-const PRINTED_AREA = /(\d{1,3}(?:\.\d{3})+|\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)/i
-const SAME = 1e-9
-
-const round = (value: number) => Math.round(value * 100) / 100
-
-export function outdoor(room: RoomView): boolean {
-  return OUTDOOR_USES.has(room.use) || OUTDOOR_NAME.test(room.name ?? '')
-}
-
-function printed(room: RoomView): { value: number; resolution: number } | null {
-  const found = room.printedArea ? PRINTED_AREA.exec(room.printedArea) : null
-  return found ? { value: Number(`${found[1].replaceAll('.', '')}.${found[2]}`), resolution: 10 ** -found[2].length } : null
-}
 
 const measured = ({ room, page }: Line) => (page.stale ? null : room.measurement)
 
 function area(line: Line, copy: RoomListCopy): Cell {
   if (line.page.stale) return null
-  return line.room.measurement ? round(line.room.measurement.value) : copy.notMeasured
+  return line.room.measurement ? roundArea(line.room.measurement.value) : copy.notMeasured
 }
 
 function bound(line: Line, side: 'low' | 'high'): Cell {
   const found = measured(line)
-  return found ? round(found[side]) : null
+  return found ? roundArea(found[side]) : null
 }
 
 function stampCheck(line: Line, copy: RoomListCopy): Cell {
   const found = measured(line)
-  const stamp = printed(line.room)
+  const stamp = printedArea(line.room)
   if (!found || !stamp) return null
-  return Math.abs(round(found.value) - stamp.value) <= stamp.resolution / 2 + SAME ? copy.stampAgrees : copy.stampDiffers
+  return stampAgrees(found.value, stamp) ? copy.stampAgrees : copy.stampDiffers
 }
 
 function scale({ room }: Line, copy: RoomListCopy): Cell {
@@ -93,7 +79,7 @@ const COLUMNS: ReadonlyArray<{ key: ColumnKey; value: (line: Line, copy: RoomLis
   { key: 'area', value: area, width: 12, area: true },
   { key: 'low', value: (line) => bound(line, 'low'), width: 11, area: true },
   { key: 'high', value: (line) => bound(line, 'high'), width: 11, area: true },
-  { key: 'stamp', value: (line) => printed(line.room)?.value ?? line.room.printedArea, width: 13, area: true },
+  { key: 'stamp', value: (line) => printedArea(line.room)?.value ?? line.room.printedArea, width: 13, area: true },
   { key: 'stampCheck', value: stampCheck, width: 14 },
   { key: 'scale', value: scale, width: 18 },
   { key: 'outline', value: outline, width: 24 },
@@ -112,7 +98,7 @@ export function roomListRows(list: RoomList, copy: RoomListCopy): Cell[][] {
 }
 
 function sumRow(lines: readonly Line[], name: string): Cell[] {
-  const sum = (side: 'value' | 'low' | 'high') => round(lines.reduce((total, line) => total + round(measured(line)?.[side] ?? 0), 0))
+  const sum = (side: 'value' | 'low' | 'high') => roundArea(lines.reduce((total, line) => total + roundArea(measured(line)?.[side] ?? 0), 0))
   return COLUMNS.map((column) => {
     if (column.key === 'name') return name
     if (column.key === 'area') return sum('value')

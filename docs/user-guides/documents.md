@@ -796,6 +796,24 @@ Nothing else keeps a measurement. A „≈“ before the value, and the one line
 „Maßstab prüfen“ above the plan, say the scale is in doubt; the line shows the
 page's scale and sets it from a length you know.
 
+**The rooms of a drawing are read when its page opens.** Nothing needs pressing.
+Rest the pointer on a room and its name and area stand in it. A click (on a
+tablet or phone, a tap) opens the room's card and shows its corners; on a narrow
+view the card rises from the bottom of the document, inside it. Whoever may edit
+the document drags a corner to where the wall really is, or moves it with the
+arrow keys and Enter: the area follows while the corner moves, everyone sees the
+corrected room, and the card says who corrected it, with „Rückgängig“. When the
+room's printed stamp disagrees with the area, the card says so in plain ink:
+„Stempel 24,10 m² · weicht ab“. „Wie gemessen“ shows the range, the scale and
+where the outline came from. „Alle Räume“ on the card, and „Räume“ in Details,
+open the table of every room read, with the Summe (balconies and terraces apart,
+as Außenflächen, not in the sum) and „Als Excel“ for the room list; a row shows
+its room on the plan. Rooms answer only while no tool is in hand: with Messen or
+Anmerkung taken, the pointer is the tool's. A „≈“ before a room's area says the
+scale is in doubt; „Maßstab prüfen“ above the plan then also says what the room
+stamps fit, such as „Plankopf 1:100 · Raumstempel passen zu 1:101,3“. Setting
+the scale still takes a length you know. Escape closes the room's card.
+
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:
 both open the round with its people, its due date and its guest links. Where

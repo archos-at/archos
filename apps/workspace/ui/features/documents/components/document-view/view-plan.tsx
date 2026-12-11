@@ -1,4 +1,4 @@
-import { useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,8 @@ import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools } from './plan-tools'
+import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
+import { RoomsScaleLine, ScaleSuggestion } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { IfcFilePreview } from './ifc-viewers'
@@ -110,8 +112,10 @@ function PlanContent({
 }
 
 function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
-  const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
+  const { actions, calibration, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
   const [viewPage, setViewPage] = useState(1)
+  const { see } = rooms
+  useEffect(() => see(viewPage), [see, viewPage])
   const marks: PlanLayerProps = {
     review,
     documentName: actions.name,
@@ -121,6 +125,8 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     meetingBlock: meeting.cardBlock,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
+  const pointing = review.tool === 'select' && !review.draft && !calibration.setting
+  const wide = state.layout.width === 'wide'
   if (!state.wellSeen) return <PageMock skeleton />
   return (
     <>
@@ -134,7 +140,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }
         regions={viewerTarget?.regions ?? null}
-        focus={plan.focus}
+        focus={rooms.focus ?? plan.focus}
         onViewport={(viewport) => setViewPage(viewport.page)}
         onPainted={(paint) =>
           capturePosthog('document_page_painted', {
@@ -148,16 +154,28 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         onFindSimilar={state.findSimilar}
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
-        pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
+        pageOverlay={
+          interactive
+            ? (page) => (
+                <>
+                  <PlanPageLayer page={page} calibration={calibration} {...marks} />
+                  <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={pointing} cardBeside={wide} />
+                </>
+              )
+            : undefined
+        }
         toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
         stageHead={
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
-            <PlanMeasure review={review} page={viewPage} calibration={calibration} />
-          ) : undefined
+            <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
+          ) : (
+            <RoomsScaleLine rooms={rooms} page={viewPage} calibration={calibration} />
+          )
         }
         className="size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}
+      {interactive && !wide && <PlanRoomSheet rooms={rooms} />}
     </>
   )
 }

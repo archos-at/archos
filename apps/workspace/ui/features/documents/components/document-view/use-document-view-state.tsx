@@ -20,6 +20,7 @@ import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool } from './use-plan-marks'
+import { usePlanRooms } from './use-plan-rooms'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
 import { reviewFilesHref } from '../../lib/open-review'
@@ -187,12 +188,23 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  const rooms = usePlanRooms({
+    documentId: file.id,
+    enabled: reviewEnabled && review.load === 'ready' && review.canMeasure && review.revisions.isCurrent,
+    review,
+    calibrations: calibration.calibrations,
+    people: calibration,
+    narrow,
+    details: setDetailsOpen,
+    planFocus: plan.focus,
+  })
   const { bring, stepBack: planStepBack } = plan
+  const { stepBack: roomsStepBack } = rooms
   const stepBack = useCallback((): boolean => {
-    if (!focusInDetails()) return planStepBack()
+    if (!focusInDetails()) return planStepBack() || roomsStepBack()
     closeDetails()
     return true
-  }, [closeDetails, focusInDetails, planStepBack])
+  }, [closeDetails, focusInDetails, planStepBack, roomsStepBack])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -354,6 +366,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     calibration,
     plan,
+    rooms,
     planTools,
     toolInHand,
     showMark,

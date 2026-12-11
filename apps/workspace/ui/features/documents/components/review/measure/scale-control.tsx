@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Lock, Trash2, TriangleAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -276,6 +276,7 @@ export function ScaleControl({
   estimatedRatio = null,
   chip = false,
   label,
+  lead = null,
 }: {
   calibration: ReviewCalibration
   page: number
@@ -283,6 +284,7 @@ export function ScaleControl({
   /** In the pill: "1:100", or "1:100 not confirmed" in warning (v4). */
   chip?: boolean
   label?: string
+  lead?: ReactNode
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -366,6 +368,7 @@ export function ScaleControl({
                 <ReviewForm calibration={calibration} />
               ) : (
                 <>
+                  {lead}
                   {entries.length > 0 ? (
                     <ul
                       aria-label={t('review.measure.scale.listLabel', { page: shownPage })}
