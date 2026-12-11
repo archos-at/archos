@@ -411,6 +411,9 @@ describe('ModelView — one document at a time', () => {
 
     act(() => handModelView('doc-1', { element: 'g-w1' }))
     expect(screen.getByTestId('model-element-offer')).toHaveTextContent('AW 38')
+    const steps = controller.history.length
+    act(() => handModelView('doc-1', { element: 'g-w1' }))
+    expect(controller.history).toHaveLength(steps)
     await userEvent.click(screen.getByRole('button', { name: 'Undo the last change' }))
     expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
   })
@@ -439,6 +442,33 @@ describe('ModelView — one document at a time', () => {
     expect(screen.queryByRole('complementary', { name: 'AW 38' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
     expect(screen.queryByTestId('model-element-name')).not.toBeInTheDocument()
+  })
+
+  it('starts the next document with no mark open, drafted or filtered from the last', async () => {
+    serveMarks([MARK])
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    const { rerender } = render(<Harness />)
+    await screen.findByTestId('model-details-marks')
+    act(() => controller.marks.setOpen(true))
+    act(() => controller.marks.setFilter('closed'))
+    act(() => controller.marks.startMark())
+    act(() =>
+      controller.marks.bridge?.onViewpoint({
+        viewpoint: { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: ['g-w1'] } },
+        snapshot: null,
+        place: { x: 0.5, y: 0.5 },
+        notices: { selectionCut: false, visibilityDropped: false, noSnapshot: false },
+      })
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.draft).not.toBeNull()
+
+    rerender(<Harness documentId="doc-2" />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.open).toBe(false)
+    expect(controller.marks.draft).toBeNull()
+    expect(controller.marks.filter).toBe('open')
+    expect(screen.queryByTestId('model-marks-panel')).not.toBeInTheDocument()
   })
 
   it('opens another revision as its own document instead of swapping the model in this one', async () => {

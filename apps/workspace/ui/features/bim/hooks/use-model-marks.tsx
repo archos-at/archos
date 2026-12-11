@@ -101,6 +101,8 @@ export function useModelMarks(stage: ModelMarksStage) {
     setOpen(false)
     setCapturing(false)
     setDraftState(null)
+    setNotice(null)
+    setFilter('open')
     return () => {
       for (const url of picturesRef.current.values()) URL.revokeObjectURL(url)
       if (draftRef.current?.pictureUrl) URL.revokeObjectURL(draftRef.current.pictureUrl)
