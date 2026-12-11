@@ -1,7 +1,10 @@
 # A look at a region shows its surroundings: the build specification
 
 *Written 2026-12-09 for [KAN-104](https://arch-os.atlassian.net/browse/KAN-104)
-("Planprüfung schneidet Planausschnitte zu knapp zu"). Nothing built. Every
+("Planprüfung schneidet Planausschnitte zu knapp zu"). Built for the place a
+question carries only (2026-12-10): `tools/look/place_look.py` grows the frame,
+dims and outlines it and adds the locator, with the constants of sections 1, 3
+and 4; a `look` the model calls still renders the bare box. Every
 path named was read on 2026-12-09. The design follows
 [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/):
 give the model the information and the goal, not the steps, and size limits

@@ -35,7 +35,7 @@ describe('„Datei anzeigen“ above the composer (openSubjectFile)', () => {
   })
 
   it('shows the held preview again without a request when it already holds the subject', async () => {
-    useFilePreviewStore.setState({ file: { id: 'doc-1' } as FileItem, mode: 'peek', hidden: true })
+    useFilePreviewStore.setState({ file: { id: 'doc-1', filename: 'Bescheid.pdf' } as FileItem, mode: 'peek', hidden: true })
     await expect(openSubjectFile(subject, null)).resolves.toBe(true)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(useFilePreviewStore.getState().hidden).toBe(false)

@@ -230,6 +230,19 @@ describe(':energy-class', () => {
   })
 })
 
+describe(':place', () => {
+  it('draws the letter of a place the answer names, never the numbers of where it lies', () => {
+    const { container } = render(
+      <MarkdownRenderer content={'Die Tür :place[A]{page=2 x=0.1 y=0.2 w=0.05 h=0.1} ist T30, :place[XY] nicht.'} />
+    )
+    const place = screen.getByTestId('answer-place')
+    expect(place).toHaveAttribute('data-letter', 'A')
+    expect(place).toHaveTextContent('A')
+    expect(container.textContent).not.toContain('x=0.1')
+    expect(container.textContent).toContain(':place[XY]')
+  })
+})
+
 describe(':::metrics', () => {
   it('draws each item as a figure, toned by its limit', () => {
     render(

@@ -189,13 +189,6 @@ export function useSheetScreen({
     [tape]
   )
 
-  const hadDraft = useRef(false)
-  useEffect(() => {
-    const has = Boolean(draft?.points)
-    if (hadDraft.current && !has && tape.phase !== 'measuring') setTrace(null)
-    hadDraft.current = has
-  }, [draft, tape.phase])
-
   const measureTrace = useCallback(
     (next: Trace) => {
       setPointed(null)

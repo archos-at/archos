@@ -24,6 +24,13 @@ describe('stripDirectives: the answer as plain Markdown, for copy and export', (
     expect(stripDirectives(':::details[Herleitung]\nAus Tabelle 2.\n:::')).toBe('**Herleitung**\n\nAus Tabelle 2.')
   })
 
+  it('prints a place the answer names as its letter, without where it lies', () => {
+    expect(stripDirectives('Die Tür :place[A]{page=2 x=0.1 y=0.2 w=0.05 h=0.1} ist T30; :place[a] auch.')).toBe(
+      'Die Tür (A) ist T30; (A) auch.'
+    )
+    expect(stripDirectives('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')).toBe('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')
+  })
+
   it('leaves text that only looks like a directive, and code, exactly as written', () => {
     const text = 'Um 10:30 Uhr, Hinweis:Achtung, :unbekannt[x].\n\n```\n:::check\n:current\n```'
     expect(stripDirectives(text)).toBe(text)
