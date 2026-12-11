@@ -39,12 +39,18 @@ export interface SearchedSource {
   detail?: string
 }
 
+export interface AnswerPlaceLinks {
+  lit: { letter: string; key: number } | null
+  open: (letter: string) => void
+}
+
 export interface AnswerData {
   project?: ProjectFactResolver
   prefill?: (text: string) => void
   searched?: readonly SearchedSource[]
   quoteStamps?: readonly QuoteStamp[]
   notRegulated?: boolean
+  places?: AnswerPlaceLinks
 }
 
 const NO_DATA: AnswerData = {}

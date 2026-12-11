@@ -28,6 +28,7 @@ import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { usePlanFrame } from './plan-frame'
+import { usePlanAnswer } from './plan-answer'
 import { holdAskFrame, type FramedRegion } from '@/features/chat/lib/ask-frame'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
@@ -191,6 +192,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  const answer = usePlanAnswer(file.id, chatHosted, plan.look)
   const router = useRouter()
   const canAsk = reviewEnabled && Boolean(projectId) && !isHeld
   const askAbout = useCallback(
@@ -384,6 +386,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     calibration,
     plan,
     frame,
+    answer,
     askAbout,
     canAsk,
     drawing: isDrawingKind(kind),

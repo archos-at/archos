@@ -120,6 +120,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     cardsBeside: state.layout.width === 'wide',
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
+    answer: state.answer,
     drawing: state.drawing,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'

@@ -1,8 +1,8 @@
 import { render, screen, within } from '@/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownRenderer } from './MarkdownRenderer'
-import { MarkdownRowActionProvider } from './answer-block-context'
+import { AnswerDataProvider, MarkdownRowActionProvider } from './answer-block-context'
 
 const CHECK = [
   ':::check',
@@ -306,5 +306,23 @@ describe('any table', () => {
       <MarkdownRenderer content={'| Fall | Status |\n|---|---|\n| A | trifft nicht zu |\n| B | trifft zu |'} />
     )
     expect(container.querySelectorAll('tbody tr')[1]).toHaveAttribute('data-active', 'true')
+  })
+})
+
+describe(':place in an answer about a plan', () => {
+  it('points at its place on the plan when the answer is about a plan, and lights up when the plan points back', () => {
+    const open = vi.fn()
+    const letters = (lit: { letter: string; key: number } | null) => (
+      <AnswerDataProvider value={{ places: { lit, open } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2} und :place[B]{page=1 x=0.4 y=0.2}.'} />
+      </AnswerDataProvider>
+    )
+    const { rerender } = render(letters(null))
+    screen.getByRole('button', { name: 'Show place B on the plan' }).click()
+    expect(open).toHaveBeenCalledWith('B')
+    expect(screen.getByRole('button', { name: 'Show place A on the plan' })).toHaveAttribute('aria-pressed', 'false')
+
+    rerender(letters({ letter: 'A', key: 1 }))
+    expect(screen.getByRole('button', { name: 'Show place A on the plan' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

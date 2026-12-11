@@ -57,6 +57,7 @@ import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-blo
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
 import { useProjectFacts } from '../../hooks/use-project-facts'
 import { isNotRegulated, searchedSources } from '../../lib/answer-data'
+import { useAnswerPlaceLinks } from '../../hooks/use-answer-place-links'
 
 import { wireCitationNumbers, readSourceLabel } from './read-sources'
 
@@ -107,6 +108,7 @@ export function useAgentResponseController({
   const cardMessageId = readOnly ? undefined : messageId
   const projectFacts = useProjectFacts(storeProjectId, projectProfile)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
+  const places = useAnswerPlaceLinks({ messageId: cardMessageId, cards, projectId })
   const answerData = useMemo(
     (): AnswerData => ({
       project: projectFacts ?? undefined,
@@ -114,8 +116,9 @@ export function useAgentResponseController({
       searched: searchedSources(retrievalLedger),
       quoteStamps,
       notRegulated: isNotRegulated(answerMeta),
+      places,
     }),
-    [projectFacts, readOnly, setComposerPrefill, retrievalLedger, quoteStamps, answerMeta]
+    [projectFacts, readOnly, setComposerPrefill, retrievalLedger, quoteStamps, answerMeta, places]
   )
   const fallbackId = useId()
   const anchorPrefix = answerSourceAnchorPrefix(messageId ?? fallbackId)

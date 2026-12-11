@@ -1,12 +1,13 @@
 'use client'
 
-import { type FC, type ReactNode } from 'react'
+import { useEffect, useRef, type FC, type ReactNode } from 'react'
 import { ListPlus } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 import { ENERGY_CLASSES } from '@/lib/text/answer-directives'
+import { useAnswerData } from './answer-block-context'
 
 export const MarkChip: FC<{ tone?: 'success' | 'muted'; children: ReactNode }> = ({ tone = 'success', children }) => (
   <span
@@ -40,17 +41,50 @@ export const EnergyClassChip: FC<{ rating: string }> = ({ rating }) => {
   )
 }
 
+const LETTER_CHIP =
+  'mx-0.5 inline-flex size-5 items-center justify-center rounded-full border border-current align-[1px] text-[11px] font-semibold no-underline'
+
 export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   const t = useTranslations(commonCopy)
+  const { places } = useAnswerData()
+  const lit = places?.lit?.letter === letter ? places.lit : null
+  const chip = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (lit) chip.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [lit])
+  if (!places) {
+    return (
+      <abbr
+        title={t('markdown.placeLetter', { letter })}
+        data-testid="answer-place"
+        data-letter={letter}
+        className={cn(LETTER_CHIP, 'text-foreground')}
+      >
+        {letter}
+      </abbr>
+    )
+  }
   return (
-    <abbr
-      title={t('markdown.placeLetter', { letter })}
+    <button
+      ref={chip}
+      type="button"
+      title={t('markdown.placeLetterOpen', { letter })}
+      aria-label={t('markdown.placeLetterOpen', { letter })}
+      aria-pressed={Boolean(lit)}
       data-testid="answer-place"
       data-letter={letter}
-      className="mx-0.5 inline-flex size-5 items-center justify-center rounded-full border border-current align-[1px] text-[11px] font-semibold text-foreground no-underline"
+      data-attr="answer-place-letter"
+      onClick={() => places.open(letter)}
+      className={cn(
+        LETTER_CHIP,
+        'cursor-pointer transition-colors duration-quick ease-out motion-reduce:transition-none',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'relative after:absolute after:-inset-3 after:content-[""] pointer-fine:after:hidden',
+        lit ? 'bg-foreground text-background border-foreground' : 'text-foreground hover:bg-hover'
+      )}
     >
       {letter}
-    </abbr>
+    </button>
   )
 }
 

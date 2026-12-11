@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState, useSyncExternalStore, type FC } from 'react'
-import { Check, Copy, FileDown, Share } from 'lucide-react'
+import { Check, Copy, FileDown, MessageSquarePlus, Share } from 'lucide-react'
 import { toast } from 'sonner'
 import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -35,12 +35,15 @@ import { useCitationStyles } from '../hooks/use-citation-styles'
 import { answerDocuments, type CitationRef, type CitedDocument } from '../lib/citations'
 import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answer'
 import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
+import { answerDocumentOf } from '@/features/documents/lib/answer-places'
+import type { AnswerCard } from '@/shared/cards/schemas'
+import { useAnswerAsAnnotation } from '../hooks/use-answer-as-annotation'
 
 export interface AnswerActionsProps {
   content: string
   body: string
   documents: CitedDocument[]
-  cards?: readonly unknown[]
+  cards?: readonly (AnswerCard | undefined)[]
   conversationId?: string | null
   messageId?: string
   className?: string
@@ -166,6 +169,9 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     }
   }, [withSources, body, documents, sourceLabels, content, strip, cardLabel, t, conversationId, raiseCopied])
   const canExport = Boolean(conversationId && messageId)
+  const answerDocumentId = useMemo(() => answerDocumentOf({ cards }), [cards])
+  const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId })
+  const asAnnotationLabel = t('answerActions.asAnnotation')
   const showPlainCopy = !withSources
   const copyLabel = copied === 'plain' ? t('answerActions.copied') : t('answerActions.copy')
   const downloadLabel = t('answerActions.downloadDocx')
@@ -268,6 +274,32 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
         >
           <Share className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
         </button>
+      )}
+      {asAnnotation.offered && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              data-attr="answer-as-annotation"
+              data-testid="answer-as-annotation"
+              type="button"
+              onClick={() => void asAnnotation.set()}
+              disabled={asAnnotation.state !== 'idle'}
+              aria-busy={asAnnotation.state === 'setting' || undefined}
+              aria-label={asAnnotationLabel}
+              className={cn(actionButton, asAnnotation.state === 'setting' && 'cursor-progress opacity-50')}
+            >
+              {asAnnotation.state === 'set' ? (
+                <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              ) : (
+                <MessageSquarePlus className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-56">
+            <span className="font-medium">{asAnnotationLabel}</span>
+            <span className="block text-muted-foreground">{t('answerActions.asAnnotationHint')}</span>
+          </TooltipContent>
+        </Tooltip>
       )}
       {canExport && (
         <Tooltip>

@@ -15,6 +15,8 @@ import { useCopyLink } from '../review/document-review/copy-link'
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
+import type { AnswerOnPlan } from '../../lib/answer-places'
+import { AnswerPlacesLayer } from './plan-answer'
 import { PlanFrameLayer, type PlanFrame } from './plan-frame'
 
 export interface PlanLayerProps {
@@ -25,6 +27,7 @@ export interface PlanLayerProps {
   cardsBeside: boolean
   meetingBlock?: (annotation: AnnotationView) => ReactNode
   frame: PlanFrame
+  answer: AnswerOnPlan | null
   drawing: boolean
 }
 
@@ -82,6 +85,7 @@ export function PlanPageLayer({
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined
         }
       />
+      <AnswerPlacesLayer page={page} answer={props.answer} />
       <InlineMarkPeek page={page} review={review} />
     </>
   )

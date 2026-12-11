@@ -809,6 +809,16 @@ the document again, and × on the chip asks without it. Escape lays a frame
 down. On a touch screen a finger drag moves the plan, so the bar also carries
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger.
 
+**The answer shows on the plan.** Beside the chat, the places an answer names
+stand on the plan as letters A, B, C, in the plan's own ink, never a person's
+colour. A letter in the answer and its letter on the plan point to each other:
+click one and the other lights up, and the plan moves to the place. A new answer
+brings the plan to its first place. When the answer counts something („14
+Türen“), each place it found is ringed, dashed where it is to check. Beside the
+answer, **Als Anmerkung** sets it on the plan as an ordinary Anmerkung of kind
+Hinweis, at the first place it names or else at the frame you asked about, for
+everyone who may open the document.
+
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:
 both open the round with its people, its due date and its guest links. Where

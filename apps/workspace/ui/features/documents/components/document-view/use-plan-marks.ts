@@ -23,6 +23,7 @@ export interface PlanFocus {
 
 export interface PlanMarks {
   focus: PlanFocus | null
+  look: (focus: PlanFocus) => void
   bring: (annotationId: string) => void
   arm: (tool: PlanTool) => void
   inHand: PlanTool | null
@@ -162,5 +163,5 @@ export function usePlanMarks({
     router.replace(hrefWithParams(pathname ?? '', next), { scroll: false })
   }, [enabled, linkKey, link.annotationId, selectedId, searchParams, documentId, pathname, router])
 
-  return { focus, bring, arm, inHand, stepBack, measureKey, linkedLocus }
+  return { focus, look: setFocus, bring, arm, inHand, stepBack, measureKey, linkedLocus }
 }

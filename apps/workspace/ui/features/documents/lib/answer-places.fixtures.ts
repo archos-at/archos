@@ -1,0 +1,36 @@
+import type { ChatMessage } from '@/features/chat/types'
+import type { AnswerCard } from '@/shared/cards/schemas'
+
+type LookCard = Extract<AnswerCard, { type: 'look' }>
+type LookItem = LookCard['items'][number]
+
+export const lookItem = (over: Partial<LookItem> = {}): LookItem => ({
+  frame: 'page',
+  image_index: null,
+  label: null,
+  letter: null,
+  origin: 'look',
+  page: 1,
+  point: null,
+  question: null,
+  reading: null,
+  region: null,
+  revision_id: null,
+  scope: 'region',
+  where: null,
+  ...over,
+})
+
+export const lookCard = (
+  documentId: string,
+  items: LookItem[],
+  counts?: ReadonlyArray<{ page: number; rings: ReadonlyArray<{ region: number[]; unsure: boolean }> }>
+): LookCard => ({ type: 'look', document: { id: documentId, name: 'plan.pdf', shelf: 'stored' }, items, ...(counts ? { counts } : {}) }) as LookCard
+
+export const answerMessage = (id: string, cards: AnswerCard[], role: ChatMessage['role'] = 'assistant'): ChatMessage => ({
+  id,
+  role,
+  content: 'Die Tür :place[A] schlägt in den Fluchtweg.',
+  timestamp: new Date('2026-12-11T09:00:00Z'),
+  cards,
+})
