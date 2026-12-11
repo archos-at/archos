@@ -38,6 +38,7 @@ describe('file-preview-store', () => {
       mode: 'modal',
       hidden: false,
       peekWidth: 320,
+      ownPeekWidth: 320,
       context: {},
     })
     useChatStore.setState({ composerSubject: null })
@@ -109,6 +110,7 @@ describe('file-preview-store', () => {
       useFilePreviewStore.getState().open(FILE, 'peek')
 
       expect(useFilePreviewStore.getState().peekWidth).toBe(FILE_PEEK_WIDTH_DRAWING)
+      expect(useFilePreviewStore.getState().ownPeekWidth).toBe(FILE_PEEK_WIDTH_DEFAULT)
       expect(window.localStorage.getItem(FILE_PEEK_WIDTH_STORAGE_KEY)).toBeNull()
     })
 

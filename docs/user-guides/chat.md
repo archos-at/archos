@@ -70,20 +70,20 @@ Alongside it, while deep research is running, a spinner — so the "still workin
 
 Either way the full picture (the rule *and* anyone individually invited) is in the sharing surface, one click away in the menu. Below the `sm` breakpoint there is no room for the status beside the actions, so the faces or the access chip, and the research spinner, move to the end of the title's row in the left pill.
 
-The left pill names the chat: its **title**, the **…** menu and, from a tablet's width up, the date of the last change („Geändert am …“). In a narrow chat column, beside a plan for example, the date stands on its own line under the pill, and „Nur Sie“ and **Share** show only their icons; their names come up when you point at them. The right pill says who sees the chat and, when it can be shared, carries **Share**. The sidebar lists the chats and starts a new one, so the header has neither „Chats“ nor „New chat“ on a desktop; a phone has no sidebar and keeps the „Chats“ door.
+The left pill names the chat: its **title**, the **…** menu and, from a tablet's width up, the date of the last change („Geändert am …“). In a narrow chat column, beside a plan for example, the date stands on its own line under the pill, „Nur Sie“, „Projekt“ and „Organisation“ show only their icons, and **Share** moves into the **…** menu, so the title keeps room to be read. The right pill says who sees the chat and, when it can be shared, carries **Share**. The sidebar lists the chats and starts a new one, so the header has neither „Chats“ nor „New chat“ on a desktop; a phone has no sidebar and keeps the „Chats“ door.
 
 | Menu entry | Appears when |
 |---|---|
 | **New chat** | on a phone only |
 | **Rename** | there is a chat to rename — it opens the same in-place editor a click on the title opens. Enter or clicking away commits, Escape cancels |
-| **Share** | on a phone only, when collaboration is enabled and this thread is reachable; a desktop has the button in the right pill. On a brand-new chat the thread only reaches the server with its first message, so it arrives a moment after you send it |
+| **Share** | on a phone, and on a desktop when the chat column is too narrow for the button in the right pill; only when collaboration is enabled and this thread is reachable. On a brand-new chat the thread only reaches the server with its first message, so it arrives a moment after you send it |
 | **Delete** | there is a chat to delete — it asks first |
 
 The same **…** menu (Rename, Delete) stands at each chat under the sidebar's **Recent chats**, when the pointer is over the row.
 
 Everything in this pill comes and goes during a conversation — the participants resolve a moment after the chat opens, research starts and finishes, the menu appears with the first thing worth listing — so arrivals fade in rather than blinking into place, and the controls already there keep their position instead of sliding sideways.
 
-If neither **Rename chat** nor **Share** applies, a desktop shows no menu button either. There is no report entry here: a research report is read in the run block of the thread that commissioned it (see [Deep research vs simple chat](#deep-research-vs-simple-chat) below).
+If only **Share** applies, a desktop shows no menu button; in a narrow column it shows one for **Share** alone. There is no report entry here: a research report is read in the run block of the thread that commissioned it (see [Deep research vs simple chat](#deep-research-vs-simple-chat) below).
 
 The whole header is hidden on an empty chat that has not started yet, apart from the sessions and navigation doors.
 

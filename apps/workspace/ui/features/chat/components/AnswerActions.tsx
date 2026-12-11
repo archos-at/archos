@@ -62,7 +62,7 @@ const actionButton = cn(
 )
 
 const wordButton = cn(
-  'inline-flex h-6 items-center gap-1 rounded-control px-1.5 text-xs font-medium pointer-coarse:h-11 pointer-coarse:px-3',
+  'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-xs font-medium pointer-coarse:h-11 pointer-coarse:px-3',
   'text-muted-foreground',
   PRESSABLE,
   'hover:bg-hover hover:text-foreground',
@@ -193,12 +193,13 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   return (
     <div
       className={cn(
-        'flex items-center gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
+        'flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
         pending && 'opacity-0',
         className
       )}
       inert={pending}
       aria-hidden={pending || undefined}
+      data-testid="answer-actions"
     >
       {showPlainCopy && (
         <Tooltip>
