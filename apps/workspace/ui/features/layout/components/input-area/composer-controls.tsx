@@ -1,18 +1,21 @@
+import { useRef, useState } from 'react'
 import { ArrowUp, FileText, Loader2, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { AnimatePresence, motion } from '@/components/motion'
-import { EffortDial } from '@/features/chat/components/effort-dial'
+import { EffortDial, type EffortDialHandle } from '@/features/chat/components/effort-dial'
 import { TemporaryChatToggle } from '@/features/chat/conversation-privacy'
 
 import { DictationButton } from '@/features/dictation'
 import { ComposerAttach } from '../ComposerAttach'
 import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
 import type { InputAreaController } from './use-input-area-controller'
-import { COMPOSER_ACTIONS, COMPOSER_ROW } from './composer-helpers'
+import { COMPOSER_ACTIONS, COMPOSER_ROW, EFFORT_IN_ROW } from './composer-helpers'
 
 export function ComposerControls({ controller }: { controller: InputAreaController }) {
+  const effortDial = useRef<EffortDialHandle>(null)
+  const [effortInMenu, setEffortInMenu] = useState<string | null>(null)
   return (
     <>
       <div className={COMPOSER_ROW}>
@@ -118,9 +121,13 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             {/* How hard the agent thinks, for this chat. A HITL response is
                         not a question, so the dial has nothing to say there. It is
                         hidden rather than unmounted: it keeps its box, so the
-                        buttons to its right do not shift when a prompt arrives. */}
+                        buttons to its right do not shift when a prompt arrives.
+                        In a narrow card on a touch screen it leaves the row for
+                        the paperclip's menu, which opens it from there. */}
             <EffortDial
-              className="@max-sm:px-1.5 @max-sm:[&>svg]:hidden"
+              ref={effortDial}
+              onMenuEntry={setEffortInMenu}
+              className={EFFORT_IN_ROW}
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
               hidden={controller.isResponseMode}
@@ -133,20 +140,14 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               acceptedTypes={controller.fileUploadConfig.acceptedTypes}
               photos={controller.photos}
               personal={!controller.chatHasProject}
-              disabled={
-                controller.cannotContribute ||
-                controller.isUploading ||
-                controller.isBusy ||
-                !controller.knowledgeLayerAvailable
-              }
-              title={
-                controller.isBusy
-                  ? controller.t('inputArea.uploadDisabledBusy')
-                  : !controller.knowledgeLayerAvailable
-                    ? controller.t('inputArea.uploadNotAvailable')
-                    : controller.t('inputArea.selectFiles')
-              }
+              disabled={controller.cannotContribute}
+              refusal={controller.attachRefusal}
               onFiles={(files, source) => void controller.handleFilesSelected(files, source)}
+              effort={
+                effortInMenu
+                  ? { label: effortInMenu, open: (anchor) => effortDial.current?.openFrom(anchor) }
+                  : null
+              }
             />
 
             {/* Voice dictation, beside Send: the most used one-handed action

@@ -7,6 +7,7 @@ import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { ChatArea } from '@/features/layout/components'
+import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 import { installSharedThreadShim, seedSharedThread } from '../_fixtures/shared-thread'
 
 const config: AppConfig = {
@@ -30,7 +31,7 @@ export default function SharedThreadPreviewPage(): JSX.Element {
   return (
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={config}>
-        <main className="bg-background flex h-dvh flex-col" data-testid="shared-thread-preview">
+        <main className={`bg-background flex h-dvh flex-col ${CHAT_COLUMN_FULL_HEIGHT}`} data-testid="shared-thread-preview">
           {ready && <ChatArea isAuthenticated canCollaborate />}
         </main>
       </AppConfigProvider>

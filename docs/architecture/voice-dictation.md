@@ -13,9 +13,11 @@ and get clean, punctuated text.
 - While recording with a mouse, the button shows a live waveform of the
   microphone level and the elapsed seconds (`AudioWave`,
   `apps/workspace/ui/components/ui/audio-wave.tsx`). In a composer card under
-  24rem (a phone, a chat beside a document) it is a stop square as wide as
-  the microphone instead, so a row that just fit does not wrap; the time is
-  then in its accessible name only. On a touch screen the
+  28rem the wave folds and the time stays. Under 24rem (a phone, a chat
+  beside a document) it is a stop square as wide as the microphone, so a row
+  that just fit does not wrap, and the touch strip's pulsing dot on its
+  corner says the microphone is open; the time is then in its accessible
+  name only. On a touch screen the
   button stays a 44px Stop square, so the row never reflows, and a full-width
   strip above the row (`DictationStrip`) shows the level, the time against the
   ten-minute limit and a progress line; the whole strip is the Stop target.

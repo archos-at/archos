@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { displayNone } from '@/test-utils/display-none'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { FileUploadConfig } from '@/shared/context'
@@ -46,6 +47,7 @@ vi.mock('./FileSourcesTab', () => ({ FileSourcesTab: () => null }))
 vi.mock('@/features/documents/components/file-preview-dialog', () => ({ FilePreviewDialog: () => null }))
 
 import { useChatStore } from '@/features/chat/store'
+import { useEffortStore } from '@/features/chat/stores/effort-store'
 import { useLayoutStore } from '../store'
 import { InputArea } from './InputArea'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -69,6 +71,7 @@ beforeEach(() => {
   upload.config = PHOTOS_ON
   mockUploadFiles.mockReset()
   useLayoutStore.setState({ knowledgeLayerAvailable: true })
+  useEffortStore.setState({ orgDefault: 'medium', draft: null, byConversation: {} })
   useChatStore.setState({
     ensureSession: () => 'session-1',
     _ensureConversationExists: vi.fn(async () => undefined),
@@ -155,5 +158,112 @@ describe('a site photo is uploaded under a name of its own', () => {
     await waitFor(() => expect(mockUploadFiles).toHaveBeenCalled())
     const [files] = mockUploadFiles.mock.calls[0]! as [File[]]
     expect(files.map((file) => file.name)).toEqual(['Photo 2026-10-15 14-32-05.jpg'])
+  })
+})
+
+describe('the effort dial in a narrow card', () => {
+  const dial = () => screen.getByTestId('effort-dial-trigger')
+  let narrowCard: { mockRestore: () => void } | null = null
+  const outOfTheRow = () => {
+    const computed = globalThis.getComputedStyle.bind(globalThis)
+    narrowCard = vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = computed(element, pseudo)
+      if (!(element instanceof HTMLElement) || element.dataset.testid !== 'effort-dial-trigger') return style
+      return displayNone(style)
+    })
+  }
+  afterEach(() => {
+    narrowCard?.mockRestore()
+    narrowCard = null
+    useChatStore.setState({ isStreaming: false })
+  })
+
+  test('leaves the row on a touch screen only inside a card under 18.5rem, a screen under 352px, so a 360 or 375px phone keeps it', () => {
+    pointer(true)
+    render(<InputArea isAuthenticated={true} />)
+
+    const hides = [...dial().classList].filter((name) => /(^|:)hidden$/.test(name) && !name.includes('[&'))
+    expect(hides).toEqual(['@max-[18.5rem]:pointer-coarse:hidden'])
+  })
+
+  test('is then the last entry of the paperclip\'s menu, „Effort: Medium“, and opens the same slider from there', async () => {
+    pointer(true)
+    outOfTheRow()
+    render(<InputArea isAuthenticated={true} />)
+
+    const menu = await openAttachMenu()
+    const entry = within(menu).getByTestId('composer-attach-effort')
+    expect(entry).toHaveTextContent('Effort: Medium')
+    expect(entry).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(menu.lastElementChild).toBe(entry)
+
+    await userEvent.setup().click(entry)
+    expect(await screen.findByTestId('effort-dial-slider')).toHaveAttribute('aria-valuetext', 'Medium')
+  })
+
+  test('the paperclip tells a screen reader the effort is behind it, and Escape in the slider puts focus back on it', async () => {
+    pointer(true)
+    outOfTheRow()
+    render(<InputArea isAuthenticated={true} />)
+    expect(attach()).toHaveAccessibleDescription('Effort: Medium')
+
+    const user = userEvent.setup()
+    await user.click(attach())
+    const menu = await screen.findByTestId('composer-attach-menu')
+    await user.click(within(menu).getByTestId('composer-attach-effort'))
+    const slider = await screen.findByTestId('effort-dial-slider')
+    await waitFor(() => expect(slider).toHaveFocus())
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByTestId('effort-dial')).not.toBeInTheDocument())
+    await waitFor(() => expect(attach()).toHaveFocus())
+  })
+
+  test(`while ${PRODUCT_NAME} answers the menu still opens: the three ways to attach are off and say why, and „Effort“ works`, async () => {
+    pointer(true)
+    outOfTheRow()
+    useChatStore.setState({ isStreaming: true })
+    render(<InputArea isAuthenticated={true} />)
+    expect(attach()).toBeEnabled()
+
+    const menu = await openAttachMenu()
+    for (const way of ['composer-attach-camera', 'composer-attach-library', 'composer-attach-file']) {
+      expect(within(menu).getByTestId(way)).toHaveAttribute('data-disabled')
+    }
+    const reason = `${PRODUCT_NAME} is answering. Attach files once the answer is complete.`
+    expect(within(menu).getByTestId('composer-attach-refusal')).toHaveTextContent(reason)
+    expect(menu).toHaveAccessibleDescription(reason)
+    const entry = within(menu).getByTestId('composer-attach-effort')
+    expect(entry).not.toHaveAttribute('data-disabled')
+
+    await userEvent.setup().click(entry)
+    expect(await screen.findByTestId('effort-dial-slider')).toHaveAttribute('aria-valuetext', 'Medium')
+  })
+
+  test('a card wide enough keeps it in the row and out of the menu, and the paperclip describes nothing', async () => {
+    pointer(true)
+    render(<InputArea isAuthenticated={true} />)
+
+    expect(attach()).not.toHaveAttribute('aria-describedby')
+    await openAttachMenu()
+    expect(screen.queryByTestId('composer-attach-effort')).not.toBeInTheDocument()
+  })
+
+  test('with a mouse the paperclip opens the file picker and the dial stays in the row', async () => {
+    pointer(false)
+    render(<InputArea isAuthenticated={true} />)
+
+    await userEvent.setup().click(attach())
+    expect(screen.queryByTestId('composer-attach-menu')).not.toBeInTheDocument()
+    expect(dial()).toBeVisible()
+  })
+
+  test(`with a mouse, while ${PRODUCT_NAME} answers, the paperclip is off and its title says why`, () => {
+    pointer(false)
+    useChatStore.setState({ isStreaming: true })
+    render(<InputArea isAuthenticated={true} />)
+
+    expect(attach()).toBeDisabled()
+    expect(attach()).toHaveAttribute('title', `${PRODUCT_NAME} is answering. Attach files once the answer is complete.`)
   })
 })
