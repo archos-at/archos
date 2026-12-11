@@ -4272,6 +4272,10 @@
     "de": "Wenn Sie eine Anmerkung aus der Dateivorschau oder über einen Link öffnen, scrollt die Review-Ansicht jetzt direkt zu dieser Anmerkung statt zu einer Seite ein paar Seiten davor."
   },
   {
+    "en": "Opening another model starts its marks fresh: a notice about missing elements or the resolved filter of the model before no longer carries over, and a link to a mark you already followed opens it again.",
+    "de": "Beim Öffnen eines anderen Modells werden dessen Markierungen zurückgesetzt: Ein Hinweis auf fehlende Elemente oder der aufgelöste Filter des vorherigen Modells wird nicht übernommen, und ein Link zu einer Markierung, der Sie bereits gefolgt sind, öffnet sie erneut."
+  },
+  {
     "en": "Opening the inbox from the bell puts the keyboard in it, so j and k work right away; Escape closes it and returns you to the bell.",
     "de": "Wenn Sie den Posteingang über die Glocke öffnen, erhält er sofort den Tastaturfokus, sodass j und k gleich funktionieren; mit Escape schließen Sie ihn und der Fokus kehrt zur Glocke zurück."
   },
@@ -7298,6 +7302,10 @@
   {
     "en": "While Piloti writes an answer, only the part still being written is updated. Long answers stay smooth to the end, even on a phone, at the same pace and with the same look as before.",
     "de": "Während Piloti eine Antwort schreibt, wird nur der Teil aktualisiert, der gerade entsteht. Lange Antworten bleiben bis zum Ende flüssig, auch auf dem Smartphone, im gleichen Tempo und mit demselben Aussehen wie bisher."
+  },
+  {
+    "en": "While a model is still being read, a failed check for its progress no longer closes the open model; the next check simply tries again.",
+    "de": "Während ein Modell noch eingelesen wird, wird das geöffnete Modell bei einer fehlgeschlagenen Fortschrittsprüfung nicht mehr geschlossen; die nächste Prüfung wird einfach erneut versucht."
   },
   {
     "en": "While a run is going, „Dokument hinzufügen“ adds another document, and the block shows whether each named document was read. A report names any document it did not reach.",
