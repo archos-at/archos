@@ -179,7 +179,9 @@ export const files: typeof en.files = {
       label: 'Messen und Anmerken',
       measure: 'Messen',
       room: 'Räume',
+      takeRoom: 'Raum messen',
       annotate: 'Anmerkung',
+      needsPdf: 'Messen geht auf PDF-Plänen',
       hint: {
         measure: 'Strecken und Flächen im Maßstab der Zeichnung',
         room: 'Ein Klick in einen Raum ergibt Umriss, Fläche und Umfang',
@@ -2260,9 +2262,8 @@ export const files: typeof en.files = {
       hint: 'Das Büro sieht es immer. Wer noch:',
     },
     composer: {
-      title: 'Titel',
       body: 'Worum es geht · @ für Personen',
-      add: 'Anmerkung hinzufügen',
+      add: 'Setzen',
     },
     stack: 'Hier {count} Anmerkungen: {numbers}',
     pinTip: {

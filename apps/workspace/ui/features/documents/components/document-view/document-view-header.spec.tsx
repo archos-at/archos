@@ -20,6 +20,18 @@ describe('DocumentView', () => {
     expect(screen.getByTestId('file-preview-facts')).toHaveTextContent(/1 MB/i)
   })
 
+  it('keeps the name and every control inside a view down to 280 px: the name truncates, never the controls', () => {
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" onClose={() => {}} onExpand={() => {}} />)
+
+    expect(screen.getByTestId('document-view-header')).toHaveClass('@max-xs:gap-1', '@max-xs:pr-2', '@max-xs:pl-3')
+    expect(screen.getByTestId('document-view-title')).toHaveClass('min-w-20', 'flex-1')
+    expect(screen.getByTestId('document-view-name')).toHaveClass('min-w-0', 'flex-1', 'truncate')
+    expect(screen.getByTestId('document-view-details-toggle')).toHaveClass('shrink-0', '@max-xs:px-2')
+    for (const control of ['document-view-expand', 'document-view-close']) {
+      expect(screen.getByTestId(control)).toHaveClass('shrink-0')
+    }
+  })
+
   it("names a closed project's file as such, under its name (ADR-0090)", () => {
     const closed = { id: 'proj-1', name: 'Seestadt D12', status: 'closed' as const, closedAt: null, readsBecauseClosed: false }
     const { unmount } = render(

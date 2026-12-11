@@ -265,16 +265,16 @@ describe('a measurement is true of one Fassung', () => {
 
 describe('whether the review view offers the tape', () => {
   it('offers it on a PDF where the organization holds drawing measurement', async () => {
-    expect((await listAnnotations('doc_1', run)).canMeasure).toBe(true)
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: true, measureNeedsPdf: false })
   })
 
-  it('does not without the entitlement, nor on a file that is no PDF', async () => {
+  it('does not without the entitlement, nor on a file that is no PDF, and says only the second needs a PDF', async () => {
     flags.measuring = false
-    expect((await listAnnotations('doc_1', run)).canMeasure).toBe(false)
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
 
     flags.measuring = true
     vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'site.dxf' })
-    expect((await listAnnotations('doc_1', run)).canMeasure).toBe(false)
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: true })
   })
 })
 

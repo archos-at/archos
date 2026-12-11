@@ -175,7 +175,9 @@ export const files = {
       label: 'Measure and annotate',
       measure: 'Measure',
       room: 'Rooms',
+      takeRoom: 'Measure a room',
       annotate: 'Annotation',
+      needsPdf: 'Measuring works on PDF drawings',
       hint: {
         measure: 'Distances and areas, in the drawing’s scale',
         room: 'One click inside a room gives its outline, area and perimeter',
@@ -2241,9 +2243,8 @@ export const files = {
       hint: 'The office always sees it. Who else:',
     },
     composer: {
-      title: 'Title',
       body: 'What it is about · @ for people',
-      add: 'Add annotation',
+      add: 'Place',
     },
     stack: '{count} annotations here: {numbers}',
     pinTip: {

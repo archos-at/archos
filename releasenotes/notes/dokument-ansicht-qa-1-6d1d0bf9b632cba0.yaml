@@ -1,0 +1,29 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A click inside a room while measuring rooms no longer breaks the open
+    document.
+  - >
+    Beside a conversation, an Anmerkung's draft and thread now rise inside the
+    document instead of covering the chat, and the document's head keeps its
+    name and every control inside the view down to its narrowest width.
+  - >
+    Two clicks of Messen make a length at once: the pointer only draws a guide
+    and is never counted as a corner. A finished length keeps its line beside
+    its value until the next measurement starts.
+  - >
+    Escape closes Details wherever you are in the document, and a link to an
+    Anmerkung opens it again when it comes a second time.
+  - >
+    ⋯ offers „In neuem Tab öffnen“ beside a conversation too, and
+    „Anmerkungen exportieren“ once the document has Anmerkungen.
+features:
+  - >
+    The Anmerkung draft is one field: the first @ names who has it next, and
+    „Setzen“ sets it. Due date, visibility and photo are no longer in the draft.
+  - >
+    The bar under a drawing carries two words, Messen and Anmerkung. Rooms are
+    measured from Details („Raum messen“), and on a file that is no PDF Messen
+    stays and says why it cannot measure there.

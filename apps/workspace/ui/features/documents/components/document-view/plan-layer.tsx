@@ -1,6 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, type JSX, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { FloatingNote, FloatingToolbar } from '@/components/ui/floating-toolbar'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { useTranslations } from '@/i18n'
@@ -10,8 +12,8 @@ import type { DocumentReview } from '../../hooks/use-document-review'
 import { pageWideRatio } from '../../lib/sheet-snap'
 import { InlineMarkPeek } from '../inline-mark-peek'
 import { CalibrationPageLayer } from '../review/calibration-page-layer'
-import { ReviewCardSheet } from '../review/document-review/review-card-sheet'
 import { useCopyLink } from '../review/document-review/copy-link'
+import { revealAbove, SHOWN_MEASURE_SELECTOR } from '../review/document-review/reveal-above'
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
@@ -38,11 +40,7 @@ function usePlanCard({ review, canPickAssignee, linkBase, meetingBlock }: PlanLa
   const { copyLink } = useCopyLink({ popoutHref: linkBase, documentId: review.documentId })
   const selected = review.annotations.find((annotation) => annotation.id === review.selectedId) ?? null
   return (placement: CardPlacement): JSX.Element | null => {
-    if (review.draft) {
-      return (
-        <DraftCard review={review} draft={review.draft} placement={placement} canPickAssignee={canPickAssignee} />
-      )
-    }
+    if (review.draft) return <DraftCard review={review} draft={review.draft} placement={placement} />
     if (!selected) return null
     return (
       <ThreadCard
@@ -83,23 +81,44 @@ export function PlanPageLayer({
 }
 
 export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
+  const t = useTranslations(filesCopy)
   const { review, documentName, cardsBeside } = props
   const card = usePlanCard(props)
-  const { draft, select, setDraft } = review
-  const closeCard = useCallback(() => {
-    if (draft) setDraft(null)
-    else select(null)
-  }, [draft, select, setDraft])
-  if (cardsBeside) return null
+  const { draft, select, selectedId, setDraft } = review
+  const open = !cardsBeside && Boolean(draft || selectedId)
+  const sheet = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    let restore = () => {}
+    const frame = setTimeout(() => {
+      const shown = document.querySelector<HTMLElement>(SHOWN_MEASURE_SELECTOR)
+      if (sheet.current && shown) restore = revealAbove(shown, sheet.current.getBoundingClientRect().top)
+    }, 350)
+    return () => {
+      clearTimeout(frame)
+      restore()
+    }
+  }, [open, selectedId])
+  if (!open) return null
   return (
-    <ReviewCardSheet
-      review={review}
-      documentName={documentName}
-      dockOpen={Boolean(review.draft || review.selectedId)}
-      closeCard={closeCard}
-      dockedAsk={null}
-      threadCard={card}
-    />
+    <section
+      ref={sheet}
+      aria-label={documentName}
+      data-testid="review-card-sheet"
+      className="bg-card border-base animate-in slide-in-from-bottom-4 fade-in-0 duration-base ease-entrance absolute inset-x-0 bottom-0 z-30 flex max-h-[min(75%,36rem)] flex-col rounded-t-overlay border-t pb-[env(safe-area-inset-bottom)] shadow-lg motion-reduce:animate-none"
+    >
+      <Button
+        variant="ghost"
+        size="icon"
+        className="absolute top-1.5 right-2 z-10 size-8 pointer-coarse:size-11"
+        onClick={() => (draft ? setDraft(null) : select(null))}
+        aria-label={t('review.closeThread')}
+        data-testid="review-card-sheet-close"
+      >
+        <X className="size-4" aria-hidden />
+      </Button>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{card('docked')}</div>
+    </section>
   )
 }
 

@@ -178,13 +178,25 @@ describe('two clicks make a length', () => {
     await t.loadPage()
     t.click([0.1, 0.1])
     act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
+    expect(t.tape().provisional).toBeNull()
+    t.click([0.4, 0.1])
     expect(t.tape().provisional?.unit).toBe('m')
     expect(t.tape().provisional?.value).toBeCloseTo(3)
-    t.click([0.4, 0.1])
     t.finish()
     expect(t.tape().provisional?.value).toBeCloseTo(3)
     await act(async () => pending.resolve({ measurement: reading() }))
     expect(t.tape().provisional).toBeNull()
+  })
+
+  it('reads two clicks as a length wherever the pointer rests, the pointer never a third corner', async () => {
+    const t = setup()
+    await t.loadPage()
+    t.click([0.1, 0.1])
+    t.click([0.4, 0.1])
+    act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(3), unit: 'm' })
+    act(() => t.tape().pointer(1, [0.7, 0.6], SIZE))
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(3), unit: 'm' })
   })
 
   it('has no provisional length when the page has no scale', async () => {
@@ -274,8 +286,9 @@ describe('three or more points make an area', () => {
     t.click([0.6, 0.1])
     t.click([0.9, 0.1])
     act(() => t.tape().pointer(1, [0.9, 0.4], SIZE))
-    expect(t.tape().provisional).toEqual({ value: expect.closeTo(4.5), unit: 'm2' })
+    expect(t.tape().provisional?.unit).toBe('m')
     t.click([0.9, 0.4])
+    expect(t.tape().provisional).toEqual({ value: expect.closeTo(4.5), unit: 'm2' })
     t.finish()
     await waitFor(() => expect(t.tape().phase).toBe('measured'))
     expect(measure.mock.calls[0][1]).toEqual<MeasureRequest>({
@@ -318,7 +331,7 @@ describe('the scale in doubt', () => {
     const t = setup()
     await t.loadPage()
     t.click([0.1, 0.1])
-    act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
+    t.click([0.4, 0.1])
     expect(t.tape().doubtful).toBe(false)
   })
 
@@ -326,7 +339,7 @@ describe('the scale in doubt', () => {
     const t = setup({ targets: vi.fn<TapeTargets>(async () => estimated) })
     await t.loadPage()
     t.click([0.1, 0.1])
-    act(() => t.tape().pointer(1, [0.4, 0.1], SIZE))
+    t.click([0.4, 0.1])
     expect(t.tape().doubtful).toBe(true)
   })
 

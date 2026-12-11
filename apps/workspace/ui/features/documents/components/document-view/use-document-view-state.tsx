@@ -23,6 +23,7 @@ import { usePlanMarks, type PlanTool } from './use-plan-marks'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
 import { reviewFilesHref } from '../../lib/open-review'
+import { documentPageHref } from '../../lib/explorer-link'
 import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
@@ -187,12 +188,13 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
-  const { bring, stepBack: planStepBack } = plan
+  const { arm, bring, inHand, stepBack: planStepBack } = plan
   const stepBack = useCallback((): boolean => {
-    if (!focusInDetails()) return planStepBack()
-    closeDetails()
+    if (!detailsOpen || calibration.setting) return planStepBack()
+    if (focusInDetails()) closeDetails()
+    else setDetailsOpen(false)
     return true
-  }, [closeDetails, focusInDetails, planStepBack])
+  }, [calibration.setting, closeDetails, detailsOpen, focusInDetails, planStepBack, setDetailsOpen])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -203,14 +205,16 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const planTools = useMemo(() => {
     const offered = new Set<PlanTool>()
     if (!reviewEnabled || review.load !== 'ready') return offered
-    if (review.tape.available && measuresOn(layout.device)) {
-      offered.add('measure')
-      offered.add('room')
-    }
+    if (measuresOn(layout.device) && (review.tape.available || review.tape.needsPdf)) offered.add('measure')
     if (review.canAnnotate) offered.add('point')
     return offered
-  }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, layout.device])
-  const toolInHand = plan.inHand
+  }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, layout.device])
+  const toolInHand = inHand
+  const takesRooms = planTools.has('measure') && review.tape.available
+  const takeRoom = useCallback(() => {
+    if (narrow) setDetailsOpen(false)
+    if (inHand !== 'room') arm('room')
+  }, [arm, inHand, narrow, setDetailsOpen])
 
   const mailRail = useMailThreadRail({ projectId, file, openDetails })
   const threadFacts = useMailThreadHeaderFacts(mailRail.mailThread)
@@ -277,6 +281,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     [onDeleted, onClose]
   )
   const actions = useDocumentActions({ document: file, scope, onReingested, onDeleted: handleDeleted })
+  const pageHref = documentPageHref({ scope, projectId, folderId: file.folderId, documentId: file.id })
+  const protocolFiling =
+    projectId && scope !== 'officeShelf' && closedProjectName === null && review.canAnnotate
+      ? { target: { projectId, folderId: file.folderId ?? null }, documentName: actions.name }
+      : null
 
   const handleReingest = useCallback(() => void actions.reingest(), [actions])
 
@@ -338,6 +347,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onRevisionChanged,
     onTagsUpdated,
     openMarks,
+    pageHref,
     pagePicture,
     pagesInWell,
     presenceSentence,
@@ -349,12 +359,15 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     previewText,
     previewUrl,
     projectId,
+    protocolFiling,
     responsibleNames,
     retryDetails,
     review,
     calibration,
     plan,
     planTools,
+    takeRoom,
+    takesRooms,
     toolInHand,
     showMark,
     markLinkBase,

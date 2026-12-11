@@ -149,7 +149,16 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
         pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
-        toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
+        toolbarLead={
+          meeting.bar ?? (
+            <PlanTools
+              offered={state.planTools}
+              inHand={state.toolInHand}
+              onArm={plan.arm}
+              refused={review.tape.needsPdf ? { measure: state.t('preview.drawingTools.needsPdf') } : undefined}
+            />
+          )
+        }
         stageHead={
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} />

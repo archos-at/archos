@@ -63,6 +63,7 @@ export type TapeTargets = (documentId: string, page: number) => Promise<SnapTarg
 
 export interface SheetTape {
   available: boolean
+  needsPdf: boolean
   active: boolean
   mode: TapeMode
   setMode: (mode: TapeMode) => void
@@ -98,6 +99,7 @@ const NO_ANSWER = { reading: null, refusal: null, count: null } as const
 
 export const IDLE_TAPE: SheetTape = {
   available: false,
+  needsPdf: false,
   active: false,
   mode: 'drawn',
   setMode: () => undefined,
@@ -134,12 +136,14 @@ const near = (a: PagePoint, b: PagePoint, size: PageSize, px: number) =>
 export function useSheetTape({
   documentId,
   available,
+  needsPdf = false,
   active,
   measure = measureOnSheet,
   targets = fetchSnapTargets,
 }: {
   documentId: string
   available: boolean
+  needsPdf?: boolean
   active: boolean
   measure?: TapeMeasure
   targets?: TapeTargets
@@ -386,20 +390,21 @@ export function useSheetTape({
     if (shape.page === null || !drawing || placesFree(mode)) return null
     const scales = loaded.get(shape.page)?.targets.scales
     if (!scales) return null
-    const trail = hover && hover.page === shape.page && phase === 'placing' ? [...shape.points, hover.at] : shape.points
-    const closed = closesShape(mode, trail.length)
-    const value = closed ? provisionalArea(trail, scales) : trail.length >= 2 ? provisionalLength(trail, scales) : null
+    const placed = shape.points
+    const closed = closesShape(mode, placed.length)
+    const value = closed ? provisionalArea(placed, scales) : placed.length >= 2 ? provisionalLength(placed, scales) : null
     if (value === null) return null
     return {
       provisional: { value, unit: closed ? ('m2' as const) : ('m' as const) },
-      doubtful: scaleUnder(trail, scales, closed)?.state !== 'verified',
+      doubtful: scaleUnder(placed, scales, closed)?.state !== 'verified',
     }
-  }, [shape, phase, loaded, hover, mode])
+  }, [shape, phase, loaded, mode])
   const doubtful = answer.reading ? inDoubt(answer.reading) : (live?.doubtful ?? false)
 
   return useMemo(
     () => ({
       available: offered,
+      needsPdf,
       active: active && offered,
       mode,
       setMode,
@@ -431,6 +436,7 @@ export function useSheetTape({
     }),
     [
       offered,
+      needsPdf,
       active,
       mode,
       setMode,

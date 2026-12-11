@@ -287,6 +287,7 @@ export const annotationListResponseSchema = z.object({
   annotations: z.array(annotationViewSchema),
   canAnnotate: z.boolean(),
   canMeasure: z.boolean().optional(),
+  measureNeedsPdf: z.boolean().optional(),
   pilotiWakes: z.boolean().default(false),
   canInvite: z.boolean().optional(),
   canMeet: z.boolean().optional(),

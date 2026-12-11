@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -104,7 +105,7 @@ const READING: TapeMeasurement = {
 
 function serve(
   marks: AnnotationView[] | 'error',
-  { canAnnotate = true, canMeasure = false, canCalibrate = null as boolean | null, scaled = true } = {}
+  { canAnnotate = true, canMeasure = false, measureNeedsPdf = false, canCalibrate = null as boolean | null, scaled = true } = {}
 ) {
   const calls = { annotations: 0, measured: [] as unknown[] }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -120,7 +121,7 @@ function serve(
     if (url.endsWith('/annotations')) {
       calls.annotations += 1
       if (marks === 'error') return json({ error: 'down' }, 500)
-      return json({ annotations: marks, canAnnotate, canMeasure })
+      return json({ annotations: marks, canAnnotate, canMeasure, measureNeedsPdf })
     }
     if (url.endsWith('/preview')) {
       return json(
@@ -202,17 +203,47 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByAltText('Baustelle.jpg')).toBeNull()
   })
 
-  it('offers „Rooms" beside „Measure", the tape in its room mode, until the rooms of FLAE-UI take its place', async () => {
+  it('carries two words in the bar, and takes up rooms from Details, Messen pressed while it does', async () => {
     serve([], { canMeasure: true })
     render(view())
-    fireEvent.click(await screen.findByTestId('plan-tool-room'))
+    const bar = await screen.findByTestId('plan-tools')
+    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
 
-    expect(pressed('plan-tool-room')).toBe('true')
-    expect(pressed('plan-tool-measure')).toBe('false')
-    fireEvent.click(screen.getByTestId('plan-tool-measure'))
+    openDetails()
+    fireEvent.click(await screen.findByTestId('document-details-take-room'))
     expect(pressed('plan-tool-measure')).toBe('true')
-    expect(pressed('plan-tool-room')).toBe('false')
+    fireEvent.keyDown(screen.getByTestId('document-details-take-room'), { key: 'Escape' })
+    expect(screen.queryByTestId('document-details')).toBeNull()
+    expect(pressed('plan-tool-measure')).toBe('true')
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    expect(pressed('plan-tool-measure')).toBe('false')
+  })
+
+  it('keeps Messen in the bar on a file that is no PDF, and says why it cannot measure there', async () => {
+    serve([], { measureNeedsPdf: true })
+    nav.params = new URLSearchParams('doc=img-2')
+    render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
+    const word = await screen.findByTestId('plan-tool-measure')
+    expect(word).toHaveAttribute('aria-disabled', 'true')
+
+    fireEvent.click(word)
+    expect(await screen.findByTestId('plan-tool-measure-refused')).toHaveTextContent('Measuring works on PDF drawings')
+    expect(word).not.toHaveAttribute('aria-pressed')
+    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
+  })
+
+  it('closes Details first on Escape while the plan has the focus, then lays the tool down', async () => {
+    serve([], { canMeasure: true })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    openDetails()
+    const well = screen.getByTestId('file-preview-well')
+    well.focus()
+
+    fireEvent.keyDown(well, { key: 'Escape' })
+    expect(screen.queryByTestId('document-details')).toBeNull()
+    expect(pressed('plan-tool-measure')).toBe('true')
+    fireEvent.keyDown(well, { key: 'Escape' })
     expect(pressed('plan-tool-measure')).toBe('false')
   })
 
@@ -280,13 +311,12 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByTestId('measure-value')).toBeNull()
   })
 
-  it('offers neither word to a reader who may not set marks', async () => {
+  it('offers a reader who may not set marks Messen, which keeps nothing, and no Anmerkung', async () => {
     serve([], { canAnnotate: false, canMeasure: true })
     render(view())
-    openDetails()
-    await screen.findByTestId('annotations-summary-empty')
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    expect(pressed('plan-tool-measure')).toBe('true')
     expect(screen.queryByTestId('inline-annotate')).toBeNull()
-    expect(screen.queryByTestId('plan-tool-measure')).toBeNull()
   })
 
   it('beside the conversation, ⤢ still opens the document as a page', async () => {
@@ -349,21 +379,25 @@ describe('a link to a mark opens the view at it', () => {
     expect(nav.push).not.toHaveBeenCalled()
   })
 
-  it('lands again when the same link comes twice, because closing the card takes the mark off the url and keeps the rest', async () => {
+  it.each([
+    ['Escape', () => fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })],
+    ['its ×', () => fireEvent.click(within(screen.getByTestId('review-thread')).getByRole('button', { name: 'Close' }))],
+  ])('lands again when the identical link comes twice, the card closed with %s in between', async (_, close) => {
+    const linked = 'doc=doc-1&review=1&mark=ann-2&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen'
     serve([mark(), mark({ id: 'ann-2', number: 2, body: 'Brüstung zu niedrig' })])
-    nav.params = new URLSearchParams('doc=doc-1&review=1&mark=ann-2&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen')
+    nav.params = new URLSearchParams(linked)
     nav.replace.mockImplementation((href) => {
       nav.params = new URLSearchParams(href.split('?')[1] ?? '')
     })
     const { rerender } = render(view())
     expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
 
-    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    close()
     await waitFor(() => expect(screen.queryByTestId('review-thread')).toBeNull())
     expect(nav.replace.mock.lastCall?.[0]).toBe('/app/projects/proj-1/files?doc=doc-1&review=1&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen')
     rerender(view())
 
-    nav.params = new URLSearchParams('doc=doc-1&review=1&mark=ann-2')
+    nav.params = new URLSearchParams(linked)
     rerender(view())
     expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
   })
@@ -414,6 +448,15 @@ describe('the marks in Details', () => {
     await waitFor(() => expect(calls.annotations).toBe(before + 1))
   })
 
+  it('opens without React warning of two children under one key', async () => {
+    const warned = vi.spyOn(console, 'error').mockImplementation(() => {})
+    serve([mark()])
+    render(view())
+    openDetails()
+    await screen.findAllByTestId('annotations-summary-row')
+    expect(warned.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
+  })
+
   it('says where a mark of an earlier Fassung was set', async () => {
     serve([mark({ onCurrentRevision: false, revisionNumber: 2 })])
     render(view())
@@ -445,6 +488,34 @@ describe('the phone reader', () => {
     await waitFor(() => expect(screen.queryByTestId('document-details')).toBeNull())
     const sheet = await screen.findByTestId('review-card-sheet')
     expect(within(sheet).getByTestId('review-thread')).toHaveTextContent('Tür ohne Feuerwiderstandsklasse')
+    expect(screen.getByTestId('document-view')).toContainElement(sheet)
+  })
+})
+
+describe('beside the conversation', () => {
+  it('opens the thread in a sheet inside the view, never over the conversation, and its × closes it', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    fireEvent.click(await screen.findByTestId('review-pin'))
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    expect(screen.getByTestId('file-preview-well')).toContainElement(sheet)
+    expect(within(sheet).getByTestId('review-thread')).toHaveTextContent('Tür ohne Feuerwiderstandsklasse')
+    fireEvent.click(screen.getByTestId('review-card-sheet-close'))
+    expect(screen.queryByTestId('review-card-sheet')).toBeNull()
+  })
+
+  it('offers „Open in new tab" in ⋯, to the document on its page, and the Protokoll of its Anmerkungen', async () => {
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    serve([mark()])
+    render(view({ placement: 'beside', file: { ...mockFile, folderId: 'fold-1' } }))
+    await screen.findByTestId('review-pin')
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('document-actions-trigger'))
+
+    expect(await screen.findByTestId('review-export')).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: /open in new tab/i }))
+    expect(opened).toHaveBeenCalledWith(expect.stringMatching(/\/app\/projects\/proj-1\/files\?folder=fold-1&doc=doc-1$/), '_blank', 'noopener')
   })
 })
 

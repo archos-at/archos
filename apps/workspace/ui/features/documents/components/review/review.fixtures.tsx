@@ -152,7 +152,7 @@ export function Harness({
             renderAsk={(ask, { placement }) => <AgentAnswerCard review={review} ask={ask} placement={placement} />}
             renderThread={({ placement }) =>
               review.draft ? (
-                <DraftCard review={review} draft={review.draft} placement={placement} canPickAssignee={canPickAssignee} />
+                <DraftCard review={review} draft={review.draft} placement={placement} />
               ) : selected ? (
                 <ThreadCard review={review} annotation={selected} placement={placement} canPickAssignee={canPickAssignee} />
               ) : null
