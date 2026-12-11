@@ -8,7 +8,7 @@ import { READING_OPERATIONS } from './reading-operations'
 const READING_TOOLS = ['drawing_measure', 'dxf_measure', 'ifc_measure'] as const
 
 const operationsOf = (name: string): string[] => {
-  const tool = (backendTools.tools as { name: string; inputSchema: { properties?: Record<string, { enum?: string[] }> } }[])
+  const tool = (backendTools.tools as unknown as { name: string; inputSchema: { properties?: Record<string, { enum?: string[] }> } }[])
     .find((candidate) => candidate.name === name)
   return tool?.inputSchema.properties?.operation?.enum ?? []
 }
