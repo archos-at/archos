@@ -48,6 +48,20 @@ export const SourceSignalChip = ({ signal, children, className, title }: SourceS
   )
 }
 
+export const SourceSignalLabel = ({ signal, children, className }: Omit<SourceSignalChipSpanProps, 'title'>) => {
+  const Icon = iconForTint(signal)
+  return (
+    <span
+      data-source-signal-label=""
+      className={cn('inline-flex min-w-0 items-center gap-1 text-xs font-medium [&>svg]:size-3.5 [&>svg]:shrink-0', className)}
+      style={{ color: `var(--source-${signal}-text, var(--muted-foreground))` }}
+    >
+      <Icon aria-hidden="true" />
+      <span className="truncate">{children}</span>
+    </span>
+  )
+}
+
 interface SourceSignalChipLinkProps extends SourceSignalChipSpanProps {
   href: string
 }

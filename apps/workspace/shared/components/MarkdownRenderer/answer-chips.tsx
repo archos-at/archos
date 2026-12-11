@@ -42,7 +42,21 @@ export const EnergyClassChip: FC<{ rating: string }> = ({ rating }) => {
 }
 
 const LETTER_CHIP =
-  'mx-0.5 inline-flex size-5 items-center justify-center rounded-full border border-current align-[1px] text-[11px] font-semibold no-underline'
+  'mx-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-current align-[1px] text-[11px] font-semibold no-underline'
+
+export const PlaceLetterMark: FC<{ letter: string; className?: string }> = ({ letter, className }) => {
+  const t = useTranslations(commonCopy)
+  return (
+    <abbr
+      title={t('markdown.placeLetter', { letter })}
+      data-testid="answer-place"
+      data-letter={letter}
+      className={cn(LETTER_CHIP, 'text-foreground', className)}
+    >
+      {letter}
+    </abbr>
+  )
+}
 
 export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   const t = useTranslations(commonCopy)
@@ -56,18 +70,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   }, [lit])
   if (places && !places.has(letter)) return <>{letter}</>
   const open = places?.open
-  if (!open) {
-    return (
-      <abbr
-        title={t('markdown.placeLetter', { letter })}
-        data-testid="answer-place"
-        data-letter={letter}
-        className={cn(LETTER_CHIP, 'text-foreground')}
-      >
-        {letter}
-      </abbr>
-    )
-  }
+  if (!open) return <PlaceLetterMark letter={letter} />
   return (
     <button
       ref={chip}

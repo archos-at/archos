@@ -96,6 +96,7 @@ export const chat: typeof en.chat = {
       '{productName} steht Ihnen in diesem Projekt derzeit nicht zur Verfügung. Wenn Sie nur Lesezugriff haben, kann Ihnen eine Projektadministratorin oder ein Projektadministrator die Rolle „Mitwirkender“ erteilen.',
     placeholder: 'Fragen Sie {productName} zu diesem Projekt …',
     placeholderPersonal: 'Fragen Sie {productName} etwas …',
+    placeholderSubject: 'Frage stellen …',
     sources: 'Datengrundlage',
     sourcesAria: 'Datengrundlage – {enabled} von {total} Quellen aktiv. Öffnet die Datenquellen.',
     sourcesActiveMobile: '{count, plural, one {# Quelle} other {# Quellen}} aktiv',
@@ -305,6 +306,7 @@ export const chat: typeof en.chat = {
     openAtPage: 'An dieser Stelle öffnen',
     notOpenable: 'Zu dieser Quelle liegt in {productName} keine Datei vor.',
     sheetTitle: 'Quelle {number}',
+    marker: 'Quelle {number}',
     sheetDescription: 'Die Fundstelle im Wortlaut und der Weg ins Dokument.',
     noInlineViewer:
       'Dieses Dateiformat lässt sich in {productName} nicht anzeigen. Sie können das Dokument herunterladen und in Ihrem Programm öffnen.',

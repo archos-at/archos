@@ -12,7 +12,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { Spinner } from '@/components/ui/spinner'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import type { RevisionRef } from '@/lib/documents/revision-links'
-import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
+import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
 import { documentPages, refPage, type CitationRef, type CitedDocument } from '../lib/citations'
 import { isPrecedent } from '../lib/precedent'
 import type { Shelf } from '@/lib/source-kinds'
@@ -242,7 +242,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
     <div className={sheet ? 'space-y-3' : 'space-y-2'} data-presentation={presentation}>
       {/* What kind of source this is — the answer to "can I rely on it?" */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <SourceSignalChip signal={tint}>{kindLabel}</SourceSignalChip>
+        <SourceSignalLabel signal={tint}>{kindLabel}</SourceSignalLabel>
         {laneLabel && <span className="text-xs font-medium text-muted-foreground">{laneLabel}</span>}
         <BindingStatusChip status={doc.bindingStatus} />
       </div>

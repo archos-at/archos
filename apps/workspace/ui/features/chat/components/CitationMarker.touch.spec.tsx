@@ -2,6 +2,9 @@ import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
+import { CitationMarkers } from './CitationMarker'
+import { CitationScope } from './CitationScope'
+import { buildCitationModel } from '../lib/citations'
 import { resetSourcePreviewIndexCache } from './source-preview/source-preview-index'
 import type { CitationSource } from '../types'
 import { popoverMounts, resetPopoverMounts } from '@/test-utils/popover-mounts'
@@ -169,19 +172,39 @@ describe('a citation marker under a finger', () => {
     const prose = screen.getByText(/Zwei Fluchtwege sind erforderlich/)
 
     fireEvent.click(prose, { clientX: 130, clientY: 60 })
-    expect(await screen.findByText('Source 1')).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByText('Source 1')).toBeInTheDocument()
   })
 
-  test('declares its reach on the frame, and with it the narrowest marker is a 44px target', async () => {
+  test('declares its reach on the frame, and with it the 20px pill is a 44px target', async () => {
     renderAnswer()
     const first = screen.getByRole('button', { name: /Source 1: OIB/i })
     const frame = first.closest('[data-tap-reach]')
     const reach = Number(frame?.getAttribute('data-tap-reach'))
-    expect(18 + 2 * reach).toBeGreaterThanOrEqual(44)
+    expect(first.className).toContain('h-5')
+    expect(20 + 2 * reach).toBeGreaterThanOrEqual(44)
 
     first.getBoundingClientRect = () => ({ left: 100, right: 118, top: 50, bottom: 76 }) as DOMRect
     fireEvent.click(screen.getByText(/Zwei Fluchtwege sind erforderlich/), { clientX: 118 + reach, clientY: 63 })
-    expect(await screen.findByText('Source 1')).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByText('Source 1')).toBeInTheDocument()
+  })
+
+  test('names itself a source in the prose, a pill and never a bare digit, with no overlay that reaches over its neighbour', () => {
+    renderAnswer()
+    const first = screen.getByRole('button', { name: /Source 1: OIB/i })
+    expect(first).toHaveTextContent('Source 1')
+    expect(first.className).toContain('rounded-full')
+    expect(first.className).not.toContain('touch-target')
+  })
+
+  test('in the Herleitung, where no nearest tap is spread, the bare number is itself a 44px target to a finger', () => {
+    render(
+      <CitationScope documents={buildCitationModel({ citations: [citation(18, 1)] })} anchorPrefix="answer-src-">
+        <CitationMarkers numbers={[1]} />
+      </CitationScope>
+    )
+    const marker = screen.getByRole('button', { name: /Source 1/i })
+    expect(marker.className).toContain('pointer-coarse:h-11')
+    expect(marker.className).toContain('pointer-coarse:min-w-11')
   })
 
   test('a tap too far from any marker opens nothing', () => {

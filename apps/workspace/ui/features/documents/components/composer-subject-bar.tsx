@@ -5,9 +5,11 @@ import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { FileText, X } from 'lucide-react'
 import { AnimatePresence, motion, motionEntrance } from '@/components/motion'
+import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { sourceBase, sourceTint } from '@/lib/ui/source-tint'
+import { cn } from '@/lib/utils'
 import type { ComposerSubject } from '@/features/chat/types'
 import { DOCUMENT_VERSION_STATES, type DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { documentFilesHref } from '../lib/document-question'
@@ -82,6 +84,7 @@ export function ComposerSubjectBar({
 
   const name = subject?.title?.trim() || t('assignment.thisFile')
   const href = subject && projectId ? documentFilesHref(projectId, subject.resourceId) : null
+  const hint = t('assignment.subjectHint')
 
   return (
     <AnimatePresence initial={false}>
@@ -93,37 +96,27 @@ export function ComposerSubjectBar({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 4 }}
           transition={motionEntrance}
-          className="mb-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-control border px-2.5 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+          className="mb-2 flex min-h-8 min-w-0 items-center gap-1.5 rounded-control border py-0.5 pr-0.5 pl-2.5 text-xs leading-snug whitespace-nowrap"
           style={sourceTint('project')}
         >
-          <span
-            className="bg-card col-start-1 row-start-1 mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-control border"
-            aria-hidden
-          >
-            <FileText className="size-3.5" style={{ color: sourceBase('project') }} />
+          <FileText className="size-3.5 shrink-0" style={{ color: sourceBase('project') }} aria-hidden />
+          <span className="text-muted-foreground shrink-0" title={hint}>
+            {t('assignment.about')}
           </span>
-          <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-xs leading-snug">
-              <span className="text-muted-foreground">{t('assignment.askingAboutPrefix')}</span>{' '}
-              {href ? (
-                <Link
-                  href={href}
-                  className="font-medium underline-offset-2 hover:underline"
-                >
-                  {name}
-                </Link>
-              ) : (
-                <span className="font-medium">{name}</span>
-              )}
-            </span>
-            <span className="text-xs leading-snug opacity-80">{t('assignment.subjectHint')}</span>
-          </span>
+          {href ? (
+            <Link href={href} className="flex min-w-0 font-medium underline-offset-2 hover:underline">
+              <MiddleTruncate text={name} />
+            </Link>
+          ) : (
+            <MiddleTruncate text={name} className="font-medium" />
+          )}
+          <span className="sr-only">{hint}</span>
           {onShowFile && (
             <button data-attr="composer-show-file"
               type="button"
               data-testid="composer-show-file"
               onClick={onShowFile}
-              className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:sm:px-3 col-start-2 row-start-2 -ml-1.5 mt-0.5 justify-self-start rounded-control px-1.5 py-1 text-xs font-medium underline-offset-2 hover:underline sm:col-start-3 sm:row-start-1 sm:ml-0 sm:mt-0 sm:font-normal sm:hover:no-underline"
+              className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 ml-auto shrink-0 rounded-control px-1.5 py-1 text-xs"
             >
               {t('assignment.showFile')}
             </button>
@@ -132,7 +125,10 @@ export function ComposerSubjectBar({
             type="button"
             onClick={onClear}
             aria-label={t('assignment.subjectClear')}
-            className="focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 col-start-3 row-start-1 shrink-0 rounded-control p-1 transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 sm:col-start-4"
+            className={cn(
+              'focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 shrink-0 rounded-control p-1.5 transition-colors ease-out focus-visible:outline-none focus-visible:ring-2',
+              !onShowFile && 'ml-auto'
+            )}
           >
             <X className="size-3.5" aria-hidden />
           </button>

@@ -1424,6 +1424,10 @@
     "de": "Eine Quelle aus einem anderen Projekt ist jetzt als Präzedenzfall gekennzeichnet und enthält den Projektstatus sowie das Bundesland. Verwendet eine Antwort einen solchen Präzedenzfall, unterscheidet sie zwischen den geltenden Vorgaben, der üblichen Vorgehensweise des Büros und dem Projekt, in dem etwas bereits umgesetzt wurde, und weist darauf hin, wenn sich Vorschriften oder Bundesland unterscheiden."
   },
   {
+    "en": "A source in an answer now reads „Quelle 1“ instead of a bare digit, and a place the answer names is the same circled letter in the text and on its card.",
+    "de": "Eine Quelle in einer Antwort wird jetzt als „Quelle 1“ statt nur als Ziffer angezeigt, und ein darin genannter Ort ist im Text und auf seiner Karte mit demselben eingekreisten Buchstaben markiert."
+  },
+  {
     "en": "A source of an answer opens at the places it cites on the plan and marks each of them also after the conversation is reopened, for answers given from this release on.",
     "de": "Eine Antwortquelle öffnet den Plan an den zitierten Stellen und markiert diese auch nach erneutem Öffnen der Unterhaltung – bei Antworten ab diesem Release."
   },
@@ -5676,6 +5680,10 @@
     "de": "Der Header der App, die Antwortkarte in der Dokumentenprüfung und das Projekt-Setup zeigen jetzt überall den aktuellen Produktnamen."
   },
   {
+    "en": "The arrow down to the latest answer no longer covers text, and „Kollegin oder Kollegen erwähnen“ no longer looks like a link.",
+    "de": "Der Pfeil nach unten zur neuesten Antwort verdeckt keinen Text mehr, und „Kollegin oder Kollegen erwähnen“ sieht nicht mehr wie ein Link aus."
+  },
+  {
     "en": "The assistant can now measure a PDF drawing between points it places freely, as you do with Ctrl held, and can keep a measurement on the sheet for you.",
     "de": "Der Assistent kann jetzt in einer PDF-Zeichnung zwischen frei platzierten Punkten messen – wie beim Messen mit gedrückter Strg-Taste – und eine Messung für Sie am Planblatt belassen."
   },
@@ -5914,6 +5922,10 @@
   {
     "en": "The few fixed messages Piloti sends without research, such as a processing error or a search without usable sources, now appear in German, in the same tone as its answers.",
     "de": "Die wenigen festen Meldungen, die Piloti ohne Recherche sendet, etwa bei einem Verarbeitungsfehler oder einer Suche ohne brauchbare Quellen, erscheinen jetzt auf Deutsch und im selben Tonfall wie die Antworten."
+  },
+  {
+    "en": "The file a chat is about is named once, on one line: „Zu EG_Grundriss.pdf ✕“, with „Frage stellen …“ in the field.",
+    "de": "Die Datei, um die es in einem Chat geht, wird einmal in einer Zeile angezeigt: „Zu EG_Grundriss.pdf ✕“; im Feld steht „Frage stellen …“."
   },
   {
     "en": "The file dialog in a chat no longer offers to delete project files, because that button removed nothing. Delete project files in the project's files; a chat's own attachments can still be deleted there.",

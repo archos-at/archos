@@ -34,11 +34,11 @@ export default function FileChatDockPreviewPage(): JSX.Element {
             <span className="text-muted-foreground px-2 py-1 text-[12px] font-medium">Seestadt Baufeld</span>
           </div>
           <div className="text-muted-foreground flex flex-1 items-center justify-center px-8 text-center text-[13.5px] leading-relaxed">
-            Frage zu Brandschutzplan_EG.pdf…
+            Frage stellen …
           </div>
           <div className="px-4 pb-4">
             <div className="border-base text-muted-foreground rounded-lg border bg-card/70 px-3 py-2 text-[13px] shadow-xs">
-              Frage zu Brandschutzplan_EG.pdf…
+              Frage stellen …
             </div>
           </div>
         </section>

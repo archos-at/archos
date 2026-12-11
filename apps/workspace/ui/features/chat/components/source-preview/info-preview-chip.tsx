@@ -8,7 +8,7 @@ import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
 import type { CitationRef } from '../../lib/citations'
 import { SectionLabel } from '@/components/ui/section-label'
-import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
+import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
 import type { SourceKind, SourceTint } from '@/lib/source-kinds'
 import { ExternalSourceLink, PeekDownloadButton, sameWords } from '../CitationPeek'
 import { CopySourceCitationButton } from '../CopyCitation'
@@ -87,7 +87,7 @@ export const InfoPreviewChip: FC<{
       </button>
       <HoverPeekPanel peek={peek} className="w-80 space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <SourceSignalChip signal={signal}>{kindLabel}</SourceSignalChip>
+          <SourceSignalLabel signal={signal}>{kindLabel}</SourceSignalLabel>
           {tier && !sameWords(tier, kindLabel) && (
             <span className="text-muted-foreground text-xs font-medium">{tier}</span>
           )}
