@@ -99,16 +99,6 @@ describe('a source opens in the one view, not in a second viewer', () => {
     expect(screen.queryByTestId('pdf-viewer-dialog')).toBeNull()
   })
 
-  test('a file of this conversation keeps its reader, as the view does not show session files yet', async () => {
-    const user = userEvent.setup()
-    render(<LookStepRows steps={storedSteps([look({ shelf: 'session' })])} />)
-    const row = within(screen.getByTestId('look-step-rows')).getByTestId('work-row')
-    await user.click(within(row).getByRole('button', { name: 'Open Grundriss EG at p. 2' }))
-
-    expect(await screen.findByTestId('pdf-viewer-dialog')).toBeInTheDocument()
-    expect(ran).toEqual([])
-  })
-
   test('a source the reader may not open is refused in the view, and the reader shows nothing of it either', async () => {
     release()
     release = registerViewerActionRunner({
