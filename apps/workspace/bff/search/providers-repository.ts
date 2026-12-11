@@ -10,6 +10,7 @@ import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { visibleConversationsWhere } from '@/lib/conversations/repository'
 import { likeContains } from '@/lib/text/like-pattern'
+import { anmerkungRows } from '@/lib/annotations/anmerkung-rows'
 import type { AnnotationKind, AnnotationStatus } from '@/lib/annotations/types'
 import { documentSearchWhere, type DocumentQuery } from './document-repository'
 import { reachHiddenFolderIds, type SearchReach } from './reach'
@@ -78,6 +79,7 @@ function annotationWhere(reach: SearchReach, query: AnnotationQuery): SQL | unde
     eq(documentAnnotations.organizationId, reach.organizationId),
     documentSearchWhere(reach, { ...query.documents, text: null }),
     inArray(documentAnnotations.status, [...query.statuses]),
+    anmerkungRows(),
     query.kinds?.length ? inArray(documentAnnotations.kind, [...query.kinds]) : undefined,
     query.assigneeUserId ? eq(documentAnnotations.assigneeUserId, query.assigneeUserId) : undefined,
     query.createdBy ? eq(documentAnnotations.createdBy, query.createdBy) : undefined,

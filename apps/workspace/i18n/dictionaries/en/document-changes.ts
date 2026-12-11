@@ -68,6 +68,7 @@ export const documentChanges = {
   link: {
     question: 'New revision of “{name}”?',
     questionSet: 'New revisions of “{name}” and {count, plural, one {# more sheet} other {# more sheets}}?',
+    chosen: 'Filed as a new revision of “{name}”, but not linked yet. Link it?',
     yes: 'Yes',
     no: 'No',
     failed: 'Could not be saved. Please try again.',

@@ -37,6 +37,19 @@ describe('storedFilingChoice', () => {
     })
   })
 
+  it('reads back that the chosen Fassung did not link, only beside the choice itself', () => {
+    const failedAt = '2026-12-11T07:00:00.000Z'
+    expect(storedFilingChoice(row(recorded({ revisionOfId: OLDER, revisionLinkFailedAt: failedAt })))).toEqual({
+      documentType: null,
+      revisionOfId: OLDER,
+      revisionLinkFailed: true,
+    })
+    expect(storedFilingChoice(row(recorded({ documentType: TYPE, revisionLinkFailedAt: failedAt })))).toEqual({
+      documentType: TYPE,
+      revisionOfId: null,
+    })
+  })
+
   it('reads nothing for other bytes than the row holds, or a row with no digest', () => {
     expect(storedFilingChoice(row(recorded({ documentType: TYPE }, 'sha256:older')))).toBeNull()
     expect(storedFilingChoice(row(recorded({ documentType: TYPE }), null))).toBeNull()

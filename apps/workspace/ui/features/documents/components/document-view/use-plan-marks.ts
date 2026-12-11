@@ -167,5 +167,6 @@ export function usePlanMarks({
   }, [enabled, linkKey, link.annotationId, selectedId, searchParams, documentId, pathname, router])
 
   const linkedMark = addressed ? link.annotationId : null
-  return { focus, bring, look, arm, inHand, stepBack, measureKey, linkedLocus, linkedMark }
+  const linkedChanges = addressed && link.changes
+  return { focus, bring, look, arm, inHand, stepBack, measureKey, linkedLocus, linkedMark, linkedChanges }
 }

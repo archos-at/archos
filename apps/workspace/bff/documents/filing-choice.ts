@@ -1,4 +1,4 @@
-import { FILING_CHOICE_METADATA_KEY } from './filing-choice-key'
+import { FILING_CHOICE_METADATA_KEY, REVISION_LINK_FAILED_KEY } from './filing-choice-key'
 import type { Document } from '@/lib/db/schema/documents'
 import {
   mailOriginIngestFactsSchema,
@@ -15,6 +15,8 @@ export { FILING_CHOICE_METADATA_KEY } from './filing-choice-key'
 export interface FilingChoice {
   documentType: DocumentTypeTag | null
   revisionOfId: string | null
+  /** The link to `revisionOfId` was tried and did not go through, so the plan's one line asks for it. */
+  revisionLinkFailed?: true
   mailThread?: MailThreadIngestFacts
   mailOrigin?: MailOriginIngestFacts
 }
@@ -42,7 +44,10 @@ export function storedFilingChoice(row: Pick<Document, 'metadata' | 'contentHash
     ...(mailThread.success ? { mailThread: mailThread.data } : {}),
     ...(mailOrigin.success && !mailThread.success ? { mailOrigin: mailOrigin.data } : {}),
   }
-  return documentType || revisionOfId || Object.keys(mail).length > 0 ? { documentType, revisionOfId, ...mail } : null
+  const failed = revisionOfId !== null && typeof stored[REVISION_LINK_FAILED_KEY] === 'string'
+  return documentType || revisionOfId || Object.keys(mail).length > 0
+    ? { documentType, revisionOfId, ...(failed ? { revisionLinkFailed: true as const } : {}), ...mail }
+    : null
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

@@ -127,7 +127,12 @@ Index C kein Vermerk“. A table printed as SHX linework is unread and says so.
 ### Linking Fassungen
 
 A person sets which document is the next Fassung, as today (ADR-0216). The
-upload dialog's offer stays. When an upload looks like the next Fassung of
+upload dialog's offer stays, and the choice holds until the link does: it is
+kept on the upload while the link waits for the upload to be read and known,
+and a link that still does not go through is asked on the plan's one line,
+„Als neue Fassung von „EG“ abgelegt, aber noch nicht verknüpft. Verknüpfen?“,
+never dropped. A link the upload made compares and tells people as one set by
+hand does. When an upload looks like the next Fassung of
 another document (same drawing number, higher Index, or a name series) and
 nobody linked it, the newer document asks once, as the one line on its plan:
 „Neue Fassung von EG, Index A? Ja · Nein“. It asks the person who is looking at
@@ -194,7 +199,8 @@ by itself, as a carry by the job's person, with „Rückgängig“ on the row:
 so it says what it found: „Anna Berger hat Index C von „A-101 Grundriss EG“
 hochgeladen · 4 Änderungen, 1 Brandschutz · 1 Ihrer Anmerkungen sieht erledigt
 aus“. If the comparison has not finished within 10 minutes, the row is written
-without numbers and says so. Its action opens the view with the list open.
+without numbers and says so. Its action opens the view with the list open
+(`?review=1&changes=1`), and so does the row `document.fire_rating_changed`.
 
 **Mail, in two cases**, each a new inbox type with the policy
 `{ send: 'if-unread', afterMinutes: 60 }`, as `agent.work_failed` has:
@@ -205,9 +211,11 @@ without numbers and says so. Its action opens the view with the list open.
    sieht in Index C erledigt aus“.
 
 „Unread“ is the inbox row's `readAt`, still empty after 60 minutes; there is
-no „Gesehen“. Opening that Fassung in the workspace marks the person's rows for
-the document read, as opening a conversation does
-(`markResourceItemsReadFor`, `bff/inbox/inbox-mutations.ts`). `isEmailDue`
+no „Gesehen“. Opening that Fassung in the workspace marks the person's rows
+about it read (`document.new_revision`, `document.fire_rating_changed`;
+`markRevisionReadFor`, `bff/inbox/inbox-mutations.ts`), as opening a
+conversation does; a row on one of its Anmerkungen is read where that
+Anmerkung is opened. `isEmailDue`
 (`bff/inbox/delivery.ts`) already decides when; what is missing is the one
 `InboxEmailSender` implementation, since no mail is sent today.
 
@@ -265,7 +273,9 @@ the score `revision-verdict-agreed` when a person settles a carried Anmerkung.
 - The Fassungen section opening itself on a suggestion: the one line on the plan
   asks instead.
 - Numbers on changes, and the per-pair numbering that ate the sheet's
-  Anmerkung numbers (`sheetNumberFloor`).
+  Anmerkung numbers (`sheetNumberFloor`). Until the contract a `change` row
+  still needs a number; it takes one from 1,000,001, which no list shows
+  ([numbers](anmerkungen.md#the-migration)).
 - The overlay modes: Überlagert, Wischen, „Halten: B“.
 - Comparing against an earlier, non-adjacent Fassung (0 compares in 90 days).
 - Comparing a suggested pair before anyone links it.

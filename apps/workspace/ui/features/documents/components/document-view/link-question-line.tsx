@@ -93,9 +93,11 @@ export function LinkQuestionLine({ state }: { state: RevisionQuestionState }): J
   if (!question) return null
   const others = question.sheets.length - 1
   const words =
-    others > 0
-      ? t('link.questionSet', { name: question.older.filename, count: others })
-      : t('link.question', { name: question.older.filename })
+    question.basis === 'upload'
+      ? t('link.chosen', { name: question.older.filename })
+      : others > 0
+        ? t('link.questionSet', { name: question.older.filename, count: others })
+        : t('link.question', { name: question.older.filename })
   return (
     <div
       role="group"

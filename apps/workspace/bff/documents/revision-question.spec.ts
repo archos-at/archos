@@ -95,6 +95,46 @@ describe('the link question', () => {
     await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
   })
 
+  describe('the Fassung chosen at the upload', () => {
+    const CHOSEN = '00000000-0000-4000-8000-00000000000b'
+    const choosing = (failedAt?: string) =>
+      doc('new-1', {
+        metadata: { ingestContentHash: 'h', filingChoice: { revisionOfId: CHOSEN, ...(failedAt ? { revisionLinkFailedAt: failedAt } : {}) } },
+      })
+
+    it('asks for the chosen pair once its link did not go through, ahead of any suggestion', async () => {
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN, { filename: 'EG_Index_B.pdf' }), doc('old-1')], {
+        'new-1': suggesting('old-1'),
+      })
+
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toEqual({
+        older: { id: CHOSEN, filename: 'EG_Index_B.pdf' },
+        basis: 'upload',
+        reason: 'chosen at the upload; the link did not go through',
+        sheets: [{ newerId: 'new-1', olderId: CHOSEN }],
+      })
+    })
+
+    it('asks nothing while the chosen link is still being tried, nor of a person who cannot link both', async () => {
+      shelf([choosing(), doc(CHOSEN), doc('old-1')], { 'new-1': suggesting('old-1') })
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN)], {})
+      vi.mocked(canWriteDocument).mockImplementation(async (_session, id) => id !== CHOSEN)
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+    })
+
+    it('links the chosen pair by hand on yes, from the plan', async () => {
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN)], {})
+      vi.mocked(setRevisionLink).mockResolvedValue({ id: 'new-1', revision: null, older: { id: CHOSEN, revision: null } })
+
+      const answer = await answerRevisionQuestion(session, 'new-1', { older: CHOSEN, answer: 'yes' }, request)
+
+      expect(setRevisionLink).toHaveBeenCalledWith(session, 'new-1', CHOSEN, true, request, 'plan')
+      expect(answer.answered).toEqual([{ newerId: 'new-1', olderId: CHOSEN }])
+    })
+  })
+
   it('asks a set once: the other sheets of the upload whose suggestion names a sheet of the earlier set', async () => {
     const newer = (id: string) => doc(id, { uploadBatchId: 'batch-new' })
     const older = (id: string) => doc(id, { uploadBatchId: 'batch-old' })

@@ -28,6 +28,7 @@ vi.mock('@/lib/inbox/service', () => ({
   markAllRead: vi.fn(async () => RESULT),
   markAnchorItemsReadFor: vi.fn(async () => RESULT),
   markMarksSetReadFor: vi.fn(async () => RESULT),
+  markRevisionReadFor: vi.fn(async () => RESULT),
   unreadAnchorsFor: vi.fn(async () => ({ anchorIds: ['mark-4', 'mark-7'] })),
   markUnread: vi.fn(async () => RESULT),
   archiveItem: vi.fn(async () => RESULT),
@@ -43,6 +44,7 @@ import {
   markAnchorItemsReadFor,
   markMarksSetReadFor,
   markRead,
+  markRevisionReadFor,
   unarchiveAll,
   unreadAnchorsFor,
 } from '@/lib/inbox/service'
@@ -93,9 +95,22 @@ describe('POST /api/inbox/read', () => {
     expect((await send({ all: true, itemIds: [ITEM] })).status).toBe(400)
     expect((await send({ resourceType: 'conversation', resourceId: 'c1', marksSet: true })).status).toBe(400)
     expect((await send({ resourceType: 'document', resourceId: 'd1', marksSet: false })).status).toBe(400)
+    expect((await send({ resourceType: 'document', resourceId: 'd1', marksSet: true, revisionOpened: true })).status).toBe(400)
     expect(markMarksSetReadFor).not.toHaveBeenCalled()
+    expect(markRevisionReadFor).not.toHaveBeenCalled()
     expect(markAnchorItemsReadFor).not.toHaveBeenCalled()
     expect(markAllRead).not.toHaveBeenCalled()
+  })
+
+  it('reads a document’s rows about a new Fassung when that Fassung is opened', async () => {
+    const response = await serve(INBOX_READ_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceType: 'document', resourceId: 'd1', revisionOpened: true }),
+    })
+    expect(response.status).toBe(200)
+    expect(markRevisionReadFor).toHaveBeenCalledWith(expect.objectContaining({ userId: SESSION.userId }), 'd1')
+    expect(markMarksSetReadFor).not.toHaveBeenCalled()
   })
 
   it('is where a tapped notification marks its item read, before the item opens', async () => {

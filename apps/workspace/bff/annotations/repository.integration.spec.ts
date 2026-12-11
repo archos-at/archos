@@ -379,7 +379,26 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     expect((await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, row.id)))?.revisionNumber).toBe(2)
   })
 
-  it('carries a mark of a replaced document as a linked mark, closes the original, and refuses a second copy', async () => {
+  it('numbers a change a comparison writes apart, from 1,000,001, so it takes none of the sheet’s Anmerkung numbers', async () => {
+    const sheet = await document(ids.project, `Aenderungen_${STAMP}.pdf`)
+    const change = mark({
+      shape: 'region',
+      w: 0.1,
+      h: 0.05,
+      kind: 'change',
+      body: 'Tür 80 → 90 cm',
+      change: { revision: 2, guard: 'dimension', kind: 'value', area: 'Flur', before: '80', after: '90' },
+      foundAt: 0,
+    })
+    const [first] = await insert(sheet, [mark({ body: 'Erste' })])
+    const changes = await insert(sheet, [change, { ...change, foundAt: 1 }], { authorKind: 'agent' })
+    const [second] = await insert(sheet, [mark({ body: 'Zweite' })])
+
+    expect([first?.number, ...changes.map((row) => row.number), second?.number]).toEqual([1, 1_000_001, 1_000_002, 2])
+    expect(changes.map((row) => row.status)).toEqual(['open', 'open'])
+  })
+
+  it('carries a mark of a replaced document as a linked mark under its own number, closes the original, and refuses a second copy', async () => {
     const replacing = await document(ids.project, `Index_C_${STAMP}.pdf`)
     const [source] = await insert(ids.document, [mark({ assigneeUserId: USER, dueOn: '2026-10-24', body: 'Brüstung' })])
     const carry = () =>
@@ -396,7 +415,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const copy = await carry()
     expect(copy).toMatchObject({
       documentId: replacing,
-      number: 1,
+      number: source.number,
       status: 'open',
       body: 'Brüstung',
       assigneeUserId: USER,
@@ -405,9 +424,11 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     })
     const original = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, source.id))
     expect(original).toMatchObject({ status: 'resolved', closedBy: USER })
-    expect(original?.carriedTo).toEqual({ annotationId: copy?.id, documentId: replacing, number: 1 })
+    expect(original?.carriedTo).toEqual({ annotationId: copy?.id, documentId: replacing, number: source.number })
     const linked = await inOrg(ORG, () => repo.listDocumentAnnotations(ORG, replacing))
     expect(linked[0]?.carriedFrom).toEqual({ annotationId: source.id, documentId: ids.document, number: source.number })
+    const [setOnReplacing] = await insert(replacing, [mark({ body: 'Neu auf Index C' })])
+    expect(setOnReplacing?.number).toBe(source.number + 1)
 
     expect(await carry()).toBeNull()
     await inOrg(ORG, () =>
@@ -435,6 +456,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
         })
       )
     const copy = (await carry())!
+    expect(copy.number).toBe(source.number)
     await inOrg(ORG, () => db.execute(sql`update document_annotations set carry_place = 'placed' where id = ${copy.id}::uuid`))
     await inOrg(ORG, () => repo.insertAnnotationReply({ organizationId: ORG, annotationId: copy.id, authorKind: 'person', body: 'Passt so.', createdBy: USER }))
 
@@ -446,7 +468,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const reopened = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, source.id))
     expect(reopened).toMatchObject({ status: 'open', closedBy: null, carriedTo: null })
     expect(await inOrg(ORG, () => undoAcross(copy, source.id, USER))).toBe(false)
-    expect(await carry()).toMatchObject({ documentId: replacing, number: 2, status: 'open', carriedFromId: source.id })
+    expect(await carry()).toMatchObject({ documentId: replacing, number: source.number + 1, status: 'open', carriedFromId: source.id })
   })
 
   it('carries no mark delegated to the agent after the service read it: the close finds nothing, and nothing is set on the target', async () => {

@@ -1,10 +1,10 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { withTenant } from '@/lib/db/tenant-context'
-import { MEASURE_SHAPES } from '@/lib/annotations/measure-shapes'
+import { anmerkungRows } from '@/lib/annotations/anmerkung-rows'
 import type { AnnotationKind, AnnotationStatus } from '@/lib/annotations/types'
 import type { DocumentVersionState } from './lifecycle-vocabulary'
 import type { TitleBlockReading } from './sheet-revisions-wire'
@@ -66,7 +66,7 @@ export function listIssuedRevisions(organizationId: string, documentId: string):
   )
 }
 
-/** Every item of the sheet with what dates it: kept measurements are no items. */
+/** Every Anmerkung of the sheet with what dates it: kept measurements and the changes a comparison wrote are no items. */
 export function listRevisionItems(organizationId: string, documentId: string): Promise<RevisionItemRow[]> {
   return withTenant({ organizationId }, () =>
     getDb()
@@ -85,7 +85,7 @@ export function listRevisionItems(organizationId: string, documentId: string): P
         and(
           eq(documentAnnotations.organizationId, organizationId),
           eq(documentAnnotations.documentId, documentId),
-          notInArray(documentAnnotations.shape, [...MEASURE_SHAPES])
+          anmerkungRows()
         )
       )
       .orderBy(documentAnnotations.number)

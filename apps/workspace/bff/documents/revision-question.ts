@@ -8,6 +8,7 @@ import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
 import type { RevisionQuestion, RevisionQuestionAnswer, RevisionQuestionAnswerInput, RevisionQuestionPair } from './document-wire'
 import { hasPassedScreening, type DocumentReader } from './document-reader'
+import { storedFilingChoice } from './filing-choice'
 import type { RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
 import { setRevisionLink, type RevisionLinkResult } from './revision-service'
@@ -69,16 +70,34 @@ async function setSheets(
   return sheets
 }
 
+async function askableOlder(session: AuthorizedSession, doc: Document, olderId: string): Promise<Document | null> {
+  const older = await findDocumentForSession(session, olderId)
+  if (!older || !askable(older) || older.collectionName !== doc.collectionName) return null
+  const [writesNewer, writesOlder] = await Promise.all([canWriteDocument(session, doc.id), canWriteDocument(session, older.id)])
+  return writesNewer && writesOlder ? older : null
+}
+
+async function chosenAtUpload(session: AuthorizedSession, doc: Document, olderId: string): Promise<RevisionQuestion | null> {
+  const older = await askableOlder(session, doc, olderId)
+  if (!older) return null
+  return {
+    older: { id: older.id, filename: older.filename },
+    basis: 'upload',
+    reason: 'chosen at the upload; the link did not go through',
+    sheets: [{ newerId: doc.id, olderId: older.id }],
+  }
+}
+
 export async function revisionQuestionOf(session: AuthorizedSession, documentId: string): Promise<RevisionQuestion | null> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
   if (!askable(doc)) return null
+  const choice = storedFilingChoice(doc)
+  if (choice?.revisionOfId) return choice.revisionLinkFailed ? chosenAtUpload(session, doc, choice.revisionOfId) : null
   const reader = await shelfReaderFor(session, doc)
   const suggestion = (await openSuggestions(session, [doc], reader)).get(doc.id)
   if (!suggestion) return null
-  const older = await findDocumentForSession(session, suggestion.of.id)
-  if (!older || !askable(older) || older.collectionName !== doc.collectionName) return null
-  const [writesNewer, writesOlder] = await Promise.all([canWriteDocument(session, doc.id), canWriteDocument(session, older.id)])
-  if (!writesNewer || !writesOlder) return null
+  const older = await askableOlder(session, doc, suggestion.of.id)
+  if (!older) return null
   return {
     older: { id: older.id, filename: suggestion.of.filename },
     basis: suggestion.basis,

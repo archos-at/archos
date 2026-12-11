@@ -13,14 +13,16 @@ import { hasPassedScreening, internalRead } from './document-reader'
 import { changeSummaryAgainst, type RevisionBasis, type RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
 import { markLikelyPredecessor, markRevisionLinked, readRevisionLinkNames, type RevisionLinkFrom } from './revision-link-names'
-import { announceNewRevision } from './revision-notify'
+import { announceChosenRevision, announceNewRevision } from './revision-notify'
 import { declareOrLeaveToReconcile } from './declare-changed'
 import { storedFilingChoice } from './filing-choice'
 import { personFactsOf } from './person-facts'
 import { findDocumentInOrg } from './repository/lookup'
-import { forgetChosenRevision, setSupersededBy } from './repository/person-facts'
+import { forgetChosenRevision, markChosenRevisionUnlinked, setSupersededBy } from './repository/person-facts'
 
 const BACKEND_TIMEOUT_MS = 10_000
+
+const UNKNOWN_DOCUMENT_WAITS_MS = [1_000, 4_000] as const
 
 export interface RevisionLinkResult {
   id: string
@@ -89,6 +91,7 @@ export async function setRevisionLink(
   const likely = linked && (await suggestedBasis(newer, older)) !== null
   await putLink(session, newer, older, linked)
   await markSuperseded(session.organizationId, newer, older, linked)
+  await settleChosenRevision(session.organizationId, newer, older, linked)
   if (linked) markRevisionLinked(session, newer.id, from, likely)
 
   await recordAuditEvent({
@@ -137,18 +140,50 @@ async function markSuperseded(organizationId: string, newer: Document, older: Do
   await declareOrLeaveToReconcile(organizationId, [older.id], 'Fassung link')
 }
 
-export async function linkChosenRevision(organizationId: string, newer: Document): Promise<boolean> {
+async function settleChosenRevision(organizationId: string, newer: Document, older: Document, linked: boolean): Promise<void> {
+  const chosen = storedFilingChoice(newer)?.revisionOfId
+  if (chosen && (linked || chosen === older.id)) await forgetChosenRevision(organizationId, newer.id)
+}
+
+const linkable = (newer: Document, older: Document): boolean =>
+  older.id !== newer.id && older.collectionName === newer.collectionName && older.lifecycle === 'active' && hasPassedScreening(older)
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function putLinkOnceKnown(actor: LinkActor, newer: Document, older: Document): Promise<void> {
+  for (const wait of UNKNOWN_DOCUMENT_WAITS_MS) {
+    try {
+      return await putLink(actor, newer, older, true)
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error
+    }
+    await pause(wait)
+  }
+  await putLink(actor, newer, older, true)
+}
+
+export async function linkChosenRevision(organizationId: string, newer: Document, attempt: { last: boolean }): Promise<boolean> {
   const olderId = storedFilingChoice(newer)?.revisionOfId
   if (!olderId) return false
-  await forgetChosenRevision(organizationId, newer.id)
   const older = await findDocumentInOrg(olderId, organizationId, internalRead('ingest'))
-  if (!older || older.id === newer.id || older.collectionName !== newer.collectionName) return false
-  if (older.lifecycle !== 'active' || !hasPassedScreening(older)) return false
+  if (!older || !linkable(newer, older)) {
+    await forgetChosenRevision(organizationId, newer.id)
+    return false
+  }
   const actor = { organizationId, userId: newer.createdBy }
   const basis = await suggestedBasis(newer, older)
-  if (basis) markLikelyPredecessor(actor, newer.id, basis)
-  await putLink(actor, newer, older, true)
+  try {
+    await putLinkOnceKnown(actor, newer, older)
+  } catch (error) {
+    if (!attempt.last && !(error instanceof BadRequestError)) throw error
+    console.warn(`[revisions] the Fassung chosen at the upload of ${newer.id} did not link; its plan asks instead:`, error)
+    await markChosenRevisionUnlinked(organizationId, newer.id)
+    return false
+  }
   await markSuperseded(organizationId, newer, older, true)
+  await forgetChosenRevision(organizationId, newer.id)
+  if (basis) markLikelyPredecessor(actor, newer.id, basis)
   markRevisionLinked(actor, newer.id, 'upload', basis !== null)
+  await announceChosenRevision(organizationId, newer, older.id)
   return true
 }

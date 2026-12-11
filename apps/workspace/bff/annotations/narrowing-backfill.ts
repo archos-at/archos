@@ -11,6 +11,7 @@ import { revisionComparisons } from '@/lib/db/schema/revision-comparisons'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { markInboxItemsInertWithin, nudgeInbox } from '@/lib/inbox/service'
 import { personLocale } from '@/lib/user-preferences/person-locale'
+import { CHANGE_NUMBERS_FROM, highestAnmerkungNumber, raiseNumberFloor } from './anmerkung-rows'
 import { MARKS_SET_BY } from './attention'
 import type { ChangeFacts } from './item-facts'
 import type { KeptReading, PagePoint } from './measure-shapes'
@@ -71,7 +72,8 @@ async function writeFloors(organizationId: string | undefined): Promise<number> 
   const rows = await withPlatformAccess('narrow Anmerkungen: keep each document’s highest number before any row goes, across organizations', () =>
     getDb().execute(sql`
       INSERT INTO annotation_number_floors (document_id, organization_id, floor)
-      SELECT a.document_id, a.organization_id, max(a.number) FROM document_annotations a WHERE true ${inOrganization(organizationId)}
+      SELECT a.document_id, a.organization_id, max(a.number)
+      FROM document_annotations a WHERE a.number < ${CHANGE_NUMBERS_FROM} ${inOrganization(organizationId)}
       GROUP BY a.document_id, a.organization_id
       ON CONFLICT (document_id) DO UPDATE SET floor = EXCLUDED.floor, updated_at = now()
       WHERE annotation_number_floors.floor < EXCLUDED.floor
@@ -139,7 +141,7 @@ async function copyChange(tx: DbTransaction, row: Candidate, item: ChangeRow, mo
 }
 
 async function keepAsDefect(tx: DbTransaction, row: Candidate): Promise<void> {
-  await tx
+  const [kept] = await tx
     .update(documentAnnotations)
     .set({
       kind: 'defect',
@@ -150,6 +152,20 @@ async function keepAsDefect(tx: DbTransaction, row: Candidate): Promise<void> {
       updatedAt: new Date(),
     })
     .where(and(eq(documentAnnotations.id, row.id), eq(documentAnnotations.kind, 'change')))
+    .returning({ documentId: documentAnnotations.documentId, number: documentAnnotations.number })
+  if (kept && kept.number >= CHANGE_NUMBERS_FROM) await numberAsAnmerkung(tx, row, kept.documentId)
+}
+
+/** A change numbered apart that stays as an Anmerkung takes the document's next Anmerkung number. */
+async function numberAsAnmerkung(tx: DbTransaction, row: Candidate, documentId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`document_annotations:${documentId}`}, 0))`)
+  const [numbers] = await tx
+    .select({ highest: highestAnmerkungNumber(documentId) })
+    .from(documentAnnotations)
+    .where(and(eq(documentAnnotations.organizationId, row.organization_id), eq(documentAnnotations.documentId, documentId)))
+  const number = Number(numbers?.highest ?? 0) + 1
+  await tx.update(documentAnnotations).set({ number }).where(eq(documentAnnotations.id, row.id))
+  await raiseNumberFloor(tx, row.organization_id, documentId, number)
 }
 
 async function setRowsGoInert(tx: DbTransaction, row: Candidate): Promise<string[][]> {

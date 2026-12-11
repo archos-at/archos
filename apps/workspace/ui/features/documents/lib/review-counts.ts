@@ -1,7 +1,7 @@
 import {
+  isAnmerkung,
   isForReader,
   isLive,
-  isMeasurement,
   isOpenItem,
   isProposedItem,
   type AnnotationView,
@@ -18,7 +18,7 @@ export function reviewCounts(annotations: readonly AnnotationView[], me: string 
   return {
     open: annotations.filter(isOpenItem).length,
     proposed: annotations.filter(isProposedItem).length,
-    closed: annotations.filter((annotation) => !isLive(annotation) && !isMeasurement(annotation)).length,
+    closed: annotations.filter((annotation) => !isLive(annotation) && isAnmerkung(annotation)).length,
     forYou: annotations.filter((annotation) => isOpenItem(annotation) && isForReader(annotation, me)).length,
   }
 }

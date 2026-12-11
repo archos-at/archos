@@ -141,7 +141,19 @@ placed without reading) starts no step. A base-corpus text starts none. When
 Hatchet cannot be reached, the step is logged and not retried.
 
 A person's `revision_of` choice at upload is linked by the BFF once the push
-settles the newer document (`linkChosenRevision`, `bff/documents/revision-service.ts`).
+settles the newer document (`linkChosenRevision`, `bff/documents/revision-service.ts`,
+run by the `reading_settled` job). The choice stays on the upload
+(`metadata.filingChoice.revisionOfId`) until the link holds: while the backend
+does not know the newer document yet (a 404 from `PUT
+/v1/collections/{collection}/revision`) the link waits 1 s and 4 s and tries
+again, and the job's own retries try twice more. A link that still fails, or that
+the backend refuses, is marked (`revisionLinkFailedAt`) and the plan's one line
+asks for it instead of a suggestion: „Als neue Fassung von „EG“ abgelegt, aber
+noch nicht verknüpft. Verknüpfen?“ (`basis: 'upload'`, `revisionQuestionOf`,
+`bff/documents/revision-question.ts`); „Ja“ links it as any answer does, and a
+link by hand spends the choice. A link the upload made tells people as a link by
+hand does (`announceChosenRevision`, `bff/documents/revision-notify.ts`): the
+comparison runs and the inbox row follows it.
 
 A suggestion carries `of`, `confidence`, `reason` (German, at most 160
 characters), `basis` (`title_block`, `name`, `content` or `sheet`), `dismissed` and
@@ -635,6 +647,14 @@ name, each labelled as what it is.
   several, or on another document): `openMarks`, `marksRevision` and the
   `variant` that picks the words (`openMarksFacts`). Each is carried on in the
   Prüfansicht ([`document-annotations.md`](document-annotations.md#a-mark-goes-on-with-a-new-fassung)).
+  Only open Anmerkungen count: a `change` row the comparison wrote is none
+  (`isOpenItem`, `lib/annotations/types.ts`).
+- **Where it leads, and when it is read.** The row, and
+  `document.fire_rating_changed`, open the newer document with its change list
+  (`?review=1&changes=1`, `shareableTarget` in `lib/inbox/targets.ts`). Opening
+  that document in the one view reads the person's rows of both types for it
+  (`POST /api/inbox/read` with `revisionOpened: true`, `markRevisionReadFor`);
+  rows on its Anmerkungen stay until each is opened.
 - **Who, for a quiet upload.** The upload batch that brought the newer
   document can narrow that to the mark participants alone
   (`upload_batches.revision_notice = 'marks_only'`, migration 0195):
@@ -750,9 +770,9 @@ no switch and no model: the comparison is geometry only, from the two files.
    this stays rare. The rerun and the backfill's copy lock the pair's
    comparison row first, so neither writes over a link the other just set.
    Until the review panel reads these rows, each change is also written as an
-   item, shared with every guest of the round, numbered after the highest
-   number the sheet's earlier documents gave (`sheetNumberFloor`), and written
-   once (`found_in`,
+   item, shared with every guest of the round, numbered from 1,000,001
+   (`CHANGE_NUMBERS_FROM`, `bff/annotations/anmerkung-rows.ts`) so it takes no
+   number of the sheet's Anmerkungen, and written once (`found_in`,
    `found_at`, or a place an Anmerkung's change holds in `revision_changes`,
    `writtenFindings`), whatever reruns.
 5. **A failed page.** The panel says why and that nothing is listed or pinned.

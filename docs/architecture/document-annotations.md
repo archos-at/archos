@@ -187,11 +187,17 @@ create's `kind` is optional and stays `defect` (ADR-0218: the kind is no longer
 asked or shown); `hint` and `question` rows keep theirs.
 
 A mark's number is one higher than the larger of the document's highest live
-number and its floor in `annotation_number_floors` (migration
+Anmerkung number and its floor in `annotation_number_floors` (migration
 `apps/workspace/migrations/0318_annotation_number_floors.sql`), which the
 narrowing backfill writes before any row is removed, so a number named in old
-minutes is never given again. A sheet whose revisions are separate files counts
-its earlier files' numbers and floors too (`sheet-number-floor.ts`).
+minutes is never given again (`highestAnmerkungNumber`,
+`apps/workspace/bff/annotations/anmerkung-rows.ts`). A `change` row the
+comparison writes until the contract is numbered apart, from 1,000,001
+(`CHANGE_NUMBERS_FROM`): it takes none of the sheet's Anmerkung numbers, and
+neither the live maximum nor a floor counts it. The document's limit
+(`MAX_ANNOTATIONS_PER_DOCUMENT`) counts Anmerkungen and change rows each on its
+own. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL) or
+`isAnmerkung` (`types.ts`): no measurement, no `change` row.
 
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
@@ -958,18 +964,19 @@ longer fits is resolved and set again instead.
   at the last one they can) the mark cannot
   move. B's number is what a Protokoll and a Jour fixe named; its thread is
   anchored on B in every inbox row (`resourceId` and the group key both name B),
-  wake and change record that points at it; and C has numbers of its own.
+  wake and change record that points at it; and C has marks of its own.
   Moving the row (a new `document_id`) would cut all of that, or need every one
   of those rows rewritten. So C receives a **linked mark** instead: set on C's
   current Fassung with B's place, text, kind, Grundlage, author, Zuständige (while
-  they may still answer on C) and date, numbered on C, `carried_from_id`
-  pointing back; and B's mark is closed (`resolved`, by the carrier) in the same
+  they may still answer on C) and date, under B's number unless C already gave
+  it (then C's next), `carried_from_id` pointing back, and C's floor raised to
+  B's highest number so C's own next numbers stay above B's (`keepNumbersAbove`); and B's mark is closed (`resolved`, by the carrier) in the same
   transaction (`carryAnnotationToDocument`), compared and swapped on `open` and
   on `delegated_by` being null, so a delegation that lands between the
   service's read and the close makes the carry a conflict (409), like a
   colleague's close. B's thread stays readable where
   every link expects it; C's card says „Übernommen aus „B“, Anmerkung 4“ and
-  B's „Weiter in „C“ als Anmerkung 7“, each a link to the other review where
+  B's „Weiter in „C“ als Anmerkung 4“, each a link to the other review where
   the page addresses documents by `?doc=` (Dateien, the Bürobibliothek; over the
   chat the name stands without a link, `features/documents/lib/revision-links.ts`).
   Closing B's mark settles what it asked of people; its Zuständige is asked

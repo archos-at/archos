@@ -51,6 +51,13 @@ export const markReadSchema = z.union([
       marksSet: z.literal(true),
     })
     .strict(),
+  z
+    .object({
+      resourceType: z.literal('document'),
+      resourceId: z.string().min(1).max(200),
+      revisionOpened: z.literal(true),
+    })
+    .strict(),
 ])
 
 export const archiveAllSchema = z.object({ all: z.literal(true) }).strict()

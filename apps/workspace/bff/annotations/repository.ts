@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { isUniqueViolation } from '@/lib/db/errors'
@@ -12,6 +12,7 @@ import { documents } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import {
+  isChangeItem,
   LIVE_ANNOTATION_STATUSES,
   MAX_ANNOTATIONS_PER_DOCUMENT,
   MAX_REPLIES_PER_ANNOTATION,
@@ -26,12 +27,12 @@ import {
 } from './types'
 import { isAgentKind } from '@/lib/agent-kind'
 import type { FindingState } from './finding'
-import { MEASURE_SHAPES, type KeptReading, type PagePoint } from './measure-shapes'
+import type { KeptReading, PagePoint } from './measure-shapes'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 import type { AnnotationAnchor } from './viewpoint-wire'
 import type { BcfSourceWord } from './bcf-import-wire'
 import { latestViewpoints } from './viewpoint-repository'
-import { floorOf } from '@/lib/db/schema/annotation-number-floors'
+import { anmerkungRows, highestAnmerkungNumber, keepNumbersAbove, nextNumbers } from './anmerkung-rows'
 import { listNotes, listReplies } from './thread-reads'
 import { requireStillCurrent } from './version-guard'
 
@@ -127,7 +128,7 @@ export async function listDocumentAnnotations(
           eq(documentAnnotations.documentId, documentId)
         )
       )
-      .orderBy(asc(documentAnnotations.number))
+      .orderBy(asc(sql`${documentAnnotations.kind} = 'change'`), asc(documentAnnotations.number))
       .limit(MAX_ANNOTATIONS_PER_DOCUMENT)
   )
   return withThreads(organizationId, rows)
@@ -157,7 +158,7 @@ export async function tallyLiveMarks(
           eq(documents.organizationId, organizationId),
           inArray(documentAnnotations.documentId, [...documentIds]),
           inArray(documentAnnotations.status, [...LIVE_ANNOTATION_STATUSES]),
-          notInArray(documentAnnotations.shape, [...MEASURE_SHAPES]),
+          anmerkungRows(),
           documentVisibleTo(reader)
         )
       )
@@ -277,8 +278,6 @@ export interface NewAnnotationsInput {
   createdBy: string
   acceptedBy?: string | null
   marks: readonly NewAnnotationValues[]
-  /** The highest number the sheet's earlier documents gave: numbers run once over a sheet's life. */
-  numberFloor?: number
   checkedVersionId?: string | null
 }
 
@@ -305,35 +304,20 @@ export async function insertDocumentAnnotations(
           .for('share')
         requireStillCurrent(doc?.current ?? null, input.checkedVersionId)
       }
-      const [current] = await tx
-        .select({
-          highest: sql<number | string | null>`greatest(max(${documentAnnotations.number}), (${floorOf([input.documentId])}))`,
-          count: sql<number | string>`count(*)`,
-        })
-        .from(documentAnnotations)
-        .where(
-          and(
-            eq(documentAnnotations.organizationId, input.organizationId),
-            eq(documentAnnotations.documentId, input.documentId)
-          )
-        )
-      if (Number(current?.count ?? 0) + input.marks.length > MAX_ANNOTATIONS_PER_DOCUMENT) {
-        throw new AnnotationLimitReachedError()
-      }
-      const highest = Math.max(Number(current?.highest ?? 0), input.numberFloor ?? 0)
-      const first = highest + 1
+      const numberOf = await nextNumbers(tx, input.organizationId, input.documentId, input.marks)
+      if (numberOf === 'limit') throw new AnnotationLimitReachedError()
       const rows = await tx
         .insert(documentAnnotations)
         .values(
-          input.marks.map((mark, index) => ({
+          input.marks.map((mark) => ({
             ...mark,
             organizationId: input.organizationId,
             documentId: input.documentId,
             versionId: input.versionId,
             authorKind: input.authorKind,
             createdBy: input.createdBy,
-            ...(mark.kind === 'change' ? { status: 'open' as const } : { status, ...acceptance }),
-            number: first + index,
+            ...(isChangeItem(mark) ? { status: 'open' as const } : { status, ...acceptance }),
+            number: numberOf(mark),
           }))
         )
         .returning()
@@ -364,8 +348,9 @@ export async function carryAnnotationToDocument(input: {
         )
         const [current] = await tx
           .select({
-            highest: sql<number | string | null>`greatest(max(${documentAnnotations.number}), (${floorOf([target.documentId])}))`,
-            count: sql<number | string>`count(*)`,
+            highest: highestAnmerkungNumber(target.documentId),
+            count: sql<number | string>`count(*) filter (where ${documentAnnotations.kind} <> 'change')`,
+            numberTaken: sql<boolean | null>`bool_or(${documentAnnotations.number} = ${source.number})`,
           })
           .from(documentAnnotations)
           .where(
@@ -390,7 +375,6 @@ export async function carryAnnotationToDocument(input: {
           )
           .returning({ id: documentAnnotations.id })
         if (!closed) return null
-        const highest = current?.highest
         const topic = await topicKeptByCarry(tx, organizationId, source, target.documentId)
         const [row] = await tx
           .insert(documentAnnotations)
@@ -398,7 +382,7 @@ export async function carryAnnotationToDocument(input: {
             organizationId,
             documentId: target.documentId,
             versionId: target.versionId,
-            number: highest === null || highest === undefined ? 1 : Number(highest) + 1,
+            number: current?.numberTaken ? Number(current?.highest ?? 0) + 1 : source.number,
             ...(input.place ?? { page: source.page, x: source.x, y: source.y, w: source.w, h: source.h }),
             shape: source.shape,
             anchor: source.anchor,
@@ -423,6 +407,7 @@ export async function carryAnnotationToDocument(input: {
             ...topic,
           })
           .returning()
+        if (row) await keepNumbersAbove(tx, organizationId, source.documentId, target.documentId)
         if (row && input.afterInsert) await input.afterInsert(tx, row)
         return row
       })

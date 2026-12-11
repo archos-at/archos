@@ -47,11 +47,21 @@ answer, and „Anmerkung“ on a change card. The draft is one text field:
   („Strecke 3,52 m“, [Messen](flaechen-und-messen.md#messen)).
 - It gets the next number and is visible to everyone who may open the
   document. There are no private Anmerkungen.
+- A carried Anmerkung keeps its number on the newer Fassung, so „Nr. 7“ in the
+  minutes still names it there. Only where the newer Fassung already gave that
+  number (to an Anmerkung set on it before the link, say) does it take the next. The
+  newer Fassung then numbers above the older one's highest number, so a new
+  Anmerkung there never takes a number the sheet gave before.
 
 ### The list
 
 The list is the row „Anmerkungen 4“ in Details, shown once the document has
-one, with the Protokoll export at its head (also in ⋯):
+one, with the Protokoll export at its head (also in ⋯). The list and every
+count of open Anmerkungen (the file list, Details, Offene Punkte, the inbox row,
+the agent) leave out measurements and the `change` rows a comparison writes
+until the contract: those belong to the change list.
+
+The list holds:
 
 1. those the reader holds, each with „bei Ihnen“ in ochre;
 2. the rest, each with its holder („@Anna“);
@@ -182,8 +192,10 @@ out of the list; leaving kept counts loses nothing.
 **Numbers are never reused.** Old minutes name „Nr. 12“, which may have been a
 change. Before any row is deleted, each document's highest number is stored as
 its floor, and numbering takes the larger of the floor and the live maximum
-(today `numberFloor` in `bff/annotations/repository.ts` reads only the live
-maximum, which a delete would lower).
+(`highestAnmerkungNumber`, `bff/annotations/anmerkung-rows.ts`). A `change` row
+written until the contract takes no Anmerkung number: it is numbered from
+1,000,001 (`CHANGE_NUMBERS_FROM`), never shown, and neither the live maximum nor
+a floor counts it. A number an older `change` row took below that stays spent.
 
 **Steps under `ci/migration_contract.py`.** It blocks DROP, RENAME, type
 changes and NOT NULL without a default; it does not see DELETE or CHECK

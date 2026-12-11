@@ -374,6 +374,20 @@ export async function announceSettledVersions(
   }
 }
 
+export function announceChosenRevision(organizationId: string, newer: Document, olderId: string): Promise<void> {
+  return settleEffectsOf(organizationId, [newer]).then(
+    (effectsOf) =>
+      announceNewRevision({
+        organizationId,
+        actorUserId: newer.createdBy,
+        newerId: newer.id,
+        olderId,
+        audience: effectsOf(newer).revisionNotice,
+      }),
+    (error: unknown) => console.warn(`[revision-notify] could not announce the Fassung chosen at the upload of ${newer.id}:`, error)
+  )
+}
+
 async function settleEffectsOf(
   organizationId: string,
   documents: readonly Document[]
