@@ -20,7 +20,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { remarkCitationMarkers } from '@/features/layout/lib/citation-markers'
 import { remarkFileReferences } from '@/features/layout/lib/file-reference-markers'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
-import { looksAtNothing } from '@/features/cards/components/LookCard'
+import { looksAtNothing } from '@/shared/cards/look'
 import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
