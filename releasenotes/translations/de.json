@@ -212,6 +212,10 @@
     "de": "Ein Klick in einen Raum im Plan ermittelt ihn anhand seiner Wände: Eine breite Öffnung, etwa zu einer offenen Küche, führt nicht mehr bis in den nächsten Raum; Möbel und Ausstattung, die genauso stark wie die Wände gezeichnet sind, grenzen ihn nicht mehr ab; und eine WC- oder Duschkabine, die sich nur zum Raum hin öffnet, wird mitgezählt."
   },
   {
+    "en": "A click on a component names it and offers „Eigenschaften“, and the rarer tools („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) are rows in Details that open over the building instead of on a page of their own.",
+    "de": "Ein Klick auf eine Komponente zeigt ihren Namen an und bietet „Eigenschaften“; die seltener genutzten Werkzeuge („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) sind Zeilen in „Details“, das sich über dem Gebäude statt auf einer eigenen Seite öffnet."
+  },
+  {
     "en": "A connection that hangs while it is being set up is retried after a few seconds, and the chat says it is restoring the connection also when you return to a tab mid-answer.",
     "de": "Eine Verbindung, deren Aufbau hängen bleibt, wird nach einigen Sekunden erneut hergestellt. Der Chat meldet auch „Verbindung wird wiederhergestellt“, wenn Sie während einer Antwort zu einem Tab zurückkehren."
   },
@@ -1606,6 +1610,10 @@
   {
     "en": "An IFC file now behaves the same everywhere: a click opens a preview with the building in it, and a button below leads into the model area.",
     "de": "Eine IFC-Datei verhält sich jetzt überall gleich: Ein Klick öffnet die Vorschau mit dem Gebäude, und eine Schaltfläche darunter führt in den Modellbereich."
+  },
+  {
+    "en": "An IFC model now opens in the same view as a plan, on the page and beside the chat, down to a narrow pane: the bar carries „Messen“, „Schnitt“ and „Anmerkung“, and resting on a component says what it is.",
+    "de": "Ein IFC-Modell wird jetzt wie ein Plan in derselben Ansicht geöffnet – auf der Seite neben dem Chat, auch in einem schmalen Bereich: Die Leiste enthält „Messen“, „Schnitt“ und „Anmerkung“, und wenn Sie mit dem Mauszeiger auf einer Komponente verweilen, wird angezeigt, worum es sich handelt."
   },
   {
     "en": "An OIB document from an edition other than May 2023 now carries its correct edition in the title.",
@@ -6154,6 +6162,10 @@
   {
     "en": "The search, the filter, the view and the buttons for the folder you are in now stand in one row under the tabs, which no longer breaks into several lines next to a long folder name. On a narrower window „Ordner anlegen“ is in the „Hochladen“ menu.",
     "de": "Die Suche, der Filter, die Ansicht und die Schaltflächen für den Ordner, in dem Sie sich gerade befinden, stehen unter den Tabs nun in einer Zeile. Auch neben langen Ordnernamen wird die Zeile nicht mehr umgebrochen. Bei schmaleren Fenstern befindet sich „Ordner anlegen“ im Menü „Hochladen“."
+  },
+  {
+    "en": "The selected component is drawn in a neutral ink, so it is never mistaken for a colleague's annotation.",
+    "de": "Die ausgewählte Komponente wird in einer neutralen Farbe dargestellt, damit sie nicht mit der Anmerkung eines Kollegen verwechselt wird."
   },
   {
     "en": "The settings overview of a project whose intake was never completed no longer shows an error. Its similar closed projects load again.",
