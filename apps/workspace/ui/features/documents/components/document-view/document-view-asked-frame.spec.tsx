@@ -179,8 +179,7 @@ describe('the frame a sent question asked about, through the chat that sends it'
   it('stays on the plan once „Ask" is sent, while the answer comes and after, and Escape lays it down with the document still open', async () => {
     serve()
     chatWith([])
-    const onClose = vi.fn()
-    besideTheChat({ onClose })
+    besideTheChat()
     const chat = renderHook(() => useWebSocketChat())
 
     await drawFrame([100, 200], [400, 300])
@@ -200,11 +199,10 @@ describe('the frame a sent question asked about, through the chat that sends it'
     expect(await screen.findByTestId('plan-answer-1')).toBeInTheDocument()
     expect(screen.getByTestId('plan-frame-asked')).toBeInTheDocument()
 
-    escape()
+    expect(escape()).toBe(false)
     expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
     expect(useAskedArea.getState().area).toBeNull()
     expect(screen.getByTestId('document-view')).toBeInTheDocument()
-    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('goes when the next question is sent without a frame', async () => {
@@ -228,8 +226,7 @@ describe('Escape with the asked area on the plan', () => {
     serve({ marks: [mark()] })
     chatWith([question('q-1')])
     useAskedArea.setState({ area: askedArea() })
-    const onClose = vi.fn()
-    besideTheChat({ onClose })
+    besideTheChat()
     await screen.findByTestId('plan-frame-asked')
     act(() => void holdAskFrame(mockFile.id, { region: { page: 1, x: 0.5, y: 0.5, w: 0.2, h: 0.2 }, drawnOn: C.versionId }))
     fireEvent.click(await screen.findByTestId('review-pin'))
@@ -244,10 +241,9 @@ describe('Escape with the asked area on the plan', () => {
     expect(screen.queryByTestId('plan-frame-held')).toBeNull()
     expect(screen.getByTestId('plan-frame-asked')).toBeInTheDocument()
 
-    escape()
+    expect(escape()).toBe(false)
     expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
     expect(screen.getByTestId('document-view')).toBeInTheDocument()
-    expect(onClose).not.toHaveBeenCalled()
   })
 })
 

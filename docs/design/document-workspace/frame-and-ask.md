@@ -310,8 +310,9 @@ zooms to them. They stay with the message when the chat is reopened.
 The frame a question asked about stays on the plan with that answer's letters,
 dashed in neutral ink, on the Fassung it was drawn on, while the answer streams
 and after, until Escape, a new frame on any document or a new question. It never
-stands beside the letters of another question's answer, and the next question
-carries no frame unless the person frames again. The sent message does not keep its frame yet, so a reopened chat
+stands beside an answer someone picked to another question, or the answer to a
+later one; until its own answer arrives, the previous answer's letters may stay
+beside it. The next question carries no frame unless the person frames again. The sent message does not keep its frame yet, so a reopened chat
 shows the letters without it.
 Sources are a line of names, each opening where it was read („OIB-Richtlinie 3,
 Punkt 9.1.1 · A-101, Index C“).
