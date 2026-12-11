@@ -22,7 +22,7 @@ import { getLocale, getTranslations } from '@/i18n/server'
 import type { Translator } from '@/i18n/translate'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { listAnnotations } from './service'
-import { isLive, isOverdue, type AnnotationView } from './types'
+import { isAnmerkung, isLive, isOverdue, type AnnotationView } from './types'
 import { protocolFileNameOf, type AnnotationExportOptions } from './export-request'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isAgentKind } from '@/lib/agent-kind'
@@ -79,6 +79,7 @@ export function selectMarks(
 ): ProtocolSelection {
   const wanted = annotations.filter(
     (annotation) =>
+      isAnmerkung(annotation) &&
       (options.revision === 'all' || annotation.onCurrentRevision || isLive(annotation)) &&
       (options.scope === 'all' || isLive(annotation))
   )

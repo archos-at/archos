@@ -19,7 +19,6 @@ vi.mock('@/lib/annotations/repository', () => ({
   insertDocumentAnnotations: vi.fn(),
   listDocumentAnnotations: vi.fn(),
 }))
-vi.mock('@/lib/annotations/sheet-number-floor', () => ({ sheetNumberFloor: vi.fn() }))
 vi.mock('@/lib/annotations/carry-on-arrival', () => ({ carryOnArrival: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/revision-told', () => ({ tellNewRevision: vi.fn(async () => 0) }))
 vi.mock('./comparisons-repository', () => ({ listPairComparisons: vi.fn(), releasePickedPages: vi.fn(), saveComparison: vi.fn(), writtenFindings: vi.fn() }))
@@ -33,7 +32,6 @@ import { announce } from '@/lib/annotations/annotation-events'
 import { carryOnArrival } from '@/lib/annotations/carry-on-arrival'
 import { tellNewRevision } from '@/lib/documents/revision-told'
 import { insertDocumentAnnotations, listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
-import { sheetNumberFloor } from '@/lib/annotations/sheet-number-floor'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
@@ -101,7 +99,6 @@ beforeEach(() => {
   vi.mocked(writtenFindings).mockResolvedValue(new Set())
   vi.mocked(listDocumentAnnotations).mockResolvedValue([])
   vi.mocked(insertDocumentAnnotations).mockImplementation(async (input) => input.marks.map((_, index) => ({ id: `ann-${index}` })) as never)
-  vi.mocked(sheetNumberFloor).mockResolvedValue(24)
 })
 
 describe('a replacing file laid on the one it replaces', () => {
@@ -123,16 +120,16 @@ describe('a replacing file laid on the one it replaces', () => {
     vi.mocked(saveComparison).mockResolvedValue(savedRow('aligned'))
   })
 
-  it('writes each difference nobody asked for as a change, numbered after the highest number of the sheet’s earlier files', async () => {
+  it('writes each difference nobody asked for as a change, which takes no number of the sheet’s Anmerkungen', async () => {
     const corridor = change({ found_at: 1, newer_box: { x: 0.6, y: 0.3, w: 0.05, h: 0.04 }, area: 'Corridor', guard: 'level', figures: [{ kind: 'changed', before: '+6.15', after: '+6.12' }] })
     vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([change(), corridor])]))
 
     const outcome = await compareRevisions('org-1', payload)
 
     expect(outcome).toEqual({ status: 'compared', pages: 1, failed: 0, written: 2 })
-    expect(sheetNumberFloor).toHaveBeenCalledWith('org-1', ['doc-a', 'doc-0'])
     const input = vi.mocked(insertDocumentAnnotations).mock.calls[0][0]
-    expect(input).toMatchObject({ documentId: 'doc-b', versionId: 'doc-b-v1', authorKind: 'agent', createdBy: 'anna', numberFloor: 24 })
+    expect(input).toMatchObject({ documentId: 'doc-b', versionId: 'doc-b-v1', authorKind: 'agent', createdBy: 'anna' })
+    expect(input).not.toHaveProperty('numberFloor')
     expect(input.marks.map((mark) => [mark.kind, mark.foundIn, mark.foundAt, mark.title])).toEqual([
       ['change', 'cmp-1', 0, 'Unit 4 2.10 m, was 1.80 m'],
       ['change', 'cmp-1', 1, 'Corridor +6.12, was +6.15'],

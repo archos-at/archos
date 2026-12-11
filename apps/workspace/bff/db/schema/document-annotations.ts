@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { and, ne, notInArray, sql } from 'drizzle-orm'
 import {
   boolean,
   check,
@@ -36,11 +36,13 @@ import {
 } from '@/lib/annotations/types'
 import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
 import { SET_ASIDE_REASONS, type SetAsideReason } from '@/lib/annotations/set-aside-wire'
-import { MAX_MEASURE_POINTS, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
+import { MAX_MEASURE_POINTS, MEASURE_SHAPES, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
+import { CHANGE_NUMBERS_FROM } from '@/lib/annotations/anmerkung-numbers'
 import type { BcfSourceWord } from '@/lib/annotations/bcf-import-wire'
 import { CARRY_PLACES, type CarryBefore, type CarryPlace } from '@/lib/annotations/carry-wire'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
+import { floorOf } from './annotation-number-floors'
 import { bcfImports } from './bcf-imports'
 import { messages } from './messages'
 import { ANNOTATION_ANCHORS, type AnnotationAnchor } from '@/lib/annotations/viewpoint-wire'
@@ -290,6 +292,21 @@ export const documentAnnotations = pgTable(
 
 export type DocumentAnnotationRow = typeof documentAnnotations.$inferSelect
 export type NewDocumentAnnotationRow = typeof documentAnnotations.$inferInsert
+
+/** The rows an Anmerkungen list shows and counts: neither a measurement nor a change a comparison wrote. */
+export const anmerkungRows = () =>
+  and(ne(documentAnnotations.kind, 'change'), notInArray(documentAnnotations.shape, [...MEASURE_SHAPES]))
+
+/** The highest Anmerkung number a document gave, or keeps as its floor: numbers below it are never given again. */
+export const highestAnmerkungNumber = (documentId: string) =>
+  sql<number | string | null>`greatest(max(${documentAnnotations.number}) filter (where ${documentAnnotations.number} < ${CHANGE_NUMBERS_FROM}), (${floorOf([documentId])}))`
+
+export const numbersTakenOf = (documentId: string) => ({
+  anmerkung: highestAnmerkungNumber(documentId),
+  change: sql<number | string | null>`max(${documentAnnotations.number}) filter (where ${documentAnnotations.number} >= ${CHANGE_NUMBERS_FROM})`,
+  anmerkungen: sql<number | string>`count(*) filter (where ${documentAnnotations.kind} <> 'change')`,
+  changes: sql<number | string>`count(*) filter (where ${documentAnnotations.kind} = 'change')`,
+})
 
 export const documentAnnotationReplies = pgTable(
   'document_annotation_replies',

@@ -43,16 +43,21 @@ describe('revisionSpans', () => {
 })
 
 describe('broughtBy: what each revision brought', () => {
-  it('counts the changes found in a revision and the corrections marked done while it was current', () => {
-    const brought = broughtBy(spans, [
-      item({ id: 'c1', number: 23, kind: 'change', versionId: 'v4', createdAt: at('2026-12-15') }),
-      item({ id: 'c2', number: 24, kind: 'change', versionId: null, createdAt: at('2026-12-16') }),
-      item({ id: 'c3', number: 9, kind: 'change', versionId: 'v3' }),
-      item({ id: 'd1', number: 11, doneAt: at('2026-12-15') }),
-      item({ id: 'd2', number: 12, doneAt: at('2026-12-16') }),
-      item({ id: 'd3', number: 3, doneAt: at('2026-11-28') }),
-      item({ id: 'o1', number: 21 }),
-    ])
+  it('counts the changes a comparison wrote on a revision and the corrections marked done while it was current', () => {
+    const brought = broughtBy(
+      spans,
+      [
+        item({ id: 'd1', number: 11, doneAt: at('2026-12-15') }),
+        item({ id: 'd2', number: 12, doneAt: at('2026-12-16') }),
+        item({ id: 'd3', number: 3, doneAt: at('2026-11-28') }),
+        item({ id: 'o1', number: 21 }),
+      ],
+      [
+        { versionId: 'v4', changes: 2 },
+        { versionId: 'v3', changes: 1 },
+        { versionId: 'v-discarded', changes: 5 },
+      ]
+    )
     expect(brought.get('v4')).toEqual({ changes: 2, correctionsDone: 2 })
     expect(brought.get('v3')).toEqual({ changes: 1, correctionsDone: 1 })
     expect(brought.get('v1')).toEqual({ changes: 0, correctionsDone: 0 })

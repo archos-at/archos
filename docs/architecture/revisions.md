@@ -141,7 +141,42 @@ placed without reading) starts no step. A base-corpus text starts none. When
 Hatchet cannot be reached, the step is logged and not retried.
 
 A person's `revision_of` choice at upload is linked by the BFF once the push
-settles the newer document (`linkChosenRevision`, `bff/documents/revision-service.ts`).
+settles the newer document (`linkChosenRevision`, `bff/documents/revision-service.ts`,
+run by the `reading_settled` job). The choice stays on the upload
+(`metadata.filingChoice.revisionOfId`) until the link holds: while the backend
+does not know the newer document yet (a 404 from `PUT
+/v1/collections/{collection}/revision`) the link waits 1 s and 4 s and tries
+again, and the job's own retries try twice more. Before each try, the first too,
+the job reads the newer row again and stops once its choice is spent, so a
+„Nein“ or a link a person gave since the job read the row is neither overridden
+nor joined by a second one. A request that timed out or met a 5xx reads the
+newer document's links back, and finishes as linked when the backend holds the
+pair after all; when those links cannot be read either, the attempt fails and
+the job tries again, without marking the choice, and after its last attempt the
+choice waits out its hour. A pair the backend refuses (400, 409, 422) forgets the
+choice: the file stays uploaded and its suggestion asks, as without a choice. A
+404, 5xx or timeout on the last attempt whose links could be read is marked
+(`revisionLinkFailedAt`), and a
+choice still waiting an hour after it was made (`chosenAt`, written with it, so a
+replace upload onto an older row counts from its own upload;
+`CHOICE_OUTLIVES_ITS_JOB_MS`, longer than the job and its retries take) counts
+the same: the plan's one line
+asks for it instead of a suggestion: „Als neue Fassung von „EG“ abgelegt, aber
+noch nicht verknüpft. Verknüpfen?“ (`basis: 'upload'`, `revisionQuestionOf`,
+`bff/documents/revision-question.ts`). When the chosen document can no longer be
+asked about (archived, or the person cannot write both), the line falls back to
+the suggestion. When the pair is already linked, because the backend kept a link
+whose answer the job never read, the question finishes it as the job would have
+(`finishChosenRevision`: the older one replaced and its number floor handed on,
+the choice spent, the new Fassung told; each step is safe to run twice) and asks
+nothing. „Ja“ links it as any answer does, and a link by hand
+spends the choice. Every link, by hand or chosen at upload, hands the older
+document's highest Anmerkung number to the newer one as its floor
+(`keepNumbersAboveReplaced` from `markSuperseded`), so a carried Anmerkung keeps its
+number there ([numbers](../design/document-workspace/anmerkungen.md#the-draft)). A link the upload made tells people as a link by
+hand does (`announceChosenRevision`, `bff/documents/revision-notify.ts`): the
+comparison runs and the inbox row follows it. When the upload's batch cannot be
+read for whom it tells, it tells as an upload outside a batch does.
 
 A suggestion carries `of`, `confidence`, `reason` (German, at most 160
 characters), `basis` (`title_block`, `name`, `content` or `sheet`), `dismissed` and
@@ -639,6 +674,14 @@ name, each labelled as what it is.
   several, or on another document): `openMarks`, `marksRevision` and the
   `variant` that picks the words (`openMarksFacts`). Each is carried on in the
   Prüfansicht ([`document-annotations.md`](document-annotations.md#a-mark-goes-on-with-a-new-fassung)).
+  Only open Anmerkungen count: a `change` row the comparison wrote is none
+  (`isOpenItem`, `lib/annotations/types.ts`).
+- **Where it leads, and when it is read.** The row, and
+  `document.fire_rating_changed`, open the newer document with its change list
+  (`?review=1&changes=1`, `shareableTarget` in `lib/inbox/targets.ts`). Opening
+  that document in the one view reads the person's rows of both types for it
+  (`POST /api/inbox/read` with `revisionOpened: true`, `markRevisionReadFor`);
+  rows on its Anmerkungen stay until each is opened.
 - **Who, for a quiet upload.** The upload batch that brought the newer
   document can narrow that to the mark participants alone
   (`upload_batches.revision_notice = 'marks_only'`, migration 0195):
@@ -756,9 +799,9 @@ no switch and no model: the comparison is geometry only, from the two files.
    this stays rare. The rerun and the backfill's copy lock the pair's
    comparison row first, so neither writes over a link the other just set.
    Until the review panel reads these rows, each change is also written as an
-   item, shared with every guest of the round, numbered after the highest
-   number the sheet's earlier documents gave (`sheetNumberFloor`), and written
-   once (`found_in`,
+   item, shared with every guest of the round, numbered from 1,000,001
+   (`CHANGE_NUMBERS_FROM`, `bff/annotations/anmerkung-numbers.ts`) so it takes no
+   number of the sheet's Anmerkungen, and written once (`found_in`,
    `found_at`, or a place an Anmerkung's change holds in `revision_changes`,
    `writtenFindings`), whatever reruns.
 5. **A failed page.** The panel says why and that nothing is listed or pinned.
@@ -789,8 +832,9 @@ The one document view reads the same response and shows it on the plan instead
 of as items. The job still writes each change as a numbered change item (kind
 `change`), and the view keeps those items off the plan's pins, its Anmerkungen
 list and the counts it shows (`changeItems: false` on `useDocumentReview`).
-`tallied`, the counts it hands the file list, still counts them, and they take
-numbers the Anmerkungen then skip. A link to a change item opens the change that
+`tallied`, the counts it hands the file list, leaves them out as well, and they
+are numbered from 1,000,001 (`CHANGE_NUMBERS_FROM`), so they take no Anmerkung
+number. A link to a change item opens the change that
 item was written for (`ChangeView.annotationId`, `usePlanChanges`). Each change
 of an aligned page is a mark over its `newerBox`, its `inkBefore` drawn once it is opened, red
 only for a `fire_rating` guard (`document-view/change-marks.tsx`). Its label

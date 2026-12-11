@@ -90,7 +90,8 @@ export const collaborationOperations = [
     summary: 'Mark inbox items read',
     description:
       'Marks read by `itemIds` (from inbox-list), or everything with `{ all: true }`, or the news on one document ' +
-      'annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`). ' +
+      'annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), ' +
+      'or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). ' +
       'Returns the recomputed badge count.',
     method: 'POST',
     path: '/api/inbox/read',

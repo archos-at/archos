@@ -374,6 +374,20 @@ export async function announceSettledVersions(
   }
 }
 
+export async function announceChosenRevision(organizationId: string, newer: Document, olderId: string): Promise<void> {
+  const effectsOf = await settleEffectsOf(organizationId, [newer]).catch((error: unknown) => {
+    console.warn(`[revision-notify] could not read the upload batch of ${newer.id}; it tells as an upload outside a batch:`, error)
+    return null
+  })
+  await announceNewRevision({
+    organizationId,
+    actorUserId: newer.createdBy,
+    newerId: newer.id,
+    olderId,
+    audience: (effectsOf?.(newer) ?? DEFAULT_UPLOAD_BATCH_EFFECTS).revisionNotice,
+  })
+}
+
 async function settleEffectsOf(
   organizationId: string,
   documents: readonly Document[]

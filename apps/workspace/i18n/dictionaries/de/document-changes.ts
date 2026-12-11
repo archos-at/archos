@@ -73,6 +73,7 @@ export const documentChanges: typeof en.documentChanges = {
   link: {
     question: 'Neue Fassung von „{name}“?',
     questionSet: 'Neue Fassungen von „{name}“ und {count, plural, one {# weiterem Blatt} other {# weiteren Blättern}}?',
+    chosen: 'Als neue Fassung von „{name}“ abgelegt, aber noch nicht verknüpft. Verknüpfen?',
     yes: 'Ja',
     no: 'Nein',
     failed: 'Konnte nicht gespeichert werden. Bitte erneut versuchen.',

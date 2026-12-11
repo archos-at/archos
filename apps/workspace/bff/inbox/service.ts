@@ -29,6 +29,7 @@ export {
   markMarksSetReadFor,
   markRead,
   markResourceItemsReadFor,
+  markRevisionReadFor,
   markUnread,
   unarchiveAll,
   unarchiveItem,
