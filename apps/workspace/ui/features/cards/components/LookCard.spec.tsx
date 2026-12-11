@@ -54,6 +54,19 @@ describe('LookCard', () => {
     expect(reference).toHaveTextContent('Laufbreite 1,10 m')
   })
 
+  test('draws a place the answer names as a shown place under its letter, which the page glows with', () => {
+    const [named] = parsed([
+      { origin: 'answer', letter: 'A', page: 2, scope: 'point', point: [0.4, 0.5] },
+    ])
+    render(<LookCard document={DOCUMENT} items={[named]} />)
+    const item = screen.getByTestId('look-item')
+    expect(item).toHaveAttribute('data-origin', 'answer')
+    expect(item).toHaveTextContent('Shown on p. 2')
+    expect(item).toHaveTextContent('A')
+    expect(lookItemPlace(DOCUMENT, named).label).toBe('A')
+    expect(screen.queryByRole('button', { name: 'Explanation' })).toBeNull()
+  })
+
   test('folds the explanation, and opens it on a press: the question, the reading, marked as read', async () => {
     const user = userEvent.setup()
     render(<LookCard document={DOCUMENT} items={ITEMS} />)

@@ -1812,7 +1812,7 @@
   "ui/features/chat/lib/answer-meta-cards.spec.ts": 24,
   "ui/features/chat/lib/answer-round-machine.spec.ts": 438,
   "ui/features/chat/lib/answer-trails.spec.ts": 531,
-  "ui/features/chat/lib/canvas-bridge-clamp.spec.ts": 20,
+  "ui/features/chat/lib/canvas-bridge-region.spec.ts": 20,
   "ui/features/chat/lib/citation-binding-contract.spec.ts": 19,
   "ui/features/chat/lib/citation-peek.spec.ts": 490,
   "ui/features/chat/lib/citation-wire-contract.spec.ts": 23,

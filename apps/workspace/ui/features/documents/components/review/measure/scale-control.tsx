@@ -275,12 +275,14 @@ export function ScaleControl({
   page,
   estimatedRatio = null,
   chip = false,
+  label,
 }: {
   calibration: ReviewCalibration
   page: number
   estimatedRatio?: number | null
   /** In the pill: "1:100", or "1:100 not confirmed" in warning (v4). */
   chip?: boolean
+  label?: string
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -312,11 +314,12 @@ export function ScaleControl({
         <PopoverTrigger asChild>
           <ToolbarTextButton data-testid="scale-button" className={cn(chip && 'text-muted-foreground gap-1 px-1.5', chip && unconfirmed !== null && 'text-warning')}>
             {chip && unconfirmed !== null && <TriangleAlert className="size-3.5" aria-hidden />}
-            {unconfirmed !== null
-              ? t(`review.measure.scale.${chip ? 'chip' : 'button'}.estimated`, {
-                  ratio: `1:${formatScaleRatio(unconfirmed, locale)}`,
-                })
-              : calibration.labelFor(page, chip ? 'chip' : 'button')}
+            {label ??
+              (unconfirmed !== null
+                ? t(`review.measure.scale.${chip ? 'chip' : 'button'}.estimated`, {
+                    ratio: `1:${formatScaleRatio(unconfirmed, locale)}`,
+                  })
+                : calibration.labelFor(page, chip ? 'chip' : 'button'))}
           </ToolbarTextButton>
         </PopoverTrigger>
         {anchor.shown && <PopoverAnchor virtualRef={anchor.virtualRef} />}

@@ -173,7 +173,7 @@ describe('opening it', () => {
 
   it('reuses the open document without reading it again, and brings a hidden peek back', async () => {
     answerWith(ROW)
-    useFilePreviewStore.setState({ file: { id: DOC } as FileItem, mode: 'peek', hidden: true })
+    useFilePreviewStore.setState({ file: { id: DOC, filename: 'Bescheid.pdf' } as FileItem, mode: 'peek', hidden: true })
 
     await expect(showDocumentBeside(DOC, { projectId: 'p1' })).resolves.toBe(true)
 

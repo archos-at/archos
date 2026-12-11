@@ -21,7 +21,7 @@ In a project chat that already has a file attached, **Dateien verwalten** also o
 
 Every way of uploading takes several files at once.
 
-In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen. Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
+In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens it as a page over the Ablage, with the rail still beside it; on a phone it fills the screen. „← Ablage“ at the start of its head takes you back (see [The open document](#the-open-document)). Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
 
 ### Folders
 
@@ -122,7 +122,7 @@ Files render as cards in a responsive grid. Each card shows:
 - the file name and, when ingestion generated one, a one-line **AI description**
 - a tinted **extension chip** (PDF, DOCX, …), the file size and a relative upload time
 - an **ingestion status badge** only while the document is not yet citable (Wartet / Wird gelesen / Durchsuchbar / Fehlgeschlagen / held back) — failed cards show the failure reason inline. A citable document carries no badge on its card; the list view's status column names every state, „Zitierbar“ included
-- what is **still open on its pages**, when anything is: a small chip under the size and date that says how many Anmerkungen are open (from every Fassung), how many of those are yours, and how many of ARCHOS's proposals nobody has decided on yet, „2 offen · 1 für Sie · 12 Vorschläge“. A proposal is not counted as open until someone takes it over, as in Offene Punkte and the Protokoll. Pointing at it shows the whole sentence, „2 offene Anmerkungen, 1 für Sie und 12 Vorschläge von ARCHOS“. Pressing it opens the document in the Prüfansicht. The list view shows the same beside the name
+- what is **still open on its pages**, when anything is: a small chip under the size and date that says how many Anmerkungen are open (from every Fassung), how many of those are yours, and how many of ARCHOS's proposals nobody has decided on yet, „2 offen · 1 für Sie · 12 Vorschläge“. A proposal is not counted as open until someone takes it over, as in Offene Punkte and the Protokoll. Pointing at it shows the whole sentence, „2 offene Anmerkungen, 1 für Sie und 12 Vorschläge von ARCHOS“. Pressing it opens the document. The list view shows the same beside the name
 
 The last tile of the grid is a dashed **upload card** listing the actually accepted file types and the size limit; drag-and-drop anywhere on the workspace also works. A file dropped on another project page, such as Settings or Members, opens Files and is uploaded there; the chat, the research page and the intake keep their own drop targets.
 
@@ -143,17 +143,17 @@ Semantic results arrive in whichever view you are in. In the detail view the ran
 A Jour fixe goes through the project, not one sheet at a time. **Offene
 Punkte** in the Ablage header (on a phone, in the header's ⋯) opens one page
 with every open Anmerkung on the project's documents, grouped by document. Each
-row reads like a row of the Prüfansicht's list: the number, what the mark says,
-its kind and page, who set it, who is responsible, how many answers it has and
-its Frist. Pressing a row opens that document in the Prüfansicht at the mark;
-**Prüfansicht öffnen** beside a document's name opens its whole review. Closing
-the review brings you back to Offene Punkte with your filters, and the list
-shows what you closed there as closed. A mark opened from the Postfach returns
+row says the number, what the mark says, its kind and page, who set it, who is
+responsible, how many answers it has and its Frist. Pressing a row opens that
+document with the mark's thread open beside it on its page; pressing a
+document's name opens the document. Closing the document brings you back to
+Offene Punkte with your filters, and the list shows what you closed there as
+closed. A mark opened from the Postfach returns
 to the Postfach the same way.
 
 Two filters answer the meeting's questions:
 
-- **Zuständig: Für Sie** keeps the marks you are responsible for, as **Für Sie** does in the Prüfansicht.
+- **Zuständig: Für Sie** keeps the marks you are responsible for.
 - **Frist: Überfällig** keeps the marks whose Frist has passed; **Bald** those
   due today or in the next seven days.
 
@@ -163,7 +163,7 @@ holds every word you typed („berger brandschutz“). It searches the marks loa
 so far (a project with many opens on its first 50; **Weitere laden** under the
 list brings more, and they are searched too), together with the filters. The
 search stays in the page's address (`?q=`) as the filters do, so a reload or
-the way back from the Prüfansicht keeps it. When nothing matches the page says
+the way back from a document keeps it. When nothing matches the page says
 so („Kein offener Punkt passt zu „statik““) with **Suche leeren**; Escape in
 the field clears it too. The Protokoll follows the filters, not the search. On
 a phone there is no search on this page.
@@ -518,8 +518,9 @@ User uploads file
 
 ## The "Read by ARCHOS" Panel
 
-The preview pane leads with a **Read by ARCHOS** panel showing what ingestion
-extracted from the document (the compact peek of a cited source leaves it out):
+The document's **Details** (the word „Details“ in its head) lead with a **Read by
+ARCHOS** panel showing what ingestion extracted from the document (the compact
+peek of a cited source leaves it out):
 
 - the one-sentence **AI summary** that grounds the agent's answers
 - key-value rows from real metadata only: detected **document type** (first
@@ -565,8 +566,9 @@ rows, the raw preview, and download — unchanged behavior.
 A document goes through states: a drawing gets an index, a report is revised, a
 file is re-exported. ARCHOS shows all of it in **one section** of the file's
 preview, „Fassungen und Freigabe“, directly under what ARCHOS made of the
-document. It answers three questions: which Fassung is this, is it the one
-answers come from, and what happened before.
+document. Every document's Details have it, a single upload too („Fassung 1“).
+It answers three questions: which Fassung is this, is it the one answers come
+from, and what happened before.
 
 ### The header: where the document stands
 
@@ -613,8 +615,8 @@ Fassung. Once you close it, it stays closed.
 
 When Anmerkungen are still open on the document, **Freigeben** says so before
 you sign, and ARCHOS's proposals nobody took over apart from them: „2 offene
-Anmerkungen und 12 Vorschläge von ARCHOS – trotzdem freigeben?“, with **In der
-Prüfansicht öffnen** beside it. If the Anmerkungen are still loading, or
+Anmerkungen und 12 Vorschläge von ARCHOS – trotzdem freigeben?“, with **Auf der
+Seite zeigen** beside it, which opens the first of them on its page. If the Anmerkungen are still loading, or
 could not be read, it says that instead, so silence always means nothing is
 open. It does not stop you: whether an open point stands in the way of a
 release is yours to decide.
@@ -679,8 +681,8 @@ on documents earlier stay where they are, to take over or dismiss.
 
 ### Anmerkungen from an earlier Fassung, and the Protokoll
 
-In the Prüfansicht of the current Fassung, the list keeps what is still open
-from before: „Offen aus früheren Fassungen“ for marks set on an earlier upload
+Under the Anmerkungen in **Details** of the current Fassung stands what is
+still open from before: „Offen aus früheren Fassungen“ for marks set on an earlier upload
 under the same name, and „Aus Fassung „…““ for marks of the document this one
 replaces. Each can be carried on to the current Fassung, one by one or all at
 once.
@@ -694,8 +696,8 @@ where ARCHOS's answer is shown too. ARCHOS checks only when you ask, never on it
 own when a new Fassung arrives. The question and ARCHOS's summary stay in your
 conversation about the document (**Gespräch** in the header).
 
-**Anmerkungen exportieren** in the ⋯ menu downloads the Anmerkungen as PDF, Word
-or Markdown. **Im Projekt ablegen** in the same menu, there when you may add
+**Anmerkungen exportieren** under the Anmerkungen in **Details** downloads them
+as PDF, Word or Markdown. **Im Projekt ablegen** in the same menu, there when you may add
 files to the document's folder, files it as a document of the project instead, with the choices you made (open only, or resolved ones
 too), named „Anmerkungen – Grundriss EG – 2026-10-18.pdf“ and put in the folder of
 the document it is about, so it is as restricted as that document. The notice
@@ -757,6 +759,58 @@ How it works underneath, from upload to answer:
 
 ## Viewing and Downloading Documents
 
+### The open document
+
+Every document opens in one view, whether it fills the page or stands beside a
+conversation; only its width differs. The head holds the way back („← Ablage“,
+or „← Chat“ when you came from one), the name, **ARCHOS fragen**, **Details**,
+the `⋯` menu (Herunterladen, In neuem Tab öffnen, Link kopieren, Umbenennen,
+Löschen) and ×. Under it is the document itself. A line above the document
+speaks only when ARCHOS cannot quote it yet: while it is read, when reading
+failed and when the content check held it back, the last two with „Details“ to
+see why.
+
+**Details** are closed when a document opens, at every width, and closed again
+for the next one. On a wide view they stand beside the document; on a narrow one
+they rise from the bottom over it. Escape or × closes them.
+
+**Anmerkungen and measuring happen on the document itself.** There is no second
+screen for them. The pins of a document's Anmerkungen stand on its pages; press
+one and its thread opens beside it (on a narrow view, from the bottom). In the
+bar under the document, **Anmerkung** takes a pin in hand: press where it goes
+and write. On a drawing **Messen** stands beside it, and **Räume**: a click
+inside a room gives its outline, area and perimeter. Escape puts back one thing
+at a time: Details when you are in them, what you were writing, the step of a
+scale you are setting and then its panel, the points you measured, the tool, the
+open thread. **Details** list every open Anmerkung;
+pressing one shows it on its page.
+A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
+the document at that Anmerkung.
+
+**Messen works the moment a drawing opens.** Two clicks make a length; Enter or
+a double click ends it (on a tablet, „Fertig“ at the value). Three or more
+points make an area, and so does a click back on the first point. The value
+stands at the line until the next measurement starts: „Als Anmerkung“ beside it
+writes the value into an ordinary Anmerkung at that place, and ✕ drops it.
+Nothing else keeps a measurement. A „≈“ before the value, and the one line
+„Maßstab prüfen“ above the plan, say the scale is in doubt; the line shows the
+page's scale and sets it from a length you know.
+
+**A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
+current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:
+both open the round with its people, its due date and its guest links. Where
+your office meets over its drawings, a running round's ⋯ also offers „Jour fixe
+starten“ and „Protokoll erstellen“. While the Jour fixe runs, its bar takes the
+place of the tools over the plan (J and K step to the next and the previous
+item), each Anmerkung's card records what was decided, and the header says who
+is there.
+
+**Beside a conversation** the document starts at 320 px; a drawing starts at
+480 px, so there is room to measure. Drag the edge between 280 px and 960 px; the
+width is kept for next time. ⤢ opens the document as a page, and closing that
+page brings it back beside the conversation. On a phone there is no measuring:
+everything else of a drawing stays.
+
 The list view (`file-list-view.tsx`) shows each document with:
 
 - **Filename** (truncated if long)
@@ -769,11 +823,10 @@ The list view (`file-list-view.tsx`) shows each document with:
 
 A JPG, PNG or WebP opens like a one-page PDF: zoom in and move around in it
 (the + and − in the bar under it, a pinch, or a double tap), and set
-Anmerkungen on it with **Anmerken** or in the **Prüfansicht**, exactly as on a
-plan. Its Anmerkungen show up wherever a PDF's do: the open count on its card,
+Anmerkungen on it with **Anmerkung**, exactly as on a plan. Its Anmerkungen show up wherever a PDF's do: the open count on its card,
 Offene Punkte, the Protokoll, and ARCHOS can answer and set them. A phone photo
 taken in portrait stands upright, for you and for ARCHOS alike. Other pictures
-(GIF, BMP, SVG, TIFF) keep the plain preview.
+(GIF, BMP, SVG, TIFF) show as the picture itself.
 
 ### Word, Excel and PowerPoint files
 

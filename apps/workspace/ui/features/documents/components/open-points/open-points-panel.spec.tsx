@@ -109,7 +109,7 @@ describe('OpenPointsPanel', () => {
     expect(rows[0]).toHaveTextContent('Fluchttür zu schmal')
     expect(rows[0]).toHaveTextContent('Bernd Huber')
     expect(rows[0]).toHaveTextContent('Page 2')
-    const whole = within(documents[1]).getByRole('link', { name: 'Open the review of “Schnitt A-A.pdf”' })
+    const whole = within(documents[1]).getByRole('link', { name: 'Open “Schnitt A-A.pdf”' })
     expect(whole.getAttribute('href')).toContain('/app/projects/proj_1/files?doc=doc_b&review=1')
     expect(backOf(whole.getAttribute('href'))).toBe(HERE)
   })

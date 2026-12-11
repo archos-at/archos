@@ -11,12 +11,14 @@ import type {
   DocumentLifecyclePermission,
   DocumentVersionState,
 } from '@/lib/documents/lifecycle-types'
+import { inferDocumentKind, isDrawingKind } from '../document-kind'
 
 export type FilePreviewMode = 'modal' | 'peek' | 'expanded'
 
 export const FILE_PEEK_WIDTH_MIN = 280
 export const FILE_PEEK_WIDTH_MAX = 960
 export const FILE_PEEK_WIDTH_DEFAULT = 320
+export const FILE_PEEK_WIDTH_DRAWING = 480
 
 const FILE_PEEK_LANDSCAPE_SHARE = 0.45
 
@@ -51,6 +53,11 @@ function persistPeekWidth(width: number): void {
   } catch {
     // Storage unavailable — the width still holds for this session.
   }
+}
+
+export function peekWidthFor(file: Pick<FileItem, 'filename' | 'contentType' | 'tags'>, width: number): number {
+  const drawing = isDrawingKind(inferDocumentKind({ filename: file.filename, contentType: file.contentType, tags: file.tags }))
+  return drawing ? clampPeekWidth(Math.max(width, FILE_PEEK_WIDTH_DRAWING)) : width
 }
 
 export function isFilePeekVisible(state?: {
@@ -110,10 +117,6 @@ interface FilePreviewState {
   handoff: boolean
   peekWidth: number
   context: FilePreviewContext
-  peekDetails: boolean
-  setPeekDetails: (open: boolean) => void
-  peekFullScreen: (() => void) | null
-  setPeekFullScreen: (fullScreen: (() => void) | null) => void
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
   peek: () => void
   expand: () => void
@@ -135,10 +138,6 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   handoff: false,
   peekWidth: FILE_PEEK_WIDTH_DEFAULT,
   context: {},
-  peekDetails: false,
-  setPeekDetails: (peekDetails) => set({ peekDetails }),
-  peekFullScreen: null,
-  setPeekFullScreen: (peekFullScreen) => set({ peekFullScreen }),
 
   open: (file, mode, context) =>
     set({
@@ -146,7 +145,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       mode,
       hidden: false,
       viewerTarget: null,
-      peekDetails: false,
+      peekWidth: mode === 'peek' ? peekWidthFor(file, get().peekWidth) : get().peekWidth,
       context: { ...get().context, ...context },
     }),
 
@@ -157,8 +156,10 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   endHandoff: () => set({ handoff: false }),
 
   peek: () => {
-    if (!get().file) return
-    set({ mode: 'peek', hidden: false })
+    const { file, mode, hidden, peekWidth } = get()
+    if (!file) return
+    const arriving = mode !== 'peek' || hidden
+    set({ mode: 'peek', hidden: false, peekWidth: arriving ? peekWidthFor(file, peekWidth) : peekWidth })
   },
 
   expand: () => {
