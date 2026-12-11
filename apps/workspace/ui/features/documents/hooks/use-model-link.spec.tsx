@@ -113,7 +113,7 @@ describe('useModelLink', () => {
   it('strips the link down to ?doc=<id> once the model is open', () => {
     linkTo({ model: 'Haus-A.ifc', storey: 'OG' }, '&doc=doc-1')
     const { rerender } = renderHook(({ openId }: { openId: string | null }) => useLink([LISTED], openId, vi.fn()), {
-      initialProps: { openId: null },
+      initialProps: { openId: null as string | null },
     })
     expect(routerReplace).not.toHaveBeenCalled()
     rerender({ openId: 'doc-1' })
