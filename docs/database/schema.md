@@ -1791,9 +1791,11 @@ run, and a person can take the move back
 | `carry_declined_to` | `uuid` | | the Fassung a person took the mark back from; the next arrival there leaves it |
 | `carry_undone` | `boolean` | not null, default false | a copy a person took back: dismissed, kept with its thread and its `carried_from_id`; `uniq_document_annotations_carried_from` now skips it, so its original may be carried again |
 
-The two checks are added `NOT VALID` and validated in a statement of their
-own, so the table is not read under the `ACCESS EXCLUSIVE` lock the `ADD`
-takes. The down is a hand-run rollback only: it unlinks the copies taken back
+The two checks are added `NOT VALID`: the columns are new and null on every
+row, so no row can break them, and the table is not read under the
+`ACCESS EXCLUSIVE` lock the `ADD` takes. A `VALIDATE` in the same file would
+not help: `drizzle-kit migrate` runs every pending migration in one
+transaction, which holds that lock until it commits. The down is a hand-run rollback only: it unlinks the copies taken back
 (`carried_from_id` null, losing their link to the source), restores the unique
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.

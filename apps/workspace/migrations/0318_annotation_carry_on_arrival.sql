@@ -9,15 +9,12 @@ ALTER TABLE "document_annotations"
   DROP CONSTRAINT IF EXISTS document_annotations_carry_place_known,
   DROP CONSTRAINT IF EXISTS document_annotations_carry_before_shape;
 --> statement-breakpoint
+-- NOT VALID: the columns are new and null on every row; drizzle runs all pending migrations in one transaction, so a VALIDATE here would still scan under this lock.
 ALTER TABLE "document_annotations"
   ADD CONSTRAINT document_annotations_carry_place_known
     CHECK ("carry_place" IS NULL OR "carry_place" IN ('placed', 'unchecked', 'sheet_gone')) NOT VALID,
   ADD CONSTRAINT document_annotations_carry_before_shape
     CHECK ("carry_before" IS NULL OR jsonb_typeof("carry_before") = 'object') NOT VALID;
---> statement-breakpoint
-ALTER TABLE "document_annotations" VALIDATE CONSTRAINT document_annotations_carry_place_known;
---> statement-breakpoint
-ALTER TABLE "document_annotations" VALIDATE CONSTRAINT document_annotations_carry_before_shape;
 --> statement-breakpoint
 -- A copy a person took back stays, dismissed with its thread, and no longer holds its source's one carry.
 DROP INDEX IF EXISTS "uniq_document_annotations_carried_from";
