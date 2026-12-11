@@ -1,6 +1,7 @@
 import type { Translator } from '@/i18n'
 import { citedLoci, type CitedDocument, type CitationLocus } from '../../../lib/citations'
 import { documentShortName } from '../../../lib/document-names'
+import { locusLabel } from '../../../lib/derivation-basis'
 import { type AnswerDegradation, type DeepResearchCutoff } from '../../../lib/turn-events'
 import { type FanCard } from '../../../lib/retrieval-rounds'
 
@@ -77,7 +78,10 @@ const foldName = (slot: FanCard): string =>
     : documentShortName(slot.name, slot.title)
 
 const foldLocus = (slot: FanCard, t: Translator): string | undefined => {
-  if (slot.loci) return slot.loci[0]?.detail
+  if (slot.loci) {
+    const detail = slot.loci[0]?.detail
+    return detail ? locusLabel(t, detail) || undefined : undefined
+  }
   return slot.card ? foldLocusLabel(slot.card, t) : undefined
 }
 

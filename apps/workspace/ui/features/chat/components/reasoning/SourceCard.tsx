@@ -35,14 +35,17 @@ const RoundLoci: FC<{ loci: RoundLocus[]; marked: boolean; repeatLabel: string }
   repeatLabel,
 }) => {
   const t = useTranslations(chatCopy)
-  const named = loci.filter((locus) => locus.detail)
+  const named = loci.flatMap((locus) => {
+    const label = locus.detail ? locusLabel(t, locus.detail) : ''
+    return label ? [{ label, repeat: locus.repeat }] : []
+  })
   if (named.length === 0) return null
   return (
     <span className="tabular-nums">
       {named.map((locus, i) => (
-        <Fragment key={`${locus.detail}-${i}`}>
+        <Fragment key={`${locus.label}-${i}`}>
           {i > 0 && ', '}
-          {locusLabel(t, locus.detail!)}
+          {locus.label}
           {marked && locus.repeat && (
             <span className="text-muted-foreground italic"> ({repeatLabel})</span>
           )}
@@ -80,7 +83,7 @@ export const SourceCard: FC<{
   const edition = documentEdition(fileName, doc.title)
   const named = edition ? { ...doc, title: documentShortName(fileName, doc.title) } : doc
   const location = loci
-    ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail)] : [])).join(', ')
+    ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail)] : [])).filter(Boolean).join(', ')
     : (documentLocation(t, doc) ?? '')
   const locationDetail = loci ? undefined : documentLocationDetail(t, doc)
 

@@ -6,7 +6,6 @@ import { Download, ExternalLink, FileSearch, FolderOpen, History, Link2 } from '
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -56,6 +55,9 @@ const BindingStatusChip: FC<{ status?: string }> = ({ status }) => {
     </span>
   )
 }
+
+export const sameWords = (a: string | undefined, b: string): boolean =>
+  !!a && a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
 
 export const PEEK_ACTION_CLASSES = cn(
   'inline-flex items-center gap-1 rounded-control text-xs font-medium outline-none hover:underline pointer-coarse:min-h-11',
@@ -147,22 +149,8 @@ export const CitationOpenButton: FC<{
   tint: CitedDocument['tint']
   onOpen: () => void
   className?: string
-  primary?: boolean
-}> = ({ tint, onOpen, className, primary = false }) => {
+}> = ({ tint, onOpen, className }) => {
   const t = useTranslations(chatCopy)
-  if (primary) {
-    return (
-      <Button
-        type="button"
-        onClick={onOpen}
-        data-citation-open=""
-        className={cn('w-full gap-2', className)}
-      >
-        <FileSearch aria-hidden="true" className="size-4" />
-        {t('citationPeek.openAtPage')}
-      </Button>
-    )
-  }
   return (
     <button data-attr="chat-open"
       type="button"
@@ -247,17 +235,15 @@ export const CitationPeek: FC<CitationPeekProps> = ({
   const sheet = presentation === 'sheet'
   const regions = citation.locus?.regions
   const thumbnailPage = refPage(citation)
+  const kindLabel = t(isPrecedent(doc, projectId) ? 'sourcePreview.kinds.praezedenz' : `sourcePreview.kinds.${doc.kind}`)
+  const laneLabel = sameWords(doc.laneLabel, kindLabel) ? undefined : doc.laneLabel
 
   return (
     <div className={sheet ? 'space-y-3' : 'space-y-2'} data-presentation={presentation}>
       {/* What kind of source this is — the answer to "can I rely on it?" */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <SourceSignalChip signal={tint}>
-          {t(isPrecedent(doc, projectId) ? 'sourcePreview.kinds.praezedenz' : `sourcePreview.kinds.${doc.kind}`)}
-        </SourceSignalChip>
-        {doc.laneLabel && (
-          <span className="text-xs font-medium text-muted-foreground">{doc.laneLabel}</span>
-        )}
+        <SourceSignalChip signal={tint}>{kindLabel}</SourceSignalChip>
+        {laneLabel && <span className="text-xs font-medium text-muted-foreground">{laneLabel}</span>}
         <BindingStatusChip status={doc.bindingStatus} />
       </div>
 
@@ -273,6 +259,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
           page={thumbnailPage}
           regions={regions}
           color={`var(--source-${tint})`}
+          wide={sheet}
         />
       )}
 
@@ -309,7 +296,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
             as="p"
             style={{ color: `var(--source-${tint}-text, var(--muted-foreground))` }}
           >
-            {t('sourcePreview.citedPassage')}
+            {t(citation.locus?.reading ? 'sourcePreview.readPassage' : 'sourcePreview.citedPassage')}
           </SectionLabel>
           <p
             className={cn(
@@ -333,9 +320,6 @@ export const CitationPeek: FC<CitationPeekProps> = ({
         </p>
       )}
 
-      {/* The one thing a thumb wants next, before the secondary actions. */}
-      {sheet && onOpen && <CitationOpenButton tint={tint} onOpen={onOpen} primary />}
-
       {/* A source with nothing to open is said in a sentence, never as a row that
           looks like a disabled control: it used to read as a row that could not
           open beside the copy buttons, a dead action on the one source the
@@ -347,7 +331,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
       )}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2">
-        {onOpen && !sheet && <CitationOpenButton tint={tint} onOpen={onOpen} />}
+        {onOpen && <CitationOpenButton tint={tint} onOpen={onOpen} />}
         {onDownload && !onOpen && (
           <PeekDownloadButton tint={tint} onDownload={onDownload} pending={downloadPending} />
         )}

@@ -14,6 +14,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { Quote } from '@/components/ui/quote'
 import type { AnswerCard } from '@/shared/cards/schemas'
+import { lookItemColor, lookItemShown as shown } from '@/shared/cards/look'
 import { CARD_SHELL } from './card-chrome'
 
 type LookCardData = Extract<AnswerCard, { type: 'look' }>
@@ -37,11 +38,6 @@ export const lookItemPlace = (document: LookCardData['document'], item: LookItem
   revisionId: item.revision_id ?? null,
   label: item.origin === 'answer' ? (item.letter ?? null) : item.origin === 'reference' ? (item.label ?? null) : null,
 })
-
-const shown = (origin: LookItem['origin']): boolean => origin === 'reference' || origin === 'answer'
-
-export const lookItemColor = (shelf: 'stored' | 'base' | undefined, origin: LookItem['origin']): string =>
-  shown(origin) ? 'var(--paper-ink)' : `var(--source-${shelf === 'base' ? 'law' : 'project'})`
 
 const placeWords = (t: Translator, item: LookItem): string | null => {
   if (item.frame === 'image' && item.image_index != null) return t('cards.look.embeddedImage', { index: item.image_index + 1 })

@@ -26,6 +26,8 @@ export interface AccessChipProps {
   sharedWith?: number
   size?: 'sm' | 'md'
   className?: string
+  /** Where the chip may stand as its glyph alone: the label's class, and the chip then names itself on hover. */
+  labelClassName?: string
 }
 
 const ICONS: Record<'private' | 'shared' | 'project' | 'organization', LucideIcon> = {
@@ -40,6 +42,7 @@ export function AccessChip({
   sharedWith = 0,
   size = 'sm',
   className,
+  labelClassName,
 }: AccessChipProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
 
@@ -65,9 +68,12 @@ export function AccessChip({
       variant={state === 'private' ? 'muted' : 'outline'}
       size={size}
       className={cn('font-medium', className)}
+      title={labelClassName ? label : undefined}
     >
       <Icon aria-hidden />
-      {label}
+      <span className={labelClassName} data-testid="access-chip-label">
+        {label}
+      </span>
     </Chip>
   )
 }

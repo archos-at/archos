@@ -501,6 +501,20 @@ marker, a mention pill, a prose link) cannot reach 44px without stealing its
 neighbour's taps, which is why WCAG 2.5.8 exempts it. Those still grow to at
 least the line box they sit in.
 
+**A row of 44px targets wraps; it is never cut off.** At 280px a chat
+answer's footer has room for four of them, so its actions are a `flex-wrap`
+row capped at the column (`max-w-full`), each label kept on one line
+(`whitespace-nowrap`), and the divider travels with the thumbs so it never
+ends a line (`answer-footer.tsx`). Beside a plan at 301px the row ran past the
+seam (QA, 2026-12-11).
+
+**A list under a field is a popover, not a child.** The review's @ list is
+portaled (`composer.tsx`): it hangs from the draft card at the card's width,
+flips above when there is no room below, scrolls inside the room it has
+(`--radix-popover-content-available-height`), and keeps focus in the field. As
+a child of the card it covered „Setzen“, ran past the screen's bottom and
+scrolled the typed line away.
+
 **A hover reveal needs a second way in.** `opacity-0 group-hover:opacity-100`
 is an affordance a touch device cannot generate, so the control is present,
 focusable and permanently invisible. Add `pointer-coarse:opacity-100`. The
@@ -654,7 +668,7 @@ trapping, Escape and scroll locking are identical; what differs is intent.
 | `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `task-detail.tsx`, `schedule-detail.tsx`, `skill-detail.tsx` |
 | `PageSheet` | A whole PLACE, independent of wherever the reader is standing. Route-backed, reached from the org nav. | Archiv, chat history |
 | `Popover` | A transient choice attached to the control that opened it. Never a panel with its own header and scroll region. | the `/` command picker, filter menus |
-| `HoverPeekPanel` | A glance at what a reference in running text stands for: hover or focus to see, click or tap to pin, Escape or an outside click to close (`useHoverPopover`). Mounted on first engagement and BESIDE its trigger, never around it, so a page of references costs nothing until one is looked at and the trigger never remounts. | citation chips, `[N]` markers, Herleitung source cards, file references, @-mentions |
+| `HoverPeekPanel` | A glance at what a reference in running text stands for: hover or focus to see, click or tap to pin, Escape or an outside click to close (`useHoverPopover`). Mounted on first engagement and BESIDE its trigger, never around it, so a page of references costs nothing until one is looked at and the trigger never remounts. It stays inside the window: it opens on the side with room, never taller than that side holds, and scrolls inside. | citation chips, `[N]` markers, Herleitung source cards, file references, @-mentions |
 | `Collapsible` | More of THIS row, in place. No scrim, nothing dimmed. | the wizard's „Erweitert", the document lifecycle panel |
 | No overlay | A multi-step flow that owns its section, or a second pane you read the first pane AGAINST. | `ScheduleWizard` inline in Tasks, the file peek |
 | Docked panel (`DockedSplit`) | A panel beside the real page, not an overlay: it is beside the page, never behind anything, and it never draws a copy of what the page shows ([how](../architecture/docked-panels.md)). | the file peek beside the chat |
@@ -1202,16 +1216,20 @@ times stops being a physical cue and becomes texture.
   fails on any shift at 1280 and 390.
 - **The chat's header folds by its column, not by the screen.** `MainLayout`'s
   chat column is the container `chat` (`@container-size/chat`). Under 36rem
-  „Geändert am“ gives way (`@max-xl/chat:hidden`): as a line of its own under
-  the title it hung below the pill beside a plan and read as a stray caption,
-  so the date never runs under „Nur Sie“ and its arrival moves nothing. Under 24rem „Nur Sie“ and „Teilen“ are their glyphs
-  alone, their names kept for screen readers, and the pill keeps 8rem for who
-  can read instead of 12rem: room for the folded pills on a touch screen too:
-  at 301px every sharing state fits, and at 280px with a mouse a chat the whole
-  office reads („Organisation“ and „Teilen“) still fits beside the title's `⋯`.
-  The folded buttons name themselves on hover (`title`). Beside a plan on a 1024px screen
-  the chat column is 301px, where the date ran under „Nur Sie“ (QA, 2026-12-11).
-  `/dev/chat-toolbar?case=narrow` shows the header in a 301px column.
+  „Geändert am“ gives way in a narrow column (`@max-xl/chat:hidden`): as a
+  line of its own under the title it hung below the pill beside a plan and read
+  as a stray caption, so the date never runs under „Nur Sie“ and its arrival
+  moves nothing. Under 24rem the header gives way before the title does: „Nur Sie“, „Projekt“ and „Organisation“ are their glyphs alone (the
+  name kept for screen readers, or on hover), „Teilen“ leaves the right pill
+  for the title's `⋯` menu, and the unseen „Temporär“ mark gives its room back.
+  The pill keeps 6rem for who can read instead of 12rem and never shrinks
+  under 8.5rem, so at 280px with touch, where `⋯` is 44px, the title still has
+  4rem to read. The menu offers „Teilen“ exactly when the header's button is
+  folded away (read at the menu's opening), so it is never in both places.
+  Beside a plan on a 1024px screen the chat column was 301px, where the date
+  ran under „Nur Sie“; at 280px a project-wide chat read „L…“ with a mouse and
+  nothing with touch (QA, 2026-12-11). `/dev/chat-toolbar?case=narrow` shows
+  the header in a 301px column.
 - **Toasts move on Sonner's paths and our clock.** A toast drops in from the
   edge it sits on and leaves through it, and the stack lifts and expands, all
   through Sonner's own CSS transitions, which `globals.css` retimes onto

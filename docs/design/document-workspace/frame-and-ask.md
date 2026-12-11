@@ -36,7 +36,8 @@ it as the page; a chat card or a citation opens it beside the chat. The sidebar
 is the same view, narrower. A source of an answer (its chip, a look's crop, a
 page place in a work list) that is a project document opens the same view at
 the cited page and region: beside the chat when there is one, else in the
-dialog host. A law text of the base knowledge keeps its reader: it is a file of
+dialog host. The view zooms to the region as it does to an answer's letter, and
+marks it in the green of a look's crop, so it reads at a 320 px plan too. A law text of the base knowledge keeps its reader: it is a file of
 the platform's corpus, addressed by name, not an office document the view can
 open. A place on an earlier Fassung, a measured line and a session file keep the
 dialog until the view draws them. A source the reader may not open is refused by
@@ -109,8 +110,10 @@ No other banner, and nothing appears while the person works.
 `reader` and `sideways` checks: what opens (Details, a thread, the room table)
 sits at the side when wide and comes up from the bottom when narrow. The
 sidebar starts at 320 px (`file-preview-store.ts`), goes down to 280 and up to
-960; a drawing opens it wider. Dragging the edge between chat and view gives the
-plan more or less room, and that is all.
+960; a drawing opens it wider, but only as far as the chat keeps 360 px
+(`FILE_PEEK_CHAT_MIN`): on a tablet the 480 px of a drawing left the chat
+270 px. A width the reader dragged to is kept as it is. Dragging the edge between chat and view gives the plan more or less
+room, and that is all.
 
 **Device.** One rule: a phone has no Messen. Everything else stays: reading,
 zoom, pins, Anmerkung and asking; the bar reads „Anmerkung · Fragen“. A tablet
