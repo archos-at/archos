@@ -104,7 +104,7 @@ export async function withThreads(organizationId: string, rows: SelectedRow[]): 
 
 export const carryJoins = (organizationId: string) => ({
   source: and(eq(carriedSource.id, documentAnnotations.carriedFromId), eq(carriedSource.organizationId, organizationId)),
-  copy: and(eq(carriedCopy.carriedFromId, documentAnnotations.id), eq(carriedCopy.organizationId, organizationId)),
+  copy: and(eq(carriedCopy.carriedFromId, documentAnnotations.id), eq(carriedCopy.organizationId, organizationId), eq(carriedCopy.carryUndone, false)),
 })
 
 export async function listDocumentAnnotations(
@@ -201,7 +201,7 @@ export async function listFindingSiblings(
         and(
           eq(documentAnnotations.organizationId, organizationId),
           inArray(documentAnnotations.findingGroupId, [...groups]),
-          sql`NOT EXISTS (SELECT 1 FROM document_annotations later WHERE later.carried_from_id = ${documentAnnotations.id} AND later.organization_id = ${organizationId})`
+          sql`NOT EXISTS (SELECT 1 FROM document_annotations later WHERE later.carried_from_id = ${documentAnnotations.id} AND later.organization_id = ${organizationId} AND NOT later.carry_undone)`
         )
       )
       .orderBy(asc(documentAnnotations.createdAt), asc(documentAnnotations.number))

@@ -3,7 +3,7 @@ import type { AnnotationView } from './types'
 
 type RoundFactsRow = Pick<
   DocumentAnnotationRow,
-  'title' | 'sharedWith' | 'doneBy' | 'doneAt' | 'doneHow' | 'doneIn' | 'sentAt' | 'change' | 'foundIn' | 'foundAt' | 'carryPlace' | 'carryBefore' | 'carryDeclinedTo'
+  'title' | 'sharedWith' | 'doneBy' | 'doneAt' | 'doneHow' | 'doneIn' | 'sentAt' | 'change' | 'foundIn' | 'foundAt' | 'carryPlace' | 'carryBefore' | 'carryDeclinedTo' | 'carryUndone'
 >
 type RoundFactsView = Pick<
   AnnotationView,
@@ -25,6 +25,7 @@ export const noRoundFacts = (): RoundFactsRow => ({
   carryPlace: null,
   carryBefore: null,
   carryDeclinedTo: null,
+  carryUndone: false,
 })
 
 export const noRoundFactsView = (): RoundFactsView => ({

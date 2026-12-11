@@ -74,12 +74,14 @@ export async function undoInPlace(mark: Carried & Pick<DocumentAnnotationRow, 'c
 
 class SourceMovedOn extends Error {}
 
-export async function undoAcross(carried: Carried, sourceId: string): Promise<boolean> {
+export async function undoAcross(carried: Carried, sourceId: string, closedBy: string): Promise<boolean> {
   const { organizationId } = carried
+  const now = new Date()
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
-      const gone = await tx
-        .delete(documentAnnotations)
+      const dismissed = await tx
+        .update(documentAnnotations)
+        .set({ status: 'dismissed', closedBy, closedAt: now, carryPlace: null, carryUndone: true, updatedAt: now })
         .where(
           and(
             eq(documentAnnotations.organizationId, organizationId),
@@ -90,10 +92,10 @@ export async function undoAcross(carried: Carried, sourceId: string): Promise<bo
           )
         )
         .returning({ id: documentAnnotations.id })
-      if (gone.length === 0) return false
+      if (dismissed.length === 0) return false
       const reopened = await tx
         .update(documentAnnotations)
-        .set({ status: 'open', closedBy: null, closedAt: null, carryDeclinedTo: carried.versionId ?? null, updatedAt: new Date() })
+        .set({ status: 'open', closedBy: null, closedAt: null, carryDeclinedTo: carried.versionId ?? null, updatedAt: now })
         .where(and(eq(documentAnnotations.organizationId, organizationId), eq(documentAnnotations.id, sourceId), eq(documentAnnotations.status, 'resolved')))
         .returning({ id: documentAnnotations.id })
       if (reopened.length === 0) throw new SourceMovedOn()

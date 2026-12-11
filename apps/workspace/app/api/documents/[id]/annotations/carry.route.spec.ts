@@ -610,20 +610,22 @@ describe('„Rückgängig“ on an Anmerkung a new Fassung carried', () => {
     )
   })
 
-  it('takes a copy on the replacing document back and opens the original again', async () => {
+  it('dismisses the copy on the replacing document as the person who pressed it and opens the original again', async () => {
     vi.mocked(findDocumentAnnotation).mockImplementation(async (_org, _doc, id) => (id === 'ann_c' ? CARRIED_TO_C : ON_B))
 
     const annotation = await undo('doc_c', 'ann_c')
 
-    expect(undoAcross).toHaveBeenCalledWith(CARRIED_TO_C, 'ann_b')
+    expect(undoAcross).toHaveBeenCalledWith(CARRIED_TO_C, 'ann_b', 'user_me')
     expect(annotation).toMatchObject({ id: 'ann_b', documentId: 'doc_b' })
-    expect(publishToDocumentRoom).toHaveBeenCalledWith('doc_c', expect.objectContaining({ annotationIds: ['ann_c'], change: 'deleted' }))
+    expect(publishToDocumentRoom).toHaveBeenCalledWith('doc_c', expect.objectContaining({ annotationIds: ['ann_c'], change: 'updated' }))
   })
 
-  it('leaves a copy someone answered on the newer Fassung, and refuses a mark no Fassung carried', async () => {
+  it('takes back a copy someone answered on the newer Fassung too, and refuses a mark no Fassung carried', async () => {
     const reply = { id: 'reply_1' } as AnnotationRecord['replies'][number]
-    vi.mocked(findDocumentAnnotation).mockResolvedValueOnce({ ...CARRIED_TO_C, replies: [reply] })
-    await expect(undo('doc_c', 'ann_c')).rejects.toMatchObject({ status: 422 })
+    vi.mocked(findDocumentAnnotation).mockImplementation(async (_org, _doc, id) => (id === 'ann_c' ? { ...CARRIED_TO_C, replies: [reply] } : ON_B))
+    await undo('doc_c', 'ann_c')
+    expect(undoAcross).toHaveBeenCalledWith(expect.objectContaining({ id: 'ann_c' }), 'ann_b', 'user_me')
+    vi.mocked(undoAcross).mockClear()
 
     vi.mocked(findDocumentAnnotation).mockResolvedValueOnce(MARK)
     await expect(undo('doc_a', 'ann_1')).rejects.toMatchObject({ status: 422 })

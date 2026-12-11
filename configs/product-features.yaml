@@ -171,6 +171,7 @@ features:
       - event: annotation_closed
       - event: annotation_reopened
       - event: annotation_carried
+      - event: annotation_carry_undone
       - event: report_exported
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']

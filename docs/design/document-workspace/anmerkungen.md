@@ -88,7 +88,11 @@ it, by itself, with „Rückgängig“ on the row
   erledigt;
 - a delegated Anmerkung is not carried until the agent hands it back
   (`annotation-carry.ts`, as today);
-- no holder changes on a verdict.
+- no holder changes on a verdict;
+- a carry can always be undone, and undo never deletes: „Rückgängig“ sets the
+  carried copy to `dismissed`, closed by the person who pressed it, with its
+  thread and photos, and reopens the source; an answer on the newer Fassung
+  does not stop it.
 
 ### What the agent may do
 

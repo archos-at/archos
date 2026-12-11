@@ -23,12 +23,10 @@ interface Undoable {
   carryBefore: CarryBefore | null
   carriedFromId: string | null
   status: string
-  replies: readonly unknown[]
-  photos?: readonly unknown[]
 }
 
-/** In place it always goes back; across only while nobody has answered on the newer Fassung. */
+/** An open row a new Fassung carried always goes back: in place to its old Fassung, across by dismissing the copy. */
 export function carryUndoable(record: Undoable): boolean {
   if (!record.carryPlace || record.status !== 'open') return false
-  return record.carryBefore != null || (record.carriedFromId != null && record.replies.length === 0 && (record.photos ?? []).length === 0)
+  return record.carryBefore != null || record.carriedFromId != null
 }

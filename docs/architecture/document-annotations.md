@@ -206,11 +206,14 @@ documentName}`, or null, named only to a reader who may open that document
 
 A PATCH with `undoCarry: true` (alone, like `carryToCurrent`) takes back the
 move a new Fassung made on arrival (below, „On arrival“): in place the mark
-returns to its Fassung and place; across, the linked mark is deleted and the
-original opened again. A mark no arrival moved is 422 `not-carried`, a linked
-mark someone answered or added a photo to 422 `answered`, and a colleague's
-move first 409. Every view carries `carryPlace` (`placed`, `unchecked`,
-`sheet_gone`, or null) and `canUndoCarry`.
+returns to its Fassung and place; across, the linked mark is set `dismissed`,
+closed by the person who pressed it, and the original opened again. Undo never
+deletes: the dismissed copy keeps its thread, its photos and its link back
+(`carry_undone`, so it no longer counts as the original's one carry, which may
+be carried again). A mark no arrival moved is 422 `not-carried`, and a
+colleague's move first 409. Every view carries `carryPlace` (`placed`,
+`unchecked`, `sheet_gone`, or null) and `canUndoCarry`, true on every open mark
+an arrival moved.
 
 The list answers `pilotiWakes`, whether the organization lets events wake
 the agent. A reply answers `{annotation, replyId, wake}` and a PATCH that
@@ -870,11 +873,12 @@ not write it carries nothing.
   pin: a mark of an earlier Fassung, or a carry that crosses a link made since,
   lands `unchecked`. A run for the points a person picked carries nothing; an
   unreadable or non-PDF pair carries everything `unchecked`.
-- **„Rückgängig“** (`undoCarry`, `carry-undo.ts`): in place the mark returns to
-  `carry_before`, its Fassung and place before the move; across the linked mark
-  goes and the original opens again, only while nobody answered on the newer
-  Fassung. Either way `carry_declined_to` names the Fassung it left, so the next
-  comparison does not take it again.
+- **„Rückgängig“** (`undoCarry`, `carry-undo.ts`): a carry can always be
+  undone, and undo never deletes. In place the mark returns to `carry_before`,
+  its Fassung and place before the move; across the linked mark is dismissed in
+  the name of the person who pressed it, with its thread and photos, and the
+  original opens again. Either way `carry_declined_to` names the Fassung it
+  left, so the next comparison does not take it again.
 - The comparison's verdict is counted, never shown: „sieht erledigt aus“ waits
   for its bar, and erledigt stays a person's press.
 

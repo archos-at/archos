@@ -17,7 +17,9 @@
  *     version leaves the mark standing;
  *   - a status move is compare-and-swap: the second of two moves from the same
  *     state finds nothing to move; a carry to a replacing document closes the
- *     source only while it is open and not delegated to the agent;
+ *     source only while it is open and not delegated to the agent; taking a
+ *     carry back dismisses the copy with its thread and frees the source to
+ *     be carried again;
  *   - the daily reminder reads only marks whose Frist is inside its window;
  *   - a thread comes back in order and goes with its mark;
  *   - one reply is deleted alone, and only while it still says what the caller
@@ -403,6 +405,35 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     await inOrg(ORG, () => repo.deleteDocumentAnnotation(ORG, ids.document, source.id))
     const orphan = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, replacing, String(copy?.id)))
     expect(orphan).toMatchObject({ carriedFromId: null, carriedFrom: null, status: 'open' })
+  })
+
+  it('takes a carried copy back without deleting it: dismissed in the presser’s name with its thread, the original open and free to carry again', async () => {
+    const { undoAcross } = await import('./carry-repository')
+    const replacing = await document(ids.project, `Index_D_${STAMP}.pdf`)
+    const [source] = await insert(ids.document, [mark({ body: 'Geländer' })])
+    const carry = () =>
+      inOrg(ORG, () =>
+        repo.carryAnnotationToDocument({
+          organizationId: ORG,
+          source,
+          target: { documentId: replacing, versionId: null },
+          values: { mentions: [], assigneeUserId: null },
+          closedBy: USER,
+        })
+      )
+    const copy = (await carry())!
+    await inOrg(ORG, () => db.execute(sql`update document_annotations set carry_place = 'placed' where id = ${copy.id}::uuid`))
+    await inOrg(ORG, () => repo.insertAnnotationReply({ organizationId: ORG, annotationId: copy.id, authorKind: 'person', body: 'Passt so.', createdBy: USER }))
+
+    expect(await inOrg(ORG, () => undoAcross(copy, source.id, USER))).toBe(true)
+
+    const kept = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, replacing, copy.id))
+    expect(kept).toMatchObject({ status: 'dismissed', closedBy: USER, carriedFromId: source.id, carryUndone: true })
+    expect(kept?.replies.map((reply) => reply.body)).toEqual(['Passt so.'])
+    const reopened = await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, source.id))
+    expect(reopened).toMatchObject({ status: 'open', closedBy: null, carriedTo: null })
+    expect(await inOrg(ORG, () => undoAcross(copy, source.id, USER))).toBe(false)
+    expect(await carry()).toMatchObject({ documentId: replacing, number: 2, status: 'open', carriedFromId: source.id })
   })
 
   it('carries no mark delegated to the agent after the service read it: the close finds nothing, and nothing is set on the target', async () => {

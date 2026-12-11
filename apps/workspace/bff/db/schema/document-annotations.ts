@@ -103,6 +103,7 @@ export const documentAnnotations = pgTable(
     carryPlace: text('carry_place').$type<CarryPlace>(),
     carryBefore: jsonb('carry_before').$type<CarryBefore>(),
     carryDeclinedTo: uuid('carry_declined_to'),
+    carryUndone: boolean('carry_undone').notNull().default(false),
     anchor: text('anchor').$type<AnnotationAnchor>().notNull().default('page'),
     sourceTopicGuid: uuid('source_topic_guid'),
     importId: uuid('import_id'),
@@ -129,7 +130,7 @@ export const documentAnnotations = pgTable(
     numberUniq: uniqueIndex('uniq_document_annotations_number').on(table.documentId, table.number),
     carriedOnce: uniqueIndex('uniq_document_annotations_carried_from')
       .on(table.carriedFromId)
-      .where(sql`${table.carriedFromId} IS NOT NULL`),
+      .where(sql`${table.carriedFromId} IS NOT NULL AND NOT ${table.carryUndone}`),
     dueIdx: index('idx_document_annotations_due')
       .on(table.dueOn)
       .where(sql`${table.status} = 'open' AND ${table.assigneeUserId} IS NOT NULL AND ${table.dueOn} IS NOT NULL`),
