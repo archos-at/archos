@@ -5310,6 +5310,81 @@
     "description": null,
     "schema": {
       "$defs": {
+        "LookCount": {
+          "description": "A count the answer states, with a ring for every place it found.",
+          "properties": {
+            "page": {
+              "description": "The page counted, from 1",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "rings": {
+              "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
+              "items": {
+                "$ref": "#/$defs/LookRing"
+              },
+              "maxItems": 400,
+              "title": "Rings",
+              "type": "array"
+            },
+            "total": {
+              "description": "The places found for sure",
+              "minimum": 0,
+              "title": "Total",
+              "type": "integer"
+            },
+            "unsure": {
+              "default": 0,
+              "description": "The places to check: they may be one, but were not clearly so",
+              "minimum": 0,
+              "title": "Unsure",
+              "type": "integer"
+            },
+            "what": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "What was counted, as it was asked",
+              "title": "What"
+            },
+            "within": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
+              "title": "Within"
+            }
+          },
+          "required": [
+            "page",
+            "total",
+            "rings"
+          ],
+          "title": "LookCount",
+          "type": "object"
+        },
         "LookDocument": {
           "description": "The document looked at: its id when it is a workspace document, its file name, its shelf.",
           "properties": {
@@ -5543,10 +5618,55 @@
           ],
           "title": "LookItem",
           "type": "object"
+        },
+        "LookRing": {
+          "description": "One place a count found: a ring around it on the page, without a number.",
+          "properties": {
+            "region": {
+              "description": "[x, y, w, h] of the symbol as shares of the page, origin top left",
+              "items": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "title": "Region",
+              "type": "array"
+            },
+            "unsure": {
+              "default": false,
+              "description": "A place that may be one but was not clearly so: drawn dashed",
+              "title": "Unsure",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "region"
+          ],
+          "title": "LookRing",
+          "type": "object"
         }
       },
       "description": "Where the agent looked on one document in this turn, and what it showed the room there.\n\nSystem-emitted (``tools/look/cards.py``) once the answer is final, from the\nlooks the answer relies on; the model cannot emit it (``SYSTEM_CARD_TYPES``).",
       "properties": {
+        "counts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/LookCount"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The counts the answer states on this document, each with its places ringed",
+          "title": "Counts"
+        },
         "document": {
           "$ref": "#/$defs/LookDocument"
         },
@@ -5556,7 +5676,6 @@
             "$ref": "#/$defs/LookItem"
           },
           "maxItems": 12,
-          "minItems": 1,
           "title": "Items",
           "type": "array"
         },
@@ -7407,6 +7526,59 @@
             "type": "\"property\" | \"quantity\""
           }
         ],
+        "LookCount": [
+          {
+            "constraints": [
+              ">= 1"
+            ],
+            "description": "The page counted, from 1",
+            "name": "page",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "constraints": [],
+            "description": "What was counted, as it was asked",
+            "name": "what",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "constraints": [
+              "non-empty"
+            ],
+            "description": "[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
+            "name": "within",
+            "required": false,
+            "type": "[Annotated]"
+          },
+          {
+            "constraints": [
+              ">= 0"
+            ],
+            "description": "The places found for sure",
+            "name": "total",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "constraints": [
+              ">= 0",
+              "default 0"
+            ],
+            "description": "The places to check: they may be one, but were not clearly so",
+            "name": "unsure",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "constraints": [],
+            "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
+            "name": "rings",
+            "required": true,
+            "type": "[LookRing]"
+          }
+        ],
         "LookDocument": [
           {
             "constraints": [],
@@ -7539,6 +7711,26 @@
             "name": "where",
             "required": false,
             "type": "string"
+          }
+        ],
+        "LookRing": [
+          {
+            "constraints": [
+              "non-empty"
+            ],
+            "description": "[x, y, w, h] of the symbol as shares of the page, origin top left",
+            "name": "region",
+            "required": true,
+            "type": "[Annotated]"
+          },
+          {
+            "constraints": [
+              "default false"
+            ],
+            "description": "A place that may be one but was not clearly so: drawn dashed",
+            "name": "unsure",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "NormReference": [
@@ -9250,13 +9442,18 @@
               "type": "LookDocument"
             },
             {
-              "constraints": [
-                "non-empty"
-              ],
+              "constraints": [],
               "description": "The places, in the order the agent reached them",
               "name": "items",
               "required": true,
               "type": "[LookItem]"
+            },
+            {
+              "constraints": [],
+              "description": "The counts the answer states on this document, each with its places ringed",
+              "name": "counts",
+              "required": false,
+              "type": "[LookCount]"
             }
           ],
           "interaction": "presentational",

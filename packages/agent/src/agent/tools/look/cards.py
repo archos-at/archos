@@ -28,7 +28,7 @@ def _key(name: str | None) -> str:
     return unicodedata.normalize("NFC", name or "").strip().casefold()
 
 
-def _document_key(document: dict[str, Any]) -> str:
+def document_key(document: dict[str, Any]) -> str:
     if document.get("id"):
         return f"id:{document['id']}"
     return f"{document.get('shelf', 'stored')}:{_key(document.get('name'))}"
@@ -191,18 +191,18 @@ def _evidence(entry: dict[str, Any]) -> bool:
 
 def relied_on(held: Sequence[dict[str, Any]], cited_names: set[str]) -> list[dict[str, Any]]:
     looked = {
-        _document_key(e["document"]): e["document"] for e in held if e["item"]["origin"] == "look" and _evidence(e)
+        document_key(e["document"]): e["document"] for e in held if e["item"]["origin"] == "look" and _evidence(e)
     }
     relied = {key for key, document in looked.items() if _key(document.get("name")) in cited_names}
-    crops = {_document_key(e["document"]) for e in held if _evidence(e) and e["item"].get("scope") == "region"}
+    crops = {document_key(e["document"]) for e in held if _evidence(e) and e["item"].get("scope") == "region"}
     return [
         entry
         for entry in held
         if entry["item"]["origin"] == "reference"
         or (
             _evidence(entry)
-            and _document_key(entry["document"]) in relied
-            and (entry["item"].get("scope") == "region" or _document_key(entry["document"]) not in crops)
+            and document_key(entry["document"]) in relied
+            and (entry["item"].get("scope") == "region" or document_key(entry["document"]) not in crops)
         )
     ]
 
@@ -231,10 +231,10 @@ def place_look_cards(held: Sequence[dict[str, Any]], cited: Iterable[Any] = ()) 
 
 
 def _land(registry: Any, document: dict[str, Any], item: dict[str, Any]) -> bool:
-    key = _document_key(document)
+    key = document_key(document)
 
     def owns(card: dict[str, Any]) -> bool:
-        return card.get("type") == CARD_TYPE and _document_key(card.get("document") or {}) == key
+        return card.get("type") == CARD_TYPE and document_key(card.get("document") or {}) == key
 
     def build(items: list[dict[str, Any]]) -> dict[str, Any]:
         card = {"type": CARD_TYPE, "document": document, "items": items}
