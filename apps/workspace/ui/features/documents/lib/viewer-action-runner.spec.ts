@@ -249,6 +249,20 @@ describe('a model element', () => {
     expect(here).toBe('/app/projects/proj-1/chat?c=1')
   })
 
+  it('goes back once the link has opened the model as its own document in the view', async () => {
+    let here = '/app/projects/proj-1/chat?c=1'
+    const navigate = vi.fn((href: string) => {
+      here = href
+    })
+    const outcome = await createViewerActionRunner(deps(documents([model]), { currentHref: () => here, navigate })).run(focus)
+    if (outcome.outcome !== 'shown') throw new Error('expected shown')
+    here = '/app/projects/proj-1/files?doc=doc-ifc'
+
+    expect(outcome.undoable?.()).toBe(true)
+    expect(outcome.undo()).toBe(true)
+    expect(here).toBe('/app/projects/proj-1/chat?c=1')
+  })
+
   it('has nothing to take back once the person left the model view, and never navigates', async () => {
     let here = '/app/projects/proj-1/chat'
     const navigate = vi.fn((href: string) => {

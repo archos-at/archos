@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import dynamic from 'next/dynamic'
 import { AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
@@ -69,10 +68,6 @@ import { FolderTreeColumn } from './folder-tree-column'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
 import type { FolderNavigation } from '../lib/file-browser-contract'
 
-const ModelStage = dynamic(
-  () => import('@/features/bim/components/model-stage').then((module) => module.ModelStage),
-  { ssr: false }
-)
 
 export interface FileWorkspaceProps {
   shelf: FileShelf
@@ -167,7 +162,6 @@ function ShelfListing({
     handlers,
     channel,
     compareElement,
-    stage,
     selectFile,
   } = useFileWorkspacePreview({ shelf, state })
   useCompletionToast(paneFiles, shelf)
@@ -608,20 +602,6 @@ function ShelfListing({
         />
       )}
 
-      {/* The model, when the URL names one — full screen inside a popup, so the
-          page it opened from is still visible at the edges. A project resolves
-          the file by name itself; the office Archiv has no project to resolve
-          it in, so it needs the document the listing already holds. */}
-      {stage.stageModel && (shelf.projectId !== null || stage.stageDocument) && (
-        <ModelStage
-          projectId={shelf.projectId}
-          documentId={stage.stageDocument?.id}
-          onClose={stage.closeModel}
-          onModelRenamed={handlers.onRenamed}
-          onModelDeleted={handlers.onDeleted}
-          canCollaborate={canCollaborate}
-        />
-      )}
 
       {compareElement}
     </div>

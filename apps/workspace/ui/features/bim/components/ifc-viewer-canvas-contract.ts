@@ -13,6 +13,7 @@ export interface IfcViewerCanvasProps {
   selectedExpressId?: number | null
   xrayKeepIds?: Set<number> | null
   onSelect?: (element: BimViewerElement | null) => void
+  onHover?: (hover: ViewerHover | null) => void
   onStatus?: (status: IfcViewerStatus) => void
   view?: BimCameraView
   orthographic?: boolean
@@ -30,6 +31,12 @@ export interface IfcViewerCanvasProps {
   onCapture?: (dataUrl: string | null) => void
   bridge?: ViewerBridge
   className?: string
+}
+
+export interface ViewerHover {
+  element: BimViewerElement
+  x: number
+  y: number
 }
 
 export interface IfcViewerStatus {

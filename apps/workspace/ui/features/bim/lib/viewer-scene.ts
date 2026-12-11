@@ -1,10 +1,19 @@
-import type { LightingEnvironment, VisualEnhancementOptions } from '@ifc-lite/renderer'
+import type { LightingEnvironment, OverlayTheme, VisualEnhancementOptions } from '@ifc-lite/renderer'
 
 export type ViewerTheme = 'light' | 'dark'
 
 export const VIEWER_CLEAR_COLOR: Record<ViewerTheme, [number, number, number, number]> = {
   light: [0.949, 0.945, 0.937, 1],
   dark: [0.086, 0.086, 0.09, 1],
+}
+
+export const SELECTION_INK: Record<ViewerTheme, readonly [number, number, number, number]> = {
+  light: [0.045, 0.043, 0.04, 1],
+  dark: [0.8, 0.78, 0.75, 1],
+}
+
+export function viewerOverlayTheme(base: OverlayTheme, theme: ViewerTheme): OverlayTheme {
+  return { ...base, selection: SELECTION_INK[theme] }
 }
 
 const SUN_DIRECTION: [number, number, number] = [-0.42, 0.82, 0.39]

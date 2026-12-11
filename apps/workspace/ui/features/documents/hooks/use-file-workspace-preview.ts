@@ -5,7 +5,7 @@ import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { FileItem } from '../file-types'
 import type { FileShelf } from '../lib/file-shelf'
 import { useCompareParam } from './use-compare-param'
-import { useModelStage } from './use-model-stage'
+import { useModelLink } from './use-model-link'
 import { useDocParamSync, usePreviewChannel, type PreviewHandlers } from './use-preview-channel'
 import type { FileWorkspaceListing } from './use-file-workspace-listing'
 
@@ -61,7 +61,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
       if (channel.openId === fileId) channel.close()
     }
   })
-  const stage = useModelStage(shelf.showModels, files)
+  useModelLink({ enabled: shelf.showModels, files: openable, projectId: shelf.projectId, openId: channel.openId, open: channel.open })
 
   const handleSelectFile = useCallback(
     (id: string | null) => {
@@ -87,7 +87,6 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
     handlers,
     channel,
     compareElement,
-    stage,
     selectFile,
   }
 }
