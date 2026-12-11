@@ -2,9 +2,10 @@
 
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
-import { ArrowUp, AtSign, Mic, Paperclip } from 'lucide-react'
+import { ArrowUp, AtSign, ChevronDown, HatGlasses, Mic, Paperclip } from 'lucide-react'
 
 import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
+import { COMPOSER_ACTIONS, COMPOSER_ROW } from '@/features/layout/components/input-area/composer-helpers'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -29,17 +30,15 @@ function MockComposer({
     <div className="@container bg-card relative flex flex-col rounded-xl px-4 py-2.5 shadow-sm">
       <p className="min-h-[40px] px-1.5 py-1 text-[14.5px] leading-[1.5] text-foreground">{text}</p>
 
-      {/* The real row's shape (ComposerControls): ONE line of controls, the
-          mention offer at its start (folded to `@` in a card under 28rem), and
-          the addressee statement (`order-last basis-full` inside the indicator)
-          on its own line below.
-          The Datengrundlage chip and the Deep Research pill left the real
-          composer, so they left this copy too. */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div className={COMPOSER_ROW}>
         <div className="contents">
-          <span className="order-3 ml-auto flex shrink-0 items-center gap-1">
-            <span className="text-muted-foreground inline-flex h-8 items-center px-1.5 text-xs font-semibold pointer-coarse:h-11">
+          <span className={COMPOSER_ACTIONS}>
+            <span className="text-subtle inline-flex size-[34px] items-center justify-center pointer-coarse:size-11">
+              <HatGlasses className="size-[18px]" aria-hidden />
+            </span>
+            <span className="text-muted-foreground inline-flex h-8 items-center gap-1 px-2.5 text-xs font-medium @max-sm:px-1.5 pointer-coarse:h-11">
               Mittel
+              <ChevronDown className="size-3 @max-sm:hidden" aria-hidden />
             </span>
             <span className="text-subtle inline-flex size-[34px] items-center justify-center pointer-coarse:size-11">
               <Paperclip className="size-4" aria-hidden />
@@ -47,7 +46,7 @@ function MockComposer({
             <span className="text-subtle inline-flex size-[34px] items-center justify-center pointer-coarse:size-11">
               <Mic className="size-4" aria-hidden />
             </span>
-            <span className="bg-primary text-primary-foreground inline-flex size-9 items-center justify-center rounded-lg shadow-md pointer-coarse:size-11">
+            <span className="bg-primary text-primary-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-lg shadow-md pointer-coarse:size-11">
               <ArrowUp className="size-4" aria-hidden />
             </span>
           </span>
@@ -139,6 +138,17 @@ function Previews(): JSX.Element {
         <MockComposer text={"@Anna Berger @" + PRODUCT_NAME + " bitte gemeinsam prüfen."}>
           <AddresseeIndicator mentions={[ANNA, AGENT]} awaitingHuman />
         </MockComposer>
+      </section>
+
+      <section className="space-y-3">
+        <Eyebrow>Chat columns of 280, 301 and 320 px, as beside a document on a tablet</Eyebrow>
+        {[280, 301, 320].map((width) => (
+          <div key={width} className="px-6" style={{ width }} data-testid={`composer-column-${width}`}>
+            <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?">
+              <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+            </MockComposer>
+          </div>
+        ))}
       </section>
     </>
   )

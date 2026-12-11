@@ -8,6 +8,7 @@ import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isLive, type MarkTally } from '@/lib/annotations/types'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { inboxClient } from '@/lib/inbox/client'
 import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import type { RevisionQuestionOutcome } from '../../lib/revision-question-client'
 import { useCurrentProject } from '@/features/projects'
@@ -88,6 +89,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onRenamed,
     onDeleted,
     showMetadataPanel = true,
+    visible = true,
     showModels = true,
     canCollaborate = false,
     onAssigneesChanged,
@@ -166,6 +168,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const [wellRef, wellSeen] = useSeenOnce<HTMLDivElement>()
   const pagesInWell = canPreview && Boolean(previewUrl) && (shownType === 'application/pdf' || pagePicture)
   const reviewEnabled = pagesInWell && showMetadataPanel && !isHeld
+  const opened = visible && showMetadataPanel && !isHeld
+  useEffect(() => {
+    if (opened) void inboxClient.markRevisionRead(file.id).catch(() => undefined)
+  }, [opened, file.id])
   const replacedBy = file.revision?.supersededBy ?? null
   const replaces = file.revision?.supersedes
   const reviewRevision = useMemo(() => ({ replacedBy, replaces: replaces ?? [] }), [replacedBy, replaces])
@@ -293,6 +299,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     look: plan.look,
     linkedMark: plan.linkedMark,
+    linkedChanges: plan.linkedChanges,
     replaced: replacedBy !== null,
     beforeOpen: makeRoomForChanges,
   })

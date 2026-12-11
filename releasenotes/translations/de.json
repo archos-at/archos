@@ -3556,6 +3556,10 @@
     "de": "In einer schmalen Dateienliste, etwa neben dem Chat, werden Dateinamen nicht mehr vom Status überlagert und lange Namen nicht mehr mitten in einem Buchstaben abgeschnitten: Die Liste zeigt weniger Spalten an und hält das Ende jedes Namens lesbar."
   },
   {
+    "en": "In a narrow chat column, such as beside a document on a tablet, the composer's controls now fold as they do on a phone, so they take fewer rows. A dictation there no longer widens the row of controls.",
+    "de": "In einer schmalen Chat-Spalte, etwa neben einem Dokument auf einem Tablet, klappen die Bedienelemente des Nachrichteneditors jetzt wie auf dem Smartphone ein und benötigen dadurch weniger Zeilen. Ein Diktat verbreitert dort die Zeile mit den Bedienelementen nicht mehr."
+  },
+  {
     "en": "In a personal chat with several attachments, a question now goes to the file you uploaded last, and „Datei anzeigen“ opens the preview again. Uploading a file with the same name as an earlier one adds a new version instead of being refused.",
     "de": "In einem persönlichen Chat mit mehreren Anhängen bezieht sich eine Frage nun auf die zuletzt von Ihnen hochgeladene Datei, und „Datei anzeigen“ öffnet die Vorschau erneut. Wenn Sie eine Datei mit demselben Namen wie eine frühere hochladen, wird sie nicht mehr abgelehnt, sondern als neue Version hinzugefügt."
   },

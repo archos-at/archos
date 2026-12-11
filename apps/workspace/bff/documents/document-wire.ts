@@ -40,7 +40,8 @@ export interface RevisionQuestionPair {
 
 export interface RevisionQuestion {
   older: { id: string; filename: string }
-  basis: RevisionBasis
+  /** `upload`: the person chose `older` at the upload, and that link did not go through. */
+  basis: RevisionBasis | 'upload'
   reason: string
   sheets: RevisionQuestionPair[]
 }

@@ -12,15 +12,15 @@ vi.mock('./can-write', () => ({ canWriteDocument: vi.fn() }))
 vi.mock('@/lib/upload-batches/repository', () => ({ listBatchDocuments: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn() }))
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn() }))
-vi.mock('./revision-service', () => ({ setRevisionLink: vi.fn() }))
+vi.mock('./revision-service', () => ({ setRevisionLink: vi.fn(), finishChosenRevision: vi.fn().mockResolvedValue(undefined) }))
 
 import { listBatchDocuments } from '@/lib/upload-batches/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
 import { loadRevisionLinks } from './revision-links-loader'
-import { answerRevisionQuestion, revisionQuestionOf } from './revision-question'
-import { setRevisionLink } from './revision-service'
+import { answerRevisionQuestion, CHOICE_OUTLIVES_ITS_JOB_MS, revisionQuestionOf } from './revision-question'
+import { finishChosenRevision, setRevisionLink } from './revision-service'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession
 const request = new Request('https://grid.test/api/documents/new-1/revision-question', { method: 'POST' })
@@ -93,6 +93,98 @@ describe('the link question', () => {
     shelf([doc('new-1'), doc('old-1')], { 'new-1': suggesting('old-1') })
     vi.mocked(canWriteDocument).mockImplementation(async (_session, id) => id !== 'old-1')
     await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+  })
+
+  describe('the Fassung chosen at the upload', () => {
+    const CHOSEN = '00000000-0000-4000-8000-00000000000b'
+    const choosing = (failedAt?: string) =>
+      doc('new-1', {
+        metadata: { ingestContentHash: 'h', filingChoice: { revisionOfId: CHOSEN, ...(failedAt ? { revisionLinkFailedAt: failedAt } : {}) } },
+      })
+
+    it('asks for the chosen pair once its link did not go through, ahead of any suggestion', async () => {
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN, { filename: 'EG_Index_B.pdf' }), doc('old-1')], {
+        'new-1': suggesting('old-1'),
+      })
+
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toEqual({
+        older: { id: CHOSEN, filename: 'EG_Index_B.pdf' },
+        basis: 'upload',
+        reason: 'Beim Hochladen als neue Fassung gewählt, aber noch nicht verknüpft.',
+        sheets: [{ newerId: 'new-1', olderId: CHOSEN }],
+      })
+    })
+
+    it('asks nothing while the chosen link is still being tried, nor of a person who cannot link both', async () => {
+      shelf([choosing(), doc(CHOSEN), doc('old-1')], { 'new-1': suggesting('old-1') })
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN)], {})
+      vi.mocked(canWriteDocument).mockImplementation(async (_session, id) => id !== CHOSEN)
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+    })
+
+    it('asks for a choice still waiting once the upload is older than its job and the retries take', async () => {
+      const stale = new Date(Date.now() - CHOICE_OUTLIVES_ITS_JOB_MS - 60_000)
+      shelf([doc('new-1', { ...choosing(), createdAt: stale }), doc(CHOSEN)], {})
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toMatchObject({ older: { id: CHOSEN }, basis: 'upload' })
+
+      shelf([doc('new-1', { ...choosing(), createdAt: new Date() }), doc(CHOSEN)], {})
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+    })
+
+    it('counts that hour from when the Fassung was chosen, so a replace upload onto an old row waits for its job', async () => {
+      const longAgo = new Date(Date.now() - 30 * 24 * 60 * 60_000)
+      const replacedWith = (chosenAt: Date) =>
+        doc('new-1', {
+          createdAt: longAgo,
+          metadata: { ingestContentHash: 'h', filingChoice: { revisionOfId: CHOSEN, chosenAt: chosenAt.toISOString() } },
+        })
+
+      shelf([replacedWith(new Date()), doc(CHOSEN)], {})
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+
+      shelf([replacedWith(new Date(Date.now() - CHOICE_OUTLIVES_ITS_JOB_MS - 60_000)), doc(CHOSEN)], {})
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toMatchObject({ older: { id: CHOSEN }, basis: 'upload' })
+    })
+
+    it('falls back to the suggestion when the chosen document can no longer be asked about', async () => {
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN, { lifecycle: 'archived' }), doc('old-1')], {
+        'new-1': suggesting('old-1'),
+      })
+
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toMatchObject({ older: { id: 'old-1' }, basis: 'name' })
+    })
+
+    it('finishes a link the backend already holds, as the job would have, and asks nothing', async () => {
+      vi.mocked(finishChosenRevision).mockClear()
+      const newer = choosing('2026-12-11T07:00:00.000Z')
+      const older = doc(CHOSEN)
+      shelf([newer, older], {
+        'new-1': suggesting('old-1', { supersedes: [{ id: CHOSEN, filename: `${CHOSEN}.pdf` }] }),
+      })
+
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+      expect(finishChosenRevision).toHaveBeenCalledWith('org-1', newer, older)
+    })
+
+    it('finishes nothing while the chosen pair is not linked yet', async () => {
+      vi.mocked(finishChosenRevision).mockClear()
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN)], { 'new-1': suggesting('old-1') })
+
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toMatchObject({ older: { id: CHOSEN }, basis: 'upload' })
+      expect(finishChosenRevision).not.toHaveBeenCalled()
+    })
+
+    it('links the chosen pair by hand on yes, from the plan', async () => {
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN)], {})
+      vi.mocked(setRevisionLink).mockResolvedValue({ id: 'new-1', revision: null, older: { id: CHOSEN, revision: null } })
+
+      const answer = await answerRevisionQuestion(session, 'new-1', { older: CHOSEN, answer: 'yes' }, request)
+
+      expect(setRevisionLink).toHaveBeenCalledWith(session, 'new-1', CHOSEN, true, request, 'plan')
+      expect(answer.answered).toEqual([{ newerId: 'new-1', olderId: CHOSEN }])
+    })
   })
 
   it('asks a set once: the other sheets of the upload whose suggestion names a sheet of the earlier set', async () => {

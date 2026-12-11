@@ -10,17 +10,12 @@ import { DictationButton } from '@/features/dictation'
 import { ComposerAttach } from '../ComposerAttach'
 import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
 import type { InputAreaController } from './use-input-area-controller'
+import { COMPOSER_ACTIONS, COMPOSER_ROW } from './composer-helpers'
 
 export function ComposerControls({ controller }: { controller: InputAreaController }) {
   return (
     <>
-      {/* ONE row at every width: the mention offer at its start, the actions at its
-          end (ticket #38, R2). It was a column below `sm`, so a phone stacked the
-          actions and the offer on lines of their own and the composer grew by a
-          row for a hint. The offer folds to its `@` where the card is narrow
-          (`AddresseeIndicator`, against the card's `@container`); who receives the
-          message takes a line of its own, and actions wider than the column wrap. */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div className={COMPOSER_ROW}>
         {/* The hold, said out loud. Without it the message simply
                       vanishes from the composer and nothing arrives — which reads
                       as a dropped send, the one impression a held message must not
@@ -85,7 +80,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
 
           {/* Right Actions: manage-files, effort, attach, dictation, send —
                   pushed right. Dictation sits beside Send, where the thumb ends up. */}
-          <div data-testid="composer-actions" className="order-3 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
+          <div data-testid="composer-actions" className={COMPOSER_ACTIONS}>
             {/* Manage files — opens a Dialog hosting the full FileSourcesTab
                     (browse, upload zone, per-file delete). Replaces the old
                     right-panel toggle. Shown only when files exist. */}
@@ -93,7 +88,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground hidden h-8 rounded-lg px-2.5 sm:inline-flex pointer-coarse:h-11"
+                className="text-muted-foreground hidden h-8 rounded-lg px-2.5 @sm:inline-flex pointer-coarse:h-11"
                 disabled={controller.cannotContribute || !controller.knowledgeLayerAvailable}
                 onClick={() => controller.setManageFilesOpen(true)}
                 aria-label={controller.t('inputArea.manageFilesCount', {
@@ -124,10 +119,8 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                         not a question, so the dial has nothing to say there. It is
                         hidden rather than unmounted: it keeps its box, so the
                         buttons to its right do not shift when a prompt arrives. */}
-            {/* On a phone the chevron goes: the row is 294px wide. The
-                          dial still opens. */}
             <EffortDial
-              className="max-sm:px-1.5 max-sm:[&>svg]:hidden"
+              className="@max-sm:px-1.5 @max-sm:[&>svg]:hidden"
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
               hidden={controller.isResponseMode}

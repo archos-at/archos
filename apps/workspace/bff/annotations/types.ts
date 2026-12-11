@@ -337,11 +337,17 @@ export const isLive = (annotation: Pick<AnnotationView, 'status'>): boolean =>
 
 export const isMeasurement = (annotation: { shape: string }): boolean => isMeasureShape(annotation.shape)
 
-export const isOpenItem = (annotation: Pick<AnnotationView, 'status' | 'shape'>): boolean =>
-  annotation.status === 'open' && !isMeasurement(annotation)
+export const isChangeItem = (annotation: Pick<AnnotationView, 'kind'>): boolean => annotation.kind === 'change'
 
-export const isProposedItem = (annotation: Pick<AnnotationView, 'status' | 'shape'>): boolean =>
-  annotation.status === 'proposed' && !isMeasurement(annotation)
+/** Neither a measurement nor a change a comparison wrote: the only rows an Anmerkungen list shows or counts. */
+export const isAnmerkung = (annotation: Pick<AnnotationView, 'shape' | 'kind'>): boolean =>
+  !isChangeItem(annotation) && !isMeasurement(annotation)
+
+export const isOpenItem = (annotation: Pick<AnnotationView, 'status' | 'shape' | 'kind'>): boolean =>
+  annotation.status === 'open' && isAnmerkung(annotation)
+
+export const isProposedItem = (annotation: Pick<AnnotationView, 'status' | 'shape' | 'kind'>): boolean =>
+  annotation.status === 'proposed' && isAnmerkung(annotation)
 
 export function isForReader(
   annotation: Pick<AnnotationView, 'status' | 'assigneeUserId' | 'shape'>,

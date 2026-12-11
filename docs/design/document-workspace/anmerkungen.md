@@ -47,11 +47,27 @@ answer, and „Anmerkung“ on a change card. The draft is one text field:
   („Strecke 3,52 m“, [Messen](flaechen-und-messen.md#messen)).
 - It gets the next number and is visible to everyone who may open the
   document. There are no private Anmerkungen.
+- A carried Anmerkung keeps its number on the newer Fassung where that number
+  is free, so „Nr. 7“ in the minutes still names it there. Once the link is
+  made, by hand or by the choice at upload, the newer Fassung numbers above the
+  older one's highest number, so an Anmerkung set there afterwards never takes a
+  number the older one gave by then. A number can still be taken on both: by an
+  Anmerkung set on the newer Fassung before the link, or by one set on the older
+  Fassung after it. The carried one then takes the next number above both
+  Fassungen, and every other carried one keeps its own.
+- Deleting an Anmerkung (its author may, while nobody has answered and it was
+  never carried) leaves a gap in the numbers. Only the highest number can come
+  back: the next new Anmerkung takes it, unless the floor already holds it.
 
 ### The list
 
 The list is the row „Anmerkungen 4“ in Details, shown once the document has
-one, with the Protokoll export at its head (also in ⋯):
+one, with the Protokoll export at its head (also in ⋯). The list and every
+count of open Anmerkungen (the file list, Details, Offene Punkte, the inbox row,
+the agent) leave out measurements and the `change` rows a comparison writes
+until the contract: those belong to the change list.
+
+The list holds:
 
 1. those the reader holds, each with „bei Ihnen“ in ochre;
 2. the rest, each with its holder („@Anna“);
@@ -179,11 +195,15 @@ region hint with the body „{label}: {count}“ and nothing else, so a person's
 typed „Steckdosen: 12“ is the same row. Moving matches would take real issues
 out of the list; leaving kept counts loses nothing.
 
-**Numbers are never reused.** Old minutes name „Nr. 12“, which may have been a
-change. Before any row is deleted, each document's highest number is stored as
-its floor, and numbering takes the larger of the floor and the live maximum
-(today `numberFloor` in `bff/annotations/repository.ts` reads only the live
-maximum, which a delete would lower).
+**The migration gives no number again.** Old minutes name „Nr. 12“, which may
+have been a change. Before any row is deleted, each document's highest number is
+stored as its floor, and numbering takes the larger of the floor and the live
+maximum (`highestAnmerkungNumber`, `bff/db/schema/document-annotations.ts`), so
+no number a deleted row held comes back. Outside the migration only a deleted
+Anmerkung's highest number can, as [the draft](#the-draft) says. A `change` row
+written until the contract takes no Anmerkung number: it is numbered from
+1,000,001 (`CHANGE_NUMBERS_FROM`), never shown, and neither the live maximum nor
+a floor counts it. A number an older `change` row took below that stays spent.
 
 **Steps under `ci/migration_contract.py`.** It blocks DROP, RENAME, type
 changes and NOT NULL without a default; it does not see DELETE or CHECK

@@ -43,6 +43,7 @@ export function usePlanChanges({
   review,
   look,
   linkedMark,
+  linkedChanges,
   replaced,
   beforeOpen,
 }: {
@@ -50,6 +51,7 @@ export function usePlanChanges({
   review: Pick<DocumentReview, 'revisionChanges' | 'revisions' | 'annotations' | 'undoCarries'>
   look: PlanMarks['look']
   linkedMark: string | null
+  linkedChanges: boolean
   replaced: boolean
   beforeOpen: () => void
 }): PlanChanges {
@@ -124,6 +126,14 @@ export function usePlanChanges({
     reached.current = linkedMark
     select(linked.id, 'link')
   }, [linkedMark, changes, select])
+
+  const listed = useRef<string | null>(null)
+  useEffect(() => {
+    if (!linkedChanges) listed.current = null
+    if (!linkedChanges || listed.current === documentId || !newest || summary.state === 'none') return
+    listed.current = documentId
+    openList('inbox')
+  }, [linkedChanges, documentId, newest, summary.state, openList])
 
   const close = useCallback(() => {
     setListFrom(null)

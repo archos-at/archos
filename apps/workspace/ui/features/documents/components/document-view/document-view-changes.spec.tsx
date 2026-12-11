@@ -7,7 +7,7 @@ import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-ut
 import { WORDS_FROM_PX } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { DocumentView } from './document-view'
-import { mark, PLAN, QUESTION, serve } from './document-view-changes.fixtures'
+import { json, mark, PLAN, QUESTION, serve } from './document-view-changes.fixtures'
 import { openDetails } from './document-view.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
@@ -281,17 +281,82 @@ describe('the change card', () => {
 })
 
 describe('the file list\'s count', () => {
-  it('still counts the open change items the plan leaves off', async () => {
+  it('counts no change item as an open Anmerkung: the change list says what the Fassung changed', async () => {
     const onMarksChanged = vi.fn()
     serve({
       marks: [
         mark({ id: 'own' }),
-        mark({ id: 'item-change', number: 2, kind: 'change', shape: 'region', w: 0.1, h: 0.1 }),
+        mark({ id: 'item-change', number: 1_000_001, kind: 'change', shape: 'region', w: 0.1, h: 0.1 }),
       ],
     })
     render(view({ onMarksChanged }))
 
-    await waitFor(() => expect(onMarksChanged).toHaveBeenLastCalledWith('doc-1', expect.objectContaining({ open: 2 })))
+    await waitFor(() => expect(onMarksChanged).toHaveBeenLastCalledWith('doc-1', expect.objectContaining({ open: 1 })))
+  })
+})
+
+describe('the inbox row about a new Fassung', () => {
+  it('opens the view with the change list, once, and counts where it came from', async () => {
+    nav.params = new URLSearchParams('doc=doc-1&review=1&changes=1')
+    serve()
+    const { rerender } = render(view())
+
+    const panel = await screen.findByTestId('document-changes')
+    expect(within(panel).getByText('Index B · 3 changes')).toBeInTheDocument()
+    fireEvent.click(within(panel).getAllByTestId('change-list-row')[0]!)
+    await within(panel).findByTestId('change-card')
+    expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'none', from: 'list', list_from: 'inbox' }])
+
+    escape()
+    escape()
+    await waitFor(() => expect(screen.queryByTestId('document-changes')).not.toBeInTheDocument())
+    rerender(view())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByTestId('document-changes')).not.toBeInTheDocument()
+  })
+
+  it('reads the person’s inbox rows about this Fassung once it is opened', async () => {
+    const reads: unknown[] = []
+    serve({
+      route: (url, method, body) => {
+        if (!url.endsWith('/api/inbox/read') || method !== 'POST') return null
+        reads.push(JSON.parse(body ?? 'null'))
+        return Promise.resolve(json({ affected: 1, pending: 0 }))
+      },
+    })
+    render(view())
+
+    await waitFor(() => expect(reads).toContainEqual({ resourceType: 'document', resourceId: 'doc-1', revisionOpened: true }))
+  })
+
+  it('reads them only while the view is on screen, and again when a parked preview comes back beside the chat', async () => {
+    const reads: unknown[] = []
+    serve({
+      route: (url, method, body) => {
+        if (!url.endsWith('/api/inbox/read') || method !== 'POST') return null
+        reads.push(JSON.parse(body ?? 'null'))
+        return Promise.resolve(json({ affected: 1, pending: 0 }))
+      },
+    })
+    const { rerender } = render(view({ visible: false }))
+    await chip()
+    expect(reads).toEqual([])
+
+    rerender(view({ visible: true }))
+    await waitFor(() => expect(reads).toEqual([{ resourceType: 'document', resourceId: 'doc-1', revisionOpened: true }]))
+
+    rerender(view({ visible: false }))
+    rerender(view({ visible: true }))
+    await waitFor(() => expect(reads).toHaveLength(2))
+  })
+
+  it('opens no list for a link to another document', async () => {
+    nav.params = new URLSearchParams('doc=doc-9&review=1&changes=1')
+    serve()
+    render(view())
+
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
+    expect(screen.queryByTestId('document-changes')).not.toBeInTheDocument()
   })
 })
 

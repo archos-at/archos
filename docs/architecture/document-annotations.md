@@ -187,17 +187,34 @@ create's `kind` is optional and stays `defect` (ADR-0218: the kind is no longer
 asked or shown); `hint` and `question` rows keep theirs.
 
 A mark's number is one higher than the larger of the document's highest live
-number and its floor in `annotation_number_floors` (migration
+Anmerkung number and its floor in `annotation_number_floors` (migration
 `apps/workspace/migrations/0318_annotation_number_floors.sql`), which the
 narrowing backfill writes before any row is removed, so a number named in old
-minutes is never given again. A sheet whose revisions are separate files counts
-its earlier files' numbers and floors too (`sheet-number-floor.ts`).
+minutes is never given again, and which every Fassung link and every carry
+raises on the newer document to the older one's highest number (`highestAnmerkungNumber`,
+`apps/workspace/bff/db/schema/document-annotations.ts`). A `change` row the
+comparison writes until the contract is numbered apart, from 1,000,001
+(`CHANGE_NUMBERS_FROM`, `numbersAfter` in
+`apps/workspace/bff/annotations/anmerkung-numbers.ts`): it takes none of the sheet's Anmerkung numbers, and
+neither the live maximum nor a floor counts it. The document's limit
+(`MAX_ANNOTATIONS_PER_DOCUMENT`) counts Anmerkungen and change rows each on its
+own, and the document's rows (`listDocumentAnnotations`) come back up to both
+caps, the change rows after the Anmerkungen. A PATCH gives a `change` row no
+kind, holder or Frist (422, `reason: 'change'`), so no reminder names its
+number. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL, beside
+`highestAnmerkungNumber`) or `isAnmerkung` (`types.ts`): no measurement, no
+`change` row. The agent's `canvas__marks` leaves `change` rows out of its list
+and its open count too (`packages/agent/src/agent/tools/canvas/marks.py`), and
+`annotation-list` says what such a row is.
 
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
 (below, „A mark goes on with a new Fassung“): a closed or proposed mark is 422
-`not-open`, a mark the agent works on another document's behalf 422 `delegated`,
-and a colleague's move first, or a second carry, 409. It answers the mark as it
+`not-open`, a measurement 422 `measurement`, a `change` row 422 `change` (it
+belongs to the change list, so neither the carry nor the Vergleichen recheck
+takes one), a mark the agent works on another document's behalf 422 `delegated`,
+and a colleague's move first, or a second carry, 409. A PATCH of `kind` on a
+`change` row is 422 `change` as well. It answers the mark as it
 now stands, which for a mark of a replaced document is the linked mark on the
 replacing one (its `documentId` says which). Every view carries `carriedFrom`
 and `carriedTo`: the other end of a carry, `{annotationId, documentId, number,
@@ -967,18 +984,22 @@ longer fits is resolved and set again instead.
   at the last one they can) the mark cannot
   move. B's number is what a Protokoll and a Jour fixe named; its thread is
   anchored on B in every inbox row (`resourceId` and the group key both name B),
-  wake and change record that points at it; and C has numbers of its own.
+  wake and change record that points at it; and C has marks of its own.
   Moving the row (a new `document_id`) would cut all of that, or need every one
   of those rows rewritten. So C receives a **linked mark** instead: set on C's
   current Fassung with B's place, text, kind, Grundlage, author, Zuständige (while
-  they may still answer on C) and date, numbered on C, `carried_from_id`
-  pointing back; and B's mark is closed (`resolved`, by the carrier) in the same
+  they may still answer on C) and date, under B's number unless C already gave
+  it (then the next above both), `carried_from_id` pointing back. C's floor
+  is B's highest number from the moment the link is made (`keepNumbersAboveReplaced`,
+  from `markSuperseded` in `revision-service.ts`, for a link by hand and one
+  chosen at upload), and the carry raises it again before it picks the number,
+  so C's own numbers stay above B's; and B's mark is closed (`resolved`, by the carrier) in the same
   transaction (`carryAnnotationToDocument`), compared and swapped on `open` and
   on `delegated_by` being null, so a delegation that lands between the
   service's read and the close makes the carry a conflict (409), like a
   colleague's close. B's thread stays readable where
   every link expects it; C's card says „Übernommen aus „B“, Anmerkung 4“ and
-  B's „Weiter in „C“ als Anmerkung 7“, each a link to the other review where
+  B's „Weiter in „C“ als Anmerkung 4“, each a link to the other review where
   the page addresses documents by `?doc=` (Dateien, the Bürobibliothek; over the
   chat the name stands without a link, `features/documents/lib/revision-links.ts`).
   Closing B's mark settles what it asked of people; its Zuständige is asked

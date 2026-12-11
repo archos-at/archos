@@ -12,7 +12,7 @@ export interface ScopedCollection {
 
 const SESSION_PREFIX = 's_'
 
-export const isSessionCollectionName = (name: string | null | undefined): boolean => Boolean(name?.startsWith(SESSION_PREFIX))
+export const isSessionCollectionName = (name: string): boolean => name.startsWith(SESSION_PREFIX)
 
 export function sessionCollectionName(conversationId: string): string {
   return isSessionCollectionName(conversationId) ? conversationId : `${SESSION_PREFIX}${conversationId}`

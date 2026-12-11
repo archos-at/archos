@@ -312,6 +312,8 @@ export function transition(
   return { status: 'open', ...reopened, ...undone, ...(accepts ? acceptance : {}) }
 }
 
+const ANMERKUNG_FIELDS = ['kind', 'assigneeUserId', 'dueOn'] as const
+
 export async function updateAnnotation(
   session: AuthorizedSession,
   documentId: string,
@@ -326,6 +328,10 @@ export async function updateAnnotation(
   if (parsed.expectedStatus && parsed.expectedStatus !== existing.status) throw conflict()
   if (parsed.carryToCurrent) return carryToCurrent(session, doc, existing, actor)
   if (parsed.undoCarry) return undoCarry(session, doc, existing, actor)
+  const anmerkungField = existing.kind === 'change' ? ANMERKUNG_FIELDS.find((field) => parsed[field] !== undefined) : undefined
+  if (anmerkungField) {
+    throw new UnprocessableError('A change belongs to the comparison that found it, not to the Anmerkungen.', { field: anmerkungField, reason: 'change' })
+  }
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
   if (existing.setAsideReason && parsed.finding === null) {
     throw new UnprocessableError('A finding set aside stays a finding; undo the set-aside first.', { reason: SET_ASIDE_REFUSALS.notSetAside })
