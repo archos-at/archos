@@ -212,6 +212,10 @@
     "de": "Ein Chat ohne Projekt bietet keine Möglichkeit mehr, Kolleg:innen mit @ zu erwähnen, und zeigt im Eingabefeld kein Projekt mehr an. Um jemanden dazuzuholen, teilen Sie den Chat über Teilen."
   },
   {
+    "en": "A chat you open again, switch back to or return to on another device now shows the newest questions and answers, even when this browser still held an older copy of it. The copy appears at once and the newer messages join it below, without moving where you are reading or interrupting an answer still being written.",
+    "de": "Ein Chat, den Sie erneut öffnen, zu dem Sie zurückwechseln oder auf einem anderen Gerät wieder aufrufen, zeigt jetzt die neuesten Fragen und Antworten an – auch wenn in diesem Browser noch eine ältere Version gespeichert ist. Diese wird sofort angezeigt, die neueren Nachrichten werden darunter ergänzt, ohne Ihre Leseposition zu verändern oder eine noch laufende Antwort zu unterbrechen."
+  },
+  {
     "en": "A chat you share now shows as shared under „Recent chats“ right away, without reloading the page.",
     "de": "Ein Chat, den Sie teilen, wird jetzt sofort unter „Letzte Chats“ als geteilt angezeigt, ohne dass Sie die Seite neu laden müssen."
   },
