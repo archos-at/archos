@@ -13,7 +13,7 @@ import { hasPassedScreening } from './document-reader'
 import { maySeeHeld, shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
 import { findOpenVersion, listDocumentVersionSummaries } from './version-repository'
-import { listIssuedRevisions } from './sheet-revisions-repository'
+import { listIssuedRevisionStates } from './sheet-revisions-repository'
 import { currentRevisionOf } from './sheet-revision-facts'
 import { withMappedDrawings } from './dossier'
 import { countDrawingPages } from '@/lib/sheets/service'
@@ -78,7 +78,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     listDocumentVersionSummaries([reconciled.id], session.organizationId),
     countDrawingPages(session.organizationId, reconciled.id, reader),
     loadRevisionLinks(session, [reconciled], reader),
-    listIssuedRevisions(session.organizationId, reconciled.id),
+    listIssuedRevisionStates(session.organizationId, reconciled.id),
   ])
   const revision = links.get(reconciled.id) ?? null
 

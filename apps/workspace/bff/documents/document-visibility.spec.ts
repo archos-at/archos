@@ -124,6 +124,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The number of the published version of a sheet the minutes draft read through `getAccessibleDocument` first. A number, no fact.',
   'lib/documents/sheet-revisions-repository.ts#listIssuedRevisions|documentVersions':
     "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
+  'lib/documents/sheet-revisions-repository.ts#listIssuedRevisionStates|documentVersions':
+    "Which of a sheet's revisions is current, for the status of a sheet `getAccessibleDocument` read first. Ids, numbers and states, no fact.",
   'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
     "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
   'lib/documents/sheet-revisions-repository.ts#countRevisionChanges|documentAnnotations':
