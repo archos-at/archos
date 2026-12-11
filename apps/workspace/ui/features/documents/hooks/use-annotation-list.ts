@@ -7,7 +7,7 @@ import type { ReviewDraft } from '../lib/review-types'
 import type { DocumentRoom } from './use-document-room'
 
 export const HINT_READ_ONE_BY_ONE = 8
-const NOTHING_LISTED: AnnotationView[] = []
+const NOTHING_LISTED: readonly AnnotationView[] = []
 
 export function useAnnotationList({
   enabled,
@@ -64,10 +64,12 @@ export function useAnnotationList({
     fetchList().catch(() => setLoad('error'))
   }, [enabled, fetchList, attempt])
 
-  const replace = useCallback((next: AnnotationView) => {
-    setAnnotations((current) =>
-      [...current.filter((annotation) => annotation.id !== next.id), next].sort(compareAnnotations)
-    )
+  const replace = useCallback((next: AnnotationView | readonly AnnotationView[], on: string): boolean => {
+    if (reads.current.documentId !== on) return false
+    const fresh: readonly AnnotationView[] = 'id' in next ? [next] : next
+    const ids = new Set(fresh.map((annotation) => annotation.id))
+    setAnnotations((current) => [...current.filter((annotation) => !ids.has(annotation.id)), ...fresh].sort(compareAnnotations))
+    return true
   }, [])
   const drop = useCallback(
     (annotationId: string) => {
@@ -98,7 +100,7 @@ export function useAnnotationList({
         const current = () => live && reads.current.mark.get(id) === ticket && reads.current.list === list
         getAnnotation(documentId, id)
           .then((fresh) => {
-            if (current()) replace(fresh)
+            if (current()) replace(fresh, documentId)
           })
           .catch((error: unknown) => {
             if (current() && error instanceof AnnotationRequestError && error.status === 404) drop(id)
@@ -148,7 +150,6 @@ export function useAnnotationList({
     canInvite: listed && canInvite,
     canMeet: listed && canMeet,
     setAttempt,
-    reads,
     replace,
     drop,
     fetchList,
