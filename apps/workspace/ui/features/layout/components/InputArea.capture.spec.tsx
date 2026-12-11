@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { displayNone } from '@/test-utils/display-none'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { FileUploadConfig } from '@/shared/context'
@@ -168,9 +169,7 @@ describe('the effort dial in a narrow card', () => {
     narrowCard = vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudo) => {
       const style = computed(element, pseudo)
       if (!(element instanceof HTMLElement) || element.dataset.testid !== 'effort-dial-trigger') return style
-      return new Proxy(style, {
-        get: (target, key) => (key === 'display' ? 'none' : Reflect.get(target, key, target)),
-      })
+      return displayNone(style)
     })
   }
   afterEach(() => {

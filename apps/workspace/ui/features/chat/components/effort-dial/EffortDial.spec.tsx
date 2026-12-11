@@ -1,6 +1,7 @@
 import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
+import { displayNone } from '@/test-utils/display-none'
 
 import { useEffortStore } from '../../stores/effort-store'
 import { EffortDial, type EffortDialHandle, resetEffortDialDefaultRequest } from './EffortDial'
@@ -33,9 +34,7 @@ function placeChip({ shown }: { shown: boolean }) {
     if (chipShown || !(element instanceof HTMLElement) || element.dataset.testid !== 'effort-dial-trigger') {
       return style
     }
-    return new Proxy(style, {
-      get: (target, key) => (key === 'display' ? 'none' : Reflect.get(target, key, target)),
-    })
+    return displayNone(style)
   })
   return {
     resize(element: Element, next: { shown: boolean }): void {

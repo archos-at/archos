@@ -238,7 +238,7 @@ export const EffortDial: FC<EffortDialProps> = ({
         data-testid="effort-dial"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
-          sliderRef.current?.focus()
+          sliderRef.current?.focus({ preventScroll: true })
         }}
         onCloseAutoFocus={(event) => {
           if (hidden) event.preventDefault()
