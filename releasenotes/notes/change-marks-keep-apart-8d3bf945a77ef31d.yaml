@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    The marks of a new Fassung no longer cover each other or a pin. Changes too close to label apart share one „△“ whose list opens the change you press, and on a touch screen a tap opens the change it lands on.
+  - >
+    An older Fassung's chip reads „Index B · Index C ist neuer“, naming the newer Index rather than its file, and its own Index is never cut off.
+  - >
+    Details shows one line for what changed, „△ Index B · 3 Änderungen“, and each change in the list is named by its room.
