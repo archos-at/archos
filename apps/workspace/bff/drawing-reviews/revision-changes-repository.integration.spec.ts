@@ -8,7 +8,7 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { RevisionChangeKind } from '@/lib/db/schema/revision-changes'
+import { MAX_CHANGES_PER_PAGE, type RevisionChangeKind } from '@/lib/db/schema/revision-changes'
 import type { ChangeValues } from './revision-changes-repository'
 
 const url = process.env.TEST_DATABASE_URL
@@ -51,6 +51,15 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
   const save = (...changes: ChangeValues[]) => repo.saveChanges(ORG, ids.comparison, changes)
   const listed = async () =>
     (await repo.listChanges(ORG, [ids.comparison])).map((row) => [row.foundAt, row.newerBox.x, row.annotationId])
+
+  const keptFrom = (foundAt: number, words: string) =>
+    inOrg(() =>
+      db.execute(sql`
+        insert into revision_changes (organization_id, comparison_id, found_at, newer_box, kind, words, from_annotation_id)
+        values (${ORG}, ${ids.comparison}::uuid, ${foundAt}, '{"x": 0.7, "y": 0.5, "w": 0.02, "h": 0.02}'::jsonb, 'moved', ${words},
+                ${ids.annotation}::uuid)`)
+    )
+  const dropKept = () => inOrg(() => db.execute(sql`delete from revision_changes where comparison_id = ${ids.comparison}::uuid`))
 
   const linkFirst = () =>
     inOrg(() =>
@@ -148,5 +157,43 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
     await linkFirst()
     await save(change(0, 0.4, 'moved'))
     expect(await listed()).toEqual([[0, 0.4, null]])
+  })
+
+  it('leaves a change kept from an Anmerkung past the engine’s places as it was, whatever the engine finds again', async () => {
+    await save(change(0, 0.1))
+    await keptFrom(MAX_CHANGES_PER_PAGE, 'Tür 80 → 90 cm')
+    await save(change(0, 0.2), change(1, 0.3))
+    await save()
+
+    const rows = await repo.listChanges(ORG, [ids.comparison])
+    expect(rows.map((row) => [row.foundAt, row.kind, row.words, row.newerBox.x, row.fromAnnotationId])).toEqual([
+      [MAX_CHANGES_PER_PAGE, 'moved', 'Tür 80 → 90 cm', 0.7, ids.annotation],
+    ])
+    await dropKept()
+  })
+
+  it('keeps an Anmerkung’s link on the engine’s change while the place holds that change, and lets it go when another change took it', async () => {
+    const fromOf = async () => (await repo.listChanges(ORG, [ids.comparison])).map((row) => row.fromAnnotationId)
+    await save(change(0, 0.1))
+    await inOrg(() =>
+      db.execute(sql`
+        update revision_changes set from_annotation_id = ${ids.annotation}::uuid
+        where comparison_id = ${ids.comparison}::uuid and found_at = 0`)
+    )
+
+    await save(change(0, 0.1))
+    expect(await fromOf()).toEqual([ids.annotation])
+    await save(change(0, 0.3))
+    expect(await fromOf()).toEqual([null])
+  })
+
+  it('lists every change of a page: a full page of the engine’s and the ones kept past it', async () => {
+    await save(...Array.from({ length: MAX_CHANGES_PER_PAGE }, (_, at) => change(at, 0.01 + at / 1000)))
+    await keptFrom(MAX_CHANGES_PER_PAGE + 3, 'Brüstung 90 → 100 cm')
+
+    const rows = await repo.listChanges(ORG, [ids.comparison])
+    expect(rows).toHaveLength(MAX_CHANGES_PER_PAGE + 1)
+    expect(rows.at(-1)).toMatchObject({ foundAt: MAX_CHANGES_PER_PAGE + 3, fromAnnotationId: ids.annotation })
+    await dropKept()
   })
 })

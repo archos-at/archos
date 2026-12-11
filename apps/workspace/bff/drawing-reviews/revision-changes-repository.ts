@@ -2,12 +2,7 @@ import 'server-only'
 import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
-import {
-  MAX_CHANGES_PER_PAGE,
-  revisionChanges,
-  type NewRevisionChange,
-  type RevisionChangeRow,
-} from '@/lib/db/schema/revision-changes'
+import { revisionChanges, type NewRevisionChange, type RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'createdAt' | 'updatedAt'>
@@ -42,6 +37,7 @@ export async function saveChanges(
           set: {
             annotationId: sameChange(revisionChanges.annotationId),
             declaredRow: sameChange(revisionChanges.declaredRow),
+            fromAnnotationId: sameChange(revisionChanges.fromAnnotationId),
             newerBox: sql`excluded.newer_box`,
             olderBox: sql`excluded.older_box`,
             kind: sql`excluded.kind`,
@@ -60,7 +56,7 @@ export async function saveChanges(
   )
 }
 
-/** The changes of the pages read, every one: a page holds at most MAX_CHANGES_PER_PAGE, so the bound never cuts one. */
+/** The changes of the pages read, every one: the engine's below MAX_CHANGES_PER_PAGE and those kept from an Anmerkung past it. */
 export async function listChanges(organizationId: string, comparisonIds: readonly string[]): Promise<RevisionChangeRow[]> {
   if (comparisonIds.length === 0) return []
   return withTenant({ organizationId }, () =>
@@ -69,6 +65,5 @@ export async function listChanges(organizationId: string, comparisonIds: readonl
       .from(revisionChanges)
       .where(and(eq(revisionChanges.organizationId, organizationId), inArray(revisionChanges.comparisonId, [...comparisonIds])))
       .orderBy(revisionChanges.comparisonId, revisionChanges.foundAt)
-      .limit(comparisonIds.length * MAX_CHANGES_PER_PAGE)
   )
 }

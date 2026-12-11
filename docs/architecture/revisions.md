@@ -718,7 +718,8 @@ no switch and no model: the comparison is geometry only, from the two files.
    from its values), its box on the newer and on the older page, its move and
    `ink_before`, the older strokes it replaced in ten-thousandths of the newer
    page, which mark D draws dashed in place at any zoom. A rerun rewrites the
-   rows by their place in reading order (`found_at`). Until the review panel
+   rows by their place in reading order (`found_at`), below 400; a change kept
+   from an Anmerkung sits past that and no rerun touches it. Until the review panel
    reads these rows, each change is also written as an item, shared with every
    guest of the round, numbered after the highest number the sheet's earlier
    documents gave (`sheetNumberFloor`), and written once (`found_in`,
