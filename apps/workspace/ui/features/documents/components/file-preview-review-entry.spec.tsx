@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type * as ReviewModule from './review/document-review'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view/document-view'
+import { openDetails } from './document-view/document-view.fixtures'
 import { HOVER_QUERY } from './inline-mark-peek'
-import { useFilePreviewStore } from '../stores/file-preview-store'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -160,71 +160,52 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const pane = (props: Partial<ComponentProps<typeof FilePreviewPane>> = {}) => (
-  <FilePreviewPane file={FILE} projectId="proj-1" {...props} />
+const pane = (props: Partial<ComponentProps<typeof DocumentView>> = {}) => (
+  <DocumentView placement="page" file={FILE} projectId="proj-1" {...props} />
 )
 
-describe('into the review from the header', () => {
-  it('opens a PDF that carries marks as the review, not as the bare enlarged viewer', async () => {
+describe('into the review from the plan', () => {
+  it('has no second door in the header, and no enlarged viewer', async () => {
     serve([])
     render(pane())
-    const open = await screen.findByRole('button', { name: 'Open review' })
+    await screen.findByTestId('inline-annotate')
+
+    expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull()
     expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
-
-    fireEvent.click(open)
-
-    expect(await screen.findByTestId('review-mode')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /open in new tab/i })).toBeNull()
-    expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/files?doc=doc-1&review=1', { scroll: false })
   })
 
-  it('opens a photo as the review, its page in the document viewer, as it opens a PDF', async () => {
+  it('opens a photo as it opens a PDF, its page in the document viewer', async () => {
     serve([])
     nav.params = new URLSearchParams('doc=img-2')
     render(pane({ file: { ...FILE, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
-    const open = await screen.findByRole('button', { name: 'Open review' })
-    expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
-    expect(screen.queryByAltText('Baustelle.jpg')).toBeNull()
-    expect(await screen.findByRole('button', { name: 'Annotate' })).toBeInTheDocument()
-
-    fireEvent.click(open)
+    fireEvent.click(await screen.findByTestId('inline-annotate'))
 
     expect(await screen.findByTestId('review-mode')).toBeInTheDocument()
-    expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/files?doc=img-2&review=1', { scroll: false })
+    expect(screen.queryByAltText('Baustelle.jpg')).toBeNull()
+    expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/files?doc=img-2&review=1&tool=point', { scroll: false })
   })
 
   it('hands the review a pop-out link to the document on its own shelf', async () => {
     serve([])
     render(pane())
-    fireEvent.click(await screen.findByRole('button', { name: 'Open review' }))
-    expect(screen.getByTestId('review-mode').dataset.popout).toBe(
+    fireEvent.click(await screen.findByTestId('inline-annotate'))
+    expect((await screen.findByTestId('review-mode')).dataset.popout).toBe(
       `${window.location.origin}/app/projects/proj-1/files?doc=doc-1&review=1`
     )
   })
 })
 
-describe('into the review from the peek’s full screen', () => {
-  it('hands the host the review as what full screen does, for a PDF that carries marks', async () => {
+describe('beside the conversation', () => {
+  it('opens the document as a page with ⤢, not as the review', async () => {
     serve([])
-    render(pane({ presentation: 'peek' }))
-    await waitFor(() => expect(useFilePreviewStore.getState().peekFullScreen).not.toBeNull())
+    const onExpand = vi.fn()
+    render(pane({ placement: 'beside', onExpand }))
 
-    act(() => useFilePreviewStore.getState().peekFullScreen?.())
+    fireEvent.click(screen.getByTestId('document-view-expand'))
 
-    expect(await screen.findByTestId('review-mode')).toBeInTheDocument()
-    expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/files?doc=doc-1&review=1', { scroll: false })
-  })
-
-  it('leaves full screen to the enlarged pane for an image, and takes its offer back on leaving the peek', async () => {
-    serve([])
-    const { rerender } = render(pane({ presentation: 'peek', file: { ...FILE, id: 'img-1', filename: 'diagram.gif', contentType: 'image/gif' } }))
-    await screen.findByTestId('file-preview-well')
-    expect(useFilePreviewStore.getState().peekFullScreen).toBeNull()
-
-    rerender(pane({ presentation: 'peek' }))
-    await waitFor(() => expect(useFilePreviewStore.getState().peekFullScreen).not.toBeNull())
-    rerender(pane({ presentation: 'modal' }))
-    await waitFor(() => expect(useFilePreviewStore.getState().peekFullScreen).toBeNull())
+    expect(onExpand).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('review-mode')).toBeNull()
+    expect(screen.queryByTestId('document-view-ask')).toBeNull()
   })
 })
 
@@ -235,6 +216,7 @@ describe('the review keeps its address', () => {
     render(pane())
 
     expect((await screen.findByTestId('review-mode')).dataset.focus).toBe('ann-1')
+    openDetails()
     await waitFor(() => expect(screen.getAllByTestId('annotations-summary-row')).toHaveLength(1))
     for (const [href] of nav.replace.mock.calls) expect(href).toContain('review=1')
   })
@@ -254,7 +236,7 @@ describe('the review keeps its address', () => {
   it('goes Back to the page it was opened from', async () => {
     serve([])
     const { rerender } = render(pane())
-    fireEvent.click(await screen.findByRole('button', { name: 'Open review' }))
+    fireEvent.click(await screen.findByTestId('inline-annotate'))
     nav.params = new URLSearchParams('doc=doc-1&review=1')
     rerender(pane())
     fireEvent.click(screen.getByRole('button', { name: 'close review' }))
@@ -277,6 +259,7 @@ describe('the review keeps its address', () => {
     nav.params = new URLSearchParams(`doc=doc-1&review=1&mark=ann-1&back=${encodeURIComponent(back)}`)
     render(pane())
     expect((await screen.findByTestId('review-mode')).dataset.focus).toBe('ann-1')
+    openDetails()
     await waitFor(() => expect(screen.getAllByTestId('annotations-summary-row')).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'close review' }))
     expect(nav.back).not.toHaveBeenCalled()
@@ -297,6 +280,7 @@ describe('the review keeps its address', () => {
   const closeSettled = async () => {
     render(pane())
     expect((await screen.findByTestId('review-mode')).dataset.focus).toBe('ann-1')
+    openDetails()
     await waitFor(() => expect(screen.getAllByTestId('annotations-summary-row')).toHaveLength(1))
     nav.replace.mockReset()
     fireEvent.click(screen.getByRole('button', { name: 'close review' }))
@@ -418,15 +402,17 @@ describe('„Anmerken"', () => {
   it('is not offered to a reader who may not set marks', async () => {
     serve([], { canAnnotate: false })
     render(pane())
+    openDetails()
     await screen.findByTestId('annotations-summary-empty')
     expect(screen.queryByTestId('inline-annotate')).toBeNull()
   })
 })
 
-describe('the rail section', () => {
+describe('the marks in Details', () => {
   it('says when the marks could not be read, and reads them again', async () => {
     const calls = serve('error')
     render(pane())
+    openDetails()
     const failed = await screen.findByTestId('annotations-summary-error')
     const before = calls.annotations
     fireEvent.click(within(failed).getByRole('button', { name: /try again/i }))
@@ -436,6 +422,7 @@ describe('the rail section', () => {
   it('says where a mark of an earlier Fassung was set', async () => {
     serve([mark({ onCurrentRevision: false, revisionNumber: 2 })])
     render(pane())
+    openDetails()
     expect(await screen.findByTestId('annotations-summary-earlier')).toHaveTextContent('set on revision 2')
   })
 })
@@ -443,24 +430,24 @@ describe('the rail section', () => {
 describe('the phone reader', () => {
   const phone = (query: string) => query.includes('40rem')
 
-  it('offers „Anmerken" at the thumb, which arms the point', async () => {
+  it('offers „Anmerken" on the plan, which arms the point', async () => {
     media(phone)
     serve([])
     render(pane({ onClose: () => {} }))
-    const bar = screen.getByTestId('file-reader-bar')
-    fireEvent.click(await within(bar).findByRole('button', { name: 'Annotate' }))
+    fireEvent.click(await screen.findByTestId('inline-annotate'))
     expect((await screen.findByTestId('review-mode')).dataset.tool).toBe('point')
   })
 
-  it('says how many marks there are, and opens them', async () => {
+  it('finds the marks in Details and opens the review at one', async () => {
     media(phone)
     serve([mark(), mark({ id: 'ann-2', number: 2 })])
     render(pane({ onClose: () => {} }))
-    const bar = screen.getByTestId('file-reader-bar')
-    const button = await within(bar).findByRole('button', { name: '2 annotations' })
-    expect(button).toHaveTextContent('Annotations2')
-    fireEvent.click(button)
-    expect((await screen.findByTestId('review-mode')).dataset.tool).toBe('select')
+    openDetails()
+    expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'sheet')
+    const rows = await screen.findAllByTestId('annotations-summary-row')
+    expect(rows).toHaveLength(2)
+    fireEvent.click(rows[0])
+    expect((await screen.findByTestId('review-mode')).dataset.focus).toBe('ann-1')
   })
 })
 

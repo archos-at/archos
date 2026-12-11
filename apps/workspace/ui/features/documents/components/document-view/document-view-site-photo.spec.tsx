@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import type { SitePhotoCheck } from '@/lib/annotations/site-photo-wire'
-import { FilePreviewPane } from './file-preview-pane'
-import { mockFile } from './file-preview-pane.fixtures'
+import { DocumentView } from './document-view'
+import { mockFile, openDetails } from './document-view.fixtures'
 
 const read = vi.hoisted(() => vi.fn())
 
@@ -38,10 +38,11 @@ const checked: SitePhotoCheck = {
 
 const photo = { ...mockFile, filename: 'Baustelle 2026-06-14 09-12-03.jpg', contentType: 'image/jpeg' }
 
-describe('the site photo check in the preview rail', () => {
+describe('the site photo check in Details', () => {
   it('shows what the check found on a photo filed in a project, with no button to start it', async () => {
     read.mockResolvedValue(checked)
-    render(<FilePreviewPane file={photo} projectId="proj-1" canManage />)
+    render(<DocumentView placement="page" file={photo} projectId="proj-1" canManage />)
+    openDetails()
 
     expect(await screen.findByTestId('site-photo-findings')).toHaveTextContent('Shows 1 open mark fixed')
     expect(screen.queryByTestId('site-photo-check-run')).toBeNull()
@@ -49,7 +50,8 @@ describe('the site photo check in the preview rail', () => {
 
   it('stays quiet until the photo was checked', async () => {
     read.mockResolvedValue({ ...checked, outcome: 'never', marks: [], checkedAt: null })
-    render(<FilePreviewPane file={photo} projectId="proj-1" canManage />)
+    render(<DocumentView placement="page" file={photo} projectId="proj-1" canManage />)
+    openDetails()
 
     await waitFor(() => expect(read).toHaveBeenCalled())
     expect(screen.queryByTestId('site-photo-findings')).toBeNull()
@@ -58,18 +60,20 @@ describe('the site photo check in the preview rail', () => {
   it('is never asked about a report, even one whose type says image', () => {
     read.mockClear()
     render(
-      <FilePreviewPane
+      <DocumentView placement="page"
         file={{ ...mockFile, filename: 'Brandschutzkonzept_Wohnbau-Nord.pdf', contentType: 'image/png' }}
         projectId="proj-1"
         canManage
       />
     )
+    openDetails()
     expect(read).not.toHaveBeenCalled()
   })
 
   it('is never asked about a PDF', () => {
     read.mockClear()
-    render(<FilePreviewPane file={mockFile} projectId="proj-1" canManage />)
+    render(<DocumentView placement="page" file={mockFile} projectId="proj-1" canManage />)
+    openDetails()
     expect(read).not.toHaveBeenCalled()
   })
 })

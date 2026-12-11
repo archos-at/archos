@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { mockFile } from './file-preview-pane.fixtures'
+import { mockFile, openDetails } from './document-view.fixtures'
 
-describe('FilePreviewPane', () => {
+describe('DocumentView', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -13,7 +13,7 @@ describe('FilePreviewPane', () => {
   describe('the "Read by" panel', () => {
     it('renders the AI summary and the reading facts inside the panel when present', () => {
       render(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{
             ...mockFile,
             summary: 'A ground-floor plan of the east wing.',
@@ -25,6 +25,7 @@ describe('FilePreviewPane', () => {
           projectId="proj-1"
         />
       )
+      openDetails()
       const panel = within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` }))
       expect(panel.getByText('A ground-floor plan of the east wing.')).toBeInTheDocument()
       expect(panel.getByText('4 pages read · Text, Tables')).toBeInTheDocument()
@@ -38,7 +39,8 @@ describe('FilePreviewPane', () => {
 
   describe('the reading and its correction', () => {
     it('shows the reading as static chips, with no × and no input, until Correct is pressed', async () => {
-      render(<FilePreviewPane file={{ ...mockFile, tags: ['Grundriss', 'Brandschutz'] }} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={{ ...mockFile, tags: ['Grundriss', 'Brandschutz'] }} projectId="proj-1" />)
+      openDetails()
 
       const panel = within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` }))
       expect(panel.getByText('Floor plan')).toBeInTheDocument()
@@ -59,8 +61,9 @@ describe('FilePreviewPane', () => {
         .mockResolvedValue({ ok: true, json: async () => ({}) } as Response)
       const onTagsUpdated = vi.fn()
       const { rerender } = render(
-        <FilePreviewPane file={{ ...mockFile, tags: ['Grundriss'] }} projectId="proj-1" onTagsUpdated={onTagsUpdated} />
+        <DocumentView placement="page" file={{ ...mockFile, tags: ['Grundriss'] }} projectId="proj-1" onTagsUpdated={onTagsUpdated} />
       )
+      openDetails()
 
       await user.click(screen.getByRole('button', { name: 'Correct' }))
       await user.type(screen.getByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
@@ -75,7 +78,7 @@ describe('FilePreviewPane', () => {
       })
 
       rerender(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...mockFile, tags: ['Grundriss', 'Brandschutz'] }}
           projectId="proj-1"
           onTagsUpdated={onTagsUpdated}
@@ -89,8 +92,9 @@ describe('FilePreviewPane', () => {
 
     it('shows a read-only viewer the reading, with no Correct and no editor', () => {
       render(
-        <FilePreviewPane file={{ ...mockFile, tags: ['Grundriss'] }} projectId="proj-1" canManage={false} />
+        <DocumentView placement="page" file={{ ...mockFile, tags: ['Grundriss'] }} projectId="proj-1" canManage={false} />
       )
+      openDetails()
 
       expect(within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` })).getByText('Floor plan')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull()
@@ -98,7 +102,8 @@ describe('FilePreviewPane', () => {
     })
 
     it('says the agent did not recognise a type, and offers Assign to a manager', async () => {
-      render(<FilePreviewPane file={{ ...mockFile, tags: [] }} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={{ ...mockFile, tags: [] }} projectId="proj-1" />)
+      openDetails()
 
       const panel = within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` }))
       expect(panel.getByText(`${PRODUCT_NAME} did not recognize a document type.`)).toBeInTheDocument()
@@ -109,7 +114,8 @@ describe('FilePreviewPane', () => {
     })
 
     it('offers a read-only viewer of an untagged document no Assign', () => {
-      render(<FilePreviewPane file={{ ...mockFile, tags: [] }} projectId="proj-1" canManage={false} />)
+      render(<DocumentView placement="page" file={{ ...mockFile, tags: [] }} projectId="proj-1" canManage={false} />)
+      openDetails()
 
       expect(screen.getByText(`${PRODUCT_NAME} did not recognize a document type.`)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Assign' })).toBeNull()
@@ -133,12 +139,13 @@ describe('FilePreviewPane', () => {
         return previewResponse
       })
       const reading = { ...mockFile, status: 'processing', contentTypes: ['text', 'drawing'] }
-      const { rerender } = render(<FilePreviewPane file={reading} projectId="proj-1" />)
+      const { rerender } = render(<DocumentView placement="page" file={reading} projectId="proj-1" />)
+      openDetails()
 
       await waitFor(() => expect(detailsCalls).toBe(1))
       expect(screen.queryByTestId('page-readings')).toBeNull()
 
-      rerender(<FilePreviewPane file={{ ...reading, status: 'completed' }} projectId="proj-1" />)
+      rerender(<DocumentView placement="page" file={{ ...reading, status: 'completed' }} projectId="proj-1" />)
 
       expect(await screen.findByText('Ein Grundriss.')).toBeInTheDocument()
       expect(detailsCalls).toBe(2)
@@ -155,7 +162,8 @@ describe('FilePreviewPane', () => {
         }
         return previewResponse
       })
-      render(<FilePreviewPane file={{ ...mockFile, contentTypes: ['drawing'] }} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['drawing'] }} projectId="proj-1" />)
+      openDetails()
 
       expect(await screen.findByText('The descriptions could not be loaded.')).toBeInTheDocument()
       expect(screen.getByTestId('page-readings')).toBeInTheDocument()
@@ -170,12 +178,13 @@ describe('FilePreviewPane', () => {
     it('adopts tags that arrive after the file was opened', () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
       const { rerender } = render(
-        <FilePreviewPane file={{ ...mockFile, status: 'processing', tags: null }} projectId="proj-1" />
+        <DocumentView placement="page" file={{ ...mockFile, status: 'processing', tags: null }} projectId="proj-1" />
       )
+      openDetails()
       expect(screen.queryByText('Fire safety')).toBeNull()
 
       rerender(
-        <FilePreviewPane file={{ ...mockFile, status: 'completed', tags: ['Brandschutz'] }} projectId="proj-1" />
+        <DocumentView placement="page" file={{ ...mockFile, status: 'completed', tags: ['Brandschutz'] }} projectId="proj-1" />
       )
 
       expect(within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` })).getByText('Fire safety')).toBeInTheDocument()
@@ -183,7 +192,8 @@ describe('FilePreviewPane', () => {
 
     it('says the document is still being read instead of an empty "Read by" panel', () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
-      render(<FilePreviewPane file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />)
+      openDetails()
 
       expect(screen.getByText(/still reading this document/i)).toBeInTheDocument()
       expect(screen.queryByText(/automatically detected on upload/i)).toBeNull()
@@ -191,7 +201,8 @@ describe('FilePreviewPane', () => {
 
     it('says search finds the document already while its drawings are still being read', () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
-      render(<FilePreviewPane file={{ ...mockFile, status: 'processing', inFlight: { stage: 'reading', findable: true } }} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={{ ...mockFile, status: 'processing', inFlight: { stage: 'reading', findable: true } }} projectId="proj-1" />)
+      openDetails()
 
       expect(screen.getByText(/can already find this document by its text; its drawings are still being read/i)).toBeInTheDocument()
       expect(screen.queryByText(/still reading this document/i)).toBeNull()
@@ -199,7 +210,8 @@ describe('FilePreviewPane', () => {
 
     it('shows no indexed heading or caption under a failed document', () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
-      render(<FilePreviewPane file={{ ...mockFile, status: 'failed' }} projectId="proj-1" />)
+      render(<DocumentView placement="page" file={{ ...mockFile, status: 'failed' }} projectId="proj-1" />)
+      openDetails()
 
       expect(screen.queryByRole('region', { name: `Read by ${PRODUCT_NAME}` })).toBeNull()
       expect(screen.queryByText(/still reading this document/i)).toBeNull()
@@ -209,10 +221,11 @@ describe('FilePreviewPane', () => {
     it('replaces the pending line with the summary once it arrives', () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
       const { rerender } = render(
-        <FilePreviewPane file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />
+        <DocumentView placement="page" file={{ ...mockFile, status: 'processing' }} projectId="proj-1" />
       )
+      openDetails()
       rerender(
-        <FilePreviewPane
+        <DocumentView placement="page"
           file={{ ...mockFile, status: 'completed', summary: 'Ein Brandschutzkonzept.' }}
           projectId="proj-1"
         />

@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@/test-utils'
 import type * as ReviewModule from './review/document-review'
-import { FilePreviewPane } from './file-preview-pane'
+import { DocumentView } from './document-view/document-view'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
@@ -91,10 +91,10 @@ afterEach(() => {
 
 describe('closing the review', () => {
   it('opens the inline viewer at the page the reader was on in the review', async () => {
-    render(<FilePreviewPane file={FILE} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
     expect((await screen.findByTestId('inline-viewer')).dataset.page).toBe('')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open review' }))
+    fireEvent.click(await screen.findByTestId('inline-annotate'))
     fireEvent.click(await screen.findByRole('button', { name: 'read page 2' }))
     fireEvent.click(screen.getByRole('button', { name: 'read page 3' }))
     fireEvent.click(screen.getByRole('button', { name: 'close review' }))

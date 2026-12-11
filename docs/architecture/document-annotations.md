@@ -895,7 +895,7 @@ a stored mention becomes a chip.
 live marks the pane's review holds, before the signature, the agent's untaken
 proposals apart from the open ones as the chip tells them: „2 offene
 Anmerkungen und 12 Vorschläge von {productName} – trotzdem freigeben?“, with „In der Prüfansicht öffnen“ beside it
-as a link in the sentence (`openMarks`, handed down from `file-preview-pane.tsx`
+as a link in the sentence (`openMarks`, handed down from `document-view/use-document-view-state.tsx`
 through `DocumentRevisions`; drawn as `Button variant="inline"`, underlined at
 rest, because `link` is ink like the sentence around it and underlines only on
 hover). It informs and never blocks: approving with open points
@@ -1857,7 +1857,7 @@ restriction is the upload's `name_taken` 409, said as such. The toast says
 which („Abgelegt als …“, „Als neue Fassung von … abgelegt“, „liegt schon so im
 Projekt“) and opens the filed document in Dateien (`documentFilesHref`). Offered
 where the document is a project's (not the Bürobibliothek), the reader may manage
-it, and the project is not closed (`protocolFiling`, `file-preview-pane.tsx`).
+it, and the project is not closed (`protocolFiling`, `document-view/review-door.tsx`).
 
 ## Guests by link (ADR-0214)
 
