@@ -93,6 +93,11 @@ export function ShareDialog({
   const [query, setQuery] = useState('')
   const [pending, setPending] = useState<PendingConfirm | null>(null)
   const [saved, setSaved] = useState<ResourceVisibility | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (!open) setSaved(null)
+  }
 
   const roleLabel = (role: ResourceRole): string => t(`sharing.roles.${role}`)
 

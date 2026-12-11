@@ -340,7 +340,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
             <AnimatePresence initial={false}>
               {(hasStatus || onlyReader) && (
                 <motion.div key="status" {...joins} className="flex items-center gap-1 pl-1 pr-1.5">
-                  {onlyReader && <Audience visibility="private" />}
+                  {onlyReader && <Audience visibility="private" compact />}
                   <ThreadStatus
                     surface="desktop"
                     sharingState={sharingState}
@@ -395,8 +395,8 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
 
 const AUDIENCE_ICON: Record<ResourceVisibility, LucideIcon> = { private: Lock, project: Users, organization: Building2 }
 
-/** Who reads the chat: one press in one shape for every audience, a word at every width, which says it in a sentence. */
-function Audience({ visibility }: { visibility: ResourceVisibility }) {
+/** Who reads the chat: one press in one shape for every audience, which says it in a sentence. */
+function Audience({ visibility, compact = false }: { visibility: ResourceVisibility; compact?: boolean }) {
   const tChat = useTranslations(chatCopy)
   const tCollab = useTranslations(collaborationCopy)
   const Icon = AUDIENCE_ICON[visibility]
@@ -408,12 +408,13 @@ function Audience({ visibility }: { visibility: ResourceVisibility }) {
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium"
+          className={cn('h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium', compact && '@max-sm/chat:w-7 @max-sm/chat:px-0')}
+          title={compact ? label : undefined}
           data-testid="chat-audience"
           data-visibility={visibility}
         >
           <Icon className="size-3.5" aria-hidden="true" />
-          <span data-testid="chat-audience-name">{label}</span>
+          <span className={cn(compact && '@max-sm/chat:sr-only')} data-testid="chat-audience-name">{label}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 text-sm" data-testid="chat-audience-statement">
@@ -450,7 +451,7 @@ const ThreadStatus: FC<ThreadStatusProps> = ({
           onOpen={onOpenPeople}
         />
       )}
-      {showAudience && sharingState && <Audience visibility={sharingState.visibility} />}
+      {showAudience && sharingState && <Audience visibility={sharingState.visibility} compact={surface === 'desktop'} />}
     </div>
   )
 }

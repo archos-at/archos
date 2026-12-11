@@ -143,6 +143,19 @@ describe('the places an answer names on a plan', () => {
     expect(answerDocumentOf(shownOnly.cards)).toBe(DOC)
   })
 
+  it('letters the spots an answer showed when the only answer item is the frame the question came with', () => {
+    const askedWithFrame = answerMessage('m1', [
+      lookCard(DOC, [
+        lookItem({ origin: 'answer', region: [0.2, 0.45, 0.15, 0.15] }),
+        lookItem({ origin: 'reference', label: 'Türöffnung Bad 0.05', region: [0.263, 0.518, 0.017, 0.015] }),
+      ]),
+    ])
+
+    expect(answerOnPlan(askedWithFrame, DOC)?.places).toEqual([
+      { documentId: DOC, letter: 'A', page: 1, box: [0.263, 0.518, 0.017, 0.015], point: null },
+    ])
+  })
+
   it('knows the document an answer names a place on, for „As annotation"', () => {
     expect(answerDocumentOf([lookCard(DOC, [lookItem({ origin: 'answer', region: [0.1, 0.1, 0.1, 0.1] })])])).toBe(DOC)
     expect(answerDocumentOf([lookCard(DOC, [lookItem({ origin: 'look' })])])).toBeNull()
