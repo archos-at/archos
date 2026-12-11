@@ -22,6 +22,8 @@ export type ServerEvent =
   | 'document_ingest_started'
   | 'document_ingest_finished'
   | 'document_uploaded'
+  | 'document_revision_linked'
+  | 'document_revision_likely'
   | 'bim_query_executed'
   | 'budget_blocked'
   | 'budget_threshold_crossed'

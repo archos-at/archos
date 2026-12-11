@@ -1866,6 +1866,26 @@
    "withheld": null,
    "reason": null
   },
+  "document-revision-question-answer": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-revision-question-get": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "document-revision-upload": {
    "kind": "catalog",
    "domain": "review",
