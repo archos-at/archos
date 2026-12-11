@@ -1,5 +1,5 @@
-import { holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
-import { documentThread } from '@/lib/annotations/client'
+import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { AnnotationRequestError, documentThread } from '@/lib/annotations/client'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
@@ -15,6 +15,8 @@ export interface AskInDocument {
   resolveThread?: typeof documentThread
 }
 
+export type AskInDocumentOutcome = 'opened' | 'refused' | 'failed'
+
 export async function askInDocumentConversation({
   projectId,
   file,
@@ -22,12 +24,19 @@ export async function askInDocumentConversation({
   frame = null,
   navigate,
   resolveThread = documentThread,
-}: AskInDocument): Promise<void> {
+}: AskInDocument): Promise<AskInDocumentOutcome> {
+  let conversationId: string
+  try {
+    conversationId = await resolveThread(file.id, { title: documentDisplayName(file) })
+  } catch (error) {
+    dropAskFrame(file.id)
+    return error instanceof AnnotationRequestError && error.status === 403 ? 'refused' : 'failed'
+  }
   if (frame) holdAskFrame(file.id, frame)
-  const conversationId = await resolveThread(file.id, { title: documentDisplayName(file) })
   const preview = useFilePreviewStore.getState()
   if (preview.file?.id === file.id) preview.peek()
   else preview.open(file, 'peek', { projectId: projectId ?? undefined, scope })
   preview.beginHandoff()
   navigate(conversationHref(conversationId, projectId))
+  return 'opened'
 }

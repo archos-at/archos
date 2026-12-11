@@ -79,7 +79,8 @@ export function PlanPageLayer({
         page={page}
         review={review}
         focused
-        onAsk={frame.ask}
+        onAsk={(region) => frame.ask(region, 'word')}
+        onRegionDrawn={(region) => frame.drawnWithWord('annotated', region)}
         blocked={calibration.setting}
         renderThread={
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined

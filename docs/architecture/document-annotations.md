@@ -611,27 +611,24 @@ region draft there. „Fragen" hands the frame to the chat
 question, which the review's focus provider (`reviewFocusOf`, frame before draft
 before selected pin) puts on the wire as `focus_region`, and the send lets it go
 (`openAgentTurn`); on the page `askInDocumentConversation`
-(`lib/ask-in-document.ts`) holds it, opens the person's document conversation
-(`POST /api/documents/{id}/thread`) and moves the view beside it. The composer
+(`lib/ask-in-document.ts`) opens the person's document conversation
+(`POST /api/documents/{id}/thread`), holds the frame once it has one, and moves
+the view beside it; a refusal (403, no `project:chat`) is told and holds
+nothing. „Fragen" is offered where the person may chat (`project:chat` among
+the view's permissions), on a PDF beside a chat or in a project, never on an
+image or a site photo. A peek put away drops the frame it held. The composer
 shows a held frame as a chip (`composer-frame-chip.tsx`). On touch the pill
 carries „Fragen", which puts the review's `ask` tool in hand; its frame goes the
-same way (`ReviewPageLayer`'s `onAsk`). Each settled frame sends
-`document_frame_drawn`. The answer comes back onto the plan beside the chat
-(`document-view/plan-answer.tsx`): `usePlanAnswer` reads the shown conversation's
-look cards for this document (`documents/answer-places.ts`: lettered `answer` places,
-and `counts[].rings`), the newest answer or the one a letter was picked in, and
-`AnswerPlacesLayer` draws letters and rings in paper ink, a ring dashed when
-`unsure`. The letters point both ways through `features/chat/answer-on-plan.ts`:
-a letter in the text (`PlaceLetterChip`, given `AnswerData.places` by
-`use-answer-place-links.ts`) brings its place into view and opens the document
-beside the chat when it is not shown (`documents/open-answer-place.ts`); a letter on
-the plan lights the one in the text. „Als Anmerkung" in the answer's actions
-posts `answer-annotation-create` with the document only, so the draft's text,
-place and kind Hinweis are the service's. Escape steps back one thing at
+same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
+`document_frame_drawn`, with `started` saying whether it began as a drag or a
+word. Enter on the offer, or on any other button in the view, presses that
+button; Enter elsewhere asks. The offer stays inside its page however narrow,
+above or inside the frame when it cannot go below, and when it closes the focus
+goes back to the plan. The answer comes back onto the plan beside the chat (`document-view/plan-answer.tsx`): `usePlanAnswer` reads the shown conversation's look cards for this document (`documents/answer-places.ts`: lettered `answer` places, and `counts[].rings`), the newest answer or the one a letter was picked in, and `AnswerPlacesLayer` draws letters and rings in paper ink, a ring dashed when `unsure`. The letters point both ways through `features/chat/answer-on-plan.ts`: a letter in the text (`PlaceLetterChip`, given `AnswerData.places` by `use-answer-place-links.ts`) brings its place into view and opens the document beside the chat when it is not shown (`documents/open-answer-place.ts`); a letter on the plan lights the one in the text. „Als Anmerkung" in the answer's actions posts `answer-annotation-create` with the document only, so the draft's text, place and kind Hinweis are the service's. Escape steps back one thing at
 a time (`stepBack` of the view state): Details when the focus is in them (the
-focus goes back to the Details word), an offered frame, a frame held for the
-chat, the scale being set, the draft, the
-tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
+focus goes back to the Details word), an offered frame, the scale being set,
+the draft, the tape's points, the tool, the open card, and only then a frame
+held for the chat. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. A

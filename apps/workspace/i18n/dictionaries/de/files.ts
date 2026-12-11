@@ -376,6 +376,8 @@ export const files: typeof en.files = {
     dialogLabel: 'Dateivorschau: {name}',
     view: {
       ask: '{productName} fragen',
+      askRefused: 'In diesem Projekt können Sie {productName} nicht fragen. Die Projektverwaltung kann Ihnen den Chat freigeben.',
+      askFailed: 'Das Gespräch zu diesem Dokument ließ sich nicht öffnen. Bitte versuchen Sie es noch einmal.',
       details: 'Details',
       closeDetails: 'Details schließen',
       openPage: 'Als Seite öffnen',
@@ -1702,6 +1704,7 @@ export const files: typeof en.files = {
     starterOibNamed: 'Welche OIB-Stellen gelten für „{name}“?',
     askingAbout: 'Frage zu {name}',
     askingAboutPrefix: 'Frage zu',
+    askingAboutPage: 'Ganze Seite · Seite {page}',
     askingAboutFrame: 'Ausschnitt · Seite {page}',
     frameClear: 'Ohne Ausschnitt fragen',
     thisFile: 'dieser Datei',

@@ -66,6 +66,8 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   )
 }
 
+const PRESSABLE = 'button, a, [role="button"], [role="menuitem"]'
+
 function planKey(
   event: KeyboardEvent<HTMLElement>,
   plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>,
@@ -74,7 +76,9 @@ function planKey(
   if (event.defaultPrevented) return
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
   const plain = !typing(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey
-  const taken = event.key === 'Escape' ? plan.stepBack() : plain && (plan.measureKey(event.key) || walkKey(event.key))
+  const pressesItself = event.key === 'Enter' && event.target instanceof Element && event.target.closest(PRESSABLE) !== null
+  const taken =
+    event.key === 'Escape' ? plan.stepBack() : plain && (plan.measureKey(event.key) || (!pressesItself && walkKey(event.key)))
   if (!taken) return
   event.preventDefault()
   event.stopPropagation()

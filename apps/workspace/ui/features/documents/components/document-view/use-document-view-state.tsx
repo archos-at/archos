@@ -29,7 +29,8 @@ import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { usePlanFrame } from './plan-frame'
 import { usePlanAnswer } from './plan-answer'
-import { holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
 
@@ -194,7 +195,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   })
   const answer = usePlanAnswer(file.id, chatHosted, plan.look)
   const router = useRouter()
-  const canAsk = reviewEnabled && Boolean(projectId) && !isHeld
+  const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
+  const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
+  const canAskDocument = !isHeld && mayChat && Boolean(projectId)
   const askAbout = useCallback(
     (region: FramedRegion | null) => {
       if (chatHosted) {
@@ -202,10 +205,19 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
         return
       }
       if (!projectId) return
-      void askInDocumentConversation({ projectId, file, scope, frame: region, navigate: (href) => router.push(href) })
+      void askInDocumentConversation({ projectId, file, scope, frame: region, navigate: (href) => router.push(href) }).then(
+        (outcome) => {
+          if (outcome === 'refused') toast.error(t('preview.view.askRefused'))
+          else if (outcome === 'failed') toast.error(t('preview.view.askFailed'))
+        }
+      )
     },
-    [chatHosted, file, projectId, router, scope]
+    [chatHosted, file, projectId, router, scope, t]
   )
+  const parked = useFilePreviewStore((state) => state.file?.id === file.id && state.hidden)
+  useEffect(() => {
+    if (parked) dropAskFrame(file.id)
+  }, [parked, file.id])
   const frame = usePlanFrame({
     documentId: file.id,
     review,
@@ -215,14 +227,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onAsk: askAbout,
   })
   const { bring, stepBack: planStepBack } = plan
-  const { stepBack: frameStepBack } = frame
+  const { stepBack: frameStepBack, dropHeld } = frame
   const stepBack = useCallback((): boolean => {
     if (focusInDetails()) {
       closeDetails()
       return true
     }
-    return frameStepBack() || planStepBack()
-  }, [closeDetails, focusInDetails, frameStepBack, planStepBack])
+    return frameStepBack() || planStepBack() || dropHeld()
+  }, [closeDetails, dropHeld, focusInDetails, frameStepBack, planStepBack])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -389,6 +401,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     answer,
     askAbout,
     canAsk,
+    canAskDocument,
     drawing: isDrawingKind(kind),
     planTools,
     toolInHand,

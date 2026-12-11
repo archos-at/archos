@@ -8,6 +8,10 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isFilePeekVisible, useFilePreviewStore } from './stores/file-preview-store'
 
+const WHOLE = 0.95
+
+const wholePage = ({ w, h }: { w: number; h: number }) => w >= WHOLE && h >= WHOLE
+
 export function ComposerFrameChip(): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const frame = useAskFrame((state) => state.frame)
@@ -16,7 +20,9 @@ export function ComposerFrameChip(): JSX.Element | null {
   return (
     <Chip variant="outline" size="md" className="mb-2 gap-1.5 self-start pr-0.5" data-testid="composer-frame-chip">
       <SquareDashed aria-hidden />
-      <span>{t('assignment.askingAboutFrame', { page: frame.region.page })}</span>
+      <span>
+        {t(wholePage(frame.region) ? 'assignment.askingAboutPage' : 'assignment.askingAboutFrame', { page: frame.region.page })}
+      </span>
       <button
         type="button"
         data-attr="composer-frame-clear"
