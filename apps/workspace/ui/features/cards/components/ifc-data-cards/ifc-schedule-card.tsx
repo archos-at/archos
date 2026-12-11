@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import Link from 'next/link'
 import { Download, Table2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -10,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { roomScheduleToCsv, type BimRoomSchedule } from '@/lib/bim/schedule'
-import { buildModelHref } from '@/features/bim/lib/model-link'
+import { ModelOpenLink } from '../model-open-link'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useModelQuery } from '../../hooks/use-model-query'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
@@ -134,16 +133,14 @@ export function IfcScheduleCard({
                     <tr key={room.globalId} className="border-t/50">
                       <td className="py-1 pr-2">
                         {projectId ? (
-                          <Link
-                            href={buildModelHref(projectId, {
-                              model: model.filename,
-                              storey: entry.storeyName,
-                              element: room.globalId,
-                            })}
+                          <ModelOpenLink
+                            model={model}
+                            projectId={projectId}
+                            view={{ storey: entry.storeyName, element: room.globalId }}
                             className={`underline-offset-2 hover:underline ${TOUCH_LINK}`}
                           >
                             {room.name}
-                          </Link>
+                          </ModelOpenLink>
                         ) : (
                           room.name
                         )}

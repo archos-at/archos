@@ -204,9 +204,10 @@ set an Anmerkung on a view, with the same gestures as a plan.
 
 - 61 questions about a model in chat in 90 days, against 4 opens of the model
   view.
-- The sidebar shows a bare viewer with an „open“ link (`ifc-file-preview.tsx`);
-  Messen, Schnitt and model Anmerkungen live in the model stage
-  (`use-model-stage-controller.tsx`).
+- Before this change the sidebar showed a bare viewer with an „open“ link, and
+  Messen, Schnitt and model Anmerkungen lived in a full-screen model stage. Both
+  are gone: the model is the view (`model-view.tsx`, its state
+  `use-model-view-controller.tsx`).
 - 0 BCF exports and 0 model checks in 90 days.
 
 ### What stays

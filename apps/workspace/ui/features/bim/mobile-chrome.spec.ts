@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { fireEvent, render, waitFor } from '@testing-library/react'
 import { exportedNames, lineOf, nodesOf, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
 import { IfcViewerCanvas } from './components/ifc-viewer-canvas'
-import { model, routerReplace, setWebGpu, sourceReload, modelsReload, state } from './components/model-stage.fixtures'
+import { model, routerReplace, setWebGpu, sourceReload, modelsReload, state } from './components/model-view.fixtures'
 import type { BimViewerElement } from './lib/model-index'
 
 const COMPONENTS = 'ui/features/bim/components/'
@@ -48,9 +48,6 @@ vi.mock('./components/model-advanced-sheet', () => ({
     open ? createElement('div', { 'data-testid': 'advanced-sheet' }) : null,
 }))
 
-vi.mock('./components/model-file-ownership', () => ({
-  ModelFileOwnership: () => createElement('div', { 'data-testid': 'stage-file-ownership' }),
-}))
 
 let modelsError: string | null = null
 
@@ -180,7 +177,9 @@ const camera = {
 }
 
 vi.mock('@ifc-lite/renderer', () => ({
+  DEFAULT_OVERLAY_THEME: { selection: [0.3, 0.6, 1, 1], overlayLine: [0, 0, 0, 1] },
   Renderer: class {
+    setOverlayTheme(): void {}
     async init(): Promise<void> {}
     addMeshes(): void {}
     async enableQuantizedBatches(): Promise<boolean> {

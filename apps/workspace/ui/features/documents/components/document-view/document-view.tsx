@@ -36,7 +36,13 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
     <div
       ref={root}
       data-testid="document-view"
-      onKeyDown={(event) => planKey(event, { stepBack, measureKey: plan.measureKey }, (key) => frame.frameKey(key) || round.walkKey(key))}
+      onKeyDown={(event) =>
+        planKey(
+          event,
+          { stepBack, measureKey: state.isModel ? state.model.measureKey : plan.measureKey },
+          (key) => frame.frameKey(key) || round.walkKey(key)
+        )
+      }
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}
