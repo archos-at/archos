@@ -175,7 +175,9 @@ export const files = {
       label: 'Measure and annotate',
       measure: 'Measure',
       room: 'Rooms',
+      takeRoom: 'Measure a room',
       annotate: 'Annotation',
+      needsPdf: 'Measuring works on PDF drawings',
       hint: {
         measure: 'Distances and areas, in the drawing’s scale',
         room: 'One click inside a room gives its outline, area and perimeter',
@@ -1693,7 +1695,6 @@ export const files = {
   },
   annotations: {
     section: 'Annotations',
-    kind: 'Kind',
     kinds: {
       hint: 'Note',
       question: 'Question',
@@ -2125,6 +2126,7 @@ export const files = {
           too_different: '{count} % of the sheet changed: too much to tell a change from a new drawing.',
           points_apart: 'The two points are too close together. Pick two grid intersections far apart.',
           unreadable: 'This page could not be read on one of the two revisions.',
+          too_heavy: 'This page holds too much to compare in time.',
         },
         align: 'Align by two grid points',
         explain: 'Pick the same two grid intersections on both revisions. Until then no change is listed and no pin is placed.',
@@ -2241,9 +2243,8 @@ export const files = {
       hint: 'The office always sees it. Who else:',
     },
     composer: {
-      title: 'Title',
       body: 'What it is about · @ for people',
-      add: 'Add annotation',
+      add: 'Place',
     },
     stack: '{count} annotations here: {numbers}',
     pinTip: {

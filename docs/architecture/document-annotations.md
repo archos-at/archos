@@ -178,6 +178,21 @@ A mark's create and a reply also take `photoIds`: photos the writer uploaded
 to `/photos` and has not sent yet. Every view carries `photos`, on the mark and
 on each reply, each `{id, addedBy, addedAt}`, and only when it has any.
 
+A mark's create takes `versionId`, the Fassung on screen: the mark is stored on
+it (422 `not-this-document` when it belongs to another document), and when a
+newer Fassung of the same document is current, an open mark is carried on to it
+at once, as `carryToCurrent` does (`carryWhenSuperseded` in
+`annotation-carry.ts`). Without it, the mark goes on the current Fassung. The
+create's `kind` is optional and stays `defect` (ADR-0218: the kind is no longer
+asked or shown); `hint` and `question` rows keep theirs.
+
+A mark's number is one higher than the larger of the document's highest live
+number and its floor in `annotation_number_floors` (migration
+`apps/workspace/migrations/0318_annotation_number_floors.sql`), which the
+narrowing backfill writes before any row is removed, so a number named in old
+minutes is never given again. A sheet whose revisions are separate files counts
+its earlier files' numbers and floors too (`sheet-number-floor.ts`).
+
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
 (below, „A mark goes on with a new Fassung“): a closed or proposed mark is 422
@@ -188,6 +203,17 @@ replacing one (its `documentId` says which). Every view carries `carriedFrom`
 and `carriedTo`: the other end of a carry, `{annotationId, documentId, number,
 documentName}`, or null, named only to a reader who may open that document
 (`linkedDocuments`, through `getAccessibleDocument`).
+
+A PATCH with `undoCarry: true` (alone, like `carryToCurrent`) takes back the
+move a new Fassung made on arrival (below, „On arrival“): in place the mark
+returns to its Fassung and place; across, the linked mark is set `dismissed`,
+closed by the person who pressed it, and the original opened again. Undo never
+deletes: the dismissed copy keeps its thread, its photos and its link back
+(`carry_undone`, so it no longer counts as the original's one carry, which may
+be carried again). A mark no arrival moved is 422 `not-carried`, and a
+colleague's move first 409. Every view carries `carryPlace` (`placed`,
+`unchecked`, `sheet_gone`, or null) and `canUndoCarry`, true on every open mark
+an arrival moved.
 
 The list answers `pilotiWakes`, whether the organization lets events wake
 the agent. A reply answers `{annotation, replyId, wake}` and a PATCH that
@@ -218,7 +244,9 @@ that document.
 events about marks are sent there and nowhere else: `annotation_created`
 (who set it, person or the agent, its kind, open or proposed, and `from: answer`
 for an answer set as one), `annotation_closed` (resolved or dismissed, by whom,
-whose mark, from which status) and `annotation_carried` (in place or across). Kinds and statuses only, never a
+whose mark, from which status) and `annotation_carried` (in place, across, or on
+arrival with its place and the comparison's verdict) and `annotation_carry_undone`.
+Kinds and statuses only, never a
 word of a mark or a name ([`posthog-events.md`](../observability/posthog-events.md)).
 
 **Who may do what.** Every right is a permission on the document, asked through
@@ -604,26 +632,57 @@ page this reader came from) goes to whoever opens it.
 **The marks in the view.** The drawing layer lives in the document view, not
 in a second mode (ADR-0218). The pins are live on the page
 (`document-view/plan-layer.tsx`, `ReviewPageLayer` focused): a click on one
-opens its thread card beside it when the view is wide, and in a sheet from the
-bottom when it is narrow (`ReviewCardSheet`). „Anmerkung" in the viewer's pill
-(`document-view/plan-tools.tsx`) takes the pin in hand, and the next click on
-the page sets it and opens the draft card there; „Messen" beside it takes the
-tape where measuring is offered (a drawing, a reader who may set marks, not a
-phone), and „Räume" the tape in its room mode, until the rooms of the Flächen
-work take its place. A measurement is no mark: the engine's value stands at the
-line until the next one starts, and „Als Anmerkung" writes it as the words of
-an ordinary point draft (`ReviewDraft.body`). Enter ends the tape's shape and
-Backspace takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG
-or WebP drawn as its one page carries the same. Escape steps back one thing at
-a time (`stepBack` of the view state): Details when the focus is in them (the
-focus goes back to the Details word), the scale being set, the draft, the
-tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
+opens its thread card beside it when the view is wide, and in a sheet that
+rises inside the view's own box when it is narrow (`PlanCardSheet`, never over
+the conversation beside it). The draft is one text field
+(`thread-card/draft-card.tsx`): the first @ names the holder and the line under
+it says so, with no @ the raiser holds it (a guest's draft names no holder and
+shows no line: the office reviewer takes it), the kind is stored as `defect`, and
+„Setzen" sets it; Titel, Art, Frist, „Bei", the visibility and the photo are
+not in it. The viewer's pill (`document-view/plan-tools.tsx`) carries two words.
+„Anmerkung" takes the pin in hand, and the next click on the page sets it and
+opens the draft card there. „Messen" takes the tape everywhere but a phone,
+for anyone who may read the document, since it keeps nothing; where the
+organization holds `drawing-measure` but the file is a DXF drawing
+(`isDrawingRenditionSource`), the read says `measureNeedsPdf` and the word
+stays, refused, saying why; a photo or an office file carries no Messen at all.
+Rooms are no third word: Details offer „Raum messen" (the tape in its room
+mode, Messen pressed) only where the file's `contentTypes` include `drawing`,
+or, where no reading says what its pages hold, where its tags or a drawing word
+in its name make it one (`namedAsDrawing`: Grundriss, Schnitt, Lageplan, never a
+bare „plan“), until the rooms of the Flächen work take its place. Two clicks make a length:
+the resting pointer draws only a guide from the last point and never counts
+toward the shape; before the second click the live length runs along that
+guide (`live` in `use-sheet-tape.ts`). A measurement is no mark: its
+line and value stand until the next one starts, the value beside the line, and
+„Als Anmerkung" writes it as the words of an ordinary point draft
+(`ReviewDraft.body`). Enter ends the tape's shape and Backspace takes a point
+back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG or WebP drawn as its one
+page carries the same. Escape steps back one thing at a time (`stepBack` of the
+view state), wherever the focus is in the view: a scale being set first, then
+Details when they cover the plan (a narrow view) or hold the focus (the focus
+goes back to the Details word), then the draft, the tape's points, the tool,
+the open card, and Details standing beside the plan last. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
-on the page, and closes the Details sheet first when the view is narrow. A
+on the page, and closes the Details sheet first when the view is narrow. On a
+narrow view one sheet shows at a time: a draft or an open card closes Details,
+and Details opened over a card hide it, kept with what is being written, until
+they close or its pin is pressed again (`covered` in `plan-layer.tsx`).
+The card's sheet (`useSheetFocus`) takes the focus into the card when a key
+pressed inside the view opened it, and on closing gives it back to
+the pin, or to the page's well when the pin is gone. A
 pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
 mark's words; the click on the pin opens its card. The header shows who is in
-the document with the review's own `Presence`, without following. The round
+the document with the review's own `Presence`, without following; below 384 px
+of view the faces fold to the first and +n (`compact`), Details and the ask
+button become their icons (the ask button goes below 320 px), the
+closed-project chip keeps its icon with the full text as its label and title,
+and the name truncates before any control leaves the view. On a coarse pointer
+⋯, the expand and × stay 44 px.
+⋯ carries „In neuem Tab öffnen" and „Link kopieren" to the document on its
+page (`documentPageHref`) wherever the view stands, beside a conversation too,
+and „Anmerkungen exportieren" (the Protokoll) once it has Anmerkungen. The round
 starts from ⋯: „Planlauf starten" (or „Einladen" while one runs) opens the
 round's own dialog with its guest links (`document-view/view-round.tsx`, the
 `useRoundControls` the guest page uses), on the current Fassung and only where
@@ -864,6 +923,35 @@ A carry is a person's edit of a mark, content activity like every other, so it
 is not in the admin audit trail
 ([`workos-provisioning.md`](../deployment/workos-provisioning.md#5-audit-logs-native-workos-product));
 the room hears it, and a carried mark names its source on the mark itself.
+
+### On arrival
+
+The comparison carries by itself (ADR-0218). When `compareRevisions`
+(`apps/workspace/bff/drawing-reviews/changes-job.ts`) has laid every page of a newer
+Fassung on the older one, `carryOnArrival` (`carry-on-arrival.ts`) moves every
+open Anmerkung of the older one on, as a carry by the person the job runs for,
+in place or across exactly as above. It leaves a closed mark, a change item, a
+measurement, a mark on a model view, one the agent works, and one a person took
+back from this Fassung before (`carry_declined_to`). The target is the end of
+the chain (`replacingDocumentOf`) and its published Fassung; a person who may
+not write it carries nothing.
+
+- **Where the pin lands** (`arrivalPlace`, kept as `carry_place`): where the
+  comparison placed it (`revision_comparisons.answers`, `placed`) when its page
+  aligned; otherwise it keeps its share of the paired page, `unchecked`, which
+  the row says as „Ort nicht nachgeprüft“; a page no newer page pairs with is
+  `sheet_gone`, listed and not drawn. Only the pair the job compared places a
+  pin: a mark of an earlier Fassung, or a carry that crosses a link made since,
+  lands `unchecked`. A run for the points a person picked carries nothing; an
+  unreadable or non-PDF pair carries everything `unchecked`.
+- **„Rückgängig“** (`undoCarry`, `carry-undo.ts`): a carry can always be
+  undone, and undo never deletes. In place the mark returns to `carry_before`,
+  its Fassung and place before the move; across the linked mark is dismissed in
+  the name of the person who pressed it, with its thread and photos, and the
+  original opens again. Either way `carry_declined_to` names the Fassung it
+  left, so the next comparison does not take it again.
+- The comparison's verdict is counted, never shown: „sieht erledigt aus“ waits
+  for its bar, and erledigt stays a person's press.
 
 ### Mentioning a colleague
 
@@ -2116,6 +2204,48 @@ the file names another IfcProject than this model's. The import is audited as
 `annotations_bcf_imported` carries its counts. The agent reaches all of this
 through `annotation-viewpoint-get`, `annotation-viewpoint-snapshot-get`,
 `model-marks-bcf-export` and `model-marks-bcf-import`.
+
+## Narrowing to issues (ADR-0218)
+
+Today a change item, a kept measurement, a kept room and a proposal are rows of
+`document_annotations`; after the switch only issues are
+([the migration](../design/document-workspace/anmerkungen.md#the-migration)).
+This release is the expand: `revision_changes` holds every change, the number
+floor keeps numbers from falling, and the backfill moves what can move.
+
+**The backfill.** `bun run narrow:annotations` (from `apps/workspace`, after
+`bun run build:jobs`; `workers/narrow-annotations.js`, `--organization <id>` for
+one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
+
+1. It writes each document's highest number to `annotation_number_floors`.
+2. It copies every change item to `revision_changes` with `from_annotation_id`,
+   at 400 plus its old place, past any place the engine writes, so no rerun
+   rewrites it. Where the engine's row at the item's place is the change the
+   item was written from (its kind and the box the item took,
+   `foundTheItem` in `narrowing-rows.ts`), it names the item on that row
+   instead (`changes_linked`). A change item nobody discussed stays until the contract;
+   its „set“ inbox rows go inert. A discussed one (a reply, a photo, a meeting
+   record, a carry, a holder, a date, a mention, a delegation, or a share with
+   named guests) becomes an open `defect` with the change's words as its text,
+   accepted by the person the comparison ran for; it keeps `found_in` and drops
+   `found_at`, which only a change item carries. A discussed one it cannot copy
+   (its comparison is gone, or another item holds its place) stays a `change`
+   row untouched (`changes_left_discussed`) until the contract decides it.
+3. It adds the value of an open or proposed measurement or kept room, and of a
+   closed one somebody discussed, to its text („Strecke 3,52 m“,
+   „1.05 Zimmer: 13,10 m²“) in its author's language (`narrowing-rows.ts`). The
+   row keeps its shape, points and reading, so this release loses nothing, and
+   the text before is the start of the text after. A text with no room left
+   for the value stays as it was. Turning the row into a region is the
+   contract's step.
+4. It leaves any row the agent is working on (a queued or started wake) for a
+   later run.
+
+It is idempotent: a second run moves nothing and counts again only the change
+items it could not place (`changes_unplaced`, `changes_left_discussed`). Every
+run prints its counts and sends one `annotations_migrated` per organization. It exits 1 while a row
+failed or waits on a wake. The contract (deleting what nobody discussed,
+dropping the change and measurement columns) is a later release the owner holds.
 
 ## Known debts
 

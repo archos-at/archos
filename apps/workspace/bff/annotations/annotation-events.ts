@@ -33,7 +33,7 @@ export function announce(
 
 export function markEvent(
   session: AuthorizedSession,
-  event: Extract<ServerEvent, 'annotation_created' | 'annotation_closed' | 'annotation_reopened' | 'annotation_carried'>,
+  event: Extract<ServerEvent, 'annotation_created' | 'annotation_closed' | 'annotation_reopened' | 'annotation_carried' | 'annotation_carry_undone'>,
   documentId: string,
   properties: Record<string, string | boolean>
 ): void {

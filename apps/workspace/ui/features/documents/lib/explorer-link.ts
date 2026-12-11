@@ -1,6 +1,35 @@
+import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
+import type { DocumentScope } from '../components/document-actions/document-scope'
+
 export interface ExplorerPlace {
   folderId?: string | null
   documentId?: string
+}
+
+export function documentPageHref({
+  scope,
+  projectId,
+  folderId,
+  documentId,
+}: {
+  scope: DocumentScope
+  projectId?: string | null
+  folderId?: string | null
+  documentId: string
+}): string | null {
+  const base =
+    scope === 'officeShelf'
+      ? '/app/office-shelf'
+      : scope === 'personal'
+        ? PERSONAL_SHELF_PATH
+        : projectId
+          ? `/app/projects/${encodeURIComponent(projectId)}/files`
+          : null
+  if (!base) return null
+  const params = new URLSearchParams()
+  if (folderId) params.set('folder', folderId)
+  params.set('doc', documentId)
+  return `${base}?${params.toString()}`
 }
 
 export function explorerLink(pageHref: string, { folderId, documentId }: ExplorerPlace): string {

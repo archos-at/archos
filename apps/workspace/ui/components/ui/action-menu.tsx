@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   DropdownMenu,
@@ -49,13 +49,17 @@ export type ActionMenuRadioEntry = {
   items: { value: string; label: string; testId?: string }[]
 }
 
+export type ActionMenuSubmenuEntry = { type: 'submenu'; id: string; menu: ReactNode }
+
 export type ActionMenuEntry =
   | ActionMenuItemEntry
   | ActionMenuSeparatorEntry
   | ActionMenuLabelEntry
   | ActionMenuRadioEntry
+  | ActionMenuSubmenuEntry
 
 type MenuParts = {
+  submenus: boolean
   Item: typeof DropdownMenuItem
   Label: typeof DropdownMenuLabel
   Separator: typeof DropdownMenuSeparator
@@ -64,6 +68,7 @@ type MenuParts = {
 }
 
 const DROPDOWN_PARTS: MenuParts = {
+  submenus: true,
   Item: DropdownMenuItem,
   Label: DropdownMenuLabel,
   Separator: DropdownMenuSeparator,
@@ -72,6 +77,7 @@ const DROPDOWN_PARTS: MenuParts = {
 }
 
 const CONTEXT_PARTS: MenuParts = {
+  submenus: false,
   Item: ContextMenuItem,
   Label: ContextMenuLabel,
   Separator: ContextMenuSeparator,
@@ -146,6 +152,8 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
             ))}
           </parts.RadioGroup>
         )
+      case 'submenu':
+        return parts.submenus ? <Fragment key={entry.id}>{entry.menu}</Fragment> : null
       default: {
         const _exhaustive: never = entry
         return _exhaustive

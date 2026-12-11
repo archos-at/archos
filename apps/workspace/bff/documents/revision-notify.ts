@@ -1,9 +1,14 @@
 import 'server-only'
 import { markParticipants } from '@/lib/annotations/attention'
 import {
+  comparedFacts,
   insertRevisionChanges,
   planRevisionChanges,
+  planRevisionTold,
+  tellOf,
   type RevisionChangesJob,
+  type RevisionFound,
+  type RevisionToldJob,
 } from '@/lib/drawing-reviews/changes-queue'
 import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
@@ -38,6 +43,7 @@ import {
   type RevisionCounterpartRow,
 } from './repository'
 import { findPreviousVersion, findPublishedVersion } from './version-repository'
+import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 
 const SUMMARY_LINE_MAX = 200
 
@@ -142,14 +148,18 @@ export async function notifyNewRevision(announcement: NewRevisionAnnouncement): 
     documentId: newer.id,
     anchorId: announcement.versionId ?? follow.id,
   }
+  const tell = tellOf(announcement, claim.anchorId)
   const changes = planRevisionChanges({
     organizationId,
     actorUserId: announcement.actorUserId,
     documentId: newer.id,
     versionId: sameDocument ? (announcement.versionId ?? newer.publishedVersionId) : newer.publishedVersionId,
     olderDocumentId: follow.id,
+    tell,
   })
-  if (!(await claimWithChanges(claim, changes))) return 0
+  const told = changes ? planRevisionTold(organizationId, newer.id, follow.id, tell) : null
+  if (!(await claimWithChanges(claim, changes, told))) return 0
+  if (changes) return 0
   try {
     return await writeRevisionItems(announcement, newer, follow, claim.anchorId)
   } catch (error) {
@@ -160,22 +170,26 @@ export async function notifyNewRevision(announcement: NewRevisionAnnouncement): 
 
 function claimWithChanges(
   claim: RevisionAnnouncementKey,
-  changes: RevisionChangesJob | null
+  changes: RevisionChangesJob | null,
+  told: RevisionToldJob | null
 ): Promise<boolean> {
   return withTenant({ organizationId: claim.organizationId }, () =>
     getDb().transaction(async (tx) => {
       if (!(await claimRevisionAnnouncement(claim, tx))) return false
       if (changes) await insertRevisionChanges(changes, tx)
+      if (told) await insertJobIfAbsent(told, tx)
       return true
     })
   )
 }
 
-async function writeRevisionItems(
+/** `found` is what the comparison found, null when it has not run in time; undefined when none was asked for. */
+export async function writeRevisionItems(
   announcement: NewRevisionAnnouncement,
   newer: Document,
   follow: Document,
-  anchorId: string
+  anchorId: string,
+  found?: RevisionFound | null
 ): Promise<number> {
   const { organizationId } = announcement
   const sameDocument = newer.id === follow.id
@@ -203,10 +217,12 @@ async function writeRevisionItems(
     : await mayOpenDocument({ organizationId }, follow, [...mayOpenNewer])
   if (mayOpenBoth.size === 0) return 0
 
+  const names = revisionRowNames(follow, sameDocument ? null : newer)
+  const fire = found?.guarded ? await tellFireRating(announcement, newer, anchorId, [...mayOpenBoth], names, found) : 0
   const groupKey = inboxGroupKey('document.new_revision', 'document', newer.id, anchorId)
   const already = await recipientsHoldingGroup(organizationId, groupKey, [...mayOpenBoth])
   const told = [...mayOpenBoth].filter((userId) => !already.has(userId))
-  if (told.length === 0) return 0
+  if (told.length === 0) return fire
 
   const excerpt = firstSummaryLine(announcement.changeSummary)
   const openMarks = openMarksFacts(marks, { sameDocument })
@@ -221,10 +237,40 @@ async function writeRevisionItems(
       actorUserId: announcement.actorUserId,
       groupKey,
       payload: {
-        ...revisionRowNames(follow, sameDocument ? null : newer),
+        ...names,
         ...(excerpt ? { excerpt } : {}),
         ...(openMarks ?? {}),
+        ...(found === undefined ? {} : comparedFacts(found, openMarks !== null)),
       },
+    }))
+  )
+  return told.length + fire
+}
+
+async function tellFireRating(
+  announcement: NewRevisionAnnouncement,
+  newer: Document,
+  anchorId: string,
+  recipients: readonly string[],
+  names: { subject: string; related?: string },
+  found: RevisionFound
+): Promise<number> {
+  const { organizationId } = announcement
+  const groupKey = inboxGroupKey('document.fire_rating_changed', 'document', newer.id, anchorId)
+  const already = await recipientsHoldingGroup(organizationId, groupKey, [...recipients])
+  const told = recipients.filter((userId) => !already.has(userId))
+  if (told.length === 0) return 0
+  await emitInboxItems(
+    told.map((recipientUserId) => ({
+      organizationId,
+      recipientUserId,
+      type: 'document.fire_rating_changed' as const,
+      resourceType: 'document' as const,
+      resourceId: newer.id,
+      anchorId,
+      actorUserId: announcement.actorUserId,
+      groupKey,
+      payload: { subject: names.related ?? names.subject, guarded: found.guarded },
     }))
   )
   return told.length

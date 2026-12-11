@@ -32,7 +32,7 @@ from „Anmerkung“ on a frame, „Als Anmerkung“ on a finished measurement o
 answer, and „Anmerkung“ on a change card. The draft is one text field:
 
 > Sockelleiste fehlt, @Anna bitte ergänzen
-> geht an Anna Berger · **[Setzen]**
+> Sie → Anna Berger · einarbeiten · **[Setzen]**
 
 - The first @ names the holder, and the line under the field says so before
   setting. With no @, the raiser holds it.
@@ -88,7 +88,11 @@ it, by itself, with „Rückgängig“ on the row
   erledigt;
 - a delegated Anmerkung is not carried until the agent hands it back
   (`annotation-carry.ts`, as today);
-- no holder changes on a verdict.
+- no holder changes on a verdict;
+- a carry can always be undone, and undo never deletes: „Rückgängig“ sets the
+  carried copy to `dismissed`, closed by the person who pressed it, with its
+  thread and photos, and reopens the source; an answer on the newer Fassung
+  does not stop it.
 
 ### What the agent may do
 
@@ -149,13 +153,14 @@ WHERE EXISTS (SELECT 1 FROM document_annotation_replies r WHERE r.annotation_id 
 
 | Group | Selected by | Becomes | Lost |
 |---|---|---|---|
-| M1 change, untouched | `kind = 'change'`, not discussed | a `revision_changes` row with `from_annotation_id`, then deleted at contract | its seen notes (`annotation_notes`), since „Gesehen“ is cut |
+| M1 change, untouched | `kind = 'change'`, not discussed | a `revision_changes` row with `from_annotation_id` (the engine's row at its place when that is the change it was written from, else a copy at 400 plus its place), then deleted at contract | its seen notes (`annotation_notes`), since „Gesehen“ is cut |
 | M1 change, discussed | `kind = 'change'`, discussed | stays an Anmerkung of kind `defect`, the change's words as its first line; its change is also copied, with `from_annotation_id` | nothing |
-| M2 measurement or kept room, open | `shape IN ('line','path','polygon')`, status open | stays an Anmerkung: shape `region` at its bounding box, grown to at least 1 % of the page in each direction (a horizontal or vertical line has none), its value in the text („Strecke 3,52 m“, „1.05 Zimmer: 13,10 m²“) | its points; Flächen reads rooms again per Fassung |
-| M2 measurement, closed and discussed | the same, status closed, discussed | converted in place as an open one is, and stays closed with its replies | its points |
+| M1 change, discussed, unplaced | `kind = 'change'`, discussed, and no comparison row to copy it to | stays a `change` row as it is, counted as `changes_left_discussed`; the contract decides it | nothing yet |
+| M2 measurement or kept room, open | `shape IN ('line','path','polygon')`, status open | stays an Anmerkung. Release N adds its value to its text („Strecke 3,52 m“, „1.05 Zimmer: 13,10 m²“) and keeps its shape, points and reading; the contract makes it shape `region` at its bounding box, grown to at least 1 % of the page in each direction (a horizontal or vertical line has none) | nothing in N; its points at the contract; Flächen reads rooms again per Fassung |
+| M2 measurement, closed and discussed | the same, status closed, discussed | converted as an open one is, and stays closed with its replies | nothing in N; its points at the contract |
 | M2 measurement, closed | the same, status closed, not discussed | **deleted at contract** (one-way) | closed measurements nobody reads |
 | M4 kept count | none: a region hint „{label}: {count}“ | stays an Anmerkung as it is | nothing |
-| M5 undecided proposal | `status = 'proposed'` | stays stored, out of the list and the chip; a proposal with a measure shape is converted as M2 is, before the contract drops `points` | a proposed measurement's points; otherwise nothing, and reversible |
+| M5 undecided proposal | `status = 'proposed'` | stays stored, out of the list and the chip; a proposal with a measure shape is converted as M2 is, before the contract drops `points` | nothing in N; a proposed measurement's points at the contract |
 
 M4 stands as decided: `keepCount` (`use-sheet-screen.tsx`) stored a plain
 region hint with the body „{label}: {count}“ and nothing else, so a person's
@@ -175,22 +180,26 @@ changes, so those are ordered by hand.
 1. **Release N, expand:** create `revision_changes`; add the number floor;
    add `older_page` and `declared` to `revision_comparisons`. The code in N
    writes changes to `revision_changes` (the engine ships in the same release
-   as this step) and stops writing measure shapes, `change` rows, kept counts
-   and proposals. The Anmerkungen list reads `kind <> 'change' AND shape IN
+   as this step) and stops writing measure shapes, kept counts and proposals.
+   It still writes `change` rows beside them (`writeItems`,
+   `bff/drawing-reviews/changes-job.ts`) until the contract. The Anmerkungen list reads `kind <> 'change' AND shape IN
    ('point','region') AND status <> 'proposed'`; until the switch the change
    list reads `revision_changes` and the `change` rows not yet copied, so no
    change disappears between releases.
-2. **Release N, backfill** (idempotent): copy M1, convert M1 discussed and M2
-   open in place, write the floors, and set `inert_at` on inbox items of type
+2. **Release N, backfill** (idempotent): copy M1, convert M1 discussed in
+   place, add M2's value to its text (shape, points and reading stay), write the floors, and set `inert_at` on inbox items of type
    `annotation.activity` `created` that point at M1 untouched rows. It skips
    rows with pending `agent_wakes` until they drain, and reports its counts per
    group to the log and to `annotations_migrated`.
 3. **Release N+1, switch:** the change list reads only `revision_changes`.
 4. **Release N+2, contract**, labelled `migration:contract`, with a backup taken
-   that day: re-run the backfill to catch rows written by N−1 pods; delete M1
+   that day: re-run the backfill to catch rows written by N−1 pods; decide the
+   discussed change rows it left (`changes_left_discussed`); turn M2 rows into
+   regions at their box (`regionOf`, `narrowing-rows.ts`); delete M1
    untouched and M2 closed rows that nobody discussed; drop `annotation_notes` and
    `annotation_bulk_notes`; drop the columns `change`, `found_in`, `found_at`,
-   `points`, `reading`; narrow the CHECKs; remove `'change'` from
+   `points`, `reading`; narrow the CHECKs; remove `writeItems` and its
+   `change` rows from `changes-job.ts`; remove `'change'` from
    `ANNOTATION_KINDS` (`item-facts.ts`) and the measure shapes from
    `measure-shapes.ts`. After this step only the backup restores them. This
    release is held until Production has run release N+1, the switch: it is not

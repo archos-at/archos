@@ -28,6 +28,7 @@ export function useAnnotationList({
   const [stored, setAnnotations] = useState<AnnotationView[]>([])
   const [canAnnotate, setCanAnnotate] = useState(false)
   const [canMeasure, setCanMeasure] = useState(false)
+  const [measureNeedsPdf, setMeasureNeedsPdf] = useState(false)
   const [agentWakes, setAgentWakes] = useState(false)
   const [canInvite, setCanInvite] = useState(false)
   const [canMeet, setCanMeet] = useState(false)
@@ -48,6 +49,7 @@ export function useAnnotationList({
     setAnnotations(result.annotations)
     setCanAnnotate(result.canAnnotate)
     setCanMeasure(result.canMeasure ?? false)
+    setMeasureNeedsPdf(result.measureNeedsPdf ?? false)
     setAgentWakes(result.pilotiWakes)
     setCanInvite(result.canInvite ?? false)
     setCanMeet(result.canMeet ?? false)
@@ -146,6 +148,7 @@ export function useAnnotationList({
     setAnnotations,
     canAnnotate: listed && canAnnotate,
     canMeasure: listed && canMeasure,
+    measureNeedsPdf: listed && measureNeedsPdf,
     pilotiWakes: listed && agentWakes,
     canInvite: listed && canInvite,
     canMeet: listed && canMeet,

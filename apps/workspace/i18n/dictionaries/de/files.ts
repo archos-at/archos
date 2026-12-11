@@ -179,7 +179,9 @@ export const files: typeof en.files = {
       label: 'Messen und Anmerken',
       measure: 'Messen',
       room: 'Räume',
+      takeRoom: 'Raum messen',
       annotate: 'Anmerkung',
+      needsPdf: 'Messen geht auf PDF-Plänen',
       hint: {
         measure: 'Strecken und Flächen im Maßstab der Zeichnung',
         room: 'Ein Klick in einen Raum ergibt Umriss, Fläche und Umfang',
@@ -1712,7 +1714,6 @@ export const files: typeof en.files = {
   },
   annotations: {
     section: 'Anmerkungen',
-    kind: 'Art',
     kinds: {
       hint: 'Hinweis',
       question: 'Rückfrage',
@@ -2144,6 +2145,7 @@ export const files: typeof en.files = {
           too_different: '{count} % des Blatts sind geändert: zu viel, um eine Änderung von einer neuen Zeichnung zu unterscheiden.',
           points_apart: 'Die beiden Punkte liegen zu nah beieinander. Bitte zwei weit auseinanderliegende Achsschnittpunkte wählen.',
           unreadable: 'Diese Seite ließ sich in einer der beiden Fassungen nicht lesen.',
+          too_heavy: 'Diese Seite enthält zu viel, um sie rechtzeitig zu vergleichen.',
         },
         align: 'An zwei Achspunkten ausrichten',
         explain: 'In beiden Fassungen dieselben zwei Achsschnittpunkte wählen. Bis dahin wird keine Änderung aufgelistet und kein Pin gesetzt.',
@@ -2260,9 +2262,8 @@ export const files: typeof en.files = {
       hint: 'Das Büro sieht es immer. Wer noch:',
     },
     composer: {
-      title: 'Titel',
       body: 'Worum es geht · @ für Personen',
-      add: 'Anmerkung hinzufügen',
+      add: 'Setzen',
     },
     stack: 'Hier {count} Anmerkungen: {numbers}',
     pinTip: {
