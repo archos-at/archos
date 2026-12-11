@@ -1,0 +1,6 @@
+---
+# area: answers
+# date: 2026-12-11
+improvements:
+  - >
+    A source of an answer that is a project document now opens in the document itself, at the cited page and place, beside the conversation instead of in a separate viewer. Law texts of the base knowledge still open in their reader.

@@ -216,7 +216,7 @@ colleague's move first 409. Every view carries `carryPlace` (`placed`,
 an arrival moved.
 
 The list answers `pilotiWakes`, whether the organization lets events wake
-the agent. A reply answers `{annotation, replyId, wake}` and a PATCH that
+the agent, and `canMention`, whether people can be mentioned here. A reply answers `{annotation, replyId, wake}` and a PATCH that
 delegates `{annotation, wake}`, where `wake` is `none` (no rule met), `off`
 (the switch is off), `queued` (the server wakes the agent) or `suppressed` (a cap
 held it).
@@ -1002,7 +1002,11 @@ name that contains it, then a person found only by their e-mail address; the
 server's order stands among equals. Every new letter puts the selection back
 on the best match, so Enter after „@Le“ mentions Lena, not Anna whose address
 reads `…@lehner-architekten.at`. The chat's composer ranks alike: it is the
-same picker.
+same picker. People are offered only where the list answers `canMention`
+(`isCollaborationEnabled`, the gate of the candidates route and of
+`standingMentions`): without it the composer asks for no people and no round,
+the draft's placeholder drops „@ für Personen“, and only the agent stays where a
+reply may ask it. A list without the field, from an older server, means yes.
 
 **In a review (v2)** the picker groups by who takes part
 (`ui/features/documents/lib/review-mentions.ts`): „Office“ lists the office,

@@ -33,12 +33,23 @@ the plan itself, without a second door, a mode or a column.
 preview host (modal, peek, expanded, split) and from `FilePreviewDialog` (the
 shelves, base knowledge, sources, the input area). A click in the Ablage opens
 it as the page; a chat card or a citation opens it beside the chat. The sidebar
-is the same view, narrower.
+is the same view, narrower. A source of an answer (its chip, a look's crop, a
+page place in a work list) that is a project document opens the same view at
+the cited page and region: beside the chat when there is one, else in the
+dialog host. A law text of the base knowledge keeps its reader: it is a file of
+the platform's corpus, addressed by name, not an office document the view can
+open. A place on an earlier Fassung, a measured line and a session file keep the
+dialog until the view draws them.
 
 **The default screen** is the plan, its name, the
 [Index chip](aenderungen.md#the-index-chip) at the plan's top left, and two
 words on the plan: **Messen** and **Anmerkung**. On touch the bar also carries
-**Fragen**. Nothing else shows until something calls it.
+**Fragen**; with a frame standing, it asks about that frame at once. Nothing
+else shows until something calls it: the page turning stands beside the words
+only on a document of more than one page, and once the person zooms, the zoom
+(„125 %“) stands there and fits the page again when pressed. Finding text is in
+⋯. From 280 px up the bar fits without scrolling; under 304 px the words drop
+their glyphs.
 
 **The header.**
 
@@ -47,7 +58,7 @@ words on the plan: **Messen** and **Anmerkung**. On touch the bar also carries
 | „← Ablage“ · the name | back to the folder; the drawing's name („Einreichplan_Grundriss_EG.pdf“) |
 | „{productName} fragen“ | on the page, opens the person's conversation about this document beside the view, and the view narrows; beside a chat, the chat is already there |
 | Details | opens the index of what this document has |
-| ⋯ | today's menu: Herunterladen, „In neuem Tab öffnen“, Einladen, the Protokoll export |
+| ⋯ | today's menu: „Im Dokument suchen“ (a paged document with text), Herunterladen, „In neuem Tab öffnen“, Einladen, the Protokoll export |
 | ⤢, close | in the sidebar only: open as the page, or close |
 
 **Details** is closed at every width. It opens at the side when the view is
