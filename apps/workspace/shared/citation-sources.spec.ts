@@ -240,4 +240,13 @@ describe('sourceListEntries', () => {
     expect(entries.map((entry) => entry.number)).toEqual([1, 2, 3])
     expect(entries[2]?.label).toMatch(/^Quelle ohne Titel, S\. 2/)
   })
+
+  it('lists every number of a passage the answer cited twice', () => {
+    const first = CITATIONS.sources[0]!
+    const merged = { v: 1, sources: [first, { ...first, number: 2 }] }
+    const docs = buildCitationModel({ citations: decodeCitations(merged, ANSWERED_AT) })
+
+    expect(docs[0]?.loci).toHaveLength(1)
+    expect(sourceListEntries(docs, { ...labels, now: ANSWERED_AT }).map((entry) => entry.number)).toEqual([1, 2])
+  })
 })

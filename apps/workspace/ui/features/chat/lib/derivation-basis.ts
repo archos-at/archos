@@ -4,6 +4,7 @@ import {
   citationNumbers,
   citedLoci,
   isCited,
+  locusNumbers,
   oibDocumentKey,
   type CitedDocument,
 } from './citations'
@@ -120,7 +121,7 @@ export const documentLocationDetail = (t: Translator, doc: CitedDocument): strin
   const loci = isCited(doc) ? citedLoci(doc) : doc.loci
   const lines = loci.flatMap((locus) => {
     const parts = [
-      typeof locus.number === 'number' ? `[${locus.number}]` : '',
+      locusNumbers(locus).length > 0 ? `[${locusNumbers(locus).join(', ')}]` : '',
       typeof locus.page === 'number' ? t('thinking.node.basis.page', { page: locus.page }) : '',
       locus.clause?.trim() && locus.clause.trim() !== '0' ? locus.clause.trim() : '',
     ].filter(Boolean)

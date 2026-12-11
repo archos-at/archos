@@ -92,6 +92,7 @@ describe('buildCitationModel', () => {
     })
 
     expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
     expect(citationNumbers(docs[0]!)).toEqual([2, 3])
   })
 
