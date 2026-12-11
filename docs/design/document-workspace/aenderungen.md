@@ -73,7 +73,9 @@ from the bottom when narrow):
   („Ausrichtung unsicher · An zwei Achspunkten ausrichten“).
 - A page more than 15 % changed says „eher neu gezeichnet“ and lists no
   changes for it. The most an office revision in the eval changed is 9 %; a
-  plan whose lines all moved against its texts changes 23 %.
+  plan whose lines all moved against its texts changes 23 %. The limit is the
+  change list's own: a question about two plans still compares up to 35 %
+  changed, since a consultant's plan against ours changes 24 %.
 - One change is one row. A room stamp's name and area are one row, a label
   goes with the outline it sits in, and whatever moved with a moved thing
   (its texts, its dimension, its opening in the wall) is that thing's row.
@@ -146,7 +148,7 @@ the geometry leaves a question open.
 |---|---|---|---|
 | 1. Pair the sheets | by the drawing number printed in the title block; where none prints, by page order when the counts match and half the once-printed texts agree, else by the best shared-text match | no | `revision_items`, `sheet_diff` |
 | 2. Lay on each other | by texts printed once, else the page frame, else two points a person picked | no | `sheet_diff.align` |
-| 3. Diff | raster and figure diff, moves (also a move shorter than the thing that moved, and a run gone in one place and drawn again along its row), PDF ink markups, the title block split off and read, never dropped; past 15 % changed the page is „eher neu gezeichnet“ | no | `sheet_diff`, `revision_geometry`, `revision_head` |
+| 3. Diff | raster and figure diff, moves (also a move shorter than the thing that moved, and a run gone in one place and drawn again along its row), PDF ink markups, the title block split off and read, never dropped; past 15 % changed the change list calls the page „eher neu gezeichnet“ (`revision_changes.REDRAWN_SHARE`) | no | `sheet_diff`, `revision_geometry`, `revision_head` |
 | 4. Classify | the guard by printed values; the area by the nearest room name; the kind; a markup is „Handnotiz im PDF“ | no | `revision_items` |
 | 5. Word it | where figures give before and after, the rule („{area}: {after}, war {before}“); for linework without text, the decision model's noun from the two crops. It never hides a change, sets a guard or words a printed value | slot `revision:triage` | `revision_triage` |
 | 6. Judge the asked | geometry places each open Anmerkung of the older Fassung; where the place changed, the model reads the two crops with the Anmerkung's text | slot `revision:verdict` | `revision_items`, `revision_recheck` |
