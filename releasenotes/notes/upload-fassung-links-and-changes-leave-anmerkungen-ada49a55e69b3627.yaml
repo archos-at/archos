@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A file you upload as the new Fassung of a plan is now linked to it once it has been read, and the people following the plan are told what changed. If the link cannot be made, the plan asks „Als neue Fassung von … abgelegt, aber noch nicht verknüpft. Verknüpfen?“ instead of dropping your choice.
+  - >
+    The changes found between two Fassungen of a plan no longer count or appear as open Anmerkungen in the file list, Details, Offene Punkte or the Protokoll, and no longer use up Anmerkung numbers. An Anmerkung carried to the new Fassung keeps its number.
+  - >
+    The Postfach message about a new Fassung, and the one about a changed fire rating, now open the plan with its list of changes. Both are marked read once you open that Fassung.
