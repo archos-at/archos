@@ -40,7 +40,7 @@ describe('the review', () => {
   })
 
   it('shows nothing of the document left behind while the next one loads, nor after its list fails', async () => {
-    let failSecond: () => void = () => {}
+    const second = { fail: null as (() => void) | null }
     server.use(
       http.get('/api/documents/:id/annotations', async ({ params }) => {
         if (params.id === 'doc_1') {
@@ -48,7 +48,7 @@ describe('the review', () => {
             listBody({ annotations: [view({ id: 'm', documentId: 'doc_1' })], canMeasure: true, agentWakes: true, canInvite: true, canMeet: true })
           )
         }
-        await new Promise<void>((resolve) => (failSecond = resolve))
+        await new Promise<void>((resolve) => (second.fail = resolve))
         return HttpResponse.json({}, { status: 500 })
       }),
       http.get('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting: null, records: [], minutes: [] }))
@@ -68,9 +68,9 @@ describe('the review', () => {
     expect(result.current.canInvite).toBe(false)
     expect(result.current.canMeet).toBe(false)
 
-    failSecond()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
-    expect(result.current.load).not.toBe('ready')
+    await waitFor(() => expect(second.fail).not.toBeNull())
+    act(() => second.fail?.())
+    await waitFor(() => expect(result.current.load).toBe('error'))
     expect(result.current.annotations).toEqual([])
     expect(result.current.canAnnotate).toBe(false)
   })
