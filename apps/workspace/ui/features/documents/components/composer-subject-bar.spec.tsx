@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { I18nProvider } from '@/i18n'
@@ -155,5 +155,41 @@ describe('ComposerSubjectBar identity recovery', () => {
 
     await waitFor(() => expect(onResolved).toHaveBeenCalled())
     expect(onResolved.mock.calls[0][0].shelf).toBeUndefined()
+  })
+})
+
+describe('ComposerSubjectBar on one line', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => null }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  test('says „Nur in“ and the file once, cut in the middle and never wrapping, with ✕ at its end', async () => {
+    renderBar({
+      resourceType: 'document',
+      resourceId: 'doc-eg',
+      title: 'EG_Grundriss_Index_B.pdf',
+      filename: 'EG_Grundriss_Index_B.pdf',
+    })
+
+    const bar = await screen.findByTestId('composer-subject-bar')
+    expect(bar.className).toMatch(/\bflex\b/)
+    expect(bar.className).toMatch(/\bwhitespace-nowrap\b/)
+    expect(bar.className).not.toMatch(/\bgrid\b/)
+    expect(bar).toHaveTextContent(/^Nur in/)
+    expect(within(bar).getByTitle('EG_Grundriss_Index_B.pdf')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Nicht mehr auf diese Datei beschränken' })).toBeInTheDocument()
+  })
+
+  test('keeps what the scope means for a screen reader and the pointer, not as a second line', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-eg', title: 'EG_Grundriss_Index_B.pdf' })
+
+    const bar = await screen.findByTestId('composer-subject-bar')
+    const hint = within(bar).getByText(/sucht in dieser Unterlage/)
+    expect(hint).toHaveClass('sr-only')
+    expect(within(bar).getByText('Nur in')).toHaveAttribute('title', hint.textContent)
   })
 })

@@ -440,6 +440,26 @@ describe('SourcePreviewChip', () => {
     expect(await screen.findAllByText('Project knowledge')).toHaveLength(1)
   })
 
+  test('names the kind as a label in the source’s colour, not a pill that reads as a filter', async () => {
+    const user = userEvent.setup()
+    render(
+      <SourcePreviewChip
+        citation={ref({
+          content: '[KB] unbekannt.pdf\nZitierter Absatz.',
+          citationKey: 'unbekannt.pdf',
+          fileName: 'unbekannt.pdf',
+          kind: 'project',
+        })}
+      />
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Preview source: Unbekannt' }))
+
+    const kind = (await screen.findByText('Project knowledge')).closest('[data-source-signal-label]')
+    expect(kind).not.toBeNull()
+    expect(kind?.className).not.toMatch(/\brounded-full\b|\bborder\b/)
+  })
+
   test('a reading of a drawing shows as read off, in words, never with its confidence or kind', async () => {
     const user = userEvent.setup()
     render(

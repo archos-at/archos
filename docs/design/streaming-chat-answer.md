@@ -1011,6 +1011,9 @@ as it does on a desk.
   top, against what the reader can see above the composer. Measured against
   the scroll height, every live turn read as "not at the bottom" and showed
   the button.
+- **Jump-to-latest stands in its own band.** From the composer's top, the
+  thread fades out under the button as it does under the toolbar, so the button
+  never covers a line of text (`chat-scroll-to-latest-dock`).
 - **The anchor spacer counts the composer.** The list's bottom padding (the
   composer's height plus 1.5rem) is scroll room too, so a composer that shrinks
   after a send gives back what the spacer takes and nothing is clamped. The

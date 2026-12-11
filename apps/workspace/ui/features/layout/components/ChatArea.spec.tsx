@@ -471,6 +471,27 @@ describe('ChatArea — the jump-to-latest button', () => {
     }
   })
 
+  test('stands in its own band from the composer’s top, the thread fading out under it, never on a line of text', () => {
+    const restore = withGeometry()
+    try {
+      vi.mocked(useChatStore).mockImplementation(
+        (selector?: StoreSelector<ChatStoreWithHydration>) =>
+          selector ? selector(asStoreState<ChatStoreWithHydration>(settledThread)) : settledThread
+      )
+      render(<ChatArea isAuthenticated={true} />)
+      contentEnd = 1200
+      readerScrolls(screen.getByRole('region', { name: 'Chat messages' }))
+
+      const band = screen.getByTestId('chat-scroll-to-latest-dock')
+      expect(band).toContainElement(screen.getByRole('button', { name: 'Scroll to latest' }))
+      expect(band.className).toMatch(/\bbg-gradient-to-t\b/)
+      expect(band.className).toMatch(/\bfrom-background\b/)
+      expect(band.className).toContain('bottom-[var(--composer-h,11rem)]')
+    } finally {
+      restore()
+    }
+  })
+
   test('a scroll the page caused never shows it, nor starts following', () => {
     const restore = withGeometry()
     try {

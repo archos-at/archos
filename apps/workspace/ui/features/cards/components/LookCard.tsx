@@ -13,6 +13,7 @@ import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { Quote } from '@/components/ui/quote'
+import { PlaceLetterMark } from '@/shared/components/MarkdownRenderer/answer-atoms'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { lookItemColor, lookItemShown as shown } from '@/shared/cards/look'
 import { CARD_SHELL } from './card-chrome'
@@ -80,7 +81,7 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
                 <span className="card-caption flex flex-col gap-0.5 px-0.5">
                   <span className="text-muted-foreground">{addressLine(t, item)}</span>
                   {reference && item.label && <span className="text-foreground">{item.label}</span>}
-                  {item.letter && <span className="text-foreground font-semibold">{item.letter}</span>}
+                  {item.letter && <PlaceLetterMark letter={item.letter} className="mx-0 self-start" />}
                 </span>
               </PagePlaceButton>
             </li>

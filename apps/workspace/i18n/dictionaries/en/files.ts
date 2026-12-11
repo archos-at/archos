@@ -1692,8 +1692,7 @@ export const files = {
     starterOib: 'Which OIB provisions apply here?',
     starterKeyPointsNamed: 'What are the key points in “{name}”?',
     starterOibNamed: 'Which OIB provisions apply to “{name}”?',
-    askingAbout: 'Asking about {name}',
-    askingAboutPrefix: 'Asking about',
+    onlyIn: 'Only in',
     askingAboutPage: 'Whole page · page {page}',
     askingAboutFrame: 'Frame · page {page}',
     frameClear: 'Ask without the frame',
@@ -1701,8 +1700,6 @@ export const files = {
     showFile: 'Show file',
     expandFile: 'Open larger',
     resizeFile: 'Resize file pane',
-    welcomeAbout:
-      'This thread is about {name}. Ask it something — answers will cite the file and the law.',
     subjectHint:
       '{productName} searches this document. Other project files and Office library stay out.',
     subjectClear: 'Stop focusing on this file',

@@ -1711,8 +1711,7 @@ export const files: typeof en.files = {
     starterOib: 'Welche OIB-Stellen gelten hier?',
     starterKeyPointsNamed: 'Was sind die Kernaussagen in „{name}“?',
     starterOibNamed: 'Welche OIB-Stellen gelten für „{name}“?',
-    askingAbout: 'Frage zu {name}',
-    askingAboutPrefix: 'Frage zu',
+    onlyIn: 'Nur in',
     askingAboutPage: 'Ganze Seite · Seite {page}',
     askingAboutFrame: 'Ausschnitt · Seite {page}',
     frameClear: 'Ohne Ausschnitt fragen',
@@ -1720,8 +1719,6 @@ export const files: typeof en.files = {
     showFile: 'Datei anzeigen',
     expandFile: 'Größer öffnen',
     resizeFile: 'Dateiansicht verbreitern',
-    welcomeAbout:
-      'Dieser Chat dreht sich um {name}. Fragen Sie danach — die Antwort zitiert die Unterlage und das Recht.',
     subjectHint:
       '{productName} sucht in dieser Unterlage. Andere Projektakten und die Bürobibliothek bleiben außen vor.',
     subjectClear: 'Nicht mehr auf diese Datei beschränken',

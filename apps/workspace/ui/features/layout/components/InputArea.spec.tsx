@@ -349,6 +349,25 @@ describe('InputArea', () => {
     expect(screen.getByPlaceholderText('Type your question')).toBeInTheDocument()
   })
 
+  test('asks a plain question while a file is the subject: the bar above names it, the field does not again', () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => null }))
+    mockComposerSubject = {
+      resourceType: 'document',
+      resourceId: 'doc-1',
+      title: 'EG_Grundriss_Index_B.pdf',
+      filename: 'EG_Grundriss_Index_B.pdf',
+      shelf: 'project',
+    }
+    try {
+      render(<InputArea isAuthenticated={true} />)
+
+      expect(screen.getByPlaceholderText('Ask a question …')).toBeInTheDocument()
+      expect(screen.queryByPlaceholderText(/EG_Grundriss_Index_B/)).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('shows sign in placeholder when not authenticated', () => {
     render(<InputArea isAuthenticated={false} />)
 

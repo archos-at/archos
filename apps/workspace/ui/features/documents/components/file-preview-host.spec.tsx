@@ -443,7 +443,7 @@ describe('FilePreviewHost', () => {
       render(
         <FilePreviewBridge>
           <div>chat transcript</div>
-          {/* Stands in for the composer's "Asking about …" bar, which is what
+          {/* Stands in for the composer's "Only in …" bar, which is what
               appears in the same commit the peek goes away in. */}
           <button type="button" data-testid="composer-show-file">
             Datei anzeigen
