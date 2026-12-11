@@ -5,4 +5,4 @@ fixes:
   - >
     In a narrow chat beside a plan, the chat's date of last change no longer runs
     under „Nur Sie“: it stands on a line of its own under the title, and „Nur Sie“
-    shows as its lock.
+    and „Teilen“ show as their icons.

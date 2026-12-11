@@ -177,7 +177,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
       {!isChatStarted && <PhonePlaceOfShell className="mx-auto self-center md:hidden" />}
       <div
         className={cn(
-          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)] sm:@max-sm/chat:max-w-[calc(100%-9rem)]',
+          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)] sm:@max-sm/chat:max-w-[calc(100%-8rem)]',
           !isChatStarted && 'max-md:hidden sm:invisible'
         )}
         inert={!isChatStarted || undefined}
@@ -339,12 +339,12 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium"
+                  className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium @max-sm/chat:w-7 @max-sm/chat:px-0"
                   onClick={() => setIsShareOpen(true)}
                   data-testid="share-open"
                 >
                   <Share2 className="size-4" aria-hidden="true" />
-                  {tCollab('sharing.action')}
+                  <span className="@max-sm/chat:sr-only" data-testid="share-open-name">{tCollab('sharing.action')}</span>
                 </Button>
               </>
             )}

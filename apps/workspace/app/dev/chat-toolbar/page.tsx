@@ -262,7 +262,7 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
                     line speaks. */}
                 <div
                   className="@container/chat relative h-20 rounded-lg border border-dashed border-base max-md:h-36"
-                  style={narrow ? { width: NARROW_COLUMN_PX } : undefined}
+                  style={narrow ? { width: NARROW_COLUMN_PX, boxSizing: 'content-box' } : undefined}
                 >
                   <ChatToolbar
                     sessionTitle={row.sessionTitle}

@@ -1173,10 +1173,12 @@ times stops being a physical cue and becomes texture.
   „Geändert am“ leaves the row for a line of its own under the title, and the
   header keeps that line's room whether a date is there or not
   (`md:@max-xl/chat:pb-7`), so the date never runs under „Nur Sie“ and its
-  arrival moves nothing. Under 24rem „Nur Sie“ is its lock alone, its name kept
-  for screen readers and its sentence a click away, and the pill keeps 9rem for
-  who can read instead of 12rem. Beside a plan on a 1024px screen the chat
-  column is 301px, where the date ran under „Nur Sie“ (QA, 2026-12-11).
+  arrival moves nothing. Under 24rem „Nur Sie“ and „Teilen“ are their glyphs
+  alone, their names kept for screen readers, and the pill keeps 8rem for who
+  can read instead of 12rem: room for the folded pills on a touch screen too,
+  and with them a chat the whole office reads („Organisation“ and „Teilen“)
+  still fits beside the title's `⋯` at 280px. Beside a plan on a 1024px screen
+  the chat column is 301px, where the date ran under „Nur Sie“ (QA, 2026-12-11).
   `/dev/chat-toolbar?case=narrow` shows the header in a 301px column.
 - **Toasts move on Sonner's paths and our clock.** A toast drops in from the
   edge it sits on and leaves through it, and the stack lifts and expands, all
