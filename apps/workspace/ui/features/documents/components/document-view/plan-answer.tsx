@@ -6,7 +6,7 @@ import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
-import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanFassung } from '@/shared/cards/answer-places'
+import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { at, box } from '../../lib/review-overlay-geometry'
 import type { PlanFocus } from './use-plan-marks'
@@ -37,7 +37,7 @@ export function answerFocus(answer: AnswerOnPlan, key: string): PlanFocus | null
   return fitOn(spot.page, onPage.map((entry) => entry.box), key)
 }
 
-export function planFassungOf(revisions: readonly SheetRevision[] | null, shown: SheetRevision | null): PlanFassung | null {
+export function planRevisionOf(revisions: readonly SheetRevision[] | null, shown: SheetRevision | null): PlanRevision | null {
   if (!revisions || !shown) return null
   const next = revisions.filter((revision) => revision.number > shown.number).sort((a, b) => a.number - b.number)[0]
   return { versionId: shown.versionId, from: new Date(shown.uploadedAt), until: next ? new Date(next.uploadedAt) : null }
@@ -46,17 +46,17 @@ export function planFassungOf(revisions: readonly SheetRevision[] | null, shown:
 export interface PlanAnswerOptions {
   enabled: boolean
   look: (focus: PlanFocus) => void
-  fassung: PlanFassung | null
+  revision: PlanRevision | null
   targeted: boolean
 }
 
-export function usePlanAnswer(documentId: string, { enabled, look, fassung, targeted }: PlanAnswerOptions): AnswerOnPlan | null {
+export function usePlanAnswer(documentId: string, { enabled, look, revision, targeted }: PlanAnswerOptions): AnswerOnPlan | null {
   const picked = useAnswerOnPlan((state) => state.picked)
   const pointed = useAnswerOnPlan((state) => state.pointed)
   const messages = useChatStore((state) => (enabled ? state.currentConversation?.messages : undefined))
   const answer = useMemo(
-    () => (messages ? shownAnswer(messages, documentId, picked, fassung) : null),
-    [messages, documentId, picked, fassung]
+    () => (messages ? shownAnswer(messages, documentId, picked, revision) : null),
+    [messages, documentId, picked, revision]
   )
   const latest = useRef({ answer, targeted })
   useEffect(() => {
@@ -132,7 +132,7 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
               title={t('markdown.placeLetter', { letter: place.letter })}
               onClick={() => pointAnswerPlace(answer.messageId, place.letter, 'plan')}
               className={cn(
-                'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-bold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
+                'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-semibold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
                 lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-paper-ink-foreground'
               )}
               style={place.point ? at(place.point[0], place.point[1]) : at(x, y)}

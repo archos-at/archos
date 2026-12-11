@@ -96,7 +96,7 @@ describe('the places an answer names on a plan', () => {
   })
 
   it('sets an Anmerkung at the first letter, else at the place the question framed', () => {
-    const scope = { documentId: DOC, answeredAt: new Date('2026-12-05T00:00:00Z'), fassung: null }
+    const scope = { documentId: DOC, answeredAt: new Date('2026-12-05T00:00:00Z'), revision: null }
     const framed = lookItem({ origin: 'answer', letter: null, region: [0.6, 0.6, 0.1, 0.1] })
     const lettered = [lookItem({ origin: 'answer', letter: 'B', point: [0.2, 0.2] }), lookItem({ origin: 'answer', letter: 'A', point: [0.3, 0.3] })]
     expect(firstAnswerPlace([lookCard(DOC, [framed, ...lettered])], scope)).toMatchObject({ letter: 'A', point: [0.3, 0.3] })

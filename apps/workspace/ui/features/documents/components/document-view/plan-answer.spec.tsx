@@ -4,7 +4,7 @@ import { forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
-import { planFassungOf, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
+import { planRevisionOf, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
 
 const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:00:00Z') =>
   answerMessage(
@@ -27,7 +27,7 @@ function converse(...messages: ReturnType<typeof named>[]): void {
 function mount(documentId: string, over: Partial<PlanAnswerOptions> = {}) {
   const look = vi.fn()
   const view = renderHook((options: PlanAnswerOptions) => usePlanAnswer(documentId, options), {
-    initialProps: { enabled: true, look, fassung: null, targeted: false, ...over },
+    initialProps: { enabled: true, look, revision: null, targeted: false, ...over },
   })
   return { look, view }
 }
@@ -52,7 +52,7 @@ describe('the plan brings a new answer into view', () => {
     expect(focus.box[0]).toBeCloseTo(0.2)
     expect(focus.box[2]).toBeCloseTo(0.61)
 
-    view.rerender({ enabled: true, look, fassung: null, targeted: false })
+    view.rerender({ enabled: true, look, revision: null, targeted: false })
     view.unmount()
     mount(doc)
     expect(look).toHaveBeenCalledTimes(1)
@@ -102,20 +102,20 @@ describe('the Fassung on screen', () => {
 
   it('runs from its upload to the next one, and is open for the newest', () => {
     const revisions = [revision(1, '2026-11-01T00:00:00Z'), revision(2, '2026-12-01T00:00:00Z'), revision(3, '2026-12-10T00:00:00Z')]
-    expect(planFassungOf(revisions, revisions[1]!)).toEqual({
+    expect(planRevisionOf(revisions, revisions[1]!)).toEqual({
       versionId: 'v2',
       from: new Date('2026-12-01T00:00:00Z'),
       until: new Date('2026-12-10T00:00:00Z'),
     })
-    expect(planFassungOf(revisions, revisions[2]!)?.until).toBeNull()
-    expect(planFassungOf(null, null)).toBeNull()
+    expect(planRevisionOf(revisions, revisions[2]!)?.until).toBeNull()
+    expect(planRevisionOf(null, null)).toBeNull()
   })
 
   it('draws only the places read on it', () => {
     const doc = freshDocument()
     converse(named('m1', doc, '2026-11-20T00:00:00Z'))
-    const fassung = { versionId: 'v2', from: new Date('2026-12-01T00:00:00Z'), until: null }
-    const { view } = mount(doc, { fassung })
+    const shown = { versionId: 'v2', from: new Date('2026-12-01T00:00:00Z'), until: null }
+    const { view } = mount(doc, { revision: shown })
     expect(view.result.current).toBeNull()
   })
 })

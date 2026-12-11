@@ -46,7 +46,7 @@ const PERSON = { kind: 'person' as const, peerId: null }
 const answeredAt = new Date('2026-12-10T09:00:00.000Z')
 const V3 = '33333333-3333-4333-8333-333333333333'
 const V2 = '44444444-4444-4444-8444-444444444444'
-const anyFassung = (documentId: string) => ({ documentId, answeredAt, fassung: null })
+const anyRevision = (documentId: string) => ({ documentId, answeredAt, revision: null })
 
 const look = (documentId: string, items: Record<string, unknown>[]) => ({
   type: 'look',
@@ -129,45 +129,45 @@ describe('the answer’s sources on the annotation', () => {
 
 describe('the first place the answer names on the document', () => {
   it('is its letter A on that document, a region as x, y, w, h', () => {
-    expect(firstAnswerPlace(CARDS, anyFassung(PLAN))).toEqual({ page: 2, shape: 'region', x: 0.41, y: 0.22, w: 0.05, h: 0.04 })
+    expect(firstAnswerPlace(CARDS, anyRevision(PLAN))).toEqual({ page: 2, shape: 'region', x: 0.41, y: 0.22, w: 0.05, h: 0.04 })
   })
 
   it('is a point without a size', () => {
-    expect(firstAnswerPlace(CARDS, anyFassung(OTHER))).toEqual({ page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null })
+    expect(firstAnswerPlace(CARDS, anyRevision(OTHER))).toEqual({ page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null })
   })
 
   it('is the place the question framed when the answer names none there', () => {
     const framed = { origin: 'answer', page: 3, region: [0.3, 0.4, 0.1, 0.05] }
-    expect(firstAnswerPlace([look(PLAN, [framed])], anyFassung(PLAN))).toEqual({ page: 3, shape: 'region', x: 0.3, y: 0.4, w: 0.1, h: 0.05 })
+    expect(firstAnswerPlace([look(PLAN, [framed])], anyRevision(PLAN))).toEqual({ page: 3, shape: 'region', x: 0.3, y: 0.4, w: 0.1, h: 0.05 })
   })
 
   it('is a lettered place before the framed one', () => {
     const framed = { origin: 'answer', page: 3, region: [0.3, 0.4, 0.1, 0.05] }
     const lettered = { origin: 'answer', letter: 'A', page: 2, point: [0.5, 0.5] }
-    expect(firstAnswerPlace([look(PLAN, [framed, lettered])], anyFassung(PLAN))).toMatchObject({ page: 2, shape: 'point' })
+    expect(firstAnswerPlace([look(PLAN, [framed, lettered])], anyRevision(PLAN))).toMatchObject({ page: 2, shape: 'point' })
   })
 
   it('is never a place on an image the answer looked at, only one on the page', () => {
     const onImage = { origin: 'answer', letter: 'A', page: 2, frame: 'image', region: [0.1, 0.1, 0.2, 0.2] }
     const onPage = { origin: 'answer', letter: 'B', page: 2, frame: 'page', point: [0.6, 0.6] }
-    expect(firstAnswerPlace([look(PLAN, [onImage, onPage])], anyFassung(PLAN))).toMatchObject({ shape: 'point', x: 0.6, y: 0.6 })
-    expect(firstAnswerPlace([look(PLAN, [onImage])], anyFassung(PLAN))).toBeNull()
+    expect(firstAnswerPlace([look(PLAN, [onImage, onPage])], anyRevision(PLAN))).toMatchObject({ shape: 'point', x: 0.6, y: 0.6 })
+    expect(firstAnswerPlace([look(PLAN, [onImage])], anyRevision(PLAN))).toBeNull()
   })
 
   it('is read on the Fassung it was named on: its revision, else the one current when the answer was given', () => {
-    const fassung = { versionId: V3, from: new Date('2026-12-01T00:00:00Z'), until: null }
+    const revision = { versionId: V3, from: new Date('2026-12-01T00:00:00Z'), until: null }
     const onV2 = { origin: 'answer', letter: 'A', page: 2, revision_id: V2, point: [0.2, 0.2] }
     const onV3 = { origin: 'answer', letter: 'B', page: 2, revision_id: V3, point: [0.3, 0.3] }
     const unnamed = { origin: 'answer', letter: 'C', page: 2, point: [0.4, 0.4] }
-    expect(firstAnswerPlace([look(PLAN, [onV2, onV3])], { documentId: PLAN, answeredAt, fassung })).toMatchObject({ x: 0.3 })
-    expect(firstAnswerPlace([look(PLAN, [onV2, unnamed])], { documentId: PLAN, answeredAt, fassung })).toMatchObject({ x: 0.4 })
+    expect(firstAnswerPlace([look(PLAN, [onV2, onV3])], { documentId: PLAN, answeredAt, revision })).toMatchObject({ x: 0.3 })
+    expect(firstAnswerPlace([look(PLAN, [onV2, unnamed])], { documentId: PLAN, answeredAt, revision })).toMatchObject({ x: 0.4 })
     const before = new Date('2026-11-20T00:00:00Z')
-    expect(firstAnswerPlace([look(PLAN, [unnamed])], { documentId: PLAN, answeredAt: before, fassung })).toBeNull()
+    expect(firstAnswerPlace([look(PLAN, [unnamed])], { documentId: PLAN, answeredAt: before, revision })).toBeNull()
   })
 
   it('is none when the answer names no place there, whatever it looked at', () => {
-    expect(firstAnswerPlace([look(PLAN, [{ origin: 'look', page: 2, region: [0.1, 0.1, 0.2, 0.2] }])], anyFassung(PLAN))).toBeNull()
-    expect(firstAnswerPlace(undefined, anyFassung(PLAN))).toBeNull()
+    expect(firstAnswerPlace([look(PLAN, [{ origin: 'look', page: 2, region: [0.1, 0.1, 0.2, 0.2] }])], anyRevision(PLAN))).toBeNull()
+    expect(firstAnswerPlace(undefined, anyRevision(PLAN))).toBeNull()
   })
 })
 

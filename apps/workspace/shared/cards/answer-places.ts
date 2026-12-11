@@ -1,6 +1,6 @@
 export type PlanBox = readonly [x: number, y: number, w: number, h: number]
 
-export interface PlanFassung {
+export interface PlanRevision {
   versionId: string
   from: Date
   until: Date | null
@@ -31,7 +31,7 @@ export interface AnswerPlaces {
 export interface AnswerScope {
   documentId: string
   answeredAt: Date
-  fassung: PlanFassung | null
+  revision: PlanRevision | null
 }
 
 const POINT_SIDE = 0.02
@@ -65,10 +65,10 @@ const pointBox = ([x, y]: readonly [number, number]): PlanBox => [
 const letterOf = (item: Entry): string | null =>
   typeof item.letter === 'string' && /^[A-Z]$/.test(item.letter) ? item.letter : null
 
-export function readsOn(revisionId: unknown, answeredAt: Date, fassung: PlanFassung | null): boolean {
-  if (!fassung) return true
-  if (typeof revisionId === 'string' && revisionId) return revisionId === fassung.versionId
-  return answeredAt >= fassung.from && (fassung.until === null || answeredAt < fassung.until)
+export function readsOn(revisionId: unknown, answeredAt: Date, revision: PlanRevision | null): boolean {
+  if (!revision) return true
+  if (typeof revisionId === 'string' && revisionId) return revisionId === revision.versionId
+  return answeredAt >= revision.from && (revision.until === null || answeredAt < revision.until)
 }
 
 const looksOn = (cards: unknown, documentId: string): Entry[] =>
@@ -82,13 +82,13 @@ function placeOf(item: Entry, documentId: string): AnswerPlace | null {
   return box ? { documentId, letter: letterOf(item), page: item.page, box, point } : null
 }
 
-export function answerPlacesOf(cards: unknown, { documentId, answeredAt, fassung }: AnswerScope): AnswerPlaces {
+export function answerPlacesOf(cards: unknown, { documentId, answeredAt, revision }: AnswerScope): AnswerPlaces {
   const lettered: LetteredPlace[] = []
   const framed: AnswerPlace[] = []
   const rings: AnswerRing[] = []
   for (const card of looksOn(cards, documentId)) {
     for (const item of entries(card.items)) {
-      if (!readsOn(item.revision_id, answeredAt, fassung)) continue
+      if (!readsOn(item.revision_id, answeredAt, revision)) continue
       const place = placeOf(item, documentId)
       if (!place) continue
       const { letter } = place
@@ -96,7 +96,7 @@ export function answerPlacesOf(cards: unknown, { documentId, answeredAt, fassung
       else if (!lettered.some((known) => known.letter === letter)) lettered.push({ ...place, letter })
     }
     for (const count of entries(card.counts)) {
-      if (typeof count.page !== 'number' || !readsOn(count.revision_id, answeredAt, fassung)) continue
+      if (typeof count.page !== 'number' || !readsOn(count.revision_id, answeredAt, revision)) continue
       for (const ring of entries(count.rings)) {
         const box = boxOf(ring.region)
         if (box) rings.push({ page: count.page, box, unsure: ring.unsure === true })
@@ -145,9 +145,9 @@ export interface AnswerOnPlan {
   rings: AnswerRing[]
 }
 
-export function answerOnPlan(message: AnswerMessage, documentId: string, fassung: PlanFassung | null = null): AnswerOnPlan | null {
+export function answerOnPlan(message: AnswerMessage, documentId: string, revision: PlanRevision | null = null): AnswerOnPlan | null {
   if (message.role !== 'assistant') return null
-  const { lettered, rings } = answerPlacesOf(message.cards, { documentId, answeredAt: message.timestamp, fassung })
+  const { lettered, rings } = answerPlacesOf(message.cards, { documentId, answeredAt: message.timestamp, revision })
   return lettered.length > 0 || rings.length > 0 ? { messageId: message.id, places: lettered, rings } : null
 }
 
@@ -155,13 +155,13 @@ export function shownAnswer(
   messages: readonly AnswerMessage[],
   documentId: string,
   picked: string | null,
-  fassung: PlanFassung | null = null
+  revision: PlanRevision | null = null
 ): AnswerOnPlan | null {
   const chosen = picked ? messages.find((message) => message.id === picked) : undefined
-  const fromPick = chosen ? answerOnPlan(chosen, documentId, fassung) : null
+  const fromPick = chosen ? answerOnPlan(chosen, documentId, revision) : null
   if (fromPick) return fromPick
   const newest = messages.findLast((message) => message.role === 'assistant')
-  return newest ? answerOnPlan(newest, documentId, fassung) : null
+  return newest ? answerOnPlan(newest, documentId, revision) : null
 }
 
 export const firstSpot = (answer: AnswerOnPlan): { page: number; box: PlanBox } | null =>

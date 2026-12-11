@@ -6,7 +6,7 @@ import { findMessageInConversation } from '@/lib/conversations/repository'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
-import { firstAnswerPlace as firstSharedPlace, type AnswerPlace as SharedPlace, type AnswerScope, type PlanFassung } from '@/shared/cards/answer-places'
+import { firstAnswerPlace as firstSharedPlace, type AnswerPlace as SharedPlace, type AnswerScope, type PlanRevision } from '@/shared/cards/answer-places'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { isUuid } from '@/lib/ids'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
@@ -88,7 +88,7 @@ export function firstAnswerPlace(cards: unknown, scope: AnswerScope): AnswerPlac
   return place ? toWire(place) : null
 }
 
-async function currentFassung(organizationId: string, documentId: string, versionId: string | null): Promise<PlanFassung | null> {
+async function currentRevision(organizationId: string, documentId: string, versionId: string | null): Promise<PlanRevision | null> {
   const version = versionId ? await findDocumentVersion(versionId, documentId, organizationId) : null
   return version ? { versionId: version.id, from: version.createdAt, until: null } : null
 }
@@ -120,17 +120,17 @@ async function readAnswerAnnotation(
   const metadata = isRecord(message.metadata) ? message.metadata : {}
   const answeredAt = new Date(message.createdAt)
   const versionId = doc.publishedVersionId ?? null
-  const [styles, fassung, canSet, set] = await Promise.all([
+  const [styles, revision, canSet, set] = await Promise.all([
     citationStylesFor(session.organizationId),
-    currentFassung(session.organizationId, doc.id, versionId),
+    currentRevision(session.organizationId, doc.id, versionId),
     annotatable(doc) ? canWriteDocument(session, doc.id) : Promise.resolve(false),
     findAnswerAnnotation(session.organizationId, doc.id, message.id),
   ])
   const point = answerPoint(message.content, metadata.cards)
   const sources = answerSources(metadata, answeredAt, doc.id, styles ?? undefined)
   const body = [point, sources].filter(Boolean).join('\n\n').slice(0, MAX_ANNOTATION_BODY)
-  const place = firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, fassung })
-  const readElsewhere = !place && firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, fassung: null }) !== null
+  const place = firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision })
+  const readElsewhere = !place && firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision: null }) !== null
   return { draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }
 }
 

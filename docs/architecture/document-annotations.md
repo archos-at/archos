@@ -203,7 +203,7 @@ a reader of the document, and answers what would be set: the answer's point
 (its first paragraph of prose, at most 600 characters, ending at a sentence),
 then its sources, and the first place the answer names on that document (its
 letter A, from the answer's look card), or else the place its question framed
-there, or none. Places are read by `shared/cards/answer-places.ts`, the parser
+there, or none. Places are read by `apps/workspace/shared/cards/answer-places.ts`, the parser
 the plan draws from too: never one on an image the answer looked at, and only
 one read on the current Fassung (the item's `revision_id`, else the Fassung
 current when the answer was given). A place question's answer often names no
@@ -675,7 +675,7 @@ review screen (`DocumentReviewMode`) is the guest's page alone
 
 **The answer on the plan** (`document-view/plan-answer.tsx`). `usePlanAnswer`
 reads the shown conversation's look cards for this document through
-`shared/cards/answer-places.ts`, the parser the BFF's draft reads too: lettered
+`apps/workspace/shared/cards/answer-places.ts`, the parser the BFF's draft reads too: lettered
 `answer` places on the page (never an image the answer looked at) and
 `counts[].rings`, only those read on the Fassung on screen (`planFassungOf`:
 an item's `revision_id`, else the Fassung current when the answer was given).
