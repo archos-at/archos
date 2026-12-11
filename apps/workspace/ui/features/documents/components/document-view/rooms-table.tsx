@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button'
 import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-group'
 import { useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import {
+  explainedByScale,
   inDoubt,
   roomLines,
   roomTitle,
@@ -24,19 +26,34 @@ type AreaText = (value: number, doubt: boolean) => string
 
 const anyDoubt = (rooms: PlanRooms) => rooms.pages.some((page) => inDoubt(rooms.doubtOn(page.page)))
 
-/** „Räume“ in Details: the count and sum of every page read, and the table behind „Alle Räume“. */
+/** „Räume“ in Details: the count and sum of every page read, the table behind „Alle Räume“, and „Raum messen“. */
 export function RoomsDetails({
   rooms,
+  measure = null,
   className,
 }: {
   rooms: PlanRooms
+  measure?: (() => void) | null
   className?: string
 }): JSX.Element | null {
   const t = useTranslations(documentRoomsCopy)
+  const files = useTranslations(filesCopy)
   const areaText = useAreaText()
   const { totals } = rooms
-  if (!rooms.enabled || totals.rooms === 0) return null
+  const read = rooms.enabled && totals.rooms > 0
+  if (!read && !measure) return null
   const { open } = rooms.table
+  const take = measure && (
+    <button
+      type="button"
+      data-testid="document-details-take-room"
+      data-attr="drawing-room-open"
+      onClick={measure}
+      className="text-foreground hover:bg-hover text-meta h-7 rounded-full px-2 font-medium pointer-coarse:h-11"
+    >
+      {files('preview.drawingTools.takeRoom')}
+    </button>
+  )
   return (
     <InspectorSection
       label={t('table.title')}
@@ -44,26 +61,30 @@ export function RoomsDetails({
       className={className}
       data-testid="rooms-details"
       action={
-        <button
-          type="button"
-          aria-expanded={open}
-          data-testid="rooms-details-toggle"
-          data-attr="rooms-details-toggle"
-          onClick={() => (open ? rooms.closeTable() : rooms.openTable('details'))}
-          className="text-foreground hover:bg-hover text-meta h-7 rounded-full px-2 font-medium pointer-coarse:h-11"
-        >
-          {open ? t('table.close') : t('table.open')}
-        </button>
+        <span className="flex items-center gap-1">
+          {take}
+          {read && (
+            <button
+              type="button"
+              aria-expanded={open}
+              data-testid="rooms-details-toggle"
+              data-attr="rooms-details-toggle"
+              onClick={() => (open ? rooms.closeTable() : rooms.openTable('details'))}
+              className="text-foreground hover:bg-hover text-meta h-7 rounded-full px-2 font-medium pointer-coarse:h-11"
+            >
+              {open ? t('table.close') : t('table.open')}
+            </button>
+          )}
+        </span>
       }
     >
       <InspectorGroup>
-        <p
-          className="text-meta text-muted-foreground px-3 py-2 tabular-nums"
-          data-testid="rooms-details-summary"
-        >
-          {t('table.summary', { count: totals.rooms, sum: areaText(totals.sum, anyDoubt(rooms)) })}
+        <p className="text-meta text-muted-foreground px-3 py-2 tabular-nums" data-testid="rooms-details-summary">
+          {read
+            ? t('table.summary', { count: totals.rooms, sum: areaText(totals.sum, anyDoubt(rooms)) })
+            : files('preview.drawingTools.hint.room')}
         </p>
-        {open && <RoomsTable rooms={rooms} areaText={areaText} />}
+        {read && open && <RoomsTable rooms={rooms} areaText={areaText} />}
       </InspectorGroup>
     </InspectorSection>
   )
@@ -189,7 +210,7 @@ function RoomRow({
   const t = useTranslations(documentRoomsCopy)
   const { room, page, index, area } = line
   const scale = rooms.doubtOn(page.page)
-  const stamp = area === null || scale.kind === 'stamps' ? null : stampOf(room)
+  const stamp = area === null || explainedByScale(room, scale) ? null : stampOf(room)
   const chosen = rooms.selected?.id === room.id
   return (
     <li>

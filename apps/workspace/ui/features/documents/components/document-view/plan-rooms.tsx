@@ -25,6 +25,7 @@ import type { SheetTape } from '../../hooks/use-sheet-tape'
 import {
   areaWhileMoving,
   boundsOf,
+  explainedByScale,
   inDoubt,
   roomAt,
   roomTitle,
@@ -504,7 +505,7 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
           <X className="size-3.5" aria-hidden />
         </button>
       </div>
-      {stamp?.differs && scale.kind !== 'stamps' && (
+      {stamp?.differs && !explainedByScale(room, scale) && (
         <p className="text-meta text-foreground tabular-nums" data-testid="plan-room-stamp">
           {t('card.stamp', { area: stamp.text })}
           {' · '}

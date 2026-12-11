@@ -192,9 +192,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  const readTypes = file.contentTypes
+  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
   const rooms = usePlanRooms({
     documentId: file.id,
-    enabled: reviewEnabled && review.load === 'ready' && review.canMeasure && review.revisions.isCurrent,
+    enabled: reviewEnabled && review.load === 'ready' && review.canMeasure && review.revisions.isCurrent && holdsDrawing,
     review,
     calibrations: calibration.calibrations,
     me: review.me,
@@ -270,8 +272,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, layout.device])
   const toolInHand = inHand
-  const readTypes = file.contentTypes
-  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
   const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
   const takeRoom = useCallback(() => {
     if (narrow) setDetailsOpen(false)
@@ -433,6 +433,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     planTools,
     takeRoom,
     takesRooms,
+    holdsDrawing,
     toolInHand,
     showMark,
     markLinkBase,

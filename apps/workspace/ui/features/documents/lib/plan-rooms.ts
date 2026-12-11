@@ -175,3 +175,8 @@ export function scaleDoubt(rooms: readonly RoomView[]): ScaleDoubt {
 }
 
 export const inDoubt = (doubt: ScaleDoubt): boolean => doubt.kind !== 'sure'
+
+export function explainedByScale(room: RoomView, doubt: ScaleDoubt): boolean {
+  const evidence = evidenceOf(room)
+  return doubt.kind === 'stamps' && evidence !== null && Math.abs(evidence.implied / doubt.ratio - 1) <= STAMP_OFF
+}

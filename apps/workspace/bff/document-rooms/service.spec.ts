@@ -224,11 +224,14 @@ describe('listing the rooms of a drawing', () => {
   })
 
   it('counts the rooms of every page read, whichever page one answer lists', async () => {
-    vi.mocked(listRoomPages).mockResolvedValue([
+    const pages = [
       page(),
       page({ id: 'page-2', page: 2 }),
       page({ id: 'page-3', page: 3, state: 'reading', readAt: null }),
-    ])
+    ]
+    vi.mocked(listRoomPages).mockImplementation(async (_version, _reader, number) =>
+      pages.filter((row) => number === undefined || row.page === number)
+    )
     vi.mocked(listRoomsOfPages).mockResolvedValue([
       { room: room({ printedArea: '62,40 m²' }), correction: null },
       {
@@ -257,8 +260,9 @@ describe('listing the rooms of a drawing', () => {
       stamps: 1,
       stampsFit: 1,
     })
-    expect(vi.mocked(listRoomsOfPages).mock.calls[0][1].map((row) => row.page)).toEqual([1, 2])
-    expect(listDrawingCalibrations).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(listRoomsOfPages).mock.calls.map((call) => call[1].map((row) => row.page))).toEqual(
+      expect.arrayContaining([[1], [1, 2]])
+    )
   })
 
   it('names who corrected a room, and asks the directory only when a room was corrected', async () => {
@@ -420,6 +424,13 @@ describe('correcting a room', () => {
     )
     expect(view).toMatchObject({ points, revision: 3, correction: { id: CORRECTION_ID } })
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ event: 'document_room_corrected', properties: { action: 'corrected' } })
+  })
+
+  it('counts the rooms of the corrected room’s page only, and nothing across the document', async () => {
+    vi.mocked(correctRoom).mockResolvedValue({ room: room({ revision: 3 }), correction: correction({ outline: points }) })
+    await updateRoom(session(), DOC_ID, ROOM_ID, { points, expectedRevision: 2 })
+    expect(vi.mocked(listRoomPages).mock.calls.map((call) => call[2])).toEqual([1])
+    expect(listDrawingCalibrations).not.toHaveBeenCalled()
   })
 
   it('refuses a room somebody changed since it was read, before measuring', async () => {

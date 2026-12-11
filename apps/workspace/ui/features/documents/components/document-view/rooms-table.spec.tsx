@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@/test-utils'
-import { BATH, KITCHEN, LIVING, open, planWithRooms, room, serve } from './plan-rooms.fixtures'
+import { BATH, KITCHEN, LIVING, on, open, planWithRooms, room, serve } from './plan-rooms.fixtures'
 
 const capture = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
@@ -50,6 +50,22 @@ describe('„All rooms“', () => {
     fireEvent.click(excel)
     expect(download).toHaveBeenCalledWith('/api/documents/doc-1/rooms/export', 'rooms.xlsx')
     await waitFor(() => expect(excel).toBeEnabled())
+  })
+
+  it('brings the total up to date once a corner is dragged', async () => {
+    serve([KITCHEN, LIVING, BATH], { correctedArea: 26.11 })
+    const sheet = await planWithRooms()
+    await open(sheet, 0.25, 0.25)
+    const panel = await details()
+    const summary = within(panel).getByTestId('rooms-details-summary')
+    expect(summary).toHaveTextContent('3 rooms · 61.70 m²')
+
+    const [corner] = screen.getAllByTestId('plan-room-corner')
+    fireEvent.pointerDown(corner, on(0.1, 0.1))
+    fireEvent.pointerMove(corner, { ...on(0.05, 0.1), buttons: 1 })
+    fireEvent.pointerUp(corner, on(0.05, 0.1))
+
+    await waitFor(() => expect(summary).toHaveTextContent('3 rooms · 63.71 m²'))
   })
 
   it('opens the same table from its row in Details', async () => {

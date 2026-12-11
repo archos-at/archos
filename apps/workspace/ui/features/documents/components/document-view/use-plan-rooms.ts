@@ -309,27 +309,34 @@ export function usePlanRooms({
     },
     [reload, replace, t]
   )
+  const saved = useCallback(
+    (room: RoomView) => {
+      replace(room)
+      void reload(room.page)
+    },
+    [reload, replace]
+  )
   const correct = useCallback(
     (room: RoomView, points: [number, number][]) => {
       setSaving(room.id)
       replace({ ...room, points })
       correctRoom(documentId, room.id, { points, expectedRevision: room.revision })
-        .then(({ room: next }) => replace(next))
+        .then(({ room: next }) => saved(next))
         .catch((error: unknown) => refused(room, error, t('card.failed')))
         .finally(() => setSaving(null))
     },
-    [documentId, refused, replace, t]
+    [documentId, refused, replace, saved, t]
   )
   const undo = useCallback(
     (room: RoomView) => {
       if (!room.correction) return
       setSaving(room.id)
       revertRoomCorrection(documentId, room.id, room.correction.id, room.revision)
-        .then(({ room: next }) => replace(next))
+        .then(({ room: next }) => saved(next))
         .catch((error: unknown) => refused(room, error, t('card.undoFailed')))
         .finally(() => setSaving(null))
     },
-    [documentId, refused, replace, t]
+    [documentId, refused, saved, t]
   )
 
   const loadTable = useCallback(

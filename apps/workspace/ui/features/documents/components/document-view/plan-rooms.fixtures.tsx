@@ -122,16 +122,25 @@ export function serve(
     conflict = false,
     totals,
     nextCursor = null,
+    correctedArea,
   }: {
     readOnOpen?: boolean
     canCorrect?: boolean
     conflict?: boolean
     totals?: RoomTotals
     nextCursor?: string | null
+    correctedArea?: number
   } = {}
 ): Sent[] {
   let held: RoomPageView[] = readOnOpen ? [] : [read(rooms)]
   const sent: Sent[] = []
+  const hold = (next: RoomView) => {
+    held = held.map((page) => ({
+      ...page,
+      rooms: page.rooms.map((shown) => (shown.id === next.id ? next : shown)),
+    }))
+    return json({ room: next })
+  }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const method = init?.method ?? 'GET'
@@ -164,24 +173,22 @@ export function serve(
         )
       const before = rooms.find((entry) => entry.id === corrected[1]) as RoomView
       const { points, expectedRevision } = body as { points: Place[]; expectedRevision: number }
-      return json({
-        room: {
-          ...before,
-          points,
-          revision: expectedRevision + 1,
-          correction: { id: 'cor-1', ...CORRECTED },
-        },
+      return hold({
+        ...before,
+        points,
+        revision: expectedRevision + 1,
+        correction: { id: 'cor-1', ...CORRECTED },
+        measurement:
+          correctedArea === undefined ? before.measurement : measurement(correctedArea),
       })
     }
     const reverted = url.match(/\/rooms\/(room-\d)\/corrections\/[^/]+\/revert$/)
     if (reverted) {
       const before = rooms.find((entry) => entry.id === reverted[1]) as RoomView
-      return json({
-        room: {
-          ...before,
-          correction: null,
-          revision: (body as { expectedRevision: number }).expectedRevision + 1,
-        },
+      return hold({
+        ...before,
+        correction: null,
+        revision: (body as { expectedRevision: number }).expectedRevision + 1,
       })
     }
     if (url.includes('/rooms')) return listed(url.includes('limit=') ? nextCursor : null)

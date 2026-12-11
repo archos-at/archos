@@ -93,7 +93,7 @@ describe('the rooms of a plan', () => {
     expect(screen.getByTestId('plan-room-rest')).toHaveTextContent('1.02 Wohnen')
   })
 
-  it('opens the room’s card and its corners on a click, in neutral ink, and says where it opened', async () => {
+  it('opens the room’s card and its corners on a click, says where it opened, and gives the focus back to the plan on „Close“', async () => {
     serve([KITCHEN, LIVING, BATH])
     const sheet = await planWithRooms()
     const card = await open(sheet, 0.25, 0.25)
@@ -236,7 +236,7 @@ describe('the rooms of a plan', () => {
     expect(screen.queryByTestId('plan-room-card')).toBeNull()
   })
 
-  it('says „differs“ in ink when the printed stamp disagrees, and nothing when it agrees', async () => {
+  it('says „differs“ in the text colour, with no status colour, when the printed stamp disagrees, and nothing when it agrees', async () => {
     serve([room({ measurement: measurement(23.5) }), LIVING])
     const sheet = await planWithRooms()
     await open(sheet, 0.25, 0.25)
@@ -284,6 +284,30 @@ describe('the rooms of a plan', () => {
     )
   })
 
+  it('shows a correction to a reader who may not correct, without „Undo“', async () => {
+    serve(
+      [
+        room({
+          revision: 2,
+          correction: {
+            id: 'cor-0',
+            by: 'user_anna',
+            byName: 'Anna Berger',
+            at: '2026-12-10T10:00:00.000Z',
+            carried: false,
+          },
+        }),
+      ],
+      { canCorrect: false }
+    )
+    const sheet = await planWithRooms()
+    const card = await open(sheet, 0.25, 0.25)
+    expect(within(card).getByTestId('plan-room-corrected')).toHaveTextContent(
+      'Corrected by Anna Berger'
+    )
+    expect(within(card).queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
   it('still shows a correction whose corrector the office does not know', async () => {
     serve([
       room({
@@ -303,7 +327,7 @@ describe('the rooms of a plan', () => {
     expect(within(card).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
 
-  it('opens the card as a sheet inside the view at 280 px, never across the window', async () => {
+  it('opens the card on a narrow view as a sheet positioned inside the view, never fixed across the window, with the corners on the plan', async () => {
     serve([KITCHEN, LIVING, BATH])
     const sheet = await planWithRooms({ narrow: true })
     await open(sheet, 0.25, 0.25)
@@ -359,6 +383,42 @@ describe('the scale the room stamps fit', () => {
     expect(within(popover).getByTestId('scale-suggestion')).toHaveTextContent(
       'Title block 1:100 · room stamps fit 1:101.3'
     )
+  })
+
+  it('still says „differs“ on a room whose stamp the fitted scale does not explain', async () => {
+    const outlined = (value: number, perimeter: number) =>
+      measurement(value, { scaleState: 'estimated', low: value - 1, high: value + 1, perimeter })
+    serve([
+      room({ measurement: outlined(20, 18), printedArea: '20,52 m²' }),
+      room({
+        id: 'room-2',
+        points: square(0.5, 0.1, 0.4),
+        measurement: outlined(30, 22),
+        printedArea: '30,79 m²',
+      }),
+      room({
+        id: 'room-3',
+        points: square(0.1, 0.6, 0.2),
+        measurement: outlined(12, 14),
+        printedArea: '12,31 m²',
+      }),
+      room({
+        id: 'room-4',
+        label: '1.04',
+        name: 'Abstellraum',
+        points: square(0.6, 0.6, 0.2),
+        labelAt: [0.7, 0.7],
+        measurement: outlined(4, 10),
+        printedArea: '4,16 m²',
+      }),
+    ])
+    const sheet = await planWithRooms()
+    await open(sheet, 0.25, 0.25)
+    expect(screen.queryByTestId('plan-room-stamp')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await open(sheet, 0.7, 0.7)
+    expect(screen.getByTestId('plan-room-stamp')).toHaveTextContent('Stamp 4,16 m² · differs')
   })
 
   it('takes Messen in hand to set the scale from there', async () => {

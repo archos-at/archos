@@ -45,7 +45,7 @@ export const countedArea = (
 export function roomTotals(pages: readonly RoomPageView[]): RoomTotals {
   const read = pages.filter((page) => page.state === 'read')
   const lines = read.flatMap((page) =>
-    page.rooms.map((room) => ({ room, area: countedArea(room, page), outdoor: outdoor(room) }))
+    page.rooms.map((room) => ({ room, area: countedArea(room, page), outdoor: outdoor(room), stale: page.stale }))
   )
   const measured = lines.flatMap((line) =>
     line.area === null ? [] : [{ ...line, area: line.area }]
@@ -61,7 +61,7 @@ export function roomTotals(pages: readonly RoomPageView[]): RoomTotals {
     rooms: lines.length,
     sum: total(measured.filter((line) => !line.outdoor)),
     outdoorSum: total(measured.filter((line) => line.outdoor)),
-    withoutArea: lines.filter((line) => line.area === null && !line.outdoor).length,
+    withoutArea: lines.filter((line) => line.area === null && !line.outdoor && !line.stale).length,
     stamps: stamped.length,
     stampsFit: stamped.filter(Boolean).length,
   }

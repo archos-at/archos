@@ -9,7 +9,8 @@ features:
     Whoever may edit the document drags a corner to correct the outline for
     everyone, and "Undo" on the card takes the correction back.
   - |
-    "All rooms", on a room's card and under "Rooms" in Details, lists every
-    room read with the total, outdoor areas apart, and the Excel room list.
+    "All rooms", on a room's card and in the one "Rooms" section of Details
+    beside "Measure a room", lists every room read with the total, outdoor
+    areas apart, and the Excel room list.
     When the room stamps fit another scale than the title block, "Check the
     scale" above the plan says which one.

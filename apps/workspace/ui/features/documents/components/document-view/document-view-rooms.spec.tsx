@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { roomTotals } from '@/lib/document-rooms/room-facts'
+import type { RoomPageView } from '@/lib/document-rooms/wire'
 import { DocumentView } from './document-view'
 import { mockFile, openDetails } from './document-view.fixtures'
 import { KITCHEN, LIVING, read } from './plan-rooms.fixtures'
@@ -22,10 +23,13 @@ vi.mock('next/navigation', () => ({
 const json = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response
 
-function serve(): void {
-  const pages = [read([KITCHEN, LIVING])]
+const DRAWING = { ...mockFile, contentTypes: ['drawing'] }
+
+function serve(pages: RoomPageView[] = [read([KITCHEN, LIVING])]): string[] {
+  const asked: string[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    asked.push(url)
     if (url.includes('/calibrations'))
       return json({ calibrations: [], nextCursor: null, versionId: 'ver-1', canCalibrate: true })
     if (url.includes('/rooms'))
@@ -42,6 +46,7 @@ function serve(): void {
       return json({ url: 'https://example.test/plan.pdf', contentType: 'application/pdf' })
     return json({}, 404)
   })
+  return asked
 }
 
 let restoreLayout = () => {}
@@ -55,10 +60,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('a room’s card in the document view', () => {
+describe('the rooms in the document view', () => {
   it('steps back from Details first, then closes the card, one Escape each', async () => {
     serve()
-    render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
     const layer = await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
     const box = 1000
     vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue({
@@ -94,5 +99,43 @@ describe('a room’s card in the document view', () => {
 
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(screen.queryByTestId('plan-room-card')).toBeNull()
+  })
+
+  it('reads no rooms on a PDF that holds no drawing, though the reader may measure', async () => {
+    const asked = serve()
+    render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)
+    await screen.findByTestId('plan-tool-measure', {}, { timeout: 3000 })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(asked.filter((url) => url.includes('/rooms'))).toEqual([])
+
+    openDetails()
+    await screen.findByTestId('annotations-summary-empty')
+    expect(screen.queryByTestId('rooms-details')).toBeNull()
+  })
+
+  it('keeps one „Rooms“ section in Details with „Measure a room“ once, before any room was read', async () => {
+    serve([])
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    await screen.findByTestId('plan-tool-measure', {}, { timeout: 3000 })
+    openDetails()
+
+    expect(await screen.findByTestId('document-details-take-room')).toBeInTheDocument()
+    expect(screen.getAllByRole('region', { name: 'Rooms' })).toHaveLength(1)
+    expect(screen.queryByTestId('rooms-details-toggle')).toBeNull()
+  })
+
+  it('keeps one „Rooms“ section in Details with „Measure a room“ once, once rooms were read', async () => {
+    serve()
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
+    openDetails()
+
+    const section = await screen.findByTestId('rooms-details')
+    await waitFor(() =>
+      expect(within(section).getByTestId('rooms-details-summary')).toHaveTextContent(/^2 rooms · /)
+    )
+    expect(within(section).getByTestId('rooms-details-toggle')).toBeInTheDocument()
+    expect(screen.getAllByTestId('document-details-take-room')).toHaveLength(1)
+    expect(screen.getAllByRole('region', { name: 'Rooms' })).toHaveLength(1)
   })
 })

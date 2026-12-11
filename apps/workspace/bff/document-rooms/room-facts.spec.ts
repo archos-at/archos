@@ -60,7 +60,7 @@ describe('roomTotals', () => {
     expect(roomTotals([page([room('a'), room('b')])]).sum).toBe(20)
   })
 
-  it('keeps outdoor areas apart, and out of the rooms without area', () => {
+  it('keeps outdoor areas apart, and outdoor rooms and a stale page’s rooms out of the rooms without area', () => {
     const totals = roomTotals([
       page([
         room('a', { printedArea: '10,00 m²' }),
@@ -76,7 +76,7 @@ describe('roomTotals', () => {
       rooms: 5,
       sum: 10,
       outdoorSum: 8,
-      withoutArea: 2,
+      withoutArea: 1,
       stamps: 1,
       stampsFit: 1,
     })
