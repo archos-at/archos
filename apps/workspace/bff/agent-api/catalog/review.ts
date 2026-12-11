@@ -223,8 +223,8 @@ export const reviewOperations = [
     description:
       'Every annotation on the document: place, status, assignee, replies, and ' + PRODUCT_NAME + '’s open proposals. ' +
       'A finding carries `finding` and `alsoIn` (the same finding on other documents). ' +
-      'A row of kind `change`, numbered from 1,000,001, is a change a comparison wrote, not an Anmerkung: ' +
-      'it belongs to the change list and counts in no open Anmerkungen.',
+      'A row of kind `change`, numbered from 1,000,001, is a change a comparison wrote, not an annotation: ' +
+      'it belongs to the change list and never counts as open.',
     method: 'GET',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
