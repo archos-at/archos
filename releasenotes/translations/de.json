@@ -156,6 +156,10 @@
     "de": "Ein Hinweis steht jetzt beim Absatz, den er betrifft, statt am Ende der Antwort."
   },
   {
+    "en": "A change label no longer moves by a pixel when its change opens, and with a mouse it takes only clicks on itself. A Brandschutz change's red label and the count on a „△“ are now as legible in dark mode as in light.",
+    "de": "Das Änderungslabel verschiebt sich beim Öffnen einer Änderung nicht mehr um ein Pixel und reagiert bei Mausbedienung nur noch auf Klicks direkt darauf. Das rote Label einer Brandschutz-Änderung und die Zahl auf einem „△“-Symbol sind im Dunkelmodus jetzt genauso gut lesbar wie im Hellmodus."
+  },
+  {
     "en": "A chat answer no longer stays on “Thinking …” when the assistant gets stuck, and Stop response ends the answer.",
     "de": "Eine Chat-Antwort bleibt nicht mehr bei „Denkt nach …“ hängen, wenn der Assistent festhängt, und „Antwort stoppen“ beendet die Antwort."
   },
@@ -3080,6 +3084,10 @@
     "de": "Jede wartende Mail zeigt in der Detailansicht und in ihrer Zeile, warum sie wartet und was als Nächstes zu tun ist. Mails von außerhalb des Büros warten statt 30 nur 14 Tage, verfallen danach endgültig, und niemand außerhalb des Büros wird informiert."
   },
   {
+    "en": "Escape in the empty chat beside a plan no longer throws away an Anmerkung you have started writing. Opening an older Fassung with „Fragen“ in hand now puts it down, so a frame drawn there no longer starts a question that would be refused.",
+    "de": "Wenn Sie im leeren Chat neben einem Plan Esc drücken, geht eine begonnene Anmerkung nicht mehr verloren. Beim Öffnen einer älteren Fassung wird das Werkzeug „Fragen“ nun deaktiviert, sodass ein dort gezogener Rahmen keine Frage mehr startet, die zurückgewiesen würde."
+  },
+  {
     "en": "Escape on a plan now lays down one thing you can see with each press. Beside a chat it also works from the empty chat field without ever closing the plan, while with text in the field Escape stays with the field.",
     "de": "Escape entfernt auf einem Plan jetzt mit jedem Tastendruck jeweils ein sichtbares Element. Neben einem Chat funktioniert das auch im leeren Chatfeld, ohne den Plan zu schließen; enthält das Feld Text, wird Escape weiterhin vom Feld verarbeitet."
   },
@@ -4294,6 +4302,10 @@
   {
     "en": "On a phone, „Mit … vergleichen“ in a model's revisions no longer pushes the page sideways: a long file name is cut short with an ellipsis.",
     "de": "Auf dem Smartphone verschiebt „Mit … vergleichen“ in den Revisionen eines Modells die Seite nicht mehr seitlich: Ein langer Dateiname wird mit Auslassungspunkten gekürzt."
+  },
+  {
+    "en": "On a plan page with no scale, „Messen“ now says „Kein Maßstab gefunden“ and where to set one, instead of asking for a point a click would not set. A screen reader now hears each line the tool in hand says.",
+    "de": "Auf einer Planseite ohne Maßstab zeigt „Messen“ jetzt „Kein Maßstab gefunden“ und wo Sie einen Maßstab festlegen können, statt nach einem Punkt zu fragen, den ein Klick nicht festlegen könnte. Ein Screenreader gibt jetzt jede Zeile wieder, die das aktive Werkzeug ausgibt."
   },
   {
     "en": "On a scanned sheet, the place you tap is used as the example to count.",
