@@ -2,14 +2,13 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import Link from 'next/link'
 import { ArrowRight, Boxes } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { documentDisplayName } from '@/lib/documents/display-name'
-import { buildModelHref } from '@/features/bim/lib/model-link'
+import { ModelOpenLink } from './model-open-link'
 import { useProjectBimModels } from '@/features/bim/hooks/use-bim-model'
 
 export interface IfcModelPickerCardProps {
@@ -61,8 +60,10 @@ export function IfcModelPickerCard({
           const label = documentDisplayName(model)
           return (
             <li key={model.id}>
-              <Link
-                href={buildModelHref(projectId, { model: model.filename })}
+              <ModelOpenLink
+                model={model}
+                projectId={projectId}
+                view={{}}
                 aria-label={t('modelPicker.openAria', { name: label })}
                 className="group flex items-center gap-3 rounded-control border bg-background p-3 transition-colors hover:border-primary/60 hover:bg-desk"
               >
@@ -79,7 +80,7 @@ export function IfcModelPickerCard({
                   className="size-4 shrink-0 text-muted-foreground transition-colors duration-quick ease-out group-hover:text-foreground"
                   aria-hidden="true"
                 />
-              </Link>
+              </ModelOpenLink>
             </li>
           )
         })}

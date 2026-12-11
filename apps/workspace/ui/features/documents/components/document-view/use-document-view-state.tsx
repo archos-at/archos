@@ -32,6 +32,9 @@ import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/a
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
+import { useModelViewController, type ModelLinkRoute, type ModelTool } from '@/features/bim/model-view'
+import { handModelView, type BimModelHeaderView, type BimModelView } from '@/features/bim/model-handoff'
+import { openModel as openModelBeside } from '../../open-model'
 
 const PREVIEW_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -224,15 +227,51 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     layout,
     onAsk: askAbout,
   })
+  const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
+  const modelLinkRoute = useMemo<ModelLinkRoute>(
+    () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),
+    [scope, projectId]
+  )
+  const openOtherModel = useCallback(
+    (header: BimModelHeaderView, view: BimModelView) => {
+      if (!onOpenDocument) {
+        openModelBeside(header, view, modelProjectId)
+        return
+      }
+      handModelView(header.documentId, view)
+      onOpenDocument(header.documentId)
+    },
+    [onOpenDocument, modelProjectId]
+  )
+  const model = useModelViewController({
+    enabled: isModel,
+    documentId: file.id,
+    filename: file.filename,
+    projectId: modelProjectId,
+    linkRoute: modelLinkRoute,
+    openModel: openOtherModel,
+    canCollaborate,
+    touch: layout.device !== 'pointer',
+    measures: measuresOn(layout.device),
+  })
   const { bring, stepBack: planStepBack } = plan
   const { stepBack: frameStepBack, dropHeld } = frame
+  const { stepBack: modelStepBack, openTool } = model
   const stepBack = useCallback((): boolean => {
     if (focusInDetails()) {
       closeDetails()
       return true
     }
+    if (isModel) return modelStepBack()
     return frameStepBack() || planStepBack() || dropHeld()
-  }, [closeDetails, dropHeld, focusInDetails, frameStepBack, planStepBack])
+  }, [closeDetails, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, planStepBack])
+  const openModelTool = useCallback(
+    (tool: ModelTool) => {
+      if (narrow) setDetailsOpen(false)
+      openTool(tool)
+    },
+    [narrow, setDetailsOpen, openTool]
+  )
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -369,6 +408,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     kind,
     layout,
     linkedLocus: plan.linkedLocus,
+    model,
+    openModelTool,
     loadPreview,
     onAssigneesChanged,
     onClose,

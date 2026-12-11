@@ -28,7 +28,7 @@ def _key(name: str | None) -> str:
     return unicodedata.normalize("NFC", name or "").strip().casefold()
 
 
-def _document_key(document: dict[str, Any]) -> str:
+def document_key(document: dict[str, Any]) -> str:
     if document.get("id"):
         return f"id:{document['id']}"
     return f"{document.get('shelf', 'stored')}:{_key(document.get('name'))}"
@@ -191,18 +191,18 @@ def _evidence(entry: dict[str, Any]) -> bool:
 
 def relied_on(held: Sequence[dict[str, Any]], cited_names: set[str]) -> list[dict[str, Any]]:
     looked = {
-        _document_key(e["document"]): e["document"] for e in held if e["item"]["origin"] == "look" and _evidence(e)
+        document_key(e["document"]): e["document"] for e in held if e["item"]["origin"] == "look" and _evidence(e)
     }
     relied = {key for key, document in looked.items() if _key(document.get("name")) in cited_names}
-    crops = {_document_key(e["document"]) for e in held if _evidence(e) and e["item"].get("scope") == "region"}
+    crops = {document_key(e["document"]) for e in held if _evidence(e) and e["item"].get("scope") == "region"}
     return [
         entry
         for entry in held
         if entry["item"]["origin"] == "reference"
         or (
             _evidence(entry)
-            and _document_key(entry["document"]) in relied
-            and (entry["item"].get("scope") == "region" or _document_key(entry["document"]) not in crops)
+            and document_key(entry["document"]) in relied
+            and (entry["item"].get("scope") == "region" or document_key(entry["document"]) not in crops)
         )
     ]
 
@@ -231,10 +231,10 @@ def place_look_cards(held: Sequence[dict[str, Any]], cited: Iterable[Any] = ()) 
 
 
 def _land(registry: Any, document: dict[str, Any], item: dict[str, Any]) -> bool:
-    key = _document_key(document)
+    key = document_key(document)
 
     def owns(card: dict[str, Any]) -> bool:
-        return card.get("type") == CARD_TYPE and _document_key(card.get("document") or {}) == key
+        return card.get("type") == CARD_TYPE and document_key(card.get("document") or {}) == key
 
     def build(items: list[dict[str, Any]]) -> dict[str, Any]:
         card = {"type": CARD_TYPE, "document": document, "items": items}
@@ -263,13 +263,27 @@ def _land_place(registry: Any, place: AnswerPlace, looked: dict[str, dict[str, A
     return document is not None and item is not None and _land(registry, document, item)
 
 
-def place_answer_places(content: str, held: Sequence[dict[str, Any]], focus: str | None = None) -> int:
+def _land_asked(registry: Any, asked: Any, looked: dict[str, dict[str, Any]], focus: str | None) -> bool:
+    document = looked.get(_key((focus or "").rsplit("/", 1)[-1]))
+    box = clamp_region(asked.box)
+    if document is None or box is None:
+        return False
+    item = {"origin": "answer", "page": asked.page, "frame": "page", "scope": "region", "region": box}
+    return _land(registry, document, {**item, "where": _where(box)})
+
+
+def place_answer_places(
+    content: str, held: Sequence[dict[str, Any]], focus: str | None = None, asked: Any = None
+) -> int:
     registry = get_card_registry()
     if registry is None or not held:
         return 0
     try:
         looked = {_key(e["document"].get("name")): e["document"] for e in held if e["item"]["origin"] == "look"}
-        return sum(_land_place(registry, place, looked, focus) for place in answer_places(content))
+        landed = sum(_land_place(registry, place, looked, focus) for place in answer_places(content))
+        if landed or asked is None:
+            return landed
+        return int(_land_asked(registry, asked, looked, focus))
     except Exception:  # noqa: BLE001 - the letters on the page are never worth the answer
         logger.warning("The places the answer names could not be kept with it", exc_info=True)
         return 0

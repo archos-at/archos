@@ -611,7 +611,7 @@ a rule and not a filing convention.
 |---|---|---|
 | Atom | `components/ui/` for the product-wide kit; a local `*-atoms.tsx` or a `viewer/`-style kit folder for a surface's own | One decision each: a shape, a control, a piece of material. Knows no domain |
 | Molecule | `components/ui/`, `components/<area>/` | A few atoms with one job. `SearchField`, `PageHeader`, `RaisedCard`, `LoadError` |
-| Organism | `components/<area>/`, `features/<domain>/components/` | A meaningful chunk of a screen. The project overview's card, the viewer rail, the model stage |
+| Organism | `components/<area>/`, `features/<domain>/components/` | A meaningful chunk of a screen. The project overview's card, the model view |
 | Route | `app/**` | Composition and data, not markup |
 
 Three rules carry the weight:
@@ -619,8 +619,8 @@ Three rules carry the weight:
 **An organism reaches for an atom, never for Tailwind.** If a control needs a
 shape the kit does not have, **the kit gains an atom** rather than the organism
 gaining a `<div className="…">`. `features/bim/components/viewer/index.ts` is a
-barrel that exists purely to enforce this: eleven atoms, exported from one place,
-and everything the model stage draws is built from them. The viewport before it
+barrel that exists purely to enforce this: its atoms, exported from one place,
+and everything the model view draws is built from them. The viewport before it
 had four floating panels in three different materials, all written inline, none
 testable.
 

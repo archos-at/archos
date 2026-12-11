@@ -4,6 +4,7 @@ import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Measurement } from '../lib/viewer-measure'
+import { SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
   sectionPlane?: {
@@ -49,6 +50,7 @@ const gpu: { failWith: Error | null; finalizing: Promise<void> | null } = {
 }
 
 const loadOrder: string[] = []
+const overlayThemes: unknown[] = []
 let capturedFrame = -1
 
 const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
@@ -73,7 +75,11 @@ const camera = {
 }
 
 vi.mock('@ifc-lite/renderer', () => ({
+  DEFAULT_OVERLAY_THEME: { selection: [0.3, 0.6, 1, 1], overlayLine: [0, 0, 0, 1] },
   Renderer: class {
+    setOverlayTheme(theme: unknown): void {
+      overlayThemes.push(theme)
+    }
     async init(): Promise<void> {
       if (gpu.failWith) throw gpu.failWith
     }
@@ -183,6 +189,7 @@ beforeEach(() => {
   renders.length = 0
   raycasts.length = 0
   loadOrder.length = 0
+  overlayThemes.length = 0
   capturedFrame = -1
   disposed.renderer = 0
   disposed.geometry = 0
@@ -663,5 +670,31 @@ describe('lifecycle', () => {
         expect.objectContaining({ phase: 'error', cause: 'expired' })
       )
     )
+  })
+})
+
+describe('what the pointer rests on', () => {
+  beforeEach(() => {
+    stubCanvasHost()
+  })
+
+  it('names the element under the pointer, and nothing once it leaves', async () => {
+    const onHover = vi.fn()
+    raycasts.push({ point: { x: 1, y: 2, z: 3 } })
+    const { container } = await mountLoaded({ onHover })
+    const canvas = container.querySelector('canvas')!
+
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 30 })
+    await waitFor(() => expect(onHover).toHaveBeenCalledWith({ element: ELEMENTS[0], x: 40, y: 30 }))
+
+    fireEvent.pointerLeave(canvas)
+    expect(onHover).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe('the selected element', () => {
+  it('is drawn in neutral ink, never the renderer blue', async () => {
+    await mountLoaded()
+    expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.light, overlayLine: [0, 0, 0, 1] })
   })
 })

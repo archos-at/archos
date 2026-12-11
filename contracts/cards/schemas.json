@@ -2794,6 +2794,23 @@
     "LookCard": {
       "description": "Where the agent looked on one document in this turn, and what it showed the room there.\n\nSystem-emitted (``tools/look/cards.py``) once the answer is final, from the\nlooks the answer relies on; the model cannot emit it (``SYSTEM_CARD_TYPES``).",
       "properties": {
+        "counts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/LookCount"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The counts the answer states on this document, each with its places ringed",
+          "title": "Counts"
+        },
         "document": {
           "$ref": "#/$defs/LookDocument"
         },
@@ -2803,7 +2820,6 @@
             "$ref": "#/$defs/LookItem"
           },
           "maxItems": 12,
-          "minItems": 1,
           "title": "Items",
           "type": "array"
         },
@@ -2819,6 +2835,81 @@
         "items"
       ],
       "title": "LookCard",
+      "type": "object"
+    },
+    "LookCount": {
+      "description": "A count the answer states, with a ring for every place it found.",
+      "properties": {
+        "page": {
+          "description": "The page counted, from 1",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rings": {
+          "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
+          "items": {
+            "$ref": "#/$defs/LookRing"
+          },
+          "maxItems": 400,
+          "title": "Rings",
+          "type": "array"
+        },
+        "total": {
+          "description": "The places found for sure",
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "unsure": {
+          "default": 0,
+          "description": "The places to check: they may be one, but were not clearly so",
+          "minimum": 0,
+          "title": "Unsure",
+          "type": "integer"
+        },
+        "what": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What was counted, as it was asked",
+          "title": "What"
+        },
+        "within": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
+          "title": "Within"
+        }
+      },
+      "required": [
+        "page",
+        "total",
+        "rings"
+      ],
+      "title": "LookCount",
       "type": "object"
     },
     "LookDocument": {
@@ -2864,7 +2955,7 @@
       "type": "object"
     },
     "LookItem": {
-      "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer names by its letter (`answer`).",
+      "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer is about (`answer`): named by its letter, or, without one, the place the question framed.",
       "properties": {
         "frame": {
           "default": "page",
@@ -2916,12 +3007,12 @@
             }
           ],
           "default": null,
-          "description": "The letter the answer names an `answer` place by, A, B, \u2026 in this message only",
+          "description": "The letter the answer names an `answer` place by, A, B, \u2026 in this message only; absent on the place the question framed",
           "title": "Letter"
         },
         "origin": {
           "default": "look",
-          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`",
+          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`, or, without one, it is the place the question framed",
           "enum": [
             "look",
             "reference",
@@ -3053,6 +3144,34 @@
         "scope"
       ],
       "title": "LookItem",
+      "type": "object"
+    },
+    "LookRing": {
+      "description": "One place a count found: a ring around it on the page, without a number.",
+      "properties": {
+        "region": {
+          "description": "[x, y, w, h] of the symbol as shares of the page, origin top left",
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Region",
+          "type": "array"
+        },
+        "unsure": {
+          "default": false,
+          "description": "A place that may be one but was not clearly so: drawn dashed",
+          "title": "Unsure",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "region"
+      ],
+      "title": "LookRing",
       "type": "object"
     },
     "MemoryProposalCard": {

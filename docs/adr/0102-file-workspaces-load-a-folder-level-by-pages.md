@@ -70,7 +70,7 @@ es hakt“ read it.
 
 **One document by id.** `GET /api/documents/[id]` answers the row a listing
 would carry, for a link (`?doc=`, `?compare=`) to a document no loaded page
-holds. The Archiv's model stage resolves its file by name the same way.
+holds. The Archiv's model link resolves its file by name the same way.
 
 **What still drains the shelf, and why.** The filters that read what the
 backend put on a document (kind, tags), its assignees or its version state

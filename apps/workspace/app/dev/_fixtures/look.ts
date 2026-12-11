@@ -13,6 +13,7 @@ const ANSWER_A = [0.12, 0.66, 0.05, 0.04]
 
 export const LOOK_CARD: LookCardData = {
   type: 'look',
+  counts: null,
   document: { id: LOOK_SHEET_ID, name: LOOK_SHEET_NAME, shelf: 'stored' },
   items: [
     {
@@ -80,6 +81,7 @@ export const LOOK_CARD: LookCardData = {
 
 export const LOOK_CARD_NO_ACCESS: LookCardData = {
   type: 'look',
+  counts: null,
   document: { id: LOOK_HIDDEN_ID, name: 'Brandschutzplan_EG.pdf', shelf: 'stored' },
   items: [
     {

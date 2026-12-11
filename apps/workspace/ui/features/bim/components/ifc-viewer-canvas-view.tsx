@@ -18,6 +18,7 @@ export function IfcViewerCanvasView({
     className,
     compact,
     dragging,
+    endHover,
     handleDoubleClick,
     handleKeyDown,
     handlePointerCancel,
@@ -29,7 +30,6 @@ export function IfcViewerCanvasView({
     measuring,
     overlayLabelsRef,
     overlaySvgRef,
-    setHovering,
     t,
   } = controller
   return (
@@ -51,7 +51,7 @@ export function IfcViewerCanvasView({
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => void handlePointerUp(event)}
         onPointerCancel={handlePointerCancel}
-        onPointerLeave={() => setHovering(false)}
+        onPointerLeave={endHover}
         onDoubleClick={(event) => void handleDoubleClick(event)}
         onKeyDown={handleKeyDown}
         onContextMenu={(event) => event.preventDefault()}

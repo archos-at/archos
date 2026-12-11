@@ -195,6 +195,10 @@ features:
     uses:
       - event: drawing_calibration_set
       - event: drawing_calibration_withdrawn
+      - event: document_rooms_read
+      - event: document_room_corrected
+      - event: report_exported
+        where: {kind: [room_list]}
     agent_tools: [drawing_measure]
     clicks: [drawing-measure-open, drawing-room-open, measure-as-note, measure-discard, measure-finish-touch, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure, not-raised-earlier-show]
   - id: docs.versions
@@ -285,27 +289,28 @@ features:
     uses:
       - event: ifc_model_opened
     visits: ['/app/projects/[id]/model']
+    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link]
   - id: model.tables
     capability: The building model
     label: Raumbuch und Mengen
     uses:
       - event: report_exported
         where: {kind: [room_schedule]}
-    clicks: [model-schedule-export]
+    clicks: [model-schedule-export, model-details-tables]
   - id: model.check
     capability: The building model
     label: Modell prüfen
     uses:
       - event: model_check_run
       - event: model_check_exported
-    clicks: [model-check-run, model-check-export-bcf, bim-confirm-save]
+    clicks: [model-check-run, model-check-export-bcf, bim-confirm-save, model-details-check]
   - id: model.marks
     capability: The building model
     label: Annotations on the model
     uses:
       - event: annotations_bcf_exported
       - event: annotations_bcf_imported
-    clicks: [model-mark-start, model-mark-jump, model-marks-bcf-export, model-marks-bcf-import, bcf-file-import, bcf-file-download]
+    clicks: [model-annotate, model-element-annotate, model-details-marks, model-mark-start, model-mark-jump, model-marks-bcf-export, model-marks-bcf-import, bcf-file-import, bcf-file-download]
   - id: model.in_chat
     capability: The building model
     label: Modell im Chat

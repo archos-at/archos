@@ -13,7 +13,6 @@ from shapely.ops import polylabel
 from shapely.strtree import STRtree
 
 from agent.drawings import sheet_lines
-from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
 from agent.drawings.sheet_figures import scale_ratio
 from agent.drawings.sheet_room import MAX_OPENING_M
@@ -25,21 +24,8 @@ from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
 
 MIN_CLEAR_WIDTH_M = 0.6
-MAX_UNGLAZED_OPENING_M = 2.5
 _TOUCH_PT = 0.5
 _LABEL_PRECISION_PT = 1.0
-
-
-@dataclass(frozen=True)
-class Face:
-    polygon: Polygon
-    filled: Polygon
-    weight: float
-    anchor: Point
-    stamps: tuple[Stamp, ...]
-    label: str | None = None
-    name: str | None = None
-    use: sheet_reading.Use | None = None
 
 
 @dataclass(frozen=True)
@@ -77,13 +63,6 @@ class Levels:
 
     def __iter__(self) -> Iterator[Level]:
         return (self.at(weight) for weight in self.weights)
-
-    def wider(self) -> Levels:
-        kept = self.sheet.memo.setdefault("wider_levels", {})
-        key = (tuple(self.barriers), self.metres)
-        if key not in kept:
-            kept[key] = Levels(self.sheet, self.barriers, self.metres, MAX_UNGLAZED_OPENING_M)
-        return kept[key]
 
     @property
     def lightest(self) -> Level | None:
