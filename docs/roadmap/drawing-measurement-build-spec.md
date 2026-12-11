@@ -1220,15 +1220,17 @@ referee where the two disagree.
     holds the values and the scale passes; `sheet_rooms.detect_rooms` hands the page to
     `read_rooms` and keeps the rendering.
 * **Accuracy** (the rooms eval with `liquid/d1.3-ultra`, before → after, scored by its
-  rules of 2026-12-10 evening): right without a correction 0 → 24 of 69 (0 → 35 %);
-  outline IoU ≥ 0.95 48 → 61; area within 1 % with an interval at most 2 % wide
-  0 → 24; area within 1 % 45 → 59; median area error 0.02 % → 0.02 %; number and name
-  64 → 68; missed 4 → 1; invented 24 → 5. Slowest page to outlines 3.4 → 4.2 s, to
-  names 76.6 → 17.6 s. The Schulbau sheets are refused as too dense in 1.3 s. The
-  ground-truth set keeps 42 of 42 rooms. Measured before the floor hatch, the doorways
-  facing across a corridor, the piers of the line weights and the dense pages read by
-  line weights were changed, and before the scale was scored.
-* **Not built:** the spec's 95 % right is not reached. A partition whose foot a dashed
+  rules of 2026-12-10 evening, after measured on 2026-12-11): right without a correction
+  0 → 23 of 69 (0 → 33 %); outline IoU ≥ 0.95 48 → 59; area within 1 % with an interval
+  at most 2 % wide 0 → 23; area within 1 % 45 → 56; median area error 0.02 % → 0.02 %;
+  number and name 64 → 68; missed 4 → 1; invented 24 → 3. Without a calibration the
+  scale is found on 1 page of 5 (the reader before was not scored on it). Slowest page
+  to outlines 3.4 → 4.1 s, to names 76.6 → 17.6 s; the eval ran in 128 s. The Schulbau
+  sheets are refused as too dense in 1.3 s. The ground-truth set keeps 42 of 42 rooms,
+  and the numbered plan of the drawing tests reads all 15 rooms whole, its 55.68 m²
+  corridor among them.
+* **Not built:** the spec's 95 % right is not reached, and without a calibration the
+  scale is found on one page of five. A partition whose foot a dashed
   line crosses joins a gym and its wardrobe; a shower opening only into a WC vestibule,
   and a vestibule opening into both a corridor and a WC, stay apart; a corridor's
   recess counts into its area. The referee is mostly unsure and seldom changes a pick.
