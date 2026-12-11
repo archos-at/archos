@@ -30,11 +30,11 @@ vi.mock('next/navigation', () => ({
 const json = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response
 
-function serve({ canAnnotate = true } = {}) {
+function serve({ canAnnotate = true, canMeasure = false } = {}) {
   const threads: string[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate, canMeasure: false })
+    if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate, canMeasure })
     if (url.endsWith('/thread')) {
       threads.push(url)
       return json({ conversationId: 'conv-doc-1' })
@@ -66,7 +66,8 @@ beforeEach(() => {
   restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, frameHeight: 1000, intersecting: true })
   const rect = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function measured(this: HTMLElement) {
-    return this.dataset.testid?.startsWith('plan-frame-layer') ? (SHEET as DOMRect) : rect.call(this)
+    const sheet = this.dataset.testid?.startsWith('plan-frame-layer') || this.dataset.testid === 'review-capture'
+    return sheet ? (SHEET as DOMRect) : rect.call(this)
   })
   nav.params = new URLSearchParams('doc=doc-1')
   nav.push.mockReset()
@@ -175,8 +176,8 @@ describe('a frame on the paper (decision 8)', () => {
     expect(screen.queryByTestId('plan-frame-offer')).toBeNull()
   })
 
-  it('on touch a drag pans, so the bar carries „Ask" (decision 2)', async () => {
-    serve()
+  it('on touch the bar carries „Measure", „Annotation" and „Ask" (decision 2), and a pointer has no „Ask" there', async () => {
+    serve({ canMeasure: true })
     const { unmount } = render(view())
     await screen.findByTestId('inline-annotate')
     expect(screen.queryByTestId('plan-tool-ask')).toBeNull()
@@ -184,11 +185,52 @@ describe('a frame on the paper (decision 8)', () => {
 
     media((query) => query === '(pointer: coarse)')
     render(view())
-    fireEvent.click(await screen.findByTestId('plan-tool-ask'))
+    await screen.findByTestId('plan-tool-ask')
+    const bar = screen.getByTestId('plan-tools')
+    expect(within(bar).getByTestId('plan-tool-measure')).toBeInTheDocument()
+    expect(within(bar).getByTestId('inline-annotate')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('plan-tool-ask'))
     expect(screen.getByTestId('plan-tool-ask')).toHaveAttribute('aria-pressed', 'true')
     act(() => {
       fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     })
     expect(screen.getByTestId('plan-tool-ask')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('on touch „Ask" then a drag asks about the region dragged over, in the document\'s own conversation', async () => {
+    media((query) => query === '(pointer: coarse)')
+    const { threads } = serve()
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-ask'))
+    const capture = await screen.findByTestId('review-capture')
+    fireEvent.pointerDown(capture, { button: 0, pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 200 })
+    fireEvent.pointerMove(capture, { pointerId: 1, pointerType: 'touch', clientX: 400, clientY: 300 })
+    fireEvent.pointerUp(capture, { pointerId: 1, pointerType: 'touch', clientX: 400, clientY: 300 })
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
+    expect(threads).toEqual(['/api/documents/doc-1/thread'])
+    expect(askFrameOn('doc-1')?.region).toMatchObject({ page: 1, x: 0.1, y: 0.2 })
+  })
+})
+
+describe('the header\'s „Ask" (decision 4)', () => {
+  it("opens the person's own conversation about the document beside the view, not the project chat", async () => {
+    const { threads } = serve()
+    render(view())
+    fireEvent.click(await screen.findByTestId('document-view-ask'))
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
+    expect(threads).toEqual(['/api/documents/doc-1/thread'])
+    expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
+    expect(useFilePreviewStore.getState().mode).toBe('peek')
+    expect(askFrameOn('doc-1')).toBeNull()
+  })
+
+  it('is not offered beside the chat, where the conversation is already open', async () => {
+    serve()
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside' }))
+    await screen.findByTestId('plan-frame-layer-1')
+    expect(screen.queryByTestId('document-view-ask')).toBeNull()
   })
 })
