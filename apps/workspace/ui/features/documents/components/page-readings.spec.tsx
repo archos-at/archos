@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { DocumentView } from './document-view/document-view'
 import { mockFile, openDetails } from './document-view/document-view.fixtures'
+
+const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [{ items: [] }], destroyed: 0 }))
+vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 
 describe('DocumentView', () => {
   afterEach(() => {

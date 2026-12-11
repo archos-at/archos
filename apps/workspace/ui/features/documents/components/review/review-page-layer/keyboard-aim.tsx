@@ -90,7 +90,7 @@ export function KeyboardAim({
         ref={marker}
         aria-hidden
         data-testid="review-aim-cross"
-        className="text-paper-ink absolute flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-current bg-white/40"
+        className="text-paper-ink absolute flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-current bg-paper-ink-foreground/40"
         style={at(point.x, point.y)}
       >
         <Crosshair className="size-5" strokeWidth={2.25} />

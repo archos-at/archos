@@ -19,7 +19,7 @@ describe('a change in words', () => {
   })
 
   it('keeps a move, words already arrowed and words the model wrote as they are', () => {
-    const moved = changeRow('a', { area: null, words: 'Um 1,1 m verschoben', shiftMm: 1100, figures: [{ kind: 'changed', before: '1', after: '2' }] })
+    const moved = changeRow('a', { area: null, words: 'Um 1,1 m verschoben', shiftMm: { x: 1100, y: 0 }, figures: [{ kind: 'changed', before: '1', after: '2' }] })
     const arrowed = changeRow('b', { area: null, words: 'Tür 80 → 90 cm' })
     const model = changeRow('c', { area: null, words: 'Tür im Bad breiter', wordsBy: 'model' })
     expect(changeWords(moved, null)).toBe('Um 1,1 m verschoben')

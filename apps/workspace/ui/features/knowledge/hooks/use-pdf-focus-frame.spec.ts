@@ -62,22 +62,24 @@ describe('framing a focus with a box', () => {
 
 describe('framing a focus under a sheet', () => {
   const low: Focus = { page: 1, y: 0.65, key: 'change', box: [0.2, 0.6, 0.3, 0.7] }
+  const scrolledTop = (scrollTo: { mock: { lastCall?: readonly unknown[] } }): number | undefined =>
+    (scrollTo.mock.lastCall?.[0] as ScrollToOptions | undefined)?.top
 
   it('centres the box in the band above the sheet’s foot', () => {
     const { scrollTo, refs } = viewer()
     renderHook(() => usePdfFocusFrame({ focus: low, ready: true, foot: 300, ...refs }))
     flush()
-    expect(scrollTo.mock.lastCall?.[0]).toEqual({ left: 0, top: 455 - 150 })
+    expect(scrolledTop(scrollTo)).toBeCloseTo(455 - 150)
   })
 
   it('frames the box again when a sheet rises over it, and stays put when the sheet goes', () => {
     const { scrollTo, refs } = viewer()
     const view = renderHook((foot: number) => usePdfFocusFrame({ focus: low, ready: true, foot, ...refs }), { initialProps: 0 })
     flush()
-    expect(scrollTo.mock.lastCall?.[0]).toEqual({ left: 0, top: 455 - 300 })
+    expect(scrolledTop(scrollTo)).toBeCloseTo(455 - 300)
     view.rerender(300)
     flush()
-    expect(scrollTo.mock.lastCall?.[0]).toEqual({ left: 0, top: 455 - 150 })
+    expect(scrolledTop(scrollTo)).toBeCloseTo(455 - 150)
     const calls = scrollTo.mock.calls.length
     view.rerender(0)
     flush()

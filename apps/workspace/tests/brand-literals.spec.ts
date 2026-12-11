@@ -276,7 +276,7 @@ function pressKeyOf(element: Opening): string {
 }
 
 const BOLD_ALLOWED = modulesOf('Logo', 'ReadingMilestoneCard')
-const WHITE_ALLOWED = modulesOf('LiveCursor', 'CommentPin', 'PageThumbnailButton', 'SketchFigure', 'QuestionControl', 'ReviewPageLayer', 'PageMarks', 'MermaidDiagram', 'OlderPage', 'MinutesPaper', 'MinutesPage')
+const WHITE_ALLOWED = modulesOf('LiveCursor', 'CommentPin', 'PageThumbnailButton', 'SketchFigure', 'QuestionControl', 'PageMarks', 'MermaidDiagram', 'OlderPage', 'MinutesPaper', 'MinutesPage')
 const CAPITALS_ALLOWED = new Set([...modulesOf('Logo', 'FileExtChip', 'FileListView', 'FolderBinPanel', 'DocumentKindThumbnail', 'MessageAuthor', 'AuthorityTag'), moduleOf('FileCard', 'ui/features/documents/')])
 const H1_ALLOWED = modulesOf('WelcomeState', 'StatusScreen', 'OrganizationSetup', 'ReadingStep', 'RoundList', 'MarkdownH1')
 const LEGAL_DIRECTORY = 'app/legal/[slug]/'
