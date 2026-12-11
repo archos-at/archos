@@ -332,7 +332,7 @@ describe('the changes lens on the sheet', () => {
       changes: { answers: [{ annotationId: 'ann_touched', state: 'changed_here', placed: null }], revision: { number: 4 } },
     } as unknown as DocumentReview['revisionChanges'],
   })
-  const outside = () => screen.getAllByTestId('review-pin').filter((pin) => pin.hasAttribute('data-outside')).map((pin) => pin.getAttribute('aria-label')?.split(':')[0])
+  const outside = () => screen.getAllByTestId('review-pin').filter((pin) => pin.hasAttribute('data-outside')).map((pin) => pin.getAttribute('aria-label')?.match(/^\S+ \d+/)?.[0])
 
   it('keeps what the revision touched and what waits on you, and folds the rest to a dot', () => {
     renderLayerWith(lens('you'))

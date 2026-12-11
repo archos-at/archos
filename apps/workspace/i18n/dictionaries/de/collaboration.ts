@@ -25,7 +25,7 @@ export const collaboration: typeof en.collaboration = {
     loading: 'Einstellungen zum Teilen werden geladen…',
     audienceHeading: 'Wer mitliest',
     visibility: {
-      private: 'Nur ich',
+      private: 'Nur Sie',
       privateHint: 'Nur Sie und Personen, die Sie namentlich einladen.',
       project: 'Alle im Projekt',
       projectHint: 'Alle Projektmitglieder können mitlesen und mitschreiben.',

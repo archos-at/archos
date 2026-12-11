@@ -68,10 +68,11 @@ describe('what the header says about the chat', () => {
     const user = userEvent.setup()
     render(<ChatToolbar sessionTitle="My Session" />)
 
-    await user.click(screen.getByTestId('chat-only-you'))
+    await user.click(screen.getByTestId('chat-audience'))
 
-    expect(screen.getByTestId('chat-only-you')).toHaveTextContent('Only you')
-    expect(await screen.findByTestId('chat-only-you-statement')).toHaveTextContent('Only you see this chat until you share it.')
+    expect(screen.getByTestId('chat-audience')).toHaveTextContent('Only you')
+    expect(screen.getByTestId('chat-audience')).toHaveAttribute('data-visibility', 'private')
+    expect(await screen.findByTestId('chat-audience-statement')).toHaveTextContent('Only you see this chat until you share it.')
   })
 
   test('in the 301px chat column beside a document the date gives way, „Only you“ is its lock and Share waits behind ⋯, so nothing runs under anything', async () => {
@@ -82,9 +83,9 @@ describe('what the header says about the chat', () => {
     expect(chatColumnNarrowerThan(changedOn, 'hidden')).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
     expect(changedOn.closest('header')?.className ?? '').not.toMatch(/@max-\w+\/chat:pb-/)
 
-    const narrow = chatColumnNarrowerThan(screen.getByTestId('chat-only-you-name'), 'sr-only')
+    const narrow = chatColumnNarrowerThan(screen.getByTestId('chat-audience-name'), 'sr-only')
     expect(narrow).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
-    expect(screen.getByRole('button', { name: 'Only you' })).toBe(screen.getByTestId('chat-only-you'))
+    expect(screen.getByRole('button', { name: 'Only you' })).toBe(screen.getByTestId('chat-audience'))
     expect(chatColumnNarrowerThan(screen.getByTestId('share-open'), 'hidden')).toBe(narrow)
     expect(chatColumnNarrowerThan(screen.getByTestId('share-open-divider'), 'hidden')).toBe(narrow)
 
@@ -105,7 +106,7 @@ describe('what the header says about the chat', () => {
     render(<ChatToolbar sessionTitle="Lage und Größe von Zimmer 1.05" isCollaborationEnabled conversationId="session-1" currentUserId="u-me" />)
 
     const pill = document.querySelector('[data-slot="chat-header-thread"]')
-    const narrow = chatColumnNarrowerThan(screen.getByTestId('chat-only-you-name'), 'sr-only')
+    const narrow = chatColumnNarrowerThan(screen.getByTestId('chat-audience-name'), 'sr-only')
     const reservedRem = remsAtTheFold(pill, /^max-w-\[calc\(100%-([\d.]+)rem\)\]$/)
     const floorRem = remsAtTheFold(pill, /^min-w-\[([\d.]+)rem\]$/)
     expect(narrow).toBeGreaterThan(COLUMN_AT_ITS_NARROWEST_PX)

@@ -212,6 +212,10 @@
     "de": "Ein Chat, den Sie teilen, wird jetzt sofort unter „Letzte Chats“ als geteilt angezeigt, ohne dass Sie die Seite neu laden müssen."
   },
   {
+    "en": "A chat's header shows „Projekt“ and „Organisation“ in the same form as „Nur Sie“, each saying who reads the chat on a click. The sharing dialog says „Nur Sie“ too, its „Schließen“ sits on the content's edge, and its list stands out from the dialog in dark mode.",
+    "de": "Im Chat-Header werden „Projekt“ und „Organisation“ im selben Format wie „Nur Sie“ angezeigt; per Klick sehen Sie jeweils, wer den Chat lesen kann. Im Freigabedialog steht ebenfalls „Nur Sie“, „Schließen“ befindet sich am Rand des Inhalts und die Liste hebt sich im Dark Mode vom Dialog ab."
+  },
+  {
     "en": "A citation Piloti could not verify is now marked „Beleg nicht verifiziert\" where it stood, instead of disappearing unnoticed. Piloti no longer attaches a source the answer did not cite.",
     "de": "Eine Quellenangabe, die Piloti nicht verifizieren konnte, wird nun an ihrer Stelle als „Beleg nicht verifiziert“ markiert, statt unbemerkt zu verschwinden. Piloti fügt einer Antwort keine Quelle mehr hinzu, die in der Antwort nicht zitiert wurde."
   },
@@ -438,6 +442,10 @@
   {
     "en": "A draft Piloti wrote can now be put into the project. Ask for it with “leg das ins Projekt” or “ablegen”, and the document appears in Files, marked as a draft, with the card beside the answer linking straight to it.",
     "de": "Ein Entwurf, den Piloti geschrieben hat, lässt sich jetzt ins Projekt ablegen. Bitten Sie mit „leg das ins Projekt“ oder „ablegen“ darum, dann erscheint das Dokument unter Dateien, als Entwurf gekennzeichnet, und die Karte neben der Antwort verlinkt direkt darauf."
+  },
+  {
+    "en": "A draft annotation has one ✕ in its top right corner, on the plan and in the sheet alike, and the text keeps clear of it. Every annotation is called „Anmerkung“ on its card, its row and its pin, as on the tool.",
+    "de": "Eine Entwurfsanmerkung hat sowohl im Plan als auch auf dem Blatt genau ein ✕ oben rechts, und der Text hält Abstand dazu. Jede Anmerkung heißt auf ihrer Karte, in ihrer Zeile und auf ihrem Pin wie im Werkzeug „Anmerkung“."
   },
   {
     "en": "A draft built on restricted folders or other projects can now be filed anywhere you may write, after you check it and confirm it holds nothing confidential; the card names the sources. Admins can forbid this under Organisation › Prüfung.",
@@ -1314,6 +1322,10 @@
   {
     "en": "A room outline you correct is kept beside the reading, measured again, and can be undone. Two people correcting the same room cannot overwrite each other unseen, and when the page is read again your correction is applied to the same room.",
     "de": "Ein von Ihnen korrigierter Raumumriss bleibt neben dem Messwert erhalten, wird erneut vermessen und kann rückgängig gemacht werden. Wenn zwei Personen denselben Raum korrigieren, können sie sich nicht unbemerkt gegenseitig überschreiben. Beim erneuten Einlesen der Seite wird Ihre Korrektur auf denselben Raum angewendet."
+  },
+  {
+    "en": "A room's card on a plan leads with its area, in larger type, with the room's name under it. „Wie gemessen“ and „Alle Räume“ carry an icon, and „Rückgängig“ is a button beside who corrected the room.",
+    "de": "Die Karte eines Raums im Plan zeigt zuerst die Fläche in größerer Schrift, darunter den Raumnamen. „Wie gemessen“ und „Alle Räume“ sind mit einem Symbol versehen, und „Rückgängig“ ist eine Schaltfläche neben der Person, die den Raum korrigiert hat."
   },
   {
     "en": "A scanned PDF is now read word for word, up to 500 pages, tables included, and the file says how many pages were not read. Before, only its first 20 pages were looked at and those were described rather than read, so the conditions in a scanned permit could not be found.",
@@ -4480,6 +4492,10 @@
     "de": "Organisationen mit eigenem KI-Schlüssel nutzen ihn jetzt auch zum Sortieren der Suchergebnisse. Bisher liefen diese Anfragen über den KI-Schlüssel der Plattform."
   },
   {
+    "en": "Outside a Jour fixe, an annotation's card no longer offers to set a Frist or change the kind; a Frist already set still shows and can be cleared. The reply field asks the agent with „@ARCHOS“, and „Nur Büro“ shows only while a round has guests.",
+    "de": "Außerhalb eines Jour fixe bietet die Karte einer Anmerkung nicht mehr an, eine Frist festzulegen oder den Typ zu ändern; eine bereits gesetzte Frist wird weiterhin angezeigt und kann gelöscht werden. Das Antwortfeld fordert dazu auf, die Agentur mit „@ARCHOS“ zu markieren, und „Nur Büro“ wird nur angezeigt, wenn eine Runde Gäste hat."
+  },
+  {
     "en": "Overviews carry a summary and the key points again, and follow-up suggestions come from the actual gaps in the answer.",
     "de": "Übersichten enthalten nochmals eine Zusammenfassung und die wichtigsten Punkte, und Vorschläge für Folgefragen ergeben sich aus konkreten Lücken in der Antwort."
   },
@@ -5022,6 +5038,10 @@
   {
     "en": "Resolving an annotation from your inbox can now be taken back with „Rückgängig“ for a few seconds, before anything is saved.",
     "de": "Sie können das Auflösen einer Annotation aus Ihrem Posteingang jetzt einige Sekunden lang mit „Rückgängig“ zurücknehmen, bevor etwas gespeichert wird."
+  },
+  {
+    "en": "Resting on a pin says „Eingebracht von Ihnen“ and „bei Ihnen“, and the tip stays inside the panel. An open annotation is handed on, or taken from its holder, with „Weitergeben“, and names its holder once, on a disc in their colour.",
+    "de": "Wenn Sie auf einer Markierung verweilen, werden „Eingebracht von Ihnen“ und „bei Ihnen“ angezeigt; der Hinweis bleibt im Panel. Eine offene Anmerkung können Sie mit „Weitergeben“ weiterreichen oder von der zuständigen Person übernehmen; deren Name erscheint einmalig in einem Kreis in ihrer Farbe."
   },
   {
     "en": "Retrying a file Piloti could not read now reads it again instead of uploading it again, and a file that would fail the same way says so instead of failing once more.",
@@ -6074,6 +6094,10 @@
   {
     "en": "The interface feels calmer and more responsive: buttons answer every press with a subtle dip, copying an answer pops a check mark, and loading placeholders shimmer instead of flashing grey.",
     "de": "Die Oberfläche wirkt ruhiger und reagiert schneller: Buttons geben bei jedem Klick dezent nach, beim Kopieren einer Antwort erscheint ein Häkchen, und Ladeplatzhalter schimmern, statt grau aufzublitzen."
+  },
+  {
+    "en": "The keys under the @ list show only with a mouse or trackpad, not on a touch screen.",
+    "de": "Die Tasten unter der @-Liste werden nur mit Maus oder Trackpad angezeigt, nicht auf einem Touchscreen."
   },
   {
     "en": "The knowledge base and the platform's document list now show when a file was read in, and what kind of file it is, for older files too. Before, both went blank a day after the upload.",
@@ -7502,6 +7526,10 @@
   {
     "en": "When {productName} started an answer over and the new answer opened with its title, the text below could stay barely visible until you reloaded the page. The answer now always appears in full.",
     "de": "Wenn {productName} eine Antwort neu generierte und die neue Antwort mit ihrem Titel begann, konnte der Text darunter bis zum Neuladen der Seite kaum sichtbar sein. Jetzt wird die Antwort immer vollständig angezeigt."
+  },
+  {
+    "en": "Where a room's scale is in doubt, „Wie gemessen“ offers „Maßstab prüfen“, which opens the plan's own scale with Messen in hand.",
+    "de": "Ist der Maßstab eines Raums unklar, bietet „Wie gemessen“ die Option „Maßstab prüfen“, die den Maßstab des Plans mit aktiviertem Messen öffnet."
   },
   {
     "en": "Where a text does not show a structure well, Piloti draws its own diagram, such as for a branching procedure, for who hands what to whom, or for a construction schedule from the project documents. You can file the drawing in the project.",

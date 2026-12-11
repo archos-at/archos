@@ -2808,23 +2808,6 @@
   {
     "type": "dependency",
     "from": "ui/features/layout/components/ChatToolbar.tsx",
-    "to": "ui/features/collaboration/components/AccessChip.tsx",
-    "unresolvedTo": "@/features/collaboration/components/AccessChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/layout/components/ChatToolbar.tsx",
     "to": "ui/features/collaboration/components/ParticipantStrip.tsx",
     "unresolvedTo": "@/features/collaboration/components/ParticipantStrip",
     "dependencyTypes": [

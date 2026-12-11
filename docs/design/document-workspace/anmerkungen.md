@@ -43,7 +43,11 @@ answer, and „Anmerkung“ on a change card. The draft is one text field:
   the Anmerkung on that Fassung, and when a newer one is current, carries it at
   once (this fixes a pin set on Index B after C arrived landing nowhere).
 - The kind is stored as `defect` and never shown. Existing `hint` and
-  `question` rows keep theirs, and BCF export keeps mapping it.
+  `question` rows keep theirs, and BCF export keeps mapping it. The card, its
+  row and its pin say „Anmerkung“, the word of the tool, whatever is stored.
+- The draft card has one ✕, in its top right corner, on the plan and in the
+  sheet of a narrow view alike; it drops the draft, and the text keeps clear
+  of it.
 - „Als Anmerkung“ on an answer prefills the answer's point and its sources
   ([asking](frame-and-ask.md#asking)); on a measurement, its value as text
   („Strecke 3,52 m“, [Messen](flaechen-und-messen.md#messen)).
@@ -78,7 +82,8 @@ The list holds:
 Each row shows the pin's number, the text and that one line. A carried row adds
 the verdict line from the comparison („✓ Index C: sieht erledigt aus“). On the
 plan a pin is the holder's ink with the number in white; resting on it says its
-text and holder. A pin that waits on the reader fills ochre inside that ink:
+text and holder („Eingebracht von Ihnen · bei Anna Berger“), inside the panel
+that holds the plan. A pin that waits on the reader fills ochre inside that ink:
 ochre says „Sie sind dran“ ([Colour is a verdict](../document-workspace.md)).
 An agent's proposal that waits on the reader stays dashed with the pressed grey,
 not ochre: ochre says a person handed the mark to you, and the agent's unasked
@@ -104,7 +109,15 @@ drafter's word, and the raiser presses „Bestätigen“ or „Zurückgeben“.
 
 A reply that starts with an @ hands the Anmerkung to that person, and the
 composer says „geht an Tom Fischer“ before sending. This replaces the „Bei“
-picker.
+picker. Until that reply is built, an open card hands it on through one press,
+„Weitergeben“, and names the holder once, in the line under its number;
+„Weitergeben“ also lists the holder with an ✕ that takes it from them. The
+reply field asks the agent by its @ word, „@{productName}“. The card no longer
+sets a Frist: one already set, or set in a Jour fixe's record or the pin menu
+of the Prüfansicht, shows as its date and can be cleared. „Nur Büro“ shows only
+while the round has guests, as a press with its chevron for whoever can change
+it; a reader who cannot change it does not see it while the item is
+office-only.
 
 ### Carrying on
 

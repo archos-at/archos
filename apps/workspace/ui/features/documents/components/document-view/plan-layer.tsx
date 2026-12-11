@@ -16,7 +16,7 @@ import { useCopyLink } from '../review/document-review/copy-link'
 import { revealAbove, SHOWN_MEASURE_SELECTOR } from '../review/document-review/reveal-above'
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
-import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
+import { CARD_CLOSE, DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { AnswerPlacesLayer } from './plan-answer'
 import { PlanFrameLayer, type PlanFrame } from './plan-frame'
@@ -174,9 +174,9 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
       <Button
         variant="ghost"
         size="icon"
-        className="absolute top-1.5 right-2 z-10 size-8 pointer-coarse:size-11"
+        className={CARD_CLOSE}
         onClick={() => (draft ? setDraft(null) : select(null))}
-        aria-label={t('review.closeThread')}
+        aria-label={t(draft ? 'review.discardDraft' : 'review.closeThread')}
         data-testid="review-card-sheet-close"
       >
         <X className="size-4" aria-hidden />
