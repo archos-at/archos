@@ -96,11 +96,17 @@ export function useModelMarks(stage: ModelMarksStage) {
   draftRef.current = draft
   const picturesRef = useRef(pictures)
   picturesRef.current = pictures
+  const opened = useRef<string | null>(null)
+  const linked = useRef<string | null>(null)
   useEffect(() => {
+    opened.current = null
+    linked.current = null
     setPictures(new Map())
     setOpen(false)
     setCapturing(false)
     setDraftState(null)
+    setNotice(null)
+    setFilter('open')
     return () => {
       for (const url of picturesRef.current.values()) URL.revokeObjectURL(url)
       if (draftRef.current?.pictureUrl) URL.revokeObjectURL(draftRef.current.pictureUrl)
@@ -263,8 +269,6 @@ export function useModelMarks(stage: ModelMarksStage) {
     [base]
   )
 
-  const opened = useRef<string | null>(null)
-  const linked = useRef<string | null>(null)
   const jumpRef = useRef(jump)
   jumpRef.current = jump
   const selectRef = useRef(review.select)
