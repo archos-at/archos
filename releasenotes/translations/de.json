@@ -1084,6 +1084,10 @@
     "de": "Ein Projektdokument, für das eine rechtliche Sperre gilt, lässt sich nicht mehr in den Papierkorb löschen. „Löschen“ sagt, dass das Dokument einer rechtlichen Sperre unterliegt, und es bleibt, wo es ist."
   },
   {
+    "en": "A project file's name in the „Zu …“ bar opens it in the Ablage, whether its peek beside the chat is open or closed, and closing it there keeps the chat asking about it. Before, the Ablage showed its grid with the file folded away.",
+    "de": "Der Name einer Projektdatei in der „Zu …“-Leiste öffnet sie in der Ablage – unabhängig davon, ob ihre Vorschau neben dem Chat geöffnet oder geschlossen ist. Wenn Sie sie dort schließen, fragt der Chat weiterhin danach. Bisher zeigte die Ablage ihr Raster mit der eingeklappten Datei."
+  },
+  {
     "en": "A project link with a mistyped or truncated address now shows the same \"no access\" page as any project you cannot open, instead of a general error page.",
     "de": "Ein Projektlink mit einer falsch eingegebenen oder abgeschnittenen Adresse zeigt jetzt dieselbe Seite „Kein Zugriff“ wie jedes Projekt, das Sie nicht öffnen können, statt einer allgemeinen Fehlerseite."
   },
