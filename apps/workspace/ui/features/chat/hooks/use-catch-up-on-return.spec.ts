@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, renderHook } from '@testing-library/react'
 
 const hydrate = vi.hoisted(() => vi.fn<(conversationId: string) => Promise<void>>(async () => {}))
+const chats = vi.hoisted(() => ({ list: [] as { id: string; shared?: boolean; messages: unknown[] }[] }))
 vi.mock('../store', () => ({
-  useChatStore: { getState: () => ({ hydrateConversationMessages: hydrate }) },
+  useChatStore: { getState: () => ({ hydrateConversationMessages: hydrate, conversations: chats.list }) },
 }))
 
 import { useCatchUpOnReturn } from './use-catch-up-on-return'
@@ -22,10 +23,17 @@ const restoredFromHistory = () => {
   window.dispatchEvent(shown)
 }
 
-beforeEach(() => hydrate.mockClear())
+beforeEach(() => {
+  hydrate.mockClear()
+  chats.list = [
+    { id: 's_plan', messages: [{ id: 'm1' }] },
+    { id: 's_other', messages: [{ id: 'm2' }] },
+  ]
+})
 afterEach(() => {
   cleanup()
   setVisibility('visible')
+  vi.useRealTimers()
 })
 
 describe('the open chat catches up with the server', () => {
@@ -60,6 +68,34 @@ describe('the open chat catches up with the server', () => {
     rerender({ beside: 'doc_plan' })
     expect(hydrate).toHaveBeenCalledTimes(1)
     expect(hydrate).toHaveBeenCalledWith('s_plan')
+  })
+
+  it('not for a chat this browser shows no message of, which would flash loading, nor for a shared one', () => {
+    chats.list = [
+      { id: 's_empty', messages: [] },
+      { id: 's_shared', shared: true, messages: [{ id: 'm3' }] },
+    ]
+    const { rerender } = renderHook(({ id }) => useCatchUpOnReturn(id, null), { initialProps: { id: 's_empty' } })
+    comeBack()
+    rerender({ id: 's_shared' })
+    comeBack()
+
+    expect(hydrate).not.toHaveBeenCalled()
+  })
+
+  it('at most once in thirty seconds for the same chat', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-11T10:00:00Z'))
+    renderHook(() => useCatchUpOnReturn('s_plan', null))
+
+    comeBack()
+    vi.setSystemTime(new Date('2026-12-11T10:00:20Z'))
+    comeBack()
+    expect(hydrate).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(new Date('2026-12-11T10:00:31Z'))
+    comeBack()
+    expect(hydrate).toHaveBeenCalledTimes(2)
   })
 
   it('only for the chat that is open, and not once none is', () => {

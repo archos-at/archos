@@ -92,8 +92,9 @@ The merge result updates `conversations` in the store. Server timestamps are nor
 
 localStorage is a cache, not the source of truth: the storage manager evicts
 old sessions near the ~5 MB quota, and history is per-browser. The cache's job
-is to show a chat at once; the server's list is what the chat holds. So a chat
-is shown from the cache first and then reconciled with the server:
+is to show a chat at once, and the server's list brings what this browser
+missed. So a chat is shown from the cache first and then reconciled with the
+server:
 
 - `selectConversation()` calls `hydrateConversationMessages()` on every open,
   switch and reopen, including the restored chat that `useSessionUrl`
@@ -103,7 +104,10 @@ is shown from the cache first and then reconciled with the server:
 - `useCatchUpOnReturn()` (`features/chat/hooks/use-catch-up-on-return.ts`,
   mounted by `MainLayout`) calls it for the open chat when the tab or app comes
   back (`visibilitychange`, or `pageshow` from the back-forward cache) and when
-  the document beside the chat is opened again.
+  the document beside the chat is opened again. It only catches up: a chat
+  with no local message is left to its opening, which would otherwise name it
+  loading on every return, and a shared chat to `useSharedThread`. It reads the
+  same chat at most once in 30 seconds.
 - A session with zero local messages, or still marked as awaiting its server
   messages (a follow-up sent before the history arrived is only the tail of the
   thread), is **repopulated**: the thread is named loading
@@ -112,17 +116,18 @@ is shown from the cache first and then reconciled with the server:
   the copy stays on screen, and the server's messages are merged in. When the
   server holds nothing newer the messages keep their reference and nothing
   renders again; rows already shown keep their objects, so newer messages land
-  under the reader without moving them. Before, a chat with messages in this
-  browser was never fetched again, and the plan's chat on a tablet kept the
-  answer before the last one.
-- A catch-up waits while a turn runs in this tab for that chat (`runningTurnIn`):
-  the stream is fresher than the server. It also waits while the chat's create
-  is on its way (`isConversationOnServer`). If a turn starts while the fetch is on
+  under the reader without moving them.
+- A catch-up is skipped while a turn runs in this tab for that chat
+  (`runningTurnIn`), since the stream is fresher than the server, and while the
+  chat's create is on its way (`isConversationOnServer`); the next open or
+  return catches up. If a turn starts while the fetch is on
   its way, the server's messages from that turn's question on are left to its
   stream (`askedBeforeTurn`, `features/chat/lib/remote-message-merge.ts`), so a
   stored answer never stands in for the words still arriving. A catch-up that
-  brings the answer to a turn a reload left open drops its resume
-  (`restoreSessionState`), so the turn is not replayed over its stored answer.
+  brings an answer after the question a reload left open drops its resume
+  (`restoreSessionState`), so the turn is not replayed over its stored answer;
+  a colleague's message after it does not. A question still being sent
+  (`unsent`) is never resumed.
 - `hydrateConversationMessages()` fetches `GET /api/conversations/[id]/messages`,
   maps rows back to `ChatMessage` via
   `features/chat/lib/server-message-mapper.ts` (messageType from metadata,

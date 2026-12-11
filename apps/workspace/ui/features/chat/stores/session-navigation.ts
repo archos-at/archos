@@ -12,6 +12,14 @@ import { createNewConversation } from './new-conversation'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
 
+const ANSWERS = new Set(['assistant', 'agent_response', 'error'])
+
+const answeredSince = (conversation: Conversation, resumable: SessionsSlice['resumableTurn']): boolean => {
+  if (resumable?.conversationId !== conversation.id) return false
+  const asked = conversation.messages.findIndex((m) => m.id === resumable.turnId)
+  return asked === -1 || conversation.messages.slice(asked + 1).some((m) => ANSWERS.has(m.messageType ?? ''))
+}
+
 const getDefaultEnabledDataSourceIds = (): string[] => {
   const layoutStore = useLayoutStore.getState()
   return layoutStore.availableDataSources?.map((source) => source.id) ?? []
@@ -263,13 +271,13 @@ export const createSessionNavigationSlice: StateCreator<
     const last = conversation.messages.findLast((m) => meaningfulTypes.has(m.messageType ?? ''))
     const mine = !last?.authorUserId || last.authorUserId === get().currentUserId
     const turnId =
-      last?.messageType === 'user' && mine
+      last?.messageType === 'user' && mine && !last.unsent
         ? last.id
         : last?.messageType === 'prompt'
           ? last.promptParentId
           : undefined
     if (turnId) set({ resumableTurn: { conversationId: conversation.id, turnId } }, false, 'restoreSessionState:resumable')
-    else if (get().resumableTurn?.conversationId === conversation.id) set({ resumableTurn: null }, false, 'restoreSessionState:answered')
+    else if (answeredSince(conversation, get().resumableTurn)) set({ resumableTurn: null }, false, 'restoreSessionState:answered')
   },
 
   hasAnyBusySession: () => Object.values(get().turns).some((view) => view.phase === 'running'),
