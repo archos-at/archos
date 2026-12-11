@@ -218,8 +218,13 @@ describe('the change marks', () => {
     restoreLayout = installLayoutObservers({ frameWidth: WORDS_FROM_PX, intersecting: true })
     serve()
     render(view())
-    const labels = await screen.findAllByTestId('change-mark-label')
-    expect(labels.map((one) => one.textContent)).toEqual(['△ Tür 80 → 90 cm', '△ T30 → T90', '△ Wand verschoben 12 cm'])
+    await waitFor(() =>
+      expect(screen.getAllByTestId('change-mark-label').map((one) => one.textContent)).toEqual([
+        '△ Tür 80 → 90 cm',
+        '△ T30 → T90',
+        '△ Wand verschoben 12 cm',
+      ])
+    )
   })
 
   it('stays inert while a tool is in hand', async () => {

@@ -362,15 +362,7 @@ export function DocumentReviewMode({
   const followedState = followed
 
   const threadCard = (placement: CardPlacement) => {
-    if (draft)
-      return (
-        <DraftCard
-          review={review}
-          draft={draft}
-          placement={placement}
-          canPickAssignee={canPickAssignee}
-        />
-      )
+    if (draft) return <DraftCard review={review} draft={draft} placement={placement} />
     if (!selected) return null
     return (
       <ThreadCard

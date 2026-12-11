@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
-import type { AnnotationView } from '@/lib/annotations/types'
-import type { SnapTargets } from '@/lib/drawing-tape/snap-wire'
-import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { HOVER_QUERY } from '../inline-mark-peek'
 import { DocumentView } from './document-view'
 import { mockFile, openDetails } from './document-view.fixtures'
+import { json, mark, media, phone, serve } from './document-view-marks.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -29,123 +28,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => nav.params,
 }))
 
-const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView => ({
-  id: 'ann-1',
-  documentId: 'doc-1',
-  number: 1,
-  page: 1,
-  shape: 'point',
-  x: 0.25,
-  y: 0.5,
-  w: null,
-  h: null,
-  kind: 'defect',
-  body: 'Tür ohne Feuerwiderstandsklasse',
-  basis: null,
-  authorKind: 'person',
-  status: 'open',
-  assigneeUserId: null,
-  assigneeName: null,
-  dueOn: null,
-  revisionNumber: 1,
-  onCurrentRevision: true,
-  createdBy: 'user_anna',
-  createdByName: 'Anna Berger',
-  createdAt: '2026-10-01T08:00:00.000Z',
-  updatedAt: '2026-10-01T08:00:00.000Z',
-  acceptedBy: null,
-  acceptedByName: null,
-  closedBy: null,
-  closedByName: null,
-  closedAt: null,
-  delegatedBy: null,
-  delegatedByName: null,
-  delegatedAt: null,
-  replies: [],
-  canEdit: true,
-  canDelete: true,
-  ...overrides,
-})
-
-const json = (body: unknown, status = 200): Response =>
-  ({ ok: status < 400, status, json: async () => body }) as Response
-
-const TARGETS: SnapTargets = {
-  documentId: 'doc-1',
-  versionId: 'ver-1',
-  page: 1,
-  widthPt: 1000,
-  heightPt: 1000,
-  widthMm: 420,
-  heightMm: 297,
-  rotation: 0,
-  scan: false,
-  vertices: [],
-  segments: [],
-  totalSegments: 0,
-  truncated: false,
-  scales: [{ region: null, state: 'verified', source: 'calibration', metresPerShare: [10, 10], ratio: 100 }],
-}
-
-const READING: TapeMeasurement = {
-  quantity: 'length',
-  value: 3,
-  unit: 'm',
-  low: 2.98,
-  high: 3.02,
-  provenance: 'vector_verified',
-  scaleState: 'verified',
-  scaleRatio: 100,
-  printed: null,
-  verdict: null,
-  reasons: [],
-  points: [],
-}
-
-function serve(
-  marks: AnnotationView[] | 'error',
-  { canAnnotate = true, canMeasure = false, canCalibrate = null as boolean | null, scaled = true } = {}
-) {
-  const calls = { annotations: 0, measured: [] as unknown[] }
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.includes('/snap-targets')) return json({ targets: scaled ? TARGETS : { ...TARGETS, scales: [] } })
-    if (canCalibrate !== null && url.includes('/calibrations')) {
-      return json({ calibrations: [], nextCursor: null, versionId: '11111111-1111-4111-8111-111111111111', canCalibrate })
-    }
-    if (url.endsWith('/measure')) {
-      calls.measured.push(JSON.parse(String(init?.body)))
-      return json({ measurement: READING })
-    }
-    if (url.endsWith('/annotations')) {
-      calls.annotations += 1
-      if (marks === 'error') return json({ error: 'down' }, 500)
-      return json({ annotations: marks, canAnnotate, canMeasure })
-    }
-    if (url.endsWith('/preview')) {
-      return json(
-        url.includes('img-')
-          ? { url: 'https://example.test/diagram.png' }
-          : { url: 'https://example.test/plan.pdf', contentType: 'application/pdf' }
-      )
-    }
-    return json({}, 404)
-  })
-  return calls
-}
-
 const realMatchMedia = window.matchMedia
-function media(matches: (query: string) => boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: matches(query),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-  })) as unknown as typeof window.matchMedia
-}
-const phone = (query: string) => query.includes('40rem')
 
 let restoreLayout = () => {}
 beforeEach(() => {
@@ -202,18 +85,97 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByAltText('Baustelle.jpg')).toBeNull()
   })
 
-  it('offers „Rooms" beside „Measure", the tape in its room mode, until the rooms of FLAE-UI take its place', async () => {
+  it('carries two words in the bar, and takes up rooms from Details, Messen pressed while it does', async () => {
     serve([], { canMeasure: true })
-    render(view())
-    fireEvent.click(await screen.findByTestId('plan-tool-room'))
+    render(view({ file: { ...mockFile, contentTypes: ['drawing', 'text'] } }))
+    const bar = await screen.findByTestId('plan-tools')
+    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
 
-    expect(pressed('plan-tool-room')).toBe('true')
-    expect(pressed('plan-tool-measure')).toBe('false')
-    fireEvent.click(screen.getByTestId('plan-tool-measure'))
+    openDetails()
+    fireEvent.click(await screen.findByTestId('document-details-take-room'))
     expect(pressed('plan-tool-measure')).toBe('true')
-    expect(pressed('plan-tool-room')).toBe('false')
+    fireEvent.keyDown(screen.getByTestId('document-details-take-room'), { key: 'Escape' })
+    expect(screen.queryByTestId('document-details')).toBeNull()
+    expect(pressed('plan-tool-measure')).toBe('true')
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(pressed('plan-tool-measure')).toBe('false')
+  })
+
+  it('offers no „Measure a room" on a PDF that holds no drawing, a contract say, though Messen is there', async () => {
+    serve([], { canMeasure: true })
+    render(view({ file: { ...mockFile, contentTypes: ['text'] } }))
+    await screen.findByTestId('plan-tool-measure')
+    openDetails()
+    await screen.findByTestId('annotations-summary-empty')
+    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
+  })
+
+  it('offers „Measure a room" on a plan whose pages are not read yet, by its name', async () => {
+    serve([], { canMeasure: true })
+    render(view({ file: { ...mockFile, filename: 'Grundriss EG.pdf', contentTypes: null } }))
+    await screen.findByTestId('plan-tool-measure')
+    openDetails()
+    expect(await screen.findByTestId('document-details-take-room')).toBeInTheDocument()
+  })
+
+  it('offers no „Measure a room" on an unread PDF whose name only ends in -plan, a schedule say', async () => {
+    serve([], { canMeasure: true })
+    render(view({ file: { ...mockFile, filename: 'Terminplan Bauabschnitt 2.pdf', contentTypes: null } }))
+    await screen.findByTestId('plan-tool-measure')
+    openDetails()
+    await screen.findByTestId('annotations-summary-empty')
+    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
+  })
+
+  it('keeps Messen in the bar on a DXF, and says why it cannot measure there', async () => {
+    serve([], { measureNeedsPdf: true })
+    nav.params = new URLSearchParams('doc=dxf-3')
+    render(view({ file: { ...mockFile, id: 'dxf-3', filename: 'Grundriss.dxf', contentType: 'application/dxf' } }))
+    const word = await screen.findByTestId('plan-tool-measure')
+    expect(word).toHaveAttribute('aria-disabled', 'true')
+
+    fireEvent.click(word)
+    expect(await screen.findByTestId('plan-tool-measure-refused')).toHaveTextContent('Measuring works on PDF drawings')
+    expect(word).not.toHaveAttribute('aria-pressed')
+    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
+  })
+
+  it('carries only Anmerkung on a photo, with no word for Messen at all', async () => {
+    serve([])
+    nav.params = new URLSearchParams('doc=img-2')
+    render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
+    const bar = await screen.findByTestId('plan-tools')
+    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Annotation'])
+  })
+
+  it('closes the Details sheet first on Escape when it covers the plan, though the plan has the focus', async () => {
+    serve([], { canMeasure: true })
+    render(view({ placement: 'beside' }))
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    openDetails()
+    const well = screen.getByTestId('file-preview-well')
+    well.focus()
+
+    fireEvent.keyDown(well, { key: 'Escape' })
+    expect(screen.queryByTestId('document-details')).toBeNull()
+    expect(pressed('plan-tool-measure')).toBe('true')
+    fireEvent.keyDown(well, { key: 'Escape' })
+    expect(pressed('plan-tool-measure')).toBe('false')
+  })
+
+  it('lays the tool down first on Escape when Details stand beside the plan, and closes them last', async () => {
+    serve([], { canMeasure: true })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    openDetails()
+    const well = screen.getByTestId('file-preview-well')
+    well.focus()
+
+    fireEvent.keyDown(well, { key: 'Escape' })
+    expect(pressed('plan-tool-measure')).toBe('false')
+    expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'side')
+    fireEvent.keyDown(well, { key: 'Escape' })
+    expect(screen.queryByTestId('document-details')).toBeNull()
   })
 
   it('offers „Measure" beside „Annotation" to a reader who may measure, and Escape lays the tool down', async () => {
@@ -280,13 +242,12 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByTestId('measure-value')).toBeNull()
   })
 
-  it('offers neither word to a reader who may not set marks', async () => {
+  it('offers a reader who may not set marks Messen, which keeps nothing, and no Anmerkung', async () => {
     serve([], { canAnnotate: false, canMeasure: true })
     render(view())
-    openDetails()
-    await screen.findByTestId('annotations-summary-empty')
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    expect(pressed('plan-tool-measure')).toBe('true')
     expect(screen.queryByTestId('inline-annotate')).toBeNull()
-    expect(screen.queryByTestId('plan-tool-measure')).toBeNull()
   })
 
   it('beside the conversation, ⤢ still opens the document as a page', async () => {
@@ -349,21 +310,25 @@ describe('a link to a mark opens the view at it', () => {
     expect(nav.push).not.toHaveBeenCalled()
   })
 
-  it('lands again when the same link comes twice, because closing the card takes the mark off the url and keeps the rest', async () => {
+  it.each([
+    ['Escape', () => fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })],
+    ['its ×', () => fireEvent.click(within(screen.getByTestId('review-thread')).getByRole('button', { name: 'Close' }))],
+  ])('lands again when the identical link comes twice, the card closed with %s in between', async (_, close) => {
+    const linked = 'doc=doc-1&review=1&mark=ann-2&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen'
     serve([mark(), mark({ id: 'ann-2', number: 2, body: 'Brüstung zu niedrig' })])
-    nav.params = new URLSearchParams('doc=doc-1&review=1&mark=ann-2&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen')
+    nav.params = new URLSearchParams(linked)
     nav.replace.mockImplementation((href) => {
       nav.params = new URLSearchParams(href.split('?')[1] ?? '')
     })
     const { rerender } = render(view())
     expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
 
-    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    close()
     await waitFor(() => expect(screen.queryByTestId('review-thread')).toBeNull())
     expect(nav.replace.mock.lastCall?.[0]).toBe('/app/projects/proj-1/files?doc=doc-1&review=1&back=%2Fapp%2Fprojects%2Fproj-1%2Fopen')
     rerender(view())
 
-    nav.params = new URLSearchParams('doc=doc-1&review=1&mark=ann-2')
+    nav.params = new URLSearchParams(linked)
     rerender(view())
     expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
   })
@@ -414,6 +379,15 @@ describe('the marks in Details', () => {
     await waitFor(() => expect(calls.annotations).toBe(before + 1))
   })
 
+  it('opens without React warning of two children under one key', async () => {
+    const warned = vi.spyOn(console, 'error').mockImplementation(() => {})
+    serve([mark()])
+    render(view())
+    openDetails()
+    await screen.findAllByTestId('annotations-summary-row')
+    expect(warned.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
+  })
+
   it('says where a mark of an earlier Fassung was set', async () => {
     serve([mark({ onCurrentRevision: false, revisionNumber: 2 })])
     render(view())
@@ -445,6 +419,130 @@ describe('the phone reader', () => {
     await waitFor(() => expect(screen.queryByTestId('document-details')).toBeNull())
     const sheet = await screen.findByTestId('review-card-sheet')
     expect(within(sheet).getByTestId('review-thread')).toHaveTextContent('Tür ohne Feuerwiderstandsklasse')
+    expect(screen.getByTestId('document-view')).toContainElement(sheet)
+  })
+})
+
+describe('beside the conversation', () => {
+  it('opens the thread in a sheet inside the view, never over the conversation, and its × closes it', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    fireEvent.click(await screen.findByTestId('review-pin'))
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    expect(screen.getByTestId('file-preview-well')).toContainElement(sheet)
+    expect(within(sheet).getByTestId('review-thread')).toHaveTextContent('Tür ohne Feuerwiderstandsklasse')
+    fireEvent.click(screen.getByTestId('review-card-sheet-close'))
+    expect(screen.queryByTestId('review-card-sheet')).toBeNull()
+  })
+
+  it('shows one sheet at a time: a pin pressed under the Details sheet closes it for the thread', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    openDetails()
+    expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'sheet')
+
+    fireEvent.click(pin)
+    await waitFor(() => expect(screen.queryByTestId('document-details')).toBeNull())
+    expect(within(await screen.findByTestId('review-card-sheet')).getByTestId('review-thread')).toBeInTheDocument()
+  })
+
+  it('hides the thread while the Details sheet covers it, and shows it again with the words being written when Details close', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    fireEvent.click(await screen.findByTestId('review-pin'))
+    const sheet = await screen.findByTestId('review-card-sheet')
+    const user = userEvent.setup()
+    await user.type(within(sheet).getAllByRole('textbox')[0], 'Brüstung prüfen')
+
+    openDetails()
+    expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'sheet')
+    expect(screen.getByTestId('review-card-sheet')).not.toBeVisible()
+
+    fireEvent.click(screen.getByTestId('document-details-close'))
+    expect(screen.queryByTestId('document-details')).toBeNull()
+    expect(screen.getByTestId('review-card-sheet')).toBeVisible()
+    expect(within(screen.getByTestId('review-card-sheet')).getAllByRole('textbox')[0]).toHaveTextContent('Brüstung prüfen')
+  })
+
+  it('shows the hidden thread again when its pin is pressed under Details, rather than closing it, and a key takes the focus into it', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    fireEvent.click(pin)
+    await screen.findByTestId('review-card-sheet')
+    expect(pin).toHaveAttribute('aria-expanded', 'true')
+    openDetails()
+    expect(pin).toHaveAttribute('aria-expanded', 'false')
+
+    pin.focus()
+    fireEvent.keyDown(pin, { key: 'Enter' })
+    fireEvent.click(pin)
+    expect(screen.queryByTestId('document-details')).toBeNull()
+    const thread = within(screen.getByTestId('review-card-sheet')).getByTestId('review-thread')
+    expect(thread).toBeVisible()
+    await waitFor(() => expect(thread).toHaveFocus())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(thread).toHaveFocus()
+  })
+
+  it('leaves the focus where it was when a key pressed outside the view came before the mark opened', async () => {
+    serve([mark()])
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        {view({ placement: 'beside' })}
+      </>
+    )
+    const pin = await screen.findByTestId('review-pin')
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+    elsewhere.focus()
+    fireEvent.keyDown(elsewhere, { key: 'Tab' })
+    fireEvent.click(pin)
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(within(sheet).getByTestId('review-thread')).not.toHaveFocus()
+  })
+
+  it('takes the focus into the card when a key opened it, and hands it back to the pin when it closes', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    pin.focus()
+    fireEvent.keyDown(pin, { key: 'Enter' })
+    fireEvent.click(pin)
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    await waitFor(() => expect(within(sheet).getByTestId('review-thread')).toHaveFocus())
+    fireEvent.keyDown(within(sheet).getByTestId('review-thread'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('review-card-sheet')).toBeNull())
+    expect(screen.getByTestId('review-pin')).toHaveFocus()
+  })
+
+  it('leaves the focus where the pointer put it when a click opened the card', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    fireEvent.pointerDown(pin)
+    fireEvent.click(pin)
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    expect(within(sheet).getByTestId('review-thread')).not.toHaveFocus()
+  })
+
+  it('offers „Open in new tab" in ⋯, to the document on its page, and the Protokoll of its Anmerkungen', async () => {
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    serve([mark()])
+    render(view({ placement: 'beside', file: { ...mockFile, folderId: 'fold-1' } }))
+    await screen.findByTestId('review-pin')
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('document-actions-trigger'))
+
+    expect(await screen.findByTestId('review-export')).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: /open in new tab/i }))
+    expect(opened).toHaveBeenCalledWith(expect.stringMatching(/\/app\/projects\/proj-1\/files\?folder=fold-1&doc=doc-1$/), '_blank', 'noopener')
   })
 })
 

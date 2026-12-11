@@ -4,7 +4,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
-import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, Sparkles } from 'lucide-react'
+import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, Sparkles, SquareDashed } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ClampedText } from '@/components/ui/clamped-text'
 import { InspectorGroup, InspectorRow, InspectorSection } from '@/components/ui/inspector-group'
@@ -81,7 +81,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   </span>
                 )}
               </div>
-              {projectId && !mailThread && <MailProvenanceRow key={file.id} projectId={projectId} documentId={file.id} />}
+              {projectId && !mailThread && <MailProvenanceRow key={`provenance-${file.id}`} projectId={projectId} documentId={file.id} />}
               {!mailThread && <RevisionCompareRow key={`compare-${file.id}`} file={file} className="mb-4 rounded-control border px-3" />}
               {reviewEnabled && <ChangesRow changes={state.changes} className="mb-4 rounded-control border px-3" />}
               {detailsLead && <div className="mb-5" data-testid="file-preview-details-lead">{detailsLead}</div>}
@@ -139,7 +139,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               )}
 
               <DocumentRevisions
-                key={file.id}
+                key={`revisions-${file.id}`}
                 file={file}
                 projectId={projectId}
                 canManage={canManage}
@@ -168,14 +168,31 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                       revisionLabel={file.versionCount && file.versionCount > 1 ? t('review.revision', { number: file.versionCount }) : null}
                     />
                   }
-                  protocol={exportMenuFor(review.annotations, file.id, protocolFiling(state))}
+                  protocol={exportMenuFor(review.annotations, file.id, state.protocolFiling)}
                   className="mt-5"
                 />
               )}
 
+              {state.takesRooms && (
+                <InspectorSection label={t('preview.drawingTools.room')} icon={SquareDashed} className="mt-5" data-testid="document-details-rooms">
+                  <InspectorGroup>
+                    <Item className="gap-2.5 px-3 py-2 hover:bg-transparent">
+                      <ItemContent>
+                        <ItemDescription className="text-meta">{t('preview.drawingTools.hint.room')}</ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <Button type="button" variant="secondary" size="sm" data-testid="document-details-take-room" data-attr="drawing-room-open" onClick={state.takeRoom}>
+                          {t('preview.drawingTools.takeRoom')}
+                        </Button>
+                      </ItemActions>
+                    </Item>
+                  </InspectorGroup>
+                </InspectorSection>
+              )}
+
               {isPhoto && projectId && !isHeld && (
                 <SitePhotoFindings
-                  key={file.id}
+                  key={`site-photo-${file.id}`}
                   photoId={file.id}
                   projectId={projectId}
                   className="mt-5"
@@ -317,9 +334,4 @@ function IndexedSummary({ summary }: { summary: string }) {
       </ClampedText>
     </div>
   )
-}
-
-function protocolFiling({ actions, closedProjectName, file, projectId, review, scope }: DocumentViewState) {
-  if (!projectId || scope === 'officeShelf' || closedProjectName !== null || !review.canAnnotate) return null
-  return { target: { projectId, folderId: file.folderId }, documentName: actions.name }
 }

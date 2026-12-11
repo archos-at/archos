@@ -208,6 +208,10 @@
     "de": "Eine Quellenangabe, die Piloti nicht verifizieren konnte, wird nun an ihrer Stelle als „Beleg nicht verifiziert“ markiert, statt unbemerkt zu verschwinden. Piloti fügt einer Antwort keine Quelle mehr hinzu, die in der Antwort nicht zitiert wurde."
   },
   {
+    "en": "A click inside a room while measuring rooms no longer breaks the open document.",
+    "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
+  },
+  {
     "en": "A click into a room on a plan reads the room from its walls: a wide opening such as an open kitchen no longer runs into the next room, furniture and equipment drawn as heavily as the walls no longer cut it, and a WC or shower cabin that opens only into the room is counted in.",
     "de": "Ein Klick in einen Raum im Plan ermittelt ihn anhand seiner Wände: Eine breite Öffnung, etwa zu einer offenen Küche, führt nicht mehr bis in den nächsten Raum; Möbel und Ausstattung, die genauso stark wie die Wände gezeichnet sind, grenzen ihn nicht mehr ab; und eine WC- oder Duschkabine, die sich nur zum Raum hin öffnet, wird mitgezählt."
   },
@@ -2224,6 +2228,14 @@
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
   },
   {
+    "en": "Beside a conversation only one sheet shows at a time: a draft or a thread closes Details, and opening Details hides the thread, with what you were writing, until they close or its pin is pressed. A thread opened from the keyboard takes the focus, and on closing the focus returns to its pin.",
+    "de": "Neben einer Unterhaltung wird jeweils nur ein Panel angezeigt: Beim Öffnen eines Entwurfs oder Threads werden Details geschlossen. Beim Öffnen von Details wird der Thread samt Ihrem bisherigen Text ausgeblendet, bis Sie Details schließen oder auf die Stecknadel des Threads klicken. Ein per Tastatur geöffneter Thread erhält den Fokus; beim Schließen kehrt der Fokus zu seiner Stecknadel zurück."
+  },
+  {
+    "en": "Beside a conversation, an Anmerkung's draft and thread now rise inside the document instead of covering the chat, and the document's head keeps its name and every control inside the view down to its narrowest width.",
+    "de": "Neben einem Chat werden Entwurf und Thread einer Anmerkung nun im Dokument angezeigt, statt den Chat zu überdecken. Auch bei der schmalsten Ansicht bleiben der Dokumentkopf mit seinem Namen und alle Steuerelemente sichtbar."
+  },
+  {
     "en": "Beside the chat a drawing opens wider, so there is room to measure, and ⤢ opens the document as a page.",
     "de": "Neben dem Chat öffnet sich eine Zeichnung breiter, damit Platz zum Messen ist, und ⤢ öffnet das Dokument als Seite."
   },
@@ -2922,6 +2934,10 @@
   {
     "en": "Each waiting mail says why it waits and what to do next, in the detail and on its row. Mail from outside the office waits 14 days instead of 30, then expires for good, and nobody outside the office is told anything.",
     "de": "Jede wartende Mail zeigt in der Detailansicht und in ihrer Zeile, warum sie wartet und was als Nächstes zu tun ist. Mails von außerhalb des Büros warten statt 30 nur 14 Tage, verfallen danach endgültig, und niemand außerhalb des Büros wird informiert."
+  },
+  {
+    "en": "Escape steps back one thing at a time: Details first when they cover the plan or hold the focus, otherwise the tool first and Details last. A link to an Anmerkung opens it again when it comes a second time.",
+    "de": "Mit Escape gehen Sie jeweils einen Schritt zurück: zuerst zu den Details, wenn diese den Plan überlagern oder den Fokus haben, andernfalls zuerst zum Werkzeug und zuletzt zu den Details. Ein Link zu einer Anmerkung öffnet diese beim zweiten Anklicken erneut."
   },
   {
     "en": "Every answer can be downloaded as a Word document, with the question, the list of sources, the cards and the confidence note. The button sits next to the copy buttons under the answer.",
@@ -3906,6 +3922,10 @@
   {
     "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",
     "de": "Am Computer können Sie in Files jetzt neben der Dateiliste eine Ordnerstruktur anzeigen. Aktivieren Sie sie über die Sidebar-Schaltfläche neben den Ansichtsoptionen. Sie bleibt eingeblendet, bis Sie sie wieder ausschalten. Klicken Sie in der Ordnerstruktur auf einen Ordner, um ihn zu öffnen, navigieren Sie mit den Pfeiltasten darin und legen Sie Dateien oder Ordner auf einem beliebigen Ordner ab, um sie dorthin zu verschieben oder hochzuladen."
+  },
+  {
+    "en": "On a narrow document head the live faces fold to one face and +n, Details becomes an icon, and the closed project keeps its icon with the full text for a screen reader.",
+    "de": "Bei einem schmalen Dokumentenkopf werden die Live-Avatare auf einen Avatar und +n reduziert, „Details“ wird zum Symbol und das eingeklappte Projekt behält sein Symbol samt vollständigem Text für Screenreader."
   },
   {
     "en": "On a phone a drawing now opens full screen, however you reach it, and zooms deep enough to read the 2.5 mm lettering of an A1 plan, with pinch, double tap and sharp lines at every zoom.",
@@ -5208,6 +5228,10 @@
     "de": "Die Ablage behält ihren Kopf, wenn Sie zwischen Dateien, E-Mail-Eingang und Offene Punkte wechseln: Der Titel bleibt „Ablage“, die eigenen Schaltflächen jedes Bereichs stehen in derselben Werkzeugzeile, und die Bereiche springen nicht mehr. Nur der Inhalt darunter wechselt, und er reagiert sofort auf Ihren Klick."
   },
   {
+    "en": "The Anmerkung draft is one field: the first @ names who has it next, with no @ you hold it yourself (a guest's goes to the office), and „Setzen“ sets it. Titel, Art, „Bei“, due date, visibility and photo are no longer in the draft.",
+    "de": "Der Entwurf der Anmerkung besteht aus einem Feld: Das erste @ legt fest, wer sie als Nächstes erhält; ohne @ behalten Sie sie selbst (bei Gästen geht sie ans Büro), und „Setzen“ legt sie fest. Titel, Art, „Bei“, Fälligkeitsdatum, Sichtbarkeit und Foto sind nicht mehr Teil des Entwurfs."
+  },
+  {
     "en": "The Archiv and the inbox now rise as a large panel over whatever you were looking at, instead of taking over the whole screen as a separate page. Open one from inside a project and the project stays visible underneath, so you never lose your place — close it and you are exactly where you left off.",
     "de": "Das Archiv und die Inbox erscheinen jetzt als großes Panel über der gerade geöffneten Ansicht, statt als separate Seite den ganzen Bildschirm einzunehmen. Öffnen Sie eines davon innerhalb eines Projekts, bleibt das Projekt darunter sichtbar. So verlieren Sie nicht den Überblick – beim Schließen gelangen Sie genau an die Stelle zurück, an der Sie aufgehört haben."
   },
@@ -5478,6 +5502,10 @@
   {
     "en": "The banner names where a report will be filed while the research is starting, when you can still stop it, and links to the finished file with „Im Projekt öffnen“. If nothing could be filed, it promises nothing.",
     "de": "Das Banner nennt den Ablageort eines Berichts schon beim Start der Recherche, solange Sie sie noch abbrechen können, und verlinkt die fertige Datei mit „Im Projekt öffnen“. Konnte nichts abgelegt werden, verspricht es nichts."
+  },
+  {
+    "en": "The bar under a drawing carries two words, Messen and Anmerkung, and rooms are measured from Details („Raum messen“), also on a file named as a drawing whose pages have not been read. On a DXF drawing Messen stays and says it needs the PDF, and on a photo or an office file the bar carries Anmerkung alone.",
+    "de": "Die Leiste unter einer Zeichnung enthält die beiden Einträge Messen und Anmerkung. Räume lassen sich auch bei einer als Zeichnung benannten Datei, deren Seiten noch nicht eingelesen wurden, über Details („Raum messen“) messen. Bei einer DXF-Zeichnung bleibt Messen verfügbar und weist darauf hin, dass dafür das PDF benötigt wird. Bei einem Foto oder einer Office-Datei enthält die Leiste nur Anmerkung."
   },
   {
     "en": "The bin keeps its list to a readable width and says how long each item stays in bold; on a phone each item has two short lines.",
@@ -5800,6 +5828,10 @@
     "de": "Der Posteingang ist übersichtlicher: Jeder Eintrag zeigt, was passiert ist, zu welchem Projekt er gehört und wann; überfällige und bald fällige Einträge sind gekennzeichnet, und die Aktionen erscheinen, wenn Sie mit der Maus darauf zeigen."
   },
   {
+    "en": "The inbox message about a new revision now arrives once the revision has been compared and says how many changes it found, and a change to a fire rating gets a message of its own.",
+    "de": "Die Inbox-Nachricht zu einer neuen Revision wird jetzt erst nach dem Vergleich versendet und gibt an, wie viele Änderungen gefunden wurden. Eine Änderung der Feuerwiderstandsklasse erhält eine eigene Nachricht."
+  },
+  {
     "en": "The inbox moves: it slides in when you open it, an archived entry folds away instead of vanishing, and the bell's count settles in when something new arrives.",
     "de": "Der Posteingang bewegt sich: Wenn Sie ihn öffnen, gleitet er herein, archivierte Einträge klappen weg, statt zu verschwinden, und die Zahl an der Glocke wird eingeblendet, sobald etwas Neues eintrifft."
   },
@@ -5898,6 +5930,10 @@
   {
     "en": "The list view writes each file's format as a word, and the inbox states one size limit for attachments. In an opened mail on a wide screen, the buttons follow the mail instead of waiting at the foot of the screen.",
     "de": "Die Listenansicht zeigt das Dateiformat jeder Datei ausgeschrieben an, und im Posteingang wird eine Größenbeschränkung für Anhänge angegeben. Bei einer geöffneten E-Mail auf einem breiten Bildschirm folgen die Schaltflächen der E-Mail, statt am unteren Bildschirmrand fixiert zu bleiben."
+  },
+  {
+    "en": "The live length follows the pointer from the first click; the pointer stays a guide, never a corner.",
+    "de": "Die Live-Länge folgt ab dem ersten Klick dem Mauszeiger; dieser dient nur als Orientierung und wird nie zum Eckpunkt."
   },
   {
     "en": "The message box at the bottom of a chat now has a thin grey outline, so it is easier to see where the typing area begins when a long conversation scrolls behind it.",
@@ -6392,6 +6428,10 @@
     "de": "Titel und Überschriften im gesamten Workspace sind mit dem großzügigen Zeichenabstand des ARCHOS-Designs gesetzt, und Files richtet alles an einer einzigen linken Kante aus – vom Titel bis zur letzten Kachel."
   },
   {
+    "en": "Two clicks of Messen make a length at once: the pointer only draws a guide and is never counted as a corner. A finished length keeps its line beside its value until the next measurement starts.",
+    "de": "Mit zwei Klicks in Messen entsteht sofort eine Strecke: Der Zeiger zeichnet nur eine Hilfslinie und zählt nie als Eckpunkt. Eine abgeschlossene Strecke bleibt mit ihrer Linie neben dem Wert sichtbar, bis die nächste Messung beginnt."
+  },
+  {
     "en": "Two files with the same name from different subfolders no longer silently overwrite each other during a folder upload; both are held back and named in the dialog.",
     "de": "Zwei gleichnamige Dateien aus verschiedenen Unterordnern überschreiben sich beim Ordner-Upload nicht mehr unbemerkt; beide werden zurückgehalten und im Dialog genannt."
   },
@@ -6754,6 +6794,14 @@
   {
     "en": "When a new revision moves the door or wall a note was about, checking the old notes again now points at where it was moved to, and carrying the note over places it there.",
     "de": "Wenn eine neue Revision die Tür oder Wand verschiebt, auf die sich eine Notiz bezieht, verweist das erneute Prüfen der alten Notiz nun auf deren neuen Standort, und beim Übertragen wird die Notiz dort platziert."
+  },
+  {
+    "en": "When a new revision of a drawing arrives, every sheet is now compared with the sheet of the same drawing number, and each change is listed once, at the place it was made. A new revision letter in the title block no longer counts as a change, and an ink note added in the PDF does.",
+    "de": "Wenn eine neue Revision eines Plans eintrifft, wird nun jedes Blatt mit dem Blatt derselben Plannummer verglichen. Jede Änderung wird einmal an der Stelle aufgeführt, an der sie vorgenommen wurde. Ein neuer Revisionsbuchstabe im Plankopf gilt nicht mehr als Änderung, eine handschriftliche Notiz im PDF hingegen schon."
+  },
+  {
+    "en": "When a new revision of a drawing has been compared, the open annotations of the earlier one move to it by themselves: to the place the comparison found, or to the same spot on the page where it could not be sure.",
+    "de": "Wenn eine neue Revision einer Zeichnung verglichen wird, werden die offenen Anmerkungen der früheren automatisch auf die neue Revision übertragen: an die beim Vergleich ermittelte Stelle oder, wenn keine eindeutige Zuordnung möglich ist, an dieselbe Stelle auf der Seite."
   },
   {
     "en": "When a new version of a file cannot be read, the file preview beside the chat now says that Piloti is still citing the previous version, instead of saying the file cannot be cited at all.",
@@ -7666,5 +7714,9 @@
   {
     "en": "„offen“ now counts the same everywhere: Piloti's proposals that nobody has taken over are no longer counted as open in Dateien, in the Prüfansicht or before a Freigabe. They are named on their own, „2 offen · 12 Vorschläge“, so the number matches Offene Punkte and the Protokoll.",
     "de": "„Offen“ wird jetzt überall gleich gezählt: Vorschläge von Piloti, die niemand übernommen hat, werden in Dateien, in der Prüfansicht oder vor einer Freigabe nicht mehr als offen gezählt. Sie werden separat ausgewiesen: „2 offen · 12 Vorschläge“, damit die Zahl mit „Offene Punkte“ und dem Protokoll übereinstimmt."
+  },
+  {
+    "en": "⋯ offers „In neuem Tab öffnen“ beside a conversation too, and „Anmerkungen exportieren“ once the document has Anmerkungen.",
+    "de": "⋯ bietet neben einer Unterhaltung ebenfalls „In neuem Tab öffnen“ und, sobald das Dokument Anmerkungen enthält, „Anmerkungen exportieren“."
   }
 ]

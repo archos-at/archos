@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import type { ChangeView, RevisionFactsView } from '@/lib/drawing-reviews/changes-wire'
@@ -15,7 +15,7 @@ const INK_SPAN = 10_000
 function useLayerWidth(): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = ref.current
     if (!node) return
     setWidth(node.getBoundingClientRect().width)
