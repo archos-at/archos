@@ -200,6 +200,7 @@ features:
     uses:
       - event: document_release_changed
       - event: revision_compared
+      - event: document_revision_linked
     clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-carried-toggle, review-carried-retry]
   - id: docs.search
     capability: Documents and the Ablage
@@ -467,6 +468,7 @@ not_a_use:
     - {event: push_notification_sent, reason: the system sending}
     - {event: annotation_due_reminders_sent, reason: the system sending}
     - {event: job_run_started, reason: the system starting a scheduled run; its finish is counted}
+    - {event: document_revision_likely, reason: the system guessing a predecessor; the link a person makes is counted}
     - {event: inbound_mail_refused, reason: delivery failure}
     - {event: inbound_mail_dropped, reason: delivery failure}
     - {event: inbound_mail_expired, reason: delivery housekeeping}

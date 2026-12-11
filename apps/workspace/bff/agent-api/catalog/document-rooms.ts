@@ -11,7 +11,7 @@ import {
 import type { AgentOperation } from '../operation'
 
 const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
+  id: z.string().describe('The document id.'),
 })
 
 const roomParams = documentParams.extend({
@@ -19,7 +19,7 @@ const roomParams = documentParams.extend({
 })
 
 const correctionParams = roomParams.extend({
-  correctionId: z.string().describe('The correction id, the room’s `correction.id` in document-rooms-list.'),
+  correctionId: z.string().describe('The room’s `correction.id` in document-rooms-list.'),
 })
 
 export const documentRoomOperations = [
@@ -29,10 +29,8 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'List the rooms read on the pages of a PDF drawing',
     description:
-      'The rooms read on the document’s current version, by page: number (`label`), `name`, outline `points` (page shares, ' +
-      'origin top left), `measurement` with its interval, the printed stamp, `method` and, while in doubt, an `alternative` ' +
-      'outline; a person’s correction overrides the outline. Unread pages are absent: read them with document-rooms-read. ' +
-      'Paged by `cursor`. `stale`: the scale changed since the reading.',
+      'Rooms read on the current version, by page: `label`, `name`, outline `points` (page shares), `measurement` with ' +
+      'its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (document-rooms-read).',
     method: 'GET',
     path: '/api/documents/[id]/rooms',
     params: documentParams,
@@ -60,9 +58,8 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'Read every room of a page of a PDF drawing',
     description:
-      'Reads the rooms of one page of the current version once and keeps them; a page read answers what was read until its ' +
-      'scale changes. People’s corrections are carried to a reading again. Returns the page as document-rooms-list does; ' +
-      '`state` `scan` or `too_dense` comes with a `reason`.',
+      'Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change. Returns the page ' +
+      'as document-rooms-list does; `scan` or `too_dense` comes with a `reason`.',
     method: 'POST',
     path: '/api/documents/[id]/rooms/read',
     params: documentParams,
@@ -77,9 +74,8 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'Correct the outline of a room read on a PDF drawing',
     description:
-      'Replaces a room’s outline with `points` (page shares) and measures it again. Send the `revision` you read as ' +
-      '`expectedRevision`: a room changed since is refused (409, `room-changed`). Undo with document-room-correction-revert. ' +
-      'Returns the room.',
+      'Replaces a room’s outline and measures it again; a room changed since `expectedRevision` is refused (409, ' +
+      '`room-changed`). Undo with document-room-correction-revert. Returns the room.',
     method: 'PATCH',
     path: '/api/documents/[id]/rooms/[roomId]',
     params: roomParams,
@@ -92,9 +88,8 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'Undo the latest correction of a room on a PDF drawing',
     description:
-      'Undoes the room’s latest correction (its `correction.id` in document-rooms-list), showing the one before or the outline ' +
-      'as read. Only the latest can be undone (409, `not-latest`); with `expectedRevision`, a room changed since is refused ' +
-      '(409, `room-changed`). Returns the room.',
+      'Undoes a room’s latest correction, back to the one before or the read outline. An older one is refused (409, ' +
+      '`not-latest`), as is a room changed since `expectedRevision` (409, `room-changed`). Returns the room.',
     method: 'POST',
     path: '/api/documents/[id]/rooms/[roomId]/corrections/[correctionId]/revert',
     params: correctionParams,
