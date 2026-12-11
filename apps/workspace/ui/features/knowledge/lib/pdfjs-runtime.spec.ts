@@ -75,6 +75,11 @@ describe('the parameters a document opens with', () => {
     expect(documentParameters('/api/documents/d/file').wasmUrl).toMatch(/\/pdfjs\/wasm\/$/)
     expect(documentDataParameters(new Uint8Array()).wasmUrl).toMatch(/\/pdfjs\/wasm\/$/)
   })
+
+  it('keep the fetches on the page, so the wasm URL does not also switch on colour management', () => {
+    expect(documentParameters('/api/documents/d/file').useWorkerFetch).toBe(false)
+    expect(documentDataParameters(new Uint8Array()).useWorkerFetch).toBe(false)
+  })
 })
 
 const ONE_PAGE_PDF = new TextEncoder().encode(`%PDF-1.4
