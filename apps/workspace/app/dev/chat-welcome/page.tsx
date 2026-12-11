@@ -10,6 +10,7 @@ import { useComposerMetrics } from '@/features/layout/hooks/use-composer-metrics
 import { ComposerScrim } from '@/features/layout/components/ComposerScrim'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
 import { motion } from '@/components/motion'
+import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
 
@@ -110,7 +111,7 @@ export default function ChatWelcomePreviewPage() {
   return (
     <AppConfigProvider config={config}>
       <main className="bg-background flex h-dvh flex-col">
-        <div className="relative flex min-h-0 flex-1 flex-col @container-size/chat" style={columnVars}>
+        <div className={`relative flex min-h-0 flex-1 flex-col ${CHAT_COLUMN_FULL_HEIGHT}`} style={columnVars}>
           {chrome && <ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : 'Stellplatznachweis Tiefgarage'} />}
           {ready && <ChatArea isAuthenticated />}
           <ComposerScrim />

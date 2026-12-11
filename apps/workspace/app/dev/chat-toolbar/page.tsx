@@ -8,6 +8,7 @@ import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
 import { markConversationMinted, markConversationOnServer } from '@/features/chat/lib/conversation-on-server'
@@ -128,7 +129,7 @@ function ToolbarJourney(): JSX.Element {
   }
 
   return (
-    <section className="flex flex-col gap-2">
+    <section className={`flex flex-col gap-2 ${CHAT_COLUMN}`}>
       <button
         type="button"
         onClick={advance}
@@ -252,7 +253,7 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
           {ready &&
             !journey &&
             ROWS.map((row) => (
-              <section key={row.id} className="flex flex-col gap-2">
+              <section key={row.id} className={`flex flex-col gap-2 ${CHAT_COLUMN}`}>
                 <p className="text-muted-foreground mx-auto w-full max-w-3xl text-xs">
                   {row.caption}
                 </p>

@@ -320,6 +320,10 @@
     "de": "Ein Drehregler neben dem Senden-Button legt fest, wie lange Piloti vor der Antwort nachdenkt – von schneller bis intelligenter. Jeder Chat behält seine eigene Einstellung. Administratoren wählen unter Organisation → Einstellungen, mit welcher Einstellung neue Chats starten."
   },
   {
+    "en": "A dictation with a mouse in a narrow chat shows a pulsing red dot, and a slightly wider chat keeps its controls on one line while you dictate.",
+    "de": "Beim Diktieren mit der Maus wird in einem schmalen Chat ein pulsierender roter Punkt angezeigt; in einem etwas breiteren Chat bleiben die Steuerelemente währenddessen in einer Zeile."
+  },
+  {
     "en": "A document Piloti has not read can only be opened. Hovering over its preview explains why you cannot ask questions about it.",
     "de": "Ein Dokument, das Piloti noch nicht gelesen hat, lässt sich nur öffnen. Beim Darüberfahren mit der Maus erklärt ein Hinweis in der Vorschau, warum Sie dazu keine Fragen stellen können."
   },
@@ -4216,6 +4220,10 @@
     "de": "Auf einer Kachel werden offene Kommentare jetzt neben dem Lesestatus auf dem Vorschaubild angezeigt, und Dateien auf oberster Ebene tragen die Überschrift „Dateien“."
   },
   {
+    "en": "On a touch screen, beside a document on a tablet or on a phone narrower than 352 pixels, „Aufwand“ moves into the paperclip's menu, so the controls fit on one line. That menu now also opens while ARCHOS answers: the ways to attach say why they are off, and „Aufwand“ works.",
+    "de": "Auf einem Touchscreen wird „Aufwand“ neben einem Dokument auf Tablets oder Smartphones mit weniger als 352 Pixeln Breite ins Büroklammer-Menü verschoben, damit die Bedienelemente in eine Zeile passen. Dieses Menü lässt sich nun auch öffnen, während ARCHOS antwortet: Die Optionen zum Anhängen geben an, warum sie deaktiviert sind, und „Aufwand“ funktioniert."
+  },
+  {
     "en": "On a wide screen the bell docks the inbox beside your page: what waits on you comes first, grouped by document and most urgent on top, and an entry opens the chat or the review in place while the inbox stays open for the next one.",
     "de": "Auf breiten Bildschirmen dockt die Glocke den Posteingang neben Ihrer Seite an: Was auf Sie wartet, steht an erster Stelle, nach Dokument gruppiert und das Dringendste ganz oben. Ein Eintrag öffnet den Chat oder die Prüfung direkt dort, während der Posteingang für den nächsten Eintrag offen bleibt."
   },
@@ -7486,6 +7494,10 @@
   {
     "en": "With a file open beside the list, the up and down arrow keys show the next or previous file.",
     "de": "Ist neben der Liste eine Datei geöffnet, zeigen die Pfeiltasten nach oben und unten die nächste bzw. vorherige Datei an."
+  },
+  {
+    "en": "With a keyboard, one Escape closes the „Aufwand“ slider: it opens with the focus on the slider, not on its help.",
+    "de": "Bei Tastaturbedienung schließt einmaliges Drücken der Escape-Taste den Schieberegler „Aufwand“: Beim Öffnen liegt der Fokus auf dem Schieberegler, nicht auf dessen Hilfe."
   },
   {
     "en": "With no project yet, the projects page shows one button to create the first project instead of two.",
