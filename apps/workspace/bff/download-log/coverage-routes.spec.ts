@@ -39,6 +39,9 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/annotations/export/route.ts': {
     exempt: 'renders the document’s Anmerkungen and their threads as a Protokoll; none of the document’s bytes, and the audit event document.annotations.exported records it.',
   },
+  'documents/[id]/rooms/export/route.ts': {
+    exempt: 'renders the rooms read on a plan as an Excel room list (numbers, names, areas, printed stamps); none of the document’s bytes.',
+  },
   'projects/[id]/annotations/export/route.ts': {
     exempt: 'renders the open Anmerkungen of a project’s documents and their threads as one Protokoll; none of a document’s bytes, and the audit event project.annotations.exported records it.',
   },

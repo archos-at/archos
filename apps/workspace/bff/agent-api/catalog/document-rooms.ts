@@ -45,10 +45,8 @@ export const documentRoomOperations = [
     domain: 'review',
     summary: 'Export the rooms read on a PDF drawing as an Excel room list',
     description:
-      'The rooms read on the current version, or on one `page`, as an xlsx room list: storey, page, number, name, area with its ' +
-      'interval, the printed stamp and whether the area agrees with it, scale, outline basis, version and status. Balconies, ' +
-      'loggias and terraces are totalled apart; rooms of a page whose scale changed since its reading are marked and left out ' +
-      'of the totals. Refused while no page is read (409, `not-read`): read one with document-rooms-read first.',
+      'The rooms read on the current version, or one `page`, as an xlsx room list with areas, stamps, storeys and totals ' +
+      '(outdoor rooms apart, rooms of a changed scale left out). Refused while no page is read (409, `not-read`).',
     method: 'GET',
     path: '/api/documents/[id]/rooms/export',
     params: documentParams,

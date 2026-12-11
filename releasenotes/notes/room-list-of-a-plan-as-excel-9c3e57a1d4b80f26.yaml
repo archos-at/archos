@@ -3,11 +3,8 @@
 # date: 2026-12-10
 features:
   - |
-    The rooms read on a plan can be exported as an Excel room list: each
-    room with its storey, number, name and area, the range the area lies in,
-    the stamp printed in the room and whether the area agrees with it, the
-    scale, whether the outline was corrected by hand, and the version of the
-    plan. The total adds up the areas as shown; balconies, loggias and
-    terraces get a total of their own, and rooms without an area are
-    counted. Rooms on a page whose scale changed since it was read are
-    marked out of date and left out of the total.
+    The rooms read on a plan export as an Excel room list: storey, number,
+    name, area and its range, the printed stamp and whether the area agrees
+    with it, scale and plan version. Balconies, loggias and terraces get a
+    total of their own, and rooms on a page whose scale changed since the
+    reading are marked and left out of the totals.
