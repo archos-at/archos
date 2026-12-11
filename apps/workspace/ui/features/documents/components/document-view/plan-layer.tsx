@@ -36,7 +36,7 @@ export interface PlanLayerProps {
 }
 
 export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
-  const calibration = useReviewCalibration(review, { eager: review.tape.available })
+  const calibration = useReviewCalibration(review, { eager: review.canMeasure })
   const { refresh } = review.tape
   useEffect(() => {
     refresh()
@@ -193,10 +193,12 @@ export function PlanMeasure({
   review,
   page,
   calibration,
+  lead = null,
 }: {
   review: DocumentReview
   page: number
   calibration: ReviewCalibration
+  lead?: ReactNode
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { tape } = review
@@ -218,6 +220,7 @@ export function PlanMeasure({
             page={shownPage}
             estimatedRatio={pageWideRatio(tape.scaleOf(shownPage))}
             label={t('review.measure.checkScale')}
+            lead={lead}
           />
         </FloatingToolbar>
       )}

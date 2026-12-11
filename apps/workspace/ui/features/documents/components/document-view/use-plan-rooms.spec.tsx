@@ -1,0 +1,170 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@/test-utils'
+import { NO_ROOM_TOTALS, roomTotals } from '@/lib/document-rooms/room-facts'
+import type { RoomPageView, RoomsListResponse } from '@/lib/document-rooms/wire'
+import { KITCHEN, LIVING, measurement, read, room, square } from './plan-rooms.fixtures'
+import { usePlanRooms } from './use-plan-rooms'
+
+vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics/posthog')>()),
+  capturePosthog: vi.fn(),
+}))
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+const REVIEW = { tool: 'select' as const, draft: null, selectedId: null, select: () => {}, setDraft: () => {} }
+const SEE_PASSED_MS = 500
+
+const json = (body: unknown, status = 200): Response =>
+  ({ ok: status < 400, status, json: async () => body }) as Response
+
+const listing = (pages: RoomPageView[], versionId = 'ver-1'): Response =>
+  json({ versionId, nextCursor: null, canCorrect: true, pages, totals: roomTotals(pages) } satisfies RoomsListResponse)
+
+function later<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+/** Answers each request with `answer`, and records it as `METHOD url`. */
+function api(answer: (method: string, url: string) => Response | Promise<Response>): string[] {
+  const sent: string[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const method = init?.method ?? 'GET'
+    sent.push(`${method} ${url}`)
+    return answer(method, url)
+  })
+  return sent
+}
+
+interface Props {
+  documentId: string
+  enabled?: boolean
+  calibrations?: { id: string }[]
+}
+
+function planRooms(initialProps: Props) {
+  return renderHook(
+    ({ documentId, enabled = true, calibrations = [] }: Props) =>
+      usePlanRooms({
+        documentId,
+        enabled,
+        review: REVIEW,
+        calibrations,
+        me: 'user_me',
+        narrow: false,
+        details: () => {},
+        planFocus: null,
+      }),
+    { initialProps }
+  )
+}
+
+const pass = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+
+describe('the rooms of one document', () => {
+  it('drops a correction that answers after another document opened', async () => {
+    const patched = later<Response>()
+    const sent = api((method, url) => {
+      if (method === 'PATCH') return patched.promise
+      return url.startsWith('/api/documents/doc-2/') ? listing([read([LIVING])], 'ver-2') : listing([read([KITCHEN])])
+    })
+    const { result, rerender } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+
+    act(() => result.current.correct(KITCHEN, square(0.05, 0.1, 0.3)))
+    rerender({ documentId: 'doc-2' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms.map((shown) => shown.id)).toEqual(['room-2']))
+
+    const before = sent.length
+    patched.resolve(json({ room: { ...KITCHEN, revision: 2 } }))
+    await pass(50)
+    expect(sent.slice(before)).toEqual([])
+    expect(result.current.pageOf(1)?.rooms.map((shown) => shown.id)).toEqual(['room-2'])
+    expect(result.current.saving).toBeNull()
+  })
+
+  it('shows no rooms, totals or corrections while an older revision is on the stage, and reads them again back on the current one', async () => {
+    const sent = api(() => listing([read([KITCHEN])]))
+    const { result, rerender } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+    act(() => result.current.select(KITCHEN))
+
+    rerender({ documentId: 'doc-1', enabled: false })
+    expect(result.current.pages).toEqual([])
+    expect(result.current.pageOf(1)).toBeNull()
+    expect(result.current.selected).toBeNull()
+    expect(result.current.canCorrect).toBe(false)
+    expect(result.current.totals).toEqual(NO_ROOM_TOTALS)
+
+    rerender({ documentId: 'doc-1', enabled: true })
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+    expect(sent.filter((call) => call.startsWith('GET'))).toHaveLength(2)
+  })
+
+  it('reads a page once more when its scale was set while the page was read', async () => {
+    const first = later<Response>()
+    let reads = 0
+    api((method) => {
+      if (method !== 'POST') return listing([])
+      reads += 1
+      return reads === 1 ? first.promise : listing([read([KITCHEN])])
+    })
+    const { result, rerender } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(reads).toBe(1))
+
+    rerender({ documentId: 'doc-1', calibrations: [{ id: 'cal-1' }] })
+    await pass(SEE_PASSED_MS)
+    first.resolve(listing([{ ...read([KITCHEN]), stale: true }]))
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() => expect(result.current.pageOf(1)?.stale).toBe(false))
+  })
+
+  it('reads a page again on the next look once its reading failed', async () => {
+    let reads = 0
+    api((method) => {
+      if (method !== 'POST') return listing([])
+      reads += 1
+      return reads === 1 ? listing([{ ...read([]), state: 'failed', reason: 'The engine is away' }]) : listing([read([KITCHEN])])
+    })
+    const { result } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
+
+    act(() => result.current.see(1))
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+  })
+
+  it('draws no scale from the rooms of a page read before its scale changed', async () => {
+    const estimated = (value: number) => measurement(value, { scaleState: 'estimated' })
+    const offByScale = [
+      room({ measurement: estimated(20), printedArea: '20,52 m²' }),
+      room({ id: 'room-2', points: square(0.5, 0.1, 0.4), measurement: estimated(30), printedArea: '30,79 m²' }),
+      room({ id: 'room-3', points: square(0.1, 0.6, 0.2), measurement: estimated(12), printedArea: '12,31 m²' }),
+    ]
+    api((method) => (method === 'POST' ? later<Response>().promise : listing([{ ...read(offByScale), stale: true }])))
+    const { result } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.stale).toBe(true))
+    expect(result.current.doubtOn(1)).toEqual({ kind: 'sure' })
+  })
+
+  it('brings a room without an outline into view at its label', () => {
+    api(() => listing([]))
+    const { result } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.show(room({ points: [], labelAt: [0.6, 0.7], measurement: null })))
+    expect(result.current.focus).toMatchObject({ page: 1, x: 0.6, y: 0.7 })
+  })
+})

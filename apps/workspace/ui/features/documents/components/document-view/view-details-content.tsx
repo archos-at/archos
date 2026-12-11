@@ -4,7 +4,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
-import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, Sparkles, SquareDashed } from 'lucide-react'
+import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ClampedText } from '@/components/ui/clamped-text'
 import { InspectorGroup, InspectorRow, InspectorSection } from '@/components/ui/inspector-group'
@@ -33,6 +33,7 @@ import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { RevisionCompareRow } from '../revision-compare-row'
 import { isFindable } from '../../lib/in-flight-wording'
+import { RoomsDetails } from './rooms-table'
 import type { DocumentViewState } from './use-document-view-state'
 
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
@@ -155,6 +156,10 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 className={cn(showIndexedHeading && 'mt-5')}
               />
 
+              {reviewEnabled && state.holdsDrawing && (
+                <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
+              )}
+
               {reviewEnabled && (
                 <AnnotationsSummary
                   review={review}
@@ -169,23 +174,6 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   protocol={exportMenuFor(review.annotations, file.id, state.protocolFiling)}
                   className="mt-5"
                 />
-              )}
-
-              {state.takesRooms && (
-                <InspectorSection label={t('preview.drawingTools.room')} icon={SquareDashed} className="mt-5" data-testid="document-details-rooms">
-                  <InspectorGroup>
-                    <Item className="gap-2.5 px-3 py-2 hover:bg-transparent">
-                      <ItemContent>
-                        <ItemDescription className="text-meta">{t('preview.drawingTools.hint.room')}</ItemDescription>
-                      </ItemContent>
-                      <ItemActions>
-                        <Button type="button" variant="secondary" size="sm" data-testid="document-details-take-room" data-attr="drawing-room-open" onClick={state.takeRoom}>
-                          {t('preview.drawingTools.takeRoom')}
-                        </Button>
-                      </ItemActions>
-                    </Item>
-                  </InspectorGroup>
-                </InspectorSection>
               )}
 
               {isPhoto && projectId && !isHeld && (

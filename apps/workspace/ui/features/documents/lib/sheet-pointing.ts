@@ -7,7 +7,9 @@ export interface PageSize {
   height: number
 }
 
-function inside([x, y]: PagePoint, polygon: readonly PagePoint[]): boolean {
+type Corner = readonly [number, number]
+
+export function inside([x, y]: Corner, polygon: readonly Corner[]): boolean {
   let hit = false
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
     const [xi, yi] = polygon[i]
@@ -17,7 +19,7 @@ function inside([x, y]: PagePoint, polygon: readonly PagePoint[]): boolean {
   return hit
 }
 
-function polygonArea(polygon: readonly PagePoint[]): number {
+export function polygonArea(polygon: readonly Corner[]): number {
   let sum = 0
   for (let i = 0; i < polygon.length; i += 1) {
     const [x0, y0] = polygon[i]
@@ -42,7 +44,7 @@ export function roomAt(found: TapeRooms | null, at: PagePoint): number | null {
   return best
 }
 
-export function boundsOf(points: readonly PagePoint[]): ShareBox {
+export function boundsOf(points: readonly Corner[]): ShareBox {
   const xs = points.map(([x]) => x)
   const ys = points.map(([, y]) => y)
   const left = Math.min(...xs)

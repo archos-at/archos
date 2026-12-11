@@ -97,12 +97,54 @@ export async function listRoomsOfPages(
       )
       .orderBy(asc(documentRooms.page), asc(documentRooms.position))
   )
-  const corrections = await activeCorrections(
-    version,
-    rooms.map(({ room }) => room.id),
-    reader
-  )
+  const corrections = await correctionsOfVersion(version, reader)
   return rooms.map(({ room }) => ({ room, correction: corrections.get(room.id) ?? null }))
+}
+
+export async function listReadRoomsOfVersion(version: RoomVersion, reader: DocumentReader): Promise<StoredRoom[]> {
+  const db = getDb()
+  const rooms = await withTenant({ organizationId: version.organizationId }, () =>
+    db
+      .select({ room: documentRooms })
+      .from(documentRooms)
+      .innerJoin(documentRoomPages, eq(documentRoomPages.id, documentRooms.pageId))
+      .innerJoin(documents, eq(documents.id, documentRooms.documentId))
+      .where(
+        and(
+          eq(documentRooms.organizationId, version.organizationId),
+          eq(documentRooms.documentId, version.documentId),
+          eq(documentRooms.versionId, version.versionId),
+          eq(documentRoomPages.state, 'read'),
+          eq(documentRooms.generation, documentRoomPages.roomsGeneration),
+          visible(version, reader)
+        )
+      )
+      .orderBy(asc(documentRooms.page), asc(documentRooms.position))
+  )
+  if (rooms.length === 0) return []
+  const corrections = await correctionsOfVersion(version, reader)
+  return rooms.map(({ room }) => ({ room, correction: corrections.get(room.id) ?? null }))
+}
+
+async function correctionsOfVersion(version: RoomVersion, reader: DocumentReader): Promise<Map<string, DocumentRoomCorrectionRow>> {
+  const db = getDb()
+  const rows = await withTenant({ organizationId: version.organizationId }, () =>
+    db
+      .selectDistinctOn([documentRoomCorrections.roomId], { row: documentRoomCorrections })
+      .from(documentRoomCorrections)
+      .innerJoin(documents, eq(documents.id, documentRoomCorrections.documentId))
+      .where(
+        and(
+          eq(documentRoomCorrections.organizationId, version.organizationId),
+          eq(documentRoomCorrections.documentId, version.documentId),
+          eq(documentRoomCorrections.versionId, version.versionId),
+          isNull(documentRoomCorrections.revertedAt),
+          visible(version, reader)
+        )
+      )
+      .orderBy(documentRoomCorrections.roomId, desc(documentRoomCorrections.createdAt), desc(documentRoomCorrections.id))
+  )
+  return new Map(rows.map(({ row }) => [row.roomId, row]))
 }
 
 async function activeCorrections(

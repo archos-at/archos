@@ -12,7 +12,7 @@ import type { ViewLayout } from './view-layout'
 
 export const MIN_FRAME = 0.012
 
-const PRESSES = 'button, a, input, textarea, select, [role="button"], [role="dialog"]'
+const PRESSES = 'button, a, input, textarea, select, [role="button"], [role="dialog"], [data-zoom-tap="off"]'
 
 const NEUTRAL_FRAME: CSSProperties = { backgroundColor: 'color-mix(in oklch, var(--paper-ink) 6%, transparent)' }
 

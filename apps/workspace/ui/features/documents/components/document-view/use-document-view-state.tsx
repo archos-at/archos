@@ -20,6 +20,7 @@ import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool } from './use-plan-marks'
+import { usePlanRooms } from './use-plan-rooms'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
 import { reviewFilesHref } from '../../lib/open-review'
@@ -231,6 +232,19 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     layout,
     onAsk: askAbout,
   })
+  const readTypes = file.contentTypes
+  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
+  const rooms = usePlanRooms({
+    documentId: file.id,
+    enabled: reviewEnabled && review.load === 'ready' && review.canMeasure && review.revisions.isCurrent && holdsDrawing,
+    review,
+    calibrations: calibration.calibrations,
+    me: review.me,
+    narrow,
+    details: setDetailsOpen,
+    planFocus: plan.focus,
+    dropFrame: frame.stepBack,
+  })
   const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
   const modelLinkRoute = useMemo<ModelLinkRoute>(
     () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),
@@ -261,6 +275,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const { arm, bring, inHand, stepBack: planStepBack } = plan
   const { stepBack: frameStepBack, dropHeld } = frame
   const { stepBack: modelStepBack, openTool } = model
+  const { stepBack: roomsStepBack } = rooms
   const stepBack = useCallback((): boolean => {
     const inDetails = focusInDetails()
     if (detailsOpen && !calibration.setting && (narrow || inDetails)) {
@@ -268,11 +283,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       else setDetailsOpen(false)
       return true
     }
-    if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || dropHeld()) return true
+    if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || roomsStepBack() || dropHeld()) return true
     if (!detailsOpen) return false
     setDetailsOpen(false)
     return true
-  }, [calibration.setting, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, setDetailsOpen])
+  }, [calibration.setting, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -300,8 +315,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
   const toolInHand = inHand
-  const readTypes = file.contentTypes
-  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
   const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
   const takeRoom = useCallback(() => {
     if (narrow) setDetailsOpen(false)
@@ -469,6 +482,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     calibration,
     plan,
+    rooms,
     frame,
     answer,
     askAbout,
@@ -478,6 +492,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     planTools,
     takeRoom,
     takesRooms,
+    holdsDrawing,
     toolInHand,
     showMark,
     markLinkBase,
