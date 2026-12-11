@@ -8,6 +8,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { DocumentView } from './document-view'
 import { mockFile } from './document-view.fixtures'
+import { mark } from './document-view-marks.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -36,10 +37,11 @@ vi.mock('next/navigation', () => ({
 const json = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response
 
-function serve({ canAnnotate = true, canMeasure = false, thread = 200 } = {}) {
+function serve({ canAnnotate = true, canMeasure = false, thread = 200, created = mark() } = {}) {
   const threads: string[] = []
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.endsWith('/annotations') && init?.method === 'POST') return json({ annotation: created }, 201)
     if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate, canMeasure })
     if (url.endsWith('/thread')) {
       threads.push(url)
@@ -349,6 +351,19 @@ describe('the frame, as the review found it should behave', () => {
 
     expect(await screen.findByTestId('review-draft-region')).toBeInTheDocument()
     expect(framed('annotated', 'word')).toHaveLength(1)
+  })
+
+  it('hands the focus to the new pin once „Place" sets the mark in the sheet beside a chat', async () => {
+    serve({ created: mark({ id: 'ann-new', shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.1, body: 'Brüstung prüfen' }) })
+    render(view({ placement: 'beside' }))
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(within(await screen.findByTestId('plan-frame-offer')).getByRole('button', { name: 'Annotation' }))
+    const sheet = await screen.findByTestId('review-card-sheet')
+    fireEvent.change(within(sheet).getByTestId('review-draft-body'), { target: { value: 'Brüstung prüfen' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Place' }))
+
+    await waitFor(() => expect(within(screen.getByTestId('review-card-sheet')).getByTestId('review-thread')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('review-pin')).toHaveFocus())
   })
 
   it('steps back the tool before a frame held for the chat, and gives the focus back to the plan', async () => {
