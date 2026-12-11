@@ -13,6 +13,7 @@ import {
   openReviewAt,
   reviewFilesHref,
   reviewHrefAt,
+  setReviewParams,
   showDocumentBeside,
   withBack,
   withReviewBack,
@@ -85,7 +86,16 @@ describe('the review in the url', () => {
       tool: 'point',
       spot: null,
       back: null,
+      changes: false,
     })
+  })
+
+  it('reads the change list a new Fassung’s inbox row asks for, and drops it once the review takes a mark', () => {
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&changes=1`)).changes).toBe(true)
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&changes=1`)).changes).toBe(false)
+    const params = setReviewParams(new URLSearchParams(`doc=${DOC}&review=1&changes=1`), { documentId: DOC, annotationId: 'ann-2' }, { withDocument: false })
+    expect(params.toString()).toBe(`doc=${DOC}&review=1&mark=ann-2`)
+    expect(clearReviewParams(new URLSearchParams(`doc=${DOC}&review=1&changes=1`)).toString()).toBe(`doc=${DOC}`)
   })
 
   it('reads a spot on a page, and nothing from one off the page', () => {

@@ -82,8 +82,9 @@ export async function readRevisionLinkNames(ref: CollectionFileRef): Promise<Rev
   return links.byName.get(ref.filename) ?? null
 }
 
-export async function refreshRevisionLinkNames(collectionName: string): Promise<void> {
-  await listFresh(collectionName)
+/** Reads the collection's links again; false when the document service could not be read. */
+export async function refreshRevisionLinkNames(collectionName: string): Promise<boolean> {
+  return (await listFresh(collectionName)) !== null
 }
 
 export const REVISION_LINK_SOURCES = ['upload', 'plan', 'details'] as const

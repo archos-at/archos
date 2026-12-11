@@ -60,7 +60,8 @@ export const sheetRevisionOperations = [
     links: 'document',
     summary: 'Read whether a document looks like the next revision of another',
     description:
-      'The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`) and ' +
+      'The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; ' +
+      '`upload` when the person chose it at the upload and that link did not go through) and ' +
       'the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.',
     method: 'GET',
     path: '/api/documents/[id]/revision-question',

@@ -2,7 +2,6 @@ import { inArray, sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { documents } from './documents'
 
-/** The highest number a document's Anmerkungen reached, written before any of them is removed. */
 export const annotationNumberFloors = pgTable(
   'annotation_number_floors',
   {

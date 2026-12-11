@@ -201,6 +201,16 @@ describe('a mark’s date and its Zuständige', () => {
     ])
   })
 
+  it('gives a change a comparison wrote neither a Zuständige nor a date, so no reminder ever names its number', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, kind: 'change', number: 1_000_001, assigneeUserId: null, dueOn: null })
+
+    await expect(updateAnnotation('doc_1', 'ann_1', { dueOn: '2026-10-31' }, { run })).rejects.toMatchObject({ status: 422 })
+    await expect(updateAnnotation('doc_1', 'ann_1', { assigneeUserId: 'user_ben' }, { run })).rejects.toMatchObject({ status: 422 })
+
+    expect(updateDocumentAnnotation).not.toHaveBeenCalled()
+    expect(await rows()).toEqual([])
+  })
+
   it('tells nobody about a date on a mark without a Zuständige, or the Zuständige’s own change', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, assigneeUserId: null })
     await updateAnnotation('doc_1', 'ann_1', { dueOn: '2026-10-31' }, { run })

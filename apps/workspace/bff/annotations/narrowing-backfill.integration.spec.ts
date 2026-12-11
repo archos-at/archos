@@ -175,8 +175,19 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
     expect(Object.values(moved).every((count) => count === 0)).toBe(true)
   }, 60_000)
 
+  it('keeps a discussed change as an Anmerkung under the next Anmerkung number, not its change number', async () => {
+    const kept = await rows<{ id: string; number: number }>(
+      sql`SELECT id, number FROM document_annotations WHERE id IN (${ids.discussed!}, ${ids.discussedLinked!}) ORDER BY number`
+    )
+    expect(kept.map((row) => row.number)).toEqual([4, 5])
+    const [floor] = await rows<{ floor: number }>(sql`SELECT floor FROM annotation_number_floors WHERE document_id = ${documentId}`)
+    expect(floor!.floor).toBe(5)
+  })
+
   it('never gives a removed number again', async () => {
-    const [highest] = await rows<{ number: number }>(sql`SELECT max(number)::int AS number FROM document_annotations WHERE document_id = ${documentId}`)
+    const [highest] = await rows<{ number: number }>(
+      sql`SELECT max(number)::int AS number FROM document_annotations WHERE document_id = ${documentId} AND kind <> 'change'`
+    )
     await fixtures.platform('remove the highest Anmerkung', sql`DELETE FROM document_annotations WHERE document_id = ${documentId} AND number = ${highest!.number}`)
 
     const [next] = await repo.insertDocumentAnnotations({

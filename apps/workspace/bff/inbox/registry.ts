@@ -343,6 +343,9 @@ export const MARK_ANCHORED_INBOX_TYPES: readonly InboxItemType[] = INBOX_ITEM_TY
 
 export const PROPOSAL_ANCHORED_INBOX_TYPES: readonly InboxItemType[] = ['agent.proposal_waiting', 'office_shelf.norm_suggested']
 
+/** The rows telling of a new Fassung: they open it with its change list, and opening it reads them. */
+export const REVISION_INBOX_TYPES: readonly InboxItemType[] = ['document.new_revision', 'document.fire_rating_changed']
+
 export const PLATFORM_INBOX_PERMISSION = PLATFORM_PERMISSIONS.settingsView
 
 export function inboxTypeDefinition(type: string): InboxTypeDefinition {

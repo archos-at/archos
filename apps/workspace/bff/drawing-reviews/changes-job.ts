@@ -11,7 +11,6 @@ import {
 import { carryOnArrival, type Arrival, type ComparedPage } from '@/lib/annotations/carry-on-arrival'
 import { tellNewRevision } from '@/lib/documents/revision-told'
 import type { RevisionFound } from './changes-queue'
-import { sheetNumberFloor } from '@/lib/annotations/sheet-number-floor'
 import { isOpenItem } from '@/lib/annotations/types'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -152,7 +151,7 @@ async function settle(
 /** The open items that asked the older revision for something: the new revision answers them, it does not list them again. */
 export function askedOf(marks: readonly AnnotationRecord[], newerVersionId: string | null): AnnotationRecord[] {
   return marks.filter(
-    (mark) => isOpenItem(mark) && mark.kind !== 'change' && (newerVersionId === null || (mark.versionId ?? null) !== newerVersionId)
+    (mark) => isOpenItem(mark) && (newerVersionId === null || (mark.versionId ?? null) !== newerVersionId)
   )
 }
 
@@ -245,7 +244,6 @@ async function writeItems(
     authorKind: AGENT_KIND,
     createdBy: session.userId,
     marks,
-    numberFloor: await sheetNumberFloor(session.organizationId, revisions.earlierDocumentIds),
   })
   return rows.map((row) => row.id)
 }

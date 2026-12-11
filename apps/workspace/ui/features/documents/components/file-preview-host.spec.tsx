@@ -107,6 +107,7 @@ describe('FilePreviewHost', () => {
     )
     expect(view.mounts).toBe(1)
     expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'parked')
+    expect(view.props.visible).toBe(false)
 
     nav.pathname = '/app/projects/p1/chat'
     rerender(
@@ -117,6 +118,7 @@ describe('FilePreviewHost', () => {
 
     expect(view.mounts).toBe(1)
     expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'peek')
+    expect(view.props.visible).toBe(true)
     expect(screen.getByRole('complementary')).toBeInTheDocument()
     expect(screen.getByText('chat transcript')).toBeVisible()
   })

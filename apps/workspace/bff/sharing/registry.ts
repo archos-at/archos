@@ -48,6 +48,8 @@ export interface ResourceProbe {
 export interface DeepLinkOptions {
   anchorId?: string
   markId?: string
+  /** Open the document's review with its change list: what a new Fassung changed. */
+  changes?: boolean
   projectId?: string | null
   collectionName?: string | null
 }
@@ -174,7 +176,11 @@ const documentDescriptor: ShareableDescriptor = {
   listIdsInProject: (projectId, organizationId) => listDocumentIdsForProject(projectId, organizationId),
   deepLink: (resourceId, options) => {
     const doc = encodeURIComponent(resourceId)
-    const review = options?.markId ? `&review=1&mark=${encodeURIComponent(options.markId)}` : ''
+    const review = options?.markId
+      ? `&review=1&mark=${encodeURIComponent(options.markId)}`
+      : options?.changes
+        ? '&review=1&changes=1'
+        : ''
     if (options?.projectId) return `/app/projects/${encodeURIComponent(options.projectId)}/files?doc=${doc}${review}`
     const personal = options?.collectionName ? isPersonalShelfCollectionName(options.collectionName) : false
     return `${personal ? '/app/personal-shelf' : '/app/office-shelf'}?doc=${doc}${review}`

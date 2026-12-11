@@ -446,7 +446,7 @@ describe('what the uploader chose is written on the row, for the declaration to 
 
     await uploadDocument(session, { ...makeInput({ name: 'Grundriss_EG_Index_C.pdf' }), revisionOf: OLDER_ID }, REQUEST)
 
-    expect(rowMetadata()).toEqual({ filingChoice: { revisionOfId: OLDER_ID }, ingestContentHash: HASH })
+    expect(rowMetadata()).toEqual({ filingChoice: { revisionOfId: OLDER_ID, chosenAt: expect.any(String) }, ingestContentHash: HASH })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'document.uploaded', metadata: expect.objectContaining({ revisionOf: OLDER_ID }) }),
     )
