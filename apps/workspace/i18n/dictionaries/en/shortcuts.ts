@@ -24,7 +24,7 @@ export const shortcuts = {
       search: 'Search',
       chat: 'Chat',
       files: 'Files',
-      review: 'Review',
+      review: 'In the document',
       inbox: 'Inbox',
       inboundMail: 'Project mail',
     },

@@ -1792,9 +1792,9 @@ export const files = {
     },
   },
   review: {
-    open: 'Open review',
-    openAll: 'All {count} in the review',
-    close: 'Close review',
+    open: 'Open document',
+    openAll: 'All {count} in the document',
+    close: 'Close document',
     revision: 'Revision {number}',
     nothingOpen: 'Nothing open',
     listOpen: 'Annotations: {marks}',
@@ -1840,7 +1840,7 @@ export const files = {
       ask: 'Drag a frame around the detail to ask {productName} about, with one finger',
     },
     popout: 'Open in a new window',
-    copyReviewLink: 'Copy link to the review',
+    copyReviewLink: 'Copy link to the document',
     photos: {
       add: 'Add photo',
       addHint: 'Add a photo. You can also paste or drop one here.',

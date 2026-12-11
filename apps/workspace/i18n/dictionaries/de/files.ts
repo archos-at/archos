@@ -1811,9 +1811,9 @@ export const files: typeof en.files = {
     },
   },
   review: {
-    open: 'Prüfansicht öffnen',
-    openAll: 'Alle {count} in der Prüfansicht',
-    close: 'Prüfansicht schließen',
+    open: 'Dokument öffnen',
+    openAll: 'Alle {count} im Dokument',
+    close: 'Dokument schließen',
     revision: 'Fassung {number}',
     nothingOpen: 'Nichts offen',
     listOpen: 'Anmerkungen: {marks}',
@@ -1859,7 +1859,7 @@ export const files: typeof en.files = {
       ask: 'Ziehen Sie mit einem Finger einen Rahmen um das Detail, zu dem Sie {productName} fragen',
     },
     popout: 'In neuem Fenster öffnen',
-    copyReviewLink: 'Link zur Prüfansicht kopieren',
+    copyReviewLink: 'Link zum Dokument kopieren',
     photos: {
       add: 'Foto hinzufügen',
       addHint: 'Foto hinzufügen. Sie können eines auch hier einfügen oder hierher ziehen.',

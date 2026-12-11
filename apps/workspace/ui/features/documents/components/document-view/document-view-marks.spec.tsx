@@ -58,7 +58,7 @@ describe('the drawing layer is the view', () => {
     render(view())
     await screen.findByTestId('inline-annotate')
 
-    expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open document' })).toBeNull()
     expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
     expect(screen.queryByTestId('review-mode')).toBeNull()
   })

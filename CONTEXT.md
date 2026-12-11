@@ -244,8 +244,8 @@ minutes name), at most one **assignee**, optionally a due date, of which the
 assignee is reminded when it is near and when it has passed, a status, and a
 thread of comments. Its status is *triage*, *open*, *resolved* or *dismissed*.
 Today every issue is anchored to one page of one revision, at a point or a
-drawn region, and is set and discussed in the review view, the document opened
-full screen, together and live. On a building model an issue is set on a view
+drawn region, and is set and discussed in the document itself (the one view),
+together and live. On a building model an issue is set on a view
 instead of a page (*Diese Ansicht anmerken*): it keeps the camera, the cut, what
 was hidden or isolated and what was selected, by IFC GlobalId, with a picture of
 the view (a BCF viewpoint), and *Zur Ansicht* puts that view back, saying how
