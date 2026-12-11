@@ -73,7 +73,7 @@ describe('a letter in the answer text', () => {
 
   it('points at its place and opens the document beside the chat when it is not shown', async () => {
     const open = vi.fn(async () => true)
-    expect(await openAnswerPlace(target('m1', letter('doc-1', 'B'), { projectId: 'proj-1' }), openers({ open }))).toBe(true)
+    expect(await openAnswerPlace(target('m1', letter('doc-1', 'B'), { projectId: 'proj-1' }), openers({ open }))).toBeNull()
 
     expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'B', from: 'text', documentId: 'doc-1' })
     expect(useAnswerOnPlan.getState().picked).toBe('m1')
@@ -94,7 +94,7 @@ describe('a letter in the answer text', () => {
     const onOtherRevision = vi.fn()
     const place = letter('doc-1', 'A', INDEX_B)
 
-    expect(await openAnswerPlace(target('m1', place), openers({ open, onOtherRevision }))).toBe(true)
+    expect(await openAnswerPlace(target('m1', place), openers({ open, onOtherRevision }))).toBeNull()
 
     expect(onOtherRevision).toHaveBeenCalledWith(place)
     expect(open).not.toHaveBeenCalled()
@@ -111,17 +111,17 @@ describe('a letter in the answer text', () => {
     expect(useAnswerOnPlan.getState().pointed?.letter).toBe('A')
   })
 
-  it('decides a letter that names no Fassung by when it was answered, as the plan draws it', async () => {
+  it('decides a letter that names no Fassung by when it was answered, as the plan draws it, and says it cannot tell which it read', async () => {
     preview.file = { id: 'doc-1' }
     showAnswersOn('doc-1', SHOWING_C)
     const onOtherRevision = vi.fn()
     const place = letter('doc-1', 'A')
 
-    expect(await openAnswerPlace(target('m1', place, { answeredAt: ON_C }), openers({ onOtherRevision }))).toBe(true)
+    expect(await openAnswerPlace(target('m1', place, { answeredAt: ON_C }), openers({ onOtherRevision }))).toBeNull()
     expect(useAnswerOnPlan.getState().pointed?.letter).toBe('A')
 
     useAnswerOnPlan.setState({ picked: 'm0', pointed: null })
-    expect(await openAnswerPlace(target('m2', place, { answeredAt: BEFORE_C }), openers({ onOtherRevision }))).toBe(false)
+    expect(await openAnswerPlace(target('m2', place, { answeredAt: BEFORE_C }), openers({ onOtherRevision }))).toBe('revisionUnknown')
     expect(onOtherRevision).not.toHaveBeenCalled()
     expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm0', pointed: null })
   })
@@ -132,7 +132,7 @@ describe('a letter in the answer text', () => {
     const onOtherRevision = vi.fn()
     const place = letter('doc-1', 'A', INDEX_B)
 
-    expect(await openAnswerPlace(target('m1', place), openers({ open, onOtherRevision }))).toBe(true)
+    expect(await openAnswerPlace(target('m1', place), openers({ open, onOtherRevision }))).toBeNull()
 
     expect(onOtherRevision).toHaveBeenCalledWith(place)
     expect(viewOpened).not.toHaveBeenCalled()
@@ -151,15 +151,15 @@ describe('a letter in the answer text', () => {
     expect(onOtherRevision).not.toHaveBeenCalled()
   })
 
-  it('says when the document did not open, for the chat to tell the person', async () => {
+  it('says the document did not open, for the chat to tell the person', async () => {
     const open = vi.fn(async () => false)
-    expect(await openAnswerPlace(target('m1', letter('gone', 'A')), openers({ open }))).toBe(false)
+    expect(await openAnswerPlace(target('m1', letter('gone', 'A')), openers({ open }))).toBe('notOpened')
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'gone', projectId: undefined, source: 'session' }))
   })
 
   it('gives the plan back the answer it showed when the document does not open', async () => {
     useAnswerOnPlan.setState({ picked: 'm2', pointed: null })
-    expect(await openAnswerPlace(target('m1', letter('gone', 'A')), openers({ open: async () => false }))).toBe(false)
+    expect(await openAnswerPlace(target('m1', letter('gone', 'A')), openers({ open: async () => false }))).toBe('notOpened')
     expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm2', pointed: null })
   })
 
@@ -168,7 +168,7 @@ describe('a letter in the answer text', () => {
     const slow = openAnswerPlace(target('m1', letter('gone', 'A')), openers({ open: () => new Promise((done) => (fail = done)) }))
     await openAnswerPlace(target('m2', letter('doc-2', 'B')), openers({ open: async () => true }))
     fail(false)
-    expect(await slow).toBe(true)
+    expect(await slow).toBeNull()
     expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm2', pointed: { messageId: 'm2', letter: 'B' } })
   })
 
@@ -206,12 +206,12 @@ describe('a letter in the answer text', () => {
     showAnswersOn('doc-1', SHOWING_C)
     const onOtherRevision = vi.fn()
 
-    expect(await openAnswerPlace(target('m2', letter('doc-1', 'B', INDEX_B)), openers({ onOtherRevision }))).toBe(true)
+    expect(await openAnswerPlace(target('m2', letter('doc-1', 'B', INDEX_B)), openers({ onOtherRevision }))).toBeNull()
     expect(onOtherRevision).toHaveBeenCalled()
     expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'A' })
 
     read()
-    expect(await first).toBe(true)
+    expect(await first).toBeNull()
     expect(wanted).toEqual([false])
   })
 
@@ -238,7 +238,7 @@ describe('a letter in the answer text', () => {
       expect(onOtherRevision).not.toHaveBeenCalled()
       showAnswersOn('doc-1', SHOWING_C)
 
-      expect(await pressed).toBe(true)
+      expect(await pressed).toBeNull()
       expect(onOtherRevision).toHaveBeenCalledWith(place)
       expect(open).not.toHaveBeenCalled()
       expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm0', pointed: null })
@@ -252,7 +252,7 @@ describe('a letter in the answer text', () => {
       const pressed = openAnswerPlace(target('m1', letter('doc-1', 'A', INDEX_C)), openers({ onOtherRevision }))
       showAnswersOn('doc-1', SHOWING_C)
 
-      expect(await pressed).toBe(true)
+      expect(await pressed).toBeNull()
       expect(onOtherRevision).not.toHaveBeenCalled()
       expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm1', pointed: { messageId: 'm1', letter: 'A' } })
       expect(listening.count).toBe(0)
@@ -268,7 +268,7 @@ describe('a letter in the answer text', () => {
       expect(onOtherRevision).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(1)
 
-      expect(await pressed).toBe(true)
+      expect(await pressed).toBeNull()
       expect(onOtherRevision).toHaveBeenCalledWith(place)
       expect(listening.count).toBe(0)
     })
@@ -280,9 +280,25 @@ describe('a letter in the answer text', () => {
       const pressed = openAnswerPlace(target('m1', letter('doc-1', 'A')), openers({ onOtherRevision }))
       await vi.advanceTimersByTimeAsync(2000)
 
-      expect(await pressed).toBe(true)
+      expect(await pressed).toBeNull()
       expect(onOtherRevision).not.toHaveBeenCalled()
       expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'A' })
+      expect(listening.count).toBe(0)
+    })
+
+    it('gives the plan back its answer and opens no dialog when the view is closed during the wait', async () => {
+      useAnswerOnPlan.setState({ picked: 'm0', pointed: null })
+      const listening = subscriptions()
+      const onOtherRevision = vi.fn()
+
+      const pressed = openAnswerPlace(target('m1', letter('doc-1', 'A', INDEX_B)), openers({ onOtherRevision }))
+      await vi.advanceTimersByTimeAsync(500)
+      preview.hidden = true
+      await vi.advanceTimersByTimeAsync(1500)
+
+      expect(await pressed).toBeNull()
+      expect(onOtherRevision).not.toHaveBeenCalled()
+      expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm0', pointed: null })
       expect(listening.count).toBe(0)
     })
 
@@ -293,7 +309,7 @@ describe('a letter in the answer text', () => {
       const pressed = openAnswerPlace(target('m1', letter('doc-1', 'A', INDEX_B)), openers({ onOtherRevision }))
       pointLater()
 
-      expect(await pressed).toBe(true)
+      expect(await pressed).toBeNull()
       expect(onOtherRevision).not.toHaveBeenCalled()
       expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm2', letter: 'B' })
       expect(listening.count).toBe(0)

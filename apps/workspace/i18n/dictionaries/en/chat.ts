@@ -281,6 +281,7 @@ export const chat = {
     asAnnotationNotAllowed: 'You may not set annotations on this document.',
     asAnnotationNotRead: 'The answer could not be read as an annotation. Try again in a moment.',
     placeNotOpened: 'The plan this place is on could not be opened.',
+    placeRevisionUnknown: 'This answer does not say which revision it read this place on.',
     share: 'Share answer',
     shareTitle: 'Answer from {productName}',
   },

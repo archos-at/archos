@@ -913,7 +913,7 @@ describe('getDocumentStatus', () => {
     expect(countDrawingPages).toHaveBeenCalledWith(session.organizationId, projectDoc.id, expect.anything())
   })
 
-  it('names the current Fassung as the revision list marks it, never the open draft', async () => {
+  it('names the current Fassung as the document publishes it, else as the revision list marks it, never the open draft', async () => {
     const issued = (id: string, versionNumber: number, state: IssuedRevisionState['state']): IssuedRevisionState => ({ id, versionNumber, state })
     const rows = [issued('v3', 3, 'published'), issued('v2', 2, 'superseded'), issued('v1', 1, 'superseded')]
     const statusWith = async (publishedVersionId: string | null, issuedRows: IssuedRevisionState[]) => {
@@ -924,6 +924,7 @@ describe('getDocumentStatus', () => {
     }
 
     expect(await statusWith('v3', rows)).toBe('v3')
+    expect(await statusWith('v2', rows)).toBe('v2')
     expect(await statusWith(null, rows)).toBe('v3')
     expect(await statusWith(null, [])).toBeNull()
     expect(listIssuedRevisionStates).toHaveBeenCalledWith(session.organizationId, projectDoc.id)

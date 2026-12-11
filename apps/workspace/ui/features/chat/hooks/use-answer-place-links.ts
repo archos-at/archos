@@ -29,10 +29,8 @@ export interface AnswerPlaceLinksState {
 
 interface RevisionShown {
   place: PagePlace
-  opener: HTMLElement | null
+  opener: HTMLElement
 }
-
-const focused = (): HTMLElement | null => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 
 export function useAnswerPlaceLinks({
   messageId,
@@ -56,13 +54,13 @@ export function useAnswerPlaceLinks({
   )
   const links = useMemo(() => {
     if (!settled) return undefined
-    const open = (id: string, at: Date) => (letter: string) => {
+    const open = (id: string, at: Date) => (letter: string, opener: HTMLElement) => {
       const place = letters.get(letter)
       if (!place) return
-      const opener = focused()
       const onOtherRevision = (other: AnswerLetter) => setRevision({ place: pagePlaceOf(other), opener })
-      void openAnswerPlace({ messageId: id, answeredAt: at, place, projectId }, { onOtherRevision }).then((opened) => {
-        if (!opened) toast.error(t('answerActions.placeNotOpened'))
+      void openAnswerPlace({ messageId: id, answeredAt: at, place, projectId }, { onOtherRevision }).then((notShown) => {
+        if (notShown === 'notOpened') toast.error(t('answerActions.placeNotOpened'))
+        if (notShown === 'revisionUnknown') toast.info(t('answerActions.placeRevisionUnknown'))
       })
     }
     return {

@@ -310,7 +310,7 @@ describe('any table', () => {
 })
 
 describe(':place in an answer about a plan', () => {
-  it('points at its place on the plan when the answer is about a plan, and lights up when the plan points back', () => {
+  it('points at its place on the plan when the answer is about a plan, handing over the pressed letter, and lights up when the plan points back', () => {
     const open = vi.fn()
     const letters = (lit: { letter: string; key: number } | null) => (
       <AnswerDataProvider value={{ places: { lit, has: () => true, open } }}>
@@ -318,8 +318,9 @@ describe(':place in an answer about a plan', () => {
       </AnswerDataProvider>
     )
     const { rerender } = render(letters(null))
-    screen.getByRole('button', { name: 'Show place B in the document' }).click()
-    expect(open).toHaveBeenCalledWith('B')
+    const letterB = screen.getByRole('button', { name: 'Show place B in the document' })
+    letterB.click()
+    expect(open).toHaveBeenCalledWith('B', letterB)
     expect(screen.getByRole('button', { name: 'Show place A in the document' })).toHaveAttribute('aria-pressed', 'false')
 
     rerender(letters({ letter: 'A', key: 1 }))
@@ -336,8 +337,9 @@ describe(':place in an answer about a plan', () => {
         </AnswerDataProvider>
       </div>
     )
-    screen.getByRole('button', { name: 'Show place A in the document' }).click()
-    expect(open).toHaveBeenCalledWith('A')
+    const letterA = screen.getByRole('button', { name: 'Show place A in the document' })
+    letterA.click()
+    expect(open).toHaveBeenCalledWith('A', letterA)
     expect(row).not.toHaveBeenCalled()
   })
 

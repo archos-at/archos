@@ -16,6 +16,9 @@ export interface AnswerPlaceOpeners {
   open?: typeof openDocumentPeek
 }
 
+/** Why a pressed letter's place is not shown, for the chat to say. */
+export type PlaceNotShown = 'notOpened' | 'revisionUnknown'
+
 const VIEW_REPORT_WAIT_MS = 2000
 
 type Reported = PlanRevision | null | undefined
@@ -43,7 +46,7 @@ function viewReport(documentId: string, stillWanted: () => boolean): Promise<Rep
 export async function openAnswerPlace(
   { messageId, answeredAt, place, projectId }: AnswerPlaceTarget,
   { onOtherRevision, open = openDocumentPeek }: AnswerPlaceOpeners
-): Promise<boolean> {
+): Promise<PlaceNotShown | null> {
   latestPress += 1
   const press = latestPress
   const { documentId, letter, revisionId } = place
@@ -51,20 +54,24 @@ export async function openAnswerPlace(
   const key = pointAnswerPlace(messageId, letter, 'text', documentId)
   const stillWanted = () => press === latestPress && useAnswerOnPlan.getState().pointed?.key === key
   const giveBack = () => useAnswerOnPlan.setState({ picked, pointed })
-  const elsewhere = (): boolean => {
+  const elsewhere = (): PlaceNotShown | null => {
     giveBack()
-    if (!revisionId) return false
+    if (!revisionId) return 'revisionUnknown'
     onOtherRevision(place)
-    return true
+    return null
   }
   const shown = answersShownOn(documentId)
   if (shown !== undefined && !readsOn(revisionId, answeredAt, shown)) return elsewhere()
   if (isDocumentShown(documentId)) {
-    if (shown !== undefined) return true
+    if (shown !== undefined) return null
     const reported = await viewReport(documentId, stillWanted)
-    if (!stillWanted()) return true
-    if (reported === undefined) return revisionId ? elsewhere() : true
-    return readsOn(revisionId, answeredAt, reported) || elsewhere()
+    if (!stillWanted()) return null
+    if (!isDocumentShown(documentId)) {
+      giveBack()
+      return null
+    }
+    if (reported === undefined) return revisionId ? elsewhere() : null
+    return readsOn(revisionId, answeredAt, reported) ? null : elsewhere()
   }
   const beforeOpen =
     shown === undefined
@@ -75,7 +82,7 @@ export async function openAnswerPlace(
         }
       : undefined
   const opened = await open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted, beforeOpen })
-  if (opened || !stillWanted()) return true
+  if (opened || !stillWanted()) return null
   giveBack()
-  return false
+  return 'notOpened'
 }
