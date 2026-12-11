@@ -726,8 +726,9 @@ no switch and no model: the comparison is geometry only, from the two files.
    (its index before and after, its new lines) and the open marks of the older
    revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
    `not_found`); or `failed`, with its reasons (`scanned`, `axes_unread`,
-   `page_size`, `few_shared`, `points_apart`, `too_heavy`, …). A page past 35 %
-   changed is `too_different`; a sheet with no sheet before it is
+   `page_size`, `few_shared`, `points_apart`, `too_heavy`, …). A page past 15 %
+   changed (`revision_changes.REDRAWN_SHARE`) is `too_different` („eher neu
+   gezeichnet“); a question about two plans still compares up to 35 %; a sheet with no sheet before it is
    `page_missing`. Up to 400 changes per page are listed; the rest are counted
    (`left_out`).
 4. **Kept.** One `revision_comparisons` row per page pair holds that answer,
@@ -740,7 +741,14 @@ no switch and no model: the comparison is geometry only, from the two files.
    from an Anmerkung sits past that and no rerun touches it. An Anmerkung's
    change that a rerun no longer finds at its place (gone, or another change
    there) moves to 400 plus its place with its link and words, so it is never
-   lost, and a new change takes the place. Until the review panel
+   lost, and a new change takes the place. Places are matched by position,
+   not by what changed: when a rerun finds one more change earlier in reading
+   order, a linked change moves to 400 plus its place while the same change
+   comes back unlinked one place later, and the list shows it twice. The
+   engine answers the same on a retry, the only rerun of an aligned pair, so
+   this stays rare. The rerun and the backfill's copy lock the pair's
+   comparison row first, so neither writes over a link the other just set.
+   Until the review panel
    reads these rows, each change is also written as an item, shared with every
    guest of the round, numbered after the highest number the sheet's earlier
    documents gave (`sheetNumberFloor`), and written once (`found_in`,

@@ -44,6 +44,7 @@ vi.mock('@/lib/annotations/carry-place', () => ({
 }))
 vi.mock('@/lib/annotations/carry-repository', () => ({ undoInPlace: vi.fn(async () => true), undoAcross: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/annotations/attention', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/attention')>()),
   onMarksSet: vi.fn(async () => undefined),

@@ -116,6 +116,7 @@ async function copyChange(tx: DbTransaction, row: Candidate, item: ChangeRow, mo
     .select({ id: revisionComparisons.id })
     .from(revisionComparisons)
     .where(and(eq(revisionComparisons.id, moved.comparisonId), eq(revisionComparisons.organizationId, row.organization_id)))
+    .for('update')
   if (!comparison) return 'changes_unplaced'
   const [found] = await tx
     .select({

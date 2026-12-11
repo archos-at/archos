@@ -4,6 +4,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { MAX_CHANGES_PER_PAGE, revisionChanges, type NewRevisionChange, type RevisionChangeRow } from '@/lib/db/schema/revision-changes'
+import { revisionComparisons } from '@/lib/db/schema/revision-comparisons'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'createdAt' | 'updatedAt'>
@@ -31,7 +32,7 @@ const moveLinkedPastTheEnginesPlaces = (tx: DbTransaction, organizationId: strin
       )
     )
 
-/** The changes of one page pair as the engine found them this run: each kept by its place in reading order, none twice, none left from a run before; an Anmerkung's change this run no longer finds at its place moves past the engine's places, never lost. */
+/** The changes of one page pair as the engine found them this run: each kept by its place in reading order, none twice, none left from a run before; an Anmerkung's change this run no longer finds at its place moves past the engine's places, never lost. The pair's comparison row is locked first, as the backfill's copy locks it, so a link committed meanwhile is seen. */
 export async function saveChanges(
   organizationId: string,
   comparisonId: string,
@@ -40,6 +41,11 @@ export async function saveChanges(
 ): Promise<number> {
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
+      await tx
+        .select({ id: revisionComparisons.id })
+        .from(revisionComparisons)
+        .where(and(eq(revisionComparisons.id, comparisonId), eq(revisionComparisons.organizationId, organizationId)))
+        .for('update')
       await moveLinkedPastTheEnginesPlaces(tx, organizationId, comparisonId, changes, at)
       const stale = and(
         ofPair(organizationId, comparisonId),

@@ -1725,7 +1725,8 @@ What a newer Fassung changed, found once by the one engine
 ([`revisions.md`](../architecture/revisions.md#a-new-revisions-unasked-changes-are-items)).
 Expand only: the change items are still written beside these rows.
 
-**`revision_comparisons.older_page`** (≥ 1) is the older page a newer page was
+**`revision_comparisons.older_page`** (≥ 1, checked `NOT VALID`: the column is
+new and null, so no row can break it) is the older page a newer page was
 paired with, by drawing number, page order or shared text.
 **`revision_comparisons.declared`** (`jsonb`) is what the title block declares on
 that page: `{ box, index: { before, after }, lines }`.
