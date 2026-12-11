@@ -27,7 +27,7 @@ describe('the review', () => {
 
     await askAboutABox(agent)
 
-    expect(posted[0]).toEqual({ path: 'thread', body: { title: 'Grundriss.pdf · Review' } })
+    expect(posted[0]).toEqual({ path: 'thread', body: { title: 'Grundriss.pdf' } })
     expect(posted.some((entry) => entry.path === 'conversation')).toBe(false)
     expect(agent.questions()[0].conversation_id).toBe('s_thread_doc_1')
     expect(posted[1]).toEqual({

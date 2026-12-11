@@ -1723,7 +1723,7 @@ export const files = {
       'Set before the current revision arrived. The place may have moved, so it is not drawn.',
     loadError: 'Annotations could not be loaded.',
     retry: 'Try again',
-    empty: 'Put annotations right on pages and areas – for yourself, with colleagues or with {productName}.',
+    empty: 'Put annotations right on pages and areas – with colleagues or with {productName}.',
     peopleHere: '{count, plural, one {{names} is in this document right now} other {{names} are in this document right now}}',
     replies: '{count, plural, one {# reply} other {# replies}}',
     showOnPage: 'Show on the page',
@@ -1887,7 +1887,6 @@ export const files = {
       peopleFailed: 'Could not load the people. Type "@" again.',
     },
     piloti: {
-      conversationTitle: '{name} · Review',
       ask: 'Ask {productName}',
       mention: 'Mention {productName}',
       mentionHint: '{productName} answers in this thread',

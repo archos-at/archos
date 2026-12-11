@@ -1742,7 +1742,7 @@ export const files: typeof en.files = {
       'Gesetzt, bevor die aktuelle Fassung kam. Die Stelle kann sich verschoben haben, darum ist sie nicht eingezeichnet.',
     loadError: 'Anmerkungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
-    empty: 'Setzen Sie Anmerkungen direkt auf Seiten und Ausschnitte – für sich, mit Kolleg:innen oder mit {productName}.',
+    empty: 'Setzen Sie Anmerkungen direkt auf Seiten und Ausschnitte – mit Kolleg:innen oder mit {productName}.',
     peopleHere: '{count, plural, one {{names} ist gerade in diesem Dokument} other {{names} sind gerade in diesem Dokument}}',
     replies: '{count, plural, one {# Antwort} other {# Antworten}}',
     showOnPage: 'Auf der Seite zeigen',
@@ -1906,7 +1906,6 @@ export const files: typeof en.files = {
       peopleFailed: 'Die Personen konnten nicht geladen werden. Tippen Sie „@“ noch einmal.',
     },
     piloti: {
-      conversationTitle: '{name} · Prüfansicht',
       ask: '{productName} fragen',
       mention: '{productName} erwähnen',
       mentionHint: '{productName} antwortet in diesem Verlauf',

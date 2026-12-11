@@ -94,7 +94,7 @@ describe('asking the agent on the canvas', () => {
     expect(result.current.asks[0]).toMatchObject({ id: asked, status: 'thinking', backend: 'canvas', intent: 'what' })
     expect(result.current.openId).toBe(asked)
     expect(made[0].asked[0]).toMatchObject({ turnId: asked, question: { text: 'Was ist das?', region: REGION } })
-    expect(made[0].options.title).toBe('Grundriss.pdf · Review')
+    expect(made[0].options.title).toBe('Grundriss.pdf')
 
     act(() => made[0].options.onTurn(finished(asked, 'Eine Brandschutztür.')))
     expect(result.current.asks[0]).toMatchObject({ status: 'answered', view: { text: 'Eine Brandschutztür.' } })
@@ -114,7 +114,7 @@ describe('asking the agent on the canvas', () => {
     expect(second.made[0].options.conversationId).toBe('s_thread_doc_1')
     expect(second.made[0].options.conversationId).toBe(first.made[0].options.conversationId)
     expect(second.made[0].options.conversationExists).toBe(true)
-    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf · Review')
+    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf')
 
     const other = fakeClients()
     const c = hook({ createClient: other.createClient, documentId: 'doc_2' })

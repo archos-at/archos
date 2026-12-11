@@ -99,7 +99,7 @@ describe('the agent’s Rückfrage, by where it is answered', () => {
       `Antworten Sie in der Prüfansicht. Von dort erreicht Ihre Antwort ${PRODUCT_NAME}.`,
     )
     expect(inboxItemCopy(asks('review'), enT, enDictionary).body).toBe(
-      `Answer in the review. From there your answer reaches ${PRODUCT_NAME}.`,
+      `Answer in the document. From there your answer reaches ${PRODUCT_NAME}.`,
     )
   })
 
