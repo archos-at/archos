@@ -90,6 +90,14 @@ export const BATH = room({
   measurement: measurement(6.2),
 })
 
+export const failedPage = (retryInMs: number | null, extra: Partial<RoomPageView> = {}): RoomPageView => ({
+  ...read([]),
+  state: 'failed',
+  reason: 'The engine is away',
+  retryAt: retryInMs === null ? null : new Date(Date.now() + retryInMs).toISOString(),
+  ...extra,
+})
+
 export const read = (rooms: RoomView[], number = 1): RoomPageView => ({
   page: number,
   state: 'read',
@@ -99,6 +107,7 @@ export const read = (rooms: RoomView[], number = 1): RoomPageView => ({
   capped: false,
   reason: null,
   readAt: '2026-12-10T09:00:00.000Z',
+  retryAt: null,
   rooms,
 })
 
@@ -118,6 +127,8 @@ export function serve(
   rooms: RoomView[],
   {
     readOnOpen = false,
+    onOpen,
+    readHeld,
     canCorrect = true,
     conflict = false,
     totals,
@@ -125,6 +136,8 @@ export function serve(
     correctedArea,
   }: {
     readOnOpen?: boolean
+    onOpen?: RoomPageView[]
+    readHeld?: Promise<unknown>
     canCorrect?: boolean
     conflict?: boolean
     totals?: RoomTotals
@@ -132,7 +145,7 @@ export function serve(
     correctedArea?: number
   } = {}
 ): Sent[] {
-  let held: RoomPageView[] = readOnOpen ? [] : [read(rooms)]
+  let held: RoomPageView[] = onOpen ?? (readOnOpen ? [] : [read(rooms)])
   const sent: Sent[] = []
   const hold = (next: RoomView) => {
     held = held.map((page) => ({
@@ -157,6 +170,7 @@ export function serve(
     if (url.includes('/calibrations'))
       return json({ calibrations: [], nextCursor: null, versionId: 'ver-1', canCalibrate: true })
     if (url.endsWith('/rooms/read')) {
+      await readHeld
       held = [read(rooms)]
       return listed()
     }

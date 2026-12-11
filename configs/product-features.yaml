@@ -202,7 +202,7 @@ features:
       - event: report_exported
         where: {kind: [room_list]}
     agent_tools: [drawing_measure]
-    clicks: [plan-room-corner, plan-room-undo, plan-room-how-measured, plan-room-all, rooms-details-toggle, rooms-table-row, rooms-table-export, rooms-table-more, drawing-measure-open, drawing-room-open, measure-as-note, measure-discard, measure-finish-touch, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure, not-raised-earlier-show]
+    clicks: [plan-room-corner, plan-room-undo, plan-room-how-measured, plan-room-all, rooms-details-toggle, rooms-details-retry, rooms-table-row, rooms-table-export, rooms-table-more, drawing-measure-open, drawing-room-open, measure-as-note, measure-discard, measure-finish-touch, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure, not-raised-earlier-show]
   - id: docs.versions
     capability: Documents and the Ablage
     label: Fassungen vergleichen und freigeben
@@ -210,7 +210,9 @@ features:
       - event: document_release_changed
       - event: revision_compared
       - event: document_revision_linked
-    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-carried-toggle, review-carried-retry]
+      - event: revision_change_opened
+      - event: revision_change_annotated
+    clicks: [document-index-chip-changes, document-index-chip-newer, document-change-mark, document-change-row, document-changes-row-open, document-change-resolve, document-change-ask, document-change-annotate, document-change-align-open, document-change-undo-carry, revision-link-question-yes, revision-link-question-no, revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-carried-toggle, review-carried-retry]
   - id: docs.search
     capability: Documents and the Ablage
     label: Suchen

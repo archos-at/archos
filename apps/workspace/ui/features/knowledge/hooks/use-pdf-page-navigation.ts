@@ -115,11 +115,12 @@ export function usePdfPageNavigation({
       if (frame === null) frame = requestAnimationFrame(report)
     }
     frameNode.addEventListener('scroll', onScroll, { passive: true })
+    if (pagesSized) onScroll()
     return () => {
       frameNode.removeEventListener('scroll', onScroll)
       if (frame !== null) cancelAnimationFrame(frame)
     }
-  }, [doc, reportsViewport])
+  }, [doc, reportsViewport, pagesSized])
 
   return { goToPage, focusKey, focusRef, onViewportRef, reportsViewport }
 }

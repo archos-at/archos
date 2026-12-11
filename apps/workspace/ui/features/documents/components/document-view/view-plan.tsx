@@ -13,6 +13,9 @@ import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools } from './plan-tools'
+import { ChangeMarks } from './change-marks'
+import { IndexChip } from './index-chip'
+import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
 import { RoomsScaleLine, ScaleSuggestion } from './rooms-scale'
 import { PageMock } from './page-mock'
@@ -106,29 +109,42 @@ function PlanContent({
 }
 
 function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
-  const { actions, calibration, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
+  const { actions, calibration, changes, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
   const sentTo = shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)
   const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
-  const viewPage = (reported?.file === file.id ? reported.page : null) ?? sentTo ?? 1
+  if (reported !== null && reported.file !== file.id) setReported(null)
+  const reportedPage = reported?.page ?? null
+  const viewPage = reportedPage ?? sentTo ?? 1
   const { see } = rooms
-  useEffect(() => see(viewPage), [see, viewPage])
+  useEffect(() => {
+    if (reportedPage !== null) see(reportedPage)
+  }, [see, reportedPage])
   const { setDetailsOpen } = state
-  const uncover = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
+  const { close: closeChanges } = changes
+  const uncover = useCallback(() => {
+    setDetailsOpen(false)
+    closeChanges()
+  }, [closeChanges, setDetailsOpen])
   const marks: PlanLayerProps = {
     review,
     documentName: actions.name,
     canPickAssignee: state.canCollaborate,
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
-    covered: state.detailsOpen && state.layout.width !== 'wide',
+    covered: (state.detailsOpen || changes.open) && state.layout.width !== 'wide',
     uncover,
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
     drawing: state.drawing,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
+  const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
+  const marksInert = state.toolInHand !== null || review.tool !== 'select' || review.draft !== null
+  const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
+  const revisionFacts = review.revisionChanges.changes?.revision ?? null
   const pointing = review.tool === 'select' && !review.draft && !calibration.setting
   const wide = state.layout.width === 'wide'
+  const narrow = state.layout.width === 'narrow'
   if (!state.wellSeen) return <PageMock skeleton />
   return (
     <>
@@ -160,11 +176,17 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
           interactive
             ? (page) => (
                 <>
+                  <ChangeMarks page={page} changes={changes} revision={revisionFacts} inert={marksInert} />
                   <PlanPageLayer page={page} calibration={calibration} {...marks} />
                   <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={pointing} cardBeside={wide} />
                 </>
               )
             : undefined
+        }
+        stageCorner={
+          interactive && !(narrow && (measuring || asking)) ? (
+            <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+          ) : undefined
         }
         toolbarLead={
           meeting.bar ?? (
@@ -179,8 +201,10 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         controls="plan"
         searchRequest={state.searchRequest}
         stageHead={
-          state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
+          measuring ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
+          ) : asking ? (
+            <LinkQuestionLine state={state.linkQuestion} />
           ) : (
             <RoomsScaleLine
               rooms={rooms}

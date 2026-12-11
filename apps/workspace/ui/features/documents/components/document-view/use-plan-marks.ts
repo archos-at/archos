@@ -24,11 +24,13 @@ export interface PlanFocus {
 export interface PlanMarks {
   focus: PlanFocus | null
   bring: (annotationId: string) => void
+  look: (spot: Omit<PlanFocus, 'key'>, key: string) => void
   arm: (tool: PlanTool) => void
   inHand: PlanTool | null
   stepBack: () => boolean
   measureKey: (key: string) => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
+  linkedMark: string | null
 }
 
 export function usePlanMarks({
@@ -66,6 +68,7 @@ export function usePlanMarks({
     },
     [annotations, show]
   )
+  const look = useCallback((spot: Omit<PlanFocus, 'key'>, key: string) => setFocus({ ...spot, key: `${key}:${Date.now()}` }), [])
 
   const { setMode, clear, canFinish, finish, points, undo } = tape
   const inHand: PlanTool | null =
@@ -162,5 +165,6 @@ export function usePlanMarks({
     router.replace(hrefWithParams(pathname ?? '', next), { scroll: false })
   }, [enabled, linkKey, link.annotationId, selectedId, searchParams, documentId, pathname, router])
 
-  return { focus, bring, arm, inHand, stepBack, measureKey, linkedLocus }
+  const linkedMark = addressed ? link.annotationId : null
+  return { focus, bring, look, arm, inHand, stepBack, measureKey, linkedLocus, linkedMark }
 }

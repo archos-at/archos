@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
+import { layOutPdfPages, scrollPdfTo } from '@/test-utils/pdf-page-layout'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { roomTotals } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView } from '@/lib/document-rooms/wire'
@@ -10,6 +11,7 @@ import { KITCHEN, LIVING, read } from './plan-rooms.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 const link = vi.hoisted(() => ({ search: 'doc=doc-1' }))
+const layout = vi.hoisted(() => ({ ready: true }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 vi.mock('@/features/knowledge/lib/picture-page', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/knowledge/lib/picture-page')>()),
@@ -25,6 +27,8 @@ const json = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response
 
 const DRAWING = { ...mockFile, contentTypes: ['drawing'] }
+const roomsAsked = (asked: string[], page: number, documentId = 'doc-1') =>
+  asked.filter((url) => url.includes(`/documents/${documentId}/rooms?page=${page}`)).length
 
 function serve(pages: RoomPageView[] = [read([KITCHEN, LIVING])]): string[] {
   const asked: string[] = []
@@ -74,7 +78,9 @@ beforeEach(() => {
   link.search = 'doc=doc-1'
   pdf.fail = false
   pdf.pages = [{ items: [] }]
+  layout.ready = true
   restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, intersecting: true })
+  layOutPdfPages(() => layout.ready)
 })
 afterEach(() => {
   restoreLayout()
@@ -153,5 +159,39 @@ describe('the rooms in the document view', () => {
     render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
     await waitFor(() => expect(asked.some((url) => url.includes('/rooms?page=2'))).toBe(true), { timeout: 3000 })
     expect(asked.filter((url) => url.includes('/rooms?page=1'))).toEqual([])
+  })
+
+  it('reads no page before the viewer says which one it shows, then the one it says', async () => {
+    layout.ready = false
+    pdf.pages = [{ items: [] }, { items: [] }]
+    const asked = serve()
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(asked.filter((url) => url.includes('/rooms'))).toEqual([])
+
+    layout.ready = true
+    scrollPdfTo(screen.getByTestId('pdf-scroll'), 2)
+    await waitFor(() => expect(roomsAsked(asked, 2)).toBe(1), { timeout: 3000 })
+    expect(roomsAsked(asked, 1)).toBe(0)
+  })
+
+  it('reads neither the next plan nor this one again at the page this one showed before', async () => {
+    pdf.pages = [{ items: [] }, { items: [] }, { items: [] }]
+    const asked = serve()
+    const view = render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    await screen.findByTestId('plan-rooms-3', {}, { timeout: 3000 })
+    scrollPdfTo(screen.getByTestId('pdf-scroll'), 3)
+    await waitFor(() => expect(roomsAsked(asked, 3)).toBe(1), { timeout: 3000 })
+
+    layout.ready = false
+    view.rerender(<DocumentView placement="page" file={{ ...DRAWING, id: 'doc-2' }} projectId="proj-1" />)
+    await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(roomsAsked(asked, 3, 'doc-2')).toBe(0)
+    view.rerender(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(roomsAsked(asked, 3)).toBe(1)
   })
 })

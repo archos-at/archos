@@ -6,9 +6,10 @@ import { SimilarPassagesDialog } from '@/features/similar-passages'
 import { typing } from '../../lib/typing-target'
 import type { PlanMarks } from './use-plan-marks'
 import type { DocumentViewProps } from './document-view-props'
-import { useDocumentViewState } from './use-document-view-state'
+import { useDocumentViewState, type DocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
 import { ViewDetails } from './view-details'
+import { ChangePanel } from './change-panel'
 import { ViewHeader } from './view-header'
 import { ViewPlan } from './view-plan'
 import { useViewRound } from './view-round'
@@ -60,8 +61,10 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
       <div className="flex min-h-0 flex-1">
         <ViewPlan state={state} meeting={round.meeting} />
         {layout.width === 'wide' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
+        {layout.width === 'wide' && <ViewChanges state={state} side />}
       </div>
       {layout.width === 'narrow' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
+      {layout.width === 'narrow' && <ViewChanges state={state} side={false} />}
       <SimilarPassagesDialog
         request={state.similarAsk}
         source={{ src: documentFileUrl(state.file.id), fileName: state.actions.name, title: state.actions.name }}
@@ -69,6 +72,21 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
       />
       {round.dialog}
     </div>
+  )
+}
+
+function ViewChanges({ state, side }: { state: DocumentViewState; side: boolean }): JSX.Element | null {
+  if (!state.reviewEnabled) return null
+  return (
+    <ChangePanel
+      changes={state.changes}
+      review={state.review}
+      file={state.file}
+      projectId={state.scope === 'officeShelf' ? null : (state.projectId ?? null)}
+      ask={{ can: state.canAsk, beside: state.chatHosted ? state.askAbout : null }}
+      side={side}
+      onAnnotate={state.annotateChange}
+    />
   )
 }
 

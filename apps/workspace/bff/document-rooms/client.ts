@@ -52,10 +52,11 @@ export async function listRoomPages(
 export async function readRoomPage(
   documentId: string,
   page: number,
-  options: { signal?: AbortSignal; run?: RoomsFetch } = {}
+  options: { signal?: AbortSignal; run?: RoomsFetch; trigger?: 'opened' | 'retry' } = {}
 ): Promise<RoomsListResponse> {
   const run = options.run ?? fetched
-  return answered(await run(`${roomsPath(documentId)}/read`, sent('POST', { page, trigger: 'opened' }, options.signal)))
+  const trigger = options.trigger ?? 'opened'
+  return answered(await run(`${roomsPath(documentId)}/read`, sent('POST', { page, trigger }, options.signal)))
 }
 
 export async function correctRoom(

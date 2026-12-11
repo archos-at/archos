@@ -75,7 +75,8 @@ export const sheetRevisionOperations = [
     summary: 'Answer whether a document is the next revision of another',
     description:
       'Ask the person first. `yes` links every sheet of document-revision-question-get, which compares them and carries open annotations; ' +
-      '`no` refuses them and they are not asked again. `skipped` names sheets another reason kept; nothing to ask answers empty lists.',
+      '`no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, ' +
+      '`revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.',
     method: 'POST',
     path: '/api/documents/[id]/revision-question',
     params: documentParams,
