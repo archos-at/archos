@@ -125,6 +125,7 @@
                     ]
                   },
                   "kind": {
+                    "default": "defect",
                     "type": "string",
                     "enum": [
                       "hint",
@@ -550,7 +551,6 @@
                   "shape",
                   "x",
                   "y",
-                  "kind",
                   "body"
                 ],
                 "additionalProperties": false
@@ -663,6 +663,7 @@
                     ]
                   },
                   "kind": {
+                    "default": "defect",
                     "type": "string",
                     "enum": [
                       "hint",
@@ -1088,7 +1089,6 @@
                   "shape",
                   "x",
                   "y",
-                  "kind",
                   "body"
                 ],
                 "additionalProperties": false
