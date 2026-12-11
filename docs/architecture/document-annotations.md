@@ -203,16 +203,26 @@ a reader of the document, and answers what would be set: the answer's point
 (its first paragraph of prose, at most 600 characters, ending at a sentence),
 then its sources, and the first place the answer names on that document (its
 letter A, from the answer's look card), or else the place its question framed
-there, or none. A place question's answer often names no place, since the
-selected place needs no mark; the agent then keeps the frame on the look card as
-an `answer` place without a letter (`place_answer_places`). The sources name
-only the document itself, building law and the web: an Anmerkung is read by
-everyone who may open the document, and another of the office's documents the
-answer cited may be one some of them cannot open. `answer-annotation-create`
-sets it through `createAnnotation`, as the person, with the text and place the
-person edited or the draft's, kind `hint` unless the person picks `question` or
-`defect`, and refuses (422) when no place is sent and the answer has none on
-that document.
+there, or none. Places are read by `shared/cards/answer-places.ts`, the parser
+the plan draws from too: never one on an image the answer looked at, and only
+one read on the current Fassung (the item's `revision_id`, else the Fassung
+current when the answer was given). A place question's answer often names no
+place, since the selected place needs no mark; the agent then keeps the frame
+on the look card as an `answer` place without a letter (`place_answer_places`).
+The sources name only the document itself, building law and the web: an
+Anmerkung is read by everyone who may open the document, and another of the
+office's documents the answer cited may be one some of them cannot open. The
+draft also says `canSet` (the person may write the document) and `alreadySet`
+(the Anmerkung the answer already is there). `answer-annotation-create` sets it
+through `createAnnotation`, as the person, with the text and place the person
+edited or the draft's, kind `defect` unless the person picks another, and
+keeps the answer on the row (`answer_message_id`, migration 0317). It refuses,
+with the reason in `details.reason`: `no_place` and `no_text` (422) when
+neither the request nor the answer has one, `version_changed` (409) when the
+answer's places were read on another Fassung or the `versionId` sent is no
+longer current, and `already_set` (409, with `annotationId` and `number`) for a
+second set of one answer on one document, which a unique index refuses
+whatever raced it.
 
 **What PostHog counts.** Because every client passes the service, the product
 events about marks are sent there and nowhere else: `annotation_created`
@@ -641,7 +651,7 @@ same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
 word. Enter on the offer, or on any other button in the view, presses that
 button; Enter elsewhere asks. The offer stays inside its page however narrow,
 above or inside the frame when it cannot go below, and when it closes the focus
-goes back to the plan. The answer comes back onto the plan beside the chat (`document-view/plan-answer.tsx`): `usePlanAnswer` reads the shown conversation's look cards for this document (`documents/answer-places.ts`: lettered `answer` places, and `counts[].rings`), the newest answer or the one a letter was picked in, and `AnswerPlacesLayer` draws letters and rings in paper ink, a ring dashed when `unsure`. The letters point both ways through `features/chat/answer-on-plan.ts`: a letter in the text (`PlaceLetterChip`, given `AnswerData.places` by `use-answer-place-links.ts`) brings its place into view and opens the document beside the chat when it is not shown (`documents/open-answer-place.ts`); a letter on the plan lights the one in the text. „Als Anmerkung" in the answer's actions posts `answer-annotation-create` with the document only, so the draft's text, place and kind Hinweis are the service's. Escape steps back one thing at
+goes back to the plan. The answer comes back onto the plan beside the chat (`document-view/plan-answer.tsx`): `usePlanAnswer` reads the shown conversation's look cards for this document (`shared/cards/answer-places.ts`: lettered `answer` places, and `counts[].rings`), the newest answer or the one a letter was picked in, and `AnswerPlacesLayer` draws letters and rings in paper ink, a ring dashed when `unsure`. The letters point both ways through `features/chat/answer-on-plan.ts`: a letter in the text (`PlaceLetterChip`, given `AnswerData.places` by `use-answer-place-links.ts`) brings its place into view and opens the document beside the chat when it is not shown (`documents/open-answer-place.ts`); a letter on the plan lights the one in the text. „Als Anmerkung" in the answer's actions posts `answer-annotation-create` with the document only, so the draft's text, place and kind Hinweis are the service's. Escape steps back one thing at
 a time (`stepBack` of the view state): Details when the focus is in them (the
 focus goes back to the Details word), an offered frame, the scale being set,
 the draft, the tape's points, the tool, the open card, and only then a frame

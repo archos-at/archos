@@ -236,7 +236,7 @@ export async function findDocumentAnnotation(
   return record ?? null
 }
 
-export interface NewAnnotationValues {
+export interface NewAnnotationValues extends Partial<Pick<DocumentAnnotationRow, 'answerMessageId'>> {
   page: number
   shape: AnnotationShape
   x: number

@@ -41,6 +41,7 @@ import type { BcfSourceWord } from '@/lib/annotations/bcf-import-wire'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
 import { bcfImports } from './bcf-imports'
+import { messages } from './messages'
 import { ANNOTATION_ANCHORS, type AnnotationAnchor } from '@/lib/annotations/viewpoint-wire'
 import { AGENT_KINDS } from '@/lib/agent-kind'
 
@@ -88,6 +89,7 @@ export const documentAnnotations = pgTable(
     delegatedBy: text('delegated_by'),
     delegatedAt: timestamp('delegated_at', { withTimezone: true }),
     carriedFromId: uuid('carried_from_id'),
+    answerMessageId: uuid('answer_message_id'),
     title: text('title'),
     sharedWith: text('shared_with').array().notNull().default(sql`'{}'::text[]`),
     doneBy: text('done_by'),
@@ -122,6 +124,14 @@ export const documentAnnotations = pgTable(
       columns: [table.carriedFromId],
       foreignColumns: [table.id],
     }).onDelete('set null'),
+    answerMessageFk: foreignKey({
+      name: 'document_annotations_answer_message_fkey',
+      columns: [table.answerMessageId],
+      foreignColumns: [messages.id],
+    }).onDelete('set null'),
+    answerOnce: uniqueIndex('uniq_document_annotations_answer_message')
+      .on(table.documentId, table.answerMessageId)
+      .where(sql`${table.answerMessageId} IS NOT NULL`),
     numberUniq: uniqueIndex('uniq_document_annotations_number').on(table.documentId, table.number),
     carriedOnce: uniqueIndex('uniq_document_annotations_carried_from')
       .on(table.carriedFromId)

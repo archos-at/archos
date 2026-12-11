@@ -1,28 +1,39 @@
 import 'server-only'
-import { ApiError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { ApiError, ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { citationStylesFor } from '@/lib/citations/style'
 import { findMessageInConversation } from '@/lib/conversations/repository'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { canWriteDocument } from '@/lib/documents/can-write'
+import { findDocumentVersion } from '@/lib/documents/version-repository'
+import { firstAnswerPlace as firstSharedPlace, type AnswerPlace as SharedPlace, type AnswerScope, type PlanFassung } from '@/shared/cards/answer-places'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { isUuid } from '@/lib/ids'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { stripDirectives } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
 import { storedSourceLabels, type CitedSourceFacts } from '@/shared/citation-sources'
-import type { AnnotationActor } from './annotation-access'
+import { annotatable, type AnnotationActor } from './annotation-access'
+import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
 import { createAnnotation } from './service'
 import type { AnswerAnnotationRequest, AnswerPlace } from './answer-annotation-wire'
 
-export const ANSWER_ORIGIN = 'answer'
+export interface AnswerAnnotationSet {
+  id: string
+  number: number
+}
 
 export interface AnswerAnnotationDraft {
   documentId: string
   versionId: string | null
   body: string
   place: AnswerPlace | null
+  canSet: boolean
+  alreadySet: AnswerAnnotationSet | null
 }
+
+const ANSWER_KIND = 'defect'
 
 const POINT_CHARS = 600
 const UNTITLED = 'Untitled source'
@@ -69,36 +80,17 @@ export function answerSources(
   return storedSourceLabels(citations, answeredAt, { untitled: UNTITLED, styles }, sharedWithReaders(documentId)).join(' · ')
 }
 
-interface LookItemLike {
-  origin?: unknown
-  letter?: unknown
-  page?: unknown
-  region?: unknown
-  point?: unknown
+const toWire = ({ page, box: [x, y, w, h], point }: SharedPlace): AnswerPlace =>
+  point ? { page, shape: 'point', x: point[0], y: point[1], w: null, h: null } : { page, shape: 'region', x, y, w, h }
+
+export function firstAnswerPlace(cards: unknown, scope: AnswerScope): AnswerPlace | null {
+  const place = firstSharedPlace(cards, scope)
+  return place ? toWire(place) : null
 }
 
-const numbers = (value: unknown, length: number): number[] | null =>
-  Array.isArray(value) && value.length === length && value.every((n) => typeof n === 'number') ? (value as number[]) : null
-
-function placeOf(item: LookItemLike): AnswerPlace | null {
-  if (typeof item.page !== 'number') return null
-  const point = numbers(item.point, 2)
-  if (point) return { page: item.page, shape: 'point', x: point[0], y: point[1], w: null, h: null }
-  const box = numbers(item.region, 4)
-  return box ? { page: item.page, shape: 'region', x: box[0], y: box[1], w: box[2], h: box[3] } : null
-}
-
-const letterOf = (item: LookItemLike): string => (typeof item.letter === 'string' ? item.letter : '')
-
-export function firstAnswerPlace(cards: unknown, documentId: string): AnswerPlace | null {
-  const looks = Array.isArray(cards) ? cards.filter(isRecord) : []
-  const items = looks
-    .filter((card) => card.type === 'look' && isRecord(card.document) && card.document.id === documentId)
-    .flatMap((card) => (Array.isArray(card.items) ? (card.items as LookItemLike[]) : []))
-    .filter((item) => item.origin === 'answer')
-  const lettered = items.filter(letterOf).sort((a, b) => letterOf(a).localeCompare(letterOf(b)))
-  const framed = items.filter((item) => !letterOf(item))
-  return [...lettered, ...framed].map(placeOf).find((place) => place !== null) ?? null
+async function currentFassung(organizationId: string, documentId: string, versionId: string | null): Promise<PlanFassung | null> {
+  const version = versionId ? await findDocumentVersion(versionId, documentId, organizationId) : null
+  return version ? { versionId: version.id, from: version.publishedAt ?? version.createdAt, until: null } : null
 }
 
 async function readableDocument(session: AuthorizedSession, documentId: string) {
@@ -110,23 +102,53 @@ async function readableDocument(session: AuthorizedSession, documentId: string) 
   }
 }
 
+interface AnswerAnnotationFacts {
+  draft: AnswerAnnotationDraft
+  readElsewhere: boolean
+}
+
+async function readAnswerAnnotation(
+  session: AuthorizedSession,
+  conversationId: string,
+  messageId: string,
+  documentId: string
+): Promise<AnswerAnnotationFacts> {
+  await requireResourceAccess(session, 'conversation', conversationId, 'viewer')
+  const message = isUuid(messageId) ? await findMessageInConversation(conversationId, messageId) : null
+  if (!message || message.role !== 'assistant') throw new NotFoundError('No answer of this conversation has that id.')
+  const doc = await readableDocument(session, documentId)
+  const metadata = isRecord(message.metadata) ? message.metadata : {}
+  const answeredAt = new Date(message.createdAt)
+  const versionId = doc.publishedVersionId ?? null
+  const [styles, fassung, canSet, set] = await Promise.all([
+    citationStylesFor(session.organizationId),
+    currentFassung(session.organizationId, doc.id, versionId),
+    annotatable(doc) ? canWriteDocument(session, doc.id) : Promise.resolve(false),
+    findAnswerAnnotation(session.organizationId, doc.id, message.id),
+  ])
+  const point = answerPoint(message.content, metadata.cards)
+  const sources = answerSources(metadata, answeredAt, doc.id, styles ?? undefined)
+  const body = [point, sources].filter(Boolean).join('\n\n').slice(0, MAX_ANNOTATION_BODY)
+  const place = firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, fassung })
+  const readElsewhere = !place && firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, fassung: null }) !== null
+  return { draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }
+}
+
 export async function answerAnnotationDraft(
   session: AuthorizedSession,
   conversationId: string,
   messageId: string,
   documentId: string
 ): Promise<AnswerAnnotationDraft> {
-  await requireResourceAccess(session, 'conversation', conversationId, 'viewer')
-  const message = isUuid(messageId) ? await findMessageInConversation(conversationId, messageId) : null
-  if (!message || message.role !== 'assistant') throw new NotFoundError('No answer of this conversation has that id.')
-  const doc = await readableDocument(session, documentId)
-  const metadata = isRecord(message.metadata) ? message.metadata : {}
-  const styles = (await citationStylesFor(session.organizationId)) ?? undefined
-  const point = answerPoint(message.content, metadata.cards)
-  const sources = answerSources(metadata, new Date(message.createdAt), doc.id, styles)
-  const body = [point, sources].filter(Boolean).join('\n\n').slice(0, MAX_ANNOTATION_BODY)
-  return { documentId: doc.id, versionId: doc.publishedVersionId ?? null, body, place: firstAnswerPlace(metadata.cards, doc.id) }
+  return (await readAnswerAnnotation(session, conversationId, messageId, documentId)).draft
 }
+
+const alreadySet = (set: AnswerAnnotationSet): ConflictError =>
+  new ConflictError(`This answer is already annotation ${set.number} on this document.`, {
+    reason: 'already_set',
+    annotationId: set.id,
+    number: set.number,
+  })
 
 export async function setAnswerAsAnnotation(
   session: AuthorizedSession,
@@ -135,15 +157,34 @@ export async function setAnswerAsAnnotation(
   input: AnswerAnnotationRequest,
   actor: AnnotationActor
 ): Promise<{ annotation: AnnotationView }> {
-  const draft = await answerAnnotationDraft(session, conversationId, messageId, input.documentId)
+  const { draft, readElsewhere } = await readAnswerAnnotation(session, conversationId, messageId, input.documentId)
+  if (draft.alreadySet) throw alreadySet(draft.alreadySet)
+  if (input.versionId && input.versionId !== draft.versionId) {
+    throw new ConflictError('The document has a newer version than the one on screen: open it again and set the annotation there.', {
+      reason: 'version_changed',
+      versionId: draft.versionId,
+    })
+  }
   const place = input.place ?? draft.place
   if (!place) {
-    throw new UnprocessableError(
-      'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at.'
-    )
+    throw readElsewhere
+      ? new ConflictError(
+          'The answer named its places on another version of this document: send place, the spot on the current version.',
+          { reason: 'version_changed', versionId: draft.versionId }
+        )
+      : new UnprocessableError(
+          'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at.',
+          { reason: 'no_place' }
+        )
   }
   const body = input.body ?? draft.body
-  if (!body) throw new UnprocessableError('The answer has no text to set: send body.')
-  const mark = { ...place, kind: input.kind ?? 'hint', body, ...(input.mentions && { mentions: input.mentions }) }
-  return createAnnotation(session, draft.documentId, mark, actor, ANSWER_ORIGIN)
+  if (!body) throw new UnprocessableError('The answer has no text to set: send body.', { reason: 'no_text' })
+  const mark = { ...place, kind: input.kind ?? ANSWER_KIND, body, ...(input.mentions && { mentions: input.mentions }) }
+  try {
+    return await createAnnotation(session, draft.documentId, mark, actor, { answerMessageId: messageId })
+  } catch (error) {
+    if (!(error instanceof AnswerAlreadySetError)) throw error
+    const set = await findAnswerAnnotation(session.organizationId, draft.documentId, messageId)
+    throw set ? alreadySet(set) : error
+  }
 }

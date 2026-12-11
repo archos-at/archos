@@ -1,5 +1,5 @@
-import type { ChatMessage } from '@/features/chat/types'
-import type { AnswerCard } from '@/shared/cards/schemas'
+import type { AnswerMessage } from './answer-places'
+import type { AnswerCard } from './schemas'
 
 type LookCard = Extract<AnswerCard, { type: 'look' }>
 type LookItem = LookCard['items'][number]
@@ -27,10 +27,15 @@ export const lookCard = (
   counts?: ReadonlyArray<{ page: number; rings: ReadonlyArray<{ region: number[]; unsure: boolean }> }>
 ): LookCard => ({ type: 'look', document: { id: documentId, name: 'plan.pdf', shelf: 'stored' }, items, ...(counts ? { counts } : {}) }) as LookCard
 
-export const answerMessage = (id: string, cards: AnswerCard[], role: ChatMessage['role'] = 'assistant'): ChatMessage => ({
+export const answerMessage = (
+  id: string,
+  cards: AnswerCard[],
+  role: 'user' | 'assistant' = 'assistant',
+  timestamp = new Date('2026-12-11T09:00:00Z')
+): AnswerMessage & { role: 'user' | 'assistant'; content: string; cards: AnswerCard[] } => ({
   id,
   role,
   content: 'Die Tür :place[A] schlägt in den Fluchtweg.',
-  timestamp: new Date('2026-12-11T09:00:00Z'),
+  timestamp,
   cards,
 })

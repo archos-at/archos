@@ -30,13 +30,17 @@ export const answerAnnotationRequestSchema = z
       .max(MAX_ANNOTATION_BODY)
       .optional()
       .describe('The annotation’s text as the person edited it. Omit to set the draft’s: the answer’s point and its sources.'),
+    versionId: z
+      .guid()
+      .optional()
+      .describe('The document version on screen, from the draft. A newer one since is refused with version_changed.'),
     place: answerPlaceSchema
       .optional()
       .describe('Where on the page to set it. Omit for the draft’s place.'),
     kind: z
       .enum(PERSON_KINDS)
       .optional()
-      .describe('Omit for hint.'),
+      .describe('Omit for defect, the kind every new annotation gets.'),
     mentions: markMentionsSchema.optional().describe('The people the text @mentions, who are told.'),
   })
   .strict()
