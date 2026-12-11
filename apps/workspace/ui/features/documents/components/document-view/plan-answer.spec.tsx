@@ -20,8 +20,9 @@ const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:0
     new Date(at)
   )
 
-const converse = (...messages: ReturnType<typeof named>[]) =>
+function converse(...messages: ReturnType<typeof named>[]): void {
   act(() => useChatStore.setState({ currentConversation: { id: 'conv-1', messages } as never }))
+}
 
 function mount(documentId: string, over: Partial<PlanAnswerOptions> = {}) {
   const look = vi.fn()
