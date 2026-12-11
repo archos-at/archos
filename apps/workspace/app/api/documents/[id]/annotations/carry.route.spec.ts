@@ -595,9 +595,9 @@ describe('„Rückgängig“ on an Anmerkung a new Fassung carried', () => {
 
     const { annotations } = await listAnnotations('doc_a', run)
 
-    expect(annotations.map((mark) => [mark.carryPlace, mark.canUndoCarry])).toEqual([
-      ['unchecked', true],
-      [null, false],
+    expect(annotations.map((mark) => [mark.page, mark.carryPlace, mark.canUndoCarry])).toEqual([
+      [2, null, false],
+      [3, 'unchecked', true],
     ])
   })
 
