@@ -10,6 +10,7 @@ import { CalibrationReceipt } from './CalibrationProposalPreview'
 import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
 import { FileOperationProposalCard } from './FileOperationProposalCard'
 import { CanvasActivityCard } from './CanvasActivityCard'
+import { looksAtNothing } from '@/shared/cards/look'
 import { LookCard } from './LookCard'
 import { RevisionCompareCard } from './RevisionCompareCard'
 import { CalculationCard } from './CalculationCard'
@@ -531,7 +532,7 @@ export const AnswerCards: FC<AnswerCardsProps> = ({
   indices,
   decisionsMustPersist,
 }) => {
-  const positions = indices ?? cards.map((_, index) => index)
+  const positions = (indices ?? cards.map((_, index) => index)).filter((index) => !looksAtNothing(cards[index]))
   if (positions.length === 0) {
     return null
   }

@@ -28,6 +28,7 @@ export interface CitationLocus {
   numbers?: number[]
   isCited: boolean
   snippet?: string
+  reading?: boolean
   citationKey?: string
   regions?: PageRegion[]
 }
@@ -427,6 +428,7 @@ export class CitationAccumulator {
       existing.isCited = existing.isCited || !!locus.isCited
       existing.numbers = withNumber(existing, locus.number)
       existing.number = existing.number ?? locus.number
+      if (!existing.snippet && locus.snippet?.trim() && locus.reading) existing.reading = true
       existing.snippet = existing.snippet || locus.snippet?.trim() || undefined
       existing.citationKey = existing.citationKey || locus.citationKey?.trim() || undefined
       existing.clause = existing.clause || locus.clause?.trim() || undefined
@@ -447,6 +449,7 @@ export class CitationAccumulator {
       number: locus.number,
       isCited: !!locus.isCited,
       snippet: locus.snippet?.trim() || undefined,
+      ...(locus.snippet?.trim() && locus.reading ? { reading: true } : {}),
       citationKey: locus.citationKey?.trim() || undefined,
       regions: locus.regions?.length ? locus.regions : undefined,
     })

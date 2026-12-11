@@ -8,6 +8,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import type { CitationTarget } from '../lib/citations'
 
 const THUMBNAIL_WIDTH = 288
+const SHEET_THUMBNAIL_MAX_HEIGHT = 360
 
 export const thumbnailDocumentId = (target: CitationTarget): string | undefined => {
   if (target.kind !== 'document' || target.document.type !== 'stored') return undefined
@@ -21,7 +22,8 @@ export const CitationPageThumbnail: FC<{
   page: number
   regions: readonly PageRegion[]
   color?: string
-}> = ({ documentId, page, regions, color }) => {
+  wide?: boolean
+}> = ({ documentId, page, regions, color, wide = false }) => {
   const t = useTranslations(chatCopy)
   return (
     <PageRegionThumbnail
@@ -29,12 +31,13 @@ export const CitationPageThumbnail: FC<{
       place={{ document: { id: documentId, name: '', shelf: 'stored' }, page, frame: 'page', region: null }}
       clip={false}
       lazy={false}
-      width={THUMBNAIL_WIDTH}
+      width={wide ? undefined : THUMBNAIL_WIDTH}
+      maxHeight={wide ? SHEET_THUMBNAIL_MAX_HEIGHT : undefined}
       marks={regions}
       color={color}
       label={regions.find((region) => region.label)?.label ?? t('citationPeek.pageThumbnail', { page })}
       fallback="none"
-      className="max-w-72 justify-start"
+      className={wide ? 'justify-start' : 'max-w-full justify-start'}
     />
   )
 }

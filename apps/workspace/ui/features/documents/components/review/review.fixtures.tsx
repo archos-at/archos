@@ -56,8 +56,8 @@ export const view = (overrides: Partial<AnnotationView>): AnnotationView => ({
   ...overrides,
 })
 
-export const pickerOption = (scope: HTMLElement, targetId: string): HTMLElement => {
-  const row = within(scope)
+export const pickerOption = (targetId: string): HTMLElement => {
+  const row = screen
     .getAllByTestId('mention-option')
     .find((option) => option.getAttribute('data-target-id') === targetId)
   if (!row) throw new Error(`no picker row for ${targetId}`)

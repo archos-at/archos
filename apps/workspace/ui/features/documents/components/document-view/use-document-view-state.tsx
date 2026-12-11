@@ -37,7 +37,7 @@ import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { useAskedAreaShown, usePlanFrame } from './plan-frame'
-import { usePlanAnswer, usePlanRevision } from './plan-answer'
+import { citedFocus, usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { dropAskedArea } from '@/features/chat/asked-area'
@@ -490,6 +490,15 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
   }, [viewerTargetKey, viewerTargetPage, showPage])
+  const viewerTargetRegions = useRef(viewerTarget?.regions ?? null)
+  viewerTargetRegions.current = viewerTarget?.regions ?? null
+  const { look } = plan
+  useEffect(() => {
+    const regions = viewerTargetRegions.current
+    if (viewerTargetKey === null || viewerTargetPage === null || !regions) return
+    const focus = citedFocus(viewerTargetPage, regions, `cited:${viewerTargetKey}`)
+    if (focus) look(focus, focus.key)
+  }, [viewerTargetKey, viewerTargetPage, look])
 
   const handleDeleted = useCallback(
     (fileId: string) => {

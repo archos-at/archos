@@ -143,7 +143,7 @@ describe('the review', () => {
     const thread = await screen.findByTestId('review-thread')
     const box = within(thread).getByTestId('thread-reply')
     await userEvent.type(box, `@${PRODUCT_NAME.slice(0, 3).toLowerCase()}`)
-    await userEvent.click(pickerOption(thread, 'agent:core'))
+    await userEvent.click(pickerOption('agent:core'))
     expect(box).toHaveValue(`@${PRODUCT_NAME} `)
     await userEvent.type(box, 'Stimmt die Breite?{Enter}')
 
@@ -217,7 +217,7 @@ describe('the review', () => {
     const thread = await screen.findByTestId('review-thread')
     const box = within(thread).getByTestId('thread-reply')
     await userEvent.type(box, `@${PRODUCT_NAME.slice(0, 3).toLowerCase()}`)
-    await userEvent.click(pickerOption(thread, 'agent:core'))
+    await userEvent.click(pickerOption('agent:core'))
     await userEvent.type(box, 'Stimmt die Breite?{Enter}')
 
     const work = await within(screen.getByTestId('review-thread')).findByTestId('thread-agent-work')
