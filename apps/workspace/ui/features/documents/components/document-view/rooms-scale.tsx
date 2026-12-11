@@ -9,6 +9,7 @@ import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import { inDoubt, type ScaleDoubt } from '../../lib/plan-rooms'
 import { formatScaleRatio } from '../../lib/tape-format'
 import { ScaleControl } from '../review/measure/scale-control'
+import type { CheckScale } from './room-card'
 import type { PlanRooms } from './use-plan-rooms'
 
 /** What the room stamps say about the scale, said inside „Maßstab prüfen“. */
@@ -35,6 +36,14 @@ export function ScaleSuggestion({ doubt }: { doubt: ScaleDoubt }): JSX.Element |
 export interface ScaleTool {
   inHand: string | null
   arm: (tool: 'measure') => void
+}
+
+export function scaleCheck(calibration: ReviewCalibration, tool: ScaleTool | null): CheckScale {
+  if (!tool) return null
+  return () => {
+    if (tool.inHand !== 'measure') tool.arm('measure')
+    calibration.setOpen(true)
+  }
 }
 
 /** The plan's one line while a room's area is shown and its scale is in doubt, or the page has no scale at all. */

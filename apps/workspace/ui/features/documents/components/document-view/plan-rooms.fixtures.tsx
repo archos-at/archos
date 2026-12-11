@@ -13,7 +13,7 @@ import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { useReviewCalibration } from '../../hooks/use-review-calibration'
 import type { ReviewTool } from '../../lib/review-types'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
-import { RoomsScaleLine } from './rooms-scale'
+import { RoomsScaleLine, scaleCheck } from './rooms-scale'
 import { RoomsDetails } from './rooms-table'
 import { usePlanRooms } from './use-plan-rooms'
 
@@ -255,10 +255,12 @@ function RoomsOnPlan({
         arm: () => setTool((held) => (held === 'measure' ? 'select' : 'measure')),
       }
     : null
+  const checkScale = scaleCheck(calibration, scaleTool)
   return (
     <div data-testid="document-view" className="relative">
       <output data-testid="tool-in-hand">{tool}</output>
       <output data-testid="scale-setting">{String(calibration.setting)}</output>
+      <output data-testid="scale-open">{String(calibration.open)}</output>
       <button type="button" data-testid="take-measure" onClick={() => setTool('measure')}>
         take Messen
       </button>
@@ -273,11 +275,12 @@ function RoomsOnPlan({
               tape={NO_TAPE}
               active={tool === 'select'}
               cardBeside={!narrow}
+              checkScale={checkScale}
             />
           </div>
         </div>
       </div>
-      {narrow && <PlanRoomSheet rooms={rooms} />}
+      {narrow && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}
       {details && (
         <aside data-testid="details">
           <RoomsDetails rooms={rooms} />

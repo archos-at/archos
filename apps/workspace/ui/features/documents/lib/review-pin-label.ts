@@ -1,6 +1,7 @@
 import type { useTranslations } from '@/i18n'
-import { isMeasurement, type AnnotationView } from '@/lib/annotations/types'
+import type { AnnotationView } from '@/lib/annotations/types'
 import type { RoomPeerState } from '../hooks/use-document-room'
+import { markWordKey } from './mark-word'
 
 type Translate = ReturnType<typeof useTranslations>
 
@@ -27,13 +28,11 @@ export function pinLabel(
     : annotation.revisionNumber
       ? t('review.pinState.ghost', { number: annotation.revisionNumber })
       : t('review.pinState.ghostUnnumbered')
+  const word = markWordKey(annotation)
   return [
-    t('review.pinLabel', {
-      number: annotation.number,
-      kind: annotation.shape && isMeasurement({ shape: annotation.shape })
-        ? t('annotations.measurement')
-        : t(`annotations.kinds.${annotation.kind}`),
-    }),
+    word === 'annotations.issue'
+      ? t('review.pinLabelIssue', { number: annotation.number })
+      : t('review.pinLabel', { number: annotation.number, kind: t(word) }),
     annotation.finding ? t(`review.finding.states.${annotation.finding}`) : null,
     earlier,
     state,

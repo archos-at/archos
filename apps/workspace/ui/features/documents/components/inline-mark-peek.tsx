@@ -7,6 +7,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview } from '../hooks/use-document-review'
+import { markWordKey } from '../lib/mark-word'
 import { MarkBody } from './review/mark-body'
 import { markInk } from './review/review-page-layer'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -82,7 +83,7 @@ export function InlineMarkPeek({ page, review }: { page: number; review: Documen
               <MarkBody text={mark.body} mentions={mark.mentions} viewerId={review.me} clamped />
             </p>
             <p className="text-muted-foreground mt-1 truncate text-xs">
-              {[t(`annotations.kinds.${mark.kind}`), author, mark.replies.length > 0 ? t('annotations.replies', { count: mark.replies.length }) : null]
+              {[t(markWordKey(mark)), author, mark.replies.length > 0 ? t('annotations.replies', { count: mark.replies.length }) : null]
                 .filter(Boolean)
                 .join(' · ')}
             </p>

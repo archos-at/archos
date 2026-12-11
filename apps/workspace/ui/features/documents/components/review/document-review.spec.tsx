@@ -480,14 +480,14 @@ describe('the focus', () => {
     await screen.findByTestId('review-row')
 
     await userEvent.keyboard('j')
-    const card = await screen.findByRole('dialog', { name: /Correction\s*#1/ })
+    const card = await screen.findByRole('dialog', { name: /Annotation\s*#1/ })
     await waitFor(() => expect(card).toHaveFocus())
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard(' ')
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
     expect(patched).toEqual([])
-    expect(screen.getByRole('dialog', { name: /Correction\s*#1/ })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /Annotation\s*#1/ })).toBeInTheDocument()
   })
 
   it('answers a key that lands on the card already open at once, and leaves nothing for a later click to take', async () => {
@@ -531,7 +531,7 @@ describe('pins and cards to a screen reader', () => {
     expect(proposal).not.toHaveAttribute('aria-pressed')
 
     await userEvent.click(pins[0] as HTMLElement)
-    expect(await screen.findByRole('dialog', { name: /Correction\s*#1/ })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: /Annotation\s*#1/ })).toBeInTheDocument()
     expect(pins[0]).toHaveAttribute('aria-expanded', 'true')
   })
 

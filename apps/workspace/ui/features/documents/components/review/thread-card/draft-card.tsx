@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState, type JSX } from 'react'
+import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
@@ -16,7 +17,7 @@ import { BallLineView, type Side } from './ball-line'
 import { answerOutdated, answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
 import { useReportDraftWritten } from './draft-written'
 import { useShareMentioned } from './share-mentioned'
-import { ReviewCard, type CardPlacement } from './review-card'
+import { CARD_CLOSE, CARD_CLOSE_CLEARANCE, ReviewCard, type CardPlacement } from './review-card'
 
 const holderNamed = (mentions: readonly DraftMention[]): Side | null => {
   const first = mentions.find((mention) => !isAgentMentionId(mention.targetId) && !isGuestId(mention.targetId))
@@ -64,48 +65,63 @@ export function DraftCard({
   const self = raiser ? { userId: raiser, name: review.room.self?.name ?? '' } : null
   return (
     <ReviewCard placement={placement} testId="review-draft" label={t('review.draftCard')}>
+      {placement !== 'docked' && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={CARD_CLOSE}
+          aria-label={t('review.discardDraft')}
+          data-testid="review-draft-discard"
+          onClick={() => review.setDraft(null)}
+        >
+          <X className="size-4" aria-hidden />
+        </Button>
+      )}
       <div ref={card} className="px-4 pt-4 pb-3">
-        <Composer
-          bare
-          autoFocus
-          pickerAnchor={card}
-          initialBody={draft.body}
-          handleRef={composer}
-          onDraftChange={onDraftChange}
-          testId="review-draft-body"
-          placeholder={t(review.canMention ? 'review.composer.body' : 'review.composer.bodyAlone')}
-          submitLabel={t('review.composer.add')}
-          onEscape={() => review.setDraft(null)}
-          describeFailure={(error) => {
-            const refusal = answer ? answerRefusalOf(error) : null
-            return refusal ? t(refusal) : null
-          }}
-          onAskAgent={askAgent}
-          documentId={review.canMention ? review.documentId : undefined}
-          round={{ people, namesAssignee: !holder }}
-          onSubmit={async (body, { mentions }) => {
-            const shownTo = answer ? [] : await share.confirm(mentions, [])
-            const created = await review
-              .create({
-                kind: 'defect',
-                body,
-                mentions,
-                assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
-                dueOn: null,
-                ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
-              })
-              .catch((error: unknown) => {
-                const set = answer ? answerSetBy(error) : null
-                if (answer && set) noteAnswerSet(answer.messageId, review.documentId, set)
-                if (!answer || !answerOutdated(error)) throw error
-                review.setDraft(null)
-                toast(t('review.answerDraft.versionChanged'))
-                return undefined
-              })
-            if (created && answer) noteAnswerSet(answer.messageId, review.documentId, { id: created.id, number: created.number })
-            return created?.mentions
-          }}
-        />
+        <div className={CARD_CLOSE_CLEARANCE}>
+          <Composer
+            bare
+            autoFocus
+            pickerAnchor={card}
+            initialBody={draft.body}
+            handleRef={composer}
+            onDraftChange={onDraftChange}
+            testId="review-draft-body"
+            placeholder={t(review.canMention ? 'review.composer.body' : 'review.composer.bodyAlone')}
+            submitLabel={t('review.composer.add')}
+            onEscape={() => review.setDraft(null)}
+            describeFailure={(error) => {
+              const refusal = answer ? answerRefusalOf(error) : null
+              return refusal ? t(refusal) : null
+            }}
+            onAskAgent={askAgent}
+            documentId={review.canMention ? review.documentId : undefined}
+            round={{ people, namesAssignee: !holder }}
+            onSubmit={async (body, { mentions }) => {
+              const shownTo = answer ? [] : await share.confirm(mentions, [])
+              const created = await review
+                .create({
+                  kind: 'defect',
+                  body,
+                  mentions,
+                  assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
+                  dueOn: null,
+                  ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
+                })
+                .catch((error: unknown) => {
+                  const set = answer ? answerSetBy(error) : null
+                  if (answer && set) noteAnswerSet(answer.messageId, review.documentId, set)
+                  if (!answer || !answerOutdated(error)) throw error
+                  review.setDraft(null)
+                  toast(t('review.answerDraft.versionChanged'))
+                  return undefined
+                })
+              if (created && answer) noteAnswerSet(answer.messageId, review.documentId, { id: created.id, number: created.number })
+              return created?.mentions
+            }}
+          />
+        </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           {self && <BallLineView from={self} to={holder ?? self} ask="fix" me={self} />}
           {share.dialog}

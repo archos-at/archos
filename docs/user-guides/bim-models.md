@@ -346,7 +346,9 @@ ground floor" unnecessary: you send the wall.
 the view. Turn and cut the model to what you want to point out, select the
 elements it is about, and choose **Anmerkung**. ARCHOS keeps the camera, the section, what is
 selected and what is hidden, and a picture of the view. You then write the
-annotation as on a drawing: kind, text, Zuständige and Frist.
+annotation as on a drawing: one text field, where the first @ names whom it
+goes to. With collaboration on, whoever can edit it hands it on with
+„Weitergeben“ on its card; a Frist it already has shows as its date.
 
 It is the same Anmerkung as on a plan. It has the same inbox row, Frist
 reminder, mentions, thread and Protokoll, and it appears in the project's

@@ -36,10 +36,18 @@ it. No room is drawn otherwise, and no tool needs choosing.
 
 **The card.** A click on a room opens its card and shows its corners:
 
-> **1.06 Küche** · 9,79 m²
+> **9,79 m²**
+> 1.06 Küche
 > Stempel 9,62 m² · weicht ab
 > nach der Wandänderung nicht nachgeführt
 > Wie gemessen · Alle Räume
+
+- The area leads, larger and semibold; the name stands under it. A room
+  without an area leads with its name. Card, facts and words keep one 12 px
+  rhythm, measured from the text (or a press's fill), on a 44 px touch target
+  too.
+- „Wie gemessen“ (a disclosure) and „Alle Räume“ (the way to the table) are
+  words with an icon, their text on the card's edge.
 
 - A room deviates when its stamp differs from the measured area beyond print
   rounding. „weicht ab“ is ink, not ochre: ochre says „Sie sind dran“. While
@@ -89,7 +97,8 @@ closing Details, before then gives that landing up:
 **Corners.** The card shows the room's corner handles, the only handles on the
 plan. Dragging a corner corrects it: the area
 updates while dragging, corners snap to wall faces within 12 px, and
-„Rückgängig“ undoes it. A correction is the document's, made by any writer,
+„Rückgängig“ undoes it: a press with its icon beside „Von Ihnen korrigiert“,
+since it changes the room. A correction is the document's, made by any writer,
 seen by everyone, and stored with who made it. On a tablet the handles are 44
 px and a loupe shows under the dragged corner, the area standing above the
 loupe, where the finger does not cover it.
@@ -98,7 +107,10 @@ loupe, where the finger does not cover it.
 outline, the scale and its evidence („Maßstab 1:100 · passt zu 7 von 7
 Raumstempeln“), each room's interval („13,06 bis 13,14 m²“), the judgements
 made on the outline as text („mit Nische gerechnet; ohne 12,64 m²“), and who
-corrected what.
+corrected what. While the room's scale is in doubt it ends with
+„Maßstab prüfen“, where Messen is offered: it takes Messen in hand and opens the
+plan's own scale, as the plan's line does. Where the stamps hold the printed
+scale, neither the plan nor the card asks.
 
 **The scale.** When the scale is in doubt, the plan says it once, as its one
 line: „Maßstab prüfen“. Opening it says the doubt and offers what helps:

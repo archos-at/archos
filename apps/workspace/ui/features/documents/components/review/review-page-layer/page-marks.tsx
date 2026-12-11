@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, type JSX } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type JSX } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { paperInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
@@ -15,9 +15,10 @@ import { titleOf } from '../../../lib/item-title'
 import { pinStacks } from '../../../lib/pin-stacks'
 import { at, box } from '../../../lib/review-overlay-geometry'
 import { pinLabel } from '../../../lib/review-pin-label'
+import { clipOf, tipInside, type TipPlace } from '../../../lib/tip-inside'
 import { useAgentByline } from '../agent-attribution'
 import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
-import { ballOfCard } from '../thread-card/ball-line'
+import { ballOfCard, type Side } from '../thread-card/ball-line'
 import { ChangeBeforeOutline } from '../revision-changes/change-before-outline'
 
 export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
@@ -228,22 +229,41 @@ function PinStack({
   )
 }
 
-/** Hovering a pin: who raised it, then who holds it. */
+export function pinTipText(t: ReturnType<typeof useTranslations>, ball: { from: Side; to: Side | null }, me: string | null): string {
+  const mine = (side: Side) => side.userId !== null && side.userId === me
+  const name = (side: Side) => side.name || t('review.someone')
+  const raised = mine(ball.from) ? t('review.pinTip.raisedByYou') : t('review.pinTip.raisedBy', { name: name(ball.from) })
+  if (!ball.to || ball.to.userId === ball.from.userId) return raised
+  return `${raised} · ${mine(ball.to) ? t('review.pinTip.withYou') : t('review.pinTip.with', { name: name(ball.to) })}`
+}
+
+/** Hovering a pin: who raised it, then who holds it, inside the panel that holds the plan. */
 function PinTip({ annotation, me }: { annotation: AnnotationView; me: string | null }): JSX.Element | null {
   const t = useTranslations(filesCopy)
+  const tip = useRef<HTMLSpanElement | null>(null)
+  const [place, setPlace] = useState<TipPlace>({ dx: 0, above: false })
+  useLayoutEffect(() => {
+    const node = tip.current
+    if (!node) return
+    const rect = node.getBoundingClientRect()
+    const fits = tipInside(rect, clipOf(node))
+    const scale = node.offsetWidth > 0 ? rect.width / node.offsetWidth : 1
+    setPlace({ dx: fits.dx / (scale || 1), above: fits.above })
+  }, [])
   const ball = ballOfCard(annotation, me)
   if (!ball) return null
-  const name = (side: { userId: string | null; name: string }) =>
-    side.userId !== null && side.userId === me ? t('review.ball.you') : side.name || t('review.someone')
-  const raised = t('review.pinTip.raisedBy', { name: name(ball.from) })
-  const text = ball.to && ball.to.userId !== ball.from.userId ? `${raised} · ${t('review.pinTip.with', { name: name(ball.to) })}` : raised
   return (
     <span
+      ref={tip}
       role="tooltip"
-      className="bg-foreground text-background pointer-events-none absolute top-full left-full z-30 mt-1 ml-1 rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap shadow-floating"
+      className={cn(
+        'bg-foreground text-background pointer-events-none absolute left-full z-30 ml-1 rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap shadow-floating',
+        place.above ? 'bottom-full mb-1' : 'top-full mt-1'
+      )}
+      style={place.dx ? { transform: `translateX(${place.dx}px)` } : undefined}
       data-testid="review-pin-tip"
     >
-      {text}
+      {pinTipText(t, ball, me)}
     </span>
   )
 }

@@ -55,13 +55,13 @@ describe('the review', () => {
 
     const proposal = await screen.findByTestId('review-row')
     expect(proposal.querySelector('[data-slot="comment-pin"]')).toHaveAttribute('aria-hidden', 'true')
-    expect(proposal).toHaveAccessibleName(/^Annotation 3: Question · proposal\. /)
+    expect(proposal).toHaveAccessibleName(/^Annotation 3 · proposal\. /)
 
     await userEvent.click(screen.getByRole('button', { name: 'Not assigned · 1' }))
-    expect(screen.getByTestId('review-row')).toHaveAccessibleName(/^Annotation 1: Correction\. Tür ohne Feuerwiderstandsklasse/)
+    expect(screen.getByTestId('review-row')).toHaveAccessibleName(/^Annotation 1\. Tür ohne Feuerwiderstandsklasse/)
 
     await userEvent.click(screen.getByRole('button', { name: 'Closed · 1' }))
-    expect(screen.getByTestId('review-row')).toHaveAccessibleName(/^Annotation 2: Correction · resolved\. /)
+    expect(screen.getByTestId('review-row')).toHaveAccessibleName(/^Annotation 2 · resolved\. /)
   })
 
   it('draws a point as a pin and a region as a box with its pin at the corner', async () => {
@@ -108,9 +108,10 @@ describe('the review', () => {
 
     const draft = await screen.findByTestId('review-draft')
     expect(within(draft).getAllByRole('textbox')).toHaveLength(1)
-    for (const cut of ['review-draft-title', 'review-draft-kind', 'thread-assignee', 'thread-due', 'thread-visibility', 'review-draft-photo-add']) {
+    for (const cut of ['review-draft-title', 'review-draft-kind', 'thread-assignee', 'thread-hand-on', 'thread-due', 'thread-visibility', 'review-draft-photo-add']) {
       expect(within(draft).queryByTestId(cut)).toBeNull()
     }
+    expect(within(draft).getByRole('button', { name: 'Discard draft' })).toHaveClass('absolute', 'top-1.5', 'right-2')
     expect(within(draft).getByTestId('review-draft-add')).toHaveTextContent('Place')
     await userEvent.type(within(draft).getByTestId('review-draft-body'), 'Raumhöhe nachweisen?{Enter}')
 
@@ -128,6 +129,26 @@ describe('the review', () => {
       dueOn: null,
     })
     expect(posted[0].peer).toMatch(/^[A-Za-z0-9]{12,}$/)
+  })
+
+  it('drops a draft on its ✕, in the card’s top right corner', async () => {
+    serve([])
+    render(<Harness transport={scriptedRoom().transport} />)
+    await screen.findByTestId('review-empty')
+
+    await userEvent.click(screen.getByRole('button', { name: 'region tool' }))
+    const capture = within(screen.getByTestId('sheet')).getByTestId('review-capture')
+    vi.spyOn(capture, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    capture.setPointerCapture = () => {}
+    fireEvent.pointerDown(capture, { button: 0, clientX: 80, clientY: 120, pointerId: 1 })
+    fireEvent.pointerMove(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+    fireEvent.pointerUp(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+
+    const draft = await screen.findByTestId('review-draft')
+    await userEvent.click(within(draft).getByTestId('review-draft-discard'))
+    await waitFor(() => expect(screen.queryByTestId('review-draft')).toBeNull())
   })
 
   it('sends a guest’s draft to the office: no holder named, no ball line', async () => {
@@ -297,7 +318,7 @@ describe('a thread with news the reader has not read', () => {
     const pins = await within(screen.getByTestId('sheet')).findAllByTestId('review-pin')
     await waitFor(() => expect(pins[1]).toHaveAttribute('data-unread', 'true'))
     expect(pins[0]).not.toHaveAttribute('data-unread')
-    expect(pins[1]?.getAttribute('aria-label')).toBe('Annotation 2: Correction · unread')
+    expect(pins[1]?.getAttribute('aria-label')).toBe('Annotation 2 · unread')
     const rows = screen.getAllByTestId('review-row')
     expect(rows[1]).toHaveTextContent('unread')
     expect(rows[1]?.querySelector('[data-slot="comment-pin-unread"]')).not.toBeNull()

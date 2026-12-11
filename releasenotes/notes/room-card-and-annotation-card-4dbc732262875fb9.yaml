@@ -1,0 +1,31 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A room's card on a plan leads with its area, in larger type, with the room's
+    name under it. „Wie gemessen“ and „Alle Räume“ carry an icon, and
+    „Rückgängig“ is a button beside who corrected the room.
+  - >
+    Where a room's scale is in doubt, „Wie gemessen“ offers „Maßstab prüfen“,
+    which opens the plan's own scale with Messen in hand.
+  - >
+    A draft annotation has one ✕ in its top right corner, on the plan and in the
+    sheet alike, and the text keeps clear of it. Every annotation is called
+    „Anmerkung“ on its card, its row and its pin, as on the tool.
+  - >
+    Resting on a pin says „Eingebracht von Ihnen“ and „bei Ihnen“, and the tip
+    stays inside the panel. An open annotation is handed on, or taken from its
+    holder, with „Weitergeben“, and names its holder once, on a disc in their colour.
+  - >
+    Outside a Jour fixe, an annotation's card no longer offers to set a Frist or
+    change the kind; a Frist already set still shows and can be cleared. The reply field asks the
+    agent with „@ARCHOS“, and „Nur Büro“ shows only while a round has guests.
+  - >
+    The keys under the @ list show only with a mouse or trackpad, not on a
+    touch screen.
+  - >
+    A chat's header shows „Projekt“ and „Organisation“ in the same form as „Nur
+    Sie“, each saying who reads the chat on a click. The sharing dialog says
+    „Nur Sie“ too, its „Schließen“ sits on the content's edge, and its list
+    stands out from the dialog in dark mode.
