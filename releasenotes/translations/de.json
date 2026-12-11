@@ -1308,6 +1308,10 @@
     "de": "Ein gescanntes PDF, das sich nicht lesen lässt, nennt jetzt den Grund, statt einer allgemeinen Meldung."
   },
   {
+    "en": "A scanned or faxed PDF, such as a black-and-white scan of a Bescheid, now shows the image on its pages instead of an empty page.",
+    "de": "Ein gescanntes oder gefaxtes PDF, etwa ein Schwarz-Weiß-Scan eines Bescheids, zeigt jetzt auf seinen Seiten das Bild statt einer leeren Seite."
+  },
+  {
     "en": "A schedule can run on several weekdays, such as Monday, Wednesday and Friday, at any time of day you choose.",
     "de": "Ein Zeitplan kann an mehreren Wochentagen laufen, etwa Montag, Mittwoch und Freitag, zu einer frei gewählten Uhrzeit."
   },
