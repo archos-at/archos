@@ -32,7 +32,7 @@ export function ChangePanel({
   loadSource = openPageSource,
 }: {
   changes: PlanChanges
-  review: Pick<DocumentReview, 'revisions' | 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate'>
+  review: Pick<DocumentReview, 'revisions' | 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate' | 'draft'>
   file: FileItem
   projectId: string | null
   ask: ChangeAsk
@@ -139,7 +139,7 @@ function PageSection({
 }: {
   page: ChangePage
   changes: PlanChanges
-  review: Pick<DocumentReview, 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate'>
+  review: Pick<DocumentReview, 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate' | 'draft'>
   answers: Answers
   file: FileItem
   projectId: string | null

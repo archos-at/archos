@@ -15,12 +15,17 @@ export const PENDING_WAIT_MS = 200_000
 export function useRevisionChanges({ documentId, enabled, room }: { documentId: string; enabled: boolean; room: Room }) {
   const [read, setRead] = useState<{ documentId: string; changes: RevisionChangesResponse } | null>(null)
   const [lens, setLens] = useState<{ documentId: string; on: boolean } | null>(null)
-  const ticket = useRef(0)
+  const tickets = useRef(new Map<string, number>())
+  const shown = useRef(documentId)
+  useEffect(() => {
+    shown.current = documentId
+  }, [documentId])
 
   const refresh = useCallback(async () => {
-    const mine = ++ticket.current
+    const mine = (tickets.current.get(documentId) ?? 0) + 1
+    tickets.current.set(documentId, mine)
     const changes = await readRevisionChanges(documentId)
-    if (mine === ticket.current) setRead({ documentId, changes })
+    if (mine === tickets.current.get(documentId) && shown.current === documentId) setRead({ documentId, changes })
     return changes
   }, [documentId])
 

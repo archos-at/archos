@@ -18,7 +18,7 @@ const sheet = (number: number, code: string | null): SheetRevision => ({
   brought: { changes: 0, correctionsDone: 0 },
 })
 
-const NO_CHANGES = { pages: [], summary: comparedSummary([]), newest: false, open: false, openList: vi.fn() }
+const NO_CHANGES = { pages: [], summary: comparedSummary([]), newest: false, open: false, openList: vi.fn(), dismiss: vi.fn() }
 const FACTS = { title: 'EG', scale: '1:100' }
 
 describe('the index chip on a Fassung that is not the newest', () => {
@@ -28,7 +28,7 @@ describe('the index chip on a Fassung that is not the newest', () => {
     render(<IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
 
     const chip = screen.getByTestId('document-index-chip')
-    expect(chip).toHaveTextContent('EG · S 1:100 · Index A·Index B is newer')
+    expect(chip).toHaveTextContent('EG · Scale 1:100 · Index A·Index B is newer')
     fireEvent.click(chip)
     expect(backToCurrent).toHaveBeenCalledTimes(1)
   })
@@ -54,7 +54,7 @@ describe('the index chip on a Fassung that is not the newest', () => {
     )
 
     const chip = screen.getByTestId('document-index-chip')
-    expect(chip).toHaveTextContent('EG · S 1:100 · Index A·EG_Index_B.pdf is newer')
+    expect(chip).toHaveTextContent('EG · Scale 1:100 · Index A·EG_Index_B.pdf is newer')
     fireEvent.click(chip)
     expect(onOpenDocument).toHaveBeenCalledWith('doc-newer')
   })
@@ -82,7 +82,7 @@ describe('the index chip on the newest Fassung', () => {
       revision: { number: 3, olderNumber: 2, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner', uploadedAt: '2026-12-11T07:00:00.000Z' },
     })
     const pages = changePages(response)
-    const changes = { pages, summary: comparedSummary(pages), newest: true, open: false, openList: vi.fn() }
+    const changes = { pages, summary: comparedSummary(pages), newest: true, open: false, openList: vi.fn(), dismiss: vi.fn() }
     render(
       <IndexChip
         file={{ id: 'doc-1', revisionFacts: null, revision: null }}

@@ -297,9 +297,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   }, [detailsOpen, closeChanges])
   const { awaitComparison } = review.revisionChanges
   const answered = useCallback(
-    (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome) => {
+    (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome, stillShown: boolean) => {
       for (const { id, revision } of outcome.revisions) onRevisionChanged?.(id, revision)
-      if (answer === 'yes') awaitComparison()
+      if (answer === 'yes' && stillShown) awaitComparison()
     },
     [awaitComparison, onRevisionChanged]
   )

@@ -95,7 +95,8 @@ function PageMarks({
                 data-attr="document-change-mark"
                 onPointerDown={press}
                 onClick={(event) => {
-                  if (!dragged(event)) select(change.id, 'mark')
+                  const moved = dragged(event)
+                  if (event.detail === 0 || !moved) select(change.id, 'mark')
                 }}
                 className={cn(
                   'change-mark focus-visible:ring-ring/60 absolute outline-none focus-visible:ring-2',
@@ -113,7 +114,7 @@ function PageMarks({
                 <span
                   aria-hidden
                   data-testid="change-mark-label"
-                  className="change-mark-label rounded-control absolute bottom-full left-0 mb-0.5 max-w-64 truncate px-1 py-px text-[11px] leading-4 font-medium whitespace-nowrap"
+                  className="change-mark-label rounded-control absolute bottom-full z-[25] left-0 mb-0.5 max-w-64 truncate px-1 py-px text-[11px] leading-4 font-medium whitespace-nowrap"
                 >
                   {wordy ? t('mark.words', { words: change.words }) : t('mark.short')}
                 </span>

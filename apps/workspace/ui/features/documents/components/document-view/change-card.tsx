@@ -47,7 +47,7 @@ export function ChangeCard({
   file: FileItem
   names: { newer: string | null; older: string | null }
   asked: AnnotationView | null
-  review: Pick<DocumentReview, 'update' | 'canAnnotate'>
+  review: Pick<DocumentReview, 'update' | 'canAnnotate' | 'draft'>
   projectId: string | null
   ask: ChangeAsk
   onAnnotate: (change: ChangeView) => void
@@ -152,7 +152,7 @@ export function ChangeCard({
             {t('card.ask')}
           </Button>
         )}
-        {review.canAnnotate && (
+        {review.canAnnotate && review.draft === null && (
           <Button
             type="button"
             variant="ghost"

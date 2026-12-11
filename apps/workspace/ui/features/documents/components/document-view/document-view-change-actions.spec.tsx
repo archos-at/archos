@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
@@ -9,7 +9,7 @@ import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-ut
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { DocumentView } from './document-view'
-import { mark, PLAN, serve } from './document-view-changes.fixtures'
+import { json, LINKED, mark, PLAN, QUESTION, serve, sheet } from './document-view-changes.fixtures'
 import { KITCHEN, read } from './plan-rooms.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
@@ -34,6 +34,19 @@ vi.mock('next/navigation', () => ({
 
 const KITCHEN_AT = { clientX: 250, clientY: 250, pointerType: 'mouse', pointerId: 1, button: 0 }
 const SHEET = { left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) }
+
+function measureSheet() {
+  const rect = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function measured(this: HTMLElement) {
+    return this.dataset.testid?.startsWith('plan-frame-layer') ? (SHEET as DOMRect) : rect.call(this)
+  })
+}
+
+function dragFrom(target: HTMLElement) {
+  fireEvent.pointerDown(target, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 200 })
+  fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300 })
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300 })
+}
 
 let restoreLayout = () => {}
 beforeEach(() => {
@@ -158,22 +171,31 @@ describe('a change mark', () => {
   })
 
   it('lets a drag that starts on it draw a frame, and the press that ends the drag opens nothing', async () => {
-    const rect = HTMLElement.prototype.getBoundingClientRect
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function measured(this: HTMLElement) {
-      return this.dataset.testid?.startsWith('plan-frame-layer') ? (SHEET as DOMRect) : rect.call(this)
-    })
+    measureSheet()
     serve()
     render(view())
     await screen.findByTestId('plan-frame-layer-1')
     const door = (await screen.findAllByTestId('change-mark'))[0]!
 
-    fireEvent.pointerDown(door, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 200 })
-    fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300 })
-    fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 400, clientY: 300 })
-    fireEvent.click(door, { clientX: 400, clientY: 300 })
+    dragFrom(door)
+    fireEvent.click(door, { clientX: 400, clientY: 300, detail: 1 })
 
     expect(await screen.findByTestId('plan-frame-offer')).toBeInTheDocument()
     expect(screen.queryByTestId('change-card')).toBeNull()
+  })
+
+  it('still opens from the keyboard after a drag that began on it ended on the paper', async () => {
+    measureSheet()
+    serve()
+    render(view())
+    await screen.findByTestId('plan-frame-layer-1')
+    const door = (await screen.findAllByTestId('change-mark'))[0]!
+    dragFrom(door)
+    await screen.findByTestId('plan-frame-offer')
+
+    fireEvent.click(door, { detail: 0 })
+
+    expect(await screen.findByTestId('change-card')).toBeInTheDocument()
   })
 
   it('opens the change an older link to its change item names', async () => {
@@ -209,6 +231,20 @@ describe('the change card\'s next steps', () => {
 
     expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.4, y: 0.3, w: 0.05, h: 0.04 })
     expect(nav.push).not.toHaveBeenCalled()
+  })
+
+  it('offers „Annotation" on a change only while no draft is open, so a draft being written stays where it is', async () => {
+    serve()
+    render(view())
+    fireEvent.click((await screen.findAllByTestId('change-mark'))[0]!)
+    fireEvent.click(await screen.findByTestId('change-annotate'))
+    expect(await screen.findByTestId('review-draft-region')).toBeInTheDocument()
+
+    fireEvent.click(await chip())
+    fireEvent.click(within(await screen.findByTestId('document-changes')).getAllByTestId('change-list-row')[2]!)
+
+    expect(within(await screen.findByTestId('change-card')).queryByTestId('change-annotate')).toBeNull()
+    expect(screen.getByTestId('review-draft-region')).toBeInTheDocument()
   })
 
   it('counts „Annotation" pressed on a change, with its guard and kind', async () => {
@@ -254,6 +290,18 @@ describe('the change list', () => {
     expect(document.activeElement).toBe(screen.getByTestId('document-changes'))
   })
 
+  it('closes when the chip that opened it is pressed again', async () => {
+    serve()
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
+    fireEvent.click(await chip())
+    await screen.findByTestId('document-changes')
+
+    fireEvent.click(await chip())
+
+    await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
+  })
+
   it('closes once a newer document replaces this one, rather than standing empty', async () => {
     serve()
     const { rerender } = render(view())
@@ -266,3 +314,67 @@ describe('the change list', () => {
     await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
   })
 })
+
+describe('a link answered just before the view turns to another plan', () => {
+  it('leaves the next plan its question and its marks, and still tells the file list', async () => {
+    const onRevisionChanged = vi.fn()
+    const readsOfA: string[] = []
+    let answerA: (response: Response) => void = () => {}
+    serve({
+      question: QUESTION,
+      route: (url, method) => {
+        if (url.includes('/documents/doc-1/revision-question') && method === 'POST')
+          return new Promise<Response>((resolve) => (answerA = resolve))
+        if (url.includes('/documents/doc-1/review/changes')) readsOfA.push(url)
+        return planB(url)
+      },
+    })
+    const { rerender } = render(view({ onRevisionChanged }))
+    fireEvent.click(within(await screen.findByTestId('revision-link-question')).getByRole('button', { name: 'Yes' }))
+    rerender(view({ onRevisionChanged, file: PLAN_B }))
+    await waitFor(() => expect(screen.getByTestId('revision-link-question')).toHaveTextContent('OG_Index_A.pdf'))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
+    const readsBefore = readsOfA.length
+
+    await act(async () => answerA(json(LINKED)))
+
+    expect(onRevisionChanged).toHaveBeenCalledWith('doc-1', expect.objectContaining({ supersedes: [expect.objectContaining({ id: 'doc-older' })] }))
+    expect(screen.getByTestId('revision-link-question')).toHaveTextContent('OG_Index_A.pdf')
+    expect(screen.getAllByTestId('change-mark')).toHaveLength(3)
+    expect(readsOfA).toHaveLength(readsBefore)
+  })
+
+  it('lets a late question read of the plan before never take the next plan\'s question', async () => {
+    let questionA: ((response: Response) => void) | null = null
+    serve({
+      route: (url, method) =>
+        url.includes('/documents/doc-1/revision-question') && method === 'GET'
+          ? new Promise<Response>((resolve) => (questionA = resolve))
+          : planB(url),
+    })
+    const { rerender } = render(view())
+    await waitFor(() => expect(questionA).not.toBeNull())
+    rerender(view({ file: PLAN_B }))
+    await waitFor(() => expect(screen.getByTestId('revision-link-question')).toHaveTextContent('OG_Index_A.pdf'))
+
+    await act(async () => questionA?.(json({ question: QUESTION })))
+
+    expect(screen.getByTestId('revision-link-question')).toHaveTextContent('OG_Index_A.pdf')
+  })
+})
+
+const PLAN_B = { ...PLAN, id: 'doc-2', filename: 'OG.pdf' }
+
+function planB(url: string): Promise<Response> | null {
+  if (url.includes('/documents/doc-2/revision-question')) return Promise.resolve(json({ question: QUESTION_B }))
+  if (url.includes('/documents/doc-2/revisions'))
+    return Promise.resolve(json({ documentId: 'doc-2', revisions: [sheet(2, 'B', true), sheet(1, 'A', false)], nextCursor: null }))
+  return null
+}
+
+const QUESTION_B = {
+  older: { id: 'doc-older-b', filename: 'OG_Index_A.pdf' },
+  basis: 'title_block' as const,
+  reason: 'Gleiche Plannummer',
+  sheets: [{ newerId: 'doc-2', olderId: 'doc-older-b' }],
+}

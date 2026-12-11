@@ -872,8 +872,8 @@ newest Fassung of a compared plan it adds how many changes it brought,
 the earlier one, or the comparison has not come after a few minutes, it says
 „nicht verglichen“; the list then says why, page by page, and says „Keine
 Änderung“ only when every page was compared. Pressing the chip opens the change
-list. On an older Fassung it says the newer one exists,
-„Index A · Index B ist neuer“, and opens that one.
+list, and pressing it again closes it. On an older Fassung it says the newer one
+exists, „Index A · Index B ist neuer“, and opens that one.
 
 Each change stands on the plan as a soft patch over its place, with a small dark
 label: the change in words („△ Tür 80 → 90 cm“) when the sheet is drawn large
@@ -894,7 +894,8 @@ place, the card names it („Bei Nr. 7 „Tür prüfen““) and offers „Nr. 
 erledigt“; ARCHOS never marks one done itself. „Fragen“, for whoever may chat in
 the project, asks ARCHOS about the change: beside a chat it hands that chat the
 change's place, as a frame would. „Anmerkung“, for whoever may annotate the
-plan, starts one over the change. On a narrow view the list takes the one sheet
+plan, starts one over the change; while another Anmerkung is being written it
+waits until that one is saved or discarded. On a narrow view the list takes the one sheet
 at the bottom: an open card lays down, a draft waits under the list, and Escape
 closes the list first. A link to one of the change items earlier Fassungen
 listed opens that change. A page that could

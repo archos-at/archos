@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type JSX } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
@@ -29,15 +29,19 @@ export function useRevisionQuestion({
 }: {
   documentId: string
   enabled: boolean
-  onAnswered: (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome) => void
+  onAnswered: (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome, stillShown: boolean) => void
 }): RevisionQuestionState {
   const [read, setRead] = useState<{ documentId: string; question: RevisionQuestionView | null } | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const shown = useRef(documentId)
+  useEffect(() => {
+    shown.current = documentId
+  }, [documentId])
 
   const load = useCallback(async () => {
     const question = await readRevisionQuestion(documentId)
-    setRead({ documentId, question })
+    if (shown.current === documentId) setRead({ documentId, question })
   }, [documentId])
 
   useEffect(() => {
@@ -54,12 +58,13 @@ export function useRevisionQuestion({
       setFailed(false)
       try {
         const outcome = await answerRevisionQuestion(documentId, question.older.id, said)
+        const stillShown = shown.current === documentId
         if (!outcome.answered.some((pair) => pair.newerId === documentId)) {
           await load().catch(() => {})
           return
         }
-        setRead({ documentId, question: null })
-        onAnswered(said, outcome)
+        if (stillShown) setRead({ documentId, question: null })
+        onAnswered(said, outcome, stillShown)
       } catch (error) {
         if (error instanceof RevisionRequestError && error.status === CONFLICT) await load().catch(() => {})
         else setFailed(true)

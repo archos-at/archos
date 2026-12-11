@@ -95,12 +95,15 @@ export function serve({
   answer = LINKED as RevisionQuestionAnswer,
   canAnnotate = true,
   rooms = [] as RoomPageView[],
+  route = (() => null) as (url: string, method: string) => Promise<Response> | null,
 } = {}) {
   const calls = { patched: [] as Array<{ url: string; body: unknown }>, answered: [] as unknown[], changesRead: 0, questionReads: 0 }
   let asked = question
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const method = init?.method ?? 'GET'
+    const routed = route(url, method)
+    if (routed) return routed
     if (url.includes('/review/changes')) {
       calls.changesRead += 1
       return json(changes)

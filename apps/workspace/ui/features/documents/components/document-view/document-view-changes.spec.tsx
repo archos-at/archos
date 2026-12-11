@@ -55,7 +55,7 @@ describe('the index chip', () => {
     serve()
     render(view())
 
-    await waitFor(async () => expect(await chip()).toHaveTextContent('EG · S 1:100 · Index B·3 changes'))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('EG · Scale 1:100 · Index B·3 changes'))
     expect(await chip()).toHaveAttribute('data-state', 'compared')
   })
 

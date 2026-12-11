@@ -1,6 +1,6 @@
 export const documentChanges = {
   chip: {
-    scale: 'S {scale}',
+    scale: 'Scale {scale}',
     index: 'Index {index}',
     revision: 'Revision {number}',
     changes: '{count, plural, one {# change} other {# changes}}',
@@ -27,7 +27,7 @@ export const documentChanges = {
     scanPlain: 'Not compared: this revision is a scan',
     notYet: 'Not compared with {name} yet',
     notYetPlain: 'Not compared with the previous revision yet',
-    redrawn: 'Page {page}: rather redrawn',
+    redrawn: 'Page {page}: looks redrawn',
     newSheet: 'New sheet: page {page}',
     failed: 'Page {page}: not compared',
     leftOut: '{count, plural, one {# more change on page {page} is counted, not listed} other {# more changes on page {page} are counted, not listed}}',
