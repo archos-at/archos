@@ -1,8 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocumentReview, ReviewTool } from '../../hooks/use-document-review'
-import { useHeldAnswerDraft, type HeldAnswerDraft } from '../../answer-draft'
-import { useAnswerDraftHold } from './answer-draft-hold'
+import { noteAnswerSet, useHeldAnswerDraft, type HeldAnswerDraft } from '../../answer-draft'
+import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
+
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
 
 const ANSWER = { conversationId: 'conv-1', messageId: 'msg-1', versionId: 'v3' }
 
@@ -23,6 +26,7 @@ function reviewWith(tool: ReviewTool, over: Partial<DocumentReview> = {}) {
     writable: true,
     canAnnotate: true,
     revisions: onCurrent,
+    annotations: [],
     tool,
     draft: null,
     setDraft: vi.fn(),
@@ -37,7 +41,10 @@ function mount(review: DocumentReview) {
   })
 }
 
-beforeEach(() => useHeldAnswerDraft.setState({ held: null, setOnPlan: {} }))
+beforeEach(() => {
+  toast.mockClear()
+  useHeldAnswerDraft.setState({ held: null, bringing: null, setOnPlan: {} })
+})
 
 describe('an answer held for the plan', () => {
   it('opens as a draft at the answer’s place, its text in it', () => {
@@ -105,11 +112,47 @@ describe('an answer held for the plan', () => {
     expect(back.setDraft).toHaveBeenCalledWith({ ...place, body: 'Die Tür bei (A) ist zu schmal.', answer: ANSWER })
   })
 
+  it('keeps a draft the person is writing, lets the answer go, and says so', () => {
+    useHeldAnswerDraft.setState({ held: held({ place: { page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null } }) })
+    const own = { page: 2, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: '' }
+    const review = reviewWith('select', { draft: own } as unknown as Partial<DocumentReview>)
+    mount(review)
+
+    expect(review.setDraft).not.toHaveBeenCalled()
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Set or discard it, then press „As annotation“ again.')
+  })
+
   it('leaves a held answer for another document alone', () => {
     useHeldAnswerDraft.setState({ held: held({ documentId: 'doc-2' }) })
     const review = reviewWith('select')
     mount(review)
     expect(review.setTool).not.toHaveBeenCalled()
     expect(useHeldAnswerDraft.getState().held).not.toBeNull()
+  })
+})
+
+describe('an answer that already is an annotation, opened from the chat', () => {
+  const bringOn = (review: DocumentReview, bring = vi.fn()) => {
+    renderHook(() => useBroughtAnswerMark(review, bring, 'doc-1'))
+    return bring
+  }
+
+  it('selects that annotation once the review is ready', () => {
+    useHeldAnswerDraft.setState({ bringing: { documentId: 'doc-1', messageId: 'msg-1', set: { id: 'a9', number: 7 }, key: 1 } })
+    const bring = bringOn(reviewWith('select', { annotations: [{ id: 'a9' }] } as unknown as Partial<DocumentReview>))
+
+    expect(bring).toHaveBeenCalledWith('a9')
+    expect(useHeldAnswerDraft.getState().bringing).toBeNull()
+  })
+
+  it('forgets an annotation that has since gone, so the answer can be set again, and says so', () => {
+    noteAnswerSet('msg-1', 'doc-1', { id: 'a9', number: 7 })
+    useHeldAnswerDraft.setState({ bringing: { documentId: 'doc-1', messageId: 'msg-1', set: { id: 'a9', number: 7 }, key: 1 } })
+    const bring = bringOn(reviewWith('select'))
+
+    expect(bring).not.toHaveBeenCalled()
+    expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({})
+    expect(toast).toHaveBeenCalledWith('Annotation 7 is no longer on this document.')
   })
 })

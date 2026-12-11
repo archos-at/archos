@@ -12,33 +12,75 @@ export interface HeldAnswerDraft {
   key: number
 }
 
-interface AnswerDraftState {
-  held: HeldAnswerDraft | null
-  setOnPlan: Readonly<Record<string, number>>
+export interface AnswerSetAs {
+  id: string
+  number: number
 }
 
-export const useHeldAnswerDraft = create<AnswerDraftState>(() => ({ held: null, setOnPlan: {} }))
+export interface BroughtAnswerMark {
+  documentId: string
+  messageId: string
+  set: AnswerSetAs
+  key: number
+}
+
+interface AnswerDraftState {
+  held: HeldAnswerDraft | null
+  bringing: BroughtAnswerMark | null
+  setOnPlan: Readonly<Record<string, AnswerSetAs>>
+}
+
+export const useHeldAnswerDraft = create<AnswerDraftState>(() => ({ held: null, bringing: null, setOnPlan: {} }))
 
 export const dropHeldAnswerDraft = (): void => useHeldAnswerDraft.setState({ held: null })
 
 export const answerSetKey = (messageId: string, documentId: string): string => `${messageId}:${documentId}`
 
-export function noteAnswerSet(messageId: string, documentId: string, number: number): void {
-  useHeldAnswerDraft.setState((state) => ({ setOnPlan: { ...state.setOnPlan, [answerSetKey(messageId, documentId)]: number } }))
+export function noteAnswerSet(messageId: string, documentId: string, set: AnswerSetAs): void {
+  useHeldAnswerDraft.setState((state) => ({ setOnPlan: { ...state.setOnPlan, [answerSetKey(messageId, documentId)]: set } }))
+}
+
+export function forgetAnswerSet(messageId: string, documentId: string): void {
+  useHeldAnswerDraft.setState((state) => {
+    const { [answerSetKey(messageId, documentId)]: _gone, ...rest } = state.setOnPlan
+    return { setOnPlan: rest }
+  })
 }
 
 let issued = 0
 
+type Opening = { conversationId: string; messageId: string; projectId: string | null; stillWanted?: () => boolean }
+
+async function openFor(documentId: string, { projectId, stillWanted }: Opening, open: typeof openDocumentPeek): Promise<boolean> {
+  if (isDocumentShown(documentId)) return true
+  return open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted })
+}
+
 export async function draftAnswerAsAnnotation(
-  { conversationId, messageId, projectId }: { conversationId: string; messageId: string; projectId: string | null },
+  opening: Opening,
   { documentId, versionId, body, place }: AnswerAnnotationDraftView,
   open: typeof openDocumentPeek = openDocumentPeek
 ): Promise<boolean> {
+  if (opening.stillWanted && !opening.stillWanted()) return true
   issued += 1
-  const held = { documentId, body, place, answer: { conversationId, messageId, versionId }, key: issued }
+  const held = { documentId, body, place, answer: { conversationId: opening.conversationId, messageId: opening.messageId, versionId }, key: issued }
   useHeldAnswerDraft.setState({ held })
-  if (isDocumentShown(documentId)) return true
-  const opened = await open({ documentId, projectId, source: projectId ? 'project' : 'session' })
+  const opened = await openFor(documentId, opening, open)
   if (!opened && useHeldAnswerDraft.getState().held?.key === held.key) dropHeldAnswerDraft()
+  return opened
+}
+
+export async function openAnswerAnnotation(
+  opening: Opening,
+  documentId: string,
+  set: AnswerSetAs,
+  open: typeof openDocumentPeek = openDocumentPeek
+): Promise<boolean> {
+  if (opening.stillWanted && !opening.stillWanted()) return true
+  issued += 1
+  const bringing = { documentId, messageId: opening.messageId, set, key: issued }
+  useHeldAnswerDraft.setState({ bringing })
+  const opened = await openFor(documentId, opening, open)
+  if (!opened && useHeldAnswerDraft.getState().bringing?.key === bringing.key) useHeldAnswerDraft.setState({ bringing: null })
   return opened
 }

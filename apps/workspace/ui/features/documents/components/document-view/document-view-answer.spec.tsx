@@ -53,7 +53,7 @@ beforeEach(() => {
     return json({}, 404)
   })
   useAnswerOnPlan.setState({ picked: null, pointed: null })
-  useHeldAnswerDraft.setState({ held: null, setOnPlan: {} })
+  useHeldAnswerDraft.setState({ held: null, bringing: null, setOnPlan: {} })
   useChatStore.setState({ currentConversation: { id: 'conv-1', messages: [ANSWER] } as never })
   useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
 })
@@ -132,7 +132,7 @@ describe('„As annotation": the answer as a draft on its plan', () => {
       kind: 'defect',
     })
     expect(await screen.findByText('This answer is already an annotation on this document.')).toBeInTheDocument()
-    expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': 7 })
+    expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': { id: 'a9', number: 7 } })
     expect(screen.queryByText('Someone just changed this annotation. You are seeing the current state now.')).toBeNull()
   })
 

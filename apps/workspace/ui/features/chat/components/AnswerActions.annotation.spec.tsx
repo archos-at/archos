@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
 import { noteAnswerSet, useHeldAnswerDraft } from '@/features/documents/answer-draft'
+import { useChatStore } from '@/features/chat/store'
 import { AnswerActions } from './AnswerActions'
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }))
@@ -50,7 +51,8 @@ describe('„As annotation" on an answer about a plan', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     peek.open.mockResolvedValue(true)
-    useHeldAnswerDraft.setState({ held: null, setOnPlan: {} })
+    useHeldAnswerDraft.setState({ held: null, bringing: null, setOnPlan: {} })
+    useChatStore.setState({ currentConversation: { id: 'conv-1', messages: [] } as never })
   })
   afterEach(() => vi.restoreAllMocks())
 
@@ -68,7 +70,7 @@ describe('„As annotation" on an answer about a plan', () => {
       place: PLACE,
       answer: { conversationId: 'conv-1', messageId: 'msg-1', versionId: VERSION },
     })
-    expect(peek.open).toHaveBeenCalledWith({ documentId: DOC, projectId: 'proj-1', source: 'project' })
+    expect(peek.open).toHaveBeenCalledWith(expect.objectContaining({ documentId: DOC, projectId: 'proj-1', source: 'project' }))
     expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
   })
 
@@ -129,23 +131,64 @@ describe('„As annotation" on an answer about a plan', () => {
     await waitFor(() => expect(useHeldAnswerDraft.getState().held?.answer.versionId).toBe('22222222-2222-4222-8222-222222222222'))
   })
 
-  test('names the annotation the answer already is, and opens no second draft', async () => {
+  test('opens the annotation the answer already is, with it selected, and opens no second draft', async () => {
     serve(200, { draft: draft({ alreadySet: { id: 'a9', number: 7 } }) })
     const user = userEvent.setup()
     render(actions())
 
     await user.click(screen.getByRole('button', { name: 'As annotation' }))
 
-    expect(await screen.findByRole('button', { name: 'Annotation 7' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Annotation 7' })).toBeEnabled()
     expect(useHeldAnswerDraft.getState().held).toBeNull()
+    expect(useHeldAnswerDraft.getState().bringing).toMatchObject({ documentId: DOC, messageId: 'msg-1', set: { id: 'a9', number: 7 } })
+    expect(peek.open).toHaveBeenCalledWith(expect.objectContaining({ documentId: DOC }))
   })
 
-  test('names the annotation the person just set from the draft', () => {
+  test('names the annotation the person just set from the draft, and opens it on the next press without asking', async () => {
+    const fetch = serve(200, { draft: draft() })
+    const user = userEvent.setup()
     render(actions())
 
-    act(() => noteAnswerSet('msg-1', DOC, 4))
+    act(() => noteAnswerSet('msg-1', DOC, { id: 'a4', number: 4 }))
+    await user.click(screen.getByRole('button', { name: 'Annotation 4' }))
 
-    expect(screen.getByRole('button', { name: 'Annotation 4' })).toBeDisabled()
+    expect(useHeldAnswerDraft.getState().bringing).toMatchObject({ set: { id: 'a4', number: 4 } })
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes('/annotation?'))).toEqual([])
+  })
+
+  test('lets a press go that is still waiting out a 404 when its card goes away: no draft, no plan, no toast', async () => {
+    serve(404, { error: 'Not found', code: 'NOT_FOUND' })
+    const user = userEvent.setup()
+    const card = render(actions())
+
+    await user.click(screen.getByRole('button', { name: 'As annotation' }))
+    card.unmount()
+    await new Promise((resolve) => setTimeout(resolve, 3200))
+
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+    expect(peek.open).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  test('holds no draft when the person has moved to another conversation by the time the answer is read', async () => {
+    let reads = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      reads += 1
+      if (reads === 1) {
+        useChatStore.setState({ currentConversation: { id: 'conv-2', messages: [] } as never })
+        return { ok: false, status: 404, json: async () => ({ error: 'Not found', code: 'NOT_FOUND' }) } as Response
+      }
+      return { ok: true, status: 200, json: async () => ({ draft: draft() }) } as Response
+    })
+    const user = userEvent.setup()
+    render(actions())
+
+    await user.click(screen.getByRole('button', { name: 'As annotation' }))
+    await waitFor(() => expect(reads).toBe(2), { timeout: 3000 })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+    expect(peek.open).not.toHaveBeenCalled()
   })
 
   test.each([

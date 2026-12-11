@@ -739,8 +739,9 @@ reads the shown conversation's look cards for this document through
 `answer` places on the page (never an image the answer looked at) and
 `counts[].rings`, only those read on the Fassung on screen (`planRevisionOf`:
 an item's `revision_id`, else the Fassung current when the answer was given).
-Until the list of Fassungen is known (`listLoading`) it draws nothing and moves
-nowhere; with no list, or a failed one, it draws every place.
+Until the review has loaded and the list of Fassungen is known (`listLoading`)
+it draws nothing and moves nowhere; with no list, or a failed one, it draws
+every place.
 It shows the newest answer or the one a letter was picked in; a new turn lets
 go of the pick (`forgetAnswerPick` in `beginTurn`). `AnswerPlacesLayer` draws
 letters and rings in paper ink, a ring dashed when `unsure`. The plan moves to
@@ -757,10 +758,15 @@ the answer's actions stands wherever the answer letters a place on a document,
 and reads `answer-annotation-draft` fresh on every press, waiting out a 404
 while the agent host is still storing the answer (`readFreshAnswerDraft`): no
 draft is kept, so a refused one is never set again. A reader without `canSet`
-is told why; an answer `alreadySet` names its Anmerkung and opens nothing.
+is told why. An answer `alreadySet`, or set in this session, names its
+Anmerkung, and the press opens the document with it selected
+(`openAnswerAnnotation`, `useBroughtAnswerMark`); an Anmerkung since deleted
+is forgotten there and the word offers the answer again. A press still reading
+when its card goes, or the shown conversation changes, holds and opens nothing.
 Otherwise the press holds the draft (`documents/answer-draft.ts`) and opens the
 document; the view (`answer-draft-hold.ts`) goes back to the current Fassung
-when an older one is on screen, then opens the DraftCard at the draft's place
+when an older one is on screen, keeps a draft the person has open there (and
+says so), then opens the DraftCard at the draft's place
 with its text, or, with no place, arms the point tool and gives the held text to
 the draft the next click places. The draft remembers its answer, so Setzen sends
 it to `answer-annotation-create` with the edited text, place and Fassung

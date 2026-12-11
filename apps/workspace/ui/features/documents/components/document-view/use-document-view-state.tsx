@@ -30,7 +30,7 @@ import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { usePlanFrame } from './plan-frame'
 import { planRevisionOf, REVISIONS_LOADING, usePlanAnswer } from './plan-answer'
-import { useAnswerDraftHold } from './answer-draft-hold'
+import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -198,6 +198,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  useBroughtAnswerMark(review, plan.bring, file.id)
   const router = useRouter()
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
@@ -364,9 +365,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
   }, [viewerTargetKey, viewerTargetPage, showPage])
   const { revisions: sheetRevisions, shown: shownRevision, listLoading } = review.revisions
+  const revisionsKnown = review.load !== 'loading' && !listLoading
   const answerRevision = useMemo(
-    () => (listLoading ? REVISIONS_LOADING : planRevisionOf(sheetRevisions, shownRevision)),
-    [listLoading, sheetRevisions, shownRevision]
+    () => (revisionsKnown ? planRevisionOf(sheetRevisions, shownRevision) : REVISIONS_LOADING),
+    [revisionsKnown, sheetRevisions, shownRevision]
   )
   const answer = usePlanAnswer(file.id, {
     enabled: chatHosted,

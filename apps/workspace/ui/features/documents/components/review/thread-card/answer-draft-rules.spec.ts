@@ -28,8 +28,8 @@ describe('a draft set from an answer', () => {
   })
 
   it('reads the number a 409 already_set names, so the answer says which annotation it already is', () => {
-    const conflict = new AnnotationRequestError(409, 'CONFLICT', 'already', 'already_set', { reason: 'already_set', number: 7 })
-    expect(answerSetBy(conflict)).toBe(7)
+    const conflict = new AnnotationRequestError(409, 'CONFLICT', 'already', 'already_set', { reason: 'already_set', annotationId: 'a9', number: 7 })
+    expect(answerSetBy(conflict)).toEqual({ id: 'a9', number: 7 })
     expect(answerRefusalOf(conflict)).toBe('review.answerDraft.alreadySet')
     expect(answerSetBy(new AnnotationRequestError(409, 'CONFLICT', 'moved', 'version_changed', { reason: 'version_changed' }))).toBeNull()
   })

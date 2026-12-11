@@ -294,7 +294,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               data-testid="answer-as-annotation"
               type="button"
               onClick={() => void asAnnotation.open()}
-              disabled={asAnnotation.busy || asAnnotation.setAs !== null}
+              disabled={asAnnotation.busy}
               aria-busy={asAnnotation.busy || undefined}
               className={cn(wordButton, asAnnotation.busy && 'cursor-progress opacity-50')}
             >

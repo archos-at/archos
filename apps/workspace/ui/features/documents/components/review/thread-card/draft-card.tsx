@@ -84,11 +84,11 @@ export function DraftCard({
                 ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
               })
               .catch((error: unknown) => {
-                const number = answer ? answerSetBy(error) : null
-                if (answer && number !== null) noteAnswerSet(answer.messageId, review.documentId, number)
+                const set = answer ? answerSetBy(error) : null
+                if (answer && set) noteAnswerSet(answer.messageId, review.documentId, set)
                 throw error
               })
-            if (created && answer) noteAnswerSet(answer.messageId, review.documentId, created.number)
+            if (created && answer) noteAnswerSet(answer.messageId, review.documentId, { id: created.id, number: created.number })
             return created?.mentions
           }}
         />

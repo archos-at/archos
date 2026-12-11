@@ -2684,6 +2684,8 @@ export const files = {
       noText: 'The answer has no text to set. Write what the annotation should say.',
       versionChanged: 'This document has a newer revision since. Open it and set the annotation there.',
       alreadySet: 'This answer is already an annotation on this document.',
+      draftOpen: 'Another annotation is being written here. Set or discard it, then press „As annotation“ again.',
+      setGone: 'Annotation {number} is no longer on this document.',
     },
     someone: 'Unknown',
     assign: 'Responsible',

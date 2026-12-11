@@ -15,10 +15,10 @@ const isAnswerRefusal = (reason: string | null): reason is keyof typeof ANSWER_R
 export const answerRefusalOf = (error: unknown) =>
   error instanceof AnnotationRequestError && isAnswerRefusal(error.reason) ? ANSWER_REFUSAL_COPY[error.reason] : null
 
-export function answerSetBy(error: unknown): number | null {
+export function answerSetBy(error: unknown): { id: string; number: number } | null {
   if (!(error instanceof AnnotationRequestError) || error.reason !== ANSWER_REFUSAL.alreadySet) return null
-  const number = error.details?.number
-  return typeof number === 'number' ? number : null
+  const { annotationId, number } = error.details ?? {}
+  return typeof annotationId === 'string' && typeof number === 'number' ? { id: annotationId, number } : null
 }
 
 export function peopleToMention<Person extends { personId: string }>(people: readonly Person[], answer: boolean): readonly Person[] {

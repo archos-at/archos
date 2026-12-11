@@ -18,6 +18,16 @@
 -- remembered to look. The same answer may still be set on another document it
 -- names.
 --
+-- ## Locks
+--
+-- The runner applies this file in one transaction (0064), so every lock below
+-- is held until it commits: the new column's, the key's on both
+-- `document_annotations` and `messages`, and the unique index's build. The
+-- key's check of existing rows scans `document_annotations` and finds only
+-- nulls; the index build reads the table once. Writes to both tables wait for
+-- those two scans, which is why the key is not split into NOT VALID and
+-- VALIDATE: inside one transaction that split would hold the same locks.
+--
 -- ## RLS
 --
 -- No new table: `document_annotations` is under `grid_secure_table` since
@@ -27,13 +37,8 @@ ALTER TABLE "document_annotations" ADD COLUMN IF NOT EXISTS "answer_message_id" 
 --> statement-breakpoint
 ALTER TABLE "document_annotations" DROP CONSTRAINT IF EXISTS "document_annotations_answer_message_fkey";
 --> statement-breakpoint
--- NOT VALID, then VALIDATE: adding the key takes no long lock on the table, and
--- the check of existing rows runs under a lock that lets writes through. The
--- column is new and null on every row, so that check finds nothing.
 ALTER TABLE "document_annotations" ADD CONSTRAINT "document_annotations_answer_message_fkey"
-  FOREIGN KEY ("answer_message_id") REFERENCES "messages"("id") ON DELETE SET NULL NOT VALID;
---> statement-breakpoint
-ALTER TABLE "document_annotations" VALIDATE CONSTRAINT "document_annotations_answer_message_fkey";
+  FOREIGN KEY ("answer_message_id") REFERENCES "messages"("id") ON DELETE SET NULL;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_document_annotations_answer_message"
   ON "document_annotations" ("document_id", "answer_message_id") WHERE "answer_message_id" IS NOT NULL;
