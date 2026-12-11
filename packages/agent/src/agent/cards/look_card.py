@@ -58,7 +58,8 @@ class LookItem(CardModel):
         json_schema_extra={
             "description": (
                 "One place on the document: a look the agent took, a box or pointer it showed the room "
-                "(`reference`), or a place the answer names by its letter (`answer`)."
+                "(`reference`), or a place the answer is about (`answer`): named by its letter, or, without one, "
+                "the place the question framed."
             )
         },
     )
@@ -67,13 +68,16 @@ class LookItem(CardModel):
         default="look",
         description=(
             "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names "
-            "this place by its `letter`"
+            "this place by its `letter`, or, without one, it is the place the question framed"
         ),
     )
     letter: str | None = Field(
         default=None,
         pattern=r"^[A-Z]$",
-        description="The letter the answer names an `answer` place by, A, B, … in this message only",
+        description=(
+            "The letter the answer names an `answer` place by, A, B, … in this message only; absent on the place "
+            "the question framed"
+        ),
     )
     page: int = Field(ge=1, description="The page, from 1")
     frame: Literal["page", "image"] = Field(
@@ -124,8 +128,8 @@ class LookItem(CardModel):
             raise ValueError("a `point` item names its point")
         if self.frame == "image" and self.image_index is None:
             raise ValueError("an `image` frame names its `image_index`")
-        if (self.origin == "answer") != (self.letter is not None):
-            raise ValueError("an `answer` place carries its letter, and only an `answer` place has one")
+        if self.letter is not None and self.origin != "answer":
+            raise ValueError("only an `answer` place carries a letter")
         return self
 
 

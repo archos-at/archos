@@ -26,6 +26,7 @@ import {
   submitProductFeedbackSchema,
 } from '@/lib/product-feedback/types'
 import { similarPassagesRequestSchema } from '@/lib/similar-passages/types'
+import { answerAnnotationQuerySchema, answerAnnotationRequestSchema } from '@/lib/annotations/answer-annotation-wire'
 import type { AgentOperation } from '../operation'
 import { generatedRows } from '../ai-generated-meta'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -130,9 +131,11 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read the messages of a conversation',
     description:
-      'The newest messages of a conversation, oldest first within the page; earlier ones through `nextCursor`. Each has id, role, ' +
-      'content, author, time and mentions; an assistant’s content is plain Markdown, with its cards and project values resolved. `include` adds citations, steps or metadata. ' +
-      'Message ids feed conversation-message-changes. `withheldFrom`, when present, is the first message left out: from that turn on the chat rests on a source the person may not open, so it and everything after are withheld.',
+      'The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has' +
+      ' id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project' +
+      ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-message-changes. ' +
+      '`withheldFrom`, when present, is the first message left out; it and every later one are withheld, because ' +
+      'from that turn the chat rests on a source the person may not open.',
     method: 'GET',
     path: '/api/conversations/[id]/messages',
     params: conversationParams,
@@ -309,6 +312,35 @@ export const conversationsOperations = [
     load: () => import('@/app/api/conversations/[id]/draft/route'),
   },
   {
+    name: 'answer-annotation-draft',
+    domain: 'conversations',
+    summary: 'Draft an annotation from an answer',
+    description:
+      'What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: ' +
+      'the text (the answer’s point and its sources, naming only the document itself, building law and the web) and the ' +
+      'first place the answer names on that document, else the place its question framed, or none. Changes nothing; ' +
+      'show it to the person to edit.',
+    method: 'GET',
+    path: '/api/conversations/[id]/messages/[messageId]/annotation',
+    params: messageParams,
+    query: answerAnnotationQuerySchema,
+    load: () => import('@/app/api/conversations/[id]/messages/[messageId]/annotation/route'),
+  },
+  {
+    name: 'answer-annotation-create',
+    domain: 'conversations',
+    summary: 'Set an answer as an annotation on a document',
+    description:
+      'Sets one answer as an annotation on the document’s current version, visible to everyone who may open it, and ' +
+      'returns it with its number. What it omits of body and place comes from answer-annotation-draft; with no place ' +
+      'in either, it is refused (422).',
+    method: 'POST',
+    path: '/api/conversations/[id]/messages/[messageId]/annotation',
+    params: messageParams,
+    body: answerAnnotationRequestSchema,
+    load: () => import('@/app/api/conversations/[id]/messages/[messageId]/annotation/route'),
+  },
+  {
     name: 'answer-feedback-list',
     domain: 'conversations',
     summary: 'Read the person’s votes in a conversation',
@@ -441,11 +473,11 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Find passages like one in the office’s documents',
     description:
-      'Given a passage (its document by id or legal-corpus file name, and its text), finds similar passages across every project ' +
-      'and document the person may read, grouped project, document, passage. Shows how the office handled it before. ' +
-      '`projectId` does not narrow the search: it names the project the person is working in, whose group comes first ' +
-      'as `current`; a stored project document names its own project and wins over it. `projectsSearched` counts the projects ' +
-      'besides that one.',
+      'Given a passage (its document by id or legal-corpus file name, and its text), finds similar passages in ' +
+      'every project and document the person may read, grouped by project and document: how the office handled it ' +
+      'before. `projectId` does not narrow the search; it names the project worked in, whose group comes first as ' +
+      '`current` (a stored project document’s own project wins). `projectsSearched` counts the projects besides ' +
+      'that one.',
     method: 'POST',
     path: '/api/passages/similar',
     body: similarPassagesRequestSchema,

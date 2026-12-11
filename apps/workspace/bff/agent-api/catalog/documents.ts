@@ -196,11 +196,11 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Move several documents and folders of one shelf at once',
     description:
-      'Starts a run that moves the given `items` (each `{ kind: document | folder, id }`, all of one shelf) into the folder ' +
-      '`folderId` (null: the shelf’s top level), one by one on the server: a folder with everything below it, a document as ' +
-      'document-move does. Answers at once with the run in `moving`; follow it with document-move-run-get. A folder into itself or ' +
-      'its own subfolder, and whatever the caller may not move, is listed in `refused` with its reason. A document whose name the ' +
-      'target already holds is listed in `conflicts` and waits for document-move-run-resolve. Undo with document-move-run-undo.',
+      'Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top' +
+      ' level), one by one: a folder with everything below it. Answers at once in `moving`; follow with ' +
+      'document-move-run-get. A folder into itself or below itself, and what the caller may not move, is in ' +
+      '`refused` with the reason; name clashes are in `conflicts`, for document-move-run-resolve. Undo: ' +
+      'document-move-run-undo.',
     method: 'POST',
     path: '/api/documents/move-runs',
     body: startDocumentMoveRunSchema,
@@ -250,15 +250,13 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Copy one or several documents of one shelf into a folder of the same or another shelf',
     description:
-      'Starts a run that copies the given documents (`documentIds`) and folders (`folderIds`), all of one shelf, into the folder ' +
-      '`folderId` (null: the top level) of the shelf `target`: another project of the organization, the office shelf, or the ' +
-      'caller’s own shelf; without `target`, the shelf they lie on. The caller must be allowed to read every item and to write the ' +
-      'target folder; a licensed standard never leaves the office shelf. Each copy is a new document with its own file, read again ' +
-      'so it can be searched; versions, annotations and review state stay with the original. A copy into the folder the document ' +
-      'already lies in is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it ' +
-      'with document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A ' +
-      'document whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with ' +
-      'document-copy-run-undo, which deletes the copies from the target shelf.',
+      'Starts a run copying `documentIds` and `folderIds` (one shelf) into folder `folderId` (null: top level) of ' +
+      'shelf `target`: another project, the office shelf or the caller’s own; without it, the same shelf. Needs ' +
+      'read on every item and write on the target; a licensed standard never leaves the office shelf. Each copy is ' +
+      'a new document, read again; versions, annotations and review state stay with the original; a copy into its ' +
+      'own folder is named „<name> (Kopie)“, numbered when that is taken. Answers at once in `copying`; follow with' +
+      ' document-copy-run-get. What the caller may not read or write is in `refused`; name clashes in `conflicts`, ' +
+      'for document-copy-run-resolve. Undo: document-copy-run-undo, which deletes the copies.',
     method: 'POST',
     path: '/api/documents/copy-runs',
     body: startDocumentCopyRunSchema,
@@ -440,10 +438,10 @@ export const documentsOperations = [
     summary: 'Search everything the person may read, with filters',
     description:
       'Searches every shared shelf, a project (`projectId`), its folder (`folderId`), the office shelf ' +
-      '(`office_shelf`) or yours (`personal`). Finds documents by name, by what ingestion read (type, parties, facts, references, ' +
-      'drawing number, revision, scale) and by content with the passage and page; also annotations, folders, projects and ' +
-      'conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. ' +
-      'A passage points at a page: read the document before quoting it.',
+      '(`office_shelf`) or yours (`personal`): documents by name, by what ingestion read (type, parties, facts, ' +
+      'references, drawing number, revision, scale) and by content with passage and page; also annotations, ' +
+      'folders, projects and conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per ' +
+      'value, `cursor` pages one kind. Read the document before quoting a passage.',
     method: 'POST',
     path: '/api/search',
     query: searchScopeQuerySchema,
@@ -527,11 +525,10 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Get a time-limited download link for a document',
     description:
-      'Mints a presigned URL for the document’s current file and answers `{ downloadUrl, filename, contentType, fileSize }`. ' +
-      'With `format=pdf`, the link is to the PDF rendered from an office document or a DXF drawing (at a standard scale), ' +
-      'for a person who wants it printed or attached. ' +
-      'The link expires in minutes and is minted for this person: hand it on at once; call again for a fresh one. ' +
-      'The bytes are not sent here; for a PDF use document-file-get. Records the access.',
+      'A presigned URL for the document’s current file: `{ downloadUrl, filename, contentType, fileSize }`. ' +
+      '`format=pdf` links the PDF rendered from an office document or a DXF drawing (at a standard scale), to print' +
+      ' or attach. The link is this person’s and expires in minutes: hand it on at once, or call again. No bytes ' +
+      'here; for a PDF use document-file-get. Records the access.',
     method: 'GET',
     path: '/api/documents/[id]/download',
     params: documentParams,
