@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import type { EffortDialHandle } from '@/features/chat/components/effort-dial'
+import type { EffortDialHandle } from '@/features/chat'
 import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
 import { useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
