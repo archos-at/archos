@@ -5944,6 +5944,10 @@
     "de": "Die Ordnerauswahl in Files kann jetzt Ordner erstellen: „Neuer Ordner“ erstellt einen Ordner im markierten Ordner oder auf oberster Ebene und bietet ihn als Ziel zum Verschieben an. Die Option wird nur dort angeboten, wo Sie Ordner erstellen dürfen."
   },
   {
+    "en": "The frame of a question you sent now stays only on the Fassung you drew it on and beside its own answer's letters, never beside the answer to a colleague's later question. Drawing a new frame on any plan lays it down.",
+    "de": "Der Rahmen einer von Ihnen gesendeten Frage bleibt jetzt nur auf der Fassung, auf der Sie ihn gezeichnet haben, und neben den Buchstaben der zugehörigen Antwort – nie neben der Antwort auf eine spätere Frage eines Kollegen. Wenn Sie auf einem beliebigen Plan einen neuen Rahmen zeichnen, wird er dort gesetzt."
+  },
+  {
     "en": "The frame that shows where the keyboard is, and the border of a text field you click into, are now a mid grey where they were almost black. Fields, checkboxes and switches also answer when you point at them.",
     "de": "Der Rahmen für den Tastaturfokus und der Rahmen eines Textfelds, das Sie anklicken, sind jetzt mittelgrau statt fast schwarz. Felder, Kontrollkästchen und Schalter reagieren jetzt auch, wenn Sie mit dem Mauszeiger darauf zeigen."
   },
