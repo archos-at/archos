@@ -27,7 +27,7 @@ export const revisionLinkSchema = z.object({
 export const REVISION_QUESTION_ANSWERS = ['yes', 'no'] as const
 
 export const revisionQuestionAnswerSchema = z.object({
-  older: z.guid().describe('The earlier Fassung the question named; a question that names another one now answers 409.'),
+  older: z.guid().describe('The earlier version the question named; a question that names another one now answers 409.'),
   answer: z.enum(REVISION_QUESTION_ANSWERS).describe('yes links every sheet of the question; no refuses them, and they are not asked again.'),
 })
 export type RevisionQuestionAnswerInput = z.infer<typeof revisionQuestionAnswerSchema>

@@ -16791,7 +16791,7 @@
                   "older": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "The earlier Fassung the question named; a question that names another one now answers 409."
+                    "description": "The earlier version the question named; a question that names another one now answers 409."
                   },
                   "answer": {
                     "type": "string",
