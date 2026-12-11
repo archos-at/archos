@@ -62,6 +62,10 @@ the verdict line from the comparison („✓ Index C: sieht erledigt aus“). On
 plan a pin is the holder's ink with the number in white; resting on it says its
 text and holder. A pin that waits on the reader fills ochre inside that ink:
 ochre says „Sie sind dran“ ([Colour is a verdict](../document-workspace.md)).
+An agent's proposal that waits on the reader stays dashed with the pressed grey,
+not ochre: ochre says a person handed the mark to you, and the agent's unasked
+proposals leave the plan ([The agent speaks when asked](../document-workspace.md)),
+so they never carry a verdict colour while they are still drawn.
 An erledigt pin is drawn only while its folded group is open. Once „Setzen“
 sets a mark from the sheet of a narrow view, the focus goes to its new pin.
 

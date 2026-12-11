@@ -1,3 +1,4 @@
+import { documentDisplayName } from '@/lib/documents/display-name'
 import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isPagePicture, isRenditionSource } from '@/lib/documents/preview-types'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
@@ -176,6 +177,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     piloti: {
       projectId: scope === 'officeShelf' ? null : projectId,
       fileName: file.filename,
+      shownName: documentDisplayName(file),
       versionState: file.versionState ?? null,
       shelf,
       chatHosted,
@@ -467,6 +469,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const handleReingest = useCallback(() => void actions.reingest(), [actions])
 
   const [searchAsked, setSearchAsked] = useState<{ fileId: string; count: number } | null>(null)
+  if (searchAsked && searchAsked.fileId !== file.id) setSearchAsked(null)
   const askSearch = useCallback(
     () => setSearchAsked((asked) => ({ fileId: file.id, count: asked?.fileId === file.id ? asked.count + 1 : 1 })),
     [file.id]

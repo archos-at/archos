@@ -102,4 +102,21 @@ describe('the bar of the one view (the default screen)', () => {
     await new Promise((settle) => setTimeout(settle, 20))
     expect(search).toHaveFocus()
   })
+
+  it('does not reopen a closed search when the person comes back to the document from another', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(view())
+    await screen.findByTestId('inline-annotate')
+    await user.click(screen.getByTestId('document-actions-trigger'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Find in document' }))
+    await user.click(within(await screen.findByTestId('pdf-search-bar')).getByRole('button', { name: 'Close search' }))
+    await waitFor(() => expect(screen.queryByTestId('pdf-search-bar')).toBeNull())
+
+    rerender(<DocumentView placement="page" file={{ ...mockFile, id: 'doc-2', filename: 'schnitt.pdf' }} projectId="proj-1" />)
+    await screen.findByTestId('pdf-scroll')
+    rerender(view())
+    await screen.findByTestId('inline-annotate')
+    await new Promise((settle) => setTimeout(settle, 20))
+    expect(screen.queryByTestId('pdf-search-bar')).toBeNull()
+  })
 })

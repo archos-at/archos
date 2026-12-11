@@ -83,6 +83,7 @@ export interface UseCanvasAskOptions {
   enabled: boolean
   projectId?: string | null
   fileName?: string | null
+  shownName?: string | null
   versionId?: string | null
   versionState?: DocumentVersionState | null
   shelf?: CanvasQuestion['shelf']
@@ -196,7 +197,7 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
   const clientFor = useCallback((): Promise<CanvasTurnClient> => {
     if (client.current) return Promise.resolve(client.current)
     const current = latest.current
-    const title = current.fileName ?? ''
+    const title = current.shownName ?? current.fileName ?? ''
     const resolveThread =
       current.resolveThread ?? ((documentId: string, title: string) => documentThread(documentId, { title }))
     clientPending.current ??= resolveThread(current.documentId, title)

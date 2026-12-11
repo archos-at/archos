@@ -7,3 +7,9 @@ improvements:
 fixes:
   - >
     „Fragen“ on a touch screen asks about the frame you already drew, rather than laying it down.
+  - >
+    A document you may only read no longer shows an empty dot under the plan, and the zoom reads „125 %“ in German.
+  - >
+    „Im Dokument suchen“ from ⋯ keeps the cursor in the search field, and a search you closed no longer reopens when you come back to the document.
+  - >
+    Your conversation about a document you renamed carries the name you gave it.
