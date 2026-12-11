@@ -8,6 +8,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { wakeTurnId } from '@/lib/annotations/wake-ids'
 import { useChatStore } from '@/features/chat/store'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { focusRegionOf } from '@/features/chat/lib/canvas-bridge'
 import { view, pickerOption, scriptedRoom, scriptedAgent, Harness, serve, serveConversation, askAboutABox } from './review.fixtures'
 
 beforeEach(() => useChatStore.setState({ currentUserId: 'user_me' }))
@@ -26,7 +27,7 @@ describe('the review', () => {
 
     await askAboutABox(agent)
 
-    expect(posted[0]).toEqual({ path: 'thread', body: { title: 'Grundriss.pdf · Review' } })
+    expect(posted[0]).toEqual({ path: 'thread', body: { title: 'Grundriss.pdf' } })
     expect(posted.some((entry) => entry.path === 'conversation')).toBe(false)
     expect(agent.questions()[0].conversation_id).toBe('s_thread_doc_1')
     expect(posted[1]).toEqual({
@@ -42,7 +43,7 @@ describe('the review', () => {
       text: 'Check the dimensions in this detail: are they complete, consistent and plausible?',
       focus_document_id: 'doc_1',
       focus_file_name: 'Grundriss.pdf',
-      focus_region: { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.3 },
+      focus_region: focusRegionOf({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.3 }),
       reasoning_effort: 'low',
     })
     expect(agent.questions()[0]).not.toHaveProperty('reply_in_thread')
@@ -161,7 +162,7 @@ describe('the review', () => {
       conversation_id: 's_thread_doc_1',
       text: `@${PRODUCT_NAME} Stimmt die Breite?`,
       reply_in_thread: true,
-      focus_region: { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.25, annotation_id: 'ann_1' },
+      focus_region: focusRegionOf({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.25, annotation_id: 'ann_1' }),
     })
     expect(screen.queryByTestId('agent-answer-card')).toBeNull()
     expect(within(screen.getByTestId('review-thread')).getByTestId('thread-agent-pending')).toBeInTheDocument()

@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { use } from 'react'
 import { FilePreviewDialog } from '@/features/documents/components/file-preview-dialog'
-import { FilePreviewPane } from '@/features/documents/components/file-preview-pane'
+import { DocumentView } from '@/features/documents/components/document-view/document-view'
 import {
   FIXTURE,
   GENERATED_FIXTURE,
@@ -45,7 +45,8 @@ export default function FilePreviewDevPage({
       <main className="bg-muted/40 flex min-h-dvh items-center justify-center">
         <ScrollRailIntoView />
         <div className="bg-popover text-popover-foreground h-[85dvh] w-[min(960px,calc(100%-2rem))] overflow-hidden rounded-2xl border shadow-lg phone:fixed phone:inset-0 phone:h-dvh phone:w-full phone:rounded-none phone:border-0">
-          <FilePreviewPane
+          <DocumentView
+            placement="page"
             file={REVIEW_FIXTURE}
             projectId="proj-demo"
             projectName="Wohnbau Nord — Linz"

@@ -1,7 +1,7 @@
 'use client'
 
 import type { CSSProperties, FC } from 'react'
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 
 export interface RegionMarksProps {
   regions: readonly PageRegion[]

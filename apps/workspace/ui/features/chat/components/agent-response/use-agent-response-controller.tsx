@@ -20,6 +20,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { remarkCitationMarkers } from '@/features/layout/lib/citation-markers'
 import { remarkFileReferences } from '@/features/layout/lib/file-reference-markers'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
+import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
   CALLOUT_SLOT_INDEX,
@@ -57,6 +58,7 @@ import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-blo
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
 import { useProjectFacts } from '../../hooks/use-project-facts'
 import { isNotRegulated, searchedSources } from '../../lib/answer-data'
+import { useAnswerPlaceLinks } from '../../hooks/use-answer-place-links'
 
 import { wireCitationNumbers, readSourceLabel } from './read-sources'
 
@@ -107,6 +109,14 @@ export function useAgentResponseController({
   const cardMessageId = readOnly ? undefined : messageId
   const projectFacts = useProjectFacts(storeProjectId, projectProfile)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
+  const answeredAt = useMemo(() => (timestamp === undefined ? undefined : new Date(timestamp)), [timestamp])
+  const { links: places, revisionPlace, revisionOpener, closeRevisionPlace } = useAnswerPlaceLinks({
+    messageId: cardMessageId,
+    answeredAt,
+    cards,
+    projectId,
+    settled: !isStreaming,
+  })
   const answerData = useMemo(
     (): AnswerData => ({
       project: projectFacts ?? undefined,
@@ -114,8 +124,9 @@ export function useAgentResponseController({
       searched: searchedSources(retrievalLedger),
       quoteStamps,
       notRegulated: isNotRegulated(answerMeta),
+      places,
     }),
-    [projectFacts, readOnly, setComposerPrefill, retrievalLedger, quoteStamps, answerMeta]
+    [projectFacts, readOnly, setComposerPrefill, retrievalLedger, quoteStamps, answerMeta, places]
   )
   const fallbackId = useId()
   const anchorPrefix = answerSourceAnchorPrefix(messageId ?? fallbackId)
@@ -352,6 +363,7 @@ export function useAgentResponseController({
           cards={cards}
           conversationId={conversationId}
           messageId={messageId}
+          projectId={projectId}
           pending={inert}
         />
       ) : null,
@@ -363,6 +375,7 @@ export function useAgentResponseController({
       cards,
       conversationId,
       messageId,
+      projectId,
       inert,
     ]
   )
@@ -544,6 +557,14 @@ export function useAgentResponseController({
     ) : null
 
   const viewerActionRow = !readOnly && messageId ? <ViewerActionRow messageId={messageId} /> : null
+  const placeDialog = revisionPlace && (
+    <PagePlaceDialog
+      place={revisionPlace}
+      open
+      onOpenChange={(open) => (open ? undefined : closeRevisionPlace())}
+      returnFocusTo={revisionOpener}
+    />
+  )
 
   const retractionLine =
     retracted && retractionFaded ? (
@@ -626,6 +647,7 @@ export function useAgentResponseController({
     dimmed,
     stoppedMarker,
     viewerActionRow,
+    placeDialog,
     retractionLine,
     isNote,
     kindLabel,

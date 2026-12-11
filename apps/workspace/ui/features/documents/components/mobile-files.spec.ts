@@ -47,8 +47,8 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/features/bim/components/ifc-file-preview', () => ({
-  IfcFilePreview: () => createElement('div', { 'data-testid': 'ifc-file-preview' }),
+vi.mock('@/features/bim/components/model-view', () => ({
+  ModelView: () => createElement('div', { 'data-testid': 'model-view' }),
 }))
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({

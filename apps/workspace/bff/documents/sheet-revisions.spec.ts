@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getAccessibleDocument: vi.fn(),
   listIssuedRevisions: vi.fn(),
   listRevisionItems: vi.fn(),
+  countRevisionChanges: vi.fn(),
   listReviews: vi.fn(),
   loadOrganizationDirectory: vi.fn(),
   currentTitleBlock: vi.fn(),
@@ -18,7 +19,11 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('./access', () => ({ getAccessibleDocument: mocks.getAccessibleDocument }))
-vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisions: mocks.listIssuedRevisions, listRevisionItems: mocks.listRevisionItems }))
+vi.mock('./sheet-revisions-repository', () => ({
+  listIssuedRevisions: mocks.listIssuedRevisions,
+  listRevisionItems: mocks.listRevisionItems,
+  countRevisionChanges: mocks.countRevisionChanges,
+}))
 vi.mock('@/lib/drawing-reviews/repository', () => ({ listReviews: mocks.listReviews }))
 vi.mock('@/lib/drawing-reviews/service', () => ({ reviewView: (record: ReviewRecord) => ({ id: record.id, closedAt: record.closedAt?.toISOString() ?? null }) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: mocks.loadOrganizationDirectory }))
@@ -40,6 +45,7 @@ const revision = (number: number, day: string, overrides: Partial<RevisionRow> =
   state: number === 4 ? 'published' : 'superseded',
   createdBy: 'user_anna',
   createdAt: at(day),
+  publishedAt: null,
   changeNote: null,
   contentHash: `h${number}`,
   titleBlockCode: String.fromCharCode(64 + number),
@@ -60,7 +66,6 @@ const item = (overrides: Partial<RevisionItemRow> & Pick<RevisionItemRow, 'id' |
 const ITEMS = [
   item({ id: 'a1', number: 1, versionId: 'v2', status: 'resolved', closedAt: at('2026-11-30'), doneAt: at('2026-11-28') }),
   item({ id: 'a2', number: 2, versionId: 'v2' }),
-  item({ id: 'c23', number: 23, kind: 'change', versionId: 'v4', createdAt: at('2026-12-15') }),
 ]
 
 const round = (id: string, revisionNumber: number | null, overrides: Partial<ReviewRecord>): ReviewRecord =>
@@ -71,6 +76,7 @@ beforeEach(() => {
   mocks.getAccessibleDocument.mockResolvedValue(doc)
   mocks.listIssuedRevisions.mockResolvedValue(ROWS)
   mocks.listRevisionItems.mockResolvedValue(ITEMS)
+  mocks.countRevisionChanges.mockResolvedValue([{ versionId: 'v4', changes: 1 }])
   mocks.listReviews.mockResolvedValue([
     round('r4', 4, { dueOn: '2026-12-22', startedAt: at('2026-12-15') }),
     round('r3', 3, { dueOn: '2026-12-11', closedAt: at('2026-12-11'), startedAt: at('2026-11-28') }),
@@ -95,6 +101,14 @@ describe('listSheetRevisions: the list’s facts', () => {
     expect(fourth).toMatchObject({ uploadedByName: 'Anna Berger', uploadedAt: '2026-12-15T10:00:00.000Z', review: { dueOn: '2026-12-22', closedAt: null }, brought: { changes: 1, correctionsDone: 0 } })
     expect(third).toMatchObject({ note: 'Stair door, room areas and bath shafts added', review: { closedAt: '2026-12-11T10:00:00.000Z' }, brought: { changes: 0, correctionsDone: 1 } })
     expect(second.titleBlock).toEqual({ code: null, issuedOn: null })
+  })
+
+  it('says when each became current: published, else uploaded', async () => {
+    const published = at('2026-12-18')
+    mocks.listIssuedRevisions.mockResolvedValue(ROWS.map((row) => (row.id === 'v4' ? { ...row, publishedAt: published } : row)))
+    const { revisions } = await listSheetRevisions(session, 'doc_1')
+    expect(revisions[0]).toMatchObject({ uploadedAt: '2026-12-15T10:00:00.000Z', currentFrom: published.toISOString() })
+    expect(revisions[1]?.currentFrom).toBe(revisions[1]?.uploadedAt)
   })
 
   it('pages the list for the agent', async () => {

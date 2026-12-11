@@ -96,10 +96,10 @@ describe('the agent’s Rückfrage, by where it is answered', () => {
 
   it('says the answer goes in the review when the row leads there', () => {
     expect(inboxItemCopy(asks('review'), t, dictionary).body).toBe(
-      `Antworten Sie in der Prüfansicht. Von dort erreicht Ihre Antwort ${PRODUCT_NAME}.`,
+      `Antworten Sie im Dokument. Von dort erreicht Ihre Antwort ${PRODUCT_NAME}.`,
     )
     expect(inboxItemCopy(asks('review'), enT, enDictionary).body).toBe(
-      `Answer in the review. From there your answer reaches ${PRODUCT_NAME}.`,
+      `Answer in the document. From there your answer reaches ${PRODUCT_NAME}.`,
     )
   })
 

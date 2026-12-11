@@ -8,6 +8,7 @@ const LIFECYCLE_PERMISSIONS: readonly DocumentLifecyclePermission[] = [
   'project:edit',
   'project:documents:write',
   'project:documents:generate',
+  'project:chat',
 ]
 
 export async function resolveDocumentLifecyclePermissions(

@@ -6,6 +6,7 @@ import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { lookCardSchema } from '@/shared/cards/generated'
 import { placeFileUrl } from '@/features/knowledge/lib/page-place'
 import { LookCard, lookItemPlace } from './LookCard'
+import { AnswerCardView } from './AnswerCards'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
@@ -54,6 +55,19 @@ describe('LookCard', () => {
     expect(reference).toHaveTextContent('Laufbreite 1,10 m')
   })
 
+  test('draws a place the answer names as a shown place under its letter, which the page glows with', () => {
+    const [named] = parsed([
+      { origin: 'answer', letter: 'A', page: 2, scope: 'point', point: [0.4, 0.5] },
+    ])
+    render(<LookCard document={DOCUMENT} items={[named]} />)
+    const item = screen.getByTestId('look-item')
+    expect(item).toHaveAttribute('data-origin', 'answer')
+    expect(item).toHaveTextContent('Shown on p. 2')
+    expect(item).toHaveTextContent('A')
+    expect(lookItemPlace(DOCUMENT, named).label).toBe('A')
+    expect(screen.queryByRole('button', { name: 'Explanation' })).toBeNull()
+  })
+
   test('folds the explanation, and opens it on a press: the question, the reading, marked as read', async () => {
     const user = userEvent.setup()
     render(<LookCard document={DOCUMENT} items={ITEMS} />)
@@ -88,6 +102,18 @@ describe('LookCard', () => {
     render(<LookCard document={DOCUMENT} items={[ITEMS[0]!]} />)
     await user.click(screen.getByRole('button', { name: 'Explanation' }))
     expect(screen.getByTestId('look-explanation')).not.toHaveTextContent('oben rechts')
+  })
+
+  test('a card that holds only counts still shows in the chat, until the plan draws its rings', () => {
+    const rings = [{ region: [0.1, 0.2, 0.01, 0.01] }, { region: [0.5, 0.6, 0.01, 0.01], unsure: true }]
+    const card = lookCardSchema.parse({
+      document: DOCUMENT,
+      items: [],
+      counts: [{ page: 1, what: 'Steckdose', total: 1, unsure: 1, rings }],
+    })
+    expect(card.counts?.[0]?.rings.map((ring) => ring.unsure)).toEqual([false, true])
+    render(<AnswerCardView card={{ ...card, type: 'look' }} index={0} />)
+    expect(screen.getByTestId('look-card')).toHaveTextContent(DOCUMENT.name)
   })
 
   test('an item that names its Fassung is drawn from that Fassung, not the current one', () => {

@@ -94,7 +94,7 @@ describe('asking the agent on the canvas', () => {
     expect(result.current.asks[0]).toMatchObject({ id: asked, status: 'thinking', backend: 'canvas', intent: 'what' })
     expect(result.current.openId).toBe(asked)
     expect(made[0].asked[0]).toMatchObject({ turnId: asked, question: { text: 'Was ist das?', region: REGION } })
-    expect(made[0].options.title).toBe('Grundriss.pdf · Review')
+    expect(made[0].options.title).toBe('Grundriss.pdf')
 
     act(() => made[0].options.onTurn(finished(asked, 'Eine Brandschutztür.')))
     expect(result.current.asks[0]).toMatchObject({ status: 'answered', view: { text: 'Eine Brandschutztür.' } })
@@ -114,13 +114,23 @@ describe('asking the agent on the canvas', () => {
     expect(second.made[0].options.conversationId).toBe('s_thread_doc_1')
     expect(second.made[0].options.conversationId).toBe(first.made[0].options.conversationId)
     expect(second.made[0].options.conversationExists).toBe(true)
-    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf · Review')
+    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf')
 
     const other = fakeClients()
     const c = hook({ createClient: other.createClient, documentId: 'doc_2' })
     act(() => void c.result.current.ask({ text: 'Drei', region: REGION }))
     await flush()
     expect(other.made[0].options.conversationId).toBe('s_thread_doc_2')
+  })
+
+  it('names the thread after the name the person gave the document, and still asks about its file', async () => {
+    const { made, createClient } = fakeClients()
+    const { result } = hook({ createClient, shownName: 'Grundriss Erdgeschoss' })
+    act(() => void result.current.ask({ text: 'Was ist das?', region: REGION }))
+    await flush()
+    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss Erdgeschoss')
+    expect(made[0].options.title).toBe('Grundriss Erdgeschoss')
+    expect(made[0].asked[0]).toMatchObject({ question: { fileName: 'Grundriss.pdf' } })
   })
 
   it('names the Anmerkung a box belongs to, and drops a thread reply once its turn ended', async () => {

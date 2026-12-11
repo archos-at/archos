@@ -81,7 +81,7 @@ const ROWS: readonly StateRowSpec[] = [
   {
     label: 'Link im Satz',
     note: 'Aktion in laufendem Text; immer unterstrichen',
-    cells: states({ variant: 'inline' }, 'In der Prüfansicht öffnen'),
+    cells: states({ variant: 'inline' }, 'Im Dokument öffnen'),
   },
 ]
 

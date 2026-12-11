@@ -332,9 +332,40 @@ Same lens, applied to the surface that opens when a document is clicked:
 **Preview:** `/dev/file-preview` (`?variant=review` for the approval state,
 `?variant=pdf` for the page jump, `?variant=photo|photo-checked|photo-clear`
 for a site photo and its check against the open marks); `/dev/file-ask-split/chat?variant=pdf` for the
-chat peek's Details tab, which draws the same rail.
+same view beside the conversation.
 
-**The rail is an inspector.** Inset grouped lists on the sunken rail, the shape
+**One view, two widths.** Both hosts, the store's (`file-preview-host.tsx`: a
+page over the workspace, or the dock beside the conversation) and the citation
+dialog's (`file-preview-dialog.tsx`), render `document-view/document-view.tsx`.
+It is told only where it sits (`placement`: `page` or `beside`) and measures the
+rest itself (`document-view/view-layout.ts`, `use-view-layout.ts`): its own
+width decides whether it is `wide` (720 px and up) or `narrow`, the device
+whether it is a `phone`, a `touch` screen or a `pointer`. These two rules replace
+the old pairs of checks on peek, reader, sideways and presentation. A phone has
+no measuring (`measuresOn`).
+
+- **The page is a page, not a dialog over a scrim.** It covers the main column
+  and leaves the rail visible (measured from `#main-content`), keeps focus
+  inside, and lets Escape belong to what is inside it: Escape never closes the
+  document. Its head names the way back („← Ablage / Name“, „← Chat“ when it
+  was opened over the conversation).
+- **The head is one row everywhere:** way back, name, „{productName} fragen“ on
+  the page, „Details“, `⋯` (`DocumentActionsMenu`: Herunterladen, PDF, In neuem
+  Tab öffnen, Link kopieren, Umbenennen, Löschen), ⤢ beside the conversation,
+  ×. There is no separate Download press and no enlarged viewer: the plan in
+  the view zooms.
+- **Details are closed at first, at every width** (`view-details.tsx`). The
+  head's word opens them: a 320 px column beside the plan when the view is
+  wide, a sheet over its lower part when narrow. Escape and × close them and
+  hand focus back to the word; the next document opens with them closed.
+- **A status line speaks only when the agent cannot quote the document**
+  (`view-status.tsx`): being read, failed, held. The last two carry „Details“.
+- **The dock opens a drawing wider.** 320 px by default, 280 to 960 px by hand,
+  and a drawing (`isDrawingKind`: floor plan, section, site plan) at least
+  480 px (`peekWidthFor` in `stores/file-preview-store.ts`). The widening is
+  never stored as the reader's width.
+
+**Details are an inspector.** Inset grouped lists on the sunken rail, the shape
 of a macOS „Informationen" panel: a quiet label directly above each group, one
 white group per question, and one row anatomy (glyph, label, value) with
 hairlines inset past the glyph. The atoms are `components/ui/inspector-group.tsx`
@@ -342,9 +373,8 @@ hairlines inset past the glyph. The atoms are `components/ui/inspector-group.tsx
 both columns, which is what puts label and value on one baseline. Top to bottom:
 
 - **Who and what next.** A contact row (face, name, „Verantwortlich" under it,
-  „Bearbeiten"), then „Mit {productName} besprechen" with the agent's glyph, then
-  „Kollegin fragen". The primary button names the agent because „Besprechen" alone
-  did not say with whom, and beside „Kollegin fragen" it read as a team meeting.
+  „Bearbeiten"), then „Kollegin fragen". Asking the agent is the head's
+  „{productName} fragen“, on every document, so it is not repeated here.
 - **Von {productName} gelesen.** The summary, how much was read and what the agent took
   the file to be, in ONE group: they are one answer to "does the agent actually
   understand this file". The type chip is the ink tint, a discipline an ink
@@ -383,22 +413,32 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   a 404 reads as gone with the way out, whatever was open before.
 - **A photo is a page.** A JPG, PNG or WebP is drawn by the same viewer as a
   PDF, as a document of one page (`isPagePicture`, `bff/documents/preview-types.ts`,
-  the three the file service draws as one page): the zoom pill, the pinch, the
-  „Anmerken“ lead and the review come with it, and its marks are a PDF's marks.
+  the three the file service draws as one page): the zoom pill, the pinch and
+  „Anmerkung“ come with it, and its marks are a PDF's marks.
   The browser hands pdf.js the picture inside a one-page PDF it writes as it
   opens it (`ui/features/knowledge/lib/picture-page.ts`): a grey or RGB JPEG
   keeps its own bytes, turned on the page as its EXIF orientation says; any other
   is decoded and kept lossless, at most 4096 × 4096 drawn. Nothing is converted
   or stored; `/api/documents/{id}/file` serves the picture as it is. GIF, BMP,
-  SVG and TIFF keep the browser's `<img>` and the enlarged viewer.
-- **A drawing says what it can do, on the drawing.** Over the head of a drawing
-  the review can measure (`tape.available`: a PDF drawing, the person may set
-  marks) floats one strip, „Messen · Raumfläche · Zählen“ (`drawing-tools.tsx`,
-  the PDF viewer's `stageHead`), on a phone too. Each opens the review in one
-  click with the tape in hand in that mode: distance, room, count. The tools used
-  to appear only after „Anmerken“ or the review button, so nothing on the page
-  said they existed. The header keeps its one shape; comparing Fassungen stays the
-  „Ersetzt … · Änderungen zeigen“ row under it. Preview:
+  SVG and TIFF keep the browser's `<img>`.
+- **Two words on the plan.** The viewer's pill carries „Messen“ and
+  „Anmerkung“ (`document-view/plan-tools.tsx`, its `toolbarLead`): „Anmerkung“
+  wherever the reader may set marks, „Messen“ beside it on a drawing
+  (`tape.available`) at every width but not on a phone, which has no measuring.
+  Each takes its tool in hand on the page and a second press lays it down; no
+  word opens another view. With „Messen“ in hand the points decide: two make a
+  length, three or more an area (`closesShape` in `use-sheet-tape.ts`), and
+  Enter, a double click, „Fertig“ at the value on touch or a click on the first
+  point end it. The engine's value then stands at the line with „Als
+  Anmerkung“ and ✕ (`MeasuredChip` in `measure-layer.tsx`); „Als Anmerkung“
+  opens an ordinary point draft holding the value (`ReviewDraft.body`). No
+  hint floats over the page: the only line is „Maßstab prüfen“
+  (`PlanMeasure`), while the scale is in doubt and a value shows, or the page
+  has none, and with it „≈“ before the value. The pins are live: a press opens the thread
+  beside the pin, or from the bottom on a narrow view, and Escape steps back
+  one thing at a time. The header keeps its one shape; what a new Fassung
+  changed is the Index chip on the plan and its one row in Details, in the
+  chip's words („△ Index C · 3 Änderungen“). Preview:
   `/dev/drawing-tape?variant=preview`.
 
 ## The card of a document that is still being read
@@ -673,7 +713,7 @@ A same-name re-upload (ADR-0054's version chain) gets the same change line
 against its previous version.
 
 **One section, not two: „Fassungen und Freigabe“** (`document-revisions.tsx`,
-mounted once in `file-preview-pane.tsx`, directly under the agent's reading).
+mounted once in `document-view/view-details-content.tsx`, directly under the agent's reading).
 It replaced „Fassungen“ (the older documents linked under other names) and
 „Freigabe und Fassungen“ (this document's own uploads and the approval
 controls, last in the rail), which described one history in two places.
@@ -893,7 +933,7 @@ move, delete, with the `files` strings), `useDocumentMoves`, `useShelfUpload`
 (the plan, the ensure request, moves of unchanged documents, `folderIdFor`),
 `useFolderParam` (`?folder=`), `useViewPreference` (`files.view`), `useSortPreference` (`files.sort`, the chosen column and direction, never a search's relevance order),
 `useFileSearch` (takes the shelf's search route), `usePreviewChannel` and
-`useDocParamSync` (`?doc=`), `useModelStage` (`?model=`), and the one row mapper
+`useDocParamSync` (`?doc=`), `useModelLink` (`?model=`, which opens the model as its own document in the view), and the one row mapper
 `toFileItem`.
 
 What a shelf may differ in is exactly the fields of `FileShelf`:

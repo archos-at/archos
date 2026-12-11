@@ -611,7 +611,7 @@ a rule and not a filing convention.
 |---|---|---|
 | Atom | `components/ui/` for the product-wide kit; a local `*-atoms.tsx` or a `viewer/`-style kit folder for a surface's own | One decision each: a shape, a control, a piece of material. Knows no domain |
 | Molecule | `components/ui/`, `components/<area>/` | A few atoms with one job. `SearchField`, `PageHeader`, `RaisedCard`, `LoadError` |
-| Organism | `components/<area>/`, `features/<domain>/components/` | A meaningful chunk of a screen. The project overview's card, the viewer rail, the model stage |
+| Organism | `components/<area>/`, `features/<domain>/components/` | A meaningful chunk of a screen. The project overview's card, the model view |
 | Route | `app/**` | Composition and data, not markup |
 
 Three rules carry the weight:
@@ -619,8 +619,8 @@ Three rules carry the weight:
 **An organism reaches for an atom, never for Tailwind.** If a control needs a
 shape the kit does not have, **the kit gains an atom** rather than the organism
 gaining a `<div className="…">`. `features/bim/components/viewer/index.ts` is a
-barrel that exists purely to enforce this: eleven atoms, exported from one place,
-and everything the model stage draws is built from them. The viewport before it
+barrel that exists purely to enforce this: its atoms, exported from one place,
+and everything the model view draws is built from them. The viewport before it
 had four floating panels in three different materials, all written inline, none
 testable.
 
@@ -1111,7 +1111,7 @@ times stops being a physical cue and becomes texture.
   A typing indicator already running when the thread mounts is simply there,
   and fades in only for a wait that begins in the open thread. The thread reopens
   where the reader left it (`lib/thread-positions`), and a side reopens the chat
-  last open on it (`lastChatBySide`). Focus is not moved into the composer after
+  last open on it (`lastChatBySide`), unless a link names another. Focus is not moved into the composer after
   a switch: it stays on the switch the reader pressed.
 - **Turning a chat temporary is one calm change, on colour alone** (the owner,
   2026-11-24, against the concept on `claude/funny-meitner-k4hjls`). The
@@ -1143,6 +1143,49 @@ times stops being a physical cue and becomes texture.
   composer by both lines and the chip, and the end of every turn shrank it
   by the chip, moving the thread with it. `node scripts/measure-stream-socket.mjs`
   prints `composerHeights`, one entry when nothing moved.
+- **The composer's row folds by its card, not by the screen.** The card's
+  `@container` measures inside the card's padding: in a chat column under
+  40rem that is the column less 56px, the 16px gutter and the card's 12px
+  on each side. Inside a card under 24rem (`@sm`, a column under 440px)
+  the file count leaves the row for the „… Dateien verwalten“ link under
+  the chips, the temporary switch drops „Temporär“ from its box and is its
+  glyph alone, „Aufwand“ drops its chevron, and a recording with a mouse
+  shows only its stop square, as wide as the microphone, with the touch
+  strip's pulsing dot on its corner; under 28rem (`@md`, a column under
+  504px) the mention offer is its `@` and a recording drops its wave but
+  keeps its time. On a touch screen, inside a card under 18.5rem
+  (`@max-[18.5rem]`, a column under 352px), „Aufwand“ is not in the row at
+  all: it is the last entry of the paperclip's menu, „Aufwand: Mittel“,
+  opens the same slider from the paperclip, and is the paperclip's
+  accessible description. The dial watches whether its chip is displayed,
+  and the entry and the description exist exactly when it is not, so
+  „Aufwand“ is in one place at every width. When the chip leaves or
+  rejoins the row while the slider is open, as on turning a tablet or
+  plugging in a mouse, the slider closes rather than hang from a box that
+  is gone. The slider opens with the focus on itself, not on its „?“,
+  whose tooltip would otherwise take the first Escape. That is what makes
+  the row one line beside a document on a 1024px tablet, where the column
+  is 301px, the card 269px and its inside 245px: `@`, the switch, the
+  paperclip, the microphone and Send need 216px of it. A phone from 352px
+  wide, a 360px Android or a 375px iPhone mini among them, keeps
+  „Aufwand“ in the row, where it fits. On a touch screen the paperclip's
+  menu opens whenever the person may write in the chat: while the agent
+  answers, a file uploads or file upload is unavailable, its three ways to
+  attach are off and the menu says why, the reason the drop zone gives,
+  and „Aufwand“ still works. A chat column beside a document on a tablet
+  is as narrow as a phone's while the screen is wide, so folds by the
+  screen never reached it. Where even the folded row does not fit, it
+  wraps, right-aligned, with Send last and whole. `/dev/composer-addressee`
+  shows columns of 280, 301 and 320px, the touch row at 301px with
+  „Aufwand“ in the menu, and the touch row at 440px, 24rem inside the
+  card, the narrowest where the switch keeps its word and „Aufwand“ its
+  chevron.
+- **The thread's sides follow the chat column, not the screen.** The chat
+  column is the container `chat` (`CHAT_COLUMN` in `thread-column.ts`); under
+  40rem it has the phone's 16px gutter (`THREAD_GUTTER`) and the composer
+  card the phone's 12px padding (`@min-[40rem]/chat:px-4` on the card), at
+  any screen width. A page that shows the thread or the composer outside the app's
+  column gives its frame `CHAT_COLUMN`, or it gets the narrow sides.
 - **The chat's header joins in its final shape and moves nothing** (the
   owner, 2026-11-25: „no layout shift ever“). The first message lays out
   the whole row at once: the title's slot, the `⋯` and „Geändert am“ stand
@@ -1157,6 +1200,19 @@ times stops being a physical cue and becomes texture.
   opened cold is simply there. `/dev/chat-toolbar?case=journey` plays it:
   `bun run shift-check --press=chat-toolbar-journey '/dev/chat-toolbar?case=journey'`
   fails on any shift at 1280 and 390.
+- **The chat's header folds by its column, not by the screen.** `MainLayout`'s
+  chat column is the container `chat` (`@container-size/chat`). Under 36rem
+  „Geändert am“ leaves the row for a line of its own under the title, and the
+  header keeps that line's room whether a date is there or not
+  (`md:@max-xl/chat:pb-7`), so the date never runs under „Nur Sie“ and its
+  arrival moves nothing. Under 24rem „Nur Sie“ and „Teilen“ are their glyphs
+  alone, their names kept for screen readers, and the pill keeps 8rem for who
+  can read instead of 12rem: room for the folded pills on a touch screen too:
+  at 301px every sharing state fits, and at 280px with a mouse a chat the whole
+  office reads („Organisation“ and „Teilen“) still fits beside the title's `⋯`.
+  The folded buttons name themselves on hover (`title`). Beside a plan on a 1024px screen
+  the chat column is 301px, where the date ran under „Nur Sie“ (QA, 2026-12-11).
+  `/dev/chat-toolbar?case=narrow` shows the header in a 301px column.
 - **Toasts move on Sonner's paths and our clock.** A toast drops in from the
   edge it sits on and leaves through it, and the stack lifts and expands, all
   through Sonner's own CSS transitions, which `globals.css` retimes onto

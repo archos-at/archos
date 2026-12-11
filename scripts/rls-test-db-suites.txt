@@ -49,6 +49,7 @@ batch              bff/cross-project/decisions-repository.integration.spec.ts
 batch              bff/similar-passages/service.integration.spec.ts
 batch              bff/permits/repository.integration.spec.ts
 batch              bff/drawing-calibrations/repository.integration.spec.ts
+batch              bff/document-rooms/repository.integration.spec.ts
 batch              bff/drawing-symbol-sorting/repository.integration.spec.ts
 batch              bff/sheets/repository.integration.spec.ts
 batch              bff/annotations/repository.integration.spec.ts
@@ -57,7 +58,9 @@ batch              bff/annotations/project-repository.integration.spec.ts
 batch              bff/annotations/site-photo-repository.integration.spec.ts
 batch              bff/annotations/set-aside-repository.integration.spec.ts
 batch              bff/annotations/view-frame.integration.spec.ts
+batch              bff/annotations/narrowing-backfill.integration.spec.ts
 batch              bff/drawing-reviews/repository.integration.spec.ts
+batch              bff/drawing-reviews/revision-changes-repository.integration.spec.ts
 batch              bff/review-meetings/repository.integration.spec.ts
 batch              bff/annotation-photos/repository.integration.spec.ts
 batch              bff/guest-review/guest-api.integration.spec.ts
@@ -69,7 +72,6 @@ batch              bff/project-intake/setup-records.integration.spec.ts
 batch              bff/changes/repository.integration.spec.ts
 batch              bff/push/repository.integration.spec.ts
 batch              bff/agent-asks/repository.integration.spec.ts
-batch              bff/plan-checks/repository.integration.spec.ts
 batch              bff/turns/turn-steps.integration.spec.ts
 batch              bff/residency/processing-policy.integration.spec.ts
 batch              bff/inbox/repository.integration.spec.ts

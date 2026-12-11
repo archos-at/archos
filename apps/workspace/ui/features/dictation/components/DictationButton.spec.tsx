@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import { MICROPHONE_ANSWER_LIMIT_MS, STOP_LIMIT_MS } from '../lib/dictation-machine'
 import { PART_MAX_MS } from '../lib/dictation-parts'
 import { PERMISSION_QUERY_LIMIT_MS } from '../lib/recording-support'
-import { DictationButton } from './DictationButton'
+import { DictationButton, DictationControl } from './DictationButton'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 class FakeRecorder {
@@ -482,5 +482,35 @@ describe('hold to talk and discard', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(onTranscript).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
+  })
+})
+
+describe('in a narrow composer', () => {
+  const recording = (): HTMLElement => {
+    render(
+      <DictationControl
+        state={{ phase: 'recording', elapsedSeconds: 5, levels: [0.4, 0.8, 0.2] }}
+        locale="de"
+        onToggle={() => {}}
+      />
+    )
+    return screen.getByTestId('dictation-recording')
+  }
+
+  test('a recording with a mouse keeps the microphone\'s width: the wave folds under 28rem and the time under 24rem, so a row that just fit does not wrap', () => {
+    const button = recording()
+    expect(button).toHaveClass('@max-sm:min-w-[34px]', '@max-sm:px-0')
+    const growth = [...button.querySelectorAll(':scope > span:not([data-testid])')]
+    expect(growth).toHaveLength(2)
+    const [wave, time] = growth
+    expect(wave).toHaveClass('@max-md:hidden')
+    expect(time).toHaveClass('@max-sm:hidden')
+    expect(time).not.toHaveClass('@max-md:hidden')
+  })
+
+  test('where the time folds, the stop square carries the touch strip\'s pulsing dot, out of the flow, so it costs no width', () => {
+    const dot = within(recording()).getByTestId('dictation-recording-dot')
+    expect(dot).toHaveClass('absolute', 'hidden', '@max-sm:flex', 'pointer-coarse:hidden')
+    expect(dot.querySelector('.animate-ping')).not.toBeNull()
   })
 })

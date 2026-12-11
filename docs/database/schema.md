@@ -948,10 +948,10 @@ who started it ([`mail-import.md`](../architecture/mail-import.md#what-the-perso
 | `reviews_filing` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: neither filing review is queued, the name review at the seal nor the content review at the settle (`lib/filing/trigger.ts`) |
 | `starts_intake` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: the batch starts no intake reading (`lib/project-intake/trigger.ts`, ADR-0111) |
 | `revision_notice` | `text` | NOT NULL, default `'all'`, CHECK `all`/`marks_only` | **Migration `0195`**. Who hears about a new Fassung a document of this batch makes: `marks_only` reaches only the people on an open mark it leaves behind ([`revisions.md`](../architecture/revisions.md#notifications)) |
-| `runs_document_check` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: no settled document of the batch is checked against the project (`document_check`, ADR-0130, where the office switched it on), so an E-Mail-Verlauf's next Fassung buys no model call |
+| `runs_document_check` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Read and written by nothing since the document check was deleted (ADR-0218); a contract migration drops it. |
 
-The five effect columns (migration 0195) say what settling the batch sets
-off. Their defaults are a person's upload, and only a server-side caller sets
+The four live effect columns (migration 0195) say what settling the batch
+sets off. Their defaults are a person's upload, and only a server-side caller sets
 them (`OpenUploadBatchInput.effects` in `lib/upload-batches/service.ts`): the
 route's body has no field for them, so no browser or agent opens a quiet batch.
 Each one off suppresses exactly its own effect. The quarantine reviewers' item
@@ -1719,8 +1719,99 @@ a `label` (1 to 60 characters) exactly when not `all`; `noted` ≥ 1 and `skippe
 CASCADE; behind `secure_table`. **`annotation_notes.bulk_note_id`** points each
 note at its bulk note (ON DELETE SET NULL).
 
+## revision_changes, and two columns of revision_comparisons (migration 0317, ADR-0218)
+
+What a newer Fassung changed, found once by the one engine
+([`revisions.md`](../architecture/revisions.md#a-new-revisions-unasked-changes-are-items)).
+Expand only: the change items are still written beside these rows.
+
+**`revision_comparisons.older_page`** (≥ 1, checked `NOT VALID`: the column is
+new and null, so no row can break it) is the older page a newer page was
+paired with, by drawing number, page order or shared text.
+**`revision_comparisons.declared`** (`jsonb`) is what the title block declares on
+that page: `{ box, index: { before, after }, lines }`.
+
+**`revision_changes`**: one row per change of an aligned page pair, unique over
+(`comparison_id`, `found_at`), rewritten by its place in reading order when the
+job runs again. Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | `uuid` | PK | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `comparison_id` | `uuid` | FK `revision_comparisons` (with the org), ON DELETE CASCADE | The page pair |
+| `found_at` | `integer` | NOT NULL, ≥ 0 | Its place in reading order on the newer page; the engine's are below 400, a change kept from an Anmerkung is at 400 plus its old place |
+| `newer_box`, `older_box` | `jsonb` | `newer_box` NOT NULL | Shares of each page; no `older_box` for a PDF ink markup or a change copied from an Anmerkung, which never had one |
+| `kind` | `text` | `added`, `removed`, `changed`, `moved`, `markup` | |
+| `figures` | `jsonb` | array | `[{ kind, before, after }]`, the printed values that changed |
+| `guard` | `text` | `fire_rating`, `level`, `dimension`, or null | |
+| `area` | `text` | | The nearest room name |
+| `words`, `words_by` | `text` | 1 to 400 characters; `rule` or `model` | The change in words |
+| `move` | `jsonb` | | `{ before, after, shift_mm, shift_m, scale }` for a moved piece |
+| `ink_before` | `jsonb` | array | The older strokes the change replaced, `[x0, y0, x1, y1]` in ten-thousandths of the newer page |
+| `annotation_id` | `uuid` | FK `document_annotations`, ON DELETE SET NULL | The open Anmerkung it is evidence for |
+| `declared_row` | `integer` | | The title-block row that declared it |
+| `from_annotation_id` | `uuid` | unique where set | The change item a row was migrated from; such a row survives a rerun: on an engine row whose place a rerun no longer holds with the same change, the row moves to 400 plus its place |
+| `created_at`, `updated_at` | `timestamptz` | | |
+
 The down drops both tables and the three columns; the change items stay,
 without their trace to a comparison.
+
+---
+
+## annotation_number_floors (migration 0318, ADR-0218)
+
+The highest number a document's Anmerkungen ever reached, written by the
+narrowing backfill before any row is removed, so old minutes that name „Nr. 12“
+never meet a new Nr. 12
+([`document-annotations.md`](../architecture/document-annotations.md#the-service-and-its-api)).
+A new mark's number is one higher than the larger of this floor and the live
+maximum. Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `document_id` | `uuid` | PK, FK `documents` (with the org), ON DELETE CASCADE | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `floor` | `integer` | NOT NULL, ≥ 0 | |
+| `updated_at` | `timestamptz` | | |
+
+The down drops the table; numbering then reads the live maximum alone.
+
+---
+
+## document_annotations: the carry on arrival (migration 0319, ADR-0218)
+
+Open Anmerkungen move to a newer Fassung by themselves when its comparison has
+run, and a person can take the move back
+([`document-annotations.md`](../architecture/document-annotations.md#on-arrival)).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `carry_place` | `text` | `placed`, `unchecked` or `sheet_gone` (`…_carry_place_known`) | where an arrival left the pin; null on a mark no arrival moved |
+| `carry_before` | `jsonb` | an object (`…_carry_before_shape`) | `{versionId, page, x, y, w, h}` before an in-place move, what „Rückgängig“ restores |
+| `carry_declined_to` | `uuid` | | the Fassung a person took the mark back from; the next arrival there leaves it |
+| `carry_undone` | `boolean` | not null, default false | a copy a person took back: dismissed, kept with its thread and its `carried_from_id`; `uniq_document_annotations_carried_from` now skips it, so its original may be carried again |
+
+The two checks are added `NOT VALID`: the columns are new and null on every
+row, so no row can break them. The down is a hand-run rollback only: it unlinks the copies taken back
+(`carried_from_id` null, losing their link to the source), restores the unique
+index over every link, and drops the four columns and their checks; a carried
+mark stays where it went.
+
+## document_annotations: the answer it was set from (migration 0321)
+
+„Als Anmerkung“ under an answer sets it on the plan it was about, once
+([`document-annotations.md`](../architecture/document-annotations.md)).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `answer_message_id` | `uuid` | FK `messages` (`document_annotations_answer_message_fkey`), ON DELETE SET NULL; unique with `document_id` where set (`uniq_document_annotations_answer_message`) | the answer the Anmerkung was set from; null on every other Anmerkung. The index refuses a second set of the same answer on the same document (409 `already_set` with the number); the same answer may be set on another document it names |
+
+The migration runs in one transaction, and its locks last until the commit:
+the new column holds `document_annotations` exclusively, so its reads wait as
+well as its writes, while the key's check (it finds only nulls) and the unique
+index's build run. Writes to `messages` wait for the key; its reads do not.
+Deleting the conversation leaves the Anmerkung standing without its link.
 
 ---
 

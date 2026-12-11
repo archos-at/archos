@@ -181,7 +181,7 @@ describe('DocumentReviewControls — approving signs its stand', () => {
     expect(screen.getByTestId('document-review-approve-open-marks')).toHaveTextContent(
       '4 open annotations – approve anyway?',
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Open in the review' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show on the page' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'I approve this revision' }))
@@ -238,7 +238,7 @@ describe('DocumentReviewControls — approving signs its stand', () => {
     expect(onAct).toHaveBeenCalledWith('approve')
   })
 
-  it('says it could not read the open Anmerkungen, and links to the review to look', async () => {
+  it('says it could not read the open Anmerkungen, and links to the page to look', async () => {
     const onOpen = vi.fn()
     render(
       <DocumentReviewControls
@@ -253,7 +253,7 @@ describe('DocumentReviewControls — approving signs its stand', () => {
     expect(screen.getByTestId('document-review-approve-open-marks')).toHaveTextContent(
       'Could not read whether any annotations are open.',
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Open in the review' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show on the page' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 

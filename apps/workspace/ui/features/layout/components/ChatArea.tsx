@@ -22,6 +22,7 @@ import { MessageListSkeleton } from './chat-area/chat-area-states'
 import { useChatAreaController } from './chat-area/use-chat-area-controller'
 import type { ChatAreaProps } from './chat-area/use-chat-area-controller'
 import { ChatMessageList } from './chat-area/chat-message-list'
+import { LIST_END_RESERVE } from './chat-area/chat-area-helpers'
 
 export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
   const controller = useChatAreaController(props)
@@ -51,6 +52,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           ref={controller.scrollContainerRef}
           onScroll={controller.handleScroll}
           className="scrollbar-hide flex flex-1 flex-col overflow-y-auto overscroll-contain"
+          style={LIST_END_RESERVE}
           role="region"
           tabIndex={0}
           aria-label={controller.t('chatArea.ariaMessages')}

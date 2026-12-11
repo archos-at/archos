@@ -9,8 +9,8 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { getAccessibleDocument } from './access'
 import { uploadDocument } from './shelf-upload'
 import { currentTitleBlock, stampedReading } from './revision-title-block'
-import { asOfRevision, broughtBy, itemsOfRevision, revisionSpans, spanAt, type RevisionSpan } from './sheet-revision-facts'
-import { listIssuedRevisions, listRevisionItems, type RevisionRow } from './sheet-revisions-repository'
+import { asOfRevision, broughtBy, itemsOfRevision, revisionSpans, spanAt, type ChangeCount, type RevisionSpan } from './sheet-revision-facts'
+import { countRevisionChanges, listIssuedRevisions, listRevisionItems, type RevisionRow } from './sheet-revisions-repository'
 import type {
   NextRevisionUploaded,
   OlderRevisionChoice,
@@ -37,21 +37,23 @@ interface Sheet {
   spans: RevisionSpan[]
   reviews: ReviewRecord[]
   items: Awaited<ReturnType<typeof listRevisionItems>>
+  changes: ChangeCount[]
   names: ReadonlyMap<string, { name: string }>
   currentId: string | null
 }
 
 async function readSheet(session: AuthorizedSession, documentId: string): Promise<Sheet> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  const [listed, items, reviews, names] = await Promise.all([
+  const [listed, items, changes, reviews, names] = await Promise.all([
     listIssuedRevisions(session.organizationId, doc.id),
     listRevisionItems(session.organizationId, doc.id),
+    countRevisionChanges(session.organizationId, doc.id),
     listReviews(session.organizationId, doc.id),
     loadOrganizationDirectory(session.organizationId),
   ])
   const { row: current } = await currentTitleBlock(session, doc, listed)
   const rows = current ? listed.map((row) => (row.id === current.id ? current : row)) : listed
-  return { doc, rows, spans: revisionSpans(rows), reviews, items, names, currentId: current?.id ?? null }
+  return { doc, rows, spans: revisionSpans(rows), reviews, items, changes, names, currentId: current?.id ?? null }
 }
 
 function revisionOf(sheet: Sheet, row: RevisionRow, brought: ReadonlyMap<string, RevisionBrought>): SheetRevision {
@@ -65,6 +67,7 @@ function revisionOf(sheet: Sheet, row: RevisionRow, brought: ReadonlyMap<string,
     uploadedBy: row.createdBy,
     uploadedByName: sheet.names.get(row.createdBy)?.name ?? null,
     uploadedAt: row.createdAt.toISOString(),
+    currentFrom: (row.publishedAt ?? row.createdAt).toISOString(),
     note: row.changeNote?.trim() || null,
     review: review ? { id: review.id, dueOn: review.dueOn, closedAt: review.closedAt ? review.closedAt.toISOString() : null } : null,
     brought: brought.get(row.id) ?? NOTHING_BROUGHT,
@@ -72,7 +75,7 @@ function revisionOf(sheet: Sheet, row: RevisionRow, brought: ReadonlyMap<string,
 }
 
 function revisionsOf(sheet: Sheet): SheetRevision[] {
-  const brought = broughtBy(sheet.spans, sheet.items)
+  const brought = broughtBy(sheet.spans, sheet.items, sheet.changes)
   return sheet.rows.map((row) => revisionOf(sheet, row, brought))
 }
 
@@ -92,7 +95,7 @@ export async function readSheetRevision(session: AuthorizedSession, documentId: 
   const asOf = asOfRevision(sheet.spans, span)
   return {
     documentId: sheet.doc.id,
-    revision: revisionOf(sheet, row, broughtBy(sheet.spans, sheet.items)),
+    revision: revisionOf(sheet, row, broughtBy(sheet.spans, sheet.items, sheet.changes)),
     currentNumber: sheet.rows.find((candidate) => candidate.id === sheet.currentId)?.versionNumber ?? null,
     replacedAt: span.until ? span.until.toISOString() : null,
     asOf: asOf ? asOf.toISOString() : null,

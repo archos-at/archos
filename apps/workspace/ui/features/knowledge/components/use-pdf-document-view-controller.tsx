@@ -13,11 +13,13 @@ import type { PassageIndex } from '../lib/passage-highlight'
 import { fitWidth, maxZoomFor, stepZoom, viewerKeyAction, type FitMode } from '../lib/pdf-zoom'
 
 import { usePdfDocumentLoad } from '../hooks/use-pdf-document-load'
+import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
 import { usePdfPageNavigation } from '../hooks/use-pdf-page-navigation'
 import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
+import { usePdfFocusFrame } from '../hooks/use-pdf-focus-frame'
 import { usePdfZoom } from '../hooks/use-pdf-zoom'
 
 import {
@@ -57,12 +59,14 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   toolbarLead,
   toolbarLeadFirst = false,
   controls = 'full',
+  searchRequest = 0,
   toolbarZoomLead,
   toolbarTrail,
   stageHead,
   stageCorner,
   focus,
   onViewport,
+  onPainted,
   className,
   zoomToRegion = false,
   } = props
@@ -106,6 +110,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const [viewSignal] = useState(createViewSignal)
   const currentPageRef = useRef(1)
   currentPageRef.current = currentPage
+  const onPaint = usePdfPagePaints({ src, attempt, password, onPainted })
 
   usePdfDocumentLoad({
     src,
@@ -188,6 +193,16 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     setPing,
   })
 
+  usePdfFocusFrame({
+    focus,
+    ready: Boolean(doc) && defaultAspect !== null && targetWidth > 0,
+    scrollRef,
+    pageRefs,
+    zoomRef,
+    maxZoomRef,
+    setZoom,
+  })
+
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''
 
   const { goToPage, focusKey, focusRef, onViewportRef, reportsViewport } = usePdfPageNavigation({
@@ -236,6 +251,10 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     scrollRef,
     scrollToRects,
   })
+
+  useEffect(() => {
+    if (searchRequest > 0) openSearch()
+  }, [searchRequest, openSearch])
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -334,6 +353,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     onFindSimilar,
     onKeyDown,
     onLoadError,
+    onPaint,
     onViewport,
     onViewportRef,
     openSearch,

@@ -13,6 +13,8 @@ from agent.cards.look_card import MAX_LOOK_ITEMS
 from agent.cards.models import answer_card_adapter
 from agent.cards.registry import extend_or_add
 from agent.cards.registry import get_card_registry
+from agent.common.answer_places import AnswerPlace
+from agent.common.answer_places import answer_places
 from agent.common.page_region_words import where_on_the_page
 from agent.common.retrieval_status import emit_look_step
 
@@ -26,7 +28,7 @@ def _key(name: str | None) -> str:
     return unicodedata.normalize("NFC", name or "").strip().casefold()
 
 
-def _document_key(document: dict[str, Any]) -> str:
+def document_key(document: dict[str, Any]) -> str:
     if document.get("id"):
         return f"id:{document['id']}"
     return f"{document.get('shelf', 'stored')}:{_key(document.get('name'))}"
@@ -189,18 +191,18 @@ def _evidence(entry: dict[str, Any]) -> bool:
 
 def relied_on(held: Sequence[dict[str, Any]], cited_names: set[str]) -> list[dict[str, Any]]:
     looked = {
-        _document_key(e["document"]): e["document"] for e in held if e["item"]["origin"] == "look" and _evidence(e)
+        document_key(e["document"]): e["document"] for e in held if e["item"]["origin"] == "look" and _evidence(e)
     }
     relied = {key for key, document in looked.items() if _key(document.get("name")) in cited_names}
-    crops = {_document_key(e["document"]) for e in held if _evidence(e) and e["item"].get("scope") == "region"}
+    crops = {document_key(e["document"]) for e in held if _evidence(e) and e["item"].get("scope") == "region"}
     return [
         entry
         for entry in held
         if entry["item"]["origin"] == "reference"
         or (
             _evidence(entry)
-            and _document_key(entry["document"]) in relied
-            and (entry["item"].get("scope") == "region" or _document_key(entry["document"]) not in crops)
+            and document_key(entry["document"]) in relied
+            and (entry["item"].get("scope") == "region" or document_key(entry["document"]) not in crops)
         )
     ]
 
@@ -225,20 +227,184 @@ def place_look_cards(held: Sequence[dict[str, Any]], cited: Iterable[Any] = ()) 
     except Exception:  # noqa: BLE001 - cards are an enhancement, never the answer
         logger.warning("Could not decide which looks the answer relies on", exc_info=True)
         return 0
-    landed = 0
-    for entry in kept:
-        document, key = entry["document"], _document_key(entry["document"])
+    return sum(_land(registry, entry["document"], entry["item"]) for entry in kept)
 
-        def owns(card: dict[str, Any], key: str = key) -> bool:
-            return card.get("type") == CARD_TYPE and _document_key(card.get("document") or {}) == key
 
-        def build(items: list[dict[str, Any]], document: dict[str, Any] = document) -> dict[str, Any]:
-            card = {"type": CARD_TYPE, "document": document, "items": items}
-            return answer_card_adapter.validate_python(card).model_dump(exclude_none=True)
+def _land(registry: Any, document: dict[str, Any], item: dict[str, Any]) -> bool:
+    key = document_key(document)
 
-        if extend_or_add(registry, entry["item"], owns=owns, build=build, max_items=MAX_LOOK_ITEMS) is not None:
-            landed += 1
-    return landed
+    def owns(card: dict[str, Any]) -> bool:
+        return card.get("type") == CARD_TYPE and document_key(card.get("document") or {}) == key
+
+    def build(items: list[dict[str, Any]]) -> dict[str, Any]:
+        card = {"type": CARD_TYPE, "document": document, "items": items}
+        return answer_card_adapter.validate_python(card).model_dump(exclude_none=True)
+
+    return extend_or_add(registry, item, owns=owns, build=build, max_items=MAX_LOOK_ITEMS) is not None
+
+
+Read = dict[tuple[str, int | None], str]
+
+
+def _read_revisions(held: Sequence[dict[str, Any]]) -> Read:
+    read: Read = {}
+    for entry in held:
+        revision = entry["item"].get("revision_id")
+        if entry["item"]["origin"] == "look" and revision:
+            key = document_key(entry["document"])
+            read[(key, entry["item"].get("page"))] = read[(key, None)] = revision
+    return read
+
+
+def _with_revision(item: dict[str, Any], revision: str | None) -> dict[str, Any]:
+    return {**item, "revision_id": revision} if revision else item
+
+
+def _answer_item(place: AnswerPlace) -> dict[str, Any] | None:
+    item: dict[str, Any] = {"origin": "answer", "letter": place.letter, "page": place.page, "frame": "page"}
+    if place.point is not None:
+        return {**item, "scope": "point", "point": [round(share, 4) for share in place.point]}
+    box = clamp_region(place.region)
+    return {**item, "scope": "region", "region": box, "where": _where(box)} if box is not None else None
+
+
+Found = tuple[dict[str, Any], str | None]
+Looked = dict[str, Found]
+
+
+def _looked_now(held: Sequence[dict[str, Any]], page: int, read: Read) -> Looked:
+    looked: Looked = {}
+    for entry in held:
+        if entry["item"]["origin"] == "look":
+            key = document_key(entry["document"])
+            revision = read.get((key, page)) or read.get((key, None))
+            looked[key] = (entry["document"], revision)
+    return looked
+
+
+def _looked_before(earlier: Sequence[dict[str, Any]], page: int) -> Looked:
+    return {
+        document_key(look["document"]): (look["document"], look.get("revision_id"))
+        for look in earlier
+        if look["page"] == page
+    }
+
+
+def _file_key(name: str) -> str:
+    return _key(name.rsplit("/", 1)[-1])
+
+
+def _found(tiers: Sequence[Looked], name: str, opened: str | None) -> Found | None:
+    if opened and (found := next((tier[opened] for tier in tiers if opened in tier), None)):
+        return found
+    return next(
+        (
+            found
+            for tier in tiers
+            for found in tier.values()
+            if _key(found[0].get("name")) == name and not (opened and found[0].get("id"))
+        ),
+        None,
+    )
+
+
+def _opened(name: str | None, focus: str | None, focus_id: str | None) -> str | None:
+    return f"id:{focus_id}" if focus_id and focus and name == _file_key(focus) else None
+
+
+def _place_document(
+    place: AnswerPlace, tiers: tuple[Looked, Looked, Looked], focus: str | None, focus_id: str | None
+) -> Found | None:
+    named = place.document or focus
+    name = _file_key(named) if named else None
+    if name and (found := _found(tiers, name, _opened(name, focus, focus_id))):
+        return found
+    _, before, now = tiers
+    sole = now or (before if focus is None else {})
+    return next(iter(sole.values())) if place.document is None and len(sole) == 1 else None
+
+
+def _land_place(
+    registry: Any,
+    place: AnswerPlace,
+    held: Sequence[dict[str, Any]],
+    earlier: Sequence[dict[str, Any]],
+    focus: str | None,
+    focus_id: str | None,
+    read: Read,
+) -> bool:
+    item = _answer_item(place)
+    if item is None:
+        return False
+    page = place.page
+    here = _looked_now([entry for entry in held if entry["item"].get("page") == page], page, read)
+    tiers = (here, _looked_before(earlier, page), _looked_now(held, page, read))
+    found = _place_document(place, tiers, focus, focus_id)
+    return found is not None and _land(registry, found[0], _with_revision(item, found[1]))
+
+
+def _land_asked(
+    registry: Any, asked: Any, held: Sequence[dict[str, Any]], focus: str | None, focus_id: str | None, read: Read
+) -> bool:
+    name = _file_key(focus or "")
+    found = _found((_looked_now(held, asked.page, read),), name, _opened(name, focus, focus_id))
+    box = clamp_region(asked.box)
+    if found is None or box is None:
+        return False
+    item = {"origin": "answer", "page": asked.page, "frame": "page", "scope": "region", "region": box}
+    return _land(registry, found[0], _with_revision({**item, "where": _where(box)}, found[1]))
+
+
+ANSWER_LOOKS = "answer_looks"
+
+
+def kept_looks(held: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    pages: dict[tuple[str, int], dict[str, Any]] = {}
+    for entry in held:
+        item = entry["item"]
+        if item["origin"] == "look":
+            look = {"document": entry["document"], "page": item["page"]}
+            pages[(document_key(entry["document"]), item["page"])] = _with_revision(look, item.get("revision_id"))
+    return list(pages.values())
+
+
+def _is_look(value: Any) -> bool:
+    return isinstance(value, dict) and isinstance(value.get("document"), dict) and isinstance(value.get("page"), int)
+
+
+def _kept_on(message: Any) -> list[dict[str, Any]]:
+    metadata = getattr(message, "response_metadata", None)
+    looks = metadata.get(ANSWER_LOOKS) if isinstance(metadata, dict) else None
+    return [look for look in looks if _is_look(look)] if isinstance(looks, list) else []
+
+
+def earlier_looks(messages: Iterable[Any]) -> list[dict[str, Any]]:
+    pages = {(document_key(look["document"]), look["page"]): look for message in messages for look in _kept_on(message)}
+    return list(pages.values())
+
+
+def place_answer_places(
+    content: str,
+    held: Sequence[dict[str, Any]],
+    focus: str | None = None,
+    asked: Any = None,
+    earlier: Sequence[dict[str, Any]] = (),
+    focus_id: str | None = None,
+) -> int:
+    registry = get_card_registry()
+    if registry is None or not (held or earlier):
+        return 0
+    try:
+        read = _read_revisions(held)
+        landed = sum(
+            _land_place(registry, place, held, earlier, focus, focus_id, read) for place in answer_places(content)
+        )
+        if landed or asked is None:
+            return landed
+        return int(_land_asked(registry, asked, held, focus, focus_id, read))
+    except Exception:  # noqa: BLE001 - the letters on the page are never worth the answer
+        logger.warning("The places the answer names could not be kept with it", exc_info=True)
+        return 0
 
 
 def drawing_value_status(

@@ -95,7 +95,8 @@ import type { FileItem } from '@/features/documents/components/project-file-work
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
 import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-restoring'
 import type { ChatMessage, Conversation } from '../types'
-import { registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { askFrameOn, holdAskFrame } from '../ask-frame'
 
 const conversationOf = (id: string, messages: ChatMessage[] = []): Conversation => ({
   id,
@@ -237,7 +238,7 @@ describe('a question', () => {
     expect(sentOf('user_message')[0]).toMatchObject({
       focus_document_id: 'doc-1',
       focus_file_name: 'Grundriss.pdf',
-      focus_region: { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+      focus_region: focusRegionOf({ page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 }),
     })
     expect(sentOf('user_message')[0]).not.toHaveProperty('reply_in_thread')
 
@@ -245,6 +246,36 @@ describe('a question', () => {
     deliver(retarget(answered, CONVERSATION, sentOf('user_message')[0]!.message_id as string).slice(0, 1))
     act(() => void result.current.sendMessage('Und allgemein?'))
     expect(sentOf('user_message')[1]).not.toHaveProperty('focus_region')
+  })
+
+  it('sends a frame asked about with one question, and the next question goes without it', () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    holdAskFrame('doc-1', { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 })
+    const withdraw = registerCanvasFocusProvider(() => {
+      const frame = askFrameOn('doc-1')
+      return frame
+        ? {
+            documentId: 'doc-1',
+            fileName: 'Grundriss.pdf',
+            versionId: null,
+            versionState: null,
+            shelf: 'project',
+            region: frame.region,
+            replyInThread: false,
+          }
+        : null
+    })
+
+    act(() => void result.current.sendMessage('Was ist hier?'))
+    expect(sentOf('user_message')[0]).toMatchObject({
+      focus_region: focusRegionOf({ page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }),
+    })
+    expect(askFrameOn('doc-1')).toBeNull()
+
+    deliver(retarget(answered, CONVERSATION, sentOf('user_message')[0]!.message_id as string).slice(0, 1))
+    act(() => void result.current.sendMessage('Und sonst?'))
+    expect(sentOf('user_message')[1]).not.toHaveProperty('focus_region')
+    withdraw()
   })
 
   it('tells PostHog a turn started, by its shape alone', () => {

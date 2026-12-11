@@ -105,7 +105,7 @@ describe('a document hit’s ⋯', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('Der Link konnte nicht kopiert werden.'))
   })
 
-  it('opens the open points in the document’s Prüfansicht, returning to this search', async () => {
+  it('opens the open points in the document, returning to this search', async () => {
     render(view({ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg' }))
     await userEvent.click(screen.getByTestId(`search-hit-actions-${CONCEPT}`))
     await userEvent.click(screen.getByTestId('search-hit-action-openPoints'))

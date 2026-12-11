@@ -27,7 +27,7 @@ class SubjectVersion:
 _OPEN_VERSION_STATES = frozenset({"draft", "in_review", "changes_requested"})
 
 
-TurnSurface = Literal["chat", "review_canvas", "annotation_thread"]
+TurnSurface = Literal["chat", "document_question", "annotation_thread"]
 
 
 def thread_reply_requested(message: UserMessage) -> bool:
@@ -38,7 +38,7 @@ def thread_reply_requested(message: UserMessage) -> bool:
 def turn_surface(focus_region: FocusRegion | None, *, reply_in_thread: bool) -> TurnSurface:
     if reply_in_thread:
         return "annotation_thread"
-    return "review_canvas" if focus_region is not None else "chat"
+    return "document_question" if focus_region is not None else "chat"
 
 
 class TurnInputs(NamedTuple):

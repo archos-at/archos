@@ -6,8 +6,6 @@ export const sheetReview = {
   compare: {
     title: 'Compare with …',
     older: 'An older revision',
-    other: 'Another drawing',
-    list: 'A room list',
     nothing: 'Nothing to compare with yet',
   },
   share: {
@@ -115,5 +113,17 @@ export const sheetReview = {
     number: 'Difference {number}',
     end: 'End',
     hint: 'What you confirm goes into the minutes.',
+  },
+  notRaised: {
+    earlier: '{count, plural, one {One finding dismissed earlier was} other {# findings dismissed earlier were}} not raised again',
+    show: 'Show',
+    hide: 'Hide',
+    page: 'Page {page}',
+    byOn: '{name}, {date}',
+    reasons: {
+      intended: 'Intended',
+      agreed_with_client: 'Agreed with the client',
+      not_relevant: 'Not relevant here',
+    },
   },
 }

@@ -50,7 +50,7 @@ repos:
         priority: 10
         name: the card schemas are generated from the card models (cards/models.py and its card modules)
         entry: >-
-          bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_card_schema.py
+          bash -c '.venv/bin/python scripts/generate_card_schema.py
           && if [ -d apps/workspace/node_modules ];
           then node apps/workspace/scripts/generate-card-schemas.mjs;
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent

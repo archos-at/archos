@@ -1,0 +1,128 @@
+{
+ "name": "g09-several",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "Four changes in one Fassung: a dimension, a fire rating, a level and a door swing",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": "dimension",
+   "what": "Maß 2,80 → 3,05",
+   "before": [
+    0.35062,
+    0.6918,
+    0.01107,
+    0.00706
+   ],
+   "after": [
+    0.35067,
+    0.6918,
+    0.01099,
+    0.00706
+   ],
+   "title_block": false
+  },
+  {
+   "id": "c2",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": "fire_rating",
+   "what": "EI2 30 → EI2 60",
+   "before": [
+    0.29101,
+    0.53783,
+    0.01627,
+    0.00612
+   ],
+   "after": [
+    0.29101,
+    0.53783,
+    0.01627,
+    0.00612
+   ],
+   "title_block": false
+  },
+  {
+   "id": "c3",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": "level",
+   "what": "Kote -0,02 → -0,05",
+   "before": [
+    0.25026,
+    0.60695,
+    0.01285,
+    0.00706
+   ],
+   "after": [
+    0.25026,
+    0.60695,
+    0.01289,
+    0.00706
+   ],
+   "title_block": false
+  },
+  {
+   "id": "c4",
+   "page": 1,
+   "kind": "added",
+   "guard": null,
+   "what": "Türanschlag Büro ergänzt",
+   "before": null,
+   "after": [
+    0.44025,
+    0.52824,
+    0.02193,
+    0.03102
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.34662,
+    0.6878,
+    0.01907,
+    0.01506
+   ],
+   "text": "Abstellraum auf 3,00 verbreitern",
+   "verdict": "look"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.28701,
+    0.53383,
+    0.02427,
+    0.01412
+   ],
+   "text": "Bad-Tür auf EI2 60 erhöhen",
+   "verdict": "done"
+  },
+  {
+   "id": "a3",
+   "page": 1,
+   "box": [
+    0.2881,
+    0.3805,
+    0.05,
+    0.0303
+   ],
+   "text": "Wohnen: Bodenbelag angeben",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

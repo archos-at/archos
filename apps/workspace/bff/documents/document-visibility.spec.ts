@@ -41,6 +41,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
+  'lib/annotations/repository.ts#insertDocumentAnnotations':
+    "A writer's insert, its document already authorized by `createAnnotation`, re-reads under the document's lock only which Fassung is current (`requireStillCurrent`): no row leaves it, and a row it cannot find refuses the insert.",
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/files/adopt-stored.ts#housingOf':
@@ -102,6 +104,12 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
   'lib/annotations/view-backfill.ts#cameraLessPage|bimModels':
     'Sweep: the model of each stored view without a camera, so the backfill frames it. Ids to a job, nothing to a person.',
+  'lib/annotations/narrowing-backfill.ts#writeFloors|documentAnnotations':
+    "Sweep: each document's highest Anmerkung number, kept as its floor before the narrowing removes any row, held documents too. Numbers to a table, nothing to a person.",
+  'lib/annotations/narrowing-backfill.ts#numberAsAnmerkung|documentAnnotations':
+    "Sweep: the highest Anmerkung number of the document whose discussed change row the narrowing keeps as an Anmerkung, held documents too, read to number that row. A number to the row, nothing to a person.",
+  'lib/annotations/narrowing-backfill.ts#candidatePage|documentAnnotations':
+    'Sweep: every change item and kept measurement the narrowing still moves, on held documents too, since each row moves where it already stands. Rows to a job, nothing to a person.',
   'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
     'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
@@ -116,8 +124,12 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The number of the published version of a sheet the minutes draft read through `getAccessibleDocument` first. A number, no fact.',
   'lib/documents/sheet-revisions-repository.ts#listIssuedRevisions|documentVersions':
     "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
+  'lib/documents/sheet-revisions-repository.ts#listIssuedRevisionStates|documentVersions':
+    "Which of a sheet's revisions is current, for the status of a sheet `getAccessibleDocument` read first. Ids, numbers and states, no fact.",
   'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
     "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
+  'lib/documents/sheet-revisions-repository.ts#countRevisionChanges|documentAnnotations':
+    'How many changes a comparison wrote on each revision of a sheet the revisions list or one revision read through `getAccessibleDocument` first. Counts per version id, no fact.',
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
@@ -160,16 +172,16 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The Anmerkungen of a document the service read through `getAccessibleDocument` first. The two ends of a carry it joins name another document's mark by id and number only, and the service shows them to a reader who may open that document (`linkedDocuments`).",
   'lib/annotations/repository.ts#listDocumentAnnotations|documentVersions':
     'The Fassung number each Anmerkung was set on, of that same document.',
+  'lib/annotations/answer-annotation-repository.ts#findAnswerAnnotation|documentAnnotations':
+    'The Anmerkung an answer was set as, on a document `answerAnnotationDraft` read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentAnnotations':
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':
     'The Fassung number it was set on, of that same document.',
   'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
     "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
-  'lib/annotations/repository.ts#insertDocumentAnnotations|documentAnnotations':
-    "The next number and the count, under the insert's lock, for a document the service read for writing.",
-  'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':
-    "Carrying a mark (migration 0151): the next number and the count of the replacing document, the close of the replaced one's mark and the linked copy. The service read both documents for writing first (`getAccessibleDocument`, the replacing one found through `loadRevisionFacts` for the reader).",
+  'lib/annotations/repository.ts#numbersTakenIn|documentAnnotations':
+    "The numbers and counts a document has taken, under its lock: for an insert or a carry (migration 0151) into a document the service read for writing first (`getAccessibleDocument`, a carry's replacing one found through `loadRevisionFacts` for the reader), and for the replaced document of a carry or a Fassung link, read for writing too, whose highest number becomes the replacing one's floor. Numbers, no fact.",
   'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
     "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
   'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
@@ -180,8 +192,6 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The estate tree's Fassung count, a subquery correlated to the outer row's `documents.id`; the outer query, and its join to the published version, read `documents` under the search reach (`reachWhere`) or `documentVisibleTo` itself.",
   'lib/annotations/repository.ts#insertAnnotationReply|documentAnnotationReplies':
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
-  'lib/annotations/sheet-number-floor.ts#sheetNumberFloor|documentAnnotations':
-    "The revision-changes job's number floor: the highest item number on the earlier revisions of a sheet the job read through `findDocumentInOrg(SCREENED_ONLY)` and resolved through its revision links. A number, no fact.",
   'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
     'Which findings of a comparison already stand as items, keyed by the comparison of a document the revision-changes job read first. Indexes, no fact.',
   'lib/drawing-reviews/repository.ts#findReview|documentVersions':
@@ -303,6 +313,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: 'After the file service told the newer document read, the reading_settled job links the Fassung its uploader chose; the older row is checked as passed screening before the link is made (no person).',
   },
+  'lib/documents/revision-service.ts#stillChosen': {
+    makes: ['internal:ingest'],
+    why: "Before each try of that link, the first too, the job reads the newer row again for its uploader's choice, so a „Nein“ or a link a person gave meanwhile is neither overridden nor joined by a second one. The choice only, to the job (no person).",
+  },
   'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
     makes: ['internal:ingest'],
     why: 'Analytics: the attempt count and upload batch of rows the file service just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',
@@ -415,6 +429,9 @@ const GUARDED_TABLES: Record<string, string> = {
   drawingSymbolKinds: 'drawing_symbol_kinds',
   drawingSymbolGroups: 'drawing_symbol_groups',
   drawingSymbolGroupKinds: 'drawing_symbol_group_kinds',
+  documentRoomPages: 'document_room_pages',
+  documentRooms: 'document_rooms',
+  documentRoomCorrections: 'document_room_corrections',
 }
 
 function documentRelations(): Set<string> {

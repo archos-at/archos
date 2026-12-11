@@ -300,6 +300,34 @@ describe('InputArea', () => {
     expect(card()).toHaveClass('transition-[outline-color,box-shadow]', 'duration-quick', 'motion-reduce:transition-none')
   })
 
+  test('fits a chat column narrower than its actions, as beside a document on a tablet: they wrap, and Send stays last and whole', () => {
+    render(<InputArea isAuthenticated={true} />)
+    const actions = screen.getByTestId('composer-actions')
+    expect(actions).toHaveClass('flex-wrap', 'min-w-0', 'justify-end')
+    expect(actions).not.toHaveClass('shrink-0')
+
+    const send = screen.getByRole('button', { name: /send message/i })
+    expect(actions.lastElementChild).toBe(send)
+    expect(send).toHaveClass('shrink-0')
+  })
+
+  test('folds its row by the card and its sides by the chat column, not the screen, so a chat column beside a document on a tablet folds as a phone does', () => {
+    render(<InputArea isAuthenticated={true} />)
+    const classesOf = (elements: Element[]): string[] => elements.flatMap((element) => [...element.classList])
+    const row = screen.getByTestId('composer-actions').closest('.flex-wrap:not([data-testid])')
+    expect(row).not.toBeNull()
+    const viewportFolds = classesOf([row!, ...row!.querySelectorAll('*')]).filter((name) =>
+      /(^|:)(max-)?(sm|md|lg|xl|2xl):/.test(name)
+    )
+    expect(viewportFolds).toEqual([])
+
+    const root = screen.getByTestId('composer-root')
+    const card = root.querySelector('.\\@container')!
+    const sides = classesOf([root, card])
+    expect(sides.filter((name) => /(^|:)(max-)?(sm|md|lg|xl|2xl):p[xlrse]-/.test(name))).toEqual([])
+    expect(sides.filter((name) => name.startsWith('@min-[40rem]/chat:p'))).toHaveLength(3)
+  })
+
   test('does not render the Auto mode selector button', () => {
     render(<InputArea isAuthenticated={true} />)
 

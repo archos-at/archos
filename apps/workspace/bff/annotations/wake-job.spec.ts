@@ -47,6 +47,8 @@ import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { onWakeEnded } from './attention'
 import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
+import { cornersOfBox, spansAnArea, type PagePoint } from './measure-shapes'
+import { markRegion } from './region'
 import { MAX_WAKE_WAITS, runAgentWake, waitAfter, WAKE_REQUIRES } from './wake-job'
 import { countWakes, findWake, handBackDelegation, settleWake } from './wake-repository'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from './wake-ids'
@@ -138,6 +140,13 @@ afterEach(() => {
 const sentRequest = (): HeadlessTurnRequest => vi.mocked(runHeadlessTurn).mock.calls[0][0]
 
 describe('a wake that runs', () => {
+  it('asks for an agent host that reads an outline, since the wake always sends one: an older host would refuse it', async () => {
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    expect(sentRequest().requires).toContain('user_message.focus_region.points')
+    expect(sentRequest().message).toMatchObject({ focus_region: { points: expect.any(Array) } })
+  })
+
   it('sends the user_message the contract names, as the person, in their thread', async () => {
     await expect(runAgentWake('org_1', PAYLOAD, NOT_LAST)).resolves.toEqual({ done: true, payload: PAYLOAD })
 
@@ -154,13 +163,47 @@ describe('a wake that runs', () => {
       focus_file_name: 'grundriss.pdf',
       focus_shelf: 'project',
       focus_document_id: DOC_ID,
-      focus_region: { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.25, annotation_id: MARK_ID },
+      focus_region: { page: 2, points: cornersOfBox(0.1, 0.2, 0.3, 0.25), annotation_id: MARK_ID },
       reply_in_thread: true,
       trigger: { kind: 'thread_mention', event_id: REPLY_ID, annotation_id: MARK_ID },
       if_idle: true,
       reasoning_effort: 'low',
     })
     expect(settleWake).toHaveBeenCalledWith('org_1', WAKE_ID, { status: 'started' })
+  })
+
+  it('hands a free-shape Anmerkung over as its own outline, and a pin as the box around it', async () => {
+    const outline: PagePoint[] = [
+      [0.1, 0.2],
+      [0.4, 0.2],
+      [0.25, 0.5],
+    ]
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, shape: 'polygon', points: outline, w: null, h: null })
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+    expect(sentRequest().message.focus_region).toEqual({ page: 2, points: outline, annotation_id: MARK_ID })
+
+    vi.mocked(runHeadlessTurn).mockClear()
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, shape: 'point', x: 0.5, y: 0.5, w: null, h: null })
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+    expect(sentRequest().message.focus_region).toEqual({
+      page: 2,
+      points: cornersOfBox(0.46, 0.46, 0.08, 0.08),
+      annotation_id: MARK_ID,
+    })
+  })
+
+  it('hands a free shape whose points lie on one line over as the box around it, which the agent accepts', async () => {
+    const flat: PagePoint[] = [
+      [0.1, 0.2],
+      [0.4, 0.2],
+      [0.6, 0.2],
+    ]
+    const mark = { ...MARK, shape: 'polygon' as const, points: flat, w: null, h: null }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(mark)
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+    const sent = (sentRequest().message.focus_region?.points ?? []) as PagePoint[]
+    expect(sent).toEqual(cornersOfBox(...markRegion(mark)))
+    expect(spansAnArea(sent)).toBe(true)
   })
 
   it('opens the socket headless, with the signed envelope naming the person and their thread', async () => {

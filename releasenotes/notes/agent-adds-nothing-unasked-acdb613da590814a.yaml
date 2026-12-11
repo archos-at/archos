@@ -1,0 +1,14 @@
+---
+# area: documents
+# date: 2026-12-10
+deprecations:
+  - >
+    {productName} no longer leaves proposed marks on a document nobody asked
+    about: a new Fassung is no longer compared by the vision model on its own,
+    and a new upload is no longer checked against the project's other
+    documents. Ask in the chat when you want a document checked, and use
+    Vergleichen to compare two Fassungen.
+upgrade:
+  - >
+    Proposed marks {productName} left earlier stay on their documents, to take
+    over or dismiss, and their inbox entries still open them.

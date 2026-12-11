@@ -191,6 +191,34 @@ is printed in it from the PDF's text; a value not printed there stays empty.
 _From_: the title block of a technical drawing (ISO 7200).
 _Code_: `title_block`; what it says about a document is `revision_facts`.
 
+**Index chip**:
+The small label at a plan's top left that names the sheet, its scale and its
+index („EG · M 1:100 · Index A“). On the newest revision with changes it says
+how many („Index B · 3 Änderungen“), on an older one that a newer exists
+(„Index A · Index B ist neuer“), and a click lists the changes in words. It is
+the one place a plan says what changed (ADR-0218).
+_From_: the chip of Material Design, a compact label that is also a control;
+the index is the one printed in the **Title block**.
+_Avoid_: badge, which holds no action; banner, which interrupts; a heading
+„Neu in Index C“ beside the plan.
+
+**Change mark**:
+How one change between two revisions shows on the newer plan: a soft patch
+over the change's box with a small label in words („△ Tür 80 → 90 cm“), and
+after a click the older revision's ink inside the box, drawn dashed and faint
+in place. Neutral ink; red only for a fire-rating change. Marks show on the
+newest revision only, until the next index, and none on a page more than 15 %
+changed (`REDRAWN_SHARE`, ADR-0218). A label never covers another label, a pin
+or the middle of another change's patch; changes too close to label apart share
+one „△“ that lists them.
+_From_: the revision cloud and delta triangle drafters draw around a change,
+reworked to say what changed; a drafter's cloud reads as the office's own CAD
+markup and says only where.
+_Avoid_: revision cloud, „Wolke“, for it; „Markierung“, which is an issue's
+drawn region; a number on a change, since only an issue carries one.
+_Code_: one row of `revision_changes`, drawn from `newer_box`, `older_box` and
+the comparison's `matrix`.
+
 **Sheet index** (Planliste):
 The project's list of its drawing sheets: one row per page the page map
 recognised, with its drawing number, index, view (plan, section, elevation,
@@ -218,8 +246,8 @@ minutes name), at most one **assignee**, optionally a due date, of which the
 assignee is reminded when it is near and when it has passed, a status, and a
 thread of comments. Its status is *triage*, *open*, *resolved* or *dismissed*.
 Today every issue is anchored to one page of one revision, at a point or a
-drawn region, and is set and discussed in the review view, the document opened
-full screen, together and live. On a building model an issue is set on a view
+drawn region, and is set and discussed in the document itself (the one view),
+together and live. On a building model an issue is set on a view
 instead of a page (*Diese Ansicht anmerken*): it keeps the camera, the cut, what
 was hidden or isolated and what was selected, by IFC GlobalId, with a picture of
 the view (a BCF viewpoint), and *Zur Ansicht* puts that view back, saying how
@@ -293,15 +321,14 @@ person weighs.
 
 **Room schedule** (Raumbuch, also Raumprogramm or Flächenaufstellung):
 The project's list of rooms: number, name, area, often the floor finish, kept
-as a spreadsheet or printed as a table. The *room schedule check* compares it
-with the room stamps of the plans and names every room that matches, deviates,
-stands on one side only or cannot be decided.
+as a spreadsheet or printed as a table, or read from the building model's
+spaces (`ifc_query` `schedule`).
 _From_: the room schedule (room data sheet) of architectural practice.
 _Avoid_: room book, room list for the file itself.
 
 **Check finding** (Befund):
-An issue that is the result of a check or a comparison (two plans, a plan
-and the room schedule, a plan and a clause), in one of four states:
+An issue that is the result of a check or a comparison (two revisions, a
+consultant's plan and ours, a count, a plan and a clause), in one of four states:
 `deviation` (the plan says something other than it should), `undecidable`
 (the check could not decide), `met` (checked and in order; hidden unless asked
 for) or `not_read` (a region the check could not read). Its evidence is what a
@@ -319,13 +346,11 @@ the check's, a finding is one place).
 **Set aside** (Beiseitegelegt):
 A finding a person closed on purpose, with a reason: intended, agreed with the
 client, or not relevant here, and an optional line. Who and when are the close.
-A later check (a recheck on the next index, a plan check, a count, the room
-schedule) does not raise the same finding again: same state, same subject (a
-room number, a schedule row), at the same place mapped onto the newer sheet.
-It says quietly how many it held back, with their reasons. Undoing it brings
-the finding back where it was.
-The English screen says "Dismiss" with a reason, and the group "Dismissed";
-it is never a plain discard, which keeps no reason and raises it again.
+A later check (a recheck on the next index, a count, the agent's marks) does
+not raise the same finding again: same state, same subject (a room number, a
+door type), at the same place mapped onto the newer sheet. It says quietly how
+many it held back, with their reasons. Undoing it brings the finding back where
+it was. It is never a plain discard, which keeps no reason and raises it again.
 _From_: a dismissed code-scanning alert (GitHub), closed with a reason and not
 raised again.
 _Code_: `setAsideReason`, `annotation-set-aside`; held back: `notRaised`.
@@ -686,18 +711,6 @@ The one person an issue or a document is assigned to, who answers it and closes
 it: someone who may change the document.
 _From_: the assignee of Linear and GitHub.
 _Avoid_: „Verantwortlich“; a second assignee.
-
-**Plan check** (Abgleich):
-A check of plans against each other or against a list: the files compared, each
-at its revision, a focus, the check points, and what came of each. A person
-confirms the plan before anything runs; the agent then works it in a project
-conversation and sets its findings on the plans. What was not checked, and why,
-is part of the result.
-_From_: the drawing review of a design check, planned before it runs like a
-deep-research plan.
-_Avoid_: „Prüfung“ or check alone, which name a single verdict; comparison,
-which is the comparison of two revisions of one document.
-_Code_: `plan_checks`; the states are `planned`, `running`, `done`, `cancelled`.
 
 **Ask** (Anfrage eines Agenten):
 A question an agent the person connected (Claude, Cursor, an A2A agent) puts

@@ -239,12 +239,11 @@ const DATEIEN_MODULES = modulesOf(
   'FilesHeaderControls',
   'OpenMarksChip',
   'usePhoneRootTools',
-  'FilePreviewDetailsPanel',
+  'ViewDetailsContent',
   'PageReadings',
   'FolderReadState',
   'FileName',
-  'ReaderHeader',
-  'FilePreviewChrome',
+  'ViewHeader',
   'FileSearchBar',
   'FolderBinPanel',
   'OpenPointsPanel',
@@ -729,7 +728,7 @@ describe('lines for lists, space for sections', () => {
   })
 
   it('Dateien names its planes: no „one grey“ fill (bg-muted, bg-secondary) where a desk, a sheet or a selection is meant', () => {
-    const surfaces = new Set([...modulesOf('DocumentKindThumbnail', 'FilePreviewDocumentPanel', 'FileTextPage', 'InspectorGroup')])
+    const surfaces = new Set([...modulesOf('DocumentKindThumbnail', 'ViewPlan', 'FileTextPage', 'InspectorGroup')])
     const offenders = tsFiles()
       .filter((path) => inDateien(path) || surfaces.has(path))
       .filter((path) => classesOf(path).some((token) => unvaried(token) && ['bg-muted', 'bg-secondary'].includes(utilityOf(token))))
@@ -970,8 +969,8 @@ describe('a folder row in the table’s columns', () => {
 })
 
 describe('said once per view', () => {
-  it('the preview header draws no format box and no type chip', () => {
-    const chrome = parseSource(moduleOf('FilePreviewChrome'))
+  it('the view’s header draws no format box and no type chip', () => {
+    const chrome = parseSource(moduleOf('ViewHeader'))
     expect(elementsNamed(chrome, ['FileExtChip'])).toEqual([])
     expect(nodesOf(chrome, ts.isCallExpression).filter((call) => calleeName(call) === 'tagLabel')).toEqual([])
   })
@@ -1175,12 +1174,12 @@ describe('rows, weights and the phone', () => {
     expect(classes.some((token) => token.includes('-mx-') || token.includes('rounded-none'))).toBe(false)
   })
 
-  it('the preview’s title is the section step and its page lies at elevation 2 on the desk', () => {
-    expect(hasClassAttribute(parseSource(moduleOf('FilePreviewChrome')), 'text-foreground truncate text-section')).toBe(true)
-    for (const name of ['FilePreviewDocumentPanel', 'FileTextPage']) {
-      expect(summaryOf(moduleOf(name)).literals.includes('shadow-lg'), name).toBe(false)
+  it('the view’s name is a step of its crumb, and its page lies at elevation 2 on the desk at any width', () => {
+    expect(hasClassAttribute(parseSource(moduleOf('ViewHeader')), 'text-foreground min-w-0 truncate text-sm font-medium')).toBe(true)
+    for (const name of ['ViewPlan', 'FileTextPage']) {
+      expect(summaryOf(moduleOf(name)).literals.some((literal) => literal.split(' ').includes('shadow-lg')), name).toBe(false)
     }
-    expect(hasShape(parseSource(moduleOf('FilePreviewBody')), "! peeking && ! reader && 'bg-desk'")).toBe(true)
+    expect(summaryOf(moduleOf('ViewPlan')).literals.some((literal) => literal.split(' ')[0] === 'bg-desk')).toBe(true)
   })
 
   it('the label step is 12/16/500 (`SectionLabel`, the card eyebrow)', () => {

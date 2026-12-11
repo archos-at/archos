@@ -17,9 +17,8 @@ import { runFilingReviewSlice } from '@/lib/filing/job'
 import { endRunOfDepartedRequester, runRootSortSlice } from '@/lib/filing/root-sort-run'
 import { runInboxPush } from '@/lib/push/inbox-push-job'
 import { runDueRemindersSlice } from '@/lib/annotations/due-reminders'
-import { runDocumentCheckSlice } from '@/lib/document-check/job'
-import { runRevisionNotice } from '@/lib/revision-notice/job'
 import { runRevisionChanges } from '@/lib/drawing-reviews/changes-job'
+import { runRevisionTold } from '@/lib/documents/revision-told'
 import { runInboundMailFiling } from '@/lib/inbound-mail/file-job'
 import { runInboundMailFollow } from '@/lib/inbound-mail/follow-job'
 import { runInboundMailReceive } from '@/lib/inbound-mail/receive-job'
@@ -47,9 +46,8 @@ import {
   projectIntakeReadPayloadSchema,
   reindexProjectPayloadSchema,
   reingestFailedPayloadSchema,
-  revisionNoticePayloadSchema,
   revisionChangesPayloadSchema,
-  documentCheckPayloadSchema,
+  revisionToldPayloadSchema,
   inboundMailFilePayloadSchema,
   inboundMailFollowPayloadSchema,
   inboundMailSenderFilePayloadSchema,
@@ -158,9 +156,8 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
     await runInboxPush(organizationId, payload, attempt)
   }),
   annotation_due_reminders: systemSliceHandler(annotationDueRemindersPayloadSchema, runDueRemindersSlice),
-  revision_notice: systemHandler(revisionNoticePayloadSchema, runRevisionNotice),
   revision_changes: systemHandler(revisionChangesPayloadSchema, runRevisionChanges),
-  document_check: systemSliceHandler(documentCheckPayloadSchema, runDocumentCheckSlice),
+  revision_told: systemHandler(revisionToldPayloadSchema, runRevisionTold),
   inbound_mail_receive: systemSliceHandler(inboundMailReceivePayloadSchema, runInboundMailReceive),
   inbound_mail_suggest: systemHandler(inboundMailSuggestPayloadSchema, runInboundMailSuggest),
   inbound_mail_file: handler(inboundMailFilePayloadSchema, runInboundMailFiling),

@@ -57,7 +57,7 @@ describe('ReviewAnnouncer', () => {
     vi.useRealTimers()
   })
 
-  it("says what the others did a moment later, in one line, and never this reader's own", () => {
+  it("says what the others did a moment later, in one line, and never this reader's own nor a meeting change that names no annotation", () => {
     const { review, hint } = reviewWith([{ id: 'a7', number: 7 }])
     render(<ReviewAnnouncer review={review} />)
     const region = screen.getByTestId('review-announcer')
@@ -67,10 +67,11 @@ describe('ReviewAnnouncer', () => {
     hint({ annotationIds: ['a7'], change: 'updated', actor: { ...ANNA, peerId: 'peer_me', userId: 'user_me', name: 'Miriam Hofer' } })
     hint({ annotationIds: ['a7'], change: 'replied', actor: { peerId: 'peer_other_tab', userId: 'user_me', name: 'Miriam Hofer', kind: 'person' } })
     hint({ annotationIds: ['p1', 'p2', 'p3'], change: 'created', actor: { ...AGENT } })
+    hint({ annotationIds: [], change: 'updated', actor: { ...ANNA } })
     expect(region).toHaveTextContent('')
 
     act(() => vi.advanceTimersByTime(ANNOUNCE_AFTER_MS))
-    expect(region).toHaveTextContent(`Anna Berger: new annotation 7. ${PRODUCT_NAME} set 3 proposals`)
+    expect(region.textContent?.replace('\u200b', '')).toBe(`Anna Berger: new annotation 7. ${PRODUCT_NAME} set 3 proposals`)
   })
 
   it('says the same line again when the same thing happens again', () => {

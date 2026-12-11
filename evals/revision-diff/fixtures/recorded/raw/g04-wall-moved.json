@@ -1,0 +1,63 @@
+{
+ "pair": "g04-wall-moved",
+ "project_id": "a164f5e0-5643-4b8c-a7a9-e43669118e17",
+ "older_id": "b0d89d53-5ed4-45bf-8f08-c3f7d66c486d",
+ "newer_id": "5dda246b-16c6-4e55-a128-46794a762a27",
+ "linked_at": "2026-12-10T12:01:55Z",
+ "compare": {
+  "1": {
+   "seconds": null,
+   "response": {
+    "regions": [
+     {
+      "page": 1,
+      "x": 0.30476,
+      "y": 0.51178,
+      "w": 0.0381,
+      "h": 0.13468,
+      "label": "Lines changed",
+      "triage": {
+       "kind": "layout",
+       "sure": 0.568,
+       "matters": 0.42
+      }
+     }
+    ],
+    "moves": [],
+    "method": "geometry",
+    "facts": {
+     "places": 1,
+     "anchors": 47
+    }
+   }
+  }
+ },
+ "notice_checked_at": "2026-12-10T12:12:15Z",
+ "annotations": [
+  {
+   "authorKind": "agent",
+   "kind": "change",
+   "status": "open",
+   "page": 1,
+   "x": 0.30476,
+   "y": 0.51178,
+   "w": 0.0381,
+   "h": 0.13468,
+   "title": "Linien geändert",
+   "change": {
+    "guard": null
+   },
+   "createdAt": "2026-12-10T12:04:20Z"
+  }
+ ],
+ "langfuse": [
+  {
+   "name": "decide.revision:triage",
+   "traceId": "1e462ad68d85090e417130d40d7eafd7",
+   "totalCost": 0.00013293,
+   "startTime": "2026-12-10T12:12"
+  }
+ ],
+ "langfuse_checked": true,
+ "langfuse_window": "2026-12-10T12:02:30Z/12:40:00Z: the four triage calls of these compares, no notice call"
+}

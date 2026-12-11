@@ -63,7 +63,7 @@ export function ReplyEntry({
           testId="thread-reply-edit-body"
           placeholder={t('review.replyEditLabel')}
           submitLabel={t('review.save')}
-          documentId={review.documentId}
+          documentId={review.canMention ? review.documentId : undefined}
           initialBody={reply.body}
           initialMentions={reply.mentions}
           describeFailure={(error) => failureOf(error) ?? t('review.saveFailed')}

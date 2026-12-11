@@ -2,14 +2,15 @@ import { useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import type { RoomFrame } from '@/lib/annotations/room-types'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { useDocumentReview, type ReviewRevision, type ReviewTool } from '../../hooks/use-document-review'
+import { useDocumentReview, type ReviewRevision } from '../../hooks/use-document-review'
 import type { RoomTransport } from '../../hooks/use-document-room'
 import { DocumentReviewMode } from './document-review'
+import { useDraftWritten } from './thread-card/draft-written'
 import { REVIEW_TOASTER } from './review-toaster'
 import { useChatStore } from '@/features/chat/store'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -79,13 +80,11 @@ const room = (): RoomTransport => ({
 
 function Host({
   popoutHref,
-  initialTool,
   onOpenChange = () => {},
   revision = null,
   protocolFiling = null,
 }: {
   popoutHref?: string | null
-  initialTool?: ReviewTool
   onOpenChange?: (open: boolean) => void
   revision?: ReviewRevision | null
   protocolFiling?: { projectId: string; folderId: string | null } | null
@@ -100,7 +99,6 @@ function Host({
       documentName="Grundriss.pdf"
       canPickAssignee={false}
       popoutHref={popoutHref}
-      initialTool={initialTool}
       protocolFiling={protocolFiling}
     />
   )
@@ -403,12 +401,9 @@ describe("the keyboard's crosshair", () => {
     expect(aim).toHaveTextContent('Page 1, 53 % from the left, 55 % from the top')
     await userEvent.keyboard('{Enter}')
 
-    const title = await screen.findByTestId('review-draft-title')
-    await waitFor(() => expect(title).toHaveFocus())
+    const body = await screen.findByTestId('review-draft-body')
+    await waitFor(() => expect(body).toHaveFocus())
     expect(screen.queryByRole('radio')).toBeNull()
-    expect(screen.getByTestId('review-draft-kind')).toHaveTextContent('Correction')
-    await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(screen.getByTestId('review-draft-body')).toHaveFocus())
     await userEvent.keyboard('Kote fehlt{Enter}')
     await waitFor(() => expect(created).toHaveLength(1))
     expect(created[0]).toMatchObject({ page: 1, shape: 'point', x: 0.53, y: 0.55 })
@@ -695,5 +690,24 @@ describe('opening the review reads the news about new marks', () => {
     )
     render(<Host />)
     await waitFor(() => expect(reads).toContainEqual({ resourceType: 'document', resourceId: 'doc_1', marksSet: true }))
+  })
+})
+
+describe('a draft the person has written in', () => {
+  it('tells the plan so, and stops telling it once the text is gone', async () => {
+    serve([])
+    const written = renderHook(() => useDraftWritten('doc_1'))
+    render(<Host />)
+    await screen.findByTestId('review-empty')
+    await userEvent.keyboard('c')
+    await waitFor(() => expect(screen.getByRole('application', { name: /Choose a spot/ })).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
+    const body = await screen.findByTestId('review-draft-body')
+    expect(written.result.current).toBe(false)
+
+    await userEvent.type(body, 'Kote')
+    await waitFor(() => expect(written.result.current).toBe(true))
+    await userEvent.clear(body)
+    await waitFor(() => expect(written.result.current).toBe(false))
   })
 })

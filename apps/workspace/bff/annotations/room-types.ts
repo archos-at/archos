@@ -92,7 +92,7 @@ export const roomEventSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('annotations.changed'),
-    annotationIds: z.array(z.string()).min(1),
+    annotationIds: z.array(z.string()),
     change: z.enum(ANNOTATION_CHANGES),
     actor: roomPeerSchema.omit({ peerId: true }).extend({ peerId: z.string().nullable() }),
   }),

@@ -3,7 +3,7 @@
 export { ValueBar, ThresholdRuler } from './answer-gauges'
 export type { ValueBarProps } from './answer-gauges'
 export { tableRowClass, ListCase, useOutcomeLabel } from './answer-cases'
-export { MarkChip, EnergyClassChip, cellChipClass, PrefillButton, RoleChip } from './answer-chips'
+export { MarkChip, EnergyClassChip, PlaceLetterChip, cellChipClass, PrefillButton, RoleChip } from './answer-chips'
 export { StepList, StepStation, StepLine } from './answer-steps'
 export type { StepPhase } from './answer-steps'
 export { PRINT_OPEN_CONTENT, disclosureRowClass, DisclosurePanel, InlineDetailsLabel, DetailsFrame, DetailsSummary, PassedCheck } from './answer-disclosure'

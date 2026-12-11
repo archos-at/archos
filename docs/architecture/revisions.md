@@ -141,7 +141,42 @@ placed without reading) starts no step. A base-corpus text starts none. When
 Hatchet cannot be reached, the step is logged and not retried.
 
 A person's `revision_of` choice at upload is linked by the BFF once the push
-settles the newer document (`linkChosenRevision`, `bff/documents/revision-service.ts`).
+settles the newer document (`linkChosenRevision`, `bff/documents/revision-service.ts`,
+run by the `reading_settled` job). The choice stays on the upload
+(`metadata.filingChoice.revisionOfId`) until the link holds: while the backend
+does not know the newer document yet (a 404 from `PUT
+/v1/collections/{collection}/revision`) the link waits 1 s and 4 s and tries
+again, and the job's own retries try twice more. Before each try, the first too,
+the job reads the newer row again and stops once its choice is spent, so a
+„Nein“ or a link a person gave since the job read the row is neither overridden
+nor joined by a second one. A request that timed out or met a 5xx reads the
+newer document's links back, and finishes as linked when the backend holds the
+pair after all; when those links cannot be read either, the attempt fails and
+the job tries again, without marking the choice, and after its last attempt the
+choice waits out its hour. A pair the backend refuses (400, 409, 422) forgets the
+choice: the file stays uploaded and its suggestion asks, as without a choice. A
+404, 5xx or timeout on the last attempt whose links could be read is marked
+(`revisionLinkFailedAt`), and a
+choice still waiting an hour after it was made (`chosenAt`, written with it, so a
+replace upload onto an older row counts from its own upload;
+`CHOICE_OUTLIVES_ITS_JOB_MS`, longer than the job and its retries take) counts
+the same: the plan's one line
+asks for it instead of a suggestion: „Als neue Fassung von „EG“ abgelegt, aber
+noch nicht verknüpft. Verknüpfen?“ (`basis: 'upload'`, `revisionQuestionOf`,
+`bff/documents/revision-question.ts`). When the chosen document can no longer be
+asked about (archived, or the person cannot write both), the line falls back to
+the suggestion. When the pair is already linked, because the backend kept a link
+whose answer the job never read, the question finishes it as the job would have
+(`finishChosenRevision`: the older one replaced and its number floor handed on,
+the choice spent, the new Fassung told; each step is safe to run twice) and asks
+nothing. „Ja“ links it as any answer does, and a link by hand
+spends the choice. Every link, by hand or chosen at upload, hands the older
+document's highest Anmerkung number to the newer one as its floor
+(`keepNumbersAboveReplaced` from `markSuperseded`), so a carried Anmerkung keeps its
+number there ([numbers](../design/document-workspace/anmerkungen.md#the-draft)). A link the upload made tells people as a link by
+hand does (`announceChosenRevision`, `bff/documents/revision-notify.ts`): the
+comparison runs and the inbox row follows it. When the upload's batch cannot be
+read for whom it tells, it tells as an upload outside a batch does.
 
 A suggestion carries `of`, `confidence`, `reason` (German, at most 160
 characters), `basis` (`title_block`, `name`, `content` or `sheet`), `dismissed` and
@@ -170,6 +205,7 @@ suggested.
 | **Upload dialog** | The dropped names are read with the grammar and probed against the shelf (`POST /api/documents/revision-candidates`), each with the folder it lands in (`PlannedFile.landsInFolderId`: the existing folder, or the nearest existing one above a folder the upload creates). Only documents of the collection that folder files into are offered, because a restricted folder is a collection of its own (ADR-0087) and a link lives in one. A name that continues a document offers „Als neue Fassung von X ablegen“. Forty such names become one decision with „Alle als neue Fassung ablegen“. | `lib/documents/revision-candidates.ts`, `features/documents/lib/revision-proposals.ts`, `components/folder-upload-dialog.tsx` |
 | **Preview** | The section asks „Ist das eine neuere Fassung von …?“ with the reason and the basis. Yes links. No dismisses the suggestion. | `components/revision-notices.tsx`, `components/document-revisions.tsx` |
 | **Older data** | The same question, on the file, from the suggestion derived on read. | `revisions.derive_suggestions` |
+| **On the plan** | `GET /api/documents/[id]/revision-question` puts the newer document's open suggestion as one question, „Neue Fassung von EG, Index A? Ja · Nein“, only to a person who may link both documents, and null once linked or refused. When both were uploaded as sets (two upload batches), its `sheets` add every other sheet of the newer set whose own suggestion names a sheet of the older set, up to 40, so a set is asked once. `POST` with `{ older, answer }` links (`yes`) or refuses (`no`) every sheet through `setRevisionLink`; a sheet another reason refuses is in `skipped`, and a question that names another document now is `409 question_changed`. The one document view asks it over the plan, while no measuring tool is in hand, and reads the comparison again after „Ja“; the Fassungen section in Details does not open itself for the suggestion while the plan asks it (`askedOnPlan`). | `lib/documents/revision-question.ts`; `features/documents/components/document-view/link-question-line.tsx` |
 
 A row of the timeline can also **unlink** an older Fassung.
 
@@ -303,10 +339,14 @@ name shows as „Ersetzt“, while a same-name version shows its approval state.
 
 ## Compare
 
-Four things, in rising cost. A plan that replaces an earlier revision says so
-under its name in the preview, with „Änderungen zeigen“ beside it
-(`revision-compare-row.tsx`): the compare is one click from the plan, not only
-from the revision timeline, an inbox item or the chat.
+Four things, in rising cost. A plan that replaces an earlier revision shows
+what changed on the plan itself: its Index chip counts the changes and opens the
+list, and Details has one row in the chip's words („Index C · 3 Änderungen“,
+`ChangesRow` in `change-panel.tsx`), as
+[Änderungen](../design/document-workspace/aenderungen.md) decides. Side by side,
+overlaid or swiped is „Vergleichen“ in the Fassungen section: a button on the
+previous linked Fassung's row (`revision-compare-previous`) and an entry behind
+⋯ on every linked row (`document-revisions.tsx`).
 
 | | What | Model | Code |
 |---|---|---|---|
@@ -604,8 +644,25 @@ name, each labelled as what it is.
 - **When.** A person confirms a link; a same-name version is published; or an
   upload settles after screening. A link written at ingestion exists before the
   job ends, so `announceSettledVersions` (called from
-  `lib/upload-batches/settle.ts`) tells people the moment the document is
+  `lib/upload-batches/settle.ts`) announces it the moment the document is
   readable.
+- **After the comparison** (ADR-0218). Where a comparison is queued (below, „A
+  new revision's unasked changes“), the announcement only claims and queues: the
+  comparison job carries what to tell (`tell` in its payload) and writes the
+  rows once every page is compared, before the open Anmerkungen move on, so the
+  row says what it found (`variant` `compared`, `compared_guarded` or
+  `compared_none`, with `changes` and `guarded`, the changes to a fire rating).
+  A `revision_told` job queued in the same transaction for ten minutes later
+  writes the row without numbers (`not_compared`, or the open marks' wording)
+  for whoever the comparison has not told by then (`revision-told.ts`,
+  `drawing-reviews/changes-queue.ts`). An unreadable or non-PDF pair tells at once
+  without numbers. An announcement no comparison waits for (no person made it)
+  writes its rows at once, as before.
+- **A fire rating changed.** The same recipients get a
+  `document.fire_rating_changed` row of its own when the comparison found a
+  change to a fire rating; it, and `annotation.looks_done` (written only once
+  „sieht erledigt aus“ is shown), are mailed when still unread after 60 minutes
+  (`{ send: 'if-unread', afterMinutes: 60 }`), once a mail sender exists.
 - **Who.** The people assigned to the older document and its uploaders, and
   everyone working on an open Anmerkung the new Fassung leaves behind (its
   `markParticipants`: who set it, its Zuständige, who delegated it, answered or
@@ -617,6 +674,14 @@ name, each labelled as what it is.
   several, or on another document): `openMarks`, `marksRevision` and the
   `variant` that picks the words (`openMarksFacts`). Each is carried on in the
   Prüfansicht ([`document-annotations.md`](document-annotations.md#a-mark-goes-on-with-a-new-fassung)).
+  Only open Anmerkungen count: a `change` row the comparison wrote is none
+  (`isOpenItem`, `lib/annotations/types.ts`).
+- **Where it leads, and when it is read.** The row, and
+  `document.fire_rating_changed`, open the newer document with its change list
+  (`?review=1&changes=1`, `shareableTarget` in `lib/inbox/targets.ts`). Opening
+  that document in the one view reads the person's rows of both types for it
+  (`POST /api/inbox/read` with `revisionOpened: true`, `markRevisionReadFor`);
+  rows on its Anmerkungen stay until each is opened.
 - **Who, for a quiet upload.** The upload batch that brought the newer
   document can narrow that to the mark participants alone
   (`upload_batches.revision_notice = 'marks_only'`, migration 0195):
@@ -630,20 +695,16 @@ name, each labelled as what it is.
   the column. The `upload` transition's own announcement (`version-effects.ts`)
   carries no audience; for a person's upload it says nothing, because the new
   bytes are held until screened, and the settle hook is the one that tells.
-  The agent's notice of a cross-name Fassung is not people being told and does
-  not read the column. The document check (ADR-0130) reads its own,
-  `runs_document_check`: off, no document of the batch is checked, so a
-  conversation's next Fassung buys no model call, while a mail's attachments
-  keep the check a filed drawing is worth.
+  The column `runs_document_check` (migration 0195) is read by nothing since
+  the document check was deleted (ADR-0218); a contract migration drops it.
 
-  | Upload batch | `upload.completed` | Filing reviews | Intake reading | `document.new_revision` | Document check |
-  |---|---|---|---|---|---|
-  | A person's upload (default) | yes | yes | yes | `all` | yes, where the office has it on |
-  | `announces_completion` off | no | | | | |
-  | `reviews_filing` off | | no | | | |
-  | `starts_intake` off | | | no | | |
-  | `revision_notice = 'marks_only'` | | | | mark participants only | |
-  | `runs_document_check` off | | | | | no |
+  | Upload batch | `upload.completed` | Filing reviews | Intake reading | `document.new_revision` |
+  |---|---|---|---|---|
+  | A person's upload (default) | yes | yes | yes | `all` |
+  | `announces_completion` off | no | | | |
+  | `reviews_filing` off | | no | | |
+  | `starts_intake` off | | | no | |
+  | `revision_notice = 'marks_only'` | | | | mark participants only |
 - **What.** The first line of the change summary, at most 200 characters, and
   only when the summary was written against the older document of THIS
   notification (its basis). A summary against the earlier upload under the
@@ -672,55 +733,17 @@ name, each labelled as what it is.
   is never marked unread.
 - **Never fails the caller.** `announceNewRevision` is detached and logs.
 
-## Piloti notices a new Fassung
+## The agent speaks when asked
 
-Where the office switched it on (WorkOS flag `piloti-notices`, off by default),
-a Fassung under another name is compared without anyone asking, and what moved
-is proposed as marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md),
-`apps/workspace/bff/revision-notice/`).
-
-1. **Queued.** `notifyNewRevision` queues a `revision_notice` job right after it
-   claims the announcement of a cross-name Fassung, so once per Fassung; the
-   job id is uuid5 of the pair, and it waits `REVISION_NOTICE_DELAY_SECONDS`
-   (120 s). A same-name version is not noticed: its older bytes left the index
-   when it was published.
-2. **As the person who made it.** The job runs as the announcement's actor (the
-   uploader, or the person who confirmed the link), resolved from WorkOS when it
-   runs, and asks the switch again from their session, then their budget
-   (fail-closed). Every check of a click on „Vergleichen“ holds: both readable,
-   neither held, one collection, no restricted folder.
-3. **Which pages.** `POST /v1/collections/{c}/revision-pages` reads the changed
-   pages of the newer Fassung from the index (`revision_diff.changed_pages`), no
-   model call. Nothing changed: silence. A scan with nothing read: the first
-   pages. At most `REVISION_NOTICE_MAX_PAGES` (3).
-4. **What changed.** `compareRevisionPage` with `purpose: notice`, the compare a
-   click runs, queued as `bulk` and traced with `purpose` in its metadata; the
-   route returns the generation's `trace_id`.
-5. **What it leaves.** Each box becomes a proposed `hint` on the new Fassung
-   through `runAgentAnnotationRequest` (`op: propose`), its body what moved
-   against which Fassung, its basis „Bildvergleich … nicht geprüft“. One message
-   in the person's thread about the document names the pages compared, the
-   proposals and the pages not looked at, and carries the trace id; the marks'
-   change rows point at it, so a decision on a mark is a `piloti-decision` on
-   that trace. One inbox row, `piloti.revision_checked`, opens the Prüfansicht at
-   the first mark. Nothing found writes nothing but the score. Marks, basis and
-   message are in the person's language (`personLocale`: their own choice, else
-   the office's default, else German), and a place read from the drawings is
-   worded from its `change` data by the same words the compare view uses
-   (`apps/workspace/bff/documents/revision-change-words.ts`), never from the backend's label.
-6. **Measured.** `revision-notice` (how many marks) on the trace of the first
-   compared page.
-
-It never links, unlinks, sets a mark open or says whether a change is allowed.
-Checking what a new document states against the project's other documents is
-the second notice, the `document_check` job: a headless turn that proposes cited
-marks only where facts disagree, queued for a first upload too
-(ADR-0130, „Second slice“). Its instruction, like a plan check's run request,
-names the language to write in (`personLocale`, `writtenLanguageLine` in
-`apps/workspace/bff/turns/written-language.ts`), and the agent takes no answer language from the
-wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
-`common/question_language.py`): before, the English instruction made the turn
-English and the marks followed whatever the sheet printed.
+Nothing the agent proposes reaches a document unless a person asked
+(ADR-0218, „The agent speaks when asked“). The
+vision notice of a new Fassung and the check of a new upload against the
+project's other documents (ADR-0130, both behind `revision-suggestions`) were
+deleted with their jobs, their Langfuse scores and the flag. The marks they
+proposed stay in `document_annotations`, and their `agent.revision_checked`
+inbox rows still open the Prüfansicht. What a new revision changed is still
+found unasked, because it is measured geometry rather than the agent's opinion:
+the next section.
 
 ## A new revision's unasked changes are items
 
@@ -739,20 +762,48 @@ no switch and no model: the comparison is geometry only, from the two files.
    `SCREENED_ONLY` and stops while either revision's bytes are held. A
    same-name version is compared with the version before it; a confirmed link
    with the older document's published version.
-3. **Laid on each other.** `POST /v1/revision-items` (`agent.knowledge.revision_items`)
-   aligns each page by the texts both print once, else by the page itself,
-   else by two grid points a person picked. Per page it answers `aligned`, with
-   how (`aligned_by`, the grid labels, the largest deviation in mm on paper, the
-   shift it detects from), the differences found and the open marks of the
-   older revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
+3. **Laid on each other.** `POST /v1/revision-changes` (`agent.knowledge.revision_changes`,
+   [ADR-0218](../adr/0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md))
+   pairs the sheets by drawing number, else page order, else shared text, and
+   aligns each pair by the texts both print once, else by the page itself, else
+   by two grid points a person picked. The BFF asks in slices of 12 pairs
+   (`revisionChangesOf`). Per pair it answers `aligned`, with how (`aligned_by`,
+   the grid labels, the largest deviation in mm on paper, the shift it detects
+   from), every change once in reading order, what the title block declares
+   (its index before and after, its new lines) and the open marks of the older
+   revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
    `not_found`); or `failed`, with its reasons (`scanned`, `axes_unread`,
-   `page_size`, `few_shared`, `too_different`, `points_apart`, …). At most 12
-   pages and 60 changes per page are listed; the rest are counted (`left_out`).
-4. **Kept.** One `revision_comparisons` row per page of the pair holds that
-   answer. Only an aligned page writes items: each difference is one item,
-   shared with every guest of the round, numbered after the highest number the
-   sheet's earlier documents gave (`sheetNumberFloor`), and written once
-   (`found_in`, `found_at`), whatever reruns.
+   `page_size`, `few_shared`, `points_apart`, `too_heavy`, …). A page past 15 %
+   changed (`revision_changes.REDRAWN_SHARE`) is `too_different`, and the page
+   says how much changed and that it is too much to tell a change from a new
+   drawing; a question about two plans still compares up to 35 %. A sheet with
+   no sheet before it is `page_missing`. Up to 400 changes per page are listed;
+   the rest are counted (`left_out`).
+4. **Kept.** One `revision_comparisons` row per page pair holds that answer,
+   with its `older_page` and `declared` block, and each change of an aligned
+   page is one `revision_changes` row: its kind, guard, area (the room name
+   printed nearest, a room stamp's or a room label's, `revision_items.area_of`;
+   a stamp's name line, past its number and its measure lines such as „RH 2,50“),
+   words (by rule, from its values), its box on the newer and on the older page, its move and
+   `ink_before`, the older strokes it replaced in ten-thousandths of the newer
+   page, which mark D draws dashed in place at any zoom. A rerun rewrites the
+   rows by their place in reading order (`found_at`), below 400; a change kept
+   from an Anmerkung sits past that and no rerun touches it. An Anmerkung's
+   change that a rerun no longer finds at its place (gone, or another change
+   there) moves to 400 plus its place with its link and words, so it is never
+   lost, and a new change takes the place. Places are matched by position,
+   not by what changed: when a rerun finds one more change earlier in reading
+   order, a linked change moves to 400 plus its place while the same change
+   comes back unlinked one place later, and the list shows it twice. The
+   engine answers the same on a retry, the only rerun of an aligned pair, so
+   this stays rare. The rerun and the backfill's copy lock the pair's
+   comparison row first, so neither writes over a link the other just set.
+   Until the review panel reads these rows, each change is also written as an
+   item, shared with every guest of the round, numbered from 1,000,001
+   (`CHANGE_NUMBERS_FROM`, `bff/annotations/anmerkung-numbers.ts`) so it takes no
+   number of the sheet's Anmerkungen, and written once (`found_in`,
+   `found_at`, or a place an Anmerkung's change holds in `revision_changes`,
+   `writtenFindings`), whatever reruns.
 5. **A failed page.** The panel says why and that nothing is listed or pinned.
    Where two points can help (`axes_unread`, `page_size`, `few_shared`,
    `points_apart`), a person with write access picks the same two grid points on
@@ -764,8 +815,9 @@ no switch and no model: the comparison is geometry only, from the two files.
    again and waits for other points (`releasePickedPages`).
 
 The panel reads it through `GET /api/documents/{id}/review/changes`
-(`readRevisionChanges`): the current version's comparisons, the answers on the
-aligned pages, the revision's number and uploader, and the bulk notes. The
+(`readRevisionChanges`, the operation `revision-changes-get`): the current
+version's comparisons, the changes of the aligned pages, the answers on them,
+the revision's number and uploader, and the bulk notes. The
 header counts the unasked changes and the asked items the revision touched
 (`changesHeader` in `ui/features/documents/lib/revision-changes.ts`); the lens
 narrows the list to those and counts the rest under "Also waiting on you", so
@@ -775,6 +827,39 @@ whatever waits on the reader as pins and turns every other pin into a dot
 the sheet to that group instead. Noting by area or by kind skips the guarded
 changes (a level, a dimension, a fire rating) and records one bulk note
 (`annotation_bulk_notes`).
+
+The one document view reads the same response and shows it on the plan instead
+of as items. The job still writes each change as a numbered change item (kind
+`change`), and the view keeps those items off the plan's pins, its Anmerkungen
+list and the counts it shows (`changeItems: false` on `useDocumentReview`).
+`tallied`, the counts it hands the file list, leaves them out as well, and they
+are numbered from 1,000,001 (`CHANGE_NUMBERS_FROM`), so they take no Anmerkung
+number. A link to a change item opens the change that
+item was written for (`ChangeView.annotationId`, `usePlanChanges`). Each change
+of an aligned page is a mark over its `newerBox`, its `inkBefore` drawn once it is opened, red
+only for a `fire_rating` guard (`document-view/change-marks.tsx`). Its label
+stands beside the patch where it covers no other label, no Anmerkung's pin and
+no other patch's middle, with a finger's 44 px around each on touch; changes too
+close for that share one „△“ that lists them, which on touch stays inside the
+44 px checked for the label it replaced, and a change with no free place and no
+„△“ within a fold's reach keeps no label. A relayout starts from the one
+before: a label keeps its place while that place is free and of the kind the
+zoom asks for (words come back on zooming in), and a folded change takes its own
+label again only with 8 px to spare (`lib/change-mark-layout.ts`,
+`layOutChangeLabels`). The pins it keeps clear of are the ones the plan draws,
+an earlier Fassung's open ones included and a kept measure, drawn as its line,
+left out, picked by the one function that draws them (`lib/drawn-pins.ts`,
+`drawnPins`). A page that
+failed `too_different` shows no marks and says its share. The marks, the chip's
+count and the change list show on the newest Fassung only: a sheet revision
+opened from the list, or a document another replaced, shows none
+(`usePlanChanges`). The card ties a change to the open Anmerkung the
+comparison answered `changed_here` at a place that meets the change
+(`askedBy` in `ui/features/documents/lib/revision-change-list.ts`), or to the
+copy a carry across documents made of it (`carriedFrom`); the wire holds no
+direct link between the two. Across documents the response's `revision.number`
+and `olderNumber` count linked documents, so the chip and the list name a
+Fassung by them, never by this document's own uploads (`useComparedNames`).
 
 ## Privacy
 

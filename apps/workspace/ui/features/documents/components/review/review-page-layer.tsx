@@ -16,21 +16,20 @@ import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { showsUnderFindingFilter } from '@/lib/annotations/finding'
-import { isGhostMark, isLive } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
-import { askRegionOf, type CanvasAsk } from '../../hooks/use-canvas-ask'
+import { askRegionOf, type CanvasAsk, type CanvasAskRegion } from '../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft, ReviewTool } from '../../hooks/use-document-review'
 import { sameItems, useStoreSelector } from '@/features/realtime/use-channel'
 import type { ShownHighlight } from '../../hooks/use-document-room'
 import { usePeerSelections } from '../../hooks/use-peer-selections'
 import { at, box, onPage, placeCard, pointIn, tagFitsAbove, type CardAnchor } from '../../lib/review-overlay-geometry'
 import { PageCompany } from './review-page-layer/page-company'
-import { isKeptMeasure, MeasureLayer } from './measure/measure-layer'
+import { MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { PageMarks } from './review-page-layer/page-marks'
 import { SheetMenu, useMenuSpot, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { focusDots, waitsOn } from '../../lib/review-balls'
+import { drawnPins } from '../../lib/drawn-pins'
 import { touchedIds } from '../../lib/revision-changes'
 
 const LABEL_CLEARANCE_PX = 48
@@ -165,24 +164,30 @@ export function ReviewPageLayer({
   page,
   review,
   focused,
-  onOpenMark,
   onPinByKeyboard,
+  onPinCovered,
   aim,
   renderThread,
   renderAsk,
+  onAsk,
+  onRegionDrawn,
   blocked = false,
   dimmed = false,
   menu = null,
 }: {
   page: number
   review: DocumentReview
+  /** Where a frame drawn with „Fragen“ in hand goes; without it, the review's own composer. */
+  onAsk?: (region: CanvasAskRegion) => void
+  /** A region a word in hand framed for an Anmerkung, told as it becomes the draft. */
+  onRegionDrawn?: (region: CanvasAskRegion) => void
   /** The right-click menus on the paper and on a pin (v13). */
   menu?: SheetMenuHost | null
   blocked?: boolean
   dimmed?: boolean
   focused: boolean
-  onOpenMark?: (annotationId: string) => void
   onPinByKeyboard?: () => void
+  onPinCovered?: () => void
   aim?: { y: number; key: number } | null
   renderThread?: (anchor: CardAnchor) => JSX.Element | null
   renderAsk?: (ask: CanvasAsk, anchor: CardAnchor) => JSX.Element | null
@@ -238,23 +243,10 @@ export function ReviewPageLayer({
   }, [page, sendCursor, tool])
 
   const older = !review.revisions.isCurrent
-  const marks = useMemo(
-    () =>
-      annotations.filter(
-        (annotation) =>
-          annotation.page === page &&
-          annotation.onCurrentRevision &&
-          (annotation.id === selectedId ||
-            ((older || isLive(annotation) || (focused && focus === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
-      ),
-    [annotations, page, older, focused, focus, selectedId, findingFilter]
-  )
-  const ghosts = useMemo(
-    () =>
-      focused && focus !== 'closed'
-        ? annotations.filter((annotation) => annotation.page === page && isGhostMark(annotation, review.documentId))
-        : [],
-    [annotations, page, focused, focus, review.documentId]
+  const { documentId } = review
+  const { marks, pins, ghosts } = useMemo(
+    () => drawnPins(annotations, { page, documentId, selectedId, focus, findingFilter, older, focused }),
+    [annotations, page, documentId, selectedId, focus, findingFilter, older, focused]
   )
   const { lensOn, changes } = review.revisionChanges
   const inLens = useMemo(() => {
@@ -269,8 +261,9 @@ export function ReviewPageLayer({
   const agentThinking = agent.asks.some((ask) => ask.status === 'thinking')
   const onPin = useCallback(
     (annotationId: string, byKeyboard: boolean) => {
-      if (!focused) {
-        onOpenMark?.(annotationId)
+      if (!focused) return
+      if (onPinCovered && annotationId === selectedId) {
+        onPinCovered()
         return
       }
       const opening = annotationId !== selectedId
@@ -278,7 +271,7 @@ export function ReviewPageLayer({
       setDraft(null)
       select(opening ? annotationId : null)
     },
-    [focused, onOpenMark, onPinByKeyboard, selectedId, setDraft, select]
+    [focused, onPinByKeyboard, onPinCovered, selectedId, setDraft, select]
   )
 
   const backToNavigate = (pointerType: string) => {
@@ -304,7 +297,6 @@ export function ReviewPageLayer({
     press.start = { ...point, clientX: event.clientX, clientY: event.clientY }
     event.currentTarget.setPointerCapture(event.pointerId)
     review.select(null)
-    if (tool === 'point') return
     setDrag({ x0: point.x, y0: point.y, x1: point.x, y1: point.y })
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -320,8 +312,11 @@ export function ReviewPageLayer({
     })
   }
   const place = (next: ReviewDraft) => {
-    if (tool === 'ask') agent.compose(askRegionOf(next))
-    else review.setDraft(next)
+    if (tool !== 'ask') {
+      review.setDraft(next)
+      if (next.shape === 'region') onRegionDrawn?.(askRegionOf(next))
+    } else if (onAsk) onAsk(askRegionOf(next))
+    else agent.compose(askRegionOf(next))
   }
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
     const press = pressRef.current
@@ -334,8 +329,9 @@ export function ReviewPageLayer({
       press.cancelled = false
       return
     }
-    if (tool === 'point') {
-      if (Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > POINT_SLOP) return
+    if (tool === 'point' && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= POINT_SLOP) {
+      setDrag(null)
+      sendDraft(null)
       review.setDraft({ page, shape: 'point', x: start.x, y: start.y, w: null, h: null })
       backToNavigate(event.pointerType)
       return
@@ -356,7 +352,6 @@ export function ReviewPageLayer({
   }
 
   const selected = marks.find((annotation) => annotation.id === selectedId) ?? null
-  const pins = marks.filter((annotation) => !isKeptMeasure(annotation))
   const draftHere = draft?.page === page ? draft : null
   const asksHere = agent.asks.filter(
     (ask): ask is CanvasAsk & { region: NonNullable<CanvasAsk['region']> } =>
@@ -403,6 +398,7 @@ export function ReviewPageLayer({
         unread={unread}
         focused={focused}
         selectedId={selectedId}
+        covered={Boolean(onPinCovered)}
         hoveredId={hoveredId}
         selections={selections}
         onPin={onPin}
@@ -414,6 +410,7 @@ export function ReviewPageLayer({
         unread={unread}
         focused={focused}
         selectedId={selectedId}
+        covered={Boolean(onPinCovered)}
         hoveredId={hoveredId}
         selections={selections}
         readerId={selfUserId}

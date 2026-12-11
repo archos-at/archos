@@ -26,6 +26,7 @@ import { COMPOSER_ON_PHONE_FLOOR, useComposerMetrics } from '../hooks/use-compos
 import { useKeyboardUp } from '@/components/shell/use-keyboard-up'
 import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { cn } from '@/lib/utils'
+import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 import { useChatStarted, useLinkedChatPending } from '../hooks/use-chat-started'
 import { useSessionRows } from '../hooks/use-session-rows'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
@@ -147,7 +148,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
             whole column is the drop target for attachments, toolbar and
             transcript included, not only the composer card (`ChatDropZone`). */}
         <ChatDropZone
-          className={cn('flex min-w-0 flex-col overflow-hidden [container-type:size]', COMPOSER_ON_PHONE_FLOOR)}
+          className={cn('flex min-w-0 flex-col overflow-hidden', CHAT_COLUMN_FULL_HEIGHT, COMPOSER_ON_PHONE_FLOOR)}
           style={{
             width: '100%',
             ...columnVars,

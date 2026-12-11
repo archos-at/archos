@@ -8,7 +8,7 @@ import { MARK_INK, rgbCss } from '@/features/documents/components/revision-compa
 import { PagePlaceButton } from '@/features/knowledge/components/page-place-button'
 import { PageRegionThumbnail } from '@/features/knowledge'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
-import type { PageRegion } from '@/features/knowledge/lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { requestRevisionCompare } from '@/lib/documents/compare-request'

@@ -11,6 +11,7 @@
     "build:jobs": "bun scripts/build-jobs-bundle.ts",
     "rederive:building-classes": "node workers/rederive-building-classes.js",
     "frame:camera-less-views": "node workers/frame-camera-less-views.js",
+    "narrow:annotations": "node workers/narrow-annotations.js",
     "start": "NODE_ENV=production node server.js",
     "postinstall": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs",
     "lint": "node scripts/check-static-utility-modifiers.mjs && node scripts/check-concentric-radius.mjs && TSRS_FAST=1 oxlint --type-aware .",
@@ -233,6 +234,7 @@
   },
   "patchedDependencies": {
     "@workos-inc/authkit-nextjs@4.6.3": "patches/@workos-inc%2Fauthkit-nextjs@4.6.3.patch",
-    "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch"
+    "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
+    "@ifc-lite/renderer@7.5.1": "patches/@ifc-lite%2Frenderer@7.5.1.patch"
   }
 }

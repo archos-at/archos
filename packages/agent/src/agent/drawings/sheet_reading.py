@@ -93,7 +93,8 @@ assert set(USES) == set(get_args(Use))
 _ROOM_LABEL = (
     "A whole architect's sheet, rendered from its own lines and text. The text «{text}» is printed {times} inside the "
     "drawing, at {places} (per cent of the page from the left and from the top). Is it the label of the room it "
-    "stands in: a room name, or a number or code that names the room, maybe explained elsewhere on the sheet?"
+    "stands in, as a room schedule would list that room: a room name, or a number or code that names the room, "
+    "maybe explained elsewhere on the sheet?"
 )
 _MEANS = (
     "The text «{text}» labels rooms on this sheet. Which printed line of the sheet says what it means, as a legend, "
@@ -333,7 +334,8 @@ def questions(
         asked[f"label{number}"] = decisions.noul(
             _ROOM_LABEL.format(text=inert(label.text), times=times, places=_percent(sheet, label.places)),
             true="It names the room it stands in",
-            false="It is something else: a dimension, a level, a door or window mark, an axis, a title or a note",
+            false="It is something else: a dimension, a level, a door or window mark, an axis, a title, a note, or "
+            "what stands inside a room: equipment, a duct or shaft, a recess, a skylight, a part of the room",
         )
         if lines:
             asked[f"means{number}"] = decisions.choice(_MEANS.format(text=inert(label.text)), options)

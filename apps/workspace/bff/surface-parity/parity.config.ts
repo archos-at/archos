@@ -165,26 +165,15 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/review/thread-card/site-photo-lines.tsx' },
     chat: { step: 'action' },
   },
-  planCheck: {
-    summary: 'Check plans against each other: a check plan a person starts, its findings set on the sheets',
-    operations: [
-      'plan-check-create',
-      'plan-check-get',
-      'plan-check-list',
-      'plan-check-update',
-      'plan-check-start',
-      'plan-check-point-record',
-      'plan-check-finding-add',
-      'plan-check-finish',
-      'plan-check-cancel',
-    ],
-    canvas: { component: 'features/documents/components/review/plan-check-action.tsx' },
-    chat: { card: 'plan_check', component: 'features/plan-checks/components/plan-check-card.tsx' },
-  },
   setFindingAside: {
-    summary: 'Set a finding aside with its reason, so a later check does not raise it again; and undo it',
+    summary: 'Set a finding aside with its reason, so a later mark does not raise it again; and undo it',
     operations: ['annotation-set-aside', 'annotation-set-aside-undo'],
-    canvas: { component: 'features/plan-checks/components/set-aside.tsx' },
+    canvas: {
+      gap: {
+        slice: 'document-workspace slice 2',
+        reason: 'Its one control was on the plan check page, which went with plan checks (ADR-0218); in the review a person can dismiss a proposed finding, not give the reason that keeps it from coming back.',
+      },
+    },
     chat: { card: 'operation_proposal', component: 'features/cards/components/ProposalReceipt.tsx' },
   },
   askAboutBox: {
@@ -223,7 +212,7 @@ export const SURFACE_CAPABILITIES = {
     summary: 'Take the asker to a place: a page, a passage or a box on it, a Fassung comparison, a model element',
     tool: 'show_in_viewer',
     operations: ['document-get'],
-    canvas: { component: 'features/documents/components/file-preview-pane.tsx' },
+    canvas: { component: 'features/documents/components/document-view/document-view.tsx' },
     chat: { component: 'features/chat/components/ViewerActionRow.tsx' },
   },
   measureOnSheet: {
@@ -245,12 +234,6 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/review/measure/scale-control.tsx' },
     chat: { card: 'operation_proposal', component: 'features/cards/components/CalibrationProposalPreview.tsx' },
   },
-  roomScheduleCheck: {
-    summary: 'Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations',
-    operations: ['project-room-schedule-compare'],
-    canvas: { component: `${REVIEW}/room-schedule/room-schedule-panel.tsx` },
-    chat: { step: 'action' },
-  },
 } as const satisfies Readonly<Record<string, SurfaceCapability>>
 
 export type SurfaceCapabilityName = keyof typeof SURFACE_CAPABILITIES
@@ -260,7 +243,6 @@ export const CANVAS_RELATED_OPERATIONS = [
   'document-revision-compare',
   'document-revision-candidates',
   'document-revision-link-set',
-  'project-room-schedule-compare',
 ] as const
 
 export function isCanvasOperation(name: string): boolean {

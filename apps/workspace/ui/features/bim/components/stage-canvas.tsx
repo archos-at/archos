@@ -34,7 +34,7 @@ export function StageCanvas({
   isLoading: boolean
   error: string | null
   onRetry: () => void
-  onClose: () => void
+  onClose?: () => void
   hasModels: boolean
   model: { status: string; errorMessage: string | null } | null
   source: { data: string | null; error: string | null; reload: () => void }
@@ -64,9 +64,11 @@ export function StageCanvas({
         title={t('empty.title')}
         description={t('empty.description')}
         action={
-          <Button type="button" size="sm" variant="secondary" onClick={onClose}>
-            {t('empty.action')}
-          </Button>
+          onClose ? (
+            <Button type="button" size="sm" variant="secondary" onClick={onClose}>
+              {t('empty.action')}
+            </Button>
+          ) : undefined
         }
       />
     )

@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils'
 import type { AnnotationPhotos } from '../../hooks/use-annotation-photos'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
 import { reviewMentions } from '../../lib/review-mentions'
-import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
+import { isGuestId, type ReviewPersonView } from '@/lib/drawing-reviews/wire'
 import { DraftPhotos, usePhotoDrop } from './photos/draft-photos'
 import { PhotoButton } from './photos/photo-button'
 
@@ -119,7 +119,9 @@ export function Composer({
   const pickerRef = useRef<MentionPickerHandle>(null)
   const pendingCaret = useRef<number | null>(autoFocus && initialBody ? initialBody.length : null)
   const { people, loading, failed: peopleFailed } = useMentionablePeople(documentId ?? null, attempt)
-  const mentionsOn = Boolean(mentionAgent || documentId)
+  const byRound = !documentId && Boolean(round?.namesAssignee) && (round?.people ?? []).some((person) => !isGuestId(person.personId))
+  const mentionsOn = Boolean(mentionAgent || documentId || byRound)
+  if (!mentionsOn && query !== null) setQuery(null)
   const drop = usePhotoDrop(photos)
 
   useEffect(() => {
@@ -153,9 +155,9 @@ export function Composer({
   )
   const inReview = useMemo(
     () =>
-      round
+      round && (documentId || byRound)
         ? reviewMentions(
-            { agent: agentCandidate, directory: people, round: round.people, namesAssignee: round.namesAssignee },
+            { agent: agentCandidate, directory: documentId ? people : null, round: round.people, namesAssignee: round.namesAssignee },
             {
               agentHere: t('review.mentions.agentHere'),
               becomesAssignee: t('review.mentions.becomesAssignee'),
@@ -164,7 +166,7 @@ export function Composer({
             }
           )
         : null,
-    [round, agentCandidate, people, t]
+    [round, documentId, byRound, agentCandidate, people, t]
   )
   const candidates = useMemo<MentionCandidate[]>(
     () =>

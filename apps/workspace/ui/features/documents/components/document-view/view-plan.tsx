@@ -1,0 +1,315 @@
+import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import Image from 'next/image'
+import { Download, RotateCcw, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { capturePosthog } from '@/lib/analytics/posthog'
+import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
+import { isOptimizerEligible } from '@/lib/images/optimizable'
+import { cn } from '@/lib/utils'
+import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
+import { PdfDocumentView } from '@/features/knowledge'
+import { BcfFileActions } from '@/features/bim'
+import { isBcfFilename } from '@/lib/bim/types'
+import { dropFileSubject } from '../../lib/open-file-peek'
+import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
+import { PlanTools, offersWords } from './plan-tools'
+import { ChangeMarks, markPins } from './change-marks'
+import { IndexChip } from './index-chip'
+import { LinkQuestionLine } from './link-question-line'
+import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
+import { RoomsScaleLine, ScaleSuggestion } from './rooms-scale'
+import { PageMock } from './page-mock'
+import { FileTextPage } from '../file-text-page'
+import { ModelView } from './ifc-viewers'
+import type { DocumentViewState } from './use-document-view-state'
+import type { ViewMeeting } from './view-round'
+
+export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
+  const { canPreview, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
+  const fillsWell = isModel || pagesInWell
+  return (
+    <div
+      ref={wellRef}
+      data-testid="file-preview-well"
+      tabIndex={0}
+      className={cn(
+        'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+        fillsWell
+          ? 'overflow-hidden'
+          : 'overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&>*]:my-auto',
+      )}
+    >
+      {isModel ? (
+        <ModelView model={state.model} narrow={state.layout.width === 'narrow'} />
+      ) : (
+        <PlanContent
+          state={state}
+          meeting={meeting}
+          loading={(isTextual || canPreview) && isLoading}
+          shown={canPreview && Boolean(previewUrl)}
+        />
+      )}
+    </div>
+  )
+}
+
+function PlanContent({
+  state,
+  meeting,
+  loading,
+  shown,
+}: {
+  state: DocumentViewState
+  meeting: ViewMeeting
+  loading: boolean
+  shown: boolean
+}): JSX.Element {
+  const { actions, file, isHtmlView, isOfficeRendition, isTextual, previewText, t } = state
+  const bcfProject = isBcfFilename(file.filename) && state.showModels && state.scope !== 'officeShelf' ? state.projectId : null
+  if (bcfProject) {
+    return (
+      <PageMock
+        kind={state.kind}
+        action={
+          <BcfFileActions
+            projectId={bcfProject}
+            documentId={file.id}
+            onDownload={() => void actions.download()}
+            downloading={actions.isDownloading}
+          />
+        }
+      />
+    )
+  }
+  if (isHtmlView) {
+    return (
+      <div
+        className="bg-sheet h-full min-h-[320px] w-full max-w-[960px] overflow-hidden rounded-surface shadow-md"
+        data-testid="file-preview-html"
+      >
+        <HtmlView key={file.id} title={actions.name} source={{ src: documentViewUrl(file.id) }} trust="foreign" layout="fill" />
+      </div>
+    )
+  }
+  if (loading) {
+    return <PageMock skeleton caption={isOfficeRendition && !isTextual ? t('preview.renditionPending') : undefined} />
+  }
+  if (isTextual && previewText) {
+    return (
+      <FileTextPage
+        text={previewText.text}
+        truncated={previewText.truncated}
+        contentType={file.contentType}
+        truncatedLabel={t('preview.textTruncated')}
+      />
+    )
+  }
+  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} /> : <PlanPicture state={state} />
+  return <PlanUnavailable state={state} />
+}
+
+function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
+  const { actions, calibration, changes, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
+  const sentTo = shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)
+  const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
+  if (reported !== null && reported.file !== file.id) setReported(null)
+  const reportedPage = reported?.page ?? null
+  const viewPage = reportedPage ?? sentTo ?? 1
+  const { see } = rooms
+  useEffect(() => {
+    if (reportedPage !== null) see(reportedPage)
+  }, [see, reportedPage])
+  const { setDetailsOpen } = state
+  const { close: closeChanges } = changes
+  const uncover = useCallback(() => {
+    setDetailsOpen(false)
+    closeChanges()
+  }, [closeChanges, setDetailsOpen])
+  const marks: PlanLayerProps = {
+    review,
+    documentName: actions.name,
+    canPickAssignee: state.canCollaborate,
+    linkBase: state.markLinkBase,
+    cardsBeside: state.layout.width === 'wide',
+    covered: (state.detailsOpen || changes.open) && state.layout.width !== 'wide',
+    uncover,
+    meetingBlock: meeting.cardBlock,
+    frame: state.frame,
+    answer: state.answer,
+    drawing: state.drawing,
+  }
+  const interactive = state.reviewEnabled && review.load === 'ready'
+  const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
+  const marksInert = state.toolInHand !== null || review.tool !== 'select' || review.draft !== null
+  const { annotations, documentId, selectedId, focus, findingFilter } = review
+  const olderShown = !review.revisions.isCurrent
+  const pins = useMemo(
+    () => markPins(annotations, { documentId, selectedId, focus, findingFilter, older: olderShown, focused: true }),
+    [annotations, documentId, selectedId, focus, findingFilter, olderShown]
+  )
+  const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
+  const revisionFacts = review.revisionChanges.changes?.revision ?? null
+  const pointing = review.tool === 'select' && !review.draft && !calibration.setting
+  const wide = state.layout.width === 'wide'
+  const narrow = state.layout.width === 'narrow'
+  if (!state.wellSeen) return <PageMock skeleton />
+  return (
+    <>
+      <PdfDocumentView
+        key={file.id}
+        src={documentFileUrl(file.id)}
+        picture={state.pagePicture}
+        title={actions.name}
+        page={sentTo}
+        highlight={
+          viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
+        }
+        regions={viewerTarget?.regions ?? null}
+        focus={rooms.focus ?? plan.focus}
+        onViewport={(viewport) => setReported({ file: file.id, page: viewport.page })}
+        onPainted={(paint) =>
+          capturePosthog('document_page_painted', {
+            ...paint,
+            document_id: file.id,
+            kind: state.pagePicture ? 'image' : 'pdf',
+            placement: state.layout.placement,
+            device: state.layout.device,
+          })
+        }
+        onFindSimilar={state.findSimilar}
+        onLoadError={state.handlePdfFailed}
+        bleed={state.layout.device === 'phone'}
+        pageOverlay={
+          interactive
+            ? (page) => (
+                <>
+                  <ChangeMarks
+                    page={page}
+                    changes={changes}
+                    revision={revisionFacts}
+                    pins={pins}
+                    touch={state.layout.device !== 'pointer'}
+                    inert={marksInert}
+                  />
+                  <PlanPageLayer page={page} calibration={calibration} {...marks} />
+                  <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={pointing} cardBeside={wide} />
+                </>
+              )
+            : undefined
+        }
+        stageCorner={
+          interactive && !(narrow && (measuring || asking)) ? (
+            <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+          ) : undefined
+        }
+        toolbarLead={
+          meeting.bar ??
+          (offersWords(state.planTools) ? (
+            <PlanTools
+              offered={state.planTools}
+              inHand={state.toolInHand}
+              onArm={state.takeTool}
+              refused={review.tape.needsPdf ? { measure: state.t('preview.drawingTools.needsPdf') } : undefined}
+            />
+          ) : null)
+        }
+        controls="plan"
+        searchRequest={state.searchRequest}
+        stageHead={
+          measuring ? (
+            <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
+          ) : asking ? (
+            <LinkQuestionLine state={state.linkQuestion} />
+          ) : (
+            <RoomsScaleLine
+              rooms={rooms}
+              page={viewPage}
+              calibration={calibration}
+              tool={state.planTools.has('measure') ? plan : null}
+            />
+          )
+        }
+        className="size-full"
+      />
+      {interactive && <PlanCardSheet {...marks} />}
+      {interactive && !wide && <PlanRoomSheet rooms={rooms} />}
+    </>
+  )
+}
+
+function PlanPicture({ state }: { state: DocumentViewState }): JSX.Element {
+  const source = state.previewImageUrl ?? state.previewUrl ?? ''
+  return (
+    <Image
+      src={source}
+      alt={state.actions.name}
+      width={0}
+      height={0}
+      sizes="(min-width: 1536px) 720px, 90vw"
+      unoptimized={!isOptimizerEligible(source)}
+      onError={state.handlePdfFailed}
+      className="bg-sheet h-fit max-h-full w-auto max-w-full rounded-surface object-contain shadow-md"
+    />
+  )
+}
+
+function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
+  const { actions, canPreview, isHeld, isTextual, previewFailed, previewFailures, previewGone, previewMissing, t } = state
+  const caption = previewGone
+    ? t('preview.gone')
+    : previewMissing
+      ? t('preview.fileMissing')
+      : previewFailed
+        ? isHeld
+          ? t('preview.heldNoPreview')
+          : t('preview.loadFailed')
+        : t('preview.noInlinePreview')
+  let action: ReactNode = null
+  if (previewGone) {
+    action = (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="gap-1.5"
+        data-attr="document-gone-dismiss"
+        onClick={() => dropFileSubject({ cleared: t('preview.goneCleared'), undo: t('preview.goneUndo') })}
+      >
+        <X className="size-3.5" aria-hidden />
+        {t('preview.goneAction')}
+      </Button>
+    )
+  } else if (previewMissing || (previewFailed && isHeld)) {
+    action = null
+  } else if (previewFailed && (canPreview || isTextual)) {
+    action = (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="gap-1.5"
+        onClick={previewFailures >= 2 ? () => window.location.reload() : state.loadPreview}
+        data-testid="file-preview-retry"
+      >
+        <RotateCcw className="size-3.5" aria-hidden />
+        {previewFailures >= 2 ? t('preview.reloadPage') : t('preview.tryAgain')}
+      </Button>
+    )
+  } else {
+    action = (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="gap-1.5"
+        data-attr="document-download"
+        onClick={() => void actions.download()}
+        disabled={actions.isDownloading}
+      >
+        <Download className="size-3.5" aria-hidden />
+        {t('preview.download')}
+      </Button>
+    )
+  }
+  return <PageMock kind={state.kind} caption={caption} action={action} />
+}

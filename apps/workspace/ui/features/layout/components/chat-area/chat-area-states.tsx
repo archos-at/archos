@@ -18,6 +18,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
+import { LIST_END } from './chat-area-helpers'
 
 export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
   <div
@@ -92,7 +93,7 @@ export const MessageListSkeleton: FC = () => {
         'flex flex-col gap-4',
         TOOLBAR_CLEAR_PADDING
       )}
-      style={{ paddingBottom: 'calc(var(--composer-h, 11rem) + 1.5rem)' }}
+      style={{ paddingBottom: LIST_END }}
       role="status"
       aria-label={t('chatArea.loading')}
       aria-busy="true"

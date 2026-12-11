@@ -9,9 +9,11 @@ type LookCardData = Extract<AnswerCard, { type: 'look' }>
 const PLANKOPF = [0.765, 0.852, 0.225, 0.135]
 const TOP_1 = [0.084, 0.62, 0.13, 0.225]
 const CORE = [0.415, 0.39, 0.105, 0.16]
+const ANSWER_A = [0.12, 0.66, 0.05, 0.04]
 
 export const LOOK_CARD: LookCardData = {
   type: 'look',
+  counts: null,
   document: { id: LOOK_SHEET_ID, name: LOOK_SHEET_NAME, shelf: 'stored' },
   items: [
     {
@@ -24,6 +26,7 @@ export const LOOK_CARD: LookCardData = {
       question: 'Planstand und Index im Plankopf?',
       reading: 'Index C, Maßstab 1:100',
       label: null,
+      letter: null,
       point: null,
       image_index: null,
       revision_id: null,
@@ -38,6 +41,7 @@ export const LOOK_CARD: LookCardData = {
       question: 'Fläche Wohnen/Essen Top 1?',
       reading: '38,42 m²',
       label: null,
+      letter: null,
       point: null,
       image_index: null,
       revision_id: null,
@@ -50,6 +54,22 @@ export const LOOK_CARD: LookCardData = {
       region: CORE,
       where: 'in der Mitte',
       label: 'Treppenhaus-Kern',
+      letter: null,
+      question: null,
+      reading: null,
+      point: null,
+      image_index: null,
+      revision_id: null,
+    },
+    {
+      origin: 'answer',
+      letter: 'A',
+      page: 1,
+      frame: 'page',
+      scope: 'region',
+      region: ANSWER_A,
+      where: 'links unten',
+      label: null,
       question: null,
       reading: null,
       point: null,
@@ -61,6 +81,7 @@ export const LOOK_CARD: LookCardData = {
 
 export const LOOK_CARD_NO_ACCESS: LookCardData = {
   type: 'look',
+  counts: null,
   document: { id: LOOK_HIDDEN_ID, name: 'Brandschutzplan_EG.pdf', shelf: 'stored' },
   items: [
     {
@@ -73,6 +94,7 @@ export const LOOK_CARD_NO_ACCESS: LookCardData = {
       question: 'Fluchtwege im Erdgeschoss?',
       reading: null,
       label: null,
+      letter: null,
       point: null,
       image_index: null,
       revision_id: null,
