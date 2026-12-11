@@ -350,7 +350,7 @@ export function ShareDialog({
             </AlertDescription>
           </Alert>
         ) : state ? (
-          <div className="scroll-fade-bottom max-h-[min(72dvh,42rem)] space-y-5 overflow-y-auto pr-1 pb-6 max-sm:max-h-none max-sm:overflow-visible max-sm:pr-0">
+          <div data-testid="share-well" className="scroll-fade-bottom -mr-3 max-h-[min(72dvh,42rem)] space-y-5 overflow-y-auto pr-3 pb-6 max-sm:mr-0 max-sm:max-h-none max-sm:overflow-visible max-sm:pr-0">
             {/* A refused mutation must never look like it worked. */}
             {failure && (
               <Alert
@@ -404,7 +404,7 @@ export function ShareDialog({
                 </Select>
                 {/* The one-line "who that means" for what is selected right now,
                     visible without opening the select (SH-17). */}
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground" data-testid="share-visibility-hint">
                   {t(`sharing.visibility.${state.visibility}Hint`)}
                 </p>
               </section>

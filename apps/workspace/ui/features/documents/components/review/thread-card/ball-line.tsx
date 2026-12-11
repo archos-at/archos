@@ -8,7 +8,9 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { cn } from '@/lib/utils'
 import { hasNoted, holderOf, isChange, looksFixedOnPhoto, raisedBy } from '../../../lib/review-balls'
+import { THREAD_FACE } from './message'
 
 export type BallAsk = 'fix' | 'answer' | 'decide' | 'send' | 'confirm' | 'note'
 
@@ -61,9 +63,9 @@ export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | nul
     return (
       <span className="inline-flex min-w-0 items-center gap-1.5">
         {person.userId && !isAgentKind(person.userId) ? (
-          <PersonAvatar person={{ userId: person.userId, name: face }} size="xs" />
+          <PersonAvatar person={{ userId: person.userId, name: face }} size="sm" className={THREAD_FACE} />
         ) : (
-          <span className="bg-desk text-foreground flex size-4.5 items-center justify-center rounded-full text-[9px] font-medium" aria-hidden>
+          <span className={cn('bg-desk text-foreground flex shrink-0 items-center justify-center rounded-full font-medium', THREAD_FACE)} aria-hidden>
             A
           </span>
         )}

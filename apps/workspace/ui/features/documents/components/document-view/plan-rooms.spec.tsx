@@ -118,7 +118,14 @@ describe('the rooms of a plan', () => {
     const sheet = await planWithRooms()
     const card = await open(sheet, 0.25, 0.25)
 
-    expect(within(card).getByRole('heading')).toHaveTextContent('1.01 Küche · 24.10 m²')
+    const area = within(card).getByTestId('plan-room-area')
+    expect(area).toHaveTextContent('24.10 m²')
+    expect(area).toHaveClass('text-section')
+    expect(within(card).getByRole('heading')).toHaveTextContent('1.01 Küche')
+    expect(area.compareDocumentPosition(within(card).getByRole('heading')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const name of ['How measured', 'All rooms']) {
+      expect(within(card).getByRole('button', { name }).querySelector('svg')).not.toBeNull()
+    }
     expect(screen.getAllByRole('button', { name: /^Corner \d of 1\.01 Küche$/ })).toHaveLength(4)
     expect(capture).toHaveBeenCalledWith('document_room_opened', { from: 'plan', document_id: 'doc-1', page: 1 })
 
@@ -139,7 +146,8 @@ describe('the rooms of a plan', () => {
     expect(screen.queryByTestId('plan-room-rest')).toBeNull()
 
     const card = await open(sheet, 0.25, 0.25, 'touch')
-    expect(within(card).getByRole('heading')).toHaveTextContent('1.01 Küche · 24.10 m²')
+    expect(within(card).getByRole('heading')).toHaveTextContent('1.01 Küche')
+    expect(within(card).getByTestId('plan-room-area')).toHaveTextContent('24.10 m²')
   })
 
   it('sends a dragged corner as the room’s correction, and „Undo“ reverts it', async () => {
@@ -164,7 +172,10 @@ describe('the rooms of a plan', () => {
       body: { points: [[0.05, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]], expectedRevision: 1 },
     })
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Undo' }))
+    const undo = within(card).getByRole('button', { name: 'Undo' })
+    expect(within(card).getByTestId('plan-room-corrected')).toContainElement(undo)
+    expect(undo.className).not.toMatch(/underline/)
+    fireEvent.click(undo)
     await waitFor(() => expect(within(card).queryByText('Corrected by you')).toBeNull())
     expect(sent.find((call) => call.url.endsWith('/revert'))).toEqual({
       method: 'POST',
@@ -508,6 +519,35 @@ describe('the scale the room stamps fit', () => {
 
     expect(screen.getByTestId('tool-in-hand')).toHaveTextContent('measure')
     expect(screen.getByTestId('scale-setting')).toHaveTextContent('true')
+  })
+
+  it('offers the plan’s „Check the scale“ under „How measured“ while the scale is not confirmed, with Messen in hand', async () => {
+    serve(offByScale())
+    const sheet = await planWithRooms()
+    const card = await open(sheet, 0.25, 0.25)
+    fireEvent.click(within(card).getByRole('button', { name: 'How measured' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Check the scale' }))
+
+    expect(screen.getByTestId('tool-in-hand')).toHaveTextContent('measure')
+    expect(screen.getByTestId('scale-open')).toHaveTextContent('true')
+  })
+
+  it('offers no „Check the scale“ on the card once the scale is confirmed', async () => {
+    serve([KITCHEN, LIVING, BATH])
+    const confirmed = await planWithRooms()
+    const card = await open(confirmed, 0.25, 0.25)
+    fireEvent.click(within(card).getByRole('button', { name: 'How measured' }))
+    expect(within(card).getByTestId('plan-room-measured')).toBeInTheDocument()
+    expect(within(card).queryByTestId('plan-room-check-scale')).toBeNull()
+  })
+
+  it('offers no „Check the scale“ on the card where Messen is not offered', async () => {
+    serve(offByScale())
+    const sheet = await planWithRooms({ measureOffered: false })
+    const card = await open(sheet, 0.25, 0.25)
+    fireEvent.click(within(card).getByRole('button', { name: 'How measured' }))
+    expect(within(card).getByTestId('plan-room-measured')).toBeInTheDocument()
+    expect(within(card).queryByTestId('plan-room-check-scale')).toBeNull()
   })
 
   it('offers no „Set scale“ where Messen is not offered', async () => {

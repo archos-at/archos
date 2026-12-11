@@ -101,7 +101,7 @@ describe('closing the loop on a mark', () => {
     render(<Harness transport={scriptedRoom().transport} canPickAssignee />)
 
     await userEvent.click(await screen.findByTestId('review-row'))
-    await userEvent.click(within(await screen.findByTestId('review-thread')).getByTestId('thread-assignee'))
+    await userEvent.click(within(await screen.findByTestId('review-thread')).getByTestId('thread-hand-on'))
     await userEvent.click(await screen.findByTestId('assign-pick-self'))
 
     await waitFor(() => expect(patched).toEqual([{ assigneeUserId: 'user_me' }]))

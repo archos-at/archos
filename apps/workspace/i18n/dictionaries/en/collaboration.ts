@@ -23,7 +23,7 @@ export const collaboration = {
     loading: 'Loading sharing settings…',
     audienceHeading: 'Audience',
     visibility: {
-      private: 'Only me',
+      private: 'Only you',
       privateHint: 'Just you, plus anyone you invite by name.',
       project: 'Everyone in this project',
       projectHint: 'Every member of this project can read and contribute.',

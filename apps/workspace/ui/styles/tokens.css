@@ -131,6 +131,7 @@
   --elevation-xs: var(--ds-shadow-raised); /* raised chip/button: the brand's app shadow scale (tokens.json shadow-*) */
   --elevation-sm: var(--ds-shadow-raised); /* card: the brand's app shadow scale (tokens.json shadow-*) */
   --elevation-md: var(--ds-shadow-floating); /* popover, menu, toast: the brand's app shadow scale (tokens.json shadow-*) */
+  --elevation-list: var(--elevation-md); /* a field's list */
   --elevation-lg: var(--ds-shadow-modal); /* dialog, sheet: the brand's app shadow scale (tokens.json shadow-*) */
 
   /* ---- legacy semantic vars (light) — same palette, KUI names ---- */
@@ -498,6 +499,7 @@
   --shadow-sheet-pointer: var(--elevation-1-pointer);
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
+  --shadow-list: var(--elevation-list);
   --shadow-lg: var(--elevation-lg);
   --shadow-xl: var(--elevation-lg);
 
@@ -690,6 +692,7 @@
   --elevation-thumb: var(--elevation-xs); /* the current choice on a track (a tab, a view): white, its edge and 1px shadow */
   --elevation-sm: var(--elevation-1); /* a sheet */
   --elevation-md: var(--elevation-2); /* menu, popover, floating bar */
+  --elevation-list: var(--elevation-2); /* a field's list: a menu */
   --elevation-lg: var(--elevation-3); /* dialog */
 }
 
@@ -771,6 +774,8 @@
   --elevation-thumb: 0 0 0 1px var(--field-border), 0 1px 2px rgb(0 0 0 / 0.4);
   --elevation-sm: var(--elevation-1);
   --elevation-md: var(--elevation-2);
+  /* A field's list opens over a dialog nearly its own grey: it keeps its field's border as its edge. */
+  --elevation-list: 0 0 0 1px var(--field-border), inset 0 1px 0 rgb(245 244 242 / 0.05), 0 8px 24px rgb(0 0 0 / 0.55);
   --elevation-lg: var(--elevation-3);
 }
 

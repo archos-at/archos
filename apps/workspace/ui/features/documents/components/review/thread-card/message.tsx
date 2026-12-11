@@ -11,6 +11,9 @@ import { isAgentKind, type AgentKind } from '@/lib/agent-kind'
 import { useAgentByline } from '../agent-attribution'
 import { MarkBody } from '../mark-body'
 
+/** A person's disc in a thread: the author of a message, and each side of who has it now. */
+export const THREAD_FACE = 'size-6 text-[10px]'
+
 export function Message({
   authorKind,
   name: ownName,
@@ -62,7 +65,7 @@ export function Message({
       ) : (
         <PersonAvatar
           size="sm"
-          className="size-6 text-[10px]"
+          className={THREAD_FACE}
           person={{ userId, name: avatarName ?? t('review.someone'), profilePictureUrl: null }}
         />
       )}

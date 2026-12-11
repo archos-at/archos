@@ -661,6 +661,11 @@ describe('press, thumb and sheet', () => {
     expect(ratio(layer.get('--field-border') ?? '', layer.get('--desk') ?? '')).toBeGreaterThanOrEqual(3)
   })
 
+  it('a field’s list keeps its field’s border as its edge in dark, where it opens over a dialog nearly its own grey', () => {
+    expect(dark().get('--elevation-list')?.startsWith('0 0 0 1px var(--field-border)')).toBe(true)
+    expect(literalHasRun(moduleOf('SelectContent'), ['rounded-surface', 'shadow-list'])).toBe(true)
+  })
+
   it('a folder is a sheet that opens: 56px, radius 4 inside its frame, elevation 1, a chevron at its end', () => {
     expect(stringConst(parseSource(moduleOf('FOLDER_SHEET')), 'FOLDER_SHEET')).toBe('rounded-surface bg-sheet shadow-sm')
     const tile = parseSource(moduleOf('FolderCard'))
