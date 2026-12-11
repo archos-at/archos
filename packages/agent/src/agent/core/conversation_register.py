@@ -177,6 +177,8 @@ def _turn_state(
         reply_in_thread=inputs.reply_in_thread,
         trigger=inputs.trigger,
         answer_excerpt=inputs.answer_excerpt,
+        beside_file_name=inputs.beside_file_name,
+        beside_document_id=inputs.beside_document_id,
         project_context=context.project_context,
         project_memory=context.project_memory,
         office_memory=context.office_memory,

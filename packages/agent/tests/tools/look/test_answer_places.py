@@ -210,3 +210,36 @@ def test_looks_kept_in_a_shape_this_code_does_not_write_are_ignored():
     odd = AIMessage("…", response_metadata={ANSWER_LOOKS: [{"page": "2"}, "Grundriss", {"document": PLAN}]})
 
     assert earlier_looks([odd, AIMessage("…", response_metadata={ANSWER_LOOKS: "x"}), AIMessage("…")]) == []
+
+
+UPPER_PLAN = {"id": "11111111-0000-4000-8000-000000000003", "name": "Grundriss_OG.pdf", "shelf": "stored"}
+BESIDE = ("Grundriss_OG.pdf", UPPER_PLAN["id"])
+
+
+def test_a_follow_up_with_no_open_document_lands_its_places_on_the_plan_beside_the_chat(registry):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "e1")], [_look(UPPER_PLAN, 2, "o1")]))
+
+    assert place_answer_places(FOLLOW_UP, [], earlier=earlier) == 0
+    assert place_answer_places(FOLLOW_UP, [], earlier=earlier, beside=BESIDE) == 1
+    [card] = _cards(registry)
+    assert card["document"] == UPPER_PLAN
+    assert [item["revision_id"] for item in card["items"]] == ["o1"]
+
+
+def test_the_plan_beside_the_chat_never_outranks_the_open_document_or_the_one_a_place_names(registry):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "e1")], [_look(UPPER_PLAN, 2, "o1")]))
+    named = ':place[A]{page=2 x=0.3 y=0.2 doc="Grundriss_EG.pdf"}'
+
+    focused = place_answer_places(
+        FOLLOW_UP, [], focus="Grundriss_EG.pdf", earlier=earlier, focus_id=PLAN["id"], beside=BESIDE
+    )
+    assert focused == 1
+    assert place_answer_places(named, [], earlier=earlier, beside=BESIDE) == 1
+    assert {card["document"]["id"] for card in _cards(registry)} == {PLAN["id"]}
+
+
+def test_a_place_on_a_page_of_the_plan_beside_the_chat_no_turn_looked_at_lands_nowhere(registry):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "e1"), _look(SECTION, 2, "s1")]))
+
+    assert place_answer_places(FOLLOW_UP, [], earlier=earlier, beside=BESIDE) == 0
+    assert _cards(registry) == []

@@ -35,7 +35,7 @@ ws://<host>/websocket?v=2&projectId=<uuid>&conversationId=<session_id>
   is said to it in its own dialect.
 - **The server speaks first: `hello`.** Once the version and the caller have
   passed, the first frame on every socket is
-  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.focus_region.points","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","steer"]}}`
+  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.focus_region.points","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","user_message.beside_document_id","steer"]}}`
   (`build` is `GIT_SHA`, or `unknown`, as `/health` has it). `accepts`
   names the optional client fields this server reads, as `<type>.<field>`, and
   the one optional message type, `steer`, by its bare name; the
@@ -347,7 +347,7 @@ refuse the whole message.
 
 | `type` | Fields | Notes |
 |---|---|---|
-| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?`, `focus_region?`, `reply_in_thread?`, `trigger?`, `if_idle?`, `client_tools?`, `answer_excerpt?` | A question. With `if_idle` (a turn an event woke, [below](#a-turn-an-event-woke-trigger--if_idle)) it never supersedes: a conversation with a running turn refuses it as `rejected{busy}`, before its id is claimed, so it may be sent again under the same id. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
+| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?`, `focus_region?`, `reply_in_thread?`, `trigger?`, `if_idle?`, `client_tools?`, `answer_excerpt?`, `beside_document_id?`, `beside_file_name?` | A question. With `if_idle` (a turn an event woke, [below](#a-turn-an-event-woke-trigger--if_idle)) it never supersedes: a conversation with a running turn refuses it as `rejected{busy}`, before its id is claimed, so it may be sent again under the same id. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
 | `interaction_response` | `turn_id`, `interaction_id`, `answer: {text} \| {option_id}` | Exactly one answer, structurally. To a turn still waiting on this replica (the legacy in-turn prompt): only the person the prompt addressed may answer; anyone else gets `rejected{not_asker}`, and an answer with no prompt waiting `rejected{no_pending_interaction}`. Otherwise it is the reply to a question a turn ended on (`awaiting_input`): it runs as a turn of its own, with the id `uuid5(URL, "grid:reply:<conversation>:<turn_id>:<interaction_id>")`, so a repeated reply is `rejected{duplicate_turn}`. Nothing is relayed over the bus. |
 | `cancel_turn` | `turn_id`, `shown?: {seq, chars}` | Stop. Only the asker's verified subject (or an internal caller) may cancel; anyone else gets `rejected{not_asker}`. The server cancels the graph run, not just the socket. `shown` says how much was on screen (the first `chars` code points of the answer as folded through `seq`), and the stopped answer is cut to it; sent only when the hello accepts `cancel_turn.shown`. |
 | `attach` | `turn_id`, `after_seq` | Replay the turn from `after_seq + 1`, then continue live. Sent for every open turn after a reconnect, and with `after_seq: 0` after a reload. `rejected{turn_not_found}` when the stream holds nothing for the turn: ask for the persisted answer instead. |
@@ -623,6 +623,22 @@ user message as `metadata.answerExcerpt` (`{messageId, text}`), which is what
 the bubble quotes after a reload and what a resend carries: the retry after a
 failed turn (`retryLastUserMessage`) and „Gründlicher neu beantworten“
 (`RetryThoroughButton`) send the question again with the same part.
+
+### The plan beside the chat (`beside_document_id`)
+
+A question sent with no focus document, after the person took the document's
+chip off the composer, still has a plan open beside the chat. The page names it
+as `beside_document_id` with its `beside_file_name` (`canvasBeside`,
+`use-websocket-chat.ts`), only to a server whose hello lists
+`user_message.beside_document_id`; `forServer` drops both for an older one. A
+question about a document or a canvas never carries them.
+
+Unlike the focus fields it never narrows what the turn reads. The turn lifts it
+onto `ConversationState.beside_document_id` / `beside_file_name`
+(`turn/payload.py`), and settling the answer (`place_answer_places`) lands a
+place that names no document on that plan, after a named document and the focus
+and before the one plan a page was looked at on. A page of it no look in the
+conversation read lands nowhere, as before.
 
 ### A place on the document (`focus_region` / `reply_in_thread`)
 

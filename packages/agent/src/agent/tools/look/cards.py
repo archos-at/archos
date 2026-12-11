@@ -312,12 +312,28 @@ def _opened(name: str | None, focus: str | None, focus_id: str | None) -> str | 
     return f"id:{focus_id}" if focus_id and focus and name == _file_key(focus) else None
 
 
+Beside = tuple[str | None, str | None]
+
+
+def _beside(place: AnswerPlace, tiers: Sequence[Looked], focus: str | None, beside: Beside) -> Found | None:
+    name, document_id = beside
+    if place.document is not None or focus is not None or not name:
+        return None
+    return _found(tiers, _file_key(name), f"id:{document_id}" if document_id else None)
+
+
 def _place_document(
-    place: AnswerPlace, tiers: tuple[Looked, Looked, Looked], focus: str | None, focus_id: str | None
+    place: AnswerPlace,
+    tiers: tuple[Looked, Looked, Looked],
+    focus: str | None,
+    focus_id: str | None,
+    beside: Beside = (None, None),
 ) -> Found | None:
     named = place.document or focus
     name = _file_key(named) if named else None
     if name and (found := _found(tiers, name, _opened(name, focus, focus_id))):
+        return found
+    if found := _beside(place, tiers, focus, beside):
         return found
     _, before, now = tiers
     sole = now or (before if focus is None else {})
@@ -332,6 +348,7 @@ def _land_place(
     focus: str | None,
     focus_id: str | None,
     read: Read,
+    beside: Beside = (None, None),
 ) -> bool:
     item = _answer_item(place)
     if item is None:
@@ -339,7 +356,7 @@ def _land_place(
     page = place.page
     here = _looked_now([entry for entry in held if entry["item"].get("page") == page], page, read)
     tiers = (here, _looked_before(earlier, page), _looked_now(held, page, read))
-    found = _place_document(place, tiers, focus, focus_id)
+    found = _place_document(place, tiers, focus, focus_id, beside)
     return found is not None and _land(registry, found[0], _with_revision(item, found[1]))
 
 
@@ -390,6 +407,7 @@ def place_answer_places(
     asked: Any = None,
     earlier: Sequence[dict[str, Any]] = (),
     focus_id: str | None = None,
+    beside: Beside = (None, None),
 ) -> int:
     registry = get_card_registry()
     if registry is None or not (held or earlier):
@@ -397,7 +415,8 @@ def place_answer_places(
     try:
         read = _read_revisions(held)
         landed = sum(
-            _land_place(registry, place, held, earlier, focus, focus_id, read) for place in answer_places(content)
+            _land_place(registry, place, held, earlier, focus, focus_id, read, beside)
+            for place in answer_places(content)
         )
         if landed or asked is None:
             return landed

@@ -23,6 +23,7 @@ import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
 import {
   focusRegionOf,
+  canvasBeside,
   openCanvasFocus,
   registerCanvasChatSender,
   registerCanvasChatSteerer,
@@ -404,6 +405,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       keepAskedArea(messageId, !asked && canvas ? takeAskFrame(canvas.documentId) : null)
       const subject = useChatStore.getState().composerSubject
       const subjectName = subject?.filename?.trim() || subject?.title?.trim() || undefined
+      const beside = canvas || subject ? null : canvasBeside()
       const effort = reasoningEffort ?? useEffortStore.getState().levelForSend(conversationId)
       const posthogSessionId = getPosthogSessionId()
       useChatStore.getState().beginTurn(conversationId, messageId, effort)
@@ -431,6 +433,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(posthogSessionId ? { posthog_session_id: posthogSessionId } : {}),
         ...(clientTools.length ? { client_tools: clientTools } : {}),
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
+        ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
       }
       afterTemporarySettled(conversationId, () => ensureDriver(conversationId).ask(question))
       return true

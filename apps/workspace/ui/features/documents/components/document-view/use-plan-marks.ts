@@ -99,10 +99,10 @@ export function usePlanMarks({
     else if (draft) setDraft(null)
     else if (tapeInHand(review)) clear()
     else if (tool !== 'select') setTool('select')
-    else if (selectedId) select(null)
+    else if (selectedId && annotations.some((annotation) => annotation.id === selectedId)) select(null)
     else return false
     return true
-  }, [back, clear, draft, review, select, selectedId, setDraft, setTool, setting, tool])
+  }, [annotations, back, clear, draft, review, select, selectedId, setDraft, setTool, setting, tool])
 
   const measureKey = useCallback(
     (key: string): boolean => {

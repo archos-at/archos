@@ -7,6 +7,7 @@ import { resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useFileUpload, useFileDragDrop } from '@/features/documents'
 import { AGENT_CANDIDATE, ANNA_CANDIDATE, MARKUS_CANDIDATE } from './input-area.fixtures'
+import { registerCanvasBeside } from '@/features/chat/lib/canvas-bridge'
 
 const mockSendMessage = vi.fn()
 const mockRespondToInteraction = vi.fn()
@@ -490,6 +491,60 @@ describe('InputArea', () => {
       await user.click(screen.getByRole('textbox'))
       await user.keyboard('{Escape}')
       expect(mockStopStreaming).not.toHaveBeenCalled()
+    })
+
+    describe('beside a plan', () => {
+      const besideAPlan = (stepBack: () => boolean) =>
+        registerCanvasBeside({ documentId: 'doc-1', fileName: 'Grundriss_EG.pdf', stepBack })
+
+      test('Escape in the empty composer steps the plan back one thing per press, and is its own once the plan has nothing left', () => {
+        const stepBack = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+        const withdraw = besideAPlan(stepBack)
+        try {
+          render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+          const input = screen.getByRole('textbox')
+          act(() => input.focus())
+
+          expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false)
+          expect(stepBack).toHaveBeenCalledTimes(1)
+          expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true)
+          expect(stepBack).toHaveBeenCalledTimes(2)
+          expect(document.activeElement).toBe(input)
+        } finally {
+          withdraw()
+        }
+      })
+
+      test('Escape in a composer with text leaves the plan as it is', async () => {
+        const user = userEvent.setup()
+        const stepBack = vi.fn(() => true)
+        const withdraw = besideAPlan(stepBack)
+        try {
+          render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+          await user.type(screen.getByRole('textbox'), 'Wie breit ist die Tür?')
+          await user.keyboard('{Escape}')
+          expect(stepBack).not.toHaveBeenCalled()
+        } finally {
+          withdraw()
+        }
+      })
+
+      test('Escape while an answer streams stops the answer and leaves the plan as it is', () => {
+        mockIsStreaming = true
+        vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
+        const stepBack = vi.fn(() => true)
+        const withdraw = besideAPlan(stepBack)
+        try {
+          render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+          const input = screen.getByRole('textbox')
+          act(() => input.focus())
+          fireEvent.keyDown(input, { key: 'Escape' })
+          expect(mockStopStreaming).toHaveBeenCalledTimes(1)
+          expect(stepBack).not.toHaveBeenCalled()
+        } finally {
+          withdraw()
+        }
+      })
     })
   })
 })

@@ -41,6 +41,7 @@ import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { dropAskedArea } from '@/features/chat/asked-area'
+import { registerCanvasBeside } from '@/features/chat/lib/canvas-bridge'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
@@ -219,6 +220,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
   const canAskDocument = !isHeld && mayChat && Boolean(projectId)
+  const askRefusal = canAsk && !review.revisions.isCurrent ? t('preview.drawingTools.askOnlyCurrent') : null
   const shownVersion = review.revisions.shown?.versionId ?? null
   const askAbout = useCallback(
     (region: FramedRegion | null) => {
@@ -259,6 +261,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     interactive: reviewEnabled && review.load === 'ready',
     canAsk,
+    askRefusal,
     asked,
     layout,
     onAsk: askAbout,
@@ -369,6 +372,18 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     setDetailsOpen(false)
     return true
   }, [calibration.setting, changesStepBack, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
+  const stepBackNow = useRef(stepBack)
+  useEffect(() => {
+    stepBackNow.current = stepBack
+  })
+  const besideTheComposer = chatHosted && visible && !parked
+  useEffect(
+    () =>
+      besideTheComposer
+        ? registerCanvasBeside({ documentId: file.id, fileName: file.filename, stepBack: () => stepBackNow.current() })
+        : undefined,
+    [besideTheComposer, file.id, file.filename]
+  )
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -398,6 +413,13 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (canAsk && layout.device !== 'pointer') offered.add('ask')
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
+  const refusedTools = useMemo(
+    () => ({
+      ...(review.tape.needsPdf ? { measure: t('preview.drawingTools.needsPdf') } : {}),
+      ...(askRefusal ? { ask: askRefusal } : {}),
+    }),
+    [review.tape.needsPdf, askRefusal, t]
+  )
   const { offered: framed, ask: askFramed } = frame
   const takeTool = useCallback(
     (tool: PlanTool) => {
@@ -586,6 +608,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     canAskDocument,
     drawing: isDrawingKind(kind),
     planTools,
+    refusedTools,
     takeTool,
     takeRoom,
     takesRooms,

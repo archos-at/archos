@@ -54,3 +54,33 @@ describe('when the row cannot be read', () => {
     expect(useFilePreviewStore.getState().file).toBeNull()
   })
 })
+
+describe('a plan opened again from its status', () => {
+  const FACTS = { title: 'Grundriss Erdgeschoss', scale: '1:100', revision: 'C', documentNumber: 'EG-01' }
+  const LINKS = {
+    supersededBy: { id: 'doc-10', filename: 'EG_Index_D.pdf' },
+    supersedes: [{ id: 'doc-8', filename: 'EG_Index_B.pdf' }],
+    suggestion: null,
+    changeSummary: null,
+  }
+
+  it('carries the sheet, scale, Index and the newer plan the first open showed', async () => {
+    answerWith({ ...ROW, revisionFacts: FACTS, revision: LINKS, versionCount: 3, topics: ['Brandschutz'] })
+    await expect(openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })).resolves.toBe(true)
+
+    expect(useFilePreviewStore.getState().file).toMatchObject({
+      id: 'doc-9',
+      revisionFacts: FACTS,
+      revision: LINKS,
+      versionCount: 3,
+      topics: ['Brandschutz'],
+    })
+  })
+
+  it('opens without them when the status has none, or a newer plan it cannot name', async () => {
+    answerWith({ ...ROW, revision: { supersededBy: { id: 'doc-10' }, supersedes: [] } })
+    await openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })
+
+    expect(useFilePreviewStore.getState().file).toMatchObject({ revisionFacts: null, revision: { supersededBy: null, supersedes: [] } })
+  })
+})

@@ -548,6 +548,35 @@ describe('optional fields, by what the hello accepts', () => {
     })
   })
 
+  describe('the plan beside the chat (beside_document_id)', () => {
+    const question = {
+      type: 'user_message' as const,
+      conversation_id: 'conv_1',
+      message_id: 'q1',
+      text: 'Und die Türen hier?',
+      beside_document_id: 'doc-og',
+      beside_file_name: 'Grundriss_OG.pdf',
+    }
+    const { beside_document_id: _id, beside_file_name: _name, ...bareQuestion } = question
+
+    it('goes with its file name to a server whose hello names it', async () => {
+      const { socket } = setup()
+      await socket.connect()
+      latest().open()
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.beside_document_id'] } })
+      socket.send(question)
+      expect(latest().sent).toEqual([question])
+    })
+
+    it('is left out, file name and all, for an older server, and the question still goes', async () => {
+      const { socket } = setup()
+      await socket.connect()
+      latest().greet()
+      socket.send(question)
+      expect(latest().sent).toEqual([bareQuestion])
+    })
+  })
+
   it('takes a hello naming fields this page has never heard of', async () => {
     const { socket, statuses } = setup()
     await socket.connect()

@@ -38,6 +38,15 @@ class TestExtractTurnInputs:
         assert extract_turn_inputs(_message("und sonst?")).answer_excerpt is None
         assert extract_turn_inputs("eine Frage").answer_excerpt is None
 
+    def test_lifts_the_plan_beside_the_chat_without_focusing_the_turn_on_it(self):
+        asked = extract_turn_inputs(
+            _message("Und hier?", beside_document_id="doc-og", beside_file_name="Grundriss_OG.pdf")
+        )
+
+        assert (asked.beside_file_name, asked.beside_document_id) == ("Grundriss_OG.pdf", "doc-og")
+        assert asked.focus_file_name is None
+        assert get_focused_file_name() is None
+
     def test_a_plain_question_is_the_whole_question_and_states_nothing_else(self):
         inputs = extract_turn_inputs('  {"query": "x", "data_sources": ["web_search"]}  ')
 

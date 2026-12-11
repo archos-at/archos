@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { useChatStore } from '@/features/chat/store'
+import { canvasStepBack } from '@/features/chat/lib/canvas-bridge'
 import { applyEdit, entersNewlineByDefault, newlineEdit } from '../lib/composer-newline'
 import type { MentionPickerHandle } from '@/features/collaboration/components/MentionPicker'
 import type { useDocumentReference } from '@/features/search'
@@ -68,6 +69,15 @@ export function useComposerKeyboard({
         }
       }
 
+      if (e.key === 'Escape') {
+        const stopsTheAnswer = showStop && !cannotContribute
+        if (stopsTheAnswer || e.nativeEvent.defaultPrevented || e.currentTarget.value.trim() !== '') return
+        if (!canvasStepBack()) return
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
+
       if (e.key !== 'Enter') return
       if (e.shiftKey || (entersNewlineByDefault() && !e.metaKey && !e.ctrlKey)) {
         const field = e.currentTarget
@@ -84,7 +94,7 @@ export function useComposerKeyboard({
       e.preventDefault()
       submit()
     },
-    [handleSubmit, mentionPickerOpen, slash, reference]
+    [handleSubmit, mentionPickerOpen, slash, reference, showStop, cannotContribute]
   )
 
   const composerHadFocusRef = useRef(false)

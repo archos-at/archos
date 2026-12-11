@@ -1,6 +1,8 @@
 'use client'
 
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
+import type { RevisionFacts } from '@/lib/documents/revision-facts'
+import type { RevisionLinks } from '@/lib/documents/revision-links'
 import { fileItemFromStatus } from './document-question'
 import { openFilePeek } from './open-file-peek'
 
@@ -18,8 +20,12 @@ export interface DocumentStatusRow {
   chunkCount: number | null
   contentTypes: string[] | null
   tags: string[] | null
+  topics: string[] | null
+  versionCount: number | null
   authoredBy: DocumentAuthor | null
   currentRevisionId: string | null
+  revisionFacts: RevisionFacts | null
+  revision: RevisionLinks | null
 }
 
 export interface FiledDocumentTarget {
@@ -27,6 +33,20 @@ export interface FiledDocumentTarget {
   projectId: string
   projectName?: string | null
   canCollaborate?: boolean
+}
+
+const record = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? { ...value } : null
+
+function revisionLinksOf(value: unknown): RevisionLinks | null {
+  const links = record(value)
+  if (!links || !Array.isArray(links.supersedes)) return null
+  const newer = record(links.supersededBy)
+  const supersededBy =
+    newer && typeof newer.id === 'string' && typeof newer.filename === 'string'
+      ? { id: newer.id, filename: newer.filename }
+      : null
+  return { ...(value as RevisionLinks), supersededBy }
 }
 
 function statusRow(body: unknown): DocumentStatusRow | null {
@@ -55,8 +75,12 @@ function statusRow(body: unknown): DocumentStatusRow | null {
     chunkCount: count('chunkCount'),
     contentTypes: list('contentTypes'),
     tags: list('tags'),
+    topics: list('topics'),
+    versionCount: count('versionCount'),
     authoredBy: text('authoredBy') === 'agent' ? 'agent' : null,
     currentRevisionId: text('currentRevisionId'),
+    revisionFacts: record(row.revisionFacts) as RevisionFacts | null,
+    revision: revisionLinksOf(row.revision),
   }
 }
 

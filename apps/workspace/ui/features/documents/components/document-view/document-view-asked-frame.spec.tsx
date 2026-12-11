@@ -7,6 +7,7 @@ import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { askFrameOn, dropAskFrame, holdAskFrame } from '@/features/chat/ask-frame'
 import { useAskedArea, type AskedArea } from '@/features/chat/asked-area'
 import { useWebSocketChat } from '@/features/chat/hooks/use-websocket-chat'
+import { canvasBeside, canvasStepBack } from '@/features/chat/lib/canvas-bridge'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
 import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
@@ -244,6 +245,43 @@ describe('Escape with the asked area on the plan', () => {
     expect(escape()).toBe(false)
     expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
     expect(screen.getByTestId('document-view')).toBeInTheDocument()
+  })
+})
+
+describe('Escape from the empty chat beside the plan', () => {
+  it('reaches the plan, which lays down the asked area, then lets the press go with the document still open', async () => {
+    serve()
+    chatWith([question('q-1')])
+    useAskedArea.setState({ area: askedArea() })
+    besideTheChat()
+    await screen.findByTestId('plan-frame-asked')
+    expect(canvasBeside()).toMatchObject({ documentId: mockFile.id, fileName: mockFile.filename })
+
+    let stepped = false
+    act(() => {
+      stepped = canvasStepBack()
+    })
+    expect(stepped).toBe(true)
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+
+    act(() => {
+      stepped = canvasStepBack()
+    })
+    expect(stepped).toBe(false)
+    expect(screen.getByTestId('document-view')).toBeInTheDocument()
+    expect(useFilePreviewStore.getState()).toMatchObject({ file: mockFile, hidden: false })
+  })
+
+  it('names no plan once the peek is laid aside', async () => {
+    serve()
+    chatWith([])
+    besideTheChat()
+    await screen.findByTestId('plan-frame-layer-1')
+    expect(canvasBeside()?.documentId).toBe(mockFile.id)
+
+    act(() => useFilePreviewStore.setState({ hidden: true }))
+    expect(canvasBeside()).toBeNull()
+    expect(canvasStepBack()).toBe(false)
   })
 })
 

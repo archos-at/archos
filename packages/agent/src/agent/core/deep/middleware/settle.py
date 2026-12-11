@@ -127,6 +127,8 @@ class AnswerSettleMiddleware(AgentMiddleware):
             focus=getattr(asked, "focus_file_name", None),
             focus_id=get_focused_document_id(),
             asked_region=getattr(asked, "focus_region", None),
+            beside=getattr(asked, "beside_file_name", None),
+            beside_id=getattr(asked, "beside_document_id", None),
         )
         turn_sources = list(get_turn_captures())
         fields = answer_fields(
@@ -158,6 +160,8 @@ async def settle_answer(
     focus: str | None = None,
     focus_id: str | None = None,
     asked_region: Any = None,
+    beside: str | None = None,
+    beside_id: str | None = None,
 ) -> Settled:
     turn = with_full_results(this_turn(messages))
     read = await read_settled_input(content_to_text(messages[index].content), turn)
@@ -170,7 +174,7 @@ async def settle_answer(
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)
     earlier = earlier_looks(messages[:index])
-    looks, readings = _placed_looks(content, cited, focus, asked_region, earlier, focus_id)
+    looks, readings = _placed_looks(content, cited, focus, asked_region, earlier, focus_id, (beside, beside_id))
     pairs = [(source.entry, source.number) for source in cited if not is_look_place(source.entry)]
     stamps = await asyncio.to_thread(stamp_quote_lines, content, pairs, registry.all_sources())
     _emit_answer_scores(
@@ -213,6 +217,7 @@ def _placed_looks(
     asked_region: Any,
     earlier: Sequence[dict[str, Any]] = (),
     focus_id: str | None = None,
+    beside: tuple[str | None, str | None] = (None, None),
 ) -> tuple[list[dict[str, Any]], list[str]]:
     from agent.tools.look.cards import place_answer_places
     from agent.tools.look.cards import place_look_cards
@@ -222,7 +227,7 @@ def _placed_looks(
     from agent.tools.look.counts import take_counts
 
     looks = take_looks()
-    place_answer_places(content, looks, focus, asked_region, earlier, focus_id=focus_id)
+    place_answer_places(content, looks, focus, asked_region, earlier, focus_id=focus_id, beside=beside)
     place_look_cards(looks, cited)
     place_counts(content, take_counts())
     return looks, relied_readings(looks, cited)
