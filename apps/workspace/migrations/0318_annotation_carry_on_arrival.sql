@@ -9,7 +9,7 @@ ALTER TABLE "document_annotations"
   DROP CONSTRAINT IF EXISTS document_annotations_carry_place_known,
   DROP CONSTRAINT IF EXISTS document_annotations_carry_before_shape;
 --> statement-breakpoint
--- NOT VALID: the columns are new and null on every row; drizzle runs all pending migrations in one transaction, so a VALIDATE here would still scan under this lock.
+-- NOT VALID: the columns are new and null on every row, so no row can break the checks.
 ALTER TABLE "document_annotations"
   ADD CONSTRAINT document_annotations_carry_place_known
     CHECK ("carry_place" IS NULL OR "carry_place" IN ('placed', 'unchecked', 'sheet_gone')) NOT VALID,
