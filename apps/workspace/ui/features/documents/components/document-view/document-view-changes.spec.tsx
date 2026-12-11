@@ -83,7 +83,7 @@ describe('the index chip', () => {
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'none', from: 'list', list_from: 'chip' }])
   })
 
-  it('says once, at the list\'s foot, that changes were named without the model step, and not on each row', async () => {
+  it('says once, at the list\'s foot, how many changes were named without the model step, and not on each row', async () => {
     serve({
       changes: changesResponse(
         [comparisonRow(1)],
@@ -99,7 +99,9 @@ describe('the index chip', () => {
     fireEvent.click(await chip())
 
     const panel = await screen.findByTestId('document-changes')
-    expect(within(panel).getAllByTestId('change-list-by-rule').map((note) => note.textContent)).toEqual([`without ${PRODUCT_NAME} assessment`])
+    expect(within(panel).getAllByTestId('change-list-by-rule').map((note) => note.textContent)).toEqual([
+      `2 changes named from the drawing alone, without ${PRODUCT_NAME} assessment`,
+    ])
     for (const row of within(panel).getAllByTestId('change-list-row')) expect(row).not.toHaveTextContent('assessment')
   })
 })

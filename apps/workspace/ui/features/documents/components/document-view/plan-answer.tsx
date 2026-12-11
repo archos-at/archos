@@ -143,7 +143,7 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
             aria-hidden
             data-testid="plan-answer-ring"
             data-unsure={ring.unsure || undefined}
-            className={cn('border-paper-ink absolute z-20 rounded-full border-2', ring.unsure && 'border-dashed')}
+            className="plan-evidence absolute z-20 rounded-full"
             style={box(x - padX, y - padY, w + 2 * padX, h + 2 * padY)}
           />
         )
@@ -157,7 +157,7 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
               <span
                 aria-hidden
                 data-testid="plan-answer-region"
-                className="border-paper-ink absolute z-20 rounded-[3px] border-[1.5px]"
+                className="plan-evidence absolute z-20 rounded-[3px]"
                 style={box(x, y, w, h)}
               />
             )}

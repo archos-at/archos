@@ -86,18 +86,20 @@ afterEach(() => {
 })
 
 describe("the answer's places on the plan beside the chat (decision 16)", () => {
-  it('letters each place the answer names and rings what a count found, dashed where unsure, in neutral ink', async () => {
+  it('letters each place the answer names and rings what a count found, dashed where unsure, in the one evidence ink', async () => {
     render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
     const layer = await screen.findByTestId('plan-answer-1')
 
     expect(within(layer).getAllByTestId('plan-answer-letter').map((letter) => letter.textContent)).toEqual(['A', 'B'])
-    expect(within(layer).getAllByTestId('plan-answer-region')).toHaveLength(1)
+    const regions = within(layer).getAllByTestId('plan-answer-region')
+    expect(regions).toHaveLength(1)
     const rings = within(layer).getAllByTestId('plan-answer-ring')
     expect(rings.map((ring) => ring.dataset.unsure ?? null)).toEqual([null, 'true'])
-    for (const mark of [...rings, ...within(layer).getAllByTestId('plan-answer-letter')]) {
-      expect(mark.className).toContain('border-paper-ink')
+    for (const mark of [...rings, ...regions]) expect(mark.className).toContain('plan-evidence')
+    for (const mark of [...rings, ...regions, ...within(layer).getAllByTestId('plan-answer-letter')]) {
       expect(mark.getAttribute('style') ?? '').not.toContain('--person')
     }
+    for (const letter of within(layer).getAllByTestId('plan-answer-letter')) expect(letter.className).toContain('border-paper-ink')
   })
 
   it('points from a letter on the plan to the same letter in the answer, and lights the one the text points at', async () => {

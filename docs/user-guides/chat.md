@@ -70,7 +70,7 @@ Alongside it, while deep research is running, a spinner — so the "still workin
 
 Either way the full picture (the rule *and* anyone individually invited) is in the sharing surface, one click away in the menu. Below the `sm` breakpoint there is no room for the status beside the actions, so the faces or the access chip, and the research spinner, move to the end of the title's row in the left pill.
 
-The left pill names the chat: its **title**, the **…** menu and, from a tablet's width up, the date of the last change („Geändert am …“). In a narrow chat column, beside a plan for example, the date stands on its own line under the pill, „Nur Sie“, „Projekt“ and „Organisation“ show only their icons, and **Share** moves into the **…** menu, so the title keeps room to be read. The right pill says who sees the chat and, when it can be shared, carries **Share**. The sidebar lists the chats and starts a new one, so the header has neither „Chats“ nor „New chat“ on a desktop; a phone has no sidebar and keeps the „Chats“ door.
+The left pill names the chat: its **title**, the **…** menu and, from a tablet's width up, the date of the last change („Geändert am …“). In a narrow chat column, beside a plan for example, the date gives way, „Nur Sie“, „Projekt“ and „Organisation“ show only their icons, and **Share** moves into the **…** menu, so the title keeps room to be read. The right pill says who sees the chat and, when it can be shared, carries **Share**. The sidebar lists the chats and starts a new one, so the header has neither „Chats“ nor „New chat“ on a desktop; a phone has no sidebar and keeps the „Chats“ door.
 
 | Menu entry | Appears when |
 |---|---|

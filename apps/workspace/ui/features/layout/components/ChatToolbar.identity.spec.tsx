@@ -74,14 +74,13 @@ describe('what the header says about the chat', () => {
     expect(await screen.findByTestId('chat-only-you-statement')).toHaveTextContent('Only you see this chat until you share it.')
   })
 
-  test('in the 301px chat column beside a document the date has a line of its own, „Only you“ is its lock and Share waits behind ⋯, so nothing runs under anything', async () => {
+  test('in the 301px chat column beside a document the date gives way, „Only you“ is its lock and Share waits behind ⋯, so nothing runs under anything', async () => {
     const user = userEvent.setup()
     render(<ChatToolbar sessionTitle="Stellplatznachweis Tiefgarage" isCollaborationEnabled conversationId="session-1" currentUserId="u-me" />)
 
     const changedOn = screen.getByTestId('chat-changed-on')
-    expect(chatColumnNarrowerThan(changedOn, 'absolute')).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
-    expect(chatColumnNarrowerThan(changedOn, 'top-full')).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
-    expect(chatColumnNarrowerThan(changedOn.closest('header'), 'pb-7')).toBe(chatColumnNarrowerThan(changedOn, 'absolute'))
+    expect(chatColumnNarrowerThan(changedOn, 'hidden')).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
+    expect(changedOn.closest('header')?.className ?? '').not.toMatch(/@max-\w+\/chat:pb-/)
 
     const narrow = chatColumnNarrowerThan(screen.getByTestId('chat-only-you-name'), 'sr-only')
     expect(narrow).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)

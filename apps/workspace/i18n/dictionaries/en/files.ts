@@ -185,6 +185,12 @@ export const files = {
         annotate: 'Put an annotation on the page',
         ask: 'Draw a frame and ask about it in the chat',
       },
+      armed: {
+        point: { pointer: 'Click the place.', touch: 'Tap the place.' },
+        measure: { pointer: 'Click the first point.', touch: 'Tap the first point.' },
+        room: { pointer: 'Click inside a room.', touch: 'Tap inside a room.' },
+        ask: { pointer: 'Drag a frame around the place.', touch: 'Drag a frame around the place.' },
+      },
     },
     revision: {
       unlink: 'Remove link',

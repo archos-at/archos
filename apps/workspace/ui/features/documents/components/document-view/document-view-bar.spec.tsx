@@ -90,6 +90,40 @@ describe('the bar of the one view (the default screen)', () => {
     await waitFor(() => expect(screen.queryByTestId('pdf-fit-again')).toBeNull())
   })
 
+  it('stands the zoom over the words, in the one place it has at every width', async () => {
+    render(view())
+    const scroll = await screen.findByTestId('pdf-scroll')
+    await screen.findByTestId('inline-annotate')
+    fireEvent.keyDown(scroll, { key: '+' })
+    const level = await screen.findByTestId('pdf-fit-again')
+
+    const bar = screen.getByTestId('pdf-floating-toolbar')
+    expect(within(screen.getByTestId('pdf-plan-place')).getByTestId('pdf-fit-again')).toBe(level)
+    expect(bar).toHaveClass('flex-col-reverse')
+    expect(bar.className).not.toMatch(/(^|\s)@[\w-[\]]+:/)
+    expect(within(screen.getByTestId('pdf-plan-words')).queryByTestId('pdf-fit-again')).toBeNull()
+  })
+
+  it('fills an armed „Annotate“ dark, says in one line what it wants next, and takes both back when pressed again', async () => {
+    render(view())
+    const annotate = await screen.findByTestId('inline-annotate')
+    expect(screen.queryByTestId('plan-tool-armed')).toBeNull()
+
+    fireEvent.click(annotate)
+    expect(annotate).toHaveAttribute('aria-pressed', 'true')
+    expect(annotate).toHaveClass('bg-primary', 'text-primary-foreground')
+    expect(annotate).not.toHaveClass('bg-accent')
+    const hint = await within(screen.getByTestId('pdf-floating-toolbar')).findByTestId('plan-tool-armed')
+    expect(hint).toHaveAttribute('role', 'status')
+    expect(hint).toHaveAttribute('data-tool', 'point')
+    expect(hint).toHaveTextContent(/^(Click|Tap) the place\.$/)
+
+    fireEvent.click(annotate)
+    expect(annotate).toHaveAttribute('aria-pressed', 'false')
+    expect(annotate).not.toHaveClass('bg-primary')
+    await waitFor(() => expect(screen.queryByTestId('plan-tool-armed')).toBeNull())
+  })
+
   it('finds in the document from ⋯, not from the bar', async () => {
     const user = userEvent.setup()
     render(view())

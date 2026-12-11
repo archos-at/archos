@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Check, Plus } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 
@@ -48,7 +48,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
 ) {
   const dashed = proposed || found
   const waiting = forYou && !done && !ghost
-  const filled = (active || waiting) && !dashed && !ghost
+  const filled = (active || waiting) && !dashed && !ghost && !pending
   const pressedFill = waiting && dashed
   const classes = outside
     ? cn(
@@ -67,6 +67,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
         filled ? 'text-white' : pressedFill ? 'bg-paper-pressed text-neutral-900' : !ghost && 'bg-white text-neutral-900',
         as === 'button' && 'hover:scale-110',
         active && 'scale-110 shadow-md',
+        pending && 'shadow-md',
         className
       )
   const pinStyle: React.CSSProperties = {
@@ -79,9 +80,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
     `${stack}×`
   ) : done ? (
     <Check className="size-3" strokeWidth={3} aria-hidden />
-  ) : pending ? (
-    <Plus className="size-3" strokeWidth={3} aria-hidden />
-  ) : number === undefined ? null : (
+  ) : pending || number === undefined ? null : (
     number
   )
   const behind = stack !== undefined && !outside ? (
@@ -96,7 +95,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
   ) : null
   if (as === 'span') {
     return (
-      <span data-slot="comment-pin" aria-hidden className={cn(classes, 'pointer-events-none')} style={pinStyle}>
+      <span data-slot="comment-pin" data-pending={pending || undefined} aria-hidden className={cn(classes, 'pointer-events-none')} style={pinStyle}>
         {behind}
         {face}
         {dot}
@@ -109,6 +108,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
       type={type}
       data-slot="comment-pin"
       data-active={active || undefined}
+      data-pending={pending || undefined}
       data-proposed={proposed || undefined}
       data-ghost={ghost || undefined}
       data-unread={unread || undefined}

@@ -48,10 +48,13 @@ export interface PdfControlsProps {
   onToggleRail: () => void
   lead?: ReactNode
   leadFirst?: boolean
+  note?: ReactNode
   mode?: 'full' | 'compact' | 'plan'
   zoomLead?: ReactNode
   trail?: ReactNode
 }
+
+const PLAN_WORD = 'text-foreground gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
 
 export const PdfControls: FC<PdfControlsProps> = ({
   pageCount,
@@ -71,6 +74,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
   hasRail = true,
   lead,
   leadFirst = false,
+  note = null,
   mode = 'full',
   zoomLead,
   trail,
@@ -116,19 +120,20 @@ export const PdfControls: FC<PdfControlsProps> = ({
     const turning = (pageCount ?? 1) > 1
     const zoomed = ready && !isFitted(zoom)
     const placed = turning || zoomed || Boolean(onRevealPassage)
-    if (!lead && !placed) return null
+    if (!lead && !placed && !note) return null
     return (
       <div
         role="group"
         aria-label={t('viewer.controls')}
         data-testid="pdf-floating-toolbar"
-        className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
+        className="flex max-w-full flex-col-reverse items-center gap-2"
       >
         {lead && (
           <FloatingToolbar data-testid="pdf-plan-words" className="pointer-events-auto max-w-full">
             {lead}
           </FloatingToolbar>
         )}
+        {note}
         {placed && (
           <FloatingToolbar data-testid="pdf-plan-place" className="pointer-events-auto max-w-full flex-wrap justify-center">
             {turning && (
@@ -148,14 +153,15 @@ export const PdfControls: FC<PdfControlsProps> = ({
               </>
             )}
             {onRevealPassage && (
-              <ToolbarIconButton
+              <ToolbarTextButton
                 data-attr="pdf-plan-passage-show"
-                aria-label={t('viewer.toPassage')}
-                title={t('viewer.toPassage')}
+                data-testid="pdf-plan-passage-show"
                 onClick={onRevealPassage}
+                className={PLAN_WORD}
               >
                 <Crosshair aria-hidden />
-              </ToolbarIconButton>
+                {t('viewer.toPassage')}
+              </ToolbarTextButton>
             )}
             {zoomed && (
               <ToolbarTextButton
@@ -164,7 +170,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 aria-keyshortcuts="Control+0 Meta+0"
                 title={t('viewer.zoomReset', { percent })}
                 data-testid="pdf-fit-again"
-                className="gap-1 px-2 @max-[19rem]:[&_svg]:hidden"
+                className={PLAN_WORD}
               >
                 <Shrink aria-hidden />
                 {percent}

@@ -69,8 +69,13 @@ from the bottom when narrow):
   right), each a triangle and its words. No numbers.
 - When the fixed rule worded a change where step 5 wants the decision
   model's noun (linework without a printed value), the list's foot says once
-  that the model step was left out: „ohne {productName}-Auswertung“, as when
-  the budget is spent. The rows do not repeat it.
+  how many and that the model step was left out: „2 Änderungen nur aus der
+  Zeichnung benannt, ohne {productName}-Auswertung“, as when the budget is
+  spent. The rows do not repeat it.
+- The open row is set off by its fill, which bleeds by the row's inset; the
+  hairline above it goes, so the fill never meets a line it overhangs. Its
+  „Fragen“ and „Anmerkung“ are tonal presses 12 px apart, the first one's fill
+  on the text edge.
 - Details lists the changes as one row in the chip's own words, „△ Index C ·
   4 Änderungen“, never shortened; the whole row opens the list in Details'
   place.
@@ -105,8 +110,11 @@ Each change is marked on the plan where it lies, in two steps:
    A label stands beside its patch, above it first, where it covers no other
    label, no pin and no other patch's middle; on a touch screen it keeps a
    finger's 44 px from each. Words that find no such place say „△“. Changes
-   too close for even that share one „△“, drawn as a small stack, which lists
-   each in words („3 Änderungen hier“); a press on one opens it. On a touch
+   too close for even that share one „△“, drawn as a small stack with how
+   many it holds on its corner, written „3×“ as a stack of pins is (a bare
+   digit is an Anmerkung's), which lists each in words („3 Änderungen
+   hier“); a press on one opens it. The open change is ringed, its patch and
+   its label, or the stack that holds it. On a touch
    screen a „△“ that takes in a neighbour stays inside the finger's room kept
    for the label it replaced. A change with no free place and no „△“ within a
    fold's reach keeps only its patch and its words on rest; it is never
@@ -115,7 +123,12 @@ Each change is marked on the plan where it lies, in two steps:
    keeps its place while that place is free and of the kind the zoom asks for:
    zooming in gives a „△“ its words again where they find room. A folded change
    takes its own label again only with room to spare, so labels do not hop
-   between the two.
+   between the two. The place a label keeps is the one it had when the plan
+   last came to rest, and new marks or pins lay the page out afresh, so a pane
+   sliding in or the order the marks arrive in never moves a label: the same
+   plan draws its labels in the same places, light or dark. A label stays
+   under the cards, the frame's offer and an answer's letters, so it never
+   takes their presses.
 2. **The change itself**, after a click on a patch or a row: the older
    Fassung's ink inside the box is drawn dashed and faint in place, over the
    newer one, so the door that was 80 cm shows where it was. The change card

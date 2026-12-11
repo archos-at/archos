@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { Crosshair } from 'lucide-react'
 import { AnimatePresence, motion, motionBase } from '@/components/motion'
+import { paperInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { useTranslations } from '@/i18n'
@@ -457,7 +458,7 @@ export function ReviewPageLayer({
           )}
           {draftHere.shape === 'point' && (
             <span className={cn('absolute z-20', COMMENT_PIN_ON_POINT)} style={at(draftHere.x, draftHere.y)}>
-              <CommentPin as="span" active pending />
+              <CommentPin as="span" color={selfUserId ? paperInk(selfUserId) : undefined} pending />
             </span>
           )}
         </>

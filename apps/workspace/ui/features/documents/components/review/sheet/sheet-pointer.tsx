@@ -169,19 +169,19 @@ export function SheetPointer({
           const lit = hit.index === view.focusHit
           return (
             <g key={hit.index} data-testid={hit.sure ? 'sheet-count-hit' : 'sheet-count-hit-unsure'} data-lit={lit || undefined} data-accepted={hit.accepted || undefined}>
-              {lit && <rect x={x - 4} y={y - 4} width={w + 8} height={h + 8} rx={3} fill="none" stroke="var(--paper-ink)" strokeOpacity={0.45} strokeWidth={1} vectorEffect="non-scaling-stroke" />}
+              {lit && <rect x={x - 4} y={y - 4} width={w + 8} height={h + 8} rx={3} fill="none" stroke="var(--evidence-ink)" strokeOpacity={0.45} strokeWidth={1} vectorEffect="non-scaling-stroke" />}
               <rect
                 x={x}
                 y={y}
                 width={w}
                 height={h}
                 rx={1.5}
-                fill="var(--paper-ink)"
+                fill="var(--evidence-ink)"
                 fillOpacity={hit.sure ? 0.16 : 0.04}
                 style={{ mixBlendMode: 'multiply' }}
-                stroke="var(--paper-ink)"
+                stroke="var(--evidence-ink)"
                 strokeOpacity={hit.sure || lit ? 1 : 0.85}
-                strokeWidth={lit ? 2 : hit.sure ? 1.5 : 1.25}
+                strokeWidth={hit.sure || lit ? 2 : 1.5}
                 strokeDasharray={hit.sure || lit ? undefined : '3 2.5'}
                 vectorEffect="non-scaling-stroke"
               />
