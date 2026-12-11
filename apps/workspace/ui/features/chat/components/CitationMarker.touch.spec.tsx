@@ -118,6 +118,19 @@ describe('a citation marker under a finger', () => {
     expect(popoverMounts.total).toBe(0)
   })
 
+  test('offers „open at this passage“ in the one form the desk peek uses, among the other actions', async () => {
+    const user = userEvent.setup()
+    renderAnswer()
+
+    await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
+
+    const sheet = await screen.findByRole('dialog')
+    const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
+    const copyLink = within(sheet).getByRole('button', { name: /Copy a link to this passage/i })
+    expect(open.parentElement).toBe(copyLink.parentElement)
+    expect(open.className).not.toMatch(/\bw-full\b/)
+  })
+
   test('closes on its own close button and stays closed', async () => {
     const user = userEvent.setup()
     renderAnswer()

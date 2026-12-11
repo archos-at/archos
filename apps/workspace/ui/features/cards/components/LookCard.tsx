@@ -40,6 +40,8 @@ export const lookItemPlace = (document: LookCardData['document'], item: LookItem
 
 const shown = (origin: LookItem['origin']): boolean => origin === 'reference' || origin === 'answer'
 
+export const looksAtNothing = (card: AnswerCard | undefined): boolean => card?.type === 'look' && card.items.length === 0
+
 export const lookItemColor = (shelf: 'stored' | 'base' | undefined, origin: LookItem['origin']): string =>
   shown(origin) ? 'var(--paper-ink)' : `var(--source-${shelf === 'base' ? 'law' : 'project'})`
 

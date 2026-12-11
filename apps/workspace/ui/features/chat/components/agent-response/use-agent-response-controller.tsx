@@ -20,6 +20,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { remarkCitationMarkers } from '@/features/layout/lib/citation-markers'
 import { remarkFileReferences } from '@/features/layout/lib/file-reference-markers'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
+import { looksAtNothing } from '@/features/cards/components/LookCard'
 import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
@@ -260,7 +261,10 @@ export function useAgentResponseController({
     (): PluggableList => [[remarkCitationMarkers, { numbers: citationNumbers, anchorPrefix }]],
     [citationNumbers, anchorPrefix]
   )
-  const fallbackCardIndices = useMemo(() => unplacedCardIndices(body, cardCount), [body, cardCount])
+  const fallbackCardIndices = useMemo(
+    () => unplacedCardIndices(body, cardCount).filter((index) => !looksAtNothing(cards?.[index])),
+    [body, cardCount, cards]
+  )
   const unplacedIsFinal =
     !live || ((cards?.length ?? 0) > 0 && shownContent === content && !(roundReopened(round) && isStreaming))
   const [unplacedDrawnLive, setUnplacedDrawnLive] = useState(false)
@@ -286,6 +290,7 @@ export function useAgentResponseController({
       }
       const card = cards?.[index]
       const arrivalKey = `${arrivalPrefix}:${index}`
+      if (looksAtNothing(card)) return null
       if (!card) return <CardSlot arrivalKey={arrivalKey} refused={index < (cards?.length ?? 0)} />
       return (
         <CardSlot arrivalKey={arrivalKey}>

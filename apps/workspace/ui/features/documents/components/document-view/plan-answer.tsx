@@ -8,6 +8,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
+import type { PageRegion } from '@/shared/page-region'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
 import { at, box } from '../../lib/review-overlay-geometry'
 import type { PlanFocus, PlanMarks } from './use-plan-marks'
@@ -29,6 +30,17 @@ const cornersOf = (boxes: readonly PlanBox[]): Corners => [
 const fitOn = (page: number, boxes: readonly PlanBox[], key: string): PlanFocus => {
   const corners = cornersOf(boxes)
   return { page, x: (corners[0] + corners[2]) / 2, y: (corners[1] + corners[3]) / 2, key, box: corners }
+}
+
+export function citedFocus(page: number, regions: readonly PageRegion[], key: string): PlanFocus | null {
+  if (regions.length === 0) return null
+  const box: Corners = [
+    Math.min(...regions.map((region) => region.box[0])),
+    Math.min(...regions.map((region) => region.box[1])),
+    Math.max(...regions.map((region) => region.box[2])),
+    Math.max(...regions.map((region) => region.box[3])),
+  ]
+  return { page, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, key, box }
 }
 
 export function answerFocus(answer: AnswerOnPlan, key: string): PlanFocus | null {

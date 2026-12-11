@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
+import { lookItemColor } from '@/features/cards/components/LookCard'
 import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
@@ -23,6 +24,8 @@ import { FileTextPage } from '../file-text-page'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
 import type { ViewMeeting } from './view-round'
+
+const CITED_PLACE_TINT = lookItemColor('stored', 'look')
 
 export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
   const { canPreview, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
@@ -165,6 +168,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }
         regions={viewerTarget?.regions ?? null}
+        highlightColor={viewerTarget?.regions?.length ? CITED_PLACE_TINT : undefined}
         focus={rooms.focus ?? plan.focus}
         onViewport={(viewport) => setReported({ file: file.id, page: viewport.page })}
         onPainted={(paint) =>

@@ -421,6 +421,46 @@ describe('SourcePreviewChip', () => {
     expect(document.querySelector('iframe')).toBeNull()
   })
 
+  test('a lane that says the same as the kind is said once', async () => {
+    const user = userEvent.setup()
+    render(
+      <SourcePreviewChip
+        citation={ref({
+          content: '[KB] unbekannt.pdf\nZitierter Absatz.',
+          citationKey: 'unbekannt.pdf',
+          fileName: 'unbekannt.pdf',
+          kind: 'project',
+          laneLabel: 'Project knowledge',
+        })}
+      />
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Preview source: Unbekannt' }))
+
+    expect(await screen.findAllByText('Project knowledge')).toHaveLength(1)
+  })
+
+  test('a reading of a drawing shows as read off, in words, never with its confidence or kind', async () => {
+    const user = userEvent.setup()
+    render(
+      <SourcePreviewChip
+        citation={ref({
+          content:
+            '[KB] unbekannt.pdf\nGelesen: 0,80 (dimension, high)\nSummary: An der Türöffnung ist die Maßzahl 0,80 angegeben.',
+          citationKey: 'unbekannt.pdf',
+          fileName: 'unbekannt.pdf',
+          kind: 'project',
+        })}
+      />
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Preview source: Unbekannt' }))
+
+    expect(await screen.findByText('Read off, not measured')).toBeInTheDocument()
+    expect(screen.getByText('An der Türöffnung ist die Maßzahl 0,80 angegeben.')).toBeInTheDocument()
+    expect(screen.queryByText(/Gelesen:|Summary:|dimension|high/)).toBeNull()
+  })
+
   test('the popover names the canonical kind, not the coarser origin token', async () => {
     const user = userEvent.setup()
     render(

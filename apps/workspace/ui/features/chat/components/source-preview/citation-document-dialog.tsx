@@ -230,7 +230,9 @@ export const CitationDocumentDialog: FC<{
       }
       {...openedView}
     >
-      {!openedView && passage && !passageInRail && <CitedPassageBox snippet={passage} signal={headerSignal} />}
+      {!openedView && passage && !passageInRail && (
+        <CitedPassageBox snippet={passage} signal={headerSignal} reading={activeLocus?.snippet ? activeLocus.reading : undefined} />
+      )}
     </PdfViewerDialog>
   )
 }
