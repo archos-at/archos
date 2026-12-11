@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Activity, createElement } from 'react'
+import { Activity } from 'react'
 import { render, renderHook } from '@/test-utils'
 import type { FileItem } from '../file-types'
 import { useDocParamSync } from './use-preview-channel'
@@ -78,8 +78,11 @@ describe('a document a chat holds parked', () => {
       useDocParamSync({ openId, parkedId, files: [FILE], onUrlOpen: vi.fn(), onUrlShow, onUrlClose: vi.fn() })
       return null
     }
-    const page = (mode: 'visible' | 'hidden', openId: string | null, parkedId: string | null) =>
-      createElement(Activity, { mode }, createElement(Probe, { openId, parkedId }))
+    const page = (mode: 'visible' | 'hidden', openId: string | null, parkedId: string | null) => (
+      <Activity mode={mode}>
+        <Probe openId={openId} parkedId={parkedId} />
+      </Activity>
+    )
     const view = render(page('visible', 'd1', null))
     view.rerender(page('hidden', 'd1', null))
     view.rerender(page('visible', null, 'd1'))
