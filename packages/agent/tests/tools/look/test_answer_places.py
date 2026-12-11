@@ -238,6 +238,14 @@ def test_the_plan_beside_the_chat_never_outranks_the_open_document_or_the_one_a_
     assert {card["document"]["id"] for card in _cards(registry)} == {PLAN["id"]}
 
 
+def test_a_plan_this_turn_looked_at_outranks_the_plan_beside_the_chat_an_earlier_turn_looked_at(registry):
+    earlier = earlier_looks(_answered([_look(UPPER_PLAN, 2, "o1")]))
+
+    assert place_answer_places(FOLLOW_UP, _held(SECTION), earlier=earlier, beside=BESIDE) == 1
+    [card] = _cards(registry)
+    assert card["document"] == SECTION
+
+
 def test_a_place_on_a_page_of_the_plan_beside_the_chat_no_turn_looked_at_lands_nowhere(registry):
     earlier = earlier_looks(_answered([_look(PLAN, 2, "e1"), _look(SECTION, 2, "s1")]))
 

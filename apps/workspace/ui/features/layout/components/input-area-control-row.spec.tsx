@@ -515,6 +515,29 @@ describe('InputArea', () => {
         }
       })
 
+      test('Escape in the empty composer keeps the cursor in the field when the plan’s step back hands focus to the plan', async () => {
+        const plan = document.createElement('button')
+        document.body.append(plan)
+        const stepBack = vi.fn(() => {
+          plan.focus()
+          requestAnimationFrame(() => plan.focus())
+          return true
+        })
+        const withdraw = besideAPlan(stepBack)
+        try {
+          render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+          const input = screen.getByRole('textbox')
+          act(() => input.focus())
+
+          expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false)
+          await act(() => new Promise((settled) => requestAnimationFrame(() => settled(undefined))))
+          expect(document.activeElement).toBe(input)
+        } finally {
+          withdraw()
+          plan.remove()
+        }
+      })
+
       test('Escape in a composer with text leaves the plan as it is', async () => {
         const user = userEvent.setup()
         const stepBack = vi.fn(() => true)

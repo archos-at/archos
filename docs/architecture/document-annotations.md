@@ -739,8 +739,9 @@ one. A question sent with no document in the chat's subject names the plan open
 beside the chat (`canvasBeside` of `apps/workspace/shared/canvas-beside.ts`,
 `beside_document_id` on the wire); settling the answer lands a place that names
 no document on that plan (`_beside` in `tools/look/cards.py`), after a named
-document and the focus, before the only plan a page was looked at on, and it
-never narrows what the agent reads. A peek put away drops the frame it held. The composer
+document and the focus, before the only plan a page was looked at on, and only
+where this turn looked at it (an earlier turn's look counts when this turn
+looked at nothing); it never narrows what the agent reads. A peek put away drops the frame it held. The composer
 shows a held frame as a chip (`composer-frame-chip.tsx`). On touch the pill
 carries „Fragen", which puts the review's `ask` tool in hand; its frame goes the
 same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
@@ -759,7 +760,8 @@ press only for what is drawn: a mark, room or change still selected but not on
 screen (another Fassung, a page not read) takes none, so no press goes by
 without a visible change. Beside the chat the view lends this chain to the
 composer (`registerCanvasBeside`, `canvasStepBack`): Escape in an empty composer
-runs it and is consumed only when a step was taken, and the document never
+runs it and is consumed only when a step was taken, the cursor stays in the
+composer, and the document never
 closes this way; with text in the composer, while an answer can be stopped, or
 when a dialog or menu took the key first, Escape stays the composer's. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds

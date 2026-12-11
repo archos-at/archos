@@ -72,9 +72,13 @@ export function useComposerKeyboard({
       if (e.key === 'Escape') {
         const stopsTheAnswer = showStop && !cannotContribute
         if (stopsTheAnswer || e.nativeEvent.defaultPrevented || e.currentTarget.value.trim() !== '') return
+        const field = e.currentTarget
         if (!canvasStepBack()) return
         e.preventDefault()
         e.stopPropagation()
+        const stayInTheField = () => field.focus({ preventScroll: true })
+        stayInTheField()
+        requestAnimationFrame(stayInTheField)
         return
       }
 

@@ -637,8 +637,10 @@ Unlike the focus fields it never narrows what the turn reads. The turn lifts it
 onto `ConversationState.beside_document_id` / `beside_file_name`
 (`turn/payload.py`), and settling the answer (`place_answer_places`) lands a
 place that names no document on that plan, after a named document and the focus
-and before the one plan a page was looked at on. A page of it no look in the
-conversation read lands nowhere, as before.
+and before the one plan a page was looked at on. The plan beside the chat counts
+only where this turn looked at it, or, when this turn looked at nothing, where
+an earlier turn did: a turn that looked at another plan keeps its letters there.
+A page of it no look in the conversation read lands nowhere, as before.
 
 ### A place on the document (`focus_region` / `reply_in_thread`)
 

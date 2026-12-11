@@ -319,7 +319,9 @@ def _beside(place: AnswerPlace, tiers: Sequence[Looked], focus: str | None, besi
     name, document_id = beside
     if place.document is not None or focus is not None or not name:
         return None
-    return _found(tiers, _file_key(name), f"id:{document_id}" if document_id else None)
+    here, before, now = tiers
+    searched = (here, now) if now else (before,)
+    return _found(searched, _file_key(name), f"id:{document_id}" if document_id else None)
 
 
 def _place_document(
