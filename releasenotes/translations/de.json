@@ -416,6 +416,10 @@
     "de": "Ein Dokument weist jetzt darauf hin, wenn seine gespeicherte Datei verloren gegangen ist, und fordert Sie zum erneuten Upload auf, statt beim Öffnen oder Herunterladen einen Serverfehler auszulösen."
   },
   {
+    "en": "A document you may only read no longer shows an empty dot under the plan, and the zoom reads „125 %“ in German.",
+    "de": "Ein Dokument, auf das Sie nur Lesezugriff haben, zeigt unter dem Plan keinen leeren Punkt mehr an, und der Zoom wird auf Deutsch als „125 %“ angezeigt."
+  },
+  {
     "en": "A document's \"…\" menu no longer offers \"Erneut lesen\" for a file that would fail the same way again; it now agrees with the preview, which asks you to upload a new version instead.",
     "de": "Für eine Datei, bei der derselbe Fehler erneut auftreten würde, bietet das Menü „…“ eines Dokuments nicht mehr „Erneut lesen“ an; es stimmt nun mit der Vorschau überein, die Sie stattdessen zum Upload einer neuen Version auffordert."
   },
@@ -968,6 +972,10 @@
     "de": "Ein Foto wird jetzt zusätzlich zum dargestellten Inhalt als „Foto“ gekennzeichnet: Ein Foto eines Grundrisses ist sowohl „Foto“ als auch „Grundriss“."
   },
   {
+    "en": "A pin that waits on you is now ochre, the colour that says „Sie sind dran“, while its edge keeps the colour of the person who set it.",
+    "de": "Ein Pin, der auf Sie wartet, ist jetzt ockerfarben – die Farbe, die signalisiert: „Sie sind dran“ –, während sein Rand die Farbe der Person behält, die ihn gesetzt hat."
+  },
+  {
     "en": "A place Piloti wants to show you appears under the answer as soon as the answer starts, marked as waiting, and you can open it right away.",
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
   },
@@ -1372,6 +1380,10 @@
     "de": "Eine Quelle aus einem anderen Projekt ist jetzt als Präzedenzfall gekennzeichnet und enthält den Projektstatus sowie das Bundesland. Verwendet eine Antwort einen solchen Präzedenzfall, unterscheidet sie zwischen den geltenden Vorgaben, der üblichen Vorgehensweise des Büros und dem Projekt, in dem etwas bereits umgesetzt wurde, und weist darauf hin, wenn sich Vorschriften oder Bundesland unterscheiden."
   },
   {
+    "en": "A source of an answer that is a project document now opens in the document itself, at the cited page and place, beside the conversation instead of in a separate viewer. Law texts of the base knowledge still open in their reader.",
+    "de": "Projektdokumente, die als Quelle einer Antwort dienen, öffnen sich jetzt neben der Unterhaltung direkt an der zitierten Seite und Stelle statt in einem separaten Viewer. Gesetzestexte des Basiswissens öffnen sich weiterhin in ihrem Reader."
+  },
+  {
     "en": "A source under an answer now says its name once, „OIB-Richtlinie 2.1\" rather than „OIB OIB-Richtlinie 2.1\", and shows the whole name wherever the row has room for it.",
     "de": "Eine Quelle unter einer Antwort nennt ihren Namen jetzt nur einmal: „OIB-Richtlinie 2.1“ statt „OIB OIB-Richtlinie 2.1“ und zeigt den vollständigen Namen überall dort an, wo in der Zeile genug Platz ist."
   },
@@ -1614,6 +1626,10 @@
   {
     "en": "After zooming in on selected text, the bar to copy it as a citation now stays next to the selection.",
     "de": "Nach dem Heranzoomen bleibt die Leiste zum Kopieren des ausgewählten Textes als Zitat jetzt neben der Auswahl."
+  },
+  {
+    "en": "After „Setzen“ on a narrow document, the keyboard focus lands on the new pin instead of the page.",
+    "de": "Nach „Setzen“ bei einem schmalen Dokument landet der Tastaturfokus auf dem neuen Pin statt auf der Seite."
   },
   {
     "en": "Agents connected to Piloti now get the purpose of a field quoted back when their input is refused, and large operation inputs are described in layers they can open one part at a time. They can also report a confusing description or error message, not only a missing operation.",
@@ -5452,6 +5468,10 @@
     "de": "Das Postfach klappt nicht mehr als zweite Leiste neben der Seitenleiste auf: Eine Glocke neben Ihrem Namen zeigt die Zahl und auf einen Klick die vier neuesten Einträge, die auf Sie warten. Das Postfach selbst ist eine Seite mit den Reitern „Wartet auf Sie“, „Neuigkeiten“ und „Archiviert“, links die Liste, rechts der geöffnete Eintrag."
   },
   {
+    "en": "The Postfach now offers „Im Dokument öffnen“ and „Im Dokument beantworten“, as an Anmerkung opens in the document itself.",
+    "de": "Das Postfach bietet jetzt „Im Dokument öffnen“ und „Im Dokument beantworten“, da sich eine Anmerkung direkt im Dokument öffnet."
+  },
+  {
     "en": "The Postfach says who: a row shows the colleague's face and names them in the title, „Anna Weber hat in „Atrium“ geschrieben“. A row about an Anmerkung opens it with „Zur Anmerkung“, and an Anmerkung assigned to you, or Piloti's question, can be answered or resolved right in the row.",
     "de": "Das Postfach zeigt, von wem eine Nachricht stammt: Jede Zeile zeigt das Gesicht der Kollegin oder des Kollegen und nennt die Person im Titel: „Anna Weber hat in „Atrium“ geschrieben“. Eine Zeile zu einer Anmerkung öffnet diese mit „Zur Anmerkung“; eine Ihnen zugewiesene Anmerkung oder eine Frage von Piloti können Sie direkt in der Zeile beantworten oder erledigen."
   },
@@ -5558,6 +5578,10 @@
   {
     "en": "The bar under a drawing carries two words, Messen and Anmerkung, and rooms are measured from Details („Raum messen“), also on a file named as a drawing whose pages have not been read. On a DXF drawing Messen stays and says it needs the PDF, and on a photo or an office file the bar carries Anmerkung alone.",
     "de": "Die Leiste unter einer Zeichnung enthält die beiden Einträge Messen und Anmerkung. Räume lassen sich auch bei einer als Zeichnung benannten Datei, deren Seiten noch nicht eingelesen wurden, über Details („Raum messen“) messen. Bei einer DXF-Zeichnung bleibt Messen verfügbar und weist darauf hin, dass dafür das PDF benötigt wird. Bei einem Foto oder einer Office-Datei enthält die Leiste nur Anmerkung."
+  },
+  {
+    "en": "The bar under a plan carries only „Messen“ and „Anmerkung“, with „Fragen“ on a touch screen: page turning appears only on a document of several pages, and the zoom appears once you zoom, fitting the page again when pressed. Beside a narrow conversation the bar now fits without scrolling sideways, and „Im Dokument suchen“ is in ⋯.",
+    "de": "Die Leiste unter einem Plan enthält nur „Messen“ und „Anmerkung“; auf einem Touchscreen kommt „Fragen“ dazu: Die Seitennavigation wird nur bei Dokumenten mit mehreren Seiten angezeigt, und die Zoom-Schaltfläche erscheint nach dem Zoomen und passt die Seite beim Antippen wieder ein. Neben einem schmalen Gesprächsfenster passt die Leiste jetzt ohne horizontales Scrollen, und „Im Dokument suchen“ befindet sich in ⋯."
   },
   {
     "en": "The bin keeps its list to a readable width and says how long each item stays in bold; on a phone each item has two short lines.",
@@ -6504,6 +6528,10 @@
     "de": "Zwei neue Skills sind im Chat von Anfang an eingeschaltet: Der Einreichcheck zeigt, was einem Bauansuchen in Ihrem Bundesland noch fehlt, und Bestand zeigt, was nach einem Umbau, einer Nutzungsänderung oder einer größeren Sanierung weiterhin gilt."
   },
   {
+    "en": "Two of the eight person colours, the orange and the green, become an indigo and a wine, so nobody's colour reads as a verdict. Everyone keeps their own colour slot, so the colour of the people in those two slots changes once, for everyone.",
+    "de": "Zwei der acht Personenfarben – Orange und Grün – werden durch Indigo und Weinrot ersetzt, damit niemandes Farbe wie ein Urteil wirkt. Alle behalten ihren Farbslot; die Farbe der Personen in diesen beiden Slots ändert sich daher einmalig für alle."
+  },
+  {
     "en": "Two revisions can be compared side by side, overlaid with the changes in colour, or with a swipe. On request Piloti marks what changed on the drawing and says it in words.",
     "de": "Zwei Fassungen lassen sich nebeneinander, übereinandergelegt mit farbig hervorgehobenen Änderungen oder mit einem Wischregler vergleichen. Auf Wunsch markiert Piloti auf der Zeichnung, was sich geändert hat, und beschreibt es in Worten."
   },
@@ -7312,6 +7340,10 @@
     "de": "Wo eine Organisation die Prüfung von Uploads eingeschaltet hat, prüft Piloti den Text jedes Uploads auf Pilotis Servern, bevor ein KI-Modell ihn liest. Eine Datei, die die Prüfung zurückhält, wartet unter Organisation → Quarantäne, wo kein Modell sie liest, bis ein Büro- oder Projekt-Admin sie freigibt oder löscht."
   },
   {
+    "en": "Where colleagues cannot be mentioned in your office, a new Anmerkung no longer suggests „@ für Personen“, and „@“ offers only the people of the open Prüfrunde as its holder. The person you choose is still told as holder; a mention tells no one.",
+    "de": "Wenn Kolleginnen und Kollegen in Ihrem Büro nicht erwähnt werden können, schlägt eine neue Anmerkung nicht mehr „@ für Personen“ vor. „@“ bietet nur noch Personen aus der offenen Prüfrunde als Inhaber an. Die ausgewählte Person wird weiterhin als Inhaber benachrichtigt; eine Erwähnung benachrichtigt niemanden."
+  },
+  {
     "en": "Where nobody has reviewed a country's records yet, the chat says it reads that law from an uncurated official source, and it says when a newer edition is known.",
     "de": "Wenn die Unterlagen eines Landes noch niemand geprüft hat, weist der Chat darauf hin, dass er das betreffende Gesetz aus einer nicht kuratierten offiziellen Quelle bezieht, und nennt, falls bekannt, eine neuere Fassung."
   },
@@ -7544,6 +7576,14 @@
     "de": "Ihr verbundener Assistent arbeitet jetzt mit dem, was es nur bei Piloti gibt: den Projekten, Dokumenten, Prüfungen und Aufgaben Ihres Büros, dem baurechtlichen Wissen und der BIM-Analyse von Piloti sowie Piloti selbst. Die Einstellungen, Modelle, Budgets und Richtlinien Ihrer Organisation, die Websuche und Ihre Benachrichtigungen bleiben bei Ihnen in Piloti."
   },
   {
+    "en": "Your conversation about a document is listed in the chat history under the document's name alone.",
+    "de": "Ihre Unterhaltung zu einem Dokument wird im Chatverlauf nur unter dem Dokumentnamen aufgeführt."
+  },
+  {
+    "en": "Your conversation about a document you renamed carries the name you gave it.",
+    "de": "Ihre Unterhaltung über ein Dokument, das Sie umbenannt haben, trägt den von Ihnen vergebenen Namen."
+  },
+  {
     "en": "Your office can now build its own roles in Piloti, under Organisation → Personen & Zugriff → Eigene Rollen, and decide per project folder which roles may read it and which may edit it. A role not on a folder's list does not see the folder, its files or what Piloti finds in them, and organization admins may read and edit everything.",
     "de": "Ihr Büro kann jetzt unter Organisation → Personen & Zugriff → Eigene Rollen eigene Rollen in Piloti anlegen und je Projektordner festlegen, welche Rollen ihn lesen und welche ihn bearbeiten dürfen. Eine Rolle, die nicht auf der Liste eines Ordners steht, sieht weder den Ordner noch seine Dateien noch das, was Piloti darin findet, und Organisations-Admins dürfen alles lesen und bearbeiten."
   },
@@ -7722,6 +7762,14 @@
   {
     "en": "„Erstelle ein Dokument über …“ now starts a deep research whose finished report is filed in the project under Berichte. If you only want a thorough answer, you still get it in the chat.",
     "de": "„Erstelle ein Dokument über …“ startet jetzt eine Tiefenrecherche, deren fertiger Bericht im Projekt unter „Berichte“ abgelegt wird. Wer nur eine gründliche Antwort will, bekommt sie weiterhin im Chat."
+  },
+  {
+    "en": "„Fragen“ on a touch screen asks about the frame you already drew, rather than laying it down.",
+    "de": "„Fragen“ fragt auf einem Touchscreen nach dem Rahmen, den Sie bereits gezeichnet haben, statt ihn zu platzieren."
+  },
+  {
+    "en": "„Im Dokument suchen“ from ⋯ keeps the cursor in the search field, and a search you closed no longer reopens when you come back to the document.",
+    "de": "Bei „Im Dokument suchen“ über ⋯ bleibt der Cursor im Suchfeld, und eine geschlossene Suche wird beim Zurückkehren zum Dokument nicht mehr erneut geöffnet."
   },
   {
     "en": "„Jour fixe starten“ and „Protokoll erstellen“ are in ⋯ of a drawing while its review round runs, and a running Jour fixe walks the items on the document itself.",
