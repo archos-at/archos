@@ -61,7 +61,10 @@ const pairOf = (first: ReadRow, second: ReadRow): { older: ReadRow; newer: ReadR
   return 'notRevisions'
 }
 
+const SUPERSEDED: ViewerActionOutcome = { outcome: 'superseded' }
+
 const regionsOf = (call: ViewerActionCall) => {
+  if (call.regions?.length) return call.regions
   const { region, page, document_id, document_name } = call.args
   if (!region || !page) return null
   return placeRegions({ document: { id: document_id, name: document_name, shelf: 'stored' }, page, frame: 'page', region })
@@ -108,11 +111,18 @@ const showsModel = (href: string, target: string, row: ReadRow): boolean => {
 
 export function createViewerActionRunner(deps: ViewerActionRunnerDeps): ViewerActionRunner {
   const fetcher = deps.fetcher ?? ((input, init) => fetch(input, init))
+  let latest = 0
+  const begin = (): (() => boolean) => {
+    const turn = ++latest
+    const opened = useFilePreviewStore.getState().file?.id
+    return () => turn === latest && useFilePreviewStore.getState().file?.id === opened
+  }
 
-  const compare = async (call: ViewerActionCall): Promise<ViewerActionOutcome> => {
+  const compare = async (call: ViewerActionCall, current: () => boolean): Promise<ViewerActionOutcome> => {
     const againstId = call.args.against_document_id
     if (!againstId) return refused('notRevisions')
     const [first, second] = await Promise.all([readDocument(call.args.document_id, fetcher), readDocument(againstId, fetcher)])
+    if (!current()) return SUPERSEDED
     if ('outcome' in first) return first.outcome
     if ('outcome' in second) return second.outcome
     const pair = pairOf(first.row, second.row)
@@ -140,8 +150,10 @@ export function createViewerActionRunner(deps: ViewerActionRunnerDeps): ViewerAc
   return {
     hasRoom: deps.hasRoom,
     run: async (call) => {
-      if (call.tool_call_name === 'compare_revisions') return compare(call)
+      const current = begin()
+      if (call.tool_call_name === 'compare_revisions') return compare(call, current)
       const read = await readDocument(call.args.document_id, fetcher)
+      if (!current()) return SUPERSEDED
       if ('outcome' in read) return read.outcome
       if (call.tool_call_name === 'focus_ifc_element') return model(call, read.row)
       return openAtPlace(call, read.row, deps.hasRoom())

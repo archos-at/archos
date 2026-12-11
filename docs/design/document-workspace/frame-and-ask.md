@@ -39,7 +39,12 @@ the cited page and region: beside the chat when there is one, else in the
 dialog host. A law text of the base knowledge keeps its reader: it is a file of
 the platform's corpus, addressed by name, not an office document the view can
 open. A place on an earlier Fassung, a measured line and a session file keep the
-dialog until the view draws them.
+dialog until the view draws them. A source the reader may not open is refused by
+the read the view makes first, and falls back to the dialog's own access-checked
+path, which shows nothing of it. A citation with several regions marks every one
+of them, up to six. The old dialog's rail of cited pages is not rebuilt: the
+view turns pages itself. When a second source is clicked before the first has
+opened, or the person opens a document meanwhile, the first moves nothing.
 
 **The default screen** is the plan, its name, the
 [Index chip](aenderungen.md#the-index-chip) at the plan's top left, and two

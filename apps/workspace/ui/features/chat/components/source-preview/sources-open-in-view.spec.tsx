@@ -99,6 +99,37 @@ describe('a source opens in the one view, not in a second viewer', () => {
     expect(screen.queryByTestId('pdf-viewer-dialog')).toBeNull()
   })
 
+  test('a file of this conversation keeps its reader, as the view does not show session files yet', async () => {
+    const user = userEvent.setup()
+    render(<LookStepRows steps={storedSteps([look({ shelf: 'session' })])} />)
+    const row = within(screen.getByTestId('look-step-rows')).getByTestId('work-row')
+    await user.click(within(row).getByRole('button', { name: 'Open Grundriss EG at p. 2' }))
+
+    expect(await screen.findByTestId('pdf-viewer-dialog')).toBeInTheDocument()
+    expect(ran).toEqual([])
+  })
+
+  test('a source the reader may not open is refused in the view, and the reader shows nothing of it either', async () => {
+    release()
+    release = registerViewerActionRunner({
+      hasRoom: () => true,
+      run: async (call) => {
+        ran.push(call)
+        return { outcome: 'refused', reason: 'unavailable' }
+      },
+    })
+    const asked = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 403 }))
+    const user = userEvent.setup()
+    render(<DocumentPreviewChip target={stored} signal="project" label="Grundriss EG" />)
+    await user.click(screen.getByRole('button', { name: /Grundriss EG/ }))
+
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('/api/documents/doc-7/preview'))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Grundriss EG/ })).not.toHaveAttribute('aria-busy'))
+    expect(ran).toHaveLength(1)
+    expect(screen.queryByTestId('pdf-viewer-dialog')).toBeNull()
+    expect(screen.queryByTestId('pdf-scroll')).toBeNull()
+  })
+
   test('where no view is hosted, the source still opens in the reader', async () => {
     release()
     const user = userEvent.setup()

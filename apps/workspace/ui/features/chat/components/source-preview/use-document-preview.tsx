@@ -18,7 +18,7 @@ import {
 import { useCitationDownload } from './use-citation-download'
 import { CitationDocumentDialog } from './citation-document-dialog'
 
-export type PreviewOutcome = 'opened' | 'inView' | 'downloaded' | 'failed'
+export type PreviewOutcome = 'opened' | 'inView' | 'downloaded' | 'failed' | 'superseded'
 
 export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRef) => {
   const t = useTranslations(chatCopy)
@@ -53,11 +53,11 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
         documentName: target.document.filename,
         page: shown?.page ?? target.page,
         passage: regions?.length ? null : (shown?.snippet ?? target.snippet),
-        box: regions?.[0]?.box ?? null,
+        regions,
       })
-      if (inView.outcome === 'shown') {
+      if (inView.outcome === 'shown' || inView.outcome === 'superseded') {
         setIsResolving(false)
-        return 'inView'
+        return inView.outcome === 'shown' ? 'inView' : 'superseded'
       }
     }
     let pendingToast: string | number | undefined

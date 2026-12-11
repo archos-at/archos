@@ -16,7 +16,7 @@ export function useOpenPlace(
       return
     }
     void showCitedInView(cited).then((shown) => {
-      if (shown.outcome !== 'shown') setDialogOpen(true)
+      if (shown.outcome === 'refused' || shown.outcome === 'failed') setDialogOpen(true)
     })
   }, [place, drawsOwn])
   return { open, dialogOpen, setDialogOpen }

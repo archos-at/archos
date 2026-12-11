@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { PagePlaceDialog, useOpenPlace, type PagePlace } from '@/features/knowledge/page-clip'
+import { PagePlaceDialog, placeShelf, useOpenPlace, type PagePlace } from '@/features/knowledge/page-clip'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
@@ -69,7 +69,7 @@ export function placeOfAction(action: StoredAction): PagePlace | null {
       id: base ? null : (action.documentId ?? null),
       name: action.target,
       ...(title ? { title } : {}),
-      shelf: base ? 'base' : 'stored',
+      shelf: placeShelf(action.shelf),
     },
     page: firstPage(action.pages) ?? 1,
     frame: 'page',
