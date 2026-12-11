@@ -14,7 +14,6 @@ import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
 import { isOpenItem } from '@/lib/annotations/types'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
-import { bestEffort } from '@/lib/best-effort'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { Document } from '@/lib/db/schema/documents'
@@ -376,7 +375,10 @@ export async function announceSettledVersions(
 }
 
 export async function announceChosenRevision(organizationId: string, newer: Document, olderId: string): Promise<void> {
-  const effectsOf = await bestEffort(`the upload batch of ${newer.id}`, () => settleEffectsOf(organizationId, [newer]))
+  const effectsOf = await settleEffectsOf(organizationId, [newer]).catch((error: unknown) => {
+    console.warn(`[revision-notify] could not read the upload batch of ${newer.id}; it tells as an upload outside a batch:`, error)
+    return null
+  })
   await announceNewRevision({
     organizationId,
     actorUserId: newer.createdBy,

@@ -302,7 +302,7 @@ describe('the inbox row about a new Fassung', () => {
     const { rerender } = render(view())
 
     const panel = await screen.findByTestId('document-changes')
-    expect(within(panel).getByText('New in Index B')).toBeInTheDocument()
+    expect(within(panel).getByText('Index B · 3 changes')).toBeInTheDocument()
     fireEvent.click(within(panel).getAllByTestId('change-list-row')[0]!)
     await within(panel).findByTestId('change-card')
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'none', from: 'list', list_from: 'inbox' }])
