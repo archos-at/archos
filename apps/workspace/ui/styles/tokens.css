@@ -549,6 +549,7 @@
   --paper-ink: oklch(0.244 0.006 271.2); /* #1f2023, the light theme's ink */
   --paper-ink-foreground: oklch(1 0 0); /* words on a paper-ink tag */
   --paper-pressed: #dcdad7; /* the light theme's pressed grey: an agent's pin that waits on you */
+  --paper-turn: oklch(0.51 0.105 77.9); /* the light theme's ochre, „Sie sind dran“: a person's pin that waits on you */
 }
 
 /* =============================================================================
