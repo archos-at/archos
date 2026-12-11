@@ -110,11 +110,14 @@ drafter's word, and the raiser presses „Bestätigen“ or „Zurückgeben“.
 A reply that starts with an @ hands the Anmerkung to that person, and the
 composer says „geht an Tom Fischer“ before sending. This replaces the „Bei“
 picker. Until that reply is built, an open card hands it on through one press,
-„Weitergeben“, and names the holder once, in the line under its number. The
-reply field asks the agent by its @ word, „@{productName}“. A Frist set before
-the cut shows as its date and can be cleared, never set. „Nur Büro“ shows only
-while the round has guests, as a press with its chevron where it can be
-changed.
+„Weitergeben“, and names the holder once, in the line under its number;
+„Weitergeben“ also lists the holder with an ✕ that takes it from them. The
+reply field asks the agent by its @ word, „@{productName}“. The card no longer
+sets a Frist: one already set, or set in a Jour fixe's record or the pin menu
+of the Prüfansicht, shows as its date and can be cleared. „Nur Büro“ shows only
+while the round has guests, as a press with its chevron for whoever can change
+it; a reader who cannot change it does not see it while the item is
+office-only.
 
 ### Carrying on
 

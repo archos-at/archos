@@ -10,7 +10,7 @@ import { AssignPopover } from '../../assign-popover'
 import type { FileAssignee } from '../../../file-types'
 import { MetaChip } from './meta-chip'
 
-/** What can be done about who holds it: hand it on. The holder is named once, in the line under the number. */
+/** What can be done about who holds it: pass it on, or take it from them. The holder is named once, in the line under the number. */
 export function ResponsibilityRow({
   documentId,
   assigneeUserId,
@@ -49,6 +49,7 @@ export function ResponsibilityRow({
           access="write"
           self={self}
           onPick={onAssignee}
+          onClear={assigneeUserId ? () => onAssignee(null) : undefined}
           onChanged={() => undefined}
           trigger={
             <Button type="button" variant="secondary" size="sm" data-testid="thread-hand-on" data-attr="assign-open">

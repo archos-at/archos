@@ -839,7 +839,7 @@ corrected room, and the card says who corrected it, with „Rückgängig“. Whe
 room's printed stamp disagrees with the area, the card says so in plain ink:
 „Stempel 24,10 m² · weicht ab“. The card leads with the area, the room's name
 under it. „Wie gemessen“ shows the range, the scale and where the outline came
-from; while the scale is not confirmed it offers „Maßstab prüfen“, which opens
+from; while the scale is in doubt it offers „Maßstab prüfen“, which opens
 the plan's own scale with Messen in hand. „Alle Räume“ on the card, and „Räume“ in Details,
 open the table of every room read; from a card the table opens at that room's
 row, in view and in focus. The count and the Summe cover every page read,

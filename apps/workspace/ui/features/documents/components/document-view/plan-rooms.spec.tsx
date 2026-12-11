@@ -521,7 +521,7 @@ describe('the scale the room stamps fit', () => {
     expect(screen.getByTestId('scale-setting')).toHaveTextContent('true')
   })
 
-  it('offers the plan’s „Check the scale“ under „How measured“ while the scale is not confirmed, with Messen in hand', async () => {
+  it('offers the plan’s „Check the scale“ under „How measured“ while the scale is in doubt, with Messen in hand', async () => {
     serve(offByScale())
     const sheet = await planWithRooms()
     const card = await open(sheet, 0.25, 0.25)
@@ -536,6 +536,18 @@ describe('the scale the room stamps fit', () => {
     serve([KITCHEN, LIVING, BATH])
     const confirmed = await planWithRooms()
     const card = await open(confirmed, 0.25, 0.25)
+    fireEvent.click(within(card).getByRole('button', { name: 'How measured' }))
+    expect(within(card).getByTestId('plan-room-measured')).toBeInTheDocument()
+    expect(within(card).queryByTestId('plan-room-check-scale')).toBeNull()
+  })
+
+  it('offers no „Check the scale“ on the card where the stamps hold the estimated scale', async () => {
+    serve([
+      room({ measurement: estimated(20), printedArea: '20,00 m²' }),
+      room({ id: 'room-2', points: square(0.5, 0.1, 0.4), measurement: estimated(30), printedArea: '30,00 m²' }),
+    ])
+    const sheet = await planWithRooms()
+    const card = await open(sheet, 0.25, 0.25)
     fireEvent.click(within(card).getByRole('button', { name: 'How measured' }))
     expect(within(card).getByTestId('plan-room-measured')).toBeInTheDocument()
     expect(within(card).queryByTestId('plan-room-check-scale')).toBeNull()

@@ -107,9 +107,10 @@ loupe, where the finger does not cover it.
 outline, the scale and its evidence („Maßstab 1:100 · passt zu 7 von 7
 Raumstempeln“), each room's interval („13,06 bis 13,14 m²“), the judgements
 made on the outline as text („mit Nische gerechnet; ohne 12,64 m²“), and who
-corrected what. While the room's scale is not confirmed it ends with
+corrected what. While the room's scale is in doubt it ends with
 „Maßstab prüfen“, where Messen is offered: it takes Messen in hand and opens the
-plan's own scale, the same as the plan's line below.
+plan's own scale, as the plan's line does. Where the stamps hold the printed
+scale, neither the plan nor the card asks.
 
 **The scale.** When the scale is in doubt, the plan says it once, as its one
 line: „Maßstab prüfen“. Opening it says the doubt and offers what helps:

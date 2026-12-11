@@ -7,19 +7,19 @@ fixes:
     name under it. „Wie gemessen“ and „Alle Räume“ carry an icon, and
     „Rückgängig“ is a button beside who corrected the room.
   - >
-    Where a room's scale is not confirmed, „Wie gemessen“ offers „Maßstab
-    prüfen“, which opens the plan's own scale with Messen in hand.
+    Where a room's scale is in doubt, „Wie gemessen“ offers „Maßstab prüfen“,
+    which opens the plan's own scale with Messen in hand.
   - >
     A draft annotation has one ✕ in its top right corner, on the plan and in the
     sheet alike, and the text keeps clear of it. Every annotation is called
     „Anmerkung“ on its card, its row and its pin, as on the tool.
   - >
     Resting on a pin says „Eingebracht von Ihnen“ and „bei Ihnen“, and the tip
-    stays inside the panel. An open annotation is handed on with „Weitergeben“
-    and names its holder once, each person on a disc in their colour.
+    stays inside the panel. An open annotation is handed on, or taken from its
+    holder, with „Weitergeben“, and names its holder once, on a disc in their colour.
   - >
-    An annotation's card no longer offers to set a Frist or change the kind; a
-    Frist already set still shows and can be cleared. The reply field asks the
+    Outside a Jour fixe, an annotation's card no longer offers to set a Frist or
+    change the kind; a Frist already set still shows and can be cleared. The reply field asks the
     agent with „@ARCHOS“, and „Nur Büro“ shows only while a round has guests.
   - >
     The keys under the @ list show only with a mouse or trackpad, not on a

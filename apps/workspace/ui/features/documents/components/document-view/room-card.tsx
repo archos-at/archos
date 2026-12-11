@@ -150,8 +150,8 @@ export function RoomCard({
           </Button>
         </div>
       )}
-      {measured && <HowMeasured room={room} page={page} locale={locale} checkScale={checkScale} />}
-      <div className="text-meta -mx-2 -mt-1.5 -mb-1.5 flex flex-wrap items-center pointer-coarse:-mt-3.5 pointer-coarse:-mb-3.5">
+      {measured && <HowMeasured room={room} page={page} locale={locale} checkScale={doubt ? checkScale : null} />}
+      <div className="text-meta -mx-2 -mt-1.5 -mb-1.5 flex flex-wrap items-center pointer-coarse:-my-3">
         {room.measurement && (
           <Button
             type="button"
@@ -211,7 +211,7 @@ function HowMeasured({
       )}
       {outline && !room.correction && <p>{outline}</p>}
       <RoomJudgements reading={reading} className="mt-1" />
-      {checkScale && reading.scaleState !== 'verified' && (
+      {checkScale && (
         <Button
           type="button"
           variant="secondary"

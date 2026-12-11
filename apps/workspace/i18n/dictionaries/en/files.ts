@@ -2700,7 +2700,7 @@ export const files = {
       setGone: 'Annotation {number} is no longer on this document.',
     },
     someone: 'Unknown',
-    handOn: 'Hand on',
+    handOn: 'Pass on',
     due: 'Due',
     overdue: 'overdue',
     proposal: 'Proposal',
