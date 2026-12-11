@@ -350,9 +350,12 @@ describe('the measure layer', () => {
   const placing = (overrides: Partial<SheetTape> = {}) =>
     tapeWith({
       page: 1,
-      points: [[0.1, 0.1]],
-      kinds: ['vertex'],
-      hover: { page: 1, at: [0.4, 0.1], kind: 'edge' },
+      points: [
+        [0.1, 0.1],
+        [0.4, 0.1],
+      ],
+      kinds: ['vertex', 'vertex'],
+      hover: { page: 1, at: [0.7, 0.3], kind: 'edge' },
       provisional: { value: 3, unit: 'm' },
       ...overrides,
     })
@@ -374,9 +377,31 @@ describe('the measure layer', () => {
     const label = screen.getByTestId('measure-provisional')
     expect(label).toHaveTextContent(/^3,00 m$/)
     expect(label).toHaveAccessibleName('Vorläufig 3,00 m, wird beim Abschluss gemessen')
-    expect(screen.getAllByTestId('measure-point')).toHaveLength(1)
+    expect(screen.getAllByTestId('measure-point')).toHaveLength(2)
     expect(screen.getByTestId('measure-hover')).toBeInTheDocument()
     expect(screen.queryByTestId('measure-as-note')).toBeNull()
+  })
+
+  it('draws two clicks as a length, with the resting pointer only a guide that never closes the shape', () => {
+    layer(placing({ hover: { page: 1, at: [0.4, 0.1], kind: 'vertex' } }), { annotations: [] })
+    const shape = screen.getByTestId('measure-shape')
+    expect(shape).not.toHaveAttribute('data-closed')
+    expect(shape.querySelector('[data-part="line"]')).toHaveAttribute('points', '100,100 400,100')
+    expect(screen.getByTestId('measure-guide').querySelector('[data-part="line"]')).toHaveAttribute('points', '400,100 400,100')
+    expect(screen.getByTestId('measure-provisional')).toHaveTextContent(/^3,00 m$/)
+  })
+
+  it('shows the live length along the guide to the pointer before the second click', () => {
+    layer(placing({ points: [[0.1, 0.1]], kinds: ['vertex'], hover: { page: 1, at: [0.4, 0.1], kind: 'free' } }), { annotations: [] })
+    expect(screen.getAllByTestId('measure-point')).toHaveLength(1)
+    expect(screen.getByTestId('measure-guide').querySelector('[data-part="line"]')).toHaveAttribute('points', '100,100 400,100')
+    expect(screen.getByTestId('measure-provisional')).toHaveTextContent(/^3,00 m$/)
+  })
+
+  it('takes up rooms with the pointer resting on the page before the first click', () => {
+    layer(tapeWith({ mode: 'room', hover: { page: 1, at: [0.3, 0.3], kind: 'free' } }), { annotations: [] })
+    expect(screen.getByTestId('measure-hover')).toBeInTheDocument()
+    expect(screen.queryByTestId('measure-snap-tag')).toBeNull()
   })
 
   it('puts ≈ before the value only when the scale is in doubt', () => {
@@ -402,13 +427,36 @@ describe('the measure layer', () => {
     expect(screen.queryByTestId('measure-hover')).toBeNull()
   })
 
-  it('writes the value into an ordinary Anmerkung at the line, and lets the measurement go', () => {
+  it('keeps a finished length drawn, its value standing beside the line instead of over it', () => {
+    const { unmount } = layer(measured(), { annotations: [] })
+    const shape = screen.getByTestId('measure-shape')
+    expect(shape).not.toHaveAttribute('data-placing')
+    expect(shape.querySelector('[data-part="line"]')).toHaveAttribute('points', '100,100 400,100')
+    expect(screen.getAllByTestId('measure-point')).toHaveLength(2)
+    const above = screen.getByTestId('measure-value')
+    expect(above).toHaveStyle({ left: '250px', top: '92px' })
+    expect(above).toHaveClass('-translate-y-full')
+    unmount()
+
+    layer(measured({ points: [[0.1, 0.1], [0.1, 0.4]] }), { annotations: [] })
+    const beside = screen.getByTestId('measure-value')
+    expect(beside).toHaveStyle({ left: '108px', top: '250px' })
+    expect(beside).toHaveClass('translate-x-0')
+  })
+
+  it('writes the value into an ordinary Anmerkung on the line itself, not where its value stands, and lets the measurement go', () => {
     const tape = measured({ doubtful: true })
     const { review } = layer(tape, { annotations: [] })
     fireEvent.click(screen.getByTestId('measure-as-note'))
-    expect(review.setDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ page: 1, shape: 'point', w: null, h: null, body: '≈ 3,004 m' })
-    )
+    expect(review.setDraft).toHaveBeenCalledWith({
+      page: 1,
+      shape: 'point',
+      x: expect.closeTo(0.25, 6),
+      y: expect.closeTo(0.1, 6),
+      w: null,
+      h: null,
+      body: '≈ 3,004 m',
+    })
     expect(tape.clear).toHaveBeenCalled()
     expect(tape.add).not.toHaveBeenCalled()
   })

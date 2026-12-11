@@ -98,7 +98,7 @@ export function useDocumentReview(
   const [notice, setNotice] = useState<'conflict' | null>(null)
   const { carried, fetchCarried, retryCarried } = useCarriedAnnotations({ enabled, documentId, revision, canvas })
 
-  const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList } =
+  const { load, stored, setAnnotations, canAnnotate, canMeasure, measureNeedsPdf, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
@@ -494,11 +494,7 @@ export function useDocumentReview(
     [annotations, listed, selectedId, documentId]
   )
 
-  const tape = useSheetTape({
-    documentId,
-    available: canMeasure && canAnnotate,
-    active: tool === 'measure',
-  })
+  const tape = useSheetTape({ documentId, available: canMeasure, needsPdf: measureNeedsPdf, active: tool === 'measure' })
 
   const rooms = useDetectedRooms({ documentId, available: canMeasure && canAnnotate, canKeep: canAnnotate, peerId: room.peerId, afterKeep: fetchList })
 

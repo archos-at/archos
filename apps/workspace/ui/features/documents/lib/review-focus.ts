@@ -1,6 +1,6 @@
 import type { CanvasFocus } from '@/features/chat/lib/canvas-bridge'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { regionAround } from '@/lib/annotations/types'
+import { regionAround } from '@/lib/annotations/region'
 import type { ReviewDraft } from '../hooks/use-document-review'
 import type { UseCanvasAskOptions } from '../hooks/use-canvas-ask'
 

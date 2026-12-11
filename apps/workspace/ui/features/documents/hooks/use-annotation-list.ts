@@ -27,6 +27,7 @@ export function useAnnotationList({
   const [stored, setAnnotations] = useState<AnnotationView[]>([])
   const [canAnnotate, setCanAnnotate] = useState(false)
   const [canMeasure, setCanMeasure] = useState(false)
+  const [measureNeedsPdf, setMeasureNeedsPdf] = useState(false)
   const [pilotiWakes, setAgentWakes] = useState(false)
   const [canInvite, setCanInvite] = useState(false)
   const [canMeet, setCanMeet] = useState(false)
@@ -47,6 +48,7 @@ export function useAnnotationList({
     setAnnotations(result.annotations)
     setCanAnnotate(result.canAnnotate)
     setCanMeasure(result.canMeasure ?? false)
+    setMeasureNeedsPdf(result.measureNeedsPdf ?? false)
     setAgentWakes(result.pilotiWakes)
     setCanInvite(result.canInvite ?? false)
     setCanMeet(result.canMeet ?? false)
@@ -136,5 +138,5 @@ export function useAnnotationList({
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [enabled, fetchList])
 
-  return { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList }
+  return { load, stored, setAnnotations, canAnnotate, canMeasure, measureNeedsPdf, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList }
 }

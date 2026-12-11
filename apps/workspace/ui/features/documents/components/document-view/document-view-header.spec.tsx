@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DocumentView } from './document-view'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
@@ -20,6 +20,20 @@ describe('DocumentView', () => {
     expect(screen.getByTestId('file-preview-facts')).toHaveTextContent(/1 MB/i)
   })
 
+  it('keeps the name and every control inside a view down to 280 px, on touch too: the name truncates, never the controls', () => {
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" onClose={() => {}} onExpand={() => {}} />)
+
+    expect(screen.getByTestId('document-view-header')).toHaveClass('@max-sm:gap-1', '@max-sm:pl-3', '@max-xs:gap-0.5', '@max-xs:pr-1')
+    expect(screen.getByTestId('document-view-title')).toHaveClass('min-w-20', 'flex-1', '@max-sm:min-w-12')
+    expect(screen.getByTestId('document-view-name')).toHaveClass('min-w-0', 'truncate')
+    const details = screen.getByRole('button', { name: 'Details' })
+    expect(details).toHaveClass('shrink-0', '@max-sm:w-8', 'pointer-coarse:@max-sm:w-11')
+    expect(within(details).getByText('Details')).toHaveClass('@max-sm:sr-only')
+    for (const control of ['document-actions-trigger', 'document-view-expand', 'document-view-close']) {
+      expect(screen.getByTestId(control), control).toHaveClass('shrink-0', 'pointer-coarse:size-11')
+    }
+  })
+
   it("names a closed project's file as such, under its name (ADR-0090)", () => {
     const closed = { id: 'proj-1', name: 'Seestadt D12', status: 'closed' as const, closedAt: null, readsBecauseClosed: false }
     const { unmount } = render(
@@ -27,7 +41,9 @@ describe('DocumentView', () => {
         <DocumentView placement="page" file={mockFile} projectId="proj-1" />
       </CurrentProjectProvider>
     )
-    expect(screen.getByText('Seestadt D12 · closed')).toBeDefined()
+    const chip = screen.getByRole('img', { name: 'Seestadt D12 · closed' })
+    expect(chip).toHaveAttribute('title', 'Seestadt D12 · closed')
+    expect(within(chip).getByText('Seestadt D12 · closed')).toHaveClass('@max-sm:sr-only')
     unmount()
 
     render(

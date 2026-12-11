@@ -18,6 +18,7 @@ import {
 import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { isTapeDocument } from '@/lib/drawing-tape/wire'
+import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
 import { isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
@@ -28,7 +29,6 @@ import { latestWakesFor } from './agent-work'
 import { wakeSpansFor } from './wake-attribution'
 import { auditDeletedWithMark, readTakeBack, settleTakenBack, type TakeBack } from './take-back'
 import {
-  annotationBox,
   annotationProposalSchema,
   compareAnnotations,
   createAnnotationRequestSchema,
@@ -46,6 +46,7 @@ import {
   type UpdateAnnotationRequest,
   type WakeOutcome,
 } from './types'
+import { annotationBox } from './region'
 import { createAnnotationBatchRequestSchema, type CreateAnnotationBatchRequest } from './batch-wire'
 import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 import {
@@ -99,11 +100,13 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
     directoryNames(session.organizationId),
   ])
   const annotations = (await documentAnnotationViews(session, doc, records, { writable, names })).sort(compareAnnotations)
-  const canMeasure = isDrawingMeasureEnabled(session) && isTapeDocument(doc)
+  const entitled = isDrawingMeasureEnabled(session)
+  const canMeasure = entitled && isTapeDocument(doc)
   return {
     annotations,
     canAnnotate: writable,
     canMeasure,
+    measureNeedsPdf: entitled && !canMeasure && isDrawingRenditionSource(doc),
     pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),

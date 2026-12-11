@@ -10,7 +10,7 @@ import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 import { isTextPageType } from '../file-text-page'
-import { inferDocumentKind } from '../../document-kind'
+import { inferDocumentKind, namedAsDrawing } from '../../document-kind'
 import type { OpenMarksAtApproval } from '../document-review-controls'
 import { useDocumentActions } from '../document-actions'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
@@ -24,6 +24,7 @@ import { usePlanRooms } from './use-plan-rooms'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
 import { reviewFilesHref } from '../../lib/open-review'
+import { documentPageHref } from '../../lib/explorer-link'
 import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
@@ -228,14 +229,21 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     touch: layout.device !== 'pointer',
     measures: measuresOn(layout.device),
   })
-  const { bring, stepBack: planStepBack } = plan
+  const { arm, bring, inHand, stepBack: planStepBack } = plan
   const { stepBack: modelStepBack, openTool } = model
   const { stepBack: roomsStepBack } = rooms
   const stepBack = useCallback((): boolean => {
-    if (!focusInDetails()) return isModel ? modelStepBack() : planStepBack() || roomsStepBack()
-    closeDetails()
+    const inDetails = focusInDetails()
+    if (detailsOpen && !calibration.setting && (narrow || inDetails)) {
+      if (inDetails) closeDetails()
+      else setDetailsOpen(false)
+      return true
+    }
+    if (isModel ? modelStepBack() : planStepBack() || roomsStepBack()) return true
+    if (!detailsOpen) return false
+    setDetailsOpen(false)
     return true
-  }, [closeDetails, focusInDetails, isModel, modelStepBack, planStepBack, roomsStepBack])
+  }, [calibration.setting, closeDetails, detailsOpen, focusInDetails, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -243,6 +251,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [narrow, setDetailsOpen, openTool]
   )
+  const { draft: cardDraft, selectedId: cardMark } = review
+  useEffect(() => {
+    if (narrow && (cardDraft || cardMark)) setDetailsOpen(false)
+  }, [narrow, cardDraft, cardMark, setDetailsOpen])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -253,14 +265,18 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const planTools = useMemo(() => {
     const offered = new Set<PlanTool>()
     if (!reviewEnabled || review.load !== 'ready') return offered
-    if (review.tape.available && measuresOn(layout.device)) {
-      offered.add('measure')
-      offered.add('room')
-    }
+    if (measuresOn(layout.device) && (review.tape.available || review.tape.needsPdf)) offered.add('measure')
     if (review.canAnnotate) offered.add('point')
     return offered
-  }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, layout.device])
-  const toolInHand = plan.inHand
+  }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, layout.device])
+  const toolInHand = inHand
+  const readTypes = file.contentTypes
+  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
+  const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
+  const takeRoom = useCallback(() => {
+    if (narrow) setDetailsOpen(false)
+    if (inHand !== 'room') arm('room')
+  }, [arm, inHand, narrow, setDetailsOpen])
 
   const mailRail = useMailThreadRail({ projectId, file, openDetails })
   const threadFacts = useMailThreadHeaderFacts(mailRail.mailThread)
@@ -327,6 +343,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     [onDeleted, onClose]
   )
   const actions = useDocumentActions({ document: file, scope, onReingested, onDeleted: handleDeleted })
+  const pageHref = documentPageHref({ scope, projectId, folderId: file.folderId, documentId: file.id })
+  const protocolFiling =
+    projectId && scope !== 'officeShelf' && closedProjectName === null && review.canAnnotate
+      ? { target: { projectId, folderId: file.folderId ?? null }, documentName: actions.name }
+      : null
 
   const handleReingest = useCallback(() => void actions.reingest(), [actions])
 
@@ -390,6 +411,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onRevisionChanged,
     onTagsUpdated,
     openMarks,
+    pageHref,
     pagePicture,
     pagesInWell,
     presenceSentence,
@@ -401,6 +423,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     previewText,
     previewUrl,
     projectId,
+    protocolFiling,
     responsibleNames,
     retryDetails,
     review,
@@ -408,6 +431,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     plan,
     rooms,
     planTools,
+    takeRoom,
+    takesRooms,
     toolInHand,
     showMark,
     markLinkBase,

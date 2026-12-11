@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -110,12 +110,16 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const [viewPage, setViewPage] = useState(1)
   const { see } = rooms
   useEffect(() => see(viewPage), [see, viewPage])
+  const { setDetailsOpen } = state
+  const uncover = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
   const marks: PlanLayerProps = {
     review,
     documentName: actions.name,
     canPickAssignee: state.canCollaborate,
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
+    covered: state.detailsOpen && state.layout.width !== 'wide',
+    uncover,
     meetingBlock: meeting.cardBlock,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
@@ -158,7 +162,16 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
               )
             : undefined
         }
-        toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
+        toolbarLead={
+          meeting.bar ?? (
+            <PlanTools
+              offered={state.planTools}
+              inHand={state.toolInHand}
+              onArm={plan.arm}
+              refused={review.tape.needsPdf ? { measure: state.t('preview.drawingTools.needsPdf') } : undefined}
+            />
+          )
+        }
         stageHead={
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
