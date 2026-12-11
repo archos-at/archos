@@ -4,7 +4,7 @@ import { act, screen, waitFor } from '@/test-utils'
 import { toast } from 'sonner'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { requestRevisionLink } from '../lib/revision-request'
-import { answer, copy, facts, fileFixture, fill, ref, renderSection } from './document-revisions.fixtures'
+import { answer, copy, facts, fileFixture, fill, ref, renderSection, toggle } from './document-revisions.fixtures'
 
 vi.mock('../lib/revision-request', () => ({
   requestRevisionLink: vi.fn(),
@@ -34,6 +34,15 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
     })
   const confirmLabel = copy.preview.revision.confirm
   const dismissLabel = copy.preview.revision.dismiss
+
+  it('opens itself for the suggestion, but waits closed where the plan asks it as a question of its own', async () => {
+    const { unmount } = renderSection({ file: suggested('name') })
+    expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
+    unmount()
+
+    renderSection({ file: suggested('name'), askedOnPlan: true })
+    expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
+  })
 
   it('names the older document and says what the suggestion rests on', async () => {
     const { unmount } = renderSection({ file: suggested('name') })

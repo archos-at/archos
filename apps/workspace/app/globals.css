@@ -1317,6 +1317,33 @@ body {
   }
 }
 
+/* What a new Fassung changed, on the paper: a soft wash with a thin edge in
+   ink, the error signal only for a Brandschutz change; the earlier ink dashed
+   and faint where the change was opened. */
+.change-mark {
+  --change-ink: var(--paper-ink);
+  background-color: color-mix(in oklch, var(--change-ink) 7%, transparent);
+  border: 1px solid color-mix(in oklch, var(--change-ink) 28%, transparent);
+  border-radius: 8px;
+}
+
+.change-mark[data-guard='fire_rating'] {
+  --change-ink: var(--signal-error);
+}
+
+.change-mark[aria-current='true'] {
+  border-color: color-mix(in oklch, var(--change-ink) 64%, transparent);
+}
+
+.change-mark-label {
+  background-color: var(--change-ink);
+  color: var(--paper-ink-foreground);
+}
+
+.change-ink-before {
+  stroke: color-mix(in oklch, var(--paper-ink) 45%, transparent);
+}
+
 /* =============================================================================
    PDF text layer — the page's own words, over the picture of them
 
