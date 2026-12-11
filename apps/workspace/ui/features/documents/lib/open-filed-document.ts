@@ -4,7 +4,7 @@ import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import { fileItemFromStatus } from './document-question'
 import { openFilePeek } from './open-file-peek'
 
-interface DocumentStatusRow {
+export interface DocumentStatusRow {
   id: string
   filename: string
   displayName: string | null
@@ -19,6 +19,7 @@ interface DocumentStatusRow {
   contentTypes: string[] | null
   tags: string[] | null
   authoredBy: DocumentAuthor | null
+  currentRevisionId: string | null
 }
 
 export interface FiledDocumentTarget {
@@ -55,6 +56,7 @@ function statusRow(body: unknown): DocumentStatusRow | null {
     contentTypes: list('contentTypes'),
     tags: list('tags'),
     authoredBy: text('authoredBy') === 'agent' ? 'agent' : null,
+    currentRevisionId: text('currentRevisionId'),
   }
 }
 
@@ -65,6 +67,8 @@ export interface DocumentPeekTarget {
   projectName?: string | null
   canCollaborate?: boolean
   stillWanted?: () => boolean
+  /** False when the caller shows the document another way once it is read: the peek stays closed. */
+  beforeOpen?: (row: DocumentStatusRow) => boolean
 }
 
 export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
@@ -80,6 +84,7 @@ export async function openDocumentPeek(target: DocumentPeekTarget): Promise<bool
   const row = statusRow(body)
   if (!row) return false
   if (target.stillWanted && !target.stillWanted()) return true
+  if (target.beforeOpen && !target.beforeOpen(row)) return true
 
   const file = fileItemFromStatus(row)
   openFilePeek({

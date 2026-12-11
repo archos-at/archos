@@ -9,6 +9,7 @@ vi.mock('@/features/documents/open-answer-place', () => ({ openAnswerPlace }))
 
 const PLAN = '00000000-0000-4000-8000-0000000000c1'
 const INDEX_B = '00000000-0000-4000-8000-0000000000b2'
+const ANSWERED = new Date('2026-12-05T10:00:00Z')
 const LETTERED = validateAnswerCards([
   {
     type: 'look',
@@ -21,7 +22,7 @@ const LETTERED = validateAnswerCards([
 ])
 
 const mount = (props: Partial<Parameters<typeof useAnswerPlaceLinks>[0]>) =>
-  renderHook(() => useAnswerPlaceLinks({ messageId: 'm1', cards: LETTERED, projectId: 'p1', settled: true, ...props }))
+  renderHook(() => useAnswerPlaceLinks({ messageId: 'm1', answeredAt: ANSWERED, cards: LETTERED, projectId: 'p1', settled: true, ...props }))
 
 const links = (props: Partial<Parameters<typeof useAnswerPlaceLinks>[0]>) => mount(props).result.current.links
 
@@ -40,22 +41,25 @@ describe('useAnswerPlaceLinks', () => {
     expect(openAnswerPlace).toHaveBeenCalledWith(
       {
         messageId: 'm1',
+        answeredAt: ANSWERED,
         place: expect.objectContaining({ documentId: PLAN, letter: 'A', page: 2, revisionId: null }),
         projectId: 'p1',
       },
-      { onFassung: expect.any(Function) }
+      { onOtherRevision: expect.any(Function) }
     )
   })
 
   it('opens a letter on another Fassung than the view shows in the dialog, at its Fassung, page and region', async () => {
     const view = mount({})
-    openAnswerPlace.mockImplementationOnce(async (target, openers) =>
-      (openers as AnswerPlaceOpeners).onFassung((target as AnswerPlaceTarget).place)
-    )
+    openAnswerPlace.mockImplementationOnce(async (target, openers) => {
+      const { onOtherRevision } = openers as AnswerPlaceOpeners
+      onOtherRevision((target as AnswerPlaceTarget).place)
+      return true
+    })
 
     await act(async () => view.result.current.links?.open?.('B'))
 
-    expect(view.result.current.fassung).toEqual({
+    expect(view.result.current.revisionPlace).toEqual({
       document: { id: PLAN, name: 'Grundriss EG.pdf', shelf: 'stored' },
       page: 2,
       frame: 'page',
@@ -64,18 +68,19 @@ describe('useAnswerPlaceLinks', () => {
       revisionId: INDEX_B,
       label: 'B',
     })
-    act(() => view.result.current.closeFassung())
-    expect(view.result.current.fassung).toBeNull()
+    act(() => view.result.current.closeRevisionPlace())
+    expect(view.result.current.revisionPlace).toBeNull()
   })
 
   it('decides nothing while the answer is still written', () => {
     expect(links({ settled: false })).toBeUndefined()
   })
 
-  it('offers no press where the answer cannot open a document', () => {
+  it('offers no press where the answer cannot open a document, or has no time to read its places by', () => {
     const places = links({ messageId: undefined })
 
     expect(places?.has('A')).toBe(true)
     expect(places?.open).toBeUndefined()
+    expect(links({ answeredAt: undefined })?.open).toBeUndefined()
   })
 })

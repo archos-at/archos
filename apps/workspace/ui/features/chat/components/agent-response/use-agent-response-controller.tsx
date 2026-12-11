@@ -109,8 +109,10 @@ export function useAgentResponseController({
   const cardMessageId = readOnly ? undefined : messageId
   const projectFacts = useProjectFacts(storeProjectId, projectProfile)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
-  const { links: places, fassung, closeFassung } = useAnswerPlaceLinks({
+  const answeredAt = useMemo(() => (timestamp === undefined ? undefined : new Date(timestamp)), [timestamp])
+  const { links: places, revisionPlace, closeRevisionPlace } = useAnswerPlaceLinks({
     messageId: cardMessageId,
+    answeredAt,
     cards,
     projectId,
     settled: !isStreaming,
@@ -555,8 +557,8 @@ export function useAgentResponseController({
     ) : null
 
   const viewerActionRow = !readOnly && messageId ? <ViewerActionRow messageId={messageId} /> : null
-  const placeDialog = fassung && (
-    <PagePlaceDialog place={fassung} open onOpenChange={(open) => (open ? undefined : closeFassung())} />
+  const placeDialog = revisionPlace && (
+    <PagePlaceDialog place={revisionPlace} open onOpenChange={(open) => (open ? undefined : closeRevisionPlace())} />
   )
 
   const retractionLine =

@@ -36,6 +36,17 @@ export function revisionSpans(revisions: readonly { id: string; versionNumber: n
   }))
 }
 
+export function currentRevisionOf<Row extends { id: string; versionNumber: number; state: string }>(
+  publishedVersionId: string | null,
+  rows: readonly Row[]
+): Row | null {
+  const published = rows.find((row) => row.id === publishedVersionId)
+  if (published) return published
+  let newest: Row | null = null
+  for (const row of rows) if (row.state === 'published' && (!newest || row.versionNumber > newest.versionNumber)) newest = row
+  return newest
+}
+
 export function spanAt(spans: readonly RevisionSpan[], at: Date): RevisionSpan | null {
   let found: RevisionSpan | null = spans[0] ?? null
   for (const span of spans) if (span.from.getTime() <= at.getTime()) found = span
