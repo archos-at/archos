@@ -11,14 +11,17 @@ import type { DocumentRoomCorrectionRow, DocumentRoomPageRow } from '@/lib/db/sc
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import type { DocumentReader } from '@/lib/documents/visibility'
+import type { DrawingCalibrationRow } from '@/lib/db/schema/drawing-calibrations'
 import { listDrawingCalibrations } from '@/lib/drawing-calibrations/repository'
 import { MAX_PAGE_CALIBRATIONS } from '@/lib/drawing-calibrations/wire'
 import { measureOnReadDocument } from '@/lib/drawing-tape/service'
 import { isTapeDocument, type MeasureResponse } from '@/lib/drawing-tape/wire'
 import { isUuid } from '@/lib/ids'
+import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { roomListFile, type RoomListFile } from './export'
-import { newRoom, outcomeOf, roomView, sameRoom, scaleStateOf } from './rooms'
+import { NO_ROOM_TOTALS, roomTotals } from './room-facts'
+import { newRoom, outcomeOf, roomView, sameRoom, scaleStateOf, type PeopleNames } from './rooms'
 import {
   claimRoomPage,
   correctionsToCarry,
@@ -81,18 +84,49 @@ async function openForRooms(session: AuthorizedSession, documentId: string, inte
   return opened
 }
 
-async function calibrationKey({ version, reader }: Opened, page: number): Promise<string> {
-  const rows = await listDrawingCalibrations({ ...version, page, status: 'active' }, reader, {
-    limit: MAX_PAGE_CALIBRATIONS + 1,
-    offset: 0,
-  })
+const MAX_DOCUMENT_CALIBRATIONS = 10_000
+
+type Calibration = Pick<DrawingCalibrationRow, 'id' | 'page' | 'scope'>
+
+/** The calibrations a page's areas stand on, as one key: the page's own and the document's, the oldest first. */
+function keyOf(rows: readonly Calibration[], page: number): string {
   return rows
+    .filter((row) => row.page === page || row.scope === 'document')
+    .slice(0, MAX_PAGE_CALIBRATIONS + 1)
     .map((row) => row.id)
     .sort()
     .join(',')
 }
 
-function pageView(row: DocumentRoomPageRow, rooms: readonly StoredRoom[], calibrations: string): RoomPageView {
+async function calibrationKey({ version, reader }: Opened, page: number): Promise<string> {
+  const rows = await listDrawingCalibrations({ ...version, page, status: 'active' }, reader, {
+    limit: MAX_PAGE_CALIBRATIONS + 1,
+    offset: 0,
+  })
+  return keyOf(rows, page)
+}
+
+async function documentCalibrations({ version, reader }: Opened): Promise<Calibration[]> {
+  return listDrawingCalibrations({ ...version, status: 'active' }, reader, {
+    limit: MAX_DOCUMENT_CALIBRATIONS,
+    offset: 0,
+  })
+}
+
+async function namesOf(
+  session: AuthorizedSession,
+  rooms: readonly StoredRoom[]
+): Promise<PeopleNames> {
+  if (!rooms.some((stored) => stored.correction)) return new Map()
+  return loadOrganizationDirectory(session.organizationId)
+}
+
+function pageView(
+  row: DocumentRoomPageRow,
+  rooms: readonly StoredRoom[],
+  calibrations: string,
+  names: PeopleNames
+): RoomPageView {
   return {
     page: row.page,
     state: row.state,
@@ -102,7 +136,9 @@ function pageView(row: DocumentRoomPageRow, rooms: readonly StoredRoom[], calibr
     capped: row.capped,
     reason: row.reason,
     readAt: row.readAt?.toISOString() ?? null,
-    rooms: rooms.filter((stored) => stored.room.pageId === row.id).map(roomView),
+    rooms: rooms
+      .filter((stored) => stored.room.pageId === row.id)
+      .map((stored) => roomView(stored, names)),
   }
 }
 
@@ -112,20 +148,27 @@ async function listed(
   page?: number,
   window: OffsetPage = { limit: MAX_PAGES, offset: 0 }
 ): Promise<RoomsListResponse> {
-  const [all, writable] = await Promise.all([
-    listRoomPages(opened.version, opened.reader, page),
+  const [all, writable, calibrations] = await Promise.all([
+    listRoomPages(opened.version, opened.reader),
     canWriteDocument(session, opened.doc.id),
+    documentCalibrations(opened),
   ])
-  const { rows: pages, nextCursor } = pageOfList(all, window)
-  const [rooms, keys] = await Promise.all([
-    listRoomsOfPages(opened.version, pages, opened.reader),
-    Promise.all(pages.map((row) => calibrationKey(opened, row.page))),
-  ])
+  const { rows: pages, nextCursor } = pageOfList(
+    all.filter((row) => page === undefined || row.page === page),
+    window
+  )
+  const read = all.filter((row) => row.state === 'read')
+  const wanted = [...new Map([...pages, ...read].map((row) => [row.id, row])).values()]
+  const rooms = await listRoomsOfPages(opened.version, wanted, opened.reader)
+  const names = await namesOf(session, rooms)
+  const view = (row: DocumentRoomPageRow) =>
+    pageView(row, rooms, keyOf(calibrations, row.page), names)
   return {
     versionId: opened.version.versionId,
     nextCursor,
     canCorrect: writable,
-    pages: pages.map((row, index) => pageView(row, rooms, keys[index])),
+    pages: pages.map(view),
+    totals: roomTotals(read.map(view)),
   }
 }
 
@@ -137,7 +180,14 @@ export async function listRooms(
   const query = listRoomsQuerySchema.parse(input)
   const window = offsetPageOf({ limit: query.limit ?? ROOM_PAGES_PER_ANSWER, cursor: query.cursor })
   const opened = await open(session, documentId, 'read')
-  if (!opened) return { versionId: null, nextCursor: null, canCorrect: false, pages: [] }
+  if (!opened)
+    return {
+      versionId: null,
+      nextCursor: null,
+      canCorrect: false,
+      pages: [],
+      totals: NO_ROOM_TOTALS,
+    }
   return listed(session, opened, query.page, window)
 }
 
@@ -307,8 +357,14 @@ export async function updateRoom(
     opened.reader
   )
   if (result === 'conflict') throw roomChanged()
-  corrected(session, opened, stored, 'corrected', await roomsOnPage(session, opened, stored.room.page))
-  return { room: roomView(result) }
+  corrected(
+    session,
+    opened,
+    stored,
+    'corrected',
+    await roomsOnPage(session, opened, stored.room.page)
+  )
+  return { room: roomView(result, await namesOf(session, [result])) }
 }
 
 export async function revertCorrection(
@@ -336,7 +392,7 @@ export async function revertCorrection(
   if (result === 'conflict') throw roomChanged()
   const after = await storedRoom(opened, roomId)
   corrected(session, opened, after, 'undone', await roomsOnPage(session, opened, after.room.page))
-  return { room: roomView(after) }
+  return { room: roomView(after, await namesOf(session, [after])) }
 }
 
 export async function exportRooms(

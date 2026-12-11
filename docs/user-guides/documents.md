@@ -806,13 +806,15 @@ corrected room, and the card says who corrected it, with „Rückgängig“. Whe
 room's printed stamp disagrees with the area, the card says so in plain ink:
 „Stempel 24,10 m² · weicht ab“. „Wie gemessen“ shows the range, the scale and
 where the outline came from. „Alle Räume“ on the card, and „Räume“ in Details,
-open the table of every room read, with the Summe (balconies and terraces apart,
-as Außenflächen, not in the sum) and „Als Excel“ for the room list; a row shows
-its room on the plan. Rooms answer only while no tool is in hand: with Messen or
+open the table of every room read; the count and the Summe cover every page read,
+not only those listed (balconies and terraces apart, as Außenflächen, not in the
+sum), and „Als Excel“ gives the room list. A row shows its room on the plan. Rooms answer only while no tool is in hand: with Messen or
 Anmerkung taken, the pointer is the tool's. A „≈“ before a room's area says the
 scale is in doubt; „Maßstab prüfen“ above the plan then also says what the room
-stamps fit, such as „Plankopf 1:100 · Raumstempel passen zu 1:101,3“. Setting
-the scale still takes a length you know. Escape closes the room's card.
+stamps fit, such as „Plankopf 1:100 · Raumstempel passen zu 1:101,3“; while it
+names that scale, the cards leave out „weicht ab“. „Maßstab festlegen“ there takes
+Messen in hand, since setting the scale still takes a length you know. Escape
+closes the room's card and gives the focus back to the row that opened it.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

@@ -7,19 +7,35 @@ import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-grou
 import { useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { cn } from '@/lib/utils'
-import { inDoubt, roomsTally, roomTitle, stampOf, type RoomLine } from '../../lib/plan-rooms'
+import {
+  inDoubt,
+  roomLines,
+  roomTitle,
+  stampOf,
+  type RoomLine,
+  type RoomWords,
+} from '../../lib/plan-rooms'
 import { useAreaText, useRoomWords } from './plan-rooms'
 import type { PlanRooms } from './use-plan-rooms'
 
 const PAGE_NOTES = { failed: 'table.failed', scan: 'table.scan', too_dense: 'table.tooDense', reading: 'table.reading' } as const
 
-/** „Räume“ in Details: the count and sum once rooms were read, and the table behind „Alle Räume“. */
-export function RoomsDetails({ rooms, className }: { rooms: PlanRooms; className?: string }): JSX.Element | null {
+type AreaText = (value: number, doubt: boolean) => string
+
+const anyDoubt = (rooms: PlanRooms) => rooms.pages.some((page) => inDoubt(rooms.doubtOn(page.page)))
+
+/** „Räume“ in Details: the count and sum of every page read, and the table behind „Alle Räume“. */
+export function RoomsDetails({
+  rooms,
+  className,
+}: {
+  rooms: PlanRooms
+  className?: string
+}): JSX.Element | null {
   const t = useTranslations(documentRoomsCopy)
   const areaText = useAreaText()
-  const tally = roomsTally(rooms.pages)
-  if (!rooms.enabled || tally.lines.length === 0) return null
-  const doubt = rooms.pages.some((page) => inDoubt(rooms.doubtOn(page.page)))
+  const { totals } = rooms
+  if (!rooms.enabled || totals.rooms === 0) return null
   const { open } = rooms.table
   return (
     <InspectorSection
@@ -41,50 +57,82 @@ export function RoomsDetails({ rooms, className }: { rooms: PlanRooms; className
       }
     >
       <InspectorGroup>
-        <p className="text-meta text-muted-foreground px-3 py-2 tabular-nums" data-testid="rooms-details-summary">
-          {t('table.summary', { count: tally.lines.length, sum: areaText(tally.sum, doubt) })}
+        <p
+          className="text-meta text-muted-foreground px-3 py-2 tabular-nums"
+          data-testid="rooms-details-summary"
+        >
+          {t('table.summary', { count: totals.rooms, sum: areaText(totals.sum, anyDoubt(rooms)) })}
         </p>
-        {open && <RoomsTable rooms={rooms} />}
+        {open && <RoomsTable rooms={rooms} areaText={areaText} />}
       </InspectorGroup>
     </InspectorSection>
   )
 }
 
-export function RoomsTable({ rooms }: { rooms: PlanRooms }): JSX.Element {
+function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText }): JSX.Element {
   const t = useTranslations(documentRoomsCopy)
-  const areaText = useAreaText()
-  const tally = roomsTally(rooms.pages)
-  const doubt = rooms.pages.some((page) => inDoubt(rooms.doubtOn(page.page)))
-  const severalPages = new Set(tally.lines.map((line) => line.page.page)).size > 1
-  const inside = tally.lines.filter((line) => !line.outdoor)
-  const outdoor = tally.lines.filter((line) => line.outdoor)
+  const words = useRoomWords()
+  const { totals } = rooms
+  const lines = roomLines(rooms.pages)
+  const doubt = anyDoubt(rooms)
+  const shownPages = new Set(lines.map((line) => line.page.page)).size
+  const inside = lines.filter((line) => !line.outdoor)
+  const outdoor = lines.filter((line) => line.outdoor)
   const notes = rooms.pages.filter((page) => page.state !== 'read' || page.stale)
+  const row = (line: RoomLine, pageHead: boolean) => (
+    <RoomRow
+      key={line.room.id}
+      line={line}
+      rooms={rooms}
+      pageHead={pageHead}
+      areaText={areaText}
+      words={words}
+    />
+  )
   return (
     <div data-testid="rooms-table" className="border-base flex flex-col border-t">
+      {rooms.table.more && (
+        <p className="text-meta text-muted-foreground px-3 pt-2" data-testid="rooms-table-covers">
+          {t('table.covers', { shown: shownPages, count: totals.pages })}
+        </p>
+      )}
       <ul aria-label={t('table.title')} className="flex flex-col">
-        {inside.map((line, at) => (
-          <RoomRow key={line.room.id} line={line} rooms={rooms} pageHead={severalPages && line.page.page !== inside[at - 1]?.page.page} />
-        ))}
+        {inside.map((line, at) =>
+          row(line, shownPages > 1 && line.page.page !== inside[at - 1]?.page.page)
+        )}
       </ul>
       <p className="border-base text-name flex items-baseline gap-2 border-t px-3 py-2" data-testid="rooms-table-sum">
         <span className="flex-1 font-medium">{t('table.sum')}</span>
-        <span className="font-medium tabular-nums">{areaText(tally.sum, doubt)}</span>
+        <span className="font-medium tabular-nums">{areaText(totals.sum, doubt)}</span>
       </p>
-      {tally.withoutArea > 0 && (
-        <p className="text-meta text-muted-foreground px-3 pb-2" data-testid="rooms-table-without-area">
-          {t('table.withoutArea', { count: tally.withoutArea })}
+      {totals.withoutArea > 0 && (
+        <p
+          className="text-meta text-muted-foreground px-3 pb-2"
+          data-testid="rooms-table-without-area"
+        >
+          {t('table.withoutArea', { count: totals.withoutArea })}
         </p>
       )}
-      {outdoor.length > 0 && (
+      {totals.stamps > 0 && (
+        <p
+          className="text-meta text-muted-foreground px-3 pb-2 tabular-nums"
+          data-testid="rooms-table-stamps-fit"
+        >
+          {t('card.stampsFit', { fit: totals.stampsFit, count: totals.stamps })}
+        </p>
+      )}
+      {(outdoor.length > 0 || totals.outdoorSum > 0) && (
         <>
           <p className="border-base text-meta text-muted-foreground flex items-baseline gap-2 border-t px-3 pt-2">
             <span className="text-foreground flex-1 font-medium">{t('table.outdoor')}</span>
-            <span className="tabular-nums">{`${areaText(tally.outdoorSum, doubt)} · ${t('table.outdoorNote')}`}</span>
+            <span className="tabular-nums">{`${areaText(totals.outdoorSum, doubt)} · ${t('table.outdoorNote')}`}</span>
           </p>
-          <ul aria-label={t('table.outdoor')} className="flex flex-col" data-testid="rooms-table-outdoor">
-            {outdoor.map((line) => (
-              <RoomRow key={line.room.id} line={line} rooms={rooms} pageHead={false} />
-            ))}
+          <ul
+            aria-label={t('table.outdoor')}
+            className="flex flex-col"
+            data-testid="rooms-table-outdoor"
+          >
+            {outdoor.map((line) => row(line, false))}
           </ul>
         </>
       )}
@@ -125,14 +173,24 @@ export function RoomsTable({ rooms }: { rooms: PlanRooms }): JSX.Element {
   )
 }
 
-function RoomRow({ line, rooms, pageHead }: { line: RoomLine; rooms: PlanRooms; pageHead: boolean }): JSX.Element {
+function RoomRow({
+  line,
+  rooms,
+  pageHead,
+  areaText,
+  words,
+}: {
+  line: RoomLine
+  rooms: PlanRooms
+  pageHead: boolean
+  areaText: AreaText
+  words: RoomWords
+}): JSX.Element {
   const t = useTranslations(documentRoomsCopy)
-  const words = useRoomWords()
-  const areaText = useAreaText()
   const { room, page, index, area } = line
-  const stamp = area === null ? null : stampOf(room)
+  const scale = rooms.doubtOn(page.page)
+  const stamp = area === null || scale.kind === 'stamps' ? null : stampOf(room)
   const chosen = rooms.selected?.id === room.id
-  const doubt = inDoubt(rooms.doubtOn(page.page))
   return (
     <li>
       {pageHead && <p className="text-meta text-muted-foreground px-3 pt-2">{t('table.page', { page: page.page })}</p>}
@@ -141,7 +199,7 @@ function RoomRow({ line, rooms, pageHead }: { line: RoomLine; rooms: PlanRooms; 
         aria-current={chosen || undefined}
         data-testid="rooms-table-row"
         data-attr="rooms-table-row"
-        onClick={() => rooms.show(room)}
+        onClick={(event) => rooms.show(room, event.currentTarget)}
         className={cn(
           'hover:bg-hover flex w-full flex-col px-3 py-1.5 text-left pointer-coarse:min-h-11',
           chosen && 'bg-selected'
@@ -150,7 +208,7 @@ function RoomRow({ line, rooms, pageHead }: { line: RoomLine; rooms: PlanRooms; 
         <span className="text-name flex w-full items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate">{roomTitle(room, index, words)}</span>
           <span className={cn('shrink-0 tabular-nums', area === null && 'text-muted-foreground')}>
-            {area === null ? '–' : areaText(area, doubt)}
+            {area === null ? '–' : areaText(area, inDoubt(scale))}
           </span>
         </span>
         {stamp?.differs && (

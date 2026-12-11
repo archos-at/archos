@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
-import { areaWhileMoving, roomAt, roomsTally, roomTitle, scaleDoubt, stampOf, type Place } from './plan-rooms'
+import {
+  areaWhileMoving,
+  roomAt,
+  roomLines,
+  roomTitle,
+  scaleDoubt,
+  stampOf,
+  type Place,
+} from './plan-rooms'
 
 const square = (x: number, y: number, size: number): [number, number][] => [
   [x, y],
@@ -96,22 +104,21 @@ describe('scaleDoubt', () => {
   })
 })
 
-describe('roomsTally', () => {
-  it('sums the rooms read, keeps outdoor areas apart, and counts rooms without an area', () => {
-    const tally = roomsTally([
+describe('roomLines', () => {
+  it('lists the rooms of the pages read, with no area on a page whose scale changed', () => {
+    const lines = roomLines([
       page([
         room({ measurement: measurement(20) }),
         room({ id: 'room-2', use: 'balcony', measurement: measurement(6) }),
-        room({ id: 'room-3', name: 'Loggia', measurement: measurement(4) }),
-        room({ id: 'room-4', points: [], measurement: null }),
       ]),
       page([room({ id: 'room-5', page: 2, measurement: measurement(11) })], { page: 2, stale: true }),
       page([room({ id: 'room-6', page: 3 })], { page: 3, state: 'reading' }),
     ])
-    expect(tally.lines.map((line) => line.room.id)).toEqual(['room-1', 'room-2', 'room-3', 'room-4', 'room-5'])
-    expect(tally.sum).toBe(20)
-    expect(tally.outdoorSum).toBe(10)
-    expect(tally.withoutArea).toBe(2)
+    expect(lines.map((line) => [line.room.id, line.area, line.outdoor])).toEqual([
+      ['room-1', 20, false],
+      ['room-2', 6, true],
+      ['room-5', null, false],
+    ])
   })
 })
 

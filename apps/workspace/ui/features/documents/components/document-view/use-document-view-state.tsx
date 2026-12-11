@@ -196,7 +196,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     enabled: reviewEnabled && review.load === 'ready' && review.canMeasure && review.revisions.isCurrent,
     review,
     calibrations: calibration.calibrations,
-    people: calibration,
+    me: review.me,
     narrow,
     details: setDetailsOpen,
     planFocus: plan.focus,

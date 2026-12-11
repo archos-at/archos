@@ -277,6 +277,7 @@ export function ScaleControl({
   chip = false,
   label,
   lead = null,
+  onSet,
 }: {
   calibration: ReviewCalibration
   page: number
@@ -285,6 +286,8 @@ export function ScaleControl({
   chip?: boolean
   label?: string
   lead?: ReactNode
+  /** How „Maßstab festlegen“ starts; null leaves it out. By default it starts on this page. */
+  onSet?: ((page: number) => void) | null
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -310,6 +313,7 @@ export function ScaleControl({
         open={calibration.open && !docked}
         onOpenChange={(next) => {
           if (next || !calibration.setting) calibration.setOpen(next)
+          if (!next && !calibration.setting) calibration.cancel()
         }}
         modal={false}
       >
@@ -384,14 +388,14 @@ export function ScaleControl({
                       {t('review.measure.scale.none')}
                     </p>
                   )}
-                  {calibration.canCalibrate ? (
+                  {onSet === null ? null : calibration.canCalibrate ? (
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
                       className="self-start"
                       data-testid="calibration-start"
-                      onClick={() => calibration.beginSetting(page)}
+                      onClick={() => (onSet ?? calibration.beginSetting)(page)}
                     >
                       {t('review.measure.scale.set')}
                     </Button>

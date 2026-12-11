@@ -18,6 +18,7 @@ import { MEASURE_PROVISIONAL_SIGN, measureLabelClass } from '@/components/ui/mea
 import { useLocale, useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { countedArea, roomTotals } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
 import { cn } from '@/lib/utils'
 import type { SheetTape } from '../../hooks/use-sheet-tape'
@@ -57,6 +58,7 @@ interface Drag {
   points: [number, number][]
   at: Place
   touch: boolean
+  pointerId: number | null
 }
 
 const shares = (points: readonly Place[]): string => points.map(([x, y]) => `${x},${y}`).join(' ')
@@ -84,8 +86,6 @@ export function useAreaText(): (value: number, doubt: boolean) => string {
     }
   }, [locale, t])
 }
-
-const areaOf = (room: RoomView, page: RoomPageView): number | null => (page.stale ? null : (room.measurement?.value ?? null))
 
 function useLayerSize(layer: RefObject<HTMLDivElement | null>): Size {
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })
@@ -127,7 +127,7 @@ function usePaperPointer(
       return point ? roomAt(latest.current.rooms, [point.x, point.y]) : null
     }
     const move = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return
+      if (event.pointerType === 'touch' || event.buttons !== 0) return
       if (frame !== null) cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         frame = null
@@ -239,7 +239,7 @@ function RestedRoom({ room, page, index, rooms }: { room: RoomView; page: RoomPa
   const t = useTranslations(documentRoomsCopy)
   const words = useRoomWords()
   const areaText = useAreaText()
-  const area = areaOf(room, page)
+  const area = countedArea(room, page)
   const name = roomTitle(room, index, words)
   const [x, y] = roomChipAt(room.points, room.labelAt, room.stamp.length)
   return (
@@ -295,17 +295,17 @@ function SelectedRoom({
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture?.(event.pointerId)
-    setDrag({ index: corner, points: withCorner(room.points, corner, room.points[corner]), at: room.points[corner], touch: event.pointerType !== 'mouse' })
+    setDrag({ index: corner, points: withCorner(room.points, corner, room.points[corner]), at: room.points[corner], touch: event.pointerType !== 'mouse', pointerId: event.pointerId })
   }
   const follow = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!drag || !layer.current) return
+    if (!drag || drag.pointerId !== event.pointerId || event.buttons === 0 || !layer.current) return
     const point = pointIn(layer.current, event)
     if (!point) return
     const to = snapped([point.x, point.y])
     setDrag({ ...drag, points: withCorner(drag.points, drag.index, to), at: to })
   }
   const finish = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!drag) return
+    if (!drag || drag.pointerId !== event.pointerId) return
     const moved = drag.points.some(([x, y], corner) => x !== room.points[corner][0] || y !== room.points[corner][1])
     setDrag(null)
     if (event.type === 'pointerup' && moved) rooms.correct(room, drag.points)
@@ -313,13 +313,14 @@ function SelectedRoom({
   const nudge = (corner: number, event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const steps: Record<string, Place> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
     const step = steps[event.key]
+    if (drag && drag.pointerId !== null) return
     if (step && editable && !saving && size.width > 0) {
       event.preventDefault()
       event.stopPropagation()
       const px = event.shiftKey ? KEY_STEP_FAR_PX : KEY_STEP_PX
       const from = drag?.index === corner ? drag.points : room.points
       const to: Place = [onPage(from[corner][0] + (step[0] * px) / size.width), onPage(from[corner][1] + (step[1] * px) / size.height)]
-      setDrag({ index: corner, points: withCorner(from, corner, to), at: to, touch: false })
+      setDrag({ index: corner, points: withCorner(from, corner, to), at: to, touch: false, pointerId: null })
       return
     }
     if (!drag) return
@@ -353,6 +354,9 @@ function SelectedRoom({
             onPointerUp={finish}
             onPointerCancel={finish}
             onKeyDown={(event) => nudge(corner, event)}
+            onBlur={() => {
+              if (drag?.pointerId === null) setDrag(null)
+            }}
             className={cn(
               'group/corner pointer-events-auto absolute z-30 flex size-5 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full outline-none pointer-coarse:size-11',
               drag?.index === corner ? 'cursor-grabbing' : 'cursor-grab'
@@ -463,8 +467,9 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
   const words = useRoomWords()
   const areaText = useAreaText()
   const [measured, setMeasured] = useState(false)
-  const doubt = inDoubt(rooms.doubtOn(page.page))
-  const area = areaOf(room, page)
+  const scale = rooms.doubtOn(page.page)
+  const doubt = inDoubt(scale)
+  const area = countedArea(room, page)
   const name = roomTitle(room, index, words)
   const stamp = area === null ? null : stampOf(room)
   const who = rooms.correctedBy(room)
@@ -493,13 +498,13 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
           type="button"
           aria-label={t('card.close')}
           data-testid="plan-room-close"
-          onClick={() => rooms.select(null)}
+          onClick={rooms.close}
           className="text-muted-foreground hover:text-foreground hover:bg-hover -mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-full pointer-coarse:size-11"
         >
           <X className="size-3.5" aria-hidden />
         </button>
       </div>
-      {stamp?.differs && (
+      {stamp?.differs && scale.kind !== 'stamps' && (
         <p className="text-meta text-foreground tabular-nums" data-testid="plan-room-stamp">
           {t('card.stamp', { area: stamp.text })}
           {' · '}
@@ -511,9 +516,22 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
           {missing}
         </p>
       )}
+      {room.stampsInside >= 2 && (
+        <p className="text-meta text-muted-foreground" data-testid="plan-room-stamps-inside">
+          {room.stampsInside === 2 ? t('card.twoStamps') : t('card.stampsInside', { count: room.stampsInside })}
+        </p>
+      )}
       {who && (
         <p className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-1.5" data-testid="plan-room-corrected">
-          <span>{who === 'carried' ? t('card.carried') : who === 'you' ? t('card.correctedByYou') : t('card.correctedBy', { name: who })}</span>
+          <span>
+            {who.kind === 'carried'
+              ? t('card.carried')
+              : who.kind === 'you'
+                ? t('card.correctedByYou')
+                : who.kind === 'named'
+                  ? t('card.correctedBy', { name: who.name })
+                  : t('card.corrected')}
+          </span>
           {rooms.canCorrect && (
             <button
               type="button"
@@ -562,9 +580,11 @@ function HowMeasured({ room, page, locale }: { room: RoomView; page: RoomPageVie
   const reading = room.measurement
   if (!reading) return null
   const outline = room.alternative.length > 0 ? t('card.outline.doubt') : room.method ? t(`card.outline.${room.method}`) : null
+  const { stamps, stampsFit } = roomTotals([page])
   return (
     <div className="text-meta text-muted-foreground flex flex-col gap-0.5 tabular-nums" data-testid="plan-room-measured">
       {!page.stale && <p>{t('card.interval', { low: areaText(reading.low, false), high: areaText(reading.high, false) })}</p>}
+      {stamps > 0 && <p data-testid="plan-room-stamps-fit">{t('card.stampsFit', { fit: stampsFit, count: stamps })}</p>}
       {reading.scaleRatio !== null && (
         <p>{t('card.scale', { ratio: formatScaleRatio(reading.scaleRatio, locale), state: t(`card.scaleStates.${reading.scaleState}`) })}</p>
       )}

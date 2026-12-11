@@ -89,7 +89,15 @@ describe('the room list', () => {
       list([
         page([
           room({ measurement: measurement(26.3), method: 'weights', alternative: SQUARE }),
-          room({ correction: { id: 'c', by: 'user_1', at: '2026-12-10T10:00:00.000Z', carried: false } }),
+          room({
+            correction: {
+              id: 'c',
+              by: 'user_1',
+              byName: null,
+              at: '2026-12-10T10:00:00.000Z',
+              carried: false,
+            },
+          }),
           room({
             points: [],
             measurement: null,

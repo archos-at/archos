@@ -14,28 +14,40 @@ import {
   roomsExportHref,
   RoomsRequestError,
 } from '@/lib/document-rooms/client'
-import type { RoomPageView, RoomsListResponse, RoomView } from '@/lib/document-rooms/wire'
+import { NO_ROOM_TOTALS } from '@/lib/document-rooms/room-facts'
+import type {
+  RoomPageView,
+  RoomsListResponse,
+  RoomTotals,
+  RoomView,
+} from '@/lib/document-rooms/wire'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { boundsOf, scaleDoubt, type ScaleDoubt } from '../../lib/plan-rooms'
 import type { PlanFocus } from './use-plan-marks'
 
 const POLL_MS = 3000
 const POLL_TRIES = 40
+const SEE_AFTER_MS = 400
 const TABLE_PAGES = 20
 const SURE: ScaleDoubt = { kind: 'sure' }
 
 export type RoomOpenedFrom = 'plan' | 'table' | 'details'
 type TableFrom = 'card' | 'details'
 
+export type RoomCorrector =
+  { kind: 'you' } | { kind: 'carried' } | { kind: 'named'; name: string } | { kind: 'unnamed' }
+
 export interface PlanRooms {
   enabled: boolean
   canCorrect: boolean
   pages: readonly RoomPageView[]
+  totals: RoomTotals
   pageOf: (page: number) => RoomPageView | null
   see: (page: number) => void
   selected: RoomView | null
   select: (room: RoomView | null) => void
-  show: (room: RoomView) => void
+  close: () => void
+  show: (room: RoomView, row?: HTMLElement | null) => void
   focus: PlanFocus | null
   saving: string | null
   correct: (room: RoomView, points: [number, number][]) => void
@@ -48,7 +60,7 @@ export interface PlanRooms {
   loadMore: () => void
   exporting: boolean
   exportList: () => void
-  correctedBy: (room: RoomView) => 'you' | 'carried' | string | null
+  correctedBy: (room: RoomView) => RoomCorrector | null
   stepBack: () => boolean
 }
 
@@ -61,7 +73,7 @@ export function usePlanRooms({
   enabled,
   review,
   calibrations,
-  people,
+  me,
   narrow,
   details,
   planFocus,
@@ -70,13 +82,14 @@ export function usePlanRooms({
   enabled: boolean
   review: Reviewing
   calibrations: readonly { id: string }[]
-  people: { me: string | null; nameOf: (userId: string) => string | null }
+  me: string | null
   narrow: boolean
   details: (open: boolean) => void
   planFocus: PlanFocus | null
 }): PlanRooms {
   const t = useTranslations(documentRoomsCopy)
   const [pages, setPages] = useState<ReadonlyMap<number, RoomPageView>>(new Map())
+  const [totals, setTotals] = useState<RoomTotals>(NO_ROOM_TOTALS)
   const [canCorrect, setCanCorrect] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<PlanFocus | null>(null)
@@ -88,7 +101,10 @@ export function usePlanRooms({
   const [exporting, setExporting] = useState(false)
   const version = useRef<string | null>(null)
   const seen = useRef(new Set<number>())
+  const settling = useRef(new Set<number>())
   const lastSeen = useRef<number | null>(null)
+  const seeing = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const returnTo = useRef<HTMLElement | null>(null)
   const controller = useRef<AbortController | null>(null)
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
 
@@ -97,10 +113,15 @@ export function usePlanRooms({
     controller.current = new AbortController()
     timers.current.forEach(clearTimeout)
     timers.current.clear()
+    if (seeing.current) clearTimeout(seeing.current)
+    seeing.current = null
     seen.current = new Set()
+    settling.current = new Set()
     lastSeen.current = null
     version.current = null
+    returnTo.current = null
     setPages(new Map())
+    setTotals(NO_ROOM_TOTALS)
     setSelectedId(null)
     setFocus(null)
     setTableOpen(false)
@@ -113,11 +134,13 @@ export function usePlanRooms({
     return () => {
       running?.abort()
       pending.forEach(clearTimeout)
+      if (seeing.current) clearTimeout(seeing.current)
     }
   }, [documentId, reset])
 
   const take = useCallback((answer: RoomsListResponse) => {
     setCanCorrect(answer.canCorrect)
+    setTotals(answer.totals)
     setPages((current) => {
       const fresh = answer.versionId !== version.current
       version.current = answer.versionId
@@ -130,6 +153,7 @@ export function usePlanRooms({
   const settle = useCallback(
     async (page: number, tries = 0): Promise<void> => {
       const signal = controller.current?.signal
+      settling.current.add(page)
       try {
         const listed = await listRoomPages(documentId, { page }, { signal })
         if (listed.versionId === null) return
@@ -140,13 +164,17 @@ export function usePlanRooms({
           take(read)
           view = read.pages.find((shown) => shown.page === page) ?? null
         }
-        if (view?.state !== 'reading' || tries >= POLL_TRIES) return
+        if (view?.state !== 'reading' || tries >= POLL_TRIES) {
+          settling.current.delete(page)
+          return
+        }
         const timer = setTimeout(() => {
           timers.current.delete(timer)
           void settle(page, tries + 1)
         }, POLL_MS)
         timers.current.add(timer)
       } catch (error) {
+        settling.current.delete(page)
         if (!aborted(error)) seen.current.delete(page)
       }
     },
@@ -156,9 +184,16 @@ export function usePlanRooms({
   const see = useCallback(
     (page: number) => {
       lastSeen.current = page
-      if (!enabled || seen.current.has(page)) return
-      seen.current.add(page)
-      void settle(page)
+      if (seeing.current) clearTimeout(seeing.current)
+      seeing.current = null
+      if (!enabled) return
+      seeing.current = setTimeout(() => {
+        seeing.current = null
+        if (lastSeen.current !== page || seen.current.has(page) || settling.current.has(page))
+          return
+        seen.current.add(page)
+        void settle(page)
+      }, SEE_AFTER_MS)
     },
     [enabled, settle]
   )
@@ -196,6 +231,18 @@ export function usePlanRooms({
     setFocus(null)
   }, [planFocusKey])
 
+  const giveFocusBack = useCallback(() => {
+    const row = returnTo.current
+    returnTo.current = null
+    if (row?.isConnected) {
+      row.focus()
+      return
+    }
+    const active = document.activeElement
+    const view = active instanceof Element ? active.closest('[data-testid="document-view"]') : null
+    ;(view ?? document).querySelector<HTMLElement>('[data-testid="pdf-scroll"]')?.focus()
+  }, [])
+
   const opened = useCallback(
     (room: RoomView, from: RoomOpenedFrom) => {
       setDraft(null)
@@ -209,12 +256,20 @@ export function usePlanRooms({
   const select = useCallback(
     (room: RoomView | null) => {
       if (!room) setSelectedId(null)
-      else if (room.id !== selectedId) opened(room, 'plan')
+      else if (room.id !== selectedId) {
+        returnTo.current = null
+        opened(room, 'plan')
+      }
     },
     [opened, selectedId]
   )
+  const close = useCallback(() => {
+    setSelectedId(null)
+    giveFocusBack()
+  }, [giveFocusBack])
   const show = useCallback(
-    (room: RoomView) => {
+    (room: RoomView, row: HTMLElement | null = null) => {
+      returnTo.current = row
       opened(room, tableFrom === 'card' ? 'table' : 'details')
       if (room.points.length >= 3) {
         const { x, y, w, h } = boundsOf(room.points)
@@ -244,6 +299,7 @@ export function usePlanRooms({
   const refused = useCallback(
     async (room: RoomView, error: unknown, failed: string) => {
       if (error instanceof RoomsRequestError && error.status === 409) {
+        replace(room)
         toast(t('card.changed'))
         await reload(room.page)
         return
@@ -317,30 +373,33 @@ export function usePlanRooms({
   const doubts = useMemo(() => new Map(list.map((page) => [page.page, scaleDoubt(page.rooms)] as const)), [list])
   const doubtOn = useCallback((page: number) => doubts.get(page) ?? SURE, [doubts])
 
-  const { me, nameOf } = people
   const correctedBy = useCallback(
-    (room: RoomView) => {
-      if (!room.correction) return null
-      if (room.correction.carried) return 'carried'
-      return room.correction.by === me ? 'you' : nameOf(room.correction.by)
+    (room: RoomView): RoomCorrector | null => {
+      const { correction } = room
+      if (!correction) return null
+      if (correction.carried) return { kind: 'carried' }
+      if (correction.by === me) return { kind: 'you' }
+      return correction.byName ? { kind: 'named', name: correction.byName } : { kind: 'unnamed' }
     },
-    [me, nameOf]
+    [me]
   )
 
   const stepBack = useCallback((): boolean => {
     if (!selectedId) return false
-    setSelectedId(null)
+    close()
     return true
-  }, [selectedId])
+  }, [close, selectedId])
 
   return {
     enabled,
     canCorrect,
     pages: list,
+    totals,
     pageOf,
     see,
     selected,
     select,
+    close,
     show,
     focus,
     saving,

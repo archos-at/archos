@@ -163,7 +163,12 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
           ) : (
-            <RoomsScaleLine rooms={rooms} page={viewPage} calibration={calibration} />
+            <RoomsScaleLine
+              rooms={rooms}
+              page={viewPage}
+              calibration={calibration}
+              tool={state.planTools.has('measure') ? plan : null}
+            />
           )
         }
         className="size-full"

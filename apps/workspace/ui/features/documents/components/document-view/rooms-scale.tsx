@@ -32,20 +32,35 @@ export function ScaleSuggestion({ doubt }: { doubt: ScaleDoubt }): JSX.Element |
   )
 }
 
-/** The plan's one line while a room's area is shown and its scale is in doubt. */
+export interface ScaleTool {
+  inHand: string | null
+  arm: (tool: 'measure') => void
+}
+
+/** The plan's one line while a room's area is shown and its scale is in doubt, or the page has no scale at all. */
 export function RoomsScaleLine({
   rooms,
   page,
   calibration,
+  tool,
 }: {
   rooms: PlanRooms
   page: number
   calibration: ReviewCalibration
+  /** Null where Messen is not offered (a phone): the line then only says what it found. */
+  tool: ScaleTool | null
 }): JSX.Element | null {
   const files = useTranslations(filesCopy)
   const shownPage = rooms.selected?.page ?? page
   const doubt = rooms.doubtOn(shownPage)
-  if (!rooms.valueShown || !inDoubt(doubt) || !(calibration.shown || calibration.loading)) return null
+  const asked = rooms.valueShown || (doubt.kind === 'none' && rooms.selected !== null)
+  if (!asked || !inDoubt(doubt) || !(calibration.shown || calibration.loading)) return null
+  const set = tool
+    ? (at: number) => {
+        if (tool.inHand !== 'measure') tool.arm('measure')
+        calibration.beginSetting(at)
+      }
+    : null
   return (
     <FloatingToolbar className="pointer-events-auto" data-testid="plan-rooms-scale-line">
       <ScaleControl
@@ -53,6 +68,7 @@ export function RoomsScaleLine({
         page={shownPage}
         label={files('review.measure.checkScale')}
         lead={<ScaleSuggestion doubt={doubt} />}
+        onSet={set}
       />
     </FloatingToolbar>
   )

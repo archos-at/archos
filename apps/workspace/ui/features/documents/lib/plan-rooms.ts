@@ -1,4 +1,4 @@
-import { outdoor, printedArea, stampAgrees } from '@/lib/document-rooms/room-facts'
+import { countedArea, outdoor, printedArea, stampAgrees } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
 
 export type Place = readonly [number, number]
@@ -90,15 +90,8 @@ export interface RoomLine {
   area: number | null
 }
 
-export interface RoomsTally {
-  lines: RoomLine[]
-  sum: number
-  outdoorSum: number
-  withoutArea: number
-}
-
-export function roomsTally(pages: readonly RoomPageView[]): RoomsTally {
-  const lines = pages
+export function roomLines(pages: readonly RoomPageView[]): RoomLine[] {
+  return pages
     .filter((page) => page.state === 'read')
     .flatMap((page) =>
       page.rooms.map((room, index) => ({
@@ -106,16 +99,9 @@ export function roomsTally(pages: readonly RoomPageView[]): RoomsTally {
         page,
         index,
         outdoor: outdoor(room),
-        area: page.stale ? null : (room.measurement?.value ?? null),
+        area: countedArea(room, page),
       }))
     )
-  const total = (picked: RoomLine[]) => picked.reduce((sum, line) => sum + (line.area ?? 0), 0)
-  return {
-    lines,
-    sum: total(lines.filter((line) => !line.outdoor)),
-    outdoorSum: total(lines.filter((line) => line.outdoor)),
-    withoutArea: lines.filter((line) => line.area === null).length,
-  }
 }
 
 export type ScaleDoubt =

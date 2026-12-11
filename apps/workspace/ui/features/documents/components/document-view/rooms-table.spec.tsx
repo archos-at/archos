@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@/test-utils'
+import { BATH, KITCHEN, LIVING, open, planWithRooms, room, serve } from './plan-rooms.fixtures'
+
+const capture = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics/posthog')>()),
+  capturePosthog: capture,
+}))
+const download = vi.hoisted(() => vi.fn(async () => ({ saved: true as const })))
+vi.mock('@/lib/browser-download', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/browser-download')>()),
+  downloadFetched: download,
+}))
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
+
+beforeEach(() => {
+  capture.mockReset()
+  download.mockClear()
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+async function details(): Promise<HTMLElement> {
+  fireEvent.click(screen.getByRole('button', { name: 'open details' }))
+  return screen.findByTestId('details')
+}
+
+describe('„All rooms“', () => {
+  it('opens from the card as the table in Details, with its total, how the stamps fit, and the Excel export', async () => {
+    const sent = serve([KITCHEN, LIVING, BATH])
+    const sheet = await planWithRooms()
+    await open(sheet, 0.25, 0.25)
+    fireEvent.click(screen.getByRole('button', { name: 'All rooms' }))
+
+    const panel = await screen.findByTestId('details')
+    expect(within(panel).getByTestId('rooms-details-summary')).toHaveTextContent(
+      '3 rooms · 61.70 m²'
+    )
+    const table = await within(panel).findByTestId('rooms-table')
+    expect(within(table).getAllByTestId('rooms-table-row')).toHaveLength(3)
+    expect(within(table).getByTestId('rooms-table-sum')).toHaveTextContent(/^Total\s*61\.70 m²$/)
+    expect(within(table).getByTestId('rooms-table-stamps-fit')).toHaveTextContent(
+      'Fits 2 of 2 room stamps'
+    )
+    expect(sent.some((call) => call.url === '/api/documents/doc-1/rooms?limit=20')).toBe(true)
+
+    const excel = within(table).getByRole('button', { name: 'As Excel' })
+    fireEvent.click(excel)
+    expect(download).toHaveBeenCalledWith('/api/documents/doc-1/rooms/export', 'rooms.xlsx')
+    await waitFor(() => expect(excel).toBeEnabled())
+  })
+
+  it('opens the same table from its row in Details', async () => {
+    serve([KITCHEN, LIVING, BATH])
+    await planWithRooms()
+    const panel = await details()
+    fireEvent.click(
+      await within(panel).findByRole('button', { name: 'All rooms' }, { timeout: 3000 })
+    )
+    expect(await within(panel).findByTestId('rooms-table')).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'As Excel' })).toBeInTheDocument()
+  })
+
+  it('shows a row’s room on the plan, says so every time, and gives the focus back to the row when the card closes', async () => {
+    serve([KITCHEN, LIVING, BATH])
+    await planWithRooms()
+    const panel = await details()
+    fireEvent.click(
+      await within(panel).findByRole('button', { name: 'All rooms' }, { timeout: 3000 })
+    )
+    const table = await within(panel).findByTestId('rooms-table')
+    const row = within(table).getAllByTestId('rooms-table-row')[1]
+
+    row.focus()
+    fireEvent.click(row)
+    fireEvent.click(row)
+    const card = screen.getByTestId('plan-room-card')
+    expect(card).toHaveTextContent('1.02 Wohnen')
+    expect(row).toHaveAttribute('aria-current', 'true')
+    expect(capture.mock.calls.filter(([event]) => event === 'document_room_opened')).toEqual([
+      ['document_room_opened', { from: 'details', document_id: 'doc-1', page: 1 }],
+      ['document_room_opened', { from: 'details', document_id: 'doc-1', page: 1 }],
+    ])
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Close' }))
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('counts every page read, though only the page in view was loaded, and names the pages its rows come from', async () => {
+    serve([KITCHEN, LIVING, BATH], {
+      totals: {
+        pages: 3,
+        rooms: 9,
+        sum: 180.5,
+        outdoorSum: 12,
+        withoutArea: 2,
+        stamps: 5,
+        stampsFit: 4,
+      },
+      nextCursor: '1',
+    })
+    await planWithRooms()
+    const panel = await details()
+    expect(
+      await within(panel).findByTestId('rooms-details-summary', {}, { timeout: 3000 })
+    ).toHaveTextContent('9 rooms · 180.50 m²')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'All rooms' }))
+    const table = await within(panel).findByTestId('rooms-table')
+    await waitFor(() =>
+      expect(within(table).getByTestId('rooms-table-covers')).toHaveTextContent(
+        'Rows from 1 of 3 pages read'
+      )
+    )
+    expect(within(table).getByTestId('rooms-table-sum')).toHaveTextContent('180.50 m²')
+    expect(within(table).getByTestId('rooms-table-without-area')).toHaveTextContent(
+      '+ 2 rooms without area'
+    )
+    expect(within(table).getByTestId('rooms-table-stamps-fit')).toHaveTextContent(
+      'Fits 4 of 5 room stamps'
+    )
+    expect(within(table).getByRole('button', { name: 'Load more pages' })).toBeInTheDocument()
+  })
+
+  it('keeps outdoor areas apart, and out of the rooms without area', async () => {
+    serve([
+      KITCHEN,
+      room({ id: 'room-2', name: 'Balkon', use: 'balcony', measurement: null, printedArea: null }),
+      room({ id: 'room-3', name: 'Abstellraum', measurement: null, printedArea: null }),
+    ])
+    await planWithRooms()
+    const panel = await details()
+    fireEvent.click(
+      await within(panel).findByRole('button', { name: 'All rooms' }, { timeout: 3000 })
+    )
+    const table = await within(panel).findByTestId('rooms-table')
+    expect(within(table).getByTestId('rooms-table-without-area')).toHaveTextContent(
+      '+ 1 room without area'
+    )
+    expect(
+      within(within(table).getByTestId('rooms-table-outdoor')).getAllByTestId('rooms-table-row')
+    ).toHaveLength(1)
+  })
+})
