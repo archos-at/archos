@@ -130,9 +130,11 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read the messages of a conversation',
     description:
-      'The newest messages of a conversation, oldest first within the page; earlier ones through `nextCursor`. Each has id, role, ' +
-      'content, author, time and mentions; an assistant’s content is plain Markdown, with its cards and project values resolved. `include` adds citations, steps or metadata. ' +
-      'Message ids feed conversation-message-changes. `withheldFrom`, when present, is the first message left out: from that turn on the chat rests on a source the person may not open, so it and everything after are withheld.',
+      'The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has' +
+      ' id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project' +
+      ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-message-changes. ' +
+      '`withheldFrom`, when present, is the first message left out; it and every later one are withheld, because ' +
+      'from that turn the chat rests on a source the person may not open.',
     method: 'GET',
     path: '/api/conversations/[id]/messages',
     params: conversationParams,
@@ -441,11 +443,11 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Find passages like one in the office’s documents',
     description:
-      'Given a passage (its document by id or legal-corpus file name, and its text), finds similar passages across every project ' +
-      'and document the person may read, grouped project, document, passage. Shows how the office handled it before. ' +
-      '`projectId` does not narrow the search: it names the project the person is working in, whose group comes first ' +
-      'as `current`; a stored project document names its own project and wins over it. `projectsSearched` counts the projects ' +
-      'besides that one.',
+      'Given a passage (its document by id or legal-corpus file name, and its text), finds similar passages in ' +
+      'every project and document the person may read, grouped by project and document: how the office handled it ' +
+      'before. `projectId` does not narrow the search; it names the project worked in, whose group comes first as ' +
+      '`current` (a stored project document’s own project wins). `projectsSearched` counts the projects besides ' +
+      'that one.',
     method: 'POST',
     path: '/api/passages/similar',
     body: similarPassagesRequestSchema,
