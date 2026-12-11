@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { changePages } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
-import { ChangeMarks } from './change-marks'
+import { ChangeMarks, markPins } from './change-marks'
+import { mark } from './document-view-changes.fixtures'
 
 const CLUSTER = changePages(
   changesResponse(
@@ -16,6 +17,7 @@ const CLUSTER = changePages(
   )
 )
 const PIN_SIX = { page: 1, x: 0.36, y: 0.47 }
+const CLIPS = /(^|\s)(truncate|overflow-\S+|text-ellipsis|line-clamp-\S+|contain-\S+)(\s|$)/
 
 let restoreLayout = () => {}
 afterEach(() => restoreLayout())
@@ -34,6 +36,8 @@ describe('change marks too close for a finger', () => {
     expect(screen.queryAllByTestId('change-mark-label')).toEqual([])
     const fold = screen.getByTestId('change-mark-fold')
     expect(fold).toHaveAccessibleName('3 changes here: 2,30, war 1,20; Linien neu; Um 1,1 m verschoben')
+    expect(fold).toHaveClass('touch-target')
+    for (const box of [fold, fold.parentElement!]) expect(box.className).not.toMatch(CLIPS)
 
     fireEvent.click(fold)
     const list = await screen.findByTestId('change-mark-fold-list')
@@ -60,5 +64,33 @@ describe('change marks too close for a finger', () => {
     fireEvent.click(within(patches[2]!).getByTestId('change-mark-label'))
 
     expect(select).toHaveBeenCalledExactlyOnceWith('chg-door', 'mark')
+  })
+
+  it('leaves a label\'s finger room unclipped: only the words inside it shorten', () => {
+    marks({ width: 2000, height: 1400, touch: true })
+
+    for (const label of screen.getAllByTestId('change-mark-label')) {
+      expect(label.className).not.toMatch(CLIPS)
+      expect(within(label).getByTestId('change-mark-label-text')).toHaveClass('truncate')
+    }
+  })
+})
+
+describe('the pins a change label keeps clear of', () => {
+  it('are the pins the plan draws: this Fassung\'s, and the open ones an earlier Fassung left, never a settled one', () => {
+    const pins = markPins(
+      [
+        mark({ id: 'here', x: 0.1, y: 0.2 }),
+        mark({ id: 'ghost', onCurrentRevision: false, x: 0.3, y: 0.4 }),
+        mark({ id: 'settled', onCurrentRevision: false, status: 'resolved', x: 0.5, y: 0.6 }),
+        mark({ id: 'elsewhere', documentId: 'doc-other', onCurrentRevision: false, x: 0.7, y: 0.8 }),
+      ],
+      'doc-1'
+    )
+
+    expect(pins).toEqual([
+      { page: 1, x: 0.1, y: 0.2 },
+      { page: 1, x: 0.3, y: 0.4 },
+    ])
   })
 })

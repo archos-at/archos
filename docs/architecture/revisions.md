@@ -309,7 +309,9 @@ what changed on the plan itself: its Index chip counts the changes and opens the
 list, and Details has one row in the chip's words („Index C · 3 Änderungen“,
 `ChangesRow` in `change-panel.tsx`), as
 [Änderungen](../design/document-workspace/aenderungen.md) decides. Side by side,
-overlaid or swiped stays behind a timeline row's ⋯ („Vergleichen“).
+overlaid or swiped is „Vergleichen“ in the Fassungen section: a button on the
+previous linked Fassung's row (`revision-compare-previous`) and an entry behind
+⋯ on every linked row (`document-revisions.tsx`).
 
 | | What | Model | Code |
 |---|---|---|---|
@@ -793,8 +795,12 @@ of an aligned page is a mark over its `newerBox`, its `inkBefore` drawn once it 
 only for a `fire_rating` guard (`document-view/change-marks.tsx`). Its label
 stands beside the patch where it covers no other label, no Anmerkung's pin and
 no other patch's middle, with a finger's 44 px around each on touch; changes too
-close for that share one „△“ that lists them (`lib/change-mark-layout.ts`,
-`layOutChangeLabels`). A page that
+close for that share one „△“ that lists them, and a change with no free place
+near it joins the nearest „△“ or keeps no label. A relayout starts from the one
+before: a label keeps its place while that place is free, and a folded change
+takes its own label again only with 8 px to spare (`lib/change-mark-layout.ts`,
+`layOutChangeLabels`). The pins it keeps clear of are the ones the plan draws,
+an earlier Fassung's open ones included (`markPins`). A page that
 failed `too_different` shows no marks and says its share. The marks, the chip's
 count and the change list show on the newest Fassung only: a sheet revision
 opened from the list, or a document another replaced, shows none

@@ -99,6 +99,87 @@ describe('where a change mark\'s label stands', () => {
     expect(fold!.box.y).toBeGreaterThanOrEqual(0)
   })
 
+  it('folds into a label held by its right edge at that edge, over the patch it belongs to', () => {
+    const twins: MarkToLay[] = ['a', 'b'].map((id) => ({ id, box: { x: 0.9, y: 0.5, w: 0.07, h: 0.04 }, words: '2,30, war 1,20' }))
+    const layout = layOutChangeLabels({
+      marks: twins,
+      pins: [
+        { x: 0.9, y: 0.56 },
+        { x: 0.95, y: 0.56 },
+      ],
+      size: { width: 1000, height: 1000 },
+      wordy: true,
+      touch: false,
+    })
+
+    expect(layout.spots.map((spot) => [spot.ids, spot.wordy])).toEqual([[['a', 'b'], false]])
+    const [fold] = layout.spots
+    const patch = layout.patches.get('a')!
+    expect(fold!.box.w).toBe(18)
+    expect(fold!.box.x + fold!.box.w).toBeCloseTo(patch.x + patch.w)
+    expect(fold!.box.x).toBeGreaterThanOrEqual(patch.x)
+  })
+
+  it('folds a change with no free place near it into the nearest label, however far, rather than over a pin', () => {
+    const size = { width: 400, height: 20 }
+    const pin = { x: 0.88, y: 0.9 }
+    const layout = layOutChangeLabels({
+      marks: [
+        { id: 'far', box: { x: 0.05, y: 0, w: 0, h: 0 }, words: 'Tür' },
+        { id: 'boxed-in', box: { x: 0.9, y: 0, w: 0, h: 0 }, words: 'Fenster' },
+      ],
+      pins: [pin],
+      size,
+      wordy: false,
+      touch: false,
+    })
+
+    expect(layout.spots.map((spot) => spot.ids)).toEqual([['far', 'boxed-in']])
+    const pointer = (box: PxBox): PxBox => ({ x: box.x - 1, y: box.y - 1, w: box.w + 2, h: box.h + 2 })
+    expect(collisions(layout, [pinBox(pin, size)], 20, pointer)).toEqual([])
+  })
+
+  it('gives a change no label, never one off the page, when no place is free and no label stands to fold into', () => {
+    const layout = layOutChangeLabels({
+      marks: [{ id: 'door', box: { x: 0, y: 0, w: 0, h: 0 }, words: 'Tür' }],
+      pins: [],
+      size: { width: 20, height: 20 },
+      wordy: false,
+      touch: false,
+    })
+
+    expect(layout.spots).toEqual([])
+  })
+
+  it('keeps a label where it stood while that place is still free, though a first place opened again', () => {
+    const marks: MarkToLay[] = [{ id: 'door', box: { x: 0.5, y: 0.5, w: 0, h: 0 }, words: 'Tür' }]
+    const size = { width: 1000, height: 700 }
+    const pinned = layOutChangeLabels({ marks, pins: [{ x: 0.5, y: 0.5 }], size, wordy: false, touch: false })
+    expect(pinned.spots[0]!.box).toEqual({ x: 500, y: 364, w: 18, h: 18 })
+
+    const kept = layOutChangeLabels({ marks, pins: [], size, wordy: false, touch: false, previous: pinned })
+    const fresh = layOutChangeLabels({ marks, pins: [], size, wordy: false, touch: false })
+
+    expect(kept.spots[0]!.box).toEqual({ x: 500, y: 364, w: 18, h: 18 })
+    expect(fresh.spots[0]!.box).toEqual({ x: 500, y: 330, w: 18, h: 18 })
+  })
+
+  it('keeps folded changes folded after a zoom until each has room to spare, so a label does not hop between the two', () => {
+    const marks: MarkToLay[] = [
+      { id: 'door', box: { x: 0.5, y: 0.5, w: 0, h: 0 }, words: 'Tür' },
+      { id: 'window', box: { x: 0.54, y: 0.5, w: 0, h: 0 }, words: 'Fenster' },
+    ]
+    const pins = [{ x: 0.449, y: 0.5 }]
+    const zoomedOut = layOutChangeLabels({ marks, pins, size: { width: 500, height: 500 }, wordy: false, touch: true })
+    expect(zoomedOut.spots.map((spot) => spot.ids)).toEqual([['window', 'door']])
+
+    const fresh = layOutChangeLabels({ marks, pins, size: { width: 1000, height: 1000 }, wordy: false, touch: true })
+    const zoomedIn = layOutChangeLabels({ marks, pins, size: { width: 1000, height: 1000 }, wordy: false, touch: true, previous: zoomedOut })
+
+    expect(fresh.spots.map((spot) => spot.ids)).toEqual([['door'], ['window']])
+    expect(zoomedIn.spots.map((spot) => spot.ids)).toEqual([['window', 'door']])
+  })
+
   it('gives every change its own label above its patch while the page is not measured yet', () => {
     const { spots } = layOutChangeLabels({ marks: QA_CLUSTER, pins: [PIN_SIX], size: { width: 0, height: 0 }, wordy: false, touch: false })
 

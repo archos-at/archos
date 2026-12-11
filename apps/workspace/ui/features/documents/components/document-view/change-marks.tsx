@@ -1,13 +1,14 @@
 'use client'
 
-import { useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type JSX, type PointerEvent, type RefObject } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
+import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import type { ChangeView, RevisionFactsView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
-import { layOutChangeLabels, PATCH_MIN_PX, type LabelSpot, type PxBox } from '../../lib/change-mark-layout'
+import { layOutChangeLabels, PATCH_MIN_PX, type LabelLayout, type LabelSpot, type PxBox } from '../../lib/change-mark-layout'
 import { marksOn, WORDS_FROM_PX, type ChangePage } from '../../lib/revision-change-list'
 import { useReasonWords } from '../review/revision-changes/reason-words'
 import type { PlanChanges } from './use-plan-changes'
@@ -17,6 +18,11 @@ const DRAG_PX = 4
 
 type Size = { width: number; height: number }
 type MarkPin = { page: number; x: number; y: number }
+
+export const markPins = (annotations: readonly AnnotationView[], documentId: string): MarkPin[] =>
+  annotations
+    .filter((annotation) => annotation.onCurrentRevision || isGhostMark(annotation, documentId))
+    .map(({ page, x, y }) => ({ page, x, y }))
 
 function useLayerSize(): [RefObject<HTMLDivElement | null>, Size] {
   const ref = useRef<HTMLDivElement | null>(null)
@@ -88,19 +94,22 @@ function PageMarks({
   const [ref, size] = useLayerSize()
   const wordy = size.width >= WORDS_FROM_PX
   const opened = selected?.page === page ? selected : null
-  const layout = useMemo(
-    () =>
+  const [layout, setLayout] = useState<LabelLayout | null>(null)
+  useLayoutEffect(() => {
+    setLayout((previous) =>
       layOutChangeLabels({
         marks: marks.map((change) => ({ id: change.id, box: change.newerBox, words: change.words })),
         pins: pins.filter((pin) => pin.page === page),
         size,
         wordy,
         touch,
-      }),
-    [marks, pins, page, size, wordy, touch]
-  )
-  const own = new Map(layout.spots.filter((spot) => spot.ids.length === 1).map((spot) => [spot.ids[0], spot]))
-  const folds = layout.spots.filter((spot) => spot.ids.length > 1)
+        previous,
+      })
+    )
+  }, [marks, pins, page, size, wordy, touch])
+  const spots = layout?.spots ?? []
+  const own = new Map(spots.filter((spot) => spot.ids.length === 1).map((spot) => [spot.ids[0], spot]))
+  const folds = spots.filter((spot) => spot.ids.length > 1)
   return (
     <div ref={ref} className="absolute inset-0" data-testid="change-marks" data-page={page} data-inert={inert || undefined}>
       {opened && opened.inkBefore.length > 0 && <InkBefore change={opened} />}
@@ -108,7 +117,7 @@ function PageMarks({
         <MarkPatch
           key={change.id}
           change={change}
-          patch={layout.patches.get(change.id)!}
+          patch={layout?.patches.get(change.id) ?? null}
           label={own.get(change.id) ?? null}
           opened={opened?.id === change.id}
           select={select}
@@ -136,7 +145,7 @@ function MarkPatch({
   inert,
 }: {
   change: ChangeView
-  patch: PxBox
+  patch: PxBox | null
   label: LabelSpot | null
   opened: boolean
   select: PlanChanges['select']
@@ -183,17 +192,19 @@ function MarkPatch({
             minHeight: PATCH_MIN_PX,
           }}
         >
-          {label && (
+          {label && patch && (
             <span
               aria-hidden
               data-testid="change-mark-label"
               className={cn(
-                'change-mark-label rounded-control absolute z-[25] truncate text-[11px] leading-[18px] font-medium whitespace-nowrap',
+                'change-mark-label rounded-control absolute z-[25] text-[11px] leading-[18px] font-medium whitespace-nowrap',
                 wordy ? 'px-1 text-left' : 'text-center'
               )}
               style={{ left: label.box.x - patch.x, top: label.box.y - patch.y, width: label.box.w, height: label.box.h }}
             >
-              {wordy ? t('mark.words', { words: change.words }) : t('mark.short')}
+              <span className="block truncate" data-testid="change-mark-label-text">
+                {wordy ? t('mark.words', { words: change.words }) : t('mark.short')}
+              </span>
             </span>
           )}
         </button>

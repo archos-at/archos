@@ -209,8 +209,8 @@ after a click the older revision's ink inside the box, drawn dashed and faint
 in place. Neutral ink; red only for a fire-rating change. Marks show on the
 newest revision only, until the next index, and none on a page more than 15 %
 changed (`REDRAWN_SHARE`, ADR-0218). A label never covers another label, a pin
-or another change; changes too close to label apart share one „△“ that lists
-them.
+or the middle of another change's patch; changes too close to label apart share
+one „△“ that lists them.
 _From_: the revision cloud and delta triangle drafters draw around a change,
 reworked to say what changed; a drafter's cloud reads as the office's own CAD
 markup and says only where.

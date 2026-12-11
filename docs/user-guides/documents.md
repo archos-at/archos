@@ -915,10 +915,13 @@ make room for it.
 Each change stands on the plan as a soft patch over its place, with a small dark
 label: the change in words („△ Tür 80 → 90 cm“) when the sheet is drawn large
 enough, „△“ at sheet zoom, where pointing at one shows its words. A label never
-covers another label, a pin or another change, and pressing a label opens the
-change it names. Where changes lie too close to label apart (on a tablet, closer
-than a finger), one „△“ stands for them all; pressing it lists each in words,
-and pressing one opens it. The patches are ink, and red only for a change to a
+covers another label, a pin or the middle of another change's patch, and
+pressing a label opens the change it names. Where changes lie too close to label
+apart (on a tablet, closer than a finger), one „△“ stands for them all; pressing
+it lists each in words, and pressing one opens it. A change with no free place
+beside it joins the nearest „△“; where none stands, it keeps only its patch,
+whose words show when you point at it, and it stays in the list. A label keeps
+its place across a zoom while that place stays free. The patches are ink, and red only for a change to a
 fire rating (Brandschutz). Pressing one opens it and draws, dashed and faint,
 what stood there before. The marks show on the newest Fassung only, until the
 next one arrives, and they take no click while a tool is in hand; a drag that
@@ -930,8 +933,8 @@ it is too much to tell a change from a new drawing.
 the place of Details, from the chip or from the one row in Details that says the
 same as the chip („△ Index B · 3 Änderungen“). It lists every change page by
 page, each a „△“ and its words, named by the room nearest it („Bad: 2,30, war
-1,20“); a change ARCHOS worded by rule, without its look at the two crops, says
-„ohne ARCHOS-Auswertung“ under it. Pressing one shows it on the plan and opens
+1,20“). When ARCHOS named a change by rule, without its look at the two crops,
+the list's foot says so once: „ohne ARCHOS-Auswertung“. Pressing one shows it on the plan and opens
 its card under it: the place before and after, side by side („Vorher · Index A“,
 „Nachher · Index B“), and the next step. When an open Anmerkung asked about that
 place, the card names it („Bei Nr. 7 „Tür prüfen““) and offers „Nr. 7

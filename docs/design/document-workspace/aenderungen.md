@@ -67,9 +67,10 @@ from the bottom when narrow):
 
 - One row per change, in reading order (page, then top to bottom, left to
   right), each a triangle and its words. No numbers.
-- A row the fixed rule worded where step 5 wants the decision model's noun
-  (linework without a printed value) says the model step was left out:
-  „ohne {productName}-Auswertung“, as when the budget is spent.
+- When the fixed rule worded a change where step 5 wants the decision
+  model's noun (linework without a printed value), the list's foot says once
+  that the model step was left out: „ohne {productName}-Auswertung“, as when
+  the budget is spent. The rows do not repeat it.
 - Details lists the changes as one row in the chip's own words, „△ Index C ·
   4 Änderungen“, never shortened; the whole row opens the list in Details'
   place.
@@ -105,8 +106,13 @@ Each change is marked on the plan where it lies, in two steps:
    label, no pin and no other patch's middle; on a touch screen it keeps a
    finger's 44 px from each. Words that find no such place say „△“. Changes
    too close for even that share one „△“, drawn as a small stack, which lists
-   each in words („3 Änderungen hier“); a press on one opens it. A press on a
-   label opens the change it names, never a neighbour.
+   each in words („3 Änderungen hier“); a press on one opens it. A change with
+   no free place within a fold's reach joins the nearest „△“ however far, and
+   where none stands keeps only its patch and its words on rest; it is never
+   labelled over a pin or off the page. A press on a label opens the change it
+   names, never a neighbour. Across a zoom a label keeps its place while that
+   place is free, and a folded change takes its own label again only with room
+   to spare, so labels do not hop between the two.
 2. **The change itself**, after a click on a patch or a row: the older
    Fassung's ink inside the box is drawn dashed and faint in place, over the
    newer one, so the door that was 80 cm shows where it was. The change card

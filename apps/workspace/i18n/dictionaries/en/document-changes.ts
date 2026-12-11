@@ -18,7 +18,7 @@ export const documentChanges = {
     close: 'Close the changes',
     page: 'Page {page}',
     fireRating: 'Fire safety',
-    byRule: 'not assessed by {productName}',
+    byRule: 'without {productName} assessment',
     none: 'No change found against {name}',
     nonePlain: 'No change found against the previous revision',
     titleBlockOnly: 'Only the title block changed: index {before} → {after}',

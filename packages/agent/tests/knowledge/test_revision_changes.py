@@ -34,7 +34,7 @@ class Plan:
     crossed_by: int = 0
     axes_as_text: bool = True
     labels_as_text: bool = True
-    stamps: tuple[tuple[float, float, str, str], ...] = ()
+    stamps: tuple[tuple[float, float, tuple[str, ...]], ...] = ()
 
     def page(self) -> SheetPage:
         page = SheetPage()
@@ -70,9 +70,9 @@ class Plan:
             page.text(*p(11.0, 3.6), self.level, size=7)
             dimension(page, p(0, 8.0), p(14, 8.0), "14,00")
         dimension(page, p(0, -2.5), p(3.51, -2.5), self.width_label)
-        for x, y, name, area in self.stamps:
-            page.text(*p(x, y), name, size=8)
-            page.text(*p(x, y + 0.35), area, size=8)
+        for x, y, lines in self.stamps:
+            for row, line in enumerate(lines):
+                page.text(*p(x, y + 0.35 * row), line, size=8)
         page.rect(950, 700, 200, 60)
         page.text(960, 740, self.number, size=9)
         page.text(960, 720, self.title, size=9)
@@ -155,8 +155,13 @@ class TestAlignedByTheTextsBothPrint:
         assert change["guard"] == "level"
         assert change["area"] in {"Corridor", "Unit 2"}
 
-    def test_a_change_beside_a_room_stamp_is_named_by_the_room_without_its_number(self):
-        bath = ((2.0, 1.2, "0.05 Bad", "11,84 m2"),)
+    @pytest.mark.parametrize(
+        "lines",
+        [("0.05 Bad", "11,84 m2"), ("U: 14,20 m", "0.05 Bad", "RH 2,50", "11,84 m2")],
+        ids=["name and area", "measures around the name"],
+    )
+    def test_a_change_beside_a_room_stamp_is_named_by_the_room_without_its_number_or_a_measure(self, lines):
+        bath = ((2.0, 1.2, lines),)
         page = one_page(Plan(stamps=bath), Plan(stamps=bath, width_label="3,26"))
 
         (change,) = page["changes"]

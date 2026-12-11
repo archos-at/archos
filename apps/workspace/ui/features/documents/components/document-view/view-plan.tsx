@@ -13,7 +13,7 @@ import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools, offersWords } from './plan-tools'
-import { ChangeMarks } from './change-marks'
+import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
@@ -141,11 +141,8 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
   const marksInert = state.toolInHand !== null || review.tool !== 'select' || review.draft !== null
-  const { annotations } = review
-  const pins = useMemo(
-    () => annotations.filter((annotation) => annotation.onCurrentRevision).map(({ page, x, y }) => ({ page, x, y })),
-    [annotations]
-  )
+  const { annotations, documentId } = review
+  const pins = useMemo(() => markPins(annotations, documentId), [annotations, documentId])
   const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
   const revisionFacts = review.revisionChanges.changes?.revision ?? null
   const pointing = review.tool === 'select' && !review.draft && !calibration.setting

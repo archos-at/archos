@@ -76,25 +76,31 @@ describe('the index chip', () => {
       '△T30 → T90Fire safety',
     ])
     expect(within(pages[1]!).getByTestId('change-list-row')).toHaveTextContent('Wand verschoben 12 cm')
+    expect(within(panel).queryByTestId('change-list-by-rule')).toBeNull()
 
     fireEvent.click(within(pages[1]!).getByTestId('change-list-row'))
     expect(await within(panel).findByTestId('change-card')).toBeInTheDocument()
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'none', from: 'list', list_from: 'chip' }])
   })
 
-  it('says on a change worded by the fixed rule that the model step was left out, and on no other', async () => {
+  it('says once, at the list\'s foot, that changes were named without the model step, and not on each row', async () => {
     serve({
       changes: changesResponse(
         [comparisonRow(1)],
-        [changeRow('chg-door'), changeRow('chg-lines', { foundAt: 1, kind: 'added', words: 'Linien neu', figures: [] })]
+        [
+          changeRow('chg-door'),
+          changeRow('chg-lines', { foundAt: 1, kind: 'added', words: 'Linien neu', figures: [] }),
+          changeRow('chg-hatch', { foundAt: 2, kind: 'removed', words: 'Schraffur entfallen', figures: [] }),
+        ]
       ),
     })
     render(view())
-    await waitFor(async () => expect(await chip()).toHaveTextContent('2 changes'))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
     fireEvent.click(await chip())
 
-    const rows = within(await screen.findByTestId('document-changes')).getAllByTestId('change-list-row')
-    expect(rows.map((row) => within(row).queryByTestId('change-list-by-rule')?.textContent ?? null)).toEqual([null, `not assessed by ${PRODUCT_NAME}`])
+    const panel = await screen.findByTestId('document-changes')
+    expect(within(panel).getAllByTestId('change-list-by-rule').map((note) => note.textContent)).toEqual([`without ${PRODUCT_NAME} assessment`])
+    for (const row of within(panel).getAllByTestId('change-list-row')) expect(row).not.toHaveTextContent('assessment')
   })
 })
 

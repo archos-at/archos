@@ -10,7 +10,7 @@ import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { askedBy, foundNoChange, POINTS_HELP, unassessed, type ChangePage } from '../../lib/revision-change-list'
+import { askedBy, foundNoChange, listedChanges, POINTS_HELP, unassessed, type ChangePage } from '../../lib/revision-change-list'
 import { AlignByPointsDialog } from '../review/revision-changes/align-by-points-dialog'
 import { useReasonWords } from '../review/revision-changes/reason-words'
 import { openPageSource } from '../revision-compare/lib/page-source'
@@ -117,6 +117,11 @@ export function ChangePanel({
               loadSource={heldSources}
             />
           ))}
+        {summary.state !== 'scan' && listedChanges(pages).some(unassessed) && (
+          <p className="text-muted-foreground text-xs" data-testid="change-list-by-rule">
+            {t('list.byRule')}
+          </p>
+        )}
         <CarriedFoot changes={changes} older={names.older} onUndone={undone} />
         <p role="status" className="text-muted-foreground text-xs empty:hidden" data-testid="change-list-status">
           {status}
@@ -230,14 +235,7 @@ function ChangeRow({
         <span aria-hidden className="text-muted-foreground shrink-0" data-testid="change-list-triangle">
           {t('mark.short')}
         </span>
-        <span className="text-foreground min-w-0 flex-1">
-          {change.words}
-          {unassessed(change) && (
-            <span className="text-muted-foreground block text-xs" data-testid="change-list-by-rule">
-              {t('list.byRule')}
-            </span>
-          )}
-        </span>
+        <span className="text-foreground min-w-0 flex-1">{change.words}</span>
         {change.guard === 'fire_rating' && (
           <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
         )}

@@ -52,6 +52,7 @@ AREA_NAME = re.compile(
     re.IGNORECASE,
 )
 ROOM_NUMBER = re.compile(r"^[A-Z]{0,2}\d+(?:[.\-/]\d+)*[a-z]?\s+(?=\S)")
+PRINTED_MEASURE = re.compile(r"\d[.,]\d")
 
 
 @dataclass(frozen=True)
@@ -107,10 +108,10 @@ def why_not_aligned(older: Sheet, newer: Sheet, found: sheet_diff.NotAligned) ->
 def _stamp_name(sheet: Sheet, block: Sequence[int]) -> tuple[Point, str] | None:
     for index in block:
         figure = sheet.figures[index]
-        line = " ".join(figure.text.split())
-        if is_area(figure) or not any(char.isalpha() for char in line):
+        name = ROOM_NUMBER.sub("", " ".join(figure.text.split()))
+        if is_area(figure) or PRINTED_MEASURE.search(name) or not any(char.isalpha() for char in name):
             continue
-        return figure.centre, ROOM_NUMBER.sub("", line)
+        return figure.centre, name
     return None
 
 

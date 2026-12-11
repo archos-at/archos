@@ -1354,7 +1354,7 @@ body {
 }
 
 /* A label takes a finger's 44 px on touch; the layout keeps that room free of
-   every other label, pin and patch (change-mark-layout.ts). */
+   every other label, pin and patch middle (change-mark-layout.ts). */
 @media (pointer: coarse) {
   .change-mark-label::after {
     content: '';
