@@ -269,7 +269,7 @@ describe('toQuoteList', () => {
     expect(text).toContain('S. 18')
   })
 
-  test('a value read off a drawing is never quoted as the plan's words', () => {
+  test('a value read off a drawing is never quoted as the plan’s words', () => {
     const plan = refFor({
       id: 'c4',
       content: 'Raumhöhe 2,60 m',
