@@ -2,6 +2,7 @@ import type { BackendOperationName } from './backend-operations'
 import type { OperationName } from './catalog'
 import type { AppToolName } from './catalog/app-views'
 import {
+  ANSWER_ANNOTATION,
   APP_ONLY,
   ASK,
   CANVAS,
@@ -280,6 +281,8 @@ export const EXPOSURE = {
   'project-annotation-list': OFFERED,
   'project-annotations-export': OFFERED,
 
+  'answer-annotation-create': externalOnly(ANSWER_ANNOTATION),
+  'answer-annotation-draft': externalOnly(ANSWER_ANNOTATION),
   'answer-feedback-list': OFFERED,
   'answer-feedback-retract': OFFERED,
   'answer-feedback-submit': OFFERED,

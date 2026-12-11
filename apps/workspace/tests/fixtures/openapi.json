@@ -21271,6 +21271,271 @@
         }
       }
     },
+    "/api/conversations/{id}/messages/{messageId}/annotation": {
+      "post": {
+        "operationId": "answer-annotation-create",
+        "summary": "Set an answer as an annotation on a document",
+        "description": "Sets one answer as an annotation on the document’s current version, visible to everyone who may open it, and returns it with its number. What it omits of body and place comes from answer-annotation-draft; with no place in either, it is refused (422).",
+        "tags": [
+          "conversations"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The conversation id, from conversation-list."
+            },
+            "description": "The conversation id, from conversation-list."
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The message id (a UUID), from conversation-message-list."
+            },
+            "description": "The message id (a UUID), from conversation-message-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The document to set the answer on, from document-list or the answer’s sources."
+                  },
+                  "body": {
+                    "description": "The annotation’s text as the person edited it. Omit to set the draft’s: the answer’s point and its sources.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "place": {
+                    "description": "Where on the page to set it. Omit for the draft’s place.",
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "The page, from 1."
+                      },
+                      "shape": {
+                        "type": "string",
+                        "enum": [
+                          "point",
+                          "region"
+                        ],
+                        "description": "A point, or a region with w and h."
+                      },
+                      "x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Left edge or the point, as a share of the page width."
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Top edge or the point, as a share of the page height."
+                      },
+                      "w": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The region’s width as a share of the page; null for a point."
+                      },
+                      "h": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The region’s height as a share of the page; null for a point."
+                      }
+                    },
+                    "required": [
+                      "page",
+                      "shape",
+                      "x",
+                      "y",
+                      "w",
+                      "h"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "kind": {
+                    "description": "Omit for hint.",
+                    "type": "string",
+                    "enum": [
+                      "hint",
+                      "question",
+                      "defect"
+                    ]
+                  },
+                  "mentions": {
+                    "description": "The people the text @mentions, who are told.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "targetId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "display": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "targetId",
+                        "display"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "documentId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Set an answer as an annotation on a document",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "answer-annotation-draft",
+        "summary": "Draft an annotation from an answer",
+        "description": "What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: the text (the answer’s point and its sources, naming only the document itself, building law and the web) and the first place the answer names on that document, else the place its question framed, or none. Changes nothing; show it to the person to edit.",
+        "tags": [
+          "conversations"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The conversation id, from conversation-list."
+            },
+            "description": "The conversation id, from conversation-list."
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The message id (a UUID), from conversation-message-list."
+            },
+            "description": "The message id (a UUID), from conversation-message-list."
+          },
+          {
+            "name": "documentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The document to set the answer on, from document-list or the answer’s sources."
+            },
+            "description": "The document to set the answer on, from document-list or the answer’s sources."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Draft an annotation from an answer",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/feedback/answers": {
       "get": {
         "operationId": "answer-feedback-list",
