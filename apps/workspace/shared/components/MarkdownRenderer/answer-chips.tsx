@@ -40,6 +40,20 @@ export const EnergyClassChip: FC<{ rating: string }> = ({ rating }) => {
   )
 }
 
+export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
+  const t = useTranslations(commonCopy)
+  return (
+    <abbr
+      title={t('markdown.placeLetter', { letter })}
+      data-testid="answer-place"
+      data-letter={letter}
+      className="mx-0.5 inline-flex size-5 items-center justify-center rounded-full border border-current align-[1px] text-[11px] font-semibold text-foreground no-underline"
+    >
+      {letter}
+    </abbr>
+  )
+}
+
 export const cellChipClass = '-my-0.5 align-[1px]'
 
 export const PrefillButton: FC<{ label: string; title: string; onClick: () => void; ariaLabel?: string }> = ({

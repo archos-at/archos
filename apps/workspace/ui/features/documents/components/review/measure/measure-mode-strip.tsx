@@ -15,7 +15,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { STRIP_MODES, type SheetTape, type StripMode } from '../../../hooks/use-sheet-tape'
 
-export const MODE_KEYS: Record<StripMode, string> = { distance: 'D', path: 'W', area: 'F', room: 'A' }
+export const MODE_KEYS: Record<StripMode, string> = { drawn: 'D', room: 'A' }
 
 export const DETECT_ROOMS_KEY = 'R'
 
@@ -89,7 +89,7 @@ export function MeasureModeStrip({
           {t('review.measure.undoPoint')} <Kbd className="ml-1">⌫</Kbd>
         </TooltipContent>
       </Tooltip>
-      {(tape.mode === 'path' || tape.mode === 'area') && (
+      {tape.mode === 'drawn' && (
         <ToolbarTextButton
           disabled={!tape.canFinish}
           aria-keyshortcuts="Enter"

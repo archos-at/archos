@@ -2314,58 +2314,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/documents/components/file-preview-pane-body.tsx",
-    "to": "ui/features/similar-passages/components/similar-passages-dialog.tsx",
-    "unresolvedTo": "@/features/similar-passages/components/similar-passages-dialog",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/documents/components/file-preview-pane-chrome.tsx",
-    "to": "ui/features/knowledge/components/pdf-viewer-dialog.tsx",
-    "unresolvedTo": "@/features/knowledge/components/pdf-viewer-dialog",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/documents/components/file-preview-pane-document.tsx",
-    "to": "ui/features/knowledge/components/pdf-document-view.tsx",
-    "unresolvedTo": "@/features/knowledge/components/pdf-document-view",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/documents/components/file-preview-pane-lazy.ts",
+    "from": "ui/features/documents/components/document-view/ifc-viewers.ts",
     "to": "ui/features/bim/components/ifc-file-facts.tsx",
     "unresolvedTo": "@/features/bim/components/ifc-file-facts",
     "dependencyTypes": [
@@ -2382,7 +2331,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/documents/components/file-preview-pane-lazy.ts",
+    "from": "ui/features/documents/components/document-view/ifc-viewers.ts",
     "to": "ui/features/bim/components/ifc-file-preview.tsx",
     "unresolvedTo": "@/features/bim/components/ifc-file-preview",
     "dependencyTypes": [
@@ -2555,23 +2504,6 @@
     "from": "ui/features/documents/components/revision-compare/page-canvas.tsx",
     "to": "ui/features/knowledge/lib/pdf-raster.ts",
     "unresolvedTo": "@/features/knowledge/lib/pdf-raster",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/documents/components/use-file-preview-controller.tsx",
-    "to": "ui/features/projects/lib/current-project.tsx",
-    "unresolvedTo": "@/features/projects/lib/current-project",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

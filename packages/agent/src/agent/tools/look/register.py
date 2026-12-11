@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
+from functools import partial
 from typing import Any
 
 from pydantic import Field
@@ -291,6 +293,70 @@ async def _run_look(
         result = refused.message
     _observe(document, page, region, result, resolved, asked=bool((question or "").strip()))
     return result, resolved
+
+
+async def run_place_look(document: str, frame: Any, *, limits: Any = None) -> list[dict] | str:
+    from knowledge_layer.view_image import ViewLimits
+
+    row = ActionRow("look", target=(document or "").strip(), pages=str(frame.page))
+    try:
+        result, resolved = await _look_at_place(document, frame, limits or ViewLimits(max_dim=_default_max_dim()))
+    except BaseException:
+        row.finish("error")
+        raise
+    row.finish("ok" if isinstance(result, list) else "error", **_row_document(resolved))
+    return result
+
+
+async def _look_at_place(document: str, frame: Any, limits: Any) -> tuple[list[dict] | str, Resolved | str | None]:
+    resolved: Resolved | str | None = None
+    try:
+        resolved = await resolve_document(document)
+        result = resolved if isinstance(resolved, str) else await _place_blocks(resolved, frame, limits)
+    except Refused as refused:
+        result = refused.message
+    _observe(document, frame.page, frame.box, result, resolved)
+    return result, resolved
+
+
+async def _place_blocks(resolved: Resolved, frame: Any, limits: Any) -> list[dict] | str:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import ViewLimits
+    from knowledge_layer.view_image import render_view
+    from knowledge_layer.view_image import turn_sees
+
+    from .place_look import LOCATOR_LONG_SIDE
+    from .place_look import LOCATOR_TEXT
+    from .place_look import framed_jpeg
+    from .place_look import image_block
+    from .place_look import located_jpeg
+    from .place_look import place_text
+    from .place_look import surroundings
+
+    shown = surroundings(frame)
+    render = partial(
+        render_view, resolved.file_name, frame.page, resolved.collection, tool=TOOL, document_id=resolved.document_id
+    )
+    rendered, whole = await asyncio.gather(
+        render(list(shown), limits=limits, text_region=frame.box),
+        render(None, limits=ViewLimits(max_dim=LOCATOR_LONG_SIDE, timeout=limits.timeout), counted=False),
+    )
+    if not isinstance(rendered, View):
+        return rendered
+    licence = await licence_of(resolved)
+    refuse_unattested_look(licence)
+    sees = await turn_sees()
+    jpeg = await asyncio.to_thread(framed_jpeg, rendered.jpeg, shown, frame.outline)
+    view = replace(
+        rendered, jpeg=jpeg, text=place_text(frame, resolved.file_name, shown, (rendered.width, rendered.height))
+    )
+    place = place_facts(resolved, frame.page, frame.box)
+    blocks, reading, read = await _blocks_for(view, "", sees, frame.box, place, licence)
+    note_look(resolved, frame.page, frame.box, "", reading=reading, read=read, revision_id=rendered.version_id)
+    if sees is False or isinstance(whole, str) or (licence is not None and licence.licensed):
+        return blocks
+    located = await asyncio.to_thread(located_jpeg, whole.jpeg, frame.outline)
+    return [*blocks, {"type": "text", "text": LOCATOR_TEXT}, image_block(located)]
 
 
 @register_function(config_type=LookToolConfig)

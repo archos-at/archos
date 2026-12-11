@@ -948,10 +948,10 @@ who started it ([`mail-import.md`](../architecture/mail-import.md#what-the-perso
 | `reviews_filing` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: neither filing review is queued, the name review at the seal nor the content review at the settle (`lib/filing/trigger.ts`) |
 | `starts_intake` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: the batch starts no intake reading (`lib/project-intake/trigger.ts`, ADR-0111) |
 | `revision_notice` | `text` | NOT NULL, default `'all'`, CHECK `all`/`marks_only` | **Migration `0195`**. Who hears about a new Fassung a document of this batch makes: `marks_only` reaches only the people on an open mark it leaves behind ([`revisions.md`](../architecture/revisions.md#notifications)) |
-| `runs_document_check` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Off: no settled document of the batch is checked against the project (`document_check`, ADR-0130, where the office switched it on), so an E-Mail-Verlauf's next Fassung buys no model call |
+| `runs_document_check` | `boolean` | NOT NULL, default `true` | **Migration `0195`**. Read and written by nothing since the document check was deleted (ADR-0218); a contract migration drops it. |
 
-The five effect columns (migration 0195) say what settling the batch sets
-off. Their defaults are a person's upload, and only a server-side caller sets
+The four live effect columns (migration 0195) say what settling the batch
+sets off. Their defaults are a person's upload, and only a server-side caller sets
 them (`OpenUploadBatchInput.effects` in `lib/upload-batches/service.ts`): the
 route's body has no field for them, so no browser or agent opens a quiet batch.
 Each one off suppresses exactly its own effect. The quarantine reviewers' item
