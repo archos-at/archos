@@ -1,8 +1,7 @@
 'use client'
 
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useChatStore, type ChatStoreWithHydration } from '@/features/chat/store'
-import { linkedSession } from '@/features/chat/stores/server-sides'
+import { linkedSession, useChatStore, type ChatStoreWithHydration } from '@/features/chat/store'
 import { chatSideOf } from '@/components/shell/rail-mode'
 import { selectThreadPhase } from '../lib/thread-phase'
 import { useChatArrival } from './use-thread-phase'
