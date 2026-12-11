@@ -7,6 +7,8 @@ import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isLive, type MarkTally } from '@/lib/annotations/types'
 import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
+import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
+import type { RevisionQuestionView } from '../../lib/revision-question-client'
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
@@ -174,7 +176,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const shownMarks = file.marks ?? null
   useEffect(() => {
     if (!reviewEnabled || review.load !== 'ready' || !onMarksChanged) return
-    const { open, proposed, forYou } = review.counts
+    const { open, proposed, forYou } = review.tallied
     const tally: MarkTally | null = open + proposed > 0 ? { open, proposed, forYou } : null
     const same =
       tally === null
@@ -184,7 +186,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
           shownMarks.proposed === tally.proposed &&
           shownMarks.forYou === tally.forYou
     if (!same) onMarksChanged(file.id, tally)
-  }, [reviewEnabled, review.load, review.counts, shownMarks, onMarksChanged, file.id])
+  }, [reviewEnabled, review.load, review.tallied, shownMarks, onMarksChanged, file.id])
   const narrow = layout.width === 'narrow'
   const calibration = usePlanCalibration(review)
   const plan = usePlanMarks({
@@ -234,12 +236,23 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (detailsOpen) closeChanges()
   }, [detailsOpen, closeChanges])
-  const { refresh: refreshChanges } = review.revisionChanges
-  const linked = useCallback(() => void refreshChanges().catch(() => {}), [refreshChanges])
+  const { awaitComparison } = review.revisionChanges
+  const fileRevision = file.revision
+  const answered = useCallback(
+    (answer: 'yes' | 'no', question: RevisionQuestionView) => {
+      const links = fileRevision ?? EMPTY_REVISION_LINKS
+      const supersedes = links.supersedes.some((ref) => ref.id === question.older.id)
+        ? links.supersedes
+        : [question.older, ...links.supersedes]
+      onRevisionChanged?.(file.id, { ...links, suggestion: null, ...(answer === 'yes' ? { supersedes } : {}) })
+      if (answer === 'yes') awaitComparison()
+    },
+    [awaitComparison, file.id, fileRevision, onRevisionChanged]
+  )
   const linkQuestion = useRevisionQuestion({
     documentId: file.id,
     enabled: reviewEnabled && review.load === 'ready' && review.canAnnotate,
-    onLinked: linked,
+    onAnswered: answered,
   })
   const { setDraft: placeDraft } = review
   const annotateChange = useCallback(
@@ -276,6 +289,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (narrow && (cardDraft || cardMark)) setDetailsOpen(false)
   }, [narrow, cardDraft, cardMark, setDetailsOpen])
+  useEffect(() => {
+    if (narrow && (cardDraft || cardMark)) closeChanges()
+  }, [narrow, cardDraft, cardMark, closeChanges])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)

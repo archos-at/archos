@@ -123,7 +123,13 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
-  const marksInert = state.toolInHand !== null || review.draft !== null
+  const marksInert = state.toolInHand !== null || review.tool !== 'select' || review.draft !== null
+  const stageHead = measuring ? (
+    <PlanMeasure review={review} page={viewPage} calibration={calibration} />
+  ) : interactive && state.linkQuestion.question ? (
+    <LinkQuestionLine state={state.linkQuestion} />
+  ) : undefined
+  const narrow = state.layout.width === 'narrow'
   const revisionFacts = review.revisionChanges.changes?.revision ?? null
   if (!state.wellSeen) return <PageMock skeleton />
   return (
@@ -163,7 +169,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
             : undefined
         }
         stageCorner={
-          interactive ? (
+          interactive && !(narrow && stageHead) ? (
             <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
           ) : undefined
         }
@@ -177,13 +183,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
             />
           )
         }
-        stageHead={
-          measuring ? (
-            <PlanMeasure review={review} page={viewPage} calibration={calibration} />
-          ) : interactive && state.linkQuestion.question ? (
-            <LinkQuestionLine state={state.linkQuestion} />
-          ) : undefined
-        }
+        stageHead={stageHead}
         className="size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}

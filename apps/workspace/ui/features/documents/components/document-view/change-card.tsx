@@ -12,13 +12,12 @@ import type { ChangeView, ComparisonView } from '@/lib/drawing-reviews/changes-w
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { askAboutFile } from '../../lib/ask-about-file'
-import { cropWindow } from '../../lib/revision-change-list'
+import { cropOf } from '../../lib/revision-change-list'
 import { openPageSource } from '../revision-compare/lib/page-source'
 import type { CompareFile, PageSource, SourceLoader } from '../revision-compare/types'
 import { usePageSize, usePageSource } from '../revision-compare/use-page-sources'
 
-const CROP_PX = 136
-const CROP_MAX_PX = 160
+const CROP_FRAME = { width: 136, height: 160 }
 
 type Box = ChangeView['newerBox']
 
@@ -39,7 +38,7 @@ export function ChangeCard({
   file: FileItem
   names: { newer: string | null; older: string | null }
   asked: AnnotationView | null
-  review: Pick<DocumentReview, 'update'>
+  review: Pick<DocumentReview, 'update' | 'canAnnotate'>
   projectId: string | null
   onAnnotate: (change: ChangeView) => void
   loadSource?: SourceLoader
@@ -138,18 +137,20 @@ export function ChangeCard({
             {t('card.ask')}
           </Button>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="gap-1.5"
-          data-attr="document-change-annotate"
-          data-testid="change-annotate"
-          onClick={() => onAnnotate(change)}
-        >
-          <MessageSquarePlus className="size-3.5" aria-hidden />
-          {t('card.annotate')}
-        </Button>
+        {review.canAnnotate && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            data-attr="document-change-annotate"
+            data-testid="change-annotate"
+            onClick={() => onAnnotate(change)}
+          >
+            <MessageSquarePlus className="size-3.5" aria-hidden />
+            {t('card.annotate')}
+          </Button>
+        )}
       </div>
     </div>
   )
@@ -204,33 +205,33 @@ function CropCanvas({
   const t = useTranslations(documentChangesCopy)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [failed, setFailed] = useState(false)
-  const shown = cropWindow(box)
-  const scale = CROP_PX / (shown.w * size.width)
-  const height = Math.min(shown.h * size.height * scale, CROP_MAX_PX)
+  const { window: shown, scale, width, height } = cropOf(box, size, CROP_FRAME)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const pixelRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
-    const region = { x: shown.x * size.width * scale, y: shown.y * size.height * scale, width: CROP_PX, height }
+    const region = { x: shown.x * size.width * scale, y: shown.y * size.height * scale, width, height }
     const render = source.render(page, canvas, { scale, pixelRatio, region })
     render.promise.catch(() => setFailed(true))
     return () => render.cancel()
-  }, [source, page, scale, height, shown.x, shown.y, size.width, size.height])
+  }, [source, page, scale, width, height, shown.x, shown.y, size.width, size.height])
   if (failed) return <CropNote words={t('card.cropFailed')} />
   const at = (start: number, from: number, of: number) => `${((start - from) / of) * 100}%`
   return (
-    <div className="border-base relative overflow-hidden rounded-[6px] border bg-white" style={{ height }}>
-      <canvas ref={canvasRef} role="img" aria-label={label} data-testid="change-crop" className="block h-full w-full" />
-      <span
-        aria-hidden
-        className="change-mark absolute"
-        style={{
-          left: at(box.x, shown.x, shown.w),
-          top: at(box.y, shown.y, shown.h),
-          width: `${(box.w / shown.w) * 100}%`,
-          height: `${(box.h / shown.h) * 100}%`,
-        }}
-      />
+    <div className="border-base flex justify-center overflow-hidden rounded-[6px] border bg-white">
+      <div className="relative max-w-full" style={{ width, aspectRatio: `${width} / ${height}` }}>
+        <canvas ref={canvasRef} role="img" aria-label={label} data-testid="change-crop" className="block size-full" />
+        <span
+          aria-hidden
+          className="change-mark absolute"
+          style={{
+            left: at(box.x, shown.x, shown.w),
+            top: at(box.y, shown.y, shown.h),
+            width: `${(box.w / shown.w) * 100}%`,
+            height: `${(box.h / shown.h) * 100}%`,
+          }}
+        />
+      </div>
     </div>
   )
 }

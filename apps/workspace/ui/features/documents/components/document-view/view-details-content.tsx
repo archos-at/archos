@@ -154,6 +154,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   })
                 }
                 openMarks={openMarks}
+                askedOnPlan={state.linkQuestion.question !== null}
                 className={cn(showIndexedHeading && 'mt-5')}
               />
 

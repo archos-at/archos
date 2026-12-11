@@ -46,9 +46,15 @@ export function useRevisionChanges({ documentId, enabled, room }: { documentId: 
 
   const changes = read?.documentId === documentId ? read.changes : null
   const state: ChangesState = changes ? changesState(changes.comparisons) : 'none'
+  const [awaited, setAwaited] = useState<string | null>(null)
+  const awaiting = awaited === documentId && state === 'none'
+  const awaitComparison = useCallback(() => {
+    setAwaited(documentId)
+    void refresh().catch(() => {})
+  }, [documentId, refresh])
 
   useEffect(() => {
-    if (!enabled || state !== 'pending') return
+    if (!enabled || (state !== 'pending' && !awaiting)) return
     let reads = 0
     const timer = setInterval(() => {
       reads += 1
@@ -56,7 +62,7 @@ export function useRevisionChanges({ documentId, enabled, room }: { documentId: 
       else void refresh().catch(() => {})
     }, PENDING_READ_MS)
     return () => clearInterval(timer)
-  }, [enabled, state, refresh])
+  }, [enabled, state, awaiting, refresh])
 
   const lensOn = state === 'aligned' && (lens?.documentId === documentId ? lens.on : true)
   const toggleLens = useCallback(() => setLens({ documentId, on: !lensOn }), [documentId, lensOn])
@@ -69,7 +75,7 @@ export function useRevisionChanges({ documentId, enabled, room }: { documentId: 
     [documentId, room.peerId, refresh]
   )
 
-  return { changes, state, lensOn, toggleLens, align, refresh }
+  return { changes, state, awaiting, awaitComparison, lensOn, toggleLens, align, refresh }
 }
 
 export type RevisionChanges = ReturnType<typeof useRevisionChanges>

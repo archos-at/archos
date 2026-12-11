@@ -94,7 +94,7 @@ type Box = { x: number; y: number; w: number; h: number }
 
 const meet = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-/** The open Anmerkung the comparison answered with a change at its place, where that place meets this change; none once it is settled. */
+/** The open Anmerkung the comparison answered with a change at its place, where that place meets this change, or the copy a carry across documents made of it; none once it is settled. */
 export function askedBy(
   change: Pick<ChangeView, 'page' | 'newerBox'>,
   answers: readonly AnswerView[],
@@ -103,7 +103,9 @@ export function askedBy(
   for (const answer of answers) {
     if (answer.state !== 'changed_here' || !answer.placed || answer.placed.page !== change.page) continue
     if (!meet(answer.placed, change.newerBox)) continue
-    const annotation = annotations.find((one) => one.id === answer.annotationId)
+    const annotation = annotations.find(
+      (one) => one.id === answer.annotationId || one.carriedFrom?.annotationId === answer.annotationId
+    )
     if (annotation?.status === 'open') return annotation
   }
   return null
@@ -112,15 +114,30 @@ export function askedBy(
 const CONTEXT_SHARE = 0.2
 const CONTEXT_MIN = 0.03
 const CROP_MIN = 0.08
+const FLATTEST = 2
 
-export function cropWindow(box: Box): Box {
-  const grow = (start: number, size: number): [number, number] => {
-    const margin = Math.max(size * CONTEXT_SHARE, CONTEXT_MIN)
-    const span = Math.min(1, Math.max(size + 2 * margin, CROP_MIN))
-    const from = Math.min(Math.max(start + size / 2 - span / 2, 0), 1 - span)
-    return [from, span]
-  }
-  const [x, w] = grow(box.x, box.w)
-  const [y, h] = grow(box.y, box.h)
-  return { x, y, w, h }
+type Size = { width: number; height: number }
+export interface Crop {
+  window: Box
+  scale: number
+  width: number
+  height: number
+}
+
+const around = (centre: number, span: number): [number, number] => {
+  const size = Math.min(1, span)
+  return [Math.min(Math.max(centre - size / 2, 0), 1 - size), size]
+}
+
+export function cropOf(box: Box, page: Size, frame: Size): Crop {
+  const grown = (size: number) => Math.max(size + 2 * Math.max(size * CONTEXT_SHARE, CONTEXT_MIN), CROP_MIN)
+  let wide = grown(box.w) * page.width
+  let tall = grown(box.h) * page.height
+  const tallest = frame.width / frame.height
+  if (wide / tall > FLATTEST) tall = wide / FLATTEST
+  else if (wide / tall < tallest) wide = tall * tallest
+  const [x, w] = around(box.x + box.w / 2, wide / page.width)
+  const [y, h] = around(box.y + box.h / 2, tall / page.height)
+  const scale = Math.min(frame.width / (w * page.width), frame.height / (h * page.height))
+  return { window: { x, y, w, h }, scale, width: w * page.width * scale, height: h * page.height * scale }
 }

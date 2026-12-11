@@ -170,7 +170,7 @@ suggested.
 | **Upload dialog** | The dropped names are read with the grammar and probed against the shelf (`POST /api/documents/revision-candidates`), each with the folder it lands in (`PlannedFile.landsInFolderId`: the existing folder, or the nearest existing one above a folder the upload creates). Only documents of the collection that folder files into are offered, because a restricted folder is a collection of its own (ADR-0087) and a link lives in one. A name that continues a document offers „Als neue Fassung von X ablegen“. Forty such names become one decision with „Alle als neue Fassung ablegen“. | `lib/documents/revision-candidates.ts`, `features/documents/lib/revision-proposals.ts`, `components/folder-upload-dialog.tsx` |
 | **Preview** | The section asks „Ist das eine neuere Fassung von …?“ with the reason and the basis. Yes links. No dismisses the suggestion. | `components/revision-notices.tsx`, `components/document-revisions.tsx` |
 | **Older data** | The same question, on the file, from the suggestion derived on read. | `revisions.derive_suggestions` |
-| **On the plan** | `GET /api/documents/[id]/revision-question` puts the newer document's open suggestion as one question, „Neue Fassung von EG, Index A? Ja · Nein“, only to a person who may link both documents, and null once linked or refused. When both were uploaded as sets (two upload batches), its `sheets` add every other sheet of the newer set whose own suggestion names a sheet of the older set, up to 40, so a set is asked once. `POST` with `{ older, answer }` links (`yes`) or refuses (`no`) every sheet through `setRevisionLink`; a sheet another reason refuses is in `skipped`, and a question that names another document now is `409 question_changed`. The one document view asks it over the plan, while no measuring tool is in hand, and reads the comparison again after „Ja“; the Fassungen section in Details no longer opens itself for the suggestion. | `lib/documents/revision-question.ts`; `features/documents/components/document-view/link-question-line.tsx` |
+| **On the plan** | `GET /api/documents/[id]/revision-question` puts the newer document's open suggestion as one question, „Neue Fassung von EG, Index A? Ja · Nein“, only to a person who may link both documents, and null once linked or refused. When both were uploaded as sets (two upload batches), its `sheets` add every other sheet of the newer set whose own suggestion names a sheet of the older set, up to 40, so a set is asked once. `POST` with `{ older, answer }` links (`yes`) or refuses (`no`) every sheet through `setRevisionLink`; a sheet another reason refuses is in `skipped`, and a question that names another document now is `409 question_changed`. The one document view asks it over the plan, while no measuring tool is in hand, and reads the comparison again after „Ja“; the Fassungen section in Details does not open itself for the suggestion while the plan asks it (`askedOnPlan`). | `lib/documents/revision-question.ts`; `features/documents/components/document-view/link-question-line.tsx` |
 
 A row of the timeline can also **unlink** an older Fassung.
 
@@ -789,8 +789,11 @@ count and the change list show on the newest Fassung only: a sheet revision
 opened from the list, or a document another replaced, shows none
 (`usePlanChanges`). The card ties a change to the open Anmerkung the
 comparison answered `changed_here` at a place that meets the change
-(`askedBy` in `ui/features/documents/lib/revision-change-list.ts`); the wire
-holds no direct link between the two.
+(`askedBy` in `ui/features/documents/lib/revision-change-list.ts`), or to the
+copy a carry across documents made of it (`carriedFrom`); the wire holds no
+direct link between the two. Across documents the response's `revision.number`
+and `olderNumber` count linked documents, so the chip and the list name a
+Fassung by them, never by this document's own uploads (`useComparedNames`).
 
 ## Privacy
 

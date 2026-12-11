@@ -666,7 +666,7 @@ why: the drawing number and index in the title block (Plankopf), the index and
 date in the names, or what it read in both documents. This works when the names
 differ. „Ja, neuere Fassung“ links them, „Nein“ is remembered. Anyone who may
 edit the folder can answer. The section does not open itself for the
-suggestion: on a plan the same question stands over the drawing.
+suggestion where the plan asks the same question over the drawing.
 
 People assigned to the older document, and whoever uploaded it, get a note in the
 inbox when a newer Fassung is linked or uploaded over it, if they
@@ -842,7 +842,8 @@ its card under it: the place before and after, side by side („Vorher · Index 
 „Nachher · Index B“), and the next step. When an open Anmerkung asked about that
 place, the card names it („Bei Nr. 7 „Tür prüfen““) and offers „Nr. 7
 erledigt“; ARCHOS never marks one done itself. „Fragen“ asks ARCHOS about the
-change in the chat, „Anmerkung“ starts one over the change. A page that could
+change in the chat; „Anmerkung“, for whoever may annotate the plan, starts one
+over the change. A page that could
 not be compared says why, and where two points on both Fassungen would help,
 offers to set them. At the foot, the open Anmerkungen the new Fassung brought
 along: „3 offene Anmerkungen aus Index A übernommen“, with „Rückgängig“ to take
@@ -852,7 +853,9 @@ Ort nicht nachgeprüft“ when its sheet is gone.
 
 **A plan that looks like a new Fassung of another asks once**, over the plan:
 „Neue Fassung von „Grundriss EG Index A.pdf“?“ with „Ja“ and „Nein“. „Ja“
-links them and compares the two; „Nein“ is kept, and the pair is not asked again.
+links them, and the chip says „wird verglichen …“ until the comparison is there;
+„Nein“ is kept, and the pair is not asked again. On a narrow view the question
+stands in the chip's place until it is answered.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

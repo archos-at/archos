@@ -24,23 +24,23 @@ export function useFassungWords(): (name: FassungName) => string | null {
 export function useComparedNames({
   file,
   review,
-  summary,
+  changes,
 }: {
-  file: Pick<FileItem, 'revisionFacts'>
+  file: Pick<FileItem, 'id' | 'revisionFacts'>
   review: Pick<DocumentReview, 'revisions' | 'revisionChanges'>
-  summary: PlanChanges['summary']
+  changes: Pick<PlanChanges, 'pages' | 'summary'>
 }): { newer: string | null; older: string | null } {
   const words = useFassungWords()
   const { revisions } = review
+  const { summary } = changes
   const facts = review.revisionChanges.changes?.revision ?? null
+  const across = changes.pages.some((page) => page.comparison.olderDocumentId !== file.id)
   const olderNumber = facts?.olderNumber ?? null
-  const olderSheet = olderNumber === null ? null : revisions.revisions?.find((one) => one.number === olderNumber)
+  const olderSheet = across || olderNumber === null ? null : revisions.revisions?.find((one) => one.number === olderNumber)
+  const newerNumber = across ? facts?.number : (revisions.current?.number ?? facts?.number)
   return {
     newer: words(
-      fassungName(
-        indexOf(revisions.current) ?? file.revisionFacts?.revision ?? summary.declared.after,
-        revisions.current?.number ?? facts?.number
-      )
+      fassungName(indexOf(revisions.current) ?? file.revisionFacts?.revision ?? summary.declared.after, newerNumber)
     ),
     older: words(fassungName(indexOf(olderSheet) ?? summary.declared.before, olderNumber)),
   }

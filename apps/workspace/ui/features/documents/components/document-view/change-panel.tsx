@@ -29,7 +29,7 @@ export function ChangePanel({
   loadSource,
 }: {
   changes: PlanChanges
-  review: Pick<DocumentReview, 'revisions' | 'revisionChanges' | 'annotations' | 'update'>
+  review: Pick<DocumentReview, 'revisions' | 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate'>
   file: FileItem
   projectId: string | null
   side: boolean
@@ -37,7 +37,7 @@ export function ChangePanel({
   loadSource?: SourceLoader
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
-  const names = useComparedNames({ file, review, summary: changes.summary })
+  const names = useComparedNames({ file, review, changes })
   const panelRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (changes.open) panelRef.current?.focus({ preventScroll: true })
@@ -55,7 +55,7 @@ export function ChangePanel({
       label={heading}
       heading={heading}
       sub={summary.state === 'none' ? undefined : sub}
-      onClose={changes.close}
+      onClose={changes.dismiss}
       closeLabel={t('list.close')}
       testId="document-changes"
     >
@@ -113,7 +113,7 @@ function PageSection({
 }: {
   page: ChangePage
   changes: PlanChanges
-  review: Pick<DocumentReview, 'revisionChanges' | 'annotations' | 'update'>
+  review: Pick<DocumentReview, 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate'>
   answers: NonNullable<DocumentReview['revisionChanges']['changes']>['answers']
   file: FileItem
   projectId: string | null

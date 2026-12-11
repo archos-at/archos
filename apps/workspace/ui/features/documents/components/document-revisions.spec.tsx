@@ -237,7 +237,7 @@ describe('DocumentRevisions — controls only where the surface resolved permiss
 
   it('shows the timeline and the suggestion, and no review controls, without a viewer', async () => {
     const client = clientOf([makeVersion(1, 'superseded'), reviewed(2, 'in_review')])
-    await renderOpen({
+    renderSection({
       file: fileFixture({
         versionCount: 2,
         revision: facts({

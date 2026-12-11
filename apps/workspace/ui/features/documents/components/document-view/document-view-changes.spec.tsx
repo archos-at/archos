@@ -103,6 +103,7 @@ function serve({
   marks = [] as AnnotationView[],
   changes = THREE as RevisionChangesResponse,
   question = null as RevisionQuestion | null,
+  canAnnotate = true,
 } = {}) {
   const calls = { patched: [] as Array<{ url: string; body: unknown }>, answered: [] as unknown[], changesRead: 0 }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -128,7 +129,7 @@ function serve({
       const before = marks.find((one) => one.id === id) ?? mark({ id })
       return json({ annotation: { ...before, canUndoCarry: false, carryPlace: null, onCurrentRevision: false } })
     }
-    if (url.endsWith('/annotations')) return json({ annotations: marks, canAnnotate: true, canMeasure: true })
+    if (url.endsWith('/annotations')) return json({ annotations: marks, canAnnotate, canMeasure: true })
     if (url.endsWith('/preview')) return json({ url: 'https://example.test/plan.pdf', contentType: 'application/pdf' })
     return json({}, 404)
   })
@@ -237,6 +238,17 @@ describe('the change marks', () => {
     for (const one of screen.getAllByTestId('change-mark')) expect(one).toHaveAttribute('tabindex', '-1')
   })
 
+  it('stays inert while a link hands over the area to draw', async () => {
+    nav.params = new URLSearchParams('doc=doc-1&review=1&tool=region')
+    serve()
+    render(view())
+    await screen.findAllByTestId('change-mark')
+
+    await waitFor(() => {
+      for (const layer of screen.getAllByTestId('change-marks')) expect(layer).toHaveAttribute('data-inert', 'true')
+    })
+  })
+
   it('shows none on a page redrawn past the share a change can be told on, and says how much changed', async () => {
     serve({
       changes: changesResponse(
@@ -303,12 +315,73 @@ describe('stepping back and the one panel', () => {
     expect(await screen.findByTestId('document-details')).toBeInTheDocument()
     expect(screen.queryByTestId('document-changes')).toBeNull()
   })
+
+  it('gives focus back to the chip once the list closes', async () => {
+    serve()
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
+    const button = await chip()
+    button.focus()
+    fireEvent.click(button)
+    await screen.findByTestId('document-changes')
+
+    escape()
+
+    await waitFor(() => expect(document.activeElement).toBe(button))
+  })
+
+  it('gives the narrow view\'s one sheet to a pin pressed under the change list', async () => {
+    serve({ marks: [mark()] })
+    render(view({ placement: 'beside' }))
+    expect(screen.getByTestId('document-view')).toHaveAttribute('data-width', 'narrow')
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
+    fireEvent.click(await chip())
+    await screen.findByTestId('document-changes')
+
+    fireEvent.click(await screen.findByTestId('review-pin'))
+
+    expect(await screen.findByTestId('review-card-sheet')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
+  })
+})
+
+describe('the change card', () => {
+  it('offers „Annotation" only to someone who may annotate', async () => {
+    serve()
+    const { unmount } = render(view())
+    fireEvent.click((await screen.findAllByTestId('change-mark'))[0]!)
+    expect(within(await screen.findByTestId('change-card')).getByTestId('change-annotate')).toBeInTheDocument()
+    unmount()
+
+    serve({ canAnnotate: false })
+    render(view())
+    fireEvent.click((await screen.findAllByTestId('change-mark'))[0]!)
+    const card = await screen.findByTestId('change-card')
+    expect(within(card).queryByTestId('change-annotate')).toBeNull()
+    expect(within(card).getByRole('button', { name: 'Ask' })).toBeInTheDocument()
+  })
+})
+
+describe('the file list\'s count', () => {
+  it('still counts the open change items the plan leaves off', async () => {
+    const onMarksChanged = vi.fn()
+    serve({
+      marks: [
+        mark({ id: 'own' }),
+        mark({ id: 'item-change', number: 2, kind: 'change', shape: 'region', w: 0.1, h: 0.1 }),
+      ],
+    })
+    render(view({ onMarksChanged }))
+
+    await waitFor(() => expect(onMarksChanged).toHaveBeenLastCalledWith('doc-1', expect.objectContaining({ open: 2 })))
+  })
 })
 
 describe('Anmerkungen carried on arrival', () => {
   it('says how many arrived and takes them back through the undo route', async () => {
     const calls = serve({ marks: [mark({ id: 'carried-1', canUndoCarry: true, carryPlace: 'placed' }), mark({ id: 'own', number: 2 })] })
     render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
     fireEvent.click(await chip())
     const foot = await screen.findByTestId('change-list-carried')
     expect(foot).toHaveTextContent('1 open annotation carried over from Index A')
@@ -331,6 +404,7 @@ describe('Anmerkungen carried on arrival', () => {
       ],
     })
     render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
     fireEvent.click(await chip())
     const foot = await screen.findByTestId('change-list-carried')
 
@@ -359,4 +433,35 @@ describe('the link question on the plan', () => {
     expect(calls.answered).toEqual([{ older: 'doc-older', answer: 'yes' }])
     await waitFor(() => expect(calls.changesRead).toBeGreaterThan(reads))
   })
+
+  it('takes the chip\'s corner on a narrow view while it asks', async () => {
+    serve({ question: QUESTION })
+    render(view({ placement: 'beside' }))
+
+    await screen.findByTestId('revision-link-question')
+    expect(screen.getByTestId('document-view')).toHaveAttribute('data-width', 'narrow')
+    expect(screen.queryByTestId('document-index-chip')).toBeNull()
+  })
+
+  it('after „Yes" says on the chip that it compares, and tells the file list the sheet is linked', async () => {
+    const onRevisionChanged = vi.fn()
+    serve({ question: QUESTION, changes: changesResponse([], []) })
+    render(view({ onRevisionChanged }))
+
+    fireEvent.click(within(await screen.findByTestId('revision-link-question')).getByRole('button', { name: 'Yes' }))
+
+    await waitFor(async () => expect(await chip()).toHaveAttribute('data-state', 'pending'))
+    expect(await chip()).toHaveTextContent('comparing …')
+    expect(onRevisionChanged).toHaveBeenCalledWith(
+      'doc-1',
+      expect.objectContaining({ suggestion: null, supersedes: [expect.objectContaining({ id: 'doc-older' })] })
+    )
+  })
 })
+
+const QUESTION: RevisionQuestion = {
+  older: { id: 'doc-older', filename: 'EG_Index_A.pdf' },
+  basis: 'title_block',
+  reason: 'Gleiche Plannummer',
+  sheets: [{ newerId: 'doc-1', olderId: 'doc-older' }],
+}

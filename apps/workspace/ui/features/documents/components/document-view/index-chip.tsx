@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { fassungName, type ChangePage } from '../../lib/revision-change-list'
-import { indexOf, useFassungWords } from './fassung-names'
+import { indexOf, useComparedNames, useFassungWords } from './fassung-names'
 import type { PlanChanges } from './use-plan-changes'
 
 const CHIP =
@@ -25,8 +25,8 @@ export function IndexChip({
   changes,
   onOpenDocument,
 }: {
-  file: Pick<FileItem, 'revisionFacts' | 'revision'>
-  review: Pick<DocumentReview, 'revisions'>
+  file: Pick<FileItem, 'id' | 'revisionFacts' | 'revision'>
+  review: Pick<DocumentReview, 'revisions' | 'revisionChanges'>
   changes: Pick<PlanChanges, 'pages' | 'summary' | 'newest' | 'open' | 'openList'>
   onOpenDocument?: (documentId: string) => void
 }): JSX.Element | null {
@@ -34,11 +34,12 @@ export function IndexChip({
   const { revisions } = review
   const facts = file.revisionFacts ?? null
   const nameOf = useFassungWords()
+  const compared = useComparedNames({ file, review, changes })
 
   const shownIndex = revisions.isCurrent
     ? (indexOf(revisions.shown) ?? facts?.revision ?? changes.summary.declared.after)
     : indexOf(revisions.shown)
-  const shown = nameOf(fassungName(shownIndex, revisions.shown?.number))
+  const shown = revisions.isCurrent ? compared.newer : nameOf(fassungName(shownIndex, revisions.shown?.number))
   const sheet = facts?.title ?? facts?.documentNumber ?? null
   const scale = facts?.scale ?? comparedScale(changes.pages)
   const lead = [sheet, scale && t('chip.scale', { scale }), shown].filter(Boolean).join(' · ')

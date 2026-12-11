@@ -24,11 +24,11 @@ export interface RevisionQuestionState {
 export function useRevisionQuestion({
   documentId,
   enabled,
-  onLinked,
+  onAnswered,
 }: {
   documentId: string
   enabled: boolean
-  onLinked: () => void
+  onAnswered: (answer: 'yes' | 'no', question: RevisionQuestionView) => void
 }): RevisionQuestionState {
   const [read, setRead] = useState<{ documentId: string; question: RevisionQuestionView | null } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -54,7 +54,7 @@ export function useRevisionQuestion({
       try {
         await answerRevisionQuestion(documentId, question.older.id, said)
         setRead({ documentId, question: null })
-        if (said === 'yes') onLinked()
+        onAnswered(said, question)
       } catch (error) {
         if (error instanceof RevisionRequestError && error.status === CONFLICT) await load().catch(() => {})
         else setFailed(true)
@@ -62,7 +62,7 @@ export function useRevisionQuestion({
         setBusy(false)
       }
     },
-    [documentId, question, load, onLinked]
+    [documentId, question, load, onAnswered]
   )
 
   return { question, busy, failed, answer }

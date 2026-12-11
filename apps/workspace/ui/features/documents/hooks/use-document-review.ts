@@ -15,12 +15,7 @@ import {
 import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
   compareAnnotations,
-  isForReader,
   isGhostMark,
-  isLive,
-  isMeasurement,
-  isOpenItem,
-  isProposedItem,
   REPLY_TAKEN_UP_REASON,
   type PersonKind,
   type AnnotationView,
@@ -34,6 +29,7 @@ import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
 import { ARCHIVE_UNDO_MS, useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
+import { reviewCounts } from '../lib/review-counts'
 import { reviewFocusOf } from '../lib/review-focus'
 import { rebased, type HeldDecision } from '../lib/held-decision'
 import type { CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool } from '../lib/review-types'
@@ -297,15 +293,20 @@ export function useDocumentReview(
     [documentId, guard, replace, write, holdOn, undoDecision]
   )
 
-  const everyAnnotation = useMemo(() => {
-    const kept = changeItems ? stored : stored.filter((annotation) => annotation.kind !== 'change')
-    return held.size === 0
-      ? kept
-      : kept.map((annotation) => {
-          const decision = held.get(annotation.id)
-          return decision ? { ...annotation, status: decision.status } : annotation
-        })
-  }, [stored, held, changeItems])
+  const decided = useMemo(
+    () =>
+      held.size === 0
+        ? stored
+        : stored.map((annotation) => {
+            const decision = held.get(annotation.id)
+            return decision ? { ...annotation, status: decision.status } : annotation
+          }),
+    [stored, held]
+  )
+  const everyAnnotation = useMemo(
+    () => (changeItems ? decided : decided.filter((annotation) => annotation.kind !== 'change')),
+    [decided, changeItems]
+  )
   const annotations = useMemo(
     () => revisions.items(meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
     [everyAnnotation, meeting.hiding, meeting.shows, revisions]
@@ -403,14 +404,29 @@ export function useDocumentReview(
     [documentId, guard, write, replace, fetchList, fetchCarried]
   )
 
-  const undoCarry = useCallback(
-    async (annotation: Pick<AnnotationView, 'id' | 'documentId'>) => {
-      const after = await guard(() => updateAnnotation(annotation.documentId, annotation.id, { undoCarry: true }, write))
-      if (after.documentId === documentId) replace(after)
-      else await Promise.all([fetchList().catch(() => undefined), fetchCarried()])
-      return after
+  const undoCarries = useCallback(
+    async (marks: ReadonlyArray<Pick<AnnotationView, 'id' | 'documentId'>>) => {
+      const outcomes = await inPool(marks, CARRY_AT_ONCE, async (annotation) => {
+        try {
+          return { after: await updateAnnotation(annotation.documentId, annotation.id, { undoCarry: true }, write), error: null }
+        } catch (error) {
+          return { after: null, error }
+        }
+      })
+      let crossed = false
+      let conflict = false
+      for (const { after, error } of outcomes) {
+        if (error instanceof AnnotationRequestError && error.status === 409) conflict = true
+        if (!after) continue
+        if (after.documentId === documentId) replace(after)
+        else crossed = true
+      }
+      if (conflict) setNotice('conflict')
+      if (crossed || conflict) await Promise.all([fetchList().catch(() => undefined), fetchCarried()])
+      const failed = outcomes.filter((outcome) => outcome.after === null).length
+      return { undone: outcomes.length - failed, failed }
     },
-    [documentId, guard, write, replace, fetchList, fetchCarried]
+    [documentId, write, replace, fetchList, fetchCarried]
   )
 
   const resolveCarried = useCallback(
@@ -457,14 +473,10 @@ export function useDocumentReview(
     [documentId, write, replace, fetchList, fetchCarried]
   )
 
-  const counts = useMemo(
-    () => ({
-      open: annotations.filter(isOpenItem).length,
-      proposed: annotations.filter(isProposedItem).length,
-      closed: annotations.filter((annotation) => !isLive(annotation) && !isMeasurement(annotation)).length,
-      forYou: annotations.filter((annotation) => isOpenItem(annotation) && isForReader(annotation, me)).length,
-    }),
-    [annotations, me]
+  const counts = useMemo(() => reviewCounts(annotations, me), [annotations, me])
+  const tallied = useMemo(
+    () => (changeItems ? counts : reviewCounts(revisions.items(decided), me)),
+    [changeItems, counts, revisions, decided, me]
   )
 
   const balls = useMemo(
@@ -523,6 +535,7 @@ export function useDocumentReview(
       annotations,
       listed,
       counts,
+      tallied,
       canAnnotate: canAnnotate && revisions.isCurrent,
       writable: canAnnotate,
       revisions,
@@ -566,7 +579,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
-      undoCarry,
+      undoCarries,
       carryAll,
       resolveCarried,
       unread,
@@ -581,6 +594,7 @@ export function useDocumentReview(
       annotations,
       listed,
       counts,
+      tallied,
       canAnnotate,
       revisions,
       revisionChanges,
@@ -621,7 +635,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
-      undoCarry,
+      undoCarries,
       carryAll,
       resolveCarried,
       unread,
