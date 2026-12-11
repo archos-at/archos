@@ -24,7 +24,7 @@ import { areaInDoubt, areaWhileMoving, roomAt, roomBox, roomTitle, withCorner, t
 import { at, onPage, placeCard, pointIn } from '../../lib/review-overlay-geometry'
 import { roomChipAt } from '../../lib/room-chip'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../lib/sheet-snap'
-import { RoomCard, useAreaText, useRoomWords } from './room-card'
+import { RoomCard, useAreaText, useRoomWords, type CheckScale } from './room-card'
 import type { PlanRooms } from './use-plan-rooms'
 
 const CLICK_SLOP_PX = 6
@@ -144,12 +144,14 @@ export function PlanRoomsLayer({
   tape,
   active,
   cardBeside,
+  checkScale = null,
 }: {
   page: number
   rooms: PlanRooms
   tape: RoomTape
   active: boolean
   cardBeside: boolean
+  checkScale?: CheckScale
 }): JSX.Element | null {
   const layer = useRef<HTMLDivElement | null>(null)
   const size = useLayerSize(layer)
@@ -179,6 +181,7 @@ export function PlanRoomsLayer({
           size={size}
           layer={layer}
           cardBeside={cardBeside}
+          checkScale={checkScale}
         />
       )}
     </div>
@@ -231,6 +234,7 @@ function SelectedRoom({
   size,
   layer,
   cardBeside,
+  checkScale,
 }: {
   room: RoomView
   page: RoomPageView
@@ -240,6 +244,7 @@ function SelectedRoom({
   size: Size
   layer: RefObject<HTMLDivElement | null>
   cardBeside: boolean
+  checkScale: CheckScale
 }): JSX.Element {
   const t = useTranslations(documentRoomsCopy)
   const words = useRoomWords()
@@ -363,7 +368,7 @@ function SelectedRoom({
         </span>
       )}
       {cardBeside && !drag && (
-        <RoomCardBeside room={room} page={page} index={index} rooms={rooms} size={size} />
+        <RoomCardBeside room={room} page={page} index={index} rooms={rooms} size={size} checkScale={checkScale} />
       )}
     </>
   )
@@ -407,7 +412,21 @@ function cardStyle(room: RoomView, size: Size): CSSProperties {
   return { ...place, marginTop: 12 }
 }
 
-function RoomCardBeside({ room, page, index, rooms, size }: { room: RoomView; page: RoomPageView; index: number; rooms: PlanRooms; size: Size }): JSX.Element {
+function RoomCardBeside({
+  room,
+  page,
+  index,
+  rooms,
+  size,
+  checkScale,
+}: {
+  room: RoomView
+  page: RoomPageView
+  index: number
+  rooms: PlanRooms
+  size: Size
+  checkScale: CheckScale
+}): JSX.Element {
   return (
     <div
       data-testid="plan-room-card"
@@ -415,12 +434,12 @@ function RoomCardBeside({ room, page, index, rooms, size }: { room: RoomView; pa
       className="bg-popover text-popover-foreground rounded-overlay pointer-events-auto absolute z-40 shadow-md"
       style={{ ...cardStyle(room, size), width: ROOM_CARD_WIDTH }}
     >
-      <RoomCard room={room} page={page} index={index} rooms={rooms} />
+      <RoomCard room={room} page={page} index={index} rooms={rooms} checkScale={checkScale} />
     </div>
   )
 }
 
-export function PlanRoomSheet({ rooms }: { rooms: PlanRooms }): JSX.Element | null {
+export function PlanRoomSheet({ rooms, checkScale = null }: { rooms: PlanRooms; checkScale?: CheckScale }): JSX.Element | null {
   const room = rooms.selected
   const page = room ? rooms.pageOf(room.page) : null
   if (!room || !page) return null
@@ -432,7 +451,7 @@ export function PlanRoomSheet({ rooms }: { rooms: PlanRooms }): JSX.Element | nu
       className="bg-card border-base rounded-t-overlay animate-in slide-in-from-bottom-4 fade-in-0 duration-base ease-entrance absolute inset-x-0 bottom-0 z-30 max-h-[60%] overflow-y-auto overscroll-contain border-t pb-[env(safe-area-inset-bottom)] shadow-lg motion-reduce:animate-none"
     >
       <span aria-hidden className="bg-border mx-auto mt-2 block h-1 w-9 rounded-full" />
-      <RoomCard room={room} page={page} index={page.rooms.indexOf(room)} rooms={rooms} />
+      <RoomCard room={room} page={page} index={page.rooms.indexOf(room)} rooms={rooms} checkScale={checkScale} />
     </div>
   )
 }

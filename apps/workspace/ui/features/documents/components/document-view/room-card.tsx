@@ -1,19 +1,24 @@
 'use client'
 
 import { useMemo, useState, type JSX } from 'react'
-import { X } from 'lucide-react'
+import { Ruler, Scale, Table2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { countedArea, roomTotals } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
+import { cn } from '@/lib/utils'
 import { areaInDoubt, explainedByScale, roomTitle, stampOf, type RoomWords } from '../../lib/plan-rooms'
 import { formatScaleRatio } from '../../lib/tape-format'
 import { RoomJudgements } from '../review/measure/room-judgements'
 import type { PlanRooms } from './use-plan-rooms'
 
-const CARD_ACTION = 'text-foreground h-7 rounded-full px-1.5 text-[length:inherit] pointer-coarse:h-11'
+/** Opens the plan's own „Maßstab prüfen“; null where Messen is not offered. */
+export type CheckScale = (() => void) | null
+
+/** A disclosure or a way to the table: words with an icon, their text on the card's edge. */
+const CARD_ACTION = 'text-foreground h-7 gap-1.5 rounded-full px-2 text-[length:inherit] pointer-coarse:h-11'
 
 export function useRoomWords(): RoomWords {
   const t = useTranslations(documentRoomsCopy)
@@ -39,7 +44,19 @@ export function useAreaText(): (value: number, doubt: boolean) => string {
   }, [locale, t])
 }
 
-export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: RoomPageView; index: number; rooms: PlanRooms }): JSX.Element {
+export function RoomCard({
+  room,
+  page,
+  index,
+  rooms,
+  checkScale = null,
+}: {
+  room: RoomView
+  page: RoomPageView
+  index: number
+  rooms: PlanRooms
+  checkScale?: CheckScale
+}): JSX.Element {
   const t = useTranslations(documentRoomsCopy)
   const files = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -51,7 +68,18 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
   const area = countedArea(room, page)
   const name = roomTitle(room, index, words)
   const stamp = area === null ? null : stampOf(room)
+  const stampShown = Boolean(stamp?.differs) && !explainedByScale(room, scale)
   const who = rooms.correctedBy(room)
+  const undoable = who !== null && rooms.canCorrect
+  const corrected = !who
+    ? null
+    : who.kind === 'carried'
+      ? t('card.carried')
+      : who.kind === 'you'
+        ? t('card.correctedByYou')
+        : who.kind === 'named'
+          ? t('card.correctedBy', { name: who.name })
+          : t('card.corrected')
   const missing =
     area !== null
       ? null
@@ -62,17 +90,18 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
           : room.noNumber
             ? files(`review.measure.refused.${room.noNumber.code}`)
             : t('card.noArea')
+  const facts = stampShown || missing !== null || room.stampsInside >= 2 || (corrected !== null && !undoable)
   return (
-    <section aria-label={t('card.label', { name })} className="flex flex-col gap-1.5 p-3" data-room-id={room.id}>
+    <section aria-label={t('card.label', { name })} className="flex flex-col gap-3 p-3" data-room-id={room.id}>
       <div className="flex items-start gap-2">
-        <h3 className="text-name min-w-0 flex-1 text-pretty">
-          <span className="font-medium">{name}</span>
+        <div className="min-w-0 flex-1">
           {area !== null && (
-            <span className="text-foreground tabular-nums" data-testid="plan-room-area">
-              {` · ${areaText(area, doubt)}`}
-            </span>
+            <p className="text-section tabular-nums" data-testid="plan-room-area">
+              {areaText(area, doubt)}
+            </p>
           )}
-        </h3>
+          <h3 className={cn('text-pretty', area !== null ? 'text-name' : 'text-section')}>{name}</h3>
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -80,56 +109,49 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
           aria-label={t('card.close')}
           data-testid="plan-room-close"
           onClick={rooms.close}
-          className="text-muted-foreground hover:text-foreground -mt-1 -mr-1 size-7 rounded-full"
+          className="text-muted-foreground hover:text-foreground -mt-0.5 -mr-1 size-7 rounded-full"
         >
           <X className="size-3.5" aria-hidden />
         </Button>
       </div>
-      {stamp?.differs && !explainedByScale(room, scale) && (
-        <p className="text-meta text-foreground tabular-nums" data-testid="plan-room-stamp">
-          {t('card.stamp', { area: stamp.text })}
-          {' · '}
-          <span className="font-medium">{t('card.differs')}</span>
-        </p>
-      )}
-      {missing && (
-        <p className="text-meta text-muted-foreground" data-testid="plan-room-missing">
-          {missing}
-        </p>
-      )}
-      {room.stampsInside >= 2 && (
-        <p className="text-meta text-muted-foreground" data-testid="plan-room-stamps-inside">
-          {room.stampsInside === 2 ? t('card.twoStamps') : t('card.stampsInside', { count: room.stampsInside })}
-        </p>
-      )}
-      {who && (
-        <p className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-1.5" data-testid="plan-room-corrected">
-          <span>
-            {who.kind === 'carried'
-              ? t('card.carried')
-              : who.kind === 'you'
-                ? t('card.correctedByYou')
-                : who.kind === 'named'
-                  ? t('card.correctedBy', { name: who.name })
-                  : t('card.corrected')}
-          </span>
-          {rooms.canCorrect && (
-            <Button
-              type="button"
-              variant="inline"
-              data-testid="plan-room-undo"
-              data-attr="plan-room-undo"
-              disabled={rooms.saving === room.id}
-              onClick={() => rooms.undo(room)}
-              className="pointer-coarse:min-h-11"
-            >
-              {rooms.saving === room.id ? t('card.saving') : t('card.undo')}
-            </Button>
+      {facts && (
+        <div className="text-meta text-muted-foreground flex flex-col gap-0.5">
+          {stampShown && stamp && (
+            <p className="text-foreground tabular-nums" data-testid="plan-room-stamp">
+              {t('card.stamp', { area: stamp.text })}
+              {' · '}
+              <span className="font-medium">{t('card.differs')}</span>
+            </p>
           )}
-        </p>
+          {missing && <p data-testid="plan-room-missing">{missing}</p>}
+          {room.stampsInside >= 2 && (
+            <p data-testid="plan-room-stamps-inside">
+              {room.stampsInside === 2 ? t('card.twoStamps') : t('card.stampsInside', { count: room.stampsInside })}
+            </p>
+          )}
+          {corrected && !undoable && <p data-testid="plan-room-corrected">{corrected}</p>}
+        </div>
       )}
-      {measured && <HowMeasured room={room} page={page} locale={locale} />}
-      <div className="text-meta -mx-1 flex flex-wrap items-center">
+      {corrected && undoable && (
+        <div className="text-meta text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-testid="plan-room-corrected">
+          <span>{corrected}</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-testid="plan-room-undo"
+            data-attr="plan-room-undo"
+            disabled={rooms.saving === room.id}
+            onClick={() => rooms.undo(room)}
+            className="gap-1.5"
+          >
+            <Undo2 className="size-3.5" aria-hidden />
+            {rooms.saving === room.id ? t('card.saving') : t('card.undo')}
+          </Button>
+        </div>
+      )}
+      {measured && <HowMeasured room={room} page={page} locale={locale} checkScale={doubt ? checkScale : null} />}
+      <div className="text-meta -mx-2 -mt-1.5 -mb-1.5 flex flex-wrap items-center pointer-coarse:-my-3">
         {room.measurement && (
           <Button
             type="button"
@@ -141,6 +163,7 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
             onClick={() => setMeasured((open) => !open)}
             className={CARD_ACTION}
           >
+            <Ruler className="size-3.5" aria-hidden />
             {t('card.howMeasured')}
           </Button>
         )}
@@ -153,6 +176,7 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
           onClick={() => rooms.openTable('card')}
           className={CARD_ACTION}
         >
+          <Table2 className="size-3.5" aria-hidden />
           {t('card.allRooms')}
         </Button>
       </div>
@@ -160,8 +184,19 @@ export function RoomCard({ room, page, index, rooms }: { room: RoomView; page: R
   )
 }
 
-function HowMeasured({ room, page, locale }: { room: RoomView; page: RoomPageView; locale: string }): JSX.Element | null {
+function HowMeasured({
+  room,
+  page,
+  locale,
+  checkScale,
+}: {
+  room: RoomView
+  page: RoomPageView
+  locale: string
+  checkScale: CheckScale
+}): JSX.Element | null {
   const t = useTranslations(documentRoomsCopy)
+  const files = useTranslations(filesCopy)
   const areaText = useAreaText()
   const reading = room.measurement
   if (!reading) return null
@@ -176,6 +211,20 @@ function HowMeasured({ room, page, locale }: { room: RoomView; page: RoomPageVie
       )}
       {outline && !room.correction && <p>{outline}</p>}
       <RoomJudgements reading={reading} className="mt-1" />
+      {checkScale && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          data-testid="plan-room-check-scale"
+          data-attr="plan-room-check-scale"
+          onClick={checkScale}
+          className="mt-1.5 gap-1.5 self-start"
+        >
+          <Scale className="size-3.5" aria-hidden />
+          {files('review.measure.checkScale')}
+        </Button>
+      )}
     </div>
   )
 }

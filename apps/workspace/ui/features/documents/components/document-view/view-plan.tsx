@@ -18,7 +18,7 @@ import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
-import { RoomsScaleLine, ScaleSuggestion } from './rooms-scale'
+import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { ModelView } from './ifc-viewers'
@@ -161,6 +161,8 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const narrow = state.layout.width === 'narrow'
   const waitingOn = calibration.setting ? null : waitingTool(state.toolInHand, review, state.frame, { page: viewPage, calibration })
   const wordsShown = !meeting.bar && offersWords(state.planTools)
+  const scaleTool = state.planTools.has('measure') ? plan : null
+  const checkScale = scaleCheck(calibration, scaleTool)
   if (!state.wellSeen) return <PageMock skeleton />
   return (
     <>
@@ -202,7 +204,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
                     inert={marksInert}
                   />
                   <PlanPageLayer page={page} calibration={calibration} {...marks} />
-                  <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={pointing} cardBeside={wide} />
+                  <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={pointing} cardBeside={wide} checkScale={checkScale} />
                 </>
               )
             : undefined
@@ -236,14 +238,14 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
               rooms={rooms}
               page={viewPage}
               calibration={calibration}
-              tool={state.planTools.has('measure') ? plan : null}
+              tool={scaleTool}
             />
           )
         }
         className="evidence-plan size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}
-      {interactive && !wide && <PlanRoomSheet rooms={rooms} />}
+      {interactive && !wide && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}
     </>
   )
 }

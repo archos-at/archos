@@ -143,7 +143,7 @@ describe('ShareDialog — visibility', () => {
 
     await user.click(screen.getByRole('combobox', { name: 'Who can see this' }))
 
-    expect(screen.getByRole('option', { name: /Only me/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Only you/ })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /Everyone in this project/ })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Everyone in the organization/ })).toBeNull()
   })
@@ -161,7 +161,7 @@ describe('ShareDialog — visibility', () => {
     })
 
     await user.click(screen.getByRole('combobox', { name: 'Who can see this' }))
-    await user.click(screen.getByRole('option', { name: /Only me/ }))
+    await user.click(screen.getByRole('option', { name: /Only you/ }))
 
     expect(setVisibility).not.toHaveBeenCalled()
 
@@ -169,7 +169,7 @@ describe('ShareDialog — visibility', () => {
     expect(within(loss).getByText('Klaus Berger')).toBeInTheDocument()
     expect(within(loss).getByText('Project member')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Only me' }))
+    await user.click(screen.getByRole('button', { name: 'Only you' }))
     expect(setVisibility).toHaveBeenCalledWith('private')
   })
 
@@ -178,10 +178,19 @@ describe('ShareDialog — visibility', () => {
     renderDialog({ state: sharingState({ visibility: 'project' }) })
 
     await user.click(screen.getByRole('combobox', { name: 'Who can see this' }))
-    await user.click(screen.getByRole('option', { name: /Only me/ }))
+    await user.click(screen.getByRole('option', { name: /Only you/ }))
     await user.click(await screen.findByRole('button', { name: 'Cancel' }))
 
     expect(setVisibility).not.toHaveBeenCalled()
+  })
+
+  test('the body keeps its content on the footer’s edge, its scrollbar in the margin, and the hint at the size of the others', () => {
+    renderDialog()
+
+    expect(screen.getByTestId('share-well')).toHaveClass('-mr-3', 'pr-3')
+    expect(screen.getByTestId('share-well')).not.toHaveClass('pr-1')
+    expect(screen.getByTestId('share-visibility-hint')).toHaveClass('text-xs')
+    expect(screen.getByTestId('share-visibility-hint')).toHaveTextContent('Just you, plus anyone you invite by name.')
   })
 
   test('a reader who cannot manage gets the statement, not the control', () => {

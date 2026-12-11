@@ -17,7 +17,7 @@ import { Toaster } from '@/components/ui/sonner'
 
 const ROOT = join(__dirname, '..')
 
-const RINGED_SHADOW = /^(?:[a-z-]+:|data-\[[^\]]+\]:)*shadow(?:-(?:2xs|xs|sm|md|lg|xl|sheet))?$/
+const RINGED_SHADOW = /^(?:[a-z-]+:|data-\[[^\]]+\]:)*shadow(?:-(?:2xs|xs|sm|md|list|lg|xl|sheet))?$/
 const NEUTRAL_BORDER = /^(?:dark:)?border$/
 const SHADOWED_PRIMITIVES = new Set([
   'Card',

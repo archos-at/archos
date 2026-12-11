@@ -338,16 +338,15 @@ export function Composer({
   ) : mentionAgent ? (
     <Button
       type="button"
-      variant="ghost"
-      size="icon"
-      className={cn('size-6 shrink-0 rounded-full [&_svg]:size-3.5', agentMentioned && 'bg-accent text-foreground')}
-      aria-label={t('review.piloti.mention')}
+      variant="secondary"
+      size="sm"
+      className={cn('h-6 shrink-0 rounded-full px-2 text-xs pointer-coarse:h-11', agentMentioned && 'bg-accent dark:bg-accent')}
       aria-pressed={agentMentioned}
       title={t('review.piloti.mentionHint')}
       data-testid={`${testId}-mention`}
       onClick={toggleAgent}
     >
-      <Sparkles aria-hidden />
+      {`@${agentName}`}
     </Button>
   ) : null
 

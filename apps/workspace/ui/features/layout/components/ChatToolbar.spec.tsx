@@ -244,6 +244,9 @@ const SHARED_STATE: ResourceSharingState = {
   ],
 }
 
+const sharedAudience = (): HTMLElement[] =>
+  screen.queryAllByTestId('chat-audience').filter((press) => press.dataset.visibility !== 'private')
+
 describe('ChatToolbar — sharing surfaces', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -257,7 +260,7 @@ describe('ChatToolbar — sharing surfaces', () => {
 
     expect(mockUseSharing).toHaveBeenCalledWith('conversation', 'session-1', false)
     expect(screen.queryByTestId('participant-strip')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('access-chip')).not.toBeInTheDocument()
+    expect(sharedAudience()).toEqual([])
     expect(screen.queryByTestId('share-button')).not.toBeInTheDocument()
   })
 
@@ -301,7 +304,7 @@ describe('ChatToolbar — sharing surfaces', () => {
     )
 
     expect(screen.getAllByTestId('participant-strip').length).toBeGreaterThan(0)
-    expect(screen.queryByTestId('access-chip')).not.toBeInTheDocument()
+    expect(sharedAudience()).toEqual([])
   })
 
   test('a chat the whole project reads says so by its glyph alone in a narrow column, named on hover; a phone keeps the word', () => {
@@ -315,14 +318,29 @@ describe('ChatToolbar — sharing surfaces', () => {
       />,
     )
 
-    const chips = screen.getAllByTestId('access-chip')
-    const desktop = chips.find((chip) => chip.closest('[data-status-surface="desktop"]'))
-    const phone = chips.find((chip) => chip.closest('[data-status-surface="phone"]'))
-    if (!desktop || !phone) throw new Error('the chip stands on both surfaces')
-    expect(within(desktop).getByTestId('access-chip-label')).toHaveClass('@max-sm/chat:sr-only')
+    const presses = sharedAudience()
+    const desktop = presses.find((press) => press.closest('[data-status-surface="desktop"]'))
+    const phone = presses.find((press) => press.closest('[data-status-surface="phone"]'))
+    if (!desktop || !phone) throw new Error('the audience stands on both surfaces')
+    expect(within(desktop).getByTestId('chat-audience-name')).toHaveClass('@max-sm/chat:sr-only')
     expect(desktop).toHaveAttribute('title', 'Project')
-    expect(within(phone).getByTestId('access-chip-label')).not.toHaveClass('@max-sm/chat:sr-only')
+    expect(within(phone).getByTestId('chat-audience-name')).not.toHaveClass('@max-sm/chat:sr-only')
     expect(phone).not.toHaveAttribute('title')
+  })
+
+  test('„Only you“ and „Project“ are one press of one shape, and each says who reads in a sentence on a click', async () => {
+    const user = userEvent.setup()
+    const alone = render(<ChatToolbar sessionTitle="My Session" />)
+    const shape = screen.getByTestId('chat-audience').className
+    alone.unmount()
+
+    mockSharingState = { ...SHARED_STATE, visibility: 'project', entries: [SHARED_STATE.entries[0]] }
+    render(<ChatToolbar sessionTitle="My Session" isCollaborationEnabled conversationId="session-1" currentUserId="u-me" />)
+    const project = sharedAudience().find((press) => press.closest('[data-status-surface="desktop"]'))
+    if (!project) throw new Error('the project audience stands in the header')
+    expect(project.className).toBe(shape)
+    await user.click(project)
+    expect(await screen.findByTestId('chat-audience-statement')).toHaveTextContent('Every member of this project can read and contribute.')
   })
 
   test('a chat shared with the whole project shows faces too, three and a plus for the rest', () => {
@@ -336,7 +354,7 @@ describe('ChatToolbar — sharing surfaces', () => {
       />,
     )
 
-    expect(screen.queryByTestId('access-chip')).not.toBeInTheDocument()
+    expect(sharedAudience()).toEqual([])
     expect(screen.getAllByTestId('participant-strip').length).toBeGreaterThan(0)
   })
 
@@ -353,7 +371,7 @@ describe('ChatToolbar — sharing surfaces', () => {
     )
 
     expect(screen.queryByTestId('participant-strip')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('access-chip')).not.toBeInTheDocument()
+    expect(sharedAudience()).toEqual([])
     await openThreadMenu(user)
     expect(screen.getByTestId('share-button')).toBeInTheDocument()
   })
@@ -363,7 +381,7 @@ describe('ChatToolbar — sharing surfaces', () => {
     const user = userEvent.setup()
     render(<ChatToolbar sessionTitle="My Session" isCollaborationEnabled conversationId="session-1" />)
 
-    expect(screen.queryByTestId('access-chip')).not.toBeInTheDocument()
+    expect(sharedAudience()).toEqual([])
     await openThreadMenu(user)
     expect(screen.queryByTestId('share-button')).not.toBeInTheDocument()
   })
