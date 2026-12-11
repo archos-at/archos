@@ -1420,6 +1420,10 @@
     "de": "Projektdokumente, die als Quelle einer Antwort dienen, öffnen sich jetzt neben der Unterhaltung direkt an der zitierten Seite und Stelle statt in einem separaten Viewer. Gesetzestexte des Basiswissens öffnen sich weiterhin in ihrem Reader."
   },
   {
+    "en": "A source that is a reading of a drawing says „Abgelesen, nicht gemessen“ and what was read, instead of a number such as „0,80 (dimension, high)“ and an English „Summary:“ line.",
+    "de": "Eine Quelle, bei der ein Wert aus einer Zeichnung abgelesen wird, zeigt „Abgelesen, nicht gemessen“ und den abgelesenen Wert statt einer Zahl wie „0,80 (Maß, hoch)“ sowie einer englischen Zeile „Summary:“."
+  },
+  {
     "en": "A source under an answer now says its name once, „OIB-Richtlinie 2.1\" rather than „OIB OIB-Richtlinie 2.1\", and shows the whole name wherever the row has room for it.",
     "de": "Eine Quelle unter einer Antwort nennt ihren Namen jetzt nur einmal: „OIB-Richtlinie 2.1“ statt „OIB OIB-Richtlinie 2.1“ und zeigt den vollständigen Namen überall dort an, wo in der Zeile genug Platz ist."
   },
@@ -1810,6 +1814,10 @@
   {
     "en": "An answer reads at one text size, and the lightest text is a touch heavier, so long answers are easier to read.",
     "de": "Eine Antwort erscheint in einheitlicher Schriftgröße, und der hellste Text ist etwas kräftiger, damit lange Antworten leichter lesbar sind."
+  },
+  {
+    "en": "An answer that counts symbols on a plan no longer shows an empty „Angesehen“ card: the places it counted are ringed on the plan.",
+    "de": "Eine Antwort, die Symbole auf einem Plan zählt, zeigt keine leere „Angesehen“-Karte mehr: Die gezählten Stellen sind im Plan eingekreist."
   },
   {
     "en": "An answer that ended no longer keeps counting against your office's answers in progress, so a question asked right after it is no longer turned away while nothing is running. A question your own agent asked now reads as failed once its answer is lost, without anyone having to look at it first.",
@@ -6216,6 +6224,14 @@
     "de": "Die Vorschau einer zurückgehaltenen Datei zeigt, was die Inhaltsprüfung gefunden hat und auf welcher Seite, und öffnet das Dokument auf dieser Seite mit dem aufgeführten Wort markiert."
   },
   {
+    "en": "The preview of a source names „Projektwissen“ once, and on a phone or tablet offers „An dieser Stelle öffnen“ as the same link as at the desk, with a page picture that uses the sheet's width.",
+    "de": "Die Vorschau einer Quelle nennt „Projektwissen“ einmal und bietet auf Smartphone oder Tablet „An dieser Stelle öffnen“ als denselben Link wie auf dem Desktop; die Seitenansicht nutzt die gesamte Blattbreite."
+  },
+  {
+    "en": "The preview of a source no longer runs past the top of the window: it opens on the side with room and scrolls inside when it is long.",
+    "de": "Die Vorschau einer Quelle ragt nicht mehr über den oberen Fensterrand hinaus: Sie öffnet sich seitlich mit ausreichend Platz und lässt sich bei längeren Inhalten innerhalb des Fensters scrollen."
+  },
+  {
     "en": "The privacy policy and the list of external providers now name PostHog, with servers in Frankfurt, as the provider of Piloti's usage analytics, error reports and surveys, and the public website measures visits the same way. The policy says exactly what is collected and stored in your browser, and how you can object at any time.",
     "de": "Die Datenschutzerklärung und die Liste externer Anbieter nennen jetzt PostHog mit Servern in Frankfurt als Anbieter für Piloti-Nutzungsanalysen, Fehlerberichte und Umfragen. Auch die öffentliche Website erfasst Besuche auf dieselbe Weise. In der Datenschutzerklärung steht genau, welche Daten erhoben und in Ihrem Browser gespeichert werden und wie Sie jederzeit widersprechen können."
   },
@@ -6586,6 +6602,10 @@
   {
     "en": "The „Freigabe und Fassungen“ section now sits at the end of the file info, collapsed, and shows the status, the path from draft to published and what the file is waiting for. It opens by itself when a version is waiting for you.",
     "de": "Der Bereich „Freigabe und Fassungen“ steht jetzt eingeklappt am Ende der Dateiinformationen und zeigt den Status, den Weg vom Entwurf bis zur Veröffentlichung und worauf die Datei wartet. Er öffnet sich von selbst, wenn eine Fassung auf Sie wartet."
+  },
+  {
+    "en": "The „Herleitung“ names what was read off a drawing in words, such as „Raumstempel · S. 1“, instead of internal names such as „rooms · p.1“.",
+    "de": "Die „Herleitung“ benennt in Worten, was aus einer Zeichnung abgelesen wurde, zum Beispiel „Raumstempel · S. 1“ statt interner Bezeichnungen wie „rooms · p.1“."
   },
   {
     "en": "Theme and language moved into their own submenus under your account menu — click Theme or Language to see the choices, instead of scrolling past all of them every time. The menu is shorter, and the current choice is always shown next to its name.",
@@ -7870,6 +7890,10 @@
   {
     "en": "„Als PDF herunterladen“ also gives the PDF of a Word, Excel or PowerPoint file.",
     "de": "„Als PDF herunterladen“ lädt jetzt auch Word-, Excel- und PowerPoint-Dateien als PDF herunter."
+  },
+  {
+    "en": "„An dieser Stelle öffnen“ on a source zooms the plan to the cited place and marks that place, instead of a faint grey line on the whole sheet.",
+    "de": "Wenn Sie bei einer Quelle auf „An dieser Stelle öffnen“ klicken, zoomt der Plan auf die zitierte Stelle und markiert sie, statt eine blassgraue Linie über das gesamte Blatt anzuzeigen."
   },
   {
     "en": "„Ansehen“ on the line saying that documents could not be read seemed to do nothing once their list was open; the line now steps aside while that list is shown and returns when you go back to the folder.",
