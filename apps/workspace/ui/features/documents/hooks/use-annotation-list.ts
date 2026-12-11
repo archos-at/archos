@@ -33,6 +33,7 @@ export function useAnnotationList({
   const [agentWakes, setAgentWakes] = useState(false)
   const [canInvite, setCanInvite] = useState(false)
   const [canMeet, setCanMeet] = useState(false)
+  const [canMention, setCanMention] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   const reads = useRef({ documentId, listedFor: null as string | null, list: 0, mark: new Map<string, number>() })
@@ -55,6 +56,7 @@ export function useAnnotationList({
     setAgentWakes(result.pilotiWakes)
     setCanInvite(result.canInvite ?? false)
     setCanMeet(result.canMeet ?? false)
+    setCanMention(result.canMention ?? true)
     setListedFor(documentId)
     setLoad('ready')
     return result.annotations
@@ -137,6 +139,7 @@ export function useAnnotationList({
     pilotiWakes: listed && agentWakes,
     canInvite: listed && canInvite,
     canMeet: listed && canMeet,
+    canMention: listed && canMention,
     setAttempt,
     replace,
     drop,

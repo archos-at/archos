@@ -2276,6 +2276,7 @@ export const files: typeof en.files = {
     },
     composer: {
       body: 'Worum es geht · @ für Personen',
+      bodyAlone: 'Worum es geht',
       add: 'Setzen',
     },
     stack: 'Hier {count} Anmerkungen: {numbers}',

@@ -57,11 +57,11 @@ export function DraftCard({
           handleRef={composer}
           onDraftChange={onDraftChange}
           testId="review-draft-body"
-          placeholder={t('review.composer.body')}
+          placeholder={t(review.canMention ? 'review.composer.body' : 'review.composer.bodyAlone')}
           submitLabel={t('review.composer.add')}
           onEscape={() => review.setDraft(null)}
           onAskAgent={askAgent}
-          documentId={review.documentId}
+          documentId={review.canMention ? review.documentId : undefined}
           round={{ people: review.round.review?.people ?? [], namesAssignee: !holder }}
           onSubmit={async (body, { mentions }) => {
             const shownTo = await share.confirm(mentions, [])

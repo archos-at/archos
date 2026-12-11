@@ -188,6 +188,7 @@ export const listBody = ({
   measureNeedsPdf?: boolean
   canInvite?: boolean
   canMeet?: boolean
+  canMention?: boolean
   agentWakes?: boolean
 }) => ({ canAnnotate: true, ...rest, pilotiWakes: agentWakes })
 

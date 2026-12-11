@@ -153,7 +153,7 @@ export function Composer({
   )
   const inReview = useMemo(
     () =>
-      round
+      round && documentId
         ? reviewMentions(
             { agent: agentCandidate, directory: people, round: round.people, namesAssignee: round.namesAssignee },
             {
@@ -164,7 +164,7 @@ export function Composer({
             }
           )
         : null,
-    [round, agentCandidate, people, t]
+    [round, documentId, agentCandidate, people, t]
   )
   const candidates = useMemo<MentionCandidate[]>(
     () =>

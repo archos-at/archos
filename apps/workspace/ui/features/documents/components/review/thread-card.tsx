@@ -372,7 +372,7 @@ export function ThreadCard({
               testId="thread-edit-body"
               placeholder={t('review.editLabel', { number: annotation.number })}
               submitLabel={t('review.save')}
-              documentId={review.documentId}
+              documentId={review.canMention ? review.documentId : undefined}
               initialBody={annotation.body}
               initialMentions={annotation.mentions}
               describeFailure={() => t('review.saveFailed')}
@@ -483,7 +483,7 @@ export function ThreadCard({
             placeholder={t('review.replyPlaceholder')}
             submitLabel={t('review.send')}
             mentionAgent={piloti.available}
-            documentId={review.documentId}
+            documentId={review.canMention ? review.documentId : undefined}
             photos={replyPhotos}
             round={{ people: review.round.review?.people ?? [], namesAssignee: false }}
             pickerSide="above"

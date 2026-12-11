@@ -2257,6 +2257,7 @@ export const files = {
     },
     composer: {
       body: 'What it is about · @ for people',
+      bodyAlone: 'What it is about',
       add: 'Place',
     },
     stack: '{count} annotations here: {numbers}',

@@ -19,7 +19,7 @@ import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { isTapeDocument } from '@/lib/drawing-tape/wire'
 import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
-import { isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
+import { isCollaborationEnabled, isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
 import { ANNOTATION_LIFECYCLE, dismissesByUpdate } from './lifecycles'
@@ -93,7 +93,7 @@ import { snapshotFilesOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  if (!annotatable(doc)) return { annotations: [], canAnnotate: false, canMeasure: false, pilotiWakes: false }
+  if (!annotatable(doc)) return { annotations: [], canAnnotate: false, canMeasure: false, pilotiWakes: false, canMention: false }
   const [records, writable, names] = await Promise.all([
     listDocumentAnnotations(session.organizationId, doc.id),
     canWriteDocument(session, doc.id),
@@ -110,6 +110,7 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
     pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),
+    canMention: isCollaborationEnabled(session),
   }
 }
 

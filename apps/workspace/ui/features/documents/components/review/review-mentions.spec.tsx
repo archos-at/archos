@@ -6,7 +6,7 @@ import { server } from '@/mocks/server'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { RoomTransport } from '../../hooks/use-document-room'
 import { useChatStore } from '@/features/chat/store'
-import { view, pickerOption, scriptedRoom, Harness, serve, captureSurface } from './review.fixtures'
+import { view, pickerOption, scriptedRoom, Harness, serve, captureSurface, listBody } from './review.fixtures'
 
 beforeEach(() => useChatStore.setState({ currentUserId: 'user_me' }))
 beforeEach(() => {
@@ -151,6 +151,25 @@ describe('mentioning a colleague on a mark', () => {
     expect(posted[0]).toMatchObject({ body: '@Anna Berger Brüstung prüfen', mentions: [ANNA_MENTION], assigneeUserId: 'user_anna' })
     const row = await screen.findByTestId('review-row')
     expect(within(row).getByTestId('mention-chip')).toHaveTextContent('@Anna Berger')
+  })
+
+  it('without mentions for people, the new mark asks only what it is about, and „@" offers nobody', async () => {
+    server.use(http.get('/api/documents/:id/annotations', () => HttpResponse.json(listBody({ annotations: [view({ id: 'ann_1' })], canMention: false }))))
+    const asked = serveCandidates()
+    render(<Harness transport={scriptedRoom().transport} />)
+    await screen.findByTestId('review-row')
+    await userEvent.click(screen.getByRole('button', { name: 'region tool' }))
+    const capture = captureSurface()
+    fireEvent.pointerDown(capture, { button: 0, clientX: 80, clientY: 120, pointerId: 1 })
+    fireEvent.pointerMove(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+    fireEvent.pointerUp(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+
+    const draft = await screen.findByTestId('review-draft')
+    const box = within(draft).getByTestId('review-draft-body')
+    expect(box).toHaveAttribute('placeholder', 'What it is about')
+    await userEvent.type(box, '@Ann')
+    expect(within(draft).queryByTestId('mention-picker')).toBeNull()
+    expect(asked).toEqual([])
   })
 
   const serveReplies = (respond?: (sent: { body: string; mentions?: AnnotationView['mentions'] }) => Response) => {
