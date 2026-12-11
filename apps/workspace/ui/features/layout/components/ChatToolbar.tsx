@@ -171,13 +171,13 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   }, [isAuthenticated, onNewSession])
 
   return (
-    <header ref={headerRef} className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-16 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
+    <header ref={headerRef} className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] md:@max-xl/chat:pb-7 max-md:px-16 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
       <ChatConnectionLine className={cn(THREAD_COLUMN_INNER, 'max-md:landscape:mx-0 max-md:landscape:w-auto max-md:landscape:shrink-0')} />
       <div className={cn(THREAD_COLUMN_INNER, 'flex items-start justify-between gap-3 max-sm:items-stretch sm:items-center max-md:landscape:mx-0 max-md:landscape:min-w-0 max-md:landscape:flex-1')}>
       {!isChatStarted && <PhonePlaceOfShell className="mx-auto self-center md:hidden" />}
       <div
         className={cn(
-          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)]',
+          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)] sm:@max-sm/chat:max-w-[calc(100%-8rem)]',
           !isChatStarted && 'max-md:hidden sm:invisible'
         )}
         inert={!isChatStarted || undefined}
@@ -299,7 +299,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                   <motion.span
                     key="changed"
                     {...joins}
-                    className="text-muted-foreground text-meta hidden shrink-0 whitespace-nowrap pl-1 pr-2 md:inline"
+                    className="text-muted-foreground text-meta hidden shrink-0 whitespace-nowrap pl-1 pr-2 md:inline @max-xl/chat:absolute @max-xl/chat:left-1.5 @max-xl/chat:top-full @max-xl/chat:mt-1"
                     data-testid="chat-changed-on"
                   >
                     {t('chatToolbar.changedOn', { date: changedOn })}
@@ -339,12 +339,13 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium"
+                  className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium @max-sm/chat:w-7 @max-sm/chat:px-0"
                   onClick={() => setIsShareOpen(true)}
+                  title={tCollab('sharing.action')}
                   data-testid="share-open"
                 >
                   <Share2 className="size-4" aria-hidden="true" />
-                  {tCollab('sharing.action')}
+                  <span className="@max-sm/chat:sr-only" data-testid="share-open-name">{tCollab('sharing.action')}</span>
                 </Button>
               </>
             )}
@@ -378,9 +379,9 @@ function OnlyYou({ label, statement }: { label: string; statement: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-muted-foreground h-7 gap-1.5 rounded-control px-2 text-xs font-medium" data-testid="chat-only-you">
+        <Button variant="ghost" size="sm" className="text-muted-foreground h-7 gap-1.5 rounded-control px-2 text-xs font-medium @max-sm/chat:w-7 @max-sm/chat:px-0" title={label} data-testid="chat-only-you">
           <Lock className="size-3.5" aria-hidden="true" />
-          {label}
+          <span className="@max-sm/chat:sr-only" data-testid="chat-only-you-name">{label}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 text-sm" data-testid="chat-only-you-statement">

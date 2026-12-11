@@ -262,6 +262,12 @@ describe('MainLayout', () => {
     route.pathname = '/'
   })
 
+  test('the chat column is the container `chat`, so its header folds by the column and not by the screen', () => {
+    render(<MainLayout isAuthenticated={true} />)
+
+    expect(screen.getByTestId('chat-drop-zone')).toHaveClass('@container-size/chat')
+  })
+
   test('keeps full width while a file is peeked — the split already made the room', () => {
     useFilePreviewStore.setState({
       file: { id: 'doc-1', filename: 'Brandschutzplan_EG.pdf' } as never,
