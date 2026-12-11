@@ -189,7 +189,7 @@ features:
       - event: drawing_calibration_set
       - event: drawing_calibration_withdrawn
     agent_tools: [drawing_measure]
-    clicks: [drawing-measure-open, drawing-room-open, drawing-count-open, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure, not-raised-earlier-show]
+    clicks: [drawing-measure-open, drawing-room-open, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-more-rooms, review-tool-measure, not-raised-earlier-show]
   - id: docs.versions
     capability: Documents and the Ablage
     label: Fassungen vergleichen und freigeben

@@ -28,7 +28,6 @@ import { ReviewToaster, reviewToast } from './review-toaster'
 import { ReviewStageContext, STAGE_FOOT, STAGE_HEAD, type StageBounds } from './review-stage'
 import { DraftCard, ThreadCard, toggleDelegation, type CardPlacement } from './thread-card'
 import { rememberToolsIntro, toolsIntroSeen } from '../../lib/review-tools-intro'
-import { toolOffered } from '../../lib/offered-tools'
 import { walkPosition } from '../../lib/proposal-walk'
 import { pageOf } from '../../lib/review-peers'
 import { typing } from '../../lib/typing-target'
@@ -70,12 +69,9 @@ export function DocumentReviewMode({
   review,
   documentName,
   picture = false,
-  revisionLabel,
   canPickAssignee,
   focusRequest,
   popoutHref = null,
-  initialTool,
-  onPage,
   protocolFiling = null,
   projectId = null,
 }: DocumentReviewModeProps): JSX.Element {
@@ -93,12 +89,11 @@ export function DocumentReviewMode({
   const { sendViewport } = room
   const onViewport = useCallback(
     (viewport: { page: number; y: number }) => {
-      if (viewAt.current?.page !== viewport.page) onPage?.(viewport.page)
       viewAt.current = viewport
       setViewPage(viewport.page)
       sendViewport(viewport)
     },
-    [sendViewport, onPage]
+    [sendViewport]
   )
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const touch = useMediaQuery('(pointer: coarse)')
@@ -137,18 +132,6 @@ export function DocumentReviewMode({
 
   const { watchMarksSetNews } = review
   useEffect(() => (open ? watchMarksSetNews() : undefined), [open, watchMarksSetNews])
-
-  const armed = useRef(false)
-  useEffect(() => {
-    if (!open) {
-      armed.current = false
-      return
-    }
-    if (armed.current || !initialTool || (initialTool === 'count' ? !sheet.drawing : !toolOffered(initialTool, review))) return
-    armed.current = true
-    if (initialTool === 'count') sheet.startCount()
-    else setTool(initialTool)
-  }, [open, initialTool, review, setTool, sheet])
 
   const bring = useCallback(
     (annotation: AnnotationView) => {
@@ -329,7 +312,7 @@ export function DocumentReviewMode({
   }
 
   const items = useItemActions(review)
-  const round = useRoundControls({ review, annotations, active: open && !touch, subtitle: [documentName, revisionLabel].filter(Boolean).join(' · ') })
+  const round = useRoundControls({ review, annotations, active: open && !touch, subtitle: documentName })
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
     if (listOpen || dockOpen) return
@@ -433,7 +416,7 @@ export function DocumentReviewMode({
     />
   )
   const exportMenu = exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null)
-  const checkFixed = useCheckFixed(review, { documentName, revisionLabel: revisionLabel ?? null })
+  const checkFixed = useCheckFixed(review, { documentName, revisionLabel: null })
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
@@ -447,7 +430,6 @@ export function DocumentReviewMode({
         <ReviewHeader
           review={review}
           documentName={documentName}
-          revisionLabel={revisionLabel}
           close={close}
           following={following}
           setFollowing={setFollowing}

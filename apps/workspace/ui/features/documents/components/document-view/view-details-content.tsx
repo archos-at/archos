@@ -24,6 +24,8 @@ import { DocumentVersionStateBadge } from '../document-version-badge'
 import { SitePhotoFindings } from '../site-photo-findings'
 import { AssignPopover } from '../assign-popover'
 import { AnnotationsSummary } from '../review/annotations-summary'
+import { EarlierMarks } from '../review/earlier-marks'
+import { exportMenuFor } from '../review/review-export-menu'
 import { AskColleagueButton } from '../ask-colleague-button'
 import { HeldReview } from '../held-review'
 import { IfcFileFacts } from './ifc-viewers'
@@ -35,7 +37,7 @@ import type { DocumentViewState } from './use-document-view-state'
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { isOfficeRendition, previewUrl } = state
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, openReview, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showPage, shownFinding, shownType, t, wellSeen } = state
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isModel, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showMark, showPage, shownFinding, shownType, t, wellSeen } = state
   return (
     <div data-testid="file-preview-rail" className="flex flex-col">
               <ThreadRailViews
@@ -156,7 +158,15 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               {reviewEnabled && (
                 <AnnotationsSummary
                   review={review}
-                  onOpenReview={openReview}
+                  onShowMark={showMark}
+                  earlier={
+                    <EarlierMarks
+                      review={review}
+                      documentName={actions.name}
+                      revisionLabel={file.versionCount && file.versionCount > 1 ? t('review.revision', { number: file.versionCount }) : null}
+                    />
+                  }
+                  protocol={exportMenuFor(review.annotations, file.id, protocolFiling(state))}
                   className="mt-5"
                 />
               )}
@@ -305,4 +315,9 @@ function IndexedSummary({ summary }: { summary: string }) {
       </ClampedText>
     </div>
   )
+}
+
+function protocolFiling({ actions, closedProjectName, file, projectId, review, scope }: DocumentViewState) {
+  if (!projectId || scope === 'officeShelf' || closedProjectName !== null || !review.canAnnotate) return null
+  return { target: { projectId, folderId: file.folderId }, documentName: actions.name }
 }
