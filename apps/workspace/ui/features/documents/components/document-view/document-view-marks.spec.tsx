@@ -600,3 +600,16 @@ describe('the row behind the view says what the marks say', () => {
     expect(onMarksChanged.mock.calls.filter(([id]) => id === 'doc-2')).toEqual([])
   })
 })
+
+describe('the pins on the plan', () => {
+  it('stand off the linework, and one that would cover its neighbour’s point steps aside on a short leader', async () => {
+    serve([mark(), mark({ id: 'ann-2', number: 2, x: 0.25 + 10 / FAKE_FRAME_WIDTH })])
+    render(view())
+
+    await waitFor(() => expect(screen.getAllByTestId('plan-tag-leader')).toHaveLength(1))
+    const [first, second] = screen.getAllByTestId('review-pin')
+    expect(first).toHaveAttribute('data-led')
+    expect(second).not.toHaveAttribute('data-led')
+    for (const pin of [first, second]) expect(pin).toHaveClass('ring-1', 'shadow-sm')
+  })
+})

@@ -29,6 +29,12 @@ describe('framing a region in the viewer', () => {
     expect(regionZoom({ box: [0.4, 0.4, 0.5, 0.45], page, frame, zoom: 1, maxZoom: 20, shrinkToFit: true })).toBeCloseTo(2.4)
   })
 
+  test('grows a drawing’s extents to fill the frame as a fit would, where the caller asks to fill it', () => {
+    const extents = { box: [0.1, 0.1, 0.7, 0.6] as [number, number, number, number], page: { width: 320, height: 224 }, frame: { width: 320, height: 640 } }
+    expect(regionZoom({ ...extents, zoom: 1, maxZoom: 20 })).toBe(1)
+    expect(regionZoom({ ...extents, zoom: 1, maxZoom: 20, fill: true, shrinkToFit: true })).toBeCloseTo((0.9 * 320) / (0.6 * 320))
+  })
+
   test('frames every region on the page together', () => {
     expect(
       unionBox([{ box: [0.1, 0.2, 0.3, 0.4] }, { box: [0.25, 0.1, 0.5, 0.3] }])

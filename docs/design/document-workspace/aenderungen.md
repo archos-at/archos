@@ -45,9 +45,13 @@ and its Index.
   newer one. When the newer one is another document, its Index is read from
   that document's title block, never its file name; where none was read:
   „Index A · neuere Fassung vorhanden“.
-- The Index never shortens. The sheet and scale give way first, and on a view
-  narrower than 24rem they are left to the screen reader, so the chip holds
-  its Index from a 280 px sidebar.
+- The Index never shortens. The sheet and scale give way first, both at once
+  and never cut, and on a view narrower than 24rem they are left to the screen
+  reader, so the chip holds its Index from a 280 px sidebar. One „·“ separates
+  every clause.
+- A chip that opens nothing is quiet text on the stage, with no edge or fill a
+  press would have. Lying on the plan's paper in the dark theme, the chip is a
+  sheet on that paper, never a dark slab on it.
 - On a scan or an image: „Index B · nicht verglichen“.
 - While the comparison runs: „Index B · wird verglichen …“.
 
@@ -59,19 +63,24 @@ The chip opens the list in words, where Details opens (at the side when wide,
 from the bottom when narrow):
 
 > **Index C** · 4 Änderungen · verglichen mit Index B
-> △ Tür Bad 80 → 90 cm
-> △ Wand Küche/Bad REI 60 → REI 30 **Brandschutz**
-> △ Kaminofen im Wohnen neu
-> △ Fenster Zimmer 1,40 → 1,60 m
+> △ 0.05 Bad · 80 → 90 cm ›
+> △ Wand Küche/Bad REI 60 → REI 30 **Brandschutz** ›
+> △ Kaminofen im Wohnen neu ›
+> △ 1.02 Zimmer · 1,40 → 1,60 m ›
 > ▤ Planindex nennt „Schacht Küche ergänzt“ · im Plan nicht gefunden
 
 - One row per change, in reading order (page, then top to bottom, left to
-  right), each a triangle and its words. No numbers.
+  right), each a triangle, its words and a „›“ that turns down while it is
+  open. No numbers. A page heading („Seite 2“) stands only over a plan of
+  more than one page.
+- Words the fixed rule wrote say the place first, then the value as before →
+  after: the area the rule read, else the read room the change lies in, as
+  its stamp names it („0.05 Bad · 1,20 → 2,30“). A move and the decision
+  model's words stay as written.
 - When the fixed rule worded a change where step 5 wants the decision
-  model's noun (linework without a printed value), the list's foot says once
-  how many and that the model step was left out: „2 Änderungen nur aus der
-  Zeichnung benannt, ohne {productName}-Auswertung“, as when the budget is
-  spent. The rows do not repeat it.
+  model's noun (linework without a printed value), that row says so on a
+  muted line of its own, „nur aus der Zeichnung benannt“, as when the budget
+  is spent. No note at the list's foot speaks for rows it does not name.
 - The open row is set off by its fill, which bleeds by the row's inset; the
   hairline above it goes, so the fill never meets a line it overhangs. Its
   „Fragen“ and „Anmerkung“ are tonal presses 12 px apart, the first one's fill
@@ -104,7 +113,9 @@ Each change is marked on the plan where it lies, in two steps:
 1. **The patch**, always: a soft wash of ink over the change's box (about 7 %
    opacity, a thin edge at about 28 %, corners rounded 8 px) with a small dark
    label in words, „△ Tür 80 → 90 cm“. At sheet zoom the label shrinks to „△“,
-   and resting the pointer on it says the words. A Brandschutz change is the
+   drawn light: the ink „△“ on paper inside a thin ink edge, so a sheet of them
+   weighs less than its Anmerkungen; it fills dark under the pointer and while
+   open, and resting the pointer on it says the words. A Brandschutz change is the
    only red one, in the light theme's red in both themes, since the page is
    paper in both: its white words and the red count of its „△“ hold 4.5:1.
 
@@ -146,7 +157,8 @@ reads as the office's own CAD markup and says only where; the patch says what.
 
 ### The change card
 
-A click on a row or a mark opens the card:
+A click on a row or a mark opens the card, and the plan zooms and pans to the
+change, framed above any sheet that covers the plan's foot:
 
 > **Tür Bad 80 → 90 cm**
 > [Index B crop] [Index C crop]

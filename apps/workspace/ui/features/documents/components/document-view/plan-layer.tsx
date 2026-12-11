@@ -9,6 +9,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useReviewCalibration, type ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { usePlanTags } from '../../hooks/use-plan-tags'
 import { pageWideRatio } from '../../lib/sheet-snap'
 import { InlineMarkPeek } from '../inline-mark-peek'
 import { CalibrationPageLayer } from '../review/calibration-page-layer'
@@ -33,6 +34,8 @@ export interface PlanLayerProps {
   frame: PlanFrame
   answer: AnswerOnPlan | null
   drawing: boolean
+  /** An answer's places show or a change is open: every pin but the open one steps back. */
+  quiet?: boolean
 }
 
 export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
@@ -73,8 +76,10 @@ export function PlanPageLayer({
 }: PlanLayerProps & { page: number; calibration: ReviewCalibration }): JSX.Element {
   const { review, cardsBeside, frame, covered, uncover } = props
   const card = usePlanCard(props)
+  const { anchor, tags } = usePlanTags({ page, review: { ...review, older: !review.revisions.isCurrent }, answer: props.answer })
   return (
     <>
+      <span ref={anchor} aria-hidden className="pointer-events-none absolute inset-0" />
       <CalibrationPageLayer page={page} calibration={calibration} />
       <PlanFrameLayer page={page} frame={frame} drawing={props.drawing} />
       <ReviewPageLayer
@@ -84,12 +89,15 @@ export function PlanPageLayer({
         onAsk={(region) => frame.ask(region, 'word')}
         onRegionDrawn={(region) => frame.drawnWithWord('annotated', region)}
         blocked={calibration.setting}
+        tags={tags}
+        quiet={props.quiet}
+        lens={false}
         onPinCovered={covered ? uncover : undefined}
         renderThread={
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined
         }
       />
-      <AnswerPlacesLayer page={page} answer={props.answer} />
+      <AnswerPlacesLayer page={page} answer={props.answer} tags={tags} />
       <InlineMarkPeek page={page} review={review} />
     </>
   )
@@ -169,6 +177,7 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
       hidden={covered}
       aria-label={documentName}
       data-testid="review-card-sheet"
+      data-stage-cover=""
       className="bg-card border-base animate-in slide-in-from-bottom-4 fade-in-0 duration-base ease-entrance absolute inset-x-0 bottom-0 z-30 flex max-h-[min(75%,36rem)] flex-col rounded-t-overlay border-t pb-[env(safe-area-inset-bottom)] shadow-lg motion-reduce:animate-none"
     >
       <Button

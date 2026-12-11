@@ -4,7 +4,10 @@ import { answersShownOn, forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } f
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
-import { citedFocus, planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
+import { render, screen } from '@/test-utils'
+import type { AnswerOnPlan } from '@/shared/cards/answer-places'
+import { letterTag } from '../../lib/plan-tag-layout'
+import { AnswerPlacesLayer, citedFocus, planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
 
 describe('citedFocus', () => {
   it('fits every region a citation marks on its page, centred on them', () => {
@@ -168,5 +171,38 @@ describe('the Fassung on screen', () => {
 
     view.unmount()
     expect(answersShownOn(doc)).toBeUndefined()
+  })
+})
+
+describe('an answer’s letters on the plan', () => {
+  const answer: AnswerOnPlan = {
+    messageId: 'm1',
+    rings: [],
+    places: [
+      { documentId: 'doc', letter: 'A', page: 1, box: [0.2, 0.2, 0.1, 0.1], point: null },
+      { documentId: 'doc', letter: 'B', page: 1, box: [0.6, 0.5, 0, 0], point: [0.6, 0.5] },
+    ],
+  }
+  const letter = (name: string) => screen.getAllByTestId('plan-answer-letter').find((one) => one.dataset.letter === name) as HTMLElement
+
+  it('stand on their place, plain ink circles with no leader, where nothing is in the way', () => {
+    render(<AnswerPlacesLayer page={1} answer={answer} />)
+
+    expect(letter('A')).not.toHaveAttribute('data-led')
+    expect(letter('B')).not.toHaveAttribute('data-led')
+    expect(screen.queryByTestId('plan-tag-leader')).toBeNull()
+  })
+
+  it('step off a stamp, a dimension or a pin on a short leader in the evidence ink', () => {
+    const tags = new Map([
+      [letterTag('A'), { slot: 6, dx: 18, dy: 18, end: { x: 18, y: 18 } }],
+      [letterTag('B'), { slot: 0, dx: 0, dy: 0, end: null }],
+    ])
+    render(<AnswerPlacesLayer page={1} answer={answer} tags={tags} />)
+
+    expect(letter('A')).toHaveAttribute('data-led')
+    expect(letter('B')).not.toHaveAttribute('data-led')
+    expect(screen.getAllByTestId('plan-tag-leader')).toHaveLength(1)
+    expect(screen.getByTestId('plan-tag-dot').style.backgroundColor).toBe('var(--evidence-ink)')
   })
 })

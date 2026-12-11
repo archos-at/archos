@@ -73,6 +73,7 @@ export const knowledge: typeof en.knowledge = {
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
     zoomFitted: 'Zoom {percent}, eingepasst',
+    fitWord: 'Einpassen',
     zoomReset: 'Zoom {percent}, wieder einpassen',
     fitPage: 'Ganze Seite einpassen',
     controls: 'Dokumentsteuerung',

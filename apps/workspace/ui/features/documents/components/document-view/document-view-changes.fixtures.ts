@@ -75,7 +75,7 @@ export const THREE = changesResponse(
       words: 'T30 → T90',
       newerBox: { x: 0.6, y: 0.5, w: 0.05, h: 0.05 },
     }),
-    changeRow('chg-wall', { comparisonId: 'cmp-2', page: 2, olderPage: 2, words: 'Wand verschoben 12 cm' }),
+    changeRow('chg-wall', { comparisonId: 'cmp-2', page: 2, olderPage: 2, words: 'Wand verschoben 12 cm', shiftMm: 120 }),
   ]
 )
 

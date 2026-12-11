@@ -322,6 +322,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     linkedChanges: plan.linkedChanges,
     replaced: replacedBy !== null,
     beforeOpen: makeRoomForChanges,
+    rooms: rooms.pages,
   })
   const { close: closeChanges, stepBack: changesStepBack } = changes
   useEffect(() => {

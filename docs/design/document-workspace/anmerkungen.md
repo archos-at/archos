@@ -81,7 +81,18 @@ The list holds:
 
 Each row shows the pin's number, the text and that one line. A carried row adds
 the verdict line from the comparison („✓ Index C: sieht erledigt aus“). On the
-plan a pin is the holder's ink with the number in white; resting on it says its
+plan a pin at rest is white with its number in ink, a 2 px ring in the holder's
+ink, a 1 px paper halo outside it and a small shadow, so it stands off any
+linework; open, it fills with that ink and its number turns white. It stands
+up right of its point, its tip on it, unless that covers the plan's own text
+(a room stamp, a dimension), a change's label or fold, an answer's letter, or
+another pin or its point: then it stands round at the nearest free spot a short
+leader away, a dot in its ink on the point, and keeps that spot while it stays
+free; with none free near, it stays on its point. While an answer's places show
+or a change is open, every pin but the open one steps back to 40 %. The view
+folds a pin to a dot only for the list's open group; the old Prüfansicht's
+changes lens, which also dots every pin no change touched, has no switch in the
+view and does not apply there. Resting on a pin says its
 text and holder („Eingebracht von Ihnen · bei Anna Berger“), inside the panel
 that holds the plan. A pin that waits on the reader fills ochre inside that ink:
 ochre says „Sie sind dran“ ([Colour is a verdict](../document-workspace.md)).

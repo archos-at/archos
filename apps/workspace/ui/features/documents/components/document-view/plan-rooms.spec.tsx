@@ -27,6 +27,22 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
 const CORNERS = '0.1,0.1 0.4,0.1 0.4,0.4 0.1,0.4'
 
+function coarse(): void {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === '(pointer: coarse)',
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList
+  )
+}
+
 beforeEach(() => {
   capture.mockReset()
 })
@@ -162,6 +178,7 @@ describe('the rooms of a plan', () => {
     expect(screen.getByTestId('plan-room-live-area')).toHaveTextContent('24.10 m²')
     fireEvent.pointerMove(corner, { ...on(0.05, 0.1), buttons: 1 })
     expect(screen.getByTestId('plan-room-live-area')).toHaveTextContent('26.11 m²')
+    expect(screen.queryByTestId('plan-room-loupe')).toBeNull()
     fireEvent.pointerUp(corner, on(0.05, 0.1))
 
     const card = screen.getByTestId('plan-room-card')
@@ -204,6 +221,76 @@ describe('the rooms of a plan', () => {
     fireEvent.pointerUp(corner, on(0.05, 0.1, 'touch'))
     expect(screen.queryByTestId('plan-room-loupe')).toBeNull()
     expect(screen.queryByTestId('plan-room-live-area')).toBeNull()
+  })
+
+  it('shows the loupe with a crosshair on the corner under a coarse pointer, though the press arrives as a mouse’s', async () => {
+    coarse()
+    serve([KITCHEN, LIVING, BATH])
+    const sheet = await planWithRooms()
+    await open(sheet, 0.25, 0.25)
+
+    const [corner] = screen.getAllByTestId('plan-room-corner')
+    fireEvent.pointerDown(corner, on(0.1, 0.1))
+    fireEvent.pointerMove(corner, { ...on(0.05, 0.1), buttons: 1 })
+
+    const loupe = screen.getByTestId('plan-room-loupe')
+    expect(within(loupe).getByTestId('plan-room-loupe-cross')).toBeInTheDocument()
+    expect(loupe.style).toMatchObject({ left: '5%', top: '10%' })
+    expect(loupe).toHaveClass('motion-reduce:animate-none')
+    expect(screen.getByTestId('plan-room-live-area')).toHaveClass('-translate-y-full')
+  })
+
+  it('shows the narrow view’s card the area the plan shows while a corner moves, and the moved area once it drops', async () => {
+    serve([KITCHEN, LIVING, BATH], { correctedArea: 26.11 })
+    const sheet = await planWithRooms({ narrow: true })
+    await open(sheet, 0.25, 0.25)
+    const card = screen.getByTestId('plan-room-sheet')
+    const area = () => within(card).getByTestId('plan-room-area')
+    const [corner] = screen.getAllByTestId('plan-room-corner')
+
+    fireEvent.pointerDown(corner, on(0.1, 0.1))
+    fireEvent.pointerMove(corner, { ...on(0.05, 0.1), buttons: 1 })
+    expect(area()).toHaveTextContent('≈ 26.11 m²')
+    expect(area().textContent).toBe(screen.getByTestId('plan-room-live-area').textContent)
+    expect(area()).toHaveAttribute('data-moving', 'true')
+    expect(area()).toHaveClass('text-muted-foreground')
+    expect(within(card).getByTestId('plan-room-stamp')).toHaveTextContent('Stamp 24,10 m² · differs')
+
+    fireEvent.pointerCancel(corner, on(0.05, 0.1))
+    expect(area()).toHaveTextContent(/^24\.10 m²$/)
+    expect(area()).not.toHaveAttribute('data-moving')
+    expect(within(card).queryByTestId('plan-room-stamp')).toBeNull()
+
+    fireEvent.pointerDown(corner, on(0.1, 0.1))
+    fireEvent.pointerMove(corner, { ...on(0.05, 0.1), buttons: 1 })
+    fireEvent.pointerUp(corner, on(0.05, 0.1))
+    expect(area()).toHaveTextContent(/^26\.11 m²$/)
+    expect(area()).not.toHaveAttribute('data-moving')
+    expect(await within(card).findByText('Corrected by you')).toBeInTheDocument()
+    expect(area()).toHaveTextContent(/^26\.11 m²$/)
+  })
+
+  it('opens „How measured“ under its trigger, which says it is open and turns its chevron', async () => {
+    serve([KITCHEN, LIVING, BATH])
+    const sheet = await planWithRooms()
+    const card = await open(sheet, 0.25, 0.25)
+    const trigger = within(card).getByRole('button', { name: 'How measured' })
+    const chevron = within(trigger).getByTestId('plan-room-how-measured-chevron')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(chevron).not.toHaveClass('rotate-180')
+    expect(within(card).queryByTestId('plan-room-measured')).toBeNull()
+
+    fireEvent.click(trigger)
+    const lines = within(card).getByTestId('plan-room-measured')
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(trigger).toHaveAttribute('aria-controls', lines.id)
+    expect(chevron).toHaveClass('rotate-180')
+    expect(trigger.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lines).toHaveTextContent('Between 23.85 m² and 24.35 m²')
+
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(within(card).queryByTestId('plan-room-measured')).toBeNull()
   })
 
   it('moves a corner by the arrow keys, saves it on Enter, and drops it on Escape or when the focus leaves', async () => {
@@ -333,6 +420,7 @@ describe('the rooms of a plan', () => {
     expect(stamp).toHaveTextContent('Stamp 24,10 m² · differs')
     expect(stamp.className).toContain('text-foreground')
     expect(stamp.className).not.toMatch(/warning|ochre|destructive/)
+    expect(within(stamp).getByText('differs')).toHaveClass('font-semibold')
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     await open(sheet, 0.7, 0.3)

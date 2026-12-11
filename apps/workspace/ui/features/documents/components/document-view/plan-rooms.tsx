@@ -25,6 +25,8 @@ import { at, onPage, placeCard, pointIn } from '../../lib/review-overlay-geometr
 import { roomChipAt } from '../../lib/room-chip'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../lib/sheet-snap'
 import { RoomCard, useAreaText, useRoomWords, type CheckScale } from './room-card'
+import { ABOVE_LOUPE_PX, coarsePointer, RoomLoupe } from './room-loupe'
+import { moveOf } from './room-moves'
 import type { PlanRooms } from './use-plan-rooms'
 
 const CLICK_SLOP_PX = 6
@@ -33,10 +35,6 @@ const KEY_STEP_PX = 1
 const KEY_STEP_FAR_PX = 10
 const ROOM_CARD_WIDTH = 288
 const ROOM_CARD_SPAN = ROOM_CARD_WIDTH + 16
-const LOUPE_PX = 96
-const LOUPE_ZOOM = 2
-const LOUPE_LIFT_PX = 88
-const LABEL_ABOVE_LOUPE_PX = -LOUPE_LIFT_PX - LOUPE_PX / 2 - 6
 
 type Size = { width: number; height: number }
 type RoomTape = Pick<SheetTape, 'load' | 'targetsOf'>
@@ -46,7 +44,7 @@ interface Drag {
   revision: number
   points: [number, number][]
   at: Place
-  touch: boolean
+  loupe: boolean
   pointerId: number | null
 }
 
@@ -255,6 +253,12 @@ function SelectedRoom({
   const [drag, setDrag] = useState<Drag | null>(null)
   const points = drag?.points ?? room.points
   const name = roomTitle(room, index, words)
+  const { moves } = rooms
+  useEffect(() => () => moves.hold(null), [moves])
+  const hold = (next: Drag | null) => {
+    setDrag(next)
+    moves.hold(next ? moveOf(room, next.points) : null)
+  }
 
   const snapped = useCallback(
     (raw: Place): Place => (snapIndex && size.width > 0 ? (snapPoint(snapIndex, raw, size, SNAP_RADIUS_PX)?.at ?? raw) : raw),
@@ -265,12 +269,12 @@ function SelectedRoom({
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture?.(event.pointerId)
-    setDrag({
+    hold({
       index: corner,
       revision: room.revision,
       points: withCorner(room.points, corner, room.points[corner]),
       at: room.points[corner],
-      touch: event.pointerType !== 'mouse',
+      loupe: event.pointerType !== 'mouse' || coarsePointer(),
       pointerId: event.pointerId,
     })
   }
@@ -279,12 +283,12 @@ function SelectedRoom({
     const point = pointIn(layer.current, event)
     if (!point) return
     const to = snapped([point.x, point.y])
-    setDrag({ ...drag, points: withCorner(drag.points, drag.index, to), at: to })
+    hold({ ...drag, points: withCorner(drag.points, drag.index, to), at: to })
   }
   const finish = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!drag || drag.pointerId !== event.pointerId) return
     const moved = drag.points.some(([x, y], corner) => x !== room.points[corner][0] || y !== room.points[corner][1])
-    setDrag(null)
+    hold(null)
     if (event.type === 'pointerup' && moved) rooms.correct({ ...room, revision: drag.revision }, drag.points)
   }
   const nudge = (corner: number, event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -298,19 +302,19 @@ function SelectedRoom({
       const held = drag?.index === corner ? drag : { points: room.points, revision: room.revision }
       const from = held.points
       const to: Place = [onPage(from[corner][0] + (step[0] * px) / size.width), onPage(from[corner][1] + (step[1] * px) / size.height)]
-      setDrag({ index: corner, revision: held.revision, points: withCorner(from, corner, to), at: to, touch: false, pointerId: null })
+      hold({ index: corner, revision: held.revision, points: withCorner(from, corner, to), at: to, loupe: false, pointerId: null })
       return
     }
     if (!drag) return
     if (event.key === 'Enter') {
       event.preventDefault()
       event.stopPropagation()
-      setDrag(null)
+      hold(null)
       rooms.correct({ ...room, revision: drag.revision }, drag.points)
     } else if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      setDrag(null)
+      hold(null)
     }
   }
   const liveArea = drag ? areaWhileMoving(room, drag.points) : null
@@ -333,7 +337,7 @@ function SelectedRoom({
             onPointerCancel={finish}
             onKeyDown={(event) => nudge(corner, event)}
             onBlur={() => {
-              if (drag?.pointerId === null) setDrag(null)
+              if (drag?.pointerId === null) hold(null)
             }}
             className={cn(
               'group/corner pointer-events-auto absolute z-30 flex size-5 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full outline-none pointer-coarse:size-11',
@@ -352,7 +356,7 @@ function SelectedRoom({
           {t('card.cornerHint')}
         </span>
       )}
-      {drag?.touch && <RoomLoupe layer={layer} at={drag.at} size={size} />}
+      {drag?.loupe && <RoomLoupe layer={layer} at={drag.at} />}
       {drag && liveArea !== null && (
         <span
           role="status"
@@ -360,9 +364,9 @@ function SelectedRoom({
           className={cn(
             measureLabelClass('paper', true),
             'absolute z-40 -translate-x-1/2 tabular-nums',
-            drag.touch && '-translate-y-full'
+            drag.loupe && '-translate-y-full'
           )}
-          style={{ ...at(drag.at[0], drag.at[1]), marginTop: drag.touch ? LABEL_ABOVE_LOUPE_PX : 14 }}
+          style={{ ...at(drag.at[0], drag.at[1]), marginTop: drag.loupe ? ABOVE_LOUPE_PX : 14 }}
         >
           {`${MEASURE_PROVISIONAL_SIGN} ${areaText(liveArea, false)}`}
         </span>
@@ -371,36 +375,6 @@ function SelectedRoom({
         <RoomCardBeside room={room} page={page} index={index} rooms={rooms} size={size} checkScale={checkScale} />
       )}
     </>
-  )
-}
-
-function RoomLoupe({ layer, at: point, size }: { layer: RefObject<HTMLDivElement | null>; at: Place; size: Size }): JSX.Element {
-  const loupe = useRef<HTMLCanvasElement | null>(null)
-  useEffect(() => {
-    const target = loupe.current
-    const source = layer.current?.parentElement?.parentElement?.querySelector('canvas')
-    const context = target?.getContext('2d')
-    if (!target || !source || !context || size.width <= 0) return
-    const ratio = window.devicePixelRatio || 1
-    target.width = LOUPE_PX * ratio
-    target.height = LOUPE_PX * ratio
-    const scale = source.width / size.width
-    const span = (LOUPE_PX / LOUPE_ZOOM) * scale
-    const sx = point[0] * size.width * scale - span / 2
-    const sy = point[1] * size.height * scale - span / 2
-    context.clearRect(0, 0, target.width, target.height)
-    context.drawImage(source, sx, sy, span, span, 0, 0, target.width, target.height)
-  }, [layer, point, size])
-  return (
-    <span
-      aria-hidden
-      data-testid="plan-room-loupe"
-      className="bg-sheet pointer-events-none absolute z-40 -translate-x-1/2 overflow-hidden rounded-full shadow-md"
-      style={{ ...at(point[0], point[1]), width: LOUPE_PX, height: LOUPE_PX, marginTop: -LOUPE_LIFT_PX - LOUPE_PX / 2 }}
-    >
-      <canvas ref={loupe} className="size-full" />
-      <span className="bg-paper-ink absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full" />
-    </span>
   )
 }
 
@@ -446,6 +420,7 @@ export function PlanRoomSheet({ rooms, checkScale = null }: { rooms: PlanRooms; 
   return (
     <div
       data-testid="plan-room-sheet"
+      data-stage-cover=""
       data-zoom-tap="off"
       tabIndex={0}
       className="bg-card border-base rounded-t-overlay animate-in slide-in-from-bottom-4 fade-in-0 duration-base ease-entrance absolute inset-x-0 bottom-0 z-30 max-h-[60%] overflow-y-auto overscroll-contain border-t pb-[env(safe-area-inset-bottom)] shadow-lg motion-reduce:animate-none"

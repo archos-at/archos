@@ -7,10 +7,8 @@ import {
   useRef,
   useState,
   type JSX,
-  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Crosshair } from 'lucide-react'
 import { AnimatePresence, motion, motionBase } from '@/components/motion'
 import { paperInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
@@ -22,11 +20,13 @@ import { askRegionOf, type CanvasAsk, type CanvasAskRegion } from '../../hooks/u
 import type { DocumentReview, ReviewDraft, ReviewTool } from '../../hooks/use-document-review'
 import { sameItems, useStoreSelector } from '@/features/realtime/use-channel'
 import type { ShownHighlight } from '../../hooks/use-document-room'
+import type { TagLayout } from '../../lib/plan-tag-layout'
 import { usePeerSelections } from '../../hooks/use-peer-selections'
-import { at, box, onPage, placeCard, pointIn, tagFitsAbove, type CardAnchor } from '../../lib/review-overlay-geometry'
+import { at, box, placeCard, pointIn, tagFitsAbove, type CardAnchor } from '../../lib/review-overlay-geometry'
 import { PageCompany } from './review-page-layer/page-company'
 import { MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
+import { KeyboardAim, MIN_REGION } from './review-page-layer/keyboard-aim'
 import { PageMarks } from './review-page-layer/page-marks'
 import { SheetMenu, useMenuSpot, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { focusDots, waitsOn } from '../../lib/review-balls'
@@ -57,109 +57,9 @@ export type { CardAnchor, CardSide } from '../../lib/review-overlay-geometry'
 export { markInk } from './review-page-layer/page-marks'
 export { pinLabel } from '../../lib/review-pin-label'
 
-const MIN_REGION = 0.012
-
 const POINT_SLOP = 8
 
 const roomTool = (tool: ReviewTool) => (tool === 'ask' ? 'region' : tool === 'measure' ? 'point' : tool)
-
-function KeyboardAim({
-  page,
-  tool,
-  startY,
-  onSet,
-}: {
-  page: number
-  tool: Exclude<ReviewTool, 'select'>
-  startY: number
-  onSet: (draft: ReviewDraft) => void
-}): JSX.Element {
-  const t = useTranslations(filesCopy)
-  const surface = useRef<HTMLDivElement | null>(null)
-  const marker = useRef<HTMLSpanElement | null>(null)
-  const [point, setPoint] = useState({ x: 0.5, y: onPage(startY) })
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => surface.current?.focus({ preventScroll: true }))
-    return () => cancelAnimationFrame(frame)
-  }, [])
-  useEffect(() => {
-    marker.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [point])
-  const STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const direction = STEPS[event.key]
-    if (direction) {
-      event.preventDefault()
-      event.stopPropagation()
-      const step = event.shiftKey ? 0.05 : 0.01
-      setPoint((current) => ({ x: onPage(current.x + direction[0] * step), y: onPage(current.y + direction[1] * step) }))
-      return
-    }
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    event.preventDefault()
-    event.stopPropagation()
-    if (event.repeat) return
-    if (tool === 'point') {
-      onSet({ page, shape: 'point', x: point.x, y: point.y, w: null, h: null })
-      return
-    }
-    if (!anchor) {
-      setAnchor(point)
-      return
-    }
-    const w = onPage(Math.abs(point.x - anchor.x))
-    const h = onPage(Math.abs(point.y - anchor.y))
-    onSet(
-      w < MIN_REGION || h < MIN_REGION
-        ? { page, shape: 'point', x: anchor.x, y: anchor.y, w: null, h: null }
-        : { page, shape: 'region', x: Math.min(anchor.x, point.x), y: Math.min(anchor.y, point.y), w, h }
-    )
-  }
-  const percent = (value: number) => Math.round(value * 100)
-  return (
-    <div
-      ref={surface}
-      role="application"
-      tabIndex={-1}
-      aria-label={t(`review.aim.label.${tool}`)}
-      aria-describedby={`review-aim-where-${page}`}
-      data-testid="review-aim"
-      data-anchored={anchor ? true : undefined}
-      onKeyDown={onKeyDown}
-      className="focus-visible:ring-ring/60 pointer-events-none absolute inset-0 z-30 rounded-[2px] outline-none focus-visible:ring-2 focus-visible:ring-inset"
-    >
-      {anchor && (
-        <span
-          aria-hidden
-          data-testid="review-aim-box"
-          className="border-paper-ink absolute rounded-[2px] border-2 border-dashed"
-          style={{
-            ...box(Math.min(anchor.x, point.x), Math.min(anchor.y, point.y), Math.abs(point.x - anchor.x), Math.abs(point.y - anchor.y)),
-            backgroundColor: 'color-mix(in oklch, var(--paper-ink) 6%, transparent)',
-          }}
-        />
-      )}
-      <span
-        ref={marker}
-        aria-hidden
-        data-testid="review-aim-cross"
-        className="text-paper-ink absolute flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-current bg-white/40"
-        style={at(point.x, point.y)}
-      >
-        <Crosshair className="size-5" strokeWidth={2.25} />
-      </span>
-      <span id={`review-aim-where-${page}`} className="sr-only" aria-live="polite">
-        {anchor
-          ? t('review.aim.box', {
-              w: percent(Math.abs(point.x - anchor.x)),
-              h: percent(Math.abs(point.y - anchor.y)),
-            })
-          : t('review.aim.where', { page, x: percent(point.x), y: percent(point.y) })}
-      </span>
-    </div>
-  )
-}
 
 export function ReviewPageLayer({
   page,
@@ -175,9 +75,15 @@ export function ReviewPageLayer({
   blocked = false,
   dimmed = false,
   menu = null,
+  tags = null,
+  quiet = false,
+  lens = true,
 }: {
   page: number
   review: DocumentReview
+  tags?: TagLayout | null
+  quiet?: boolean
+  lens?: boolean
   /** Where a frame drawn with „Fragen“ in hand goes; without it, the review's own composer. */
   onAsk?: (region: CanvasAskRegion) => void
   /** A region a word in hand framed for an Anmerkung, told as it becomes the draft. */
@@ -251,10 +157,10 @@ export function ReviewPageLayer({
   )
   const { lensOn, changes } = review.revisionChanges
   const inLens = useMemo(() => {
-    if (older || !lensOn || !changes) return null
+    if (older || !lens || !lensOn || !changes) return null
     const reader = { me: selfUserId, canDecide: review.canAnnotate }
     return new Set([...touchedIds(annotations, changes), ...annotations.filter((annotation) => waitsOn(annotation, reader)).map((annotation) => annotation.id)])
-  }, [older, lensOn, changes, annotations, selfUserId, review.canAnnotate])
+  }, [older, lens, lensOn, changes, annotations, selfUserId, review.canAnnotate])
   const inFocus = useMemo(() => {
     if (!focused || older) return null
     return focusDots(focus) ? new Set(listed.map((annotation) => annotation.id)) : inLens
@@ -395,6 +301,8 @@ export function ReviewPageLayer({
       <PageMarks
         marks={ghosts}
         ghost
+        tags={tags}
+        quiet={quiet}
         inFocus={inFocus}
         unread={unread}
         focused={focused}
@@ -407,6 +315,8 @@ export function ReviewPageLayer({
       />
       <PageMarks
         marks={pins}
+        tags={tags}
+        quiet={quiet}
         inFocus={inFocus}
         unread={unread}
         focused={focused}
@@ -458,7 +368,7 @@ export function ReviewPageLayer({
           )}
           {draftHere.shape === 'point' && (
             <span className={cn('absolute z-20', COMMENT_PIN_ON_POINT)} style={at(draftHere.x, draftHere.y)}>
-              <CommentPin as="span" color={selfUserId ? paperInk(selfUserId) : undefined} pending />
+              <CommentPin as="span" color={selfUserId ? paperInk(selfUserId) : undefined} pending onPlan />
             </span>
           )}
         </>

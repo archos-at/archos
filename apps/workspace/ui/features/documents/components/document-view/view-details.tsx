@@ -60,9 +60,11 @@ export function ViewSidePanel({
       ref={panelRef}
       id={id}
       tabIndex={-1}
+      data-focus-start=""
       aria-label={label}
       data-testid={testId}
       data-shape={side ? 'side' : 'sheet'}
+      data-stage-cover={side ? undefined : ''}
       className={cn(
         'bg-card flex min-h-0 flex-col outline-none',
         side

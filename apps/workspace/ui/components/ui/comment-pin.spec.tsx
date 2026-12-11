@@ -46,4 +46,35 @@ describe('CommentPin', () => {
     expect(pin.querySelector('svg')).toBeNull()
     expect(pin).toHaveTextContent('')
   })
+
+  it('stands off a plan’s linework at rest and open: white, its 2 px ink ring, a paper halo and a shadow', () => {
+    render(
+      <>
+        <CommentPin number={1} color={PERSON} onPlan aria-label="at rest" />
+        <CommentPin number={2} color={PERSON} onPlan active aria-label="open" />
+        <CommentPin number={3} color={PERSON} onPlan ghost aria-label="earlier" />
+        <CommentPin number={4} color={PERSON} aria-label="in a list" />
+      </>
+    )
+    const rest = screen.getByRole('button', { name: 'at rest' })
+    expect(rest).toHaveClass('bg-white', 'border-2', 'ring-1', 'ring-paper-ink-foreground', 'shadow-sm')
+    expect(rest.style.borderColor).toBe(PERSON)
+    expect(screen.getByRole('button', { name: 'open' })).toHaveClass('ring-1', 'shadow-md')
+    expect(screen.getByRole('button', { name: 'open' })).not.toHaveClass('shadow-sm')
+    expect(screen.getByRole('button', { name: 'earlier' })).not.toHaveClass('ring-1')
+    expect(screen.getByRole('button', { name: 'in a list' })).not.toHaveClass('ring-1')
+  })
+
+  it('drops its tip once it stands on a leader away from its point', () => {
+    render(
+      <>
+        <CommentPin number={1} color={PERSON} onPlan led aria-label="led" />
+        <CommentPin number={2} color={PERSON} onPlan aria-label="on its point" />
+      </>
+    )
+    const led = screen.getByRole('button', { name: 'led' })
+    expect(led).toHaveAttribute('data-led')
+    expect(led).not.toHaveClass('rounded-bl-none')
+    expect(screen.getByRole('button', { name: 'on its point' })).toHaveClass('rounded-bl-none')
+  })
 })

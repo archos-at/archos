@@ -232,6 +232,7 @@ function MarkPatch({
             <span
               aria-hidden
               data-testid="change-mark-label"
+              data-short={wordy ? undefined : ''}
               className={cn(
                 'change-mark-label rounded-control absolute z-[25] text-[11px] leading-[18px] font-medium whitespace-nowrap',
                 wordy ? 'px-1 text-left' : 'text-center'
