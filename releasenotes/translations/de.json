@@ -604,6 +604,10 @@
     "de": "Eine im Chat geöffnete Datei ist jetzt ein Hinweis, keine Einschränkung: {productName} liest sie zuerst, und Ihre Frage bezieht weiterhin die übrigen Projektdokumente, die Bürobibliothek, das Baurecht und das Web ein. Bisher beschränkte eine geöffnete Datei die Antwort auf dieses eine Dokument, sodass „Vergleichen Sie das mit dem Brandschutzkonzept“ nicht funktionierte."
   },
   {
+    "en": "A file you upload as the new Fassung of a plan is now linked to it once it has been read, and the people following the plan are told what changed. If the link does not go through, the plan asks „Als neue Fassung von … abgelegt, aber noch nicht verknüpft. Verknüpfen?“; only if the earlier Fassung was archived or deleted, or the two cannot be linked, does the file stay without the link.",
+    "de": "Eine Datei, die Sie als neue Fassung eines Plans hochladen, wird nun nach dem Einlesen mit diesem verknüpft, und die Personen, die dem Plan folgen, werden darüber informiert, was sich geändert hat. Wenn die Verknüpfung nicht zustande kommt, fragt der Plan „Als neue Fassung von … abgelegt, aber noch nicht verknüpft. Verknüpfen?“; nur wenn die frühere Fassung archiviert oder gelöscht wurde oder die beiden nicht verknüpft werden können, bleibt die Datei unverknüpft."
+  },
+  {
     "en": "A file you upload no longer shows you as having approved it. Nobody reviewed it, and the history now says so.",
     "de": "Bei einer von Ihnen hochgeladenen Datei wird nicht mehr angezeigt, dass Sie sie genehmigt haben. Niemand hat sie geprüft, und der Verlauf zeigt das jetzt."
   },
@@ -5488,6 +5492,10 @@
     "de": "Das Postfach hat vier Filter: „Für mich“ zeigt, was bei Ihnen ansteht, „Ungelesen“ zeigt, was Sie noch nicht geöffnet haben, „Alle“ zeigt alles und „Archiviert“ zeigt, was Sie abgelegt haben und wiederherstellen können. Ein Eintrag kann wieder als ungelesen markiert werden, ältere Einträge werden am Ende der Liste geladen und mit J, K, Enter, E und U bedienen Sie die Liste per Tastatur."
   },
   {
+    "en": "The Postfach message about a new Fassung, and the one about a changed fire rating, now open the plan with its list of changes. Both are marked read once you open that Fassung.",
+    "de": "Die Postfachnachricht zu einer neuen Fassung und jene zu einer geänderten Feuerwiderstandsklasse öffnen jetzt den Plan mit der Änderungsliste. Beide werden als gelesen markiert, sobald Sie diese Fassung öffnen."
+  },
+  {
     "en": "The Postfach no longer opens as a second bar beside the sidebar: a bell beside your name shows the count and, on a click, the four newest entries that wait for you. The Postfach itself is a page with the tabs Wartet auf Sie, Neuigkeiten and Archiviert, the list on the left and the opened entry on the right.",
     "de": "Das Postfach klappt nicht mehr als zweite Leiste neben der Seitenleiste auf: Eine Glocke neben Ihrem Namen zeigt die Zahl und auf einen Klick die vier neuesten Einträge, die auf Sie warten. Das Postfach selbst ist eine Seite mit den Reitern „Wartet auf Sie“, „Neuigkeiten“ und „Archiviert“, links die Liste, rechts der geöffnete Eintrag."
   },
@@ -5658,6 +5666,10 @@
   {
     "en": "The changelog on piloti.at is quicker to read: the latest week shows its new features and improvements, older busy weeks open with their headings, and fixes stay folded until you open them.",
     "de": "Der Changelog auf piloti.at liest sich schneller: Die jüngste Woche zeigt ihre neuen Funktionen und Verbesserungen, ältere Wochen mit vielen Änderungen zeigen zuerst ihre Überschriften, und Fehlerbehebungen bleiben eingeklappt, bis Sie sie öffnen."
+  },
+  {
+    "en": "The changes found between two Fassungen of a plan no longer count or appear as open Anmerkungen in the file list, Details, Offene Punkte or the Protokoll, and no longer use up Anmerkung numbers. An Anmerkung carried to the new Fassung keeps its number when the new Fassung has not given that number already.",
+    "de": "Änderungen zwischen zwei Planfassungen werden nicht mehr als offene Anmerkungen gezählt, scheinen nicht mehr als solche in der Dateiliste, den Details, den Offenen Punkten oder dem Protokoll auf und belegen keine Anmerkungsnummern mehr. Eine in die neue Fassung übernommene Anmerkung behält ihre Nummer, sofern diese in der neuen Fassung noch nicht vergeben ist."
   },
   {
     "en": "The chat card shows each annotation as it stands now, and each change Piloti made to one, including an annotation it set for you and a reply it wrote for you, can be undone from there while nobody has changed it or answered in its thread since.",
