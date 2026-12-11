@@ -1,4 +1,4 @@
-import { mergePageRegions, type PageRegion } from '@/features/knowledge/lib/page-region'
+import { mergePageRegions, type PageRegion } from '@/shared/page-region'
 import type { CitationProject, CitationSource } from '../../types'
 import type { CitationLineWire } from '@/shared/citation-line'
 import { recordedName } from '@/shared/citation-style'

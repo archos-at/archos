@@ -6,7 +6,7 @@ import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { MarkTally } from '@/lib/annotations/types'
-import type { PageRegion } from '@/features/knowledge/lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import type {
   DocumentLifecyclePermission,
   DocumentVersionState,

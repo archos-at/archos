@@ -2,7 +2,7 @@
 
 import { useMemo, type FC, type ReactNode } from 'react'
 import { PdfViewerDialog } from './pdf-viewer-dialog'
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { placeFileUrl, placeRegions, type PagePlace } from '../lib/page-place'
 
 export interface PagePlaceDialogProps {

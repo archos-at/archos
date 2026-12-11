@@ -2,7 +2,7 @@
 
 import type { FC } from 'react'
 import { PageRegionThumbnail } from '@/features/knowledge/components/page-region-thumbnail'
-import type { PageRegion } from '@/features/knowledge/lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { CitationTarget } from '../lib/citations'

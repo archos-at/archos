@@ -1,6 +1,6 @@
 import type { CitationProject, CitationSource, WireCitationSource } from '../types'
 import { asShelf, asSourceKind, modernizeLane } from '@/lib/source-kinds'
-import { parsePageRegions } from '@/features/knowledge/lib/page-region'
+import { parsePageRegions } from '@/shared/page-region'
 import { toProjectStatus } from '@/lib/projects/project-status'
 import { citationLineOf, hasCitationLine, type CitationLineWire } from '@/shared/citation-line'
 import { isUuidString } from '@/lib/ids'

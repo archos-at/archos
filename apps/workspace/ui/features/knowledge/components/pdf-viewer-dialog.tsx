@@ -17,7 +17,7 @@ import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { PdfDocumentView } from './pdf-document-view'
 import { RegionMarks } from './region-marks'
 import { PageSheet } from './pdf-viewer-atoms'
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 
 export interface PdfViewerDialogProps {
   open: boolean

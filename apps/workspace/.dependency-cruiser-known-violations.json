@@ -757,24 +757,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/RevisionCompareCard.tsx",
-    "to": "ui/features/knowledge/lib/page-region.ts",
-    "unresolvedTo": "@/features/knowledge/lib/page-region",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/hooks/use-canvas-document.ts",
     "to": "ui/features/documents/hooks/use-document-room.ts",
     "unresolvedTo": "@/features/documents/hooks/use-document-room",
@@ -1140,24 +1122,6 @@
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/CitationPageThumbnail.tsx",
-    "to": "ui/features/knowledge/lib/page-region.ts",
-    "unresolvedTo": "@/features/knowledge/lib/page-region",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -1698,23 +1662,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/lib/citations/model.ts",
-    "to": "ui/features/knowledge/lib/page-region.ts",
-    "unresolvedTo": "@/features/knowledge/lib/page-region",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/lib/citations/views.ts",
     "to": "ui/features/layout/lib/report-citations.ts",
     "unresolvedTo": "@/features/layout/lib/report-citations",
@@ -1783,23 +1730,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/lib/wire-citation.ts",
-    "to": "ui/features/knowledge/lib/page-region.ts",
-    "unresolvedTo": "@/features/knowledge/lib/page-region",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/stores/sessions-store.ts",
     "to": "ui/features/layout/lib/thread-positions.ts",
     "unresolvedTo": "@/features/layout/lib/thread-positions",
@@ -1808,24 +1738,6 @@
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/types.ts",
-    "to": "ui/features/knowledge/lib/page-region.ts",
-    "unresolvedTo": "@/features/knowledge/lib/page-region",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -2475,24 +2387,6 @@
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/documents/stores/file-preview-store.ts",
-    "to": "ui/features/knowledge/lib/page-region.ts",
-    "unresolvedTo": "@/features/knowledge/lib/page-region",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {

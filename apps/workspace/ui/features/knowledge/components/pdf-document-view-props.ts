@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 
 export interface PagePaint {
   phase: 'first' | 'detail'

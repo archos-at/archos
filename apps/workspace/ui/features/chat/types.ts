@@ -1,4 +1,4 @@
-import type { PageRegion } from '@/features/knowledge/lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import type { CardInteractions } from '@/features/cards/card-decision'
 import type { ProjectStatus } from '@/lib/projects/project-status'
