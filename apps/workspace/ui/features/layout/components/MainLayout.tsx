@@ -13,7 +13,7 @@ import { ChatDropZone } from './chat-drop-zone'
 import { RightsLostPanel } from './RightsLostPanel'
 import { WithheldFromHere } from './WithheldFromHere'
 import { useChatStore } from '@/features/chat/store'
-import { NoSourcesBanner, ChatUsageNotice } from '@/features/chat'
+import { NoSourcesBanner, ChatUsageNotice, useCatchUpOnReturn } from '@/features/chat'
 import { ConversationPrivacyLine } from '@/features/chat/conversation-privacy'
 import { NewChatMailLine } from './new-chat-mail-line'
 import { useSessionUrl } from '@/hooks/use-session-url'
@@ -84,6 +84,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const previewMode = useFilePreviewStore((s) => s.mode)
   const expandFile = useFilePreviewStore((s) => s.expand)
   const tFiles = useTranslations(filesCopy)
+  useCatchUpOnReturn(currentConversationId, previewHidden ? null : (peekedFile?.id ?? null))
 
   const keyboardUp = useKeyboardUp()
   const { composerRef, columnVars, composerStyle, composerMotion } =

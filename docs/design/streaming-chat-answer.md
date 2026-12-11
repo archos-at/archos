@@ -199,7 +199,8 @@ Three rules keep the rest to the answer bubble:
   created (`_appendMessage`), the backend persists every finished answer
   itself ([A dropped socket resumes](#a-dropped-socket-resumes)),
   the Herleitung, card decisions, prompt answers and stages are mirrored to
-  the row, and a conversation opened without messages is fetched
+  the row, and a conversation opened without messages is fetched, one opened
+  with them catches up with the server
   (`hydrateConversationMessages`). So past `CHAT_STORAGE_BUDGET_CHARS` (3 M
   characters, headroom for the rest of the origin) or on a
   `QuotaExceededError`, the least recently updated conversation's messages

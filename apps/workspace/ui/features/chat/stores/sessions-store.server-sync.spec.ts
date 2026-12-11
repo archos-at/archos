@@ -111,7 +111,7 @@ describe('selectConversation message repopulation', () => {
     ).toHaveLength(2)
   })
 
-  it('does not fetch history for a chat that still has local messages', async () => {
+  it('shows a chat that still has local messages at once, and asks the server what it lacks', async () => {
     const localMessage: ChatMessage = {
       id: 'local-1',
       role: 'user',
@@ -123,9 +123,10 @@ describe('selectConversation message repopulation', () => {
     useChatStore.setState({ conversations: [conv] })
 
     useChatStore.getState().selectConversation(conv.id)
-    await Promise.resolve()
 
-    expect(mockConversationsClient.listMessages).not.toHaveBeenCalled()
+    expect(useChatStore.getState().currentConversation?.messages).toEqual([localMessage])
+    expect(useChatStore.getState().pendingMessagesFor).toBeNull()
+    await vi.waitFor(() => expect(mockConversationsClient.listMessages).toHaveBeenCalledWith(conv.id))
     expect(useChatStore.getState().currentConversation?.messages).toEqual([localMessage])
   })
 
@@ -219,7 +220,8 @@ describe('selectConversation message repopulation', () => {
     useChatStore.setState({ conversations: [a, b] })
     markAwaitingServerMessages(a.id)
     let resolveFetch: (rows: unknown[]) => void = () => {}
-    mockConversationsClient.listMessages.mockReturnValue(new Promise((resolve) => (resolveFetch = resolve)))
+    const history = new Promise<unknown[]>((resolve) => (resolveFetch = resolve))
+    mockConversationsClient.listMessages.mockImplementation((id: string) => (id === a.id ? history : Promise.resolve([])))
 
     useChatStore.getState().selectConversation(a.id)
     useChatStore.getState().selectConversation(b.id)
@@ -227,8 +229,8 @@ describe('selectConversation message repopulation', () => {
     useChatStore.getState().selectConversation(a.id)
 
     expect(useChatStore.getState().pendingMessagesFor).toBe(a.id)
-    await vi.waitFor(() => expect(mockConversationsClient.listMessages).toHaveBeenCalled())
-    expect(mockConversationsClient.listMessages).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(mockConversationsClient.listMessages).toHaveBeenCalledWith(a.id))
+    expect(mockConversationsClient.listMessages.mock.calls.filter(([id]) => id === a.id)).toHaveLength(1)
 
     resolveFetch([serverRow(a.id, 'm1', 'user', 'earlier question')])
     await vi.waitFor(() => expect(useChatStore.getState().currentConversation?.messages).toHaveLength(1))
