@@ -37,6 +37,7 @@ describe('file-preview-store', () => {
       file: null,
       mode: 'modal',
       hidden: false,
+      keepsSubject: false,
       peekWidth: 320,
       ownPeekWidth: 320,
       context: {},
@@ -80,6 +81,20 @@ describe('file-preview-store', () => {
     useFilePreviewStore.getState().peek()
     useFilePreviewStore.getState().close()
     expect(useChatStore.getState().composerSubject).toBeNull()
+    expect(useFilePreviewStore.getState().file).toBeNull()
+  })
+
+  it('keeps what the chat asks about when a file it held parked is shown in the Ablage and closed there', () => {
+    const subject = { resourceType: 'document' as const, resourceId: 'doc-1', filename: 'plan.pdf' }
+    useFilePreviewStore.getState().open(FILE, 'peek')
+    useChatStore.setState({ composerSubject: subject })
+    useFilePreviewStore.getState().hide()
+
+    useFilePreviewStore.getState().reveal({ projectId: 'p1' })
+    expect(useFilePreviewStore.getState()).toMatchObject({ mode: 'modal', hidden: false, context: { projectId: 'p1' } })
+    useFilePreviewStore.getState().close()
+
+    expect(useChatStore.getState().composerSubject).toEqual(subject)
     expect(useFilePreviewStore.getState().file).toBeNull()
   })
 

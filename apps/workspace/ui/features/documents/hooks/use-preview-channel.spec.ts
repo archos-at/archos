@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderHook } from '@/test-utils'
+import { Activity, createElement } from 'react'
+import { render, renderHook } from '@/test-utils'
 import type { FileItem } from '../file-types'
 import { useDocParamSync } from './use-preview-channel'
 
@@ -48,16 +49,44 @@ describe('closing a linked preview', () => {
   })
 })
 
-describe('a link to a document the preview holds hidden', () => {
-  it('shows the held document, never the listing’s older row, so the page does not stay on the shelf', () => {
+describe('a document a chat holds parked', () => {
+  it('is shown from what the preview holds when a link names it, never reopened from the listing’s older row', () => {
     currentSearch = 'doc=d1'
     const onUrlOpen = vi.fn()
     const onUrlShow = vi.fn()
-    renderHook(() => useDocParamSync({ openId: 'd1', hidden: true, files: [], onUrlOpen, onUrlShow, onUrlClose: vi.fn() }))
+    renderHook(() => useDocParamSync({ openId: null, parkedId: 'd1', files: [FILE], onUrlOpen, onUrlShow, onUrlClose: vi.fn() }))
 
     expect(onUrlShow).toHaveBeenCalledTimes(1)
     expect(onUrlOpen).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it('stays parked when the Ablage is entered without naming it, and the URL is left alone', () => {
+    currentSearch = 'folder=f1'
+    const onUrlShow = vi.fn()
+    renderHook(() => useDocParamSync({ openId: null, parkedId: 'd1', files: [FILE], onUrlOpen: vi.fn(), onUrlShow, onUrlClose: vi.fn() }))
+
+    expect(onUrlShow).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('is shown when Next brings back the page it kept hidden, though the URL is the one the page had', () => {
+    currentSearch = 'doc=d1'
+    const onUrlShow = vi.fn()
+    const Probe = ({ openId, parkedId }: { openId: string | null; parkedId: string | null }) => {
+      useDocParamSync({ openId, parkedId, files: [FILE], onUrlOpen: vi.fn(), onUrlShow, onUrlClose: vi.fn() })
+      return null
+    }
+    const page = (mode: 'visible' | 'hidden', openId: string | null, parkedId: string | null) =>
+      createElement(Activity, { mode }, createElement(Probe, { openId, parkedId }))
+    const view = render(page('visible', 'd1', null))
+    view.rerender(page('hidden', 'd1', null))
+    view.rerender(page('visible', null, 'd1'))
+
+    expect(onUrlShow).toHaveBeenCalledTimes(1)
+    expect(replace).not.toHaveBeenCalled()
+    expect(back).not.toHaveBeenCalled()
   })
 
   it('leaves a document already shown alone', () => {

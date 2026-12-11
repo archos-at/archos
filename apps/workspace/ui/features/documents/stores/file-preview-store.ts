@@ -116,10 +116,13 @@ interface FilePreviewState {
   mode: FilePreviewMode
   hidden: boolean
   handoff: boolean
+  keepsSubject: boolean
   peekWidth: number
   ownPeekWidth: number
   context: FilePreviewContext
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
+  /** Shows the file a chat holds parked, without dropping what the chat asks about when it closes. */
+  reveal: (context: FilePreviewContext) => void
   peek: () => void
   expand: () => void
   hide: () => void
@@ -138,6 +141,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   mode: 'modal',
   hidden: false,
   handoff: false,
+  keepsSubject: false,
   peekWidth: FILE_PEEK_WIDTH_DEFAULT,
   ownPeekWidth: FILE_PEEK_WIDTH_DEFAULT,
   context: {},
@@ -147,10 +151,16 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       file,
       mode,
       hidden: false,
+      keepsSubject: false,
       viewerTarget: null,
       peekWidth: mode === 'peek' ? peekWidthFor(file, get().peekWidth) : get().peekWidth,
       context: { ...get().context, ...context },
     }),
+
+  reveal: (context) => {
+    if (!get().file) return
+    set({ mode: 'modal', hidden: false, keepsSubject: true, context: { ...get().context, ...context } })
+  },
 
   beginHandoff: () => {
     if (get().file) set({ handoff: true })
@@ -162,12 +172,12 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     const { file, mode, hidden, peekWidth } = get()
     if (!file) return
     const arriving = mode !== 'peek' || hidden
-    set({ mode: 'peek', hidden: false, peekWidth: arriving ? peekWidthFor(file, peekWidth) : peekWidth })
+    set({ mode: 'peek', hidden: false, keepsSubject: false, peekWidth: arriving ? peekWidthFor(file, peekWidth) : peekWidth })
   },
 
   expand: () => {
     if (!get().file) return
-    set({ mode: 'expanded', hidden: false })
+    set({ mode: 'expanded', hidden: false, keepsSubject: false })
   },
 
   hide: () => {
@@ -175,9 +185,9 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   },
 
   close: () => {
-    const file = get().file
-    set({ file: null, hidden: false, mode: 'modal', handoff: false, viewerTarget: null })
-    clearMatchingComposerSubject(file)
+    const { file, keepsSubject } = get()
+    set({ file: null, hidden: false, mode: 'modal', handoff: false, keepsSubject: false, viewerTarget: null })
+    if (!keepsSubject) clearMatchingComposerSubject(file)
   },
 
   setPeekWidth: (width) => {
