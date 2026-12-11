@@ -20,6 +20,7 @@ import {
   ToolbarDivider,
   ToolbarField,
   ToolbarIconButton,
+  TOOLBAR_WORD,
   ToolbarText,
   ToolbarTextButton,
 } from '@/components/ui/floating-toolbar'
@@ -53,8 +54,6 @@ export interface PdfControlsProps {
   zoomLead?: ReactNode
   trail?: ReactNode
 }
-
-const PLAN_WORD = 'text-foreground gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
 
 export const PdfControls: FC<PdfControlsProps> = ({
   pageCount,
@@ -157,7 +156,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 data-attr="pdf-plan-passage-show"
                 data-testid="pdf-plan-passage-show"
                 onClick={onRevealPassage}
-                className={PLAN_WORD}
+                className={cn('text-foreground', TOOLBAR_WORD)}
               >
                 <Crosshair aria-hidden />
                 {t('viewer.toPassage')}
@@ -170,7 +169,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 aria-keyshortcuts="Control+0 Meta+0"
                 title={t('viewer.zoomReset', { percent })}
                 data-testid="pdf-fit-again"
-                className={PLAN_WORD}
+                className={cn('text-foreground', TOOLBAR_WORD)}
               >
                 <Shrink aria-hidden />
                 {percent}

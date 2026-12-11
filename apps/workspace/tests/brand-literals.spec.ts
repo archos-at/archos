@@ -452,6 +452,27 @@ describe('tracking', () => {
   })
 })
 
+describe('the marks on a plan (globals.css)', () => {
+  const tintOf = (selector: string, prop: string): (string | undefined)[] => rulesWith(sheet(GLOBALS), selector).map((rule) => declarationsOf(rule).get(prop))
+
+  it('ring the open change without widening its border, so the label inside the patch keeps its place', () => {
+    const open = rulesWith(sheet(GLOBALS), ".change-mark[aria-current='true']")
+    expect(open.length).toBeGreaterThan(0)
+    const widths = open.flatMap((rule) => [...declarationsOf(rule).keys()].filter((prop) => prop === 'border' || /^border(-[a-z]+)?-width$/.test(prop)))
+    expect(widths).toEqual([])
+  })
+
+  it('draw a Brandschutz change in the paper’s red, which does not turn with the theme', () => {
+    expect(tintOf(".change-mark[data-guard='fire_rating']", '--change-ink')).toEqual(['var(--paper-error)'])
+    expect(tintOf(".change-mark-fold[data-guard='fire_rating']", '--change-ink')).toEqual(['var(--paper-error)'])
+  })
+
+  it('give a cited region’s label the evidence ink its frame takes', () => {
+    expect(tintOf('.evidence-plan .region-label', '--passage-tint')).toEqual(['var(--evidence-ink)'])
+    expect(tintOf('.evidence-plan .region-highlight', '--passage-tint')).toContain('var(--evidence-ink)')
+  })
+})
+
 describe('five neutrals, three elevations', () => {
   it('the five neutrals are the spec’s', () => {
     const layer = light()

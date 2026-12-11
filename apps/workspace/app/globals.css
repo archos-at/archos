@@ -1318,7 +1318,7 @@ body {
 }
 
 /* What a new Fassung changed, on the paper: a soft wash with a thin edge in
-   ink, the error signal only for a Brandschutz change; the earlier ink dashed
+   ink, the paper's error red only for a Brandschutz change; the earlier ink dashed
    and faint where the change was opened. */
 .change-mark {
   --change-ink: var(--paper-ink);
@@ -1328,14 +1328,16 @@ body {
 }
 
 .change-mark[data-guard='fire_rating'] {
-  --change-ink: var(--signal-error);
+  --change-ink: var(--paper-error);
 }
 
 /* The open change is ringed as everything the plan points at is: the evidence
-   edge below, in the change's own ink, around its patch and its label. */
+   edge below, in the change's own ink, its second pixel a shadow so the label inside keeps its place. */
 .change-mark[aria-current='true'] {
-  border: 2px solid var(--change-ink);
-  box-shadow: 0 0 0 2px var(--evidence-halo);
+  border-color: var(--change-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--change-ink),
+    0 0 0 2px var(--evidence-halo);
 }
 
 .change-mark-label {
@@ -1379,10 +1381,14 @@ body {
   border-style: dashed;
 }
 
-/* On a plan the region a source was read at is evidence too: its frame and its
-   wash take the evidence ink instead of the passage's tint. */
-.evidence-plan .region-highlight {
+/* On a plan the region a source was read at is evidence too: its frame, its
+   wash and its label's edge take the evidence ink instead of the passage's tint. */
+.evidence-plan .region-highlight,
+.evidence-plan .region-label {
   --passage-tint: var(--evidence-ink);
+}
+
+.evidence-plan .region-highlight {
   outline-color: var(--evidence-ink);
 }
 
@@ -1396,24 +1402,19 @@ body {
 }
 
 .change-mark-fold[data-guard='fire_rating'] {
-  --change-ink: var(--signal-error);
+  --change-ink: var(--paper-error);
 }
 
-/* A label takes 24 px under a mouse and a finger's 44 px on touch; the layout
-   keeps that room free of every other label, pin and patch middle
-   (change-mark-layout.ts). */
-.change-mark-label::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: max(100%, 24px);
-  height: max(100%, 24px);
-}
-
+/* A label takes a finger's 44 px on touch and, as `touch-target` does, only its
+   drawn box under a mouse; the layout keeps that room free of every other
+   label, pin and patch middle (change-mark-layout.ts). */
 @media (pointer: coarse) {
   .change-mark-label::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
     width: max(100%, 44px);
     height: max(100%, 44px);
   }

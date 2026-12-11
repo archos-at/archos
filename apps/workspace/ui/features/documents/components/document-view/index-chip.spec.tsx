@@ -132,7 +132,7 @@ describe('the index chip on a Fassung that is not the newest', () => {
 })
 
 describe('the index chip on the newest Fassung', () => {
-  it('counts Fassungen across linked documents, never by this document\'s own uploads', () => {
+  it('counts Fassungen across linked documents, never by this document’s own uploads', () => {
     const revisions = { shown: sheet(1, null), current: sheet(1, null), isCurrent: true, backToCurrent: vi.fn() }
     const response = changesResponse([comparisonRow(1, { olderDocumentId: 'doc-older', declared: null })], [changeRow('c1'), changeRow('c2')], {
       revision: { number: 3, olderNumber: 2, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner', uploadedAt: '2026-12-11T07:00:00.000Z' },
@@ -148,5 +148,28 @@ describe('the index chip on the newest Fassung', () => {
     )
 
     expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Revision 3·2 changes')
+  })
+
+  it('turns its chevron down while the change list it opens stands open, and back when it closes', () => {
+    const revisions = { shown: sheet(2, 'B'), current: sheet(2, 'B'), isCurrent: true, backToCurrent: vi.fn() }
+    const response = changesResponse([comparisonRow(1)], [changeRow('c1')])
+    const pages = changePages(response)
+    const chip = (open: boolean) => (
+      <IndexChip
+        file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }}
+        review={{ revisions, revisionChanges: { changes: response } } as never}
+        changes={{ pages, summary: comparedSummary(pages), newest: true, open, openList: vi.fn(), close: vi.fn() }}
+      />
+    )
+    const { rerender } = render(chip(false))
+    expect(screen.getByTestId('document-index-chip')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('document-index-chip-more')).not.toHaveClass('rotate-90')
+
+    rerender(chip(true))
+    expect(screen.getByTestId('document-index-chip')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('document-index-chip-more')).toHaveClass('rotate-90', 'motion-reduce:transition-none')
+
+    rerender(chip(false))
+    expect(screen.getByTestId('document-index-chip-more')).not.toHaveClass('rotate-90')
   })
 })

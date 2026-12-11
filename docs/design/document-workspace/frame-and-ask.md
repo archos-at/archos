@@ -54,7 +54,10 @@ words on the plan: **Messen** and **Anmerkung**. On touch the bar also carries
 in hand is filled dark, not tinted, and one line over the bar says what it
 wants next, „Klicken Sie auf die Stelle.“ with a mouse and „Tippen Sie auf die
 Stelle.“ on touch (Messen: „… auf den ersten Punkt.“), until the first place is
-set. Nothing else shows until something calls it: the page turning, the way
+set. On a page with no scale, where a click sets no point, it says „Kein
+Maßstab gefunden“ and where to set it ([Messen](flaechen-und-messen.md#messen)).
+The line is a live region that stays in place, empty while nothing waits, so a
+screen reader hears each line. Nothing else shows until something calls it: the page turning, the way
 back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the zoom
 („125 %“, which fits the page again when pressed) stand in one row over the
 words, in the same place at every width and on every device. Finding text is

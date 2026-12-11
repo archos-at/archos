@@ -218,6 +218,15 @@ describe('the eight inks (tokens.css)', () => {
   })
 })
 
+describe('the red of a Brandschutz change on a document’s page (tokens.css)', () => {
+  test('is the light theme’s error red in both themes, so its label’s white words and its count’s red digits on white hold 4.5:1 in dark too', () => {
+    const red = token(DARK, '--paper-error')
+    expect(red).toBe(token(LIGHT, '--paper-error'))
+    expect(red).toBe(token(LIGHT, '--signal-error'))
+    expect(contrast('oklch(1 0 0)', red)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('a person’s colour, by their id', () => {
   test('names the person’s own variable, falling back to neutral until their ink arrives', () => {
     expect(identityInk('user_01Anna')).toBe('var(--ink-of-user_5f_01Anna, var(--person-ink-none))')

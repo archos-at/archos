@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { FloatingToolbar, ToolbarTextButton } from '@/components/ui/floating-toolbar'
+import { FloatingToolbar, TOOLBAR_WORD, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { cn } from '@/lib/utils'
 
 import { formatMetresIn } from '../lib/format-value'
@@ -190,8 +190,6 @@ function PillWord({
   )
 }
 
-const WORD = 'gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
-
 function BarWord({
   label,
   icon: Icon,
@@ -213,7 +211,7 @@ function BarWord({
     <ToolbarTextButton
       aria-pressed={pressed}
       disabled={disabled}
-      className={cn('text-foreground', WORD, pressed && 'bg-accent')}
+      className={cn('text-foreground', TOOLBAR_WORD, pressed && 'bg-accent')}
       data-attr={attr}
       data-testid={testId}
       onClick={onClick}

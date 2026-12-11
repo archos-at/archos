@@ -155,7 +155,14 @@ function ChipFace({
       className={cn(CHIP, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer outline-none focus-visible:ring-2')}
     >
       {words}
-      <ChevronRight aria-hidden data-testid="document-index-chip-more" className="text-muted-foreground size-3.5 shrink-0" />
+      <ChevronRight
+        aria-hidden
+        data-testid="document-index-chip-more"
+        className={cn(
+          'text-muted-foreground duration-quick size-3.5 shrink-0 transition-transform ease-out motion-reduce:transition-none',
+          expanded && 'rotate-90'
+        )}
+      />
     </button>
   )
 }
