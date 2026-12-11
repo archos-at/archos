@@ -341,6 +341,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                   size="sm"
                   className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium @max-sm/chat:w-7 @max-sm/chat:px-0"
                   onClick={() => setIsShareOpen(true)}
+                  title={tCollab('sharing.action')}
                   data-testid="share-open"
                 >
                   <Share2 className="size-4" aria-hidden="true" />
@@ -378,7 +379,7 @@ function OnlyYou({ label, statement }: { label: string; statement: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-muted-foreground h-7 gap-1.5 rounded-control px-2 text-xs font-medium @max-sm/chat:w-7 @max-sm/chat:px-0" data-testid="chat-only-you">
+        <Button variant="ghost" size="sm" className="text-muted-foreground h-7 gap-1.5 rounded-control px-2 text-xs font-medium @max-sm/chat:w-7 @max-sm/chat:px-0" title={label} data-testid="chat-only-you">
           <Lock className="size-3.5" aria-hidden="true" />
           <span className="@max-sm/chat:sr-only" data-testid="chat-only-you-name">{label}</span>
         </Button>

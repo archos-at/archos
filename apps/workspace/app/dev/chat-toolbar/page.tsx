@@ -138,7 +138,7 @@ function ToolbarJourney(): JSX.Element {
       >
         {step === 0 ? 'Erste Nachricht senden' : 'Den Namen des Chats bringen'}
       </button>
-      <div className="@container/chat relative h-20 rounded-lg border border-dashed border-base max-md:h-36">
+      <div className={`${CHAT_COLUMN} relative h-20 rounded-lg border border-dashed border-base max-md:h-36`}>
         <ChatToolbar
           sessionTitle={title}
           conversationId={step === 0 ? null : JOURNEY_ID}
@@ -262,7 +262,7 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
                     toolbar is its pills, and a line more while the connection
                     line speaks. */}
                 <div
-                  className="@container/chat relative h-20 rounded-lg border border-dashed border-base max-md:h-36"
+                  className={`${CHAT_COLUMN} relative rounded-lg border border-dashed border-base max-md:h-36 ${narrow ? 'h-24' : 'h-20'}`}
                   style={narrow ? { width: NARROW_COLUMN_PX, boxSizing: 'content-box' } : undefined}
                 >
                   <ChatToolbar
