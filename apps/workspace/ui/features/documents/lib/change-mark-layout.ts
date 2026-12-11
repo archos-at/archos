@@ -10,13 +10,13 @@ type Share = { x: number; y: number; w: number; h: number }
 export const PATCH_MIN_PX = 12
 export const TOUCH_PX = 44
 const POINTER_REACH_PX = 20
-export const LABEL_H_PX = 18
+const LABEL_H_PX = 18
 const SHORT_W_PX = 18
 const GAP_PX = 2
 const POINTER_CLEARANCE_PX = 2
 const CHAR_PX = 6.6
 const LABEL_PAD_PX = 10
-export const LABEL_MAX_W_PX = 256
+const LABEL_MAX_W_PX = 256
 const PIN_ABOVE_POINT_PX = 24
 const FOLD_REACH_PX = { pointer: 48, touch: 88 }
 
@@ -57,14 +57,14 @@ const core = (box: PxBox, size: number): PxBox => {
   return { x: x - w / 2, y: y - h / 2, w, h }
 }
 
-export const patchPx = (box: Share, size: { width: number; height: number }): PxBox => ({
+const patchPx = (box: Share, size: { width: number; height: number }): PxBox => ({
   x: box.x * size.width,
   y: box.y * size.height,
   w: Math.max(box.w * size.width, PATCH_MIN_PX),
   h: Math.max(box.h * size.height, PATCH_MIN_PX),
 })
 
-export const wordsWidth = (words: string): number =>
+const wordsWidth = (words: string): number =>
   Math.min(LABEL_MAX_W_PX, Math.ceil(LABEL_PAD_PX + (words.length + 2) * CHAR_PX))
 
 const slotsBeside = (patch: PxBox, w: number): PxBox[] => {

@@ -16,7 +16,7 @@ const INK_SPAN = 10_000
 const DRAG_PX = 4
 
 type Size = { width: number; height: number }
-export type MarkPin = { page: number; x: number; y: number }
+type MarkPin = { page: number; x: number; y: number }
 
 function useLayerSize(): [RefObject<HTMLDivElement | null>, Size] {
   const ref = useRef<HTMLDivElement | null>(null)
