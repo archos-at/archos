@@ -23,8 +23,16 @@ export interface AnswerPlaceLinksState {
   links: AnswerPlaceLinks | undefined
   /** A pressed letter's place on a Fassung the view does not draw it on, for the dialog. */
   revisionPlace: PagePlace | null
+  revisionOpener: HTMLElement | null
   closeRevisionPlace: () => void
 }
+
+interface RevisionShown {
+  place: PagePlace
+  opener: HTMLElement | null
+}
+
+const focused = (): HTMLElement | null => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 
 export function useAnswerPlaceLinks({
   messageId,
@@ -41,17 +49,18 @@ export function useAnswerPlaceLinks({
 }): AnswerPlaceLinksState {
   const t = useTranslations(chatCopy)
   const letters = useMemo(() => answerLetters(cards), [cards])
-  const [revisionPlace, setRevisionPlace] = useState<PagePlace | null>(null)
-  const closeRevisionPlace = useCallback(() => setRevisionPlace(null), [])
+  const [revision, setRevision] = useState<RevisionShown | null>(null)
+  const closeRevisionPlace = useCallback(() => setRevision(null), [])
   const pointed = useAnswerOnPlan((state) =>
     state.pointed?.from === 'plan' && state.pointed.messageId === messageId ? state.pointed : null
   )
   const links = useMemo(() => {
     if (!settled) return undefined
-    const onOtherRevision = (place: AnswerLetter) => setRevisionPlace(pagePlaceOf(place))
     const open = (id: string, at: Date) => (letter: string) => {
       const place = letters.get(letter)
       if (!place) return
+      const opener = focused()
+      const onOtherRevision = (other: AnswerLetter) => setRevision({ place: pagePlaceOf(other), opener })
       void openAnswerPlace({ messageId: id, answeredAt: at, place, projectId }, { onOtherRevision }).then((opened) => {
         if (!opened) toast.error(t('answerActions.placeNotOpened'))
       })
@@ -62,5 +71,5 @@ export function useAnswerPlaceLinks({
       open: messageId && answeredAt ? open(messageId, answeredAt) : undefined,
     }
   }, [settled, messageId, answeredAt, letters, pointed, projectId, t])
-  return { links, revisionPlace, closeRevisionPlace }
+  return { links, revisionPlace: revision?.place ?? null, revisionOpener: revision?.opener ?? null, closeRevisionPlace }
 }

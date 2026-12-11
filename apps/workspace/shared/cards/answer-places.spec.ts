@@ -64,6 +64,14 @@ describe('the places an answer names on a plan', () => {
     expect(answerOnPlan(afterUpload, DOC, null)?.places.map((place) => place.letter)).toEqual(['A', 'B', 'C'])
   })
 
+  it('reads the time of an answer a chat restored from the browser keeps as text the same as a fresh one', () => {
+    const cards = [lookCard(DOC, [lookItem({ origin: 'answer', letter: 'C', region: [0.3, 0.3, 0.1, 0.1] })])]
+    const restored = (at: string) => ({ ...answerMessage('m1', cards), timestamp: at as unknown as Date })
+
+    expect(answerOnPlan(restored('2026-12-05T00:00:00.000Z'), DOC, CURRENT)?.places.map((place) => place.letter)).toEqual(['C'])
+    expect(answerOnPlan(restored('2026-11-20T00:00:00.000Z'), DOC, CURRENT)).toBeNull()
+  })
+
   it('rings a count on the Fassung it counted, whenever the answer was given', () => {
     const ring = (x: number) => ({ region: [x, 0.1, 0.02, 0.02], unsure: false })
     const cards = [

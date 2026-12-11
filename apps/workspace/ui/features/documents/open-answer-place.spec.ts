@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import type { AnswerLetter } from '@/shared/cards/answer-places'
 
@@ -41,6 +41,20 @@ const openers = (over: Partial<AnswerPlaceOpeners> = {}): AnswerPlaceOpeners => 
   ...over,
 })
 
+const subscriptions = () => {
+  const subscribe = useAnswerOnPlan.subscribe
+  const listening = { count: 0 }
+  vi.spyOn(useAnswerOnPlan, 'subscribe').mockImplementation((listener) => {
+    listening.count += 1
+    const stop = subscribe(listener)
+    return () => {
+      listening.count -= 1
+      stop()
+    }
+  })
+  return listening
+}
+
 const peekOn = (currentRevisionId: string | null) => {
   const viewOpened = vi.fn()
   const open = vi.fn(async ({ beforeOpen }: DocumentPeekTarget) => {
@@ -70,17 +84,6 @@ describe('a letter in the answer text', () => {
       stillWanted: expect.any(Function),
       beforeOpen: expect.any(Function),
     })
-  })
-
-  it('only points when the document is already beside the chat, its Fassung not yet told', async () => {
-    preview.file = { id: 'doc-1' }
-    const open = vi.fn(async () => true)
-    const onOtherRevision = vi.fn()
-    await openAnswerPlace(target('m1', letter('doc-1', 'A', INDEX_B)), openers({ open, onOtherRevision }))
-
-    expect(useAnswerOnPlan.getState().pointed?.letter).toBe('A')
-    expect(open).not.toHaveBeenCalled()
-    expect(onOtherRevision).not.toHaveBeenCalled()
   })
 
   it('opens a letter read on Index B in the dialog at its Fassung while the view shows Index C, never doing nothing', async () => {
@@ -114,12 +117,13 @@ describe('a letter in the answer text', () => {
     const onOtherRevision = vi.fn()
     const place = letter('doc-1', 'A')
 
-    await openAnswerPlace(target('m1', place, { answeredAt: ON_C }), openers({ onOtherRevision }))
-    expect(onOtherRevision).not.toHaveBeenCalled()
+    expect(await openAnswerPlace(target('m1', place, { answeredAt: ON_C }), openers({ onOtherRevision }))).toBe(true)
     expect(useAnswerOnPlan.getState().pointed?.letter).toBe('A')
 
-    await openAnswerPlace(target('m2', place, { answeredAt: BEFORE_C }), openers({ onOtherRevision }))
-    expect(onOtherRevision).toHaveBeenCalledWith(place)
+    useAnswerOnPlan.setState({ picked: 'm0', pointed: null })
+    expect(await openAnswerPlace(target('m2', place, { answeredAt: BEFORE_C }), openers({ onOtherRevision }))).toBe(false)
+    expect(onOtherRevision).not.toHaveBeenCalled()
+    expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm0', pointed: null })
   })
 
   it('opens a closed document’s letter on an earlier Fassung in the dialog, not the view on the current one', async () => {
@@ -183,5 +187,116 @@ describe('a letter in the answer text', () => {
     pointLater()
     await first
     expect(wanted).toEqual([false])
+  })
+
+  it('lets a later letter shown in the dialog stop an earlier open still reading its document, though it gives back that letter', async () => {
+    let read: () => void = () => {}
+    const wanted: boolean[] = []
+    const first = openAnswerPlace(
+      target('m1', letter('doc-a', 'A')),
+      openers({
+        open: async (peek) => {
+          await new Promise<void>((done) => (read = done))
+          wanted.push(peek.stillWanted?.() ?? true)
+          return true
+        },
+      })
+    )
+    preview.file = { id: 'doc-1' }
+    showAnswersOn('doc-1', SHOWING_C)
+    const onOtherRevision = vi.fn()
+
+    expect(await openAnswerPlace(target('m2', letter('doc-1', 'B', INDEX_B)), openers({ onOtherRevision }))).toBe(true)
+    expect(onOtherRevision).toHaveBeenCalled()
+    expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'A' })
+
+    read()
+    expect(await first).toBe(true)
+    expect(wanted).toEqual([false])
+  })
+
+  describe('while the view beside the chat has not told its Fassung yet', () => {
+    beforeEach(() => {
+      preview.file = { id: 'doc-1' }
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('waits for it, and opens a letter read on Index B in the dialog once the view tells Index C', async () => {
+      useAnswerOnPlan.setState({ picked: 'm0', pointed: null })
+      const listening = subscriptions()
+      const open = vi.fn(async () => true)
+      const onOtherRevision = vi.fn()
+      const place = letter('doc-1', 'A', INDEX_B)
+
+      const pressed = openAnswerPlace(target('m1', place), openers({ open, onOtherRevision }))
+      await vi.advanceTimersByTimeAsync(500)
+      expect(onOtherRevision).not.toHaveBeenCalled()
+      showAnswersOn('doc-1', SHOWING_C)
+
+      expect(await pressed).toBe(true)
+      expect(onOtherRevision).toHaveBeenCalledWith(place)
+      expect(open).not.toHaveBeenCalled()
+      expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm0', pointed: null })
+      expect(listening.count).toBe(0)
+    })
+
+    it('draws a letter on the Fassung the view tells, and only points at it', async () => {
+      const listening = subscriptions()
+      const onOtherRevision = vi.fn()
+
+      const pressed = openAnswerPlace(target('m1', letter('doc-1', 'A', INDEX_C)), openers({ onOtherRevision }))
+      showAnswersOn('doc-1', SHOWING_C)
+
+      expect(await pressed).toBe(true)
+      expect(onOtherRevision).not.toHaveBeenCalled()
+      expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm1', pointed: { messageId: 'm1', letter: 'A' } })
+      expect(listening.count).toBe(0)
+    })
+
+    it('opens a letter read on another Fassung in the dialog when the view tells nothing within the wait, since it draws no answer until it does', async () => {
+      const listening = subscriptions()
+      const onOtherRevision = vi.fn()
+      const place = letter('doc-1', 'A', INDEX_B)
+
+      const pressed = openAnswerPlace(target('m1', place), openers({ onOtherRevision }))
+      await vi.advanceTimersByTimeAsync(1999)
+      expect(onOtherRevision).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(await pressed).toBe(true)
+      expect(onOtherRevision).toHaveBeenCalledWith(place)
+      expect(listening.count).toBe(0)
+    })
+
+    it('keeps pointing at a letter that names no Fassung when the view tells nothing within the wait, for a late Fassung to draw', async () => {
+      const listening = subscriptions()
+      const onOtherRevision = vi.fn()
+
+      const pressed = openAnswerPlace(target('m1', letter('doc-1', 'A')), openers({ onOtherRevision }))
+      await vi.advanceTimersByTimeAsync(2000)
+
+      expect(await pressed).toBe(true)
+      expect(onOtherRevision).not.toHaveBeenCalled()
+      expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'A' })
+      expect(listening.count).toBe(0)
+    })
+
+    it('stops waiting when a later letter is pressed, and leaves that letter standing', async () => {
+      const listening = subscriptions()
+      const onOtherRevision = vi.fn()
+
+      const pressed = openAnswerPlace(target('m1', letter('doc-1', 'A', INDEX_B)), openers({ onOtherRevision }))
+      pointLater()
+
+      expect(await pressed).toBe(true)
+      expect(onOtherRevision).not.toHaveBeenCalled()
+      expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm2', letter: 'B' })
+      expect(listening.count).toBe(0)
+    })
   })
 })

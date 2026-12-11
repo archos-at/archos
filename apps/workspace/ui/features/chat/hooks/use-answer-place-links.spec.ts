@@ -72,6 +72,25 @@ describe('useAnswerPlaceLinks', () => {
     expect(view.result.current.revisionPlace).toBeNull()
   })
 
+  it('gives the dialog the letter that opened it, for focus to return to when it closes', async () => {
+    const view = mount({})
+    const letter = document.createElement('button')
+    document.body.append(letter)
+    letter.focus()
+    openAnswerPlace.mockImplementationOnce(async (target, openers) => {
+      const { onOtherRevision } = openers as AnswerPlaceOpeners
+      onOtherRevision((target as AnswerPlaceTarget).place)
+      return true
+    })
+
+    await act(async () => view.result.current.links?.open?.('B'))
+
+    expect(view.result.current.revisionOpener).toBe(letter)
+    act(() => view.result.current.closeRevisionPlace())
+    expect(view.result.current.revisionOpener).toBeNull()
+    letter.remove()
+  })
+
   it('decides nothing while the answer is still written', () => {
     expect(links({ settled: false })).toBeUndefined()
   })

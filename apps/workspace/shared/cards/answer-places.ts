@@ -154,7 +154,7 @@ export interface AnswerOnPlan {
 
 export function answerOnPlan(message: AnswerMessage, documentId: string, revision: PlanRevision | null = null): AnswerOnPlan | null {
   if (message.role !== 'assistant') return null
-  const { lettered, rings } = answerPlacesOf(message.cards, { documentId, answeredAt: message.timestamp, revision })
+  const { lettered, rings } = answerPlacesOf(message.cards, { documentId, answeredAt: new Date(message.timestamp), revision })
   return lettered.length > 0 || rings.length > 0 ? { messageId: message.id, places: lettered, rings } : null
 }
 

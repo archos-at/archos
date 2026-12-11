@@ -801,14 +801,23 @@ way to a later letter's) and brings its place into view, at once under reduced
 motion. The press decides with the plan's own rule whether the view draws the
 letter (`readsOn`): its `revision_id` against the Fassung the view reports
 through `showAnswersOn`, and a letter without one by its answer's time against
-that Fassung's window. A view that has not reported its Fassung yet is taken to
-draw it. For a closed document the press reads no revision list: the peek's
+that Fassung's window. A press while the view beside the chat has not reported
+its Fassung yet (its revision list still loading) waits on the `useAnswerOnPlan`
+store for the report, at most two seconds, and then decides the same way; when
+none comes, a letter with a `revision_id` opens in the dialog, since the view
+draws no answer before it reports, and one without stays pointed at for a late
+report to draw. Only the newest press acts: a later one ends an earlier wait or
+open, even when it gives back the answer the plan showed. For a closed document the press reads no revision list: the peek's
 `/status` read answers `currentRevisionId`, and `beforeOpen` keeps the view
 closed when the letter's `revision_id` is another (a letter without one opens
-the view). A letter the view would not draw opens its Fassung in the page-place
-dialog at its page and region instead (`PagePlaceDialog`, held by the answer),
-the way a place on an earlier Fassung keeps the dialog, and the plan keeps the
-answer it showed; the dialog says itself when that Fassung cannot be read. Once the answer is settled, a letter no card item places is plain
+the view). A letter with a `revision_id` the view would not draw opens that
+Fassung in the page-place dialog at its page and region instead (`PagePlaceDialog`,
+held by the answer), the way a place on an earlier Fassung keeps the dialog, and
+the plan keeps the answer it showed; the dialog says itself when that Fassung
+cannot be read, and gives focus back to the letter when it closes. A letter
+without one that the view would not draw names no Fassung to open, so it never
+opens the dialog on the current file: the plan keeps its answer and a toast says
+the place could not be opened. Once the answer is settled, a letter no card item places is plain
 text, with no mark that it is drawn; a letter placed where the answer cannot
 open a document (a read-only conversation) is a mark without a press. A letter pressed for one
 document keeps another from fitting its answer only on its own document. A
