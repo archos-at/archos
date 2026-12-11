@@ -131,6 +131,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
             {turning && (
               <>
                 <ToolbarIconButton
+                  data-attr="pdf-plan-pages-toggle"
                   className={cn('@max-3xl:hidden phone:hidden', !hasRail && 'hidden')}
                   aria-pressed={railOpen}
                   aria-label={t(railOpen ? 'viewer.hidePages' : 'viewer.showPages')}
@@ -144,7 +145,12 @@ export const PdfControls: FC<PdfControlsProps> = ({
               </>
             )}
             {onRevealPassage && (
-              <ToolbarIconButton aria-label={t('viewer.toPassage')} title={t('viewer.toPassage')} onClick={onRevealPassage}>
+              <ToolbarIconButton
+                data-attr="pdf-plan-passage-show"
+                aria-label={t('viewer.toPassage')}
+                title={t('viewer.toPassage')}
+                onClick={onRevealPassage}
+              >
                 <Crosshair aria-hidden />
               </ToolbarIconButton>
             )}
