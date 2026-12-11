@@ -52,6 +52,7 @@ export type SessionsSlice = {
   deleteConversation: (conversationId: string) => Promise<void>
   deleteAllConversations: (side: { projectId: string | null }) => Promise<OwnConversationsDeleted>
   updateConversationTitle: (conversationId: string, title: string) => void
+  markConversationShared: (conversationId: string, shared: boolean) => void
   maybeGenerateConversationName: (conversationId: string) => void
   saveDataSourcesToConversation: (ids: string[]) => void
   restoreSessionState: (conversation: Conversation) => void

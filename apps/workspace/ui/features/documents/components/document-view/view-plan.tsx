@@ -217,7 +217,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
               offered={state.planTools}
               inHand={state.toolInHand}
               onArm={state.takeTool}
-              refused={review.tape.needsPdf ? { measure: state.t('preview.drawingTools.needsPdf') } : undefined}
+              refused={state.refusedTools}
             />
           ) : null)
         }

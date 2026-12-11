@@ -4121,6 +4121,32 @@
           "default": null,
           "title": "Author Name"
         },
+        "beside_document_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The document open beside the chat when the question was sent, given only when the question names no focus document. It never narrows the search: places the answer names without a document are drawn on it. Sent only to a server whose hello accepts 'user_message.beside_document_id'.",
+          "title": "Beside Document Id"
+        },
+        "beside_file_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The file name of beside_document_id, sent with it.",
+          "title": "Beside File Name"
+        },
         "client_tools": {
           "anyOf": [
             {

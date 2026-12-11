@@ -179,6 +179,7 @@ export const files = {
       annotate: 'Annotation',
       ask: 'Ask',
       needsPdf: 'Measuring works on PDF drawings',
+      askOnlyCurrent: 'Asking works on the current revision',
       hint: {
         measure: 'Distances and areas, in the drawing’s scale',
         room: 'One click inside a room gives its outline, area and perimeter',

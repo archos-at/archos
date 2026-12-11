@@ -30,6 +30,7 @@ export interface PlanFrame {
   held: FramedRegion | null
   asked: FramedRegion | null
   canAsk: boolean
+  askRefusal: string | null
   canAnnotate: boolean
   offer: (region: FramedRegion) => void
   ask: (region: FramedRegion, started?: FrameStart) => void
@@ -56,6 +57,7 @@ export function usePlanFrame({
   review,
   interactive,
   canAsk,
+  askRefusal = null,
   asked,
   layout,
   onAsk,
@@ -64,6 +66,7 @@ export function usePlanFrame({
   review: Pick<DocumentReview, 'tool' | 'draft' | 'canAnnotate' | 'setDraft' | 'setTool'>
   interactive: boolean
   canAsk: boolean
+  askRefusal?: string | null
   asked: FramedRegion | null
   layout: Pick<ViewLayout, 'placement' | 'device'>
   onAsk: (region: FramedRegion) => void
@@ -121,12 +124,13 @@ export function usePlanFrame({
   const { setDraft, setTool } = review
   const ask = useCallback(
     (region: FramedRegion, started: FrameStart = 'drag') => {
-      record('asked', region, started)
       setOffered(null)
       setTool('select')
+      if (askRefusal) return
+      record('asked', region, started)
       onAsk(region)
     },
-    [onAsk, record, setTool]
+    [askRefusal, onAsk, record, setTool]
   )
   const annotate = useCallback(
     (region: FramedRegion) => {
@@ -159,11 +163,12 @@ export function usePlanFrame({
   const frameKey = useCallback(
     (key: string): boolean => {
       if (key !== 'Enter' || !shown) return false
-      if (canAsk) ask(shown)
-      else annotate(shown)
+      if (canAsk && !askRefusal) ask(shown)
+      else if (canAnnotate) annotate(shown)
+      else return false
       return true
     },
-    [annotate, ask, canAsk, shown]
+    [annotate, ask, askRefusal, canAnnotate, canAsk, shown]
   )
 
   return {
@@ -172,6 +177,7 @@ export function usePlanFrame({
     held,
     asked,
     canAsk,
+    askRefusal,
     canAnnotate,
     offer,
     ask,
@@ -349,7 +355,7 @@ function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: Pla
         ? current
         : { width: node.offsetWidth, height: node.offsetHeight }
     )
-  }, [frame.canAsk, frame.canAnnotate])
+  }, [frame.canAsk, frame.askRefusal, frame.canAnnotate])
   useEffect(() => {
     first.current?.focus({ preventScroll: true })
   }, [region])
@@ -378,7 +384,12 @@ function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: Pla
       className="bg-paper-ink text-paper-ink-foreground pointer-events-auto absolute z-40 flex overflow-hidden rounded-control text-xs whitespace-nowrap shadow-md"
       style={{ left: spot.left, top: spot.top }}
     >
-      {frame.canAsk && (
+      {frame.canAsk && frame.askRefusal && (
+        <span role="status" data-testid="plan-frame-ask-refused" className="text-paper-ink-foreground/85 px-2.5 py-1.5">
+          {frame.askRefusal}
+        </span>
+      )}
+      {frame.canAsk && !frame.askRefusal && (
         <button
           ref={first}
           type="button"
@@ -392,7 +403,7 @@ function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: Pla
       )}
       {frame.canAnnotate && (
         <button
-          ref={frame.canAsk ? undefined : first}
+          ref={frame.canAsk && !frame.askRefusal ? undefined : first}
           type="button"
           data-testid="plan-frame-annotate"
           data-attr="plan-frame-annotate"

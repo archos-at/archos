@@ -37,7 +37,8 @@ import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { useAskedAreaShown, usePlanFrame } from './plan-frame'
-import { citedFocus, usePlanAnswer, usePlanRevision } from './plan-answer'
+import { usePlanAnswer, usePlanRevision } from './plan-answer'
+import { useCanvasBeside, useViewerTargetShown } from './use-view-links'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { dropAskedArea } from '@/features/chat/asked-area'
@@ -219,6 +220,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
   const canAskDocument = !isHeld && mayChat && Boolean(projectId)
+  const askRefusal = canAsk && !review.revisions.isCurrent ? t('preview.drawingTools.askOnlyCurrent') : null
   const shownVersion = review.revisions.shown?.versionId ?? null
   const askAbout = useCallback(
     (region: FramedRegion | null) => {
@@ -259,6 +261,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     interactive: reviewEnabled && review.load === 'ready',
     canAsk,
+    askRefusal,
     asked,
     layout,
     onAsk: askAbout,
@@ -369,6 +372,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     setDetailsOpen(false)
     return true
   }, [calibration.setting, changesStepBack, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
+  useCanvasBeside(chatHosted && visible && !parked, file, stepBack)
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -398,6 +402,13 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (canAsk && layout.device !== 'pointer') offered.add('ask')
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
+  const refusedTools = useMemo(
+    () => ({
+      ...(review.tape.needsPdf ? { measure: t('preview.drawingTools.needsPdf') } : {}),
+      ...(askRefusal ? { ask: askRefusal } : {}),
+    }),
+    [review.tape.needsPdf, askRefusal, t]
+  )
   const { offered: framed, ask: askFramed } = frame
   const takeTool = useCallback(
     (tool: PlanTool) => {
@@ -463,20 +474,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [narrow, setDetailsOpen]
   )
-  const viewerTargetKey = viewerTarget?.key ?? null
-  const viewerTargetPage = viewerTarget?.page ?? null
-  useEffect(() => {
-    if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
-  }, [viewerTargetKey, viewerTargetPage, showPage])
-  const viewerTargetRegions = useRef(viewerTarget?.regions ?? null)
-  viewerTargetRegions.current = viewerTarget?.regions ?? null
-  const { look } = plan
-  useEffect(() => {
-    const regions = viewerTargetRegions.current
-    if (viewerTargetKey === null || viewerTargetPage === null || !regions) return
-    const focus = citedFocus(viewerTargetPage, regions, `cited:${viewerTargetKey}`)
-    if (focus) look(focus, focus.key)
-  }, [viewerTargetKey, viewerTargetPage, look])
+  useViewerTargetShown(viewerTarget, showPage, plan.look)
 
   const handleDeleted = useCallback(
     (fileId: string) => {
@@ -595,6 +593,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     canAskDocument,
     drawing: isDrawingKind(kind),
     planTools,
+    refusedTools,
     takeTool,
     takeRoom,
     takesRooms,

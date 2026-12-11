@@ -516,10 +516,10 @@ export function usePlanRooms({
   )
 
   const stepBack = useCallback((): boolean => {
-    if (!selectedId) return false
+    if (!selected) return false
     close()
     return true
-  }, [close, selectedId])
+  }, [close, selected])
 
   return {
     enabled,

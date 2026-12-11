@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    On an older revision of a plan, „Fragen“ now says „Asking works on the current revision“ instead of asking, since ARCHOS answers on the current one and its letters would land apart from your frame.

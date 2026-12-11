@@ -727,8 +727,9 @@ that lands as the next revision of this drawing, whatever its name.
 
 **An older revision opens read-only.** A bar at the top says so („You are
 viewing Revision 2, issued 6 Nov. Current is Revision 4.“) with **Go to
-Revision 4**. Annotate is off („Annotate only on the current revision“);
-measuring still works. The list shows the review of that time and nothing to act
+Revision 4**. Annotate is off („Annotate only on the current revision“), and so
+is asking: **Fragen** at a frame and in the bar says „Asking works on the current
+revision“, because ARCHOS reads the current one. Measuring still works. The list shows the review of that time and nothing to act
 on: the items raised on that revision, and those still open from before, as
 they stood once the next revision had dealt with them. A closed one shows a
 check and says in which revision it closed („No. 1 · closed in Revision 3“).
@@ -876,7 +877,10 @@ in the head opens that conversation without a frame, so the question is about
 the whole document. A question carries its frame once: the next one is about
 the document again, and × on the chip asks without it. Once sent, the frame
 stays on the plan, dashed, with that answer's letters and on the Fassung you
-drew it on, until Escape, a new frame on any plan or a new question. Escape lays a frame down. On a touch screen a finger drag moves the plan, so the bar also carries
+drew it on, until Escape, a new frame on any plan or a new question. Escape lays a frame down. Each
+Escape lays down one thing you can see, and never closes the document. Beside a
+conversation it works from the chat field too: with the field empty, Escape
+steps the plan back; with text in it, Escape stays with the field. On a touch screen a finger drag moves the plan, so the bar also carries
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 
@@ -902,8 +906,9 @@ Fassung that was current when it answered. On a plan beside the chat that shows
 another Fassung, its letter tells you so in a short note and the plan keeps what
 it showed; a closed plan opens on its current Fassung and shows the place only if
 that is the one. A follow-up question keeps lettering the pages
-looked at earlier in the conversation; a letter that stands on no page
-reads as plain text in the answer. A new answer brings the plan to the places it
+looked at earlier in the conversation, and one asked after you took the
+document's chip off the field still letters the plan open beside the chat; a
+letter that stands on no page reads as plain text in the answer. A new answer brings the plan to the places it
 names, zoomed to fit them, unless you opened the plan at a place of your own.
 Only what the answer read on the Fassung on screen is drawn. When the answer
 counts something („14 Türen“), each place it found is ringed, dashed where it
@@ -930,7 +935,8 @@ list, and pressing it again closes it and leaves the keyboard focus on the chip.
 exists, „Index A · Index B ist neuer“, and opens that one; when the newer one is
 another document whose Index was not read, „Index A · neuere Fassung
 vorhanden“. The Index is never shortened: on a narrow view the sheet and scale
-make room for it.
+make room for it. A plan opened again, after a reload or from an answer's
+letter, shows the same chip as when it was first opened.
 
 Each change stands on the plan as a soft patch over its place, with a small dark
 label: the change in words („△ Tür 80 → 90 cm“) when the sheet is drawn large

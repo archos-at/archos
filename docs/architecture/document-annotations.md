@@ -731,7 +731,17 @@ On the page `askInDocumentConversation`
 the view beside it; a refusal (403, no `project:chat`) is told and holds
 nothing. „Fragen" is offered where the person may chat (`project:chat` among
 the view's permissions), on a PDF beside a chat or in a project, never on an
-image or a site photo. A peek put away drops the frame it held. The composer
+image or a site photo. On a Fassung that is not the current one „Fragen" stays
+at the frame and in the bar but asks nothing and says why (`askRefusal` of
+`usePlanFrame`, the bar's refused word): the agent looks at and renders the
+current Fassung, so its letters would stand apart from a frame drawn on an older
+one. A question sent with no document in the chat's subject names the plan open
+beside the chat (`canvasBeside` of `apps/workspace/shared/canvas-beside.ts`,
+`beside_document_id` on the wire); settling the answer lands a place that names
+no document on that plan (`_beside` in `tools/look/cards.py`), after a named
+document and the focus, before the only plan a page was looked at on, and only
+where this turn looked at it (an earlier turn's look counts when this turn
+looked at nothing); it never narrows what the agent reads. A peek put away drops the frame it held. The composer
 shows a held frame as a chip (`composer-frame-chip.tsx`). On touch the pill
 carries „Fragen", which puts the review's `ask` tool in hand; its frame goes the
 same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
@@ -745,7 +755,15 @@ the focus is in the view: Details when they cover the plan (a narrow view) or
 hold the focus (the focus goes back to the Details word), unless a scale is
 being set; then an offered frame, the scale being set, the draft, the tape's
 points, the tool, the open card, a frame held for the chat, the frame of the
-question asked, and Details standing beside the plan last. In `FilePreviewDialog` the dialog asks the view first
+question asked, and Details standing beside the plan last. A step takes a
+press only for what is drawn: a mark, room or change still selected but not on
+screen (another Fassung, a page not read) takes none, so no press goes by
+without a visible change. Beside the chat the view lends this chain to the
+composer (`registerCanvasBeside`, `canvasStepBack`): Escape in an empty composer
+runs it and is consumed only when a step was taken, the cursor stays in the
+composer, and the document never
+closes this way; with text in the composer, while an answer can be stopped, or
+when a dialog or menu took the key first, Escape stays the composer's. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. On a

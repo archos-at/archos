@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A follow-up question asked after you removed the document from the chat field now shows the places it names as letters on the plan open beside the chat, instead of as plain text.

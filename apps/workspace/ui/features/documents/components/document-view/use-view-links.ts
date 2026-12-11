@@ -1,0 +1,37 @@
+import { useEffect, useRef } from 'react'
+import { registerCanvasBeside } from '@/shared/canvas-beside'
+import type { ViewerTarget } from '../../stores/file-preview-store'
+import { citedFocus } from './plan-answer'
+import type { PlanMarks } from './use-plan-marks'
+
+export function useViewerTargetShown(
+  viewerTarget: ViewerTarget | null,
+  showPage: (page: number) => void,
+  look: PlanMarks['look']
+): void {
+  const key = viewerTarget?.key ?? null
+  const page = viewerTarget?.page ?? null
+  useEffect(() => {
+    if (key !== null && page !== null) showPage(page)
+  }, [key, page, showPage])
+  const regions = useRef(viewerTarget?.regions ?? null)
+  regions.current = viewerTarget?.regions ?? null
+  useEffect(() => {
+    const cited = regions.current
+    if (key === null || page === null || !cited) return
+    const focus = citedFocus(page, cited, `cited:${key}`)
+    if (focus) look(focus, focus.key)
+  }, [key, page, look])
+}
+
+export function useCanvasBeside(active: boolean, file: { id: string; filename: string }, stepBack: () => boolean): void {
+  const stepBackNow = useRef(stepBack)
+  useEffect(() => {
+    stepBackNow.current = stepBack
+  })
+  useEffect(
+    () =>
+      active ? registerCanvasBeside({ documentId: file.id, fileName: file.filename, stepBack: () => stepBackNow.current() }) : undefined,
+    [active, file.id, file.filename]
+  )
+}

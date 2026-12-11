@@ -19,9 +19,10 @@ export const createConversationMetadataSlice: StateCreator<
     | 'updateConversationTitle'
     | 'maybeGenerateConversationName'
     | 'saveDataSourcesToConversation'
+    | 'markConversationShared'
   >
 > = (set, get) => {
-  const retitle = (conversationId: string, change: (conversation: Conversation) => Conversation, action: string): void => {
+  const changeConversation = (conversationId: string, change: (conversation: Conversation) => Conversation, action: string): void => {
     const { currentConversation, conversations } = get()
     const open = currentConversation?.id === conversationId ? change(currentConversation) : currentConversation
     const listed = conversations.map((c) => (c.id === conversationId ? change(c) : c))
@@ -38,14 +39,22 @@ export const createConversationMetadataSlice: StateCreator<
   }
 
   return {
+  markConversationShared: (conversationId: string, shared: boolean) => {
+    changeConversation(
+      conversationId,
+      (conversation) => ((conversation.shared === true) === shared ? conversation : { ...conversation, shared }),
+      'markConversationShared'
+    )
+  },
+
   updateConversationTitle: (conversationId: string, title: string) => {
-    retitle(conversationId, (conversation) => ({ ...named(conversation, title), updatedAt: new Date() }), 'updateConversationTitle')
+    changeConversation(conversationId, (conversation) => ({ ...named(conversation, title), updatedAt: new Date() }), 'updateConversationTitle')
     syncTitle(conversationId, title)
   },
 
   maybeGenerateConversationName: (conversationId: string) => {
     if (namedConversations.has(conversationId)) return
-    const settle = (): void => retitle(conversationId, settledTitle, 'settleProvisionalTitle')
+    const settle = (): void => changeConversation(conversationId, settledTitle, 'settleProvisionalTitle')
 
     const { conversations } = get()
     const conversation = conversations.find((c) => c.id === conversationId)
@@ -80,7 +89,7 @@ export const createConversationMetadataSlice: StateCreator<
         }
         const stillAsked = (c: Conversation): boolean => c.title === askedOver
         if (!get().conversations.some((c) => c.id === conversationId && stillAsked(c))) return
-        retitle(conversationId, (c) => (stillAsked(c) ? named(c, title) : c), 'nameConversation')
+        changeConversation(conversationId, (c) => (stillAsked(c) ? named(c, title) : c), 'nameConversation')
         syncTitle(conversationId, title)
       })
       .catch((err) => {

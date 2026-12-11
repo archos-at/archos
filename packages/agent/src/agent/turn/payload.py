@@ -52,6 +52,8 @@ class TurnInputs(NamedTuple):
     trigger: TurnTrigger | None = None
     author_name: str | None = None
     answer_excerpt: str | None = None
+    beside_file_name: str | None = None
+    beside_document_id: str | None = None
 
     @property
     def surface(self) -> TurnSurface:
@@ -86,4 +88,6 @@ def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
         request.trigger,
         (request.author_name or "").strip() or None,
         (request.answer_excerpt or "").strip() or None,
+        (request.beside_file_name or "").strip() or None,
+        (request.beside_document_id or "").strip() or None,
     )

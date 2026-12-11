@@ -183,6 +183,7 @@ export const files: typeof en.files = {
       annotate: 'Anmerkung',
       ask: 'Fragen',
       needsPdf: 'Messen geht auf PDF-Plänen',
+      askOnlyCurrent: 'Fragen geht auf der aktuellen Fassung',
       hint: {
         measure: 'Strecken und Flächen im Maßstab der Zeichnung',
         room: 'Ein Klick in einen Raum ergibt Umriss, Fläche und Umfang',

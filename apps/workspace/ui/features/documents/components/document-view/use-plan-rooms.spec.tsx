@@ -283,3 +283,28 @@ describe('the rooms of one document', () => {
     expect(result.current.focus).toMatchObject({ page: 1, x: 0.6, y: 0.7 })
   })
 })
+
+describe('Escape on an opened room', () => {
+  it('lays down a room the plan draws with one press, and takes no press for one it does not draw', async () => {
+    api(() => listing([read([KITCHEN])]))
+    const { result, rerender } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+
+    act(() => result.current.select(KITCHEN))
+    let stepped = false
+    act(() => {
+      stepped = result.current.stepBack()
+    })
+    expect(stepped).toBe(true)
+    expect(result.current.selected).toBeNull()
+
+    act(() => result.current.select(KITCHEN))
+    rerender({ documentId: 'doc-1', enabled: false })
+    expect(result.current.selected).toBeNull()
+    act(() => {
+      stepped = result.current.stepBack()
+    })
+    expect(stepped).toBe(false)
+  })
+})

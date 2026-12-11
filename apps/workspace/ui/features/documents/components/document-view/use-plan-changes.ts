@@ -149,15 +149,15 @@ export function usePlanChanges({
   }, [close, giveFocusBack])
 
   const stepBack = useCallback((): boolean => {
-    if (selectedId !== null) {
+    if (selected !== null) {
       setSelectedId(null)
       return true
     }
     if (listFrom === null) return false
-    setListFrom(null)
+    close()
     giveFocusBack()
     return true
-  }, [giveFocusBack, listFrom, selectedId])
+  }, [close, giveFocusBack, listFrom, selected])
 
   const { undoCarries: undo } = review
   const undoCarries = useCallback(

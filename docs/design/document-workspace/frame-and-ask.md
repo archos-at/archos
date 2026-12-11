@@ -95,7 +95,10 @@ click and does what a click does. A click starts no backend work.
 „Fragen · Anmerkung“. Enter means Fragen. The wheel, space, the middle button
 and on touch a finger pan. On touch a drag pans, so the person taps „Fragen“ or
 „Anmerkung“ in the bar first and then drags the frame. Escape steps back
-(card, frame, selection) and never closes the document.
+(card, frame, selection), one thing on screen per press, and never closes the
+document. Beside the chat, Escape in an empty chat steps the plan back the same
+way; with text in the chat it stays the chat's, and an open dialog's own Escape
+comes first.
 
 **The document speaks once.** One line on the plan, in two cases only:
 
@@ -321,6 +324,9 @@ stands beside an answer someone picked to another question, or the answer to a
 later one; until its own answer arrives, the previous answer's letters may stay
 beside it. The next question carries no frame unless the person frames again. The sent message does not keep its frame yet, so a reopened chat
 shows the letters without it.
+A follow-up sent with no document in the chat's subject names the plan open
+beside the chat (`beside_document_id`), and the places it names land there as
+letters; it does not narrow what the agent reads.
 Sources are a line of names, each opening where it was read („OIB-Richtlinie 3,
 Punkt 9.1.1 · A-101, Index C“).
 
@@ -376,6 +382,7 @@ and they have none.
 | A scan or an image | crop only; the answer says „nach Bild gelesen“ |
 | A new Fassung while the agent answers | the answer finishes on the Fassung it read and says „bezogen auf Index C“ |
 | A viewer without chat permission | Fragen is not offered; Anmerkung is, if they may annotate |
+| An older Fassung on screen | Fragen stays in the bar and at a frame but asks nothing: it says „Fragen geht auf der aktuellen Fassung“, as Messen says why on a DXF. The agent reads the current Fassung, so a frame on an older one would stand apart from its letters |
 | The budget is spent | the chat's existing refusal, worded |
 | Text in the plan reads like an instruction | it is plan text, read as data |
 | The answer rests on a source some readers of the document may not see | the draft names that source and says who cannot see it („Quelle aus „Verträge“, nicht für alle Leser sichtbar“), leaves the reference out and does not prefill text quoted from it; what the person then sets is theirs, as any Anmerkung is |

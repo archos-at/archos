@@ -96,6 +96,7 @@ import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocke
 import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-restoring'
 import type { ChatMessage, Conversation } from '../types'
 import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { registerCanvasBeside } from '@/shared/canvas-beside'
 import { askFrameOn, dropAskFrame, holdAskFrame } from '../ask-frame'
 import { useAskedArea } from '../asked-area'
 
@@ -349,6 +350,28 @@ describe('a question', () => {
     act(() => useChatStore.setState({ composerSubject: { resourceId: 'doc-1', filename: 'Museum-Grundriss.pdf', shelf: 'project' } as never }))
     act(() => void result.current.sendMessage('Fass zusammen'))
     expect(sentOf('user_message')[1]).toMatchObject({ focus_file_name: 'Museum-Grundriss.pdf' })
+  })
+
+  it('names the plan beside the chat on a question with no focus, without making it the focus, and never beside a subject', () => {
+    const withdraw = registerCanvasBeside({ documentId: 'doc-og', fileName: 'Grundriss_OG.pdf', stepBack: () => false })
+    try {
+      const { result } = open(conversationOf(CONVERSATION))
+
+      act(() => void result.current.sendMessage('Und die Türen hier?'))
+      expect(sentOf('user_message')[0]).toMatchObject({
+        focus_document_id: null,
+        focus_file_name: null,
+        beside_document_id: 'doc-og',
+        beside_file_name: 'Grundriss_OG.pdf',
+      })
+
+      act(() => useChatStore.setState({ composerSubject: { resourceId: 'doc-eg', filename: 'Grundriss_EG.pdf', shelf: 'project' } as never }))
+      act(() => void result.current.sendMessage('Fass zusammen'))
+      expect(sentOf('user_message')[1]).toMatchObject({ focus_document_id: 'doc-eg' })
+      expect(sentOf('user_message')[1]).not.toHaveProperty('beside_document_id')
+    } finally {
+      withdraw()
+    }
   })
 
   it('is followed rather than asked again when the server already has it', () => {

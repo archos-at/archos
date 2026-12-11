@@ -578,6 +578,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "user_message.if_idle",
     "user_message.client_tools",
     "user_message.answer_excerpt",
+    "user_message.beside_document_id",
     "steer",
 )
 
@@ -902,6 +903,15 @@ class UserMessage(_ClientBase):
             "whose hello accepts 'user_message.answer_excerpt'."
         ),
     )
+    beside_document_id: str | None = Field(
+        default=None,
+        description=(
+            "The document open beside the chat when the question was sent, given only when the question names no "
+            "focus document. It never narrows the search: places the answer names without a document are drawn on "
+            "it. Sent only to a server whose hello accepts 'user_message.beside_document_id'."
+        ),
+    )
+    beside_file_name: str | None = Field(default=None, description="The file name of beside_document_id, sent with it.")
 
 
 class InteractionResponse(_ClientBase):
