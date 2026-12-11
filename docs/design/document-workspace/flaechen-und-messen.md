@@ -52,7 +52,7 @@ it. No room is drawn otherwise, and no tool needs choosing.
 
 **The table.** „Alle Räume“ on a card, or the row „Räume“ in Details, opens the
 table of the Fassung; from a card it opens at that room's row, scrolled into view
-and holding the focus:
+and holding the focus once the table has loaded:
 
 > **Räume** · Index C
 > 1.01 Vorraum 6,48 m²
@@ -64,10 +64,13 @@ and holding the focus:
 - Balconies, loggias and terraces form „Außenflächen“, outside the sum.
 - Rooms without an area are listed and left out of the sum, which says so:
   „+ 1 Raum ohne Fläche“, and names what it adds: „Summe aus 12 Räumen“, in
-  Details „17 Räume · 103,10 m² aus 12 Räumen“. Where no room has an area there
-  is no Summe at all: Details and the table say „17 Räume ohne Fläche“, never
-  „≈ 0,00 m²“. Rooms on a page whose scale changed since the read count in
-  neither until the page is read again.
+  Details „17 Räume · 103,10 m² aus 12 Räumen“. A balcony is no room left out:
+  beside Außenflächen the sum stays „Summe“. Where no room has an area there is
+  no Summe at all, in the view or in „Als Excel“: Details and the table both say
+  „15 Räume ohne Fläche“, never „≈ 0,00 m²“, and Außenflächen show a sum only
+  once one of them has an area. Rooms on a page whose scale changed since the
+  read count in neither until the page is read again; Details then names only
+  how many rooms there are.
 - The count and the Summe cover every page of the Fassung read, not only the
   pages listed; the list answers them, and a correction or its undo reloads the
   page, so they follow at once.

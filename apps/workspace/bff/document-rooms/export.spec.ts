@@ -159,6 +159,17 @@ describe('the room list', () => {
     expect(roomListTotals(list(pages), de).map((row) => row[3])).toEqual(['Summe, Räume: 1', 'Räume ohne Fläche: 1'])
   })
 
+  it('writes no sum where no room has an area, only how many rooms are without one', () => {
+    const pages = [
+      page([
+        room({ measurement: null }),
+        room({ label: '1.02', measurement: null }),
+        room({ label: null, name: null, use: 'balcony', measurement: null }),
+      ]),
+    ]
+    expect(roomListTotals(list(pages), de).map((row) => [row[3], row[AREA]])).toEqual([['Räume ohne Fläche: 2', null]])
+  })
+
   it('totals balconies, loggias and terraces apart from the rooms, and sums the areas as they are shown', () => {
     const pages = [
       page([

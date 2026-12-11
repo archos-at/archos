@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OverlayTheme } from '@ifc-lite/renderer'
 import {
   observeViewerTheme,
+  OUTLINE_INK,
   SELECTION_INK,
   viewerOverlayTheme,
 } from './viewer-scene'
@@ -88,8 +89,11 @@ describe('the outline of the selected element', () => {
     expect(dark.selectionOutline?.slice(0, 3)).not.toEqual(RENDERER_BLUE)
   })
 
-  it('keeps to the neutral selection ink where the page names its ink in no hex', () => {
+  it('keeps to the design’s --ink in sRGB where the page names its ink in no hex, not the fill’s linear ink', () => {
     inkOnPage('color-mix(in oklch, black, white)')
-    expect(viewerOverlayTheme(BASE, 'dark').selectionOutline).toEqual(SELECTION_INK.dark)
+    expect(viewerOverlayTheme(BASE, 'light').selectionOutline).toEqual([15 / 255, 14 / 255, 13 / 255, 1])
+    expect(viewerOverlayTheme(BASE, 'dark').selectionOutline).toEqual([235 / 255, 235 / 255, 234 / 255, 1])
+    expect(viewerOverlayTheme(BASE, 'dark').selectionOutline).toEqual(OUTLINE_INK.dark)
+    expect(viewerOverlayTheme(BASE, 'dark').selectionOutline).not.toEqual(SELECTION_INK.dark)
   })
 })

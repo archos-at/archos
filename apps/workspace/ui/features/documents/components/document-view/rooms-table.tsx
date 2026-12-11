@@ -7,7 +7,7 @@ import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-grou
 import { useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { filesCopy } from '@/i18n/namespaces/files'
-import type { RoomPageView, RoomTotals } from '@/lib/document-rooms/wire'
+import type { RoomPageView } from '@/lib/document-rooms/wire'
 import { cn } from '@/lib/utils'
 import {
   areaInDoubt,
@@ -31,8 +31,6 @@ const failedNow = (page: RoomPageView) => page.state === 'failed'
 const sumInDoubt = (rooms: PlanRooms, lines: readonly RoomLine[]) =>
   lines.some((line) => line.area !== null && areaInDoubt(line.room, rooms.doubtOn(line.page.page)))
 
-const noArea = (totals: RoomTotals) => totals.measured === 0 && totals.outdoorSum === 0
-
 /** „Räume“ in Details: the count and sum of every page read, each page that failed with „Erneut lesen“, the table behind „Alle Räume“, and „Raum messen“. */
 export function RoomsDetails({
   rooms,
@@ -49,12 +47,15 @@ export function RoomsDetails({
   const { totals } = rooms
   const read = rooms.enabled && totals.rooms > 0
   const sum = areaText(totals.sum, sumInDoubt(rooms, roomLines(rooms.pages).filter((line) => !line.outdoor)))
+  const leftOut = totals.withoutArea > 0
   const summary =
     totals.measured > 0
-      ? totals.measured < totals.rooms
+      ? leftOut
         ? t('table.summaryPart', { count: totals.rooms, sum, measured: totals.measured })
         : t('table.summary', { count: totals.rooms, sum })
-      : t(noArea(totals) ? 'table.noArea' : 'table.count', { count: totals.rooms })
+      : leftOut
+        ? t('table.noArea', { count: totals.withoutArea })
+        : t('table.count', { count: totals.rooms })
   const failed = rooms.enabled ? rooms.pages.filter(failedNow) : []
   if (!read && !measure && failed.length === 0) return null
   const { open } = rooms.table
@@ -133,11 +134,11 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
   const inside = lines.filter((line) => !line.outdoor)
   const outdoor = lines.filter((line) => line.outdoor)
   const box = useRef<HTMLDivElement | null>(null)
-  const { aim } = rooms.table
+  const { aim, loading } = rooms.table
   const { landed } = rooms
   useEffect(() => {
     const table = box.current
-    if (!aim || !table) return
+    if (!aim || loading || !table) return
     const row = Array.from(table.querySelectorAll<HTMLElement>('[data-testid="rooms-table-row"]')).find(
       (shown) => shown.dataset.roomId === aim.room
     )
@@ -145,7 +146,7 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
     target?.scrollIntoView?.({ block: 'center' })
     target?.focus({ preventScroll: true })
     landed()
-  }, [aim, landed])
+  }, [aim, landed, loading])
   const notes = rooms.pages.filter((page) => (page.state !== 'read' || page.stale) && !failedNow(page))
   const row = (line: RoomLine, pageHead: boolean) => (
     <RoomRow
@@ -177,7 +178,7 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
       {totals.measured > 0 ? (
         <p className="border-base text-name flex items-baseline gap-2 border-t px-3 py-2" data-testid="rooms-table-sum">
           <span className="flex-1 font-medium">
-            {totals.measured < totals.rooms ? t('table.sumPart', { measured: totals.measured }) : t('table.sum')}
+            {totals.withoutArea > 0 ? t('table.sumPart', { measured: totals.measured }) : t('table.sum')}
           </span>
           <span className="font-medium tabular-nums">{areaText(totals.sum, sumInDoubt(rooms, inside))}</span>
         </p>
@@ -208,7 +209,11 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
         <>
           <p className="border-base text-meta text-muted-foreground flex items-baseline gap-2 border-t px-3 pt-2">
             <span className="text-foreground flex-1 font-medium">{t('table.outdoor')}</span>
-            <span className="tabular-nums">{`${areaText(totals.outdoorSum, sumInDoubt(rooms, outdoor))} · ${t('table.outdoorNote')}`}</span>
+            {totals.outdoorSum > 0 && (
+              <span className="tabular-nums">
+                {`${areaText(totals.outdoorSum, sumInDoubt(rooms, outdoor))} · ${t('table.outdoorNote')}`}
+              </span>
+            )}
           </p>
           <ul
             aria-label={t('table.outdoor')}

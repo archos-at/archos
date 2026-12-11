@@ -698,7 +698,7 @@ describe('the selected element', () => {
     expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.light, overlayLine: [0, 0, 0, 1] })
   })
 
-  it('is outlined in the page’s ink, and the outline follows the theme', async () => {
+  it('gets its fill and outline again in the new theme when the page switches to dark', async () => {
     const pageWatchers: (() => void)[] = []
     vi.stubGlobal(
       'MutationObserver',
