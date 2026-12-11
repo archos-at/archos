@@ -80,7 +80,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
       data-attr="answer-place-letter"
       onClick={(event) => {
         event.stopPropagation()
-        open(letter)
+        open(letter, event.currentTarget)
       }}
       className={cn(
         LETTER_CHIP,

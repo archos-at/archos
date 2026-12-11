@@ -267,7 +267,8 @@ each whole label, in order, that still fits after the point, passing over one
 too long for the room left, and never cuts one. The point keeps a citation mark („[2]“) only while its source is named in
 that line; the mark of a source left out, or of one that did not fit, is
 dropped with it (`answerBody`). Two passages cited on the same page of one
-document are one label that keeps both marks (`locusNumbers`). The
+document are one label that keeps both marks (`locusNumbers`), and the
+document's numbers (`citationNumbers`) hold both. The
 draft also says `canSet` (the person may write the document) and `alreadySet`
 (the Anmerkung the answer already is there). `answer-annotation-create` sets it
 through `createAnnotation`, as the person, with the text and place the person
@@ -806,7 +807,8 @@ its Fassung yet (its revision list still loading) waits on the `useAnswerOnPlan`
 store for the report, at most two seconds, and then decides the same way; when
 none comes, a letter with a `revision_id` opens in the dialog, since the view
 draws no answer before it reports, and one without stays pointed at for a late
-report to draw. Only the newest press acts: a later one ends an earlier wait or
+report to draw. A view closed during the wait ends it: the plan gets back the
+answer it showed, and no dialog opens over what the person turned to. Only the newest press acts: a later one ends an earlier wait or
 open, even when it gives back the answer the plan showed. For a closed document the press reads no revision list: the peek's
 `/status` read answers `currentRevisionId`, and `beforeOpen` keeps the view
 closed when the letter's `revision_id` is another (a letter without one opens
@@ -814,10 +816,14 @@ the view). A letter with a `revision_id` the view would not draw opens that
 Fassung in the page-place dialog at its page and region instead (`PagePlaceDialog`,
 held by the answer), the way a place on an earlier Fassung keeps the dialog, and
 the plan keeps the answer it showed; the dialog says itself when that Fassung
-cannot be read, and gives focus back to the letter when it closes. A letter
+cannot be read, and gives focus back to the letter when it closes: the chip the
+click hands over, never `document.activeElement`, which Safari leaves on the
+body or the composer since it focuses no button on a click or tap. A letter
 without one that the view would not draw names no Fassung to open, so it never
 opens the dialog on the current file: the plan keeps its answer and a toast says
-the place could not be opened. Once the answer is settled, a letter no card item places is plain
+the answer does not say which Fassung it read the place on. `openAnswerPlace`
+answers why it showed nothing (`PlaceNotShown`: `revisionUnknown`, or
+`notOpened` when the document did not open), and the chat words each. Once the answer is settled, a letter no card item places is plain
 text, with no mark that it is drawn; a letter placed where the answer cannot
 open a document (a read-only conversation) is a mark without a press. A letter pressed for one
 document keeps another from fitting its answer only on its own document. A

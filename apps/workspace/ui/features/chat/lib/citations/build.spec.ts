@@ -55,6 +55,17 @@ describe('buildCitationModel', () => {
     expect(citationNumbers(doc)).toEqual([1, 2, 3, 4])
   })
 
+  it('numbers a document by every passage merged into one page, not only the first', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(1, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(1, 5), writtenEntry(3, 5)],
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([1, 3])
+  })
+
   it('keeps every [N] addressable — one bibliography row per inline marker', () => {
     const docs = buildCitationModel({
       citations: [wireLocus(1, 5), wireLocus(2, 12)],

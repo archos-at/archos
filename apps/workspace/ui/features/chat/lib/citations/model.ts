@@ -254,13 +254,7 @@ const withNumber = ({ number, numbers }: CitationLocus, incoming: number | undef
     : [...(numbers ?? [number]), incoming]
 
 export const citationNumbers = (doc: CitedDocument): number[] =>
-  Array.from(
-    new Set(
-      doc.loci
-        .map((locus) => locus.number)
-        .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
-    )
-  ).sort((a, b) => a - b)
+  Array.from(new Set(doc.loci.flatMap(locusNumbers).filter((n) => Number.isFinite(n)))).sort((a, b) => a - b)
 
 const pagesOf = (loci: readonly CitationLocus[]): number[] =>
   Array.from(

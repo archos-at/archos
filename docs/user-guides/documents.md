@@ -896,8 +896,8 @@ colour. A letter in the answer and its letter on the plan point to each other:
 click one and the other lights up, and the plan moves to the place; a letter
 on another plan opens that plan, and a letter ARCHOS read on another Fassung
 than the one on screen opens that Fassung in a window, at its place. An older
-answer that does not say which Fassung it read says so instead of showing the
-place on the wrong one. A follow-up question keeps lettering the pages
+answer that does not say which Fassung it read tells you so in a short note,
+instead of showing the place on the wrong one; the plan keeps what it showed. A follow-up question keeps lettering the pages
 looked at earlier in the conversation; a letter that stands on no page
 reads as plain text in the answer. A new answer brings the plan to the places it
 names, zoomed to fit them, unless you opened the plan at a place of your own.

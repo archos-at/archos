@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@/test-utils'
-import type { AnswerPlaceOpeners, AnswerPlaceTarget } from '@/features/documents/open-answer-place'
+import type { AnswerPlaceOpeners, AnswerPlaceTarget, PlaceNotShown } from '@/features/documents/open-answer-place'
 import { validateAnswerCards } from '@/shared/cards/schemas'
 import { useAnswerPlaceLinks } from './use-answer-place-links'
 
-const openAnswerPlace = vi.hoisted(() => vi.fn((..._: unknown[]) => Promise.resolve(true)))
+const openAnswerPlace = vi.hoisted(() => vi.fn((..._: unknown[]) => Promise.resolve<PlaceNotShown | null>(null)))
 vi.mock('@/features/documents/open-answer-place', () => ({ openAnswerPlace }))
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { error: toastError } }))
 
 const PLAN = '00000000-0000-4000-8000-0000000000c1'
 const INDEX_B = '00000000-0000-4000-8000-0000000000b2'
@@ -26,6 +28,14 @@ const mount = (props: Partial<Parameters<typeof useAnswerPlaceLinks>[0]>) =>
 
 const links = (props: Partial<Parameters<typeof useAnswerPlaceLinks>[0]>) => mount(props).result.current.links
 
+const chip = () => document.createElement('button')
+
+const shownInDialog = async (target: unknown, openers: unknown) => {
+  const { onOtherRevision } = openers as AnswerPlaceOpeners
+  onOtherRevision((target as AnswerPlaceTarget).place)
+  return null
+}
+
 describe('useAnswerPlaceLinks', () => {
   it('says a settled follow-up whose cards letter no place drew none of its letters', () => {
     const places = links({ cards: undefined })
@@ -37,7 +47,7 @@ describe('useAnswerPlaceLinks', () => {
     const places = links({})
 
     expect(places?.has('A')).toBe(true)
-    places?.open?.('A')
+    places?.open?.('A', chip())
     expect(openAnswerPlace).toHaveBeenCalledWith(
       {
         messageId: 'm1',
@@ -51,13 +61,9 @@ describe('useAnswerPlaceLinks', () => {
 
   it('opens a letter on another Fassung than the view shows in the dialog, at its Fassung, page and region', async () => {
     const view = mount({})
-    openAnswerPlace.mockImplementationOnce(async (target, openers) => {
-      const { onOtherRevision } = openers as AnswerPlaceOpeners
-      onOtherRevision((target as AnswerPlaceTarget).place)
-      return true
-    })
+    openAnswerPlace.mockImplementationOnce(shownInDialog)
 
-    await act(async () => view.result.current.links?.open?.('B'))
+    await act(async () => view.result.current.links?.open?.('B', chip()))
 
     expect(view.result.current.revisionPlace).toEqual({
       document: { id: PLAN, name: 'Grundriss EG.pdf', shelf: 'stored' },
@@ -72,23 +78,34 @@ describe('useAnswerPlaceLinks', () => {
     expect(view.result.current.revisionPlace).toBeNull()
   })
 
-  it('gives the dialog the letter that opened it, for focus to return to when it closes', async () => {
+  it('gives the dialog the letter that was pressed, for focus to return to when it closes, though Safari never focused it', async () => {
     const view = mount({})
-    const letter = document.createElement('button')
-    document.body.append(letter)
-    letter.focus()
-    openAnswerPlace.mockImplementationOnce(async (target, openers) => {
-      const { onOtherRevision } = openers as AnswerPlaceOpeners
-      onOtherRevision((target as AnswerPlaceTarget).place)
-      return true
-    })
+    const letter = chip()
+    const composer = document.createElement('textarea')
+    document.body.append(letter, composer)
+    composer.focus()
+    openAnswerPlace.mockImplementationOnce(shownInDialog)
 
-    await act(async () => view.result.current.links?.open?.('B'))
+    await act(async () => view.result.current.links?.open?.('B', letter))
 
     expect(view.result.current.revisionOpener).toBe(letter)
     act(() => view.result.current.closeRevisionPlace())
     expect(view.result.current.revisionOpener).toBeNull()
     letter.remove()
+    composer.remove()
+  })
+
+  it('tells the person why a place is not shown: the plan did not open, or the answer does not say which revision it read', async () => {
+    const places = links({})
+    openAnswerPlace.mockResolvedValueOnce('notOpened').mockResolvedValueOnce('revisionUnknown')
+
+    await act(async () => places?.open?.('A', chip()))
+    await act(async () => places?.open?.('A', chip()))
+
+    expect(toastError.mock.calls).toEqual([
+      ['The plan this place is on could not be opened.'],
+      ['This answer does not say which revision it read this place on.'],
+    ])
   })
 
   it('decides nothing while the answer is still written', () => {
