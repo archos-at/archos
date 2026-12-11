@@ -130,8 +130,12 @@ describe('the rooms of a plan', () => {
   it('opens the card on a tap, and shows nothing at rest under a finger', async () => {
     serve([KITCHEN, LIVING, BATH])
     const sheet = await planWithRooms()
+    await rest(sheet, 0.7, 0.3, '1.02 Wohnen')
+    fireEvent.pointerLeave(sheet)
+    expect(screen.queryByTestId('plan-room-rest')).toBeNull()
+
     fireEvent.pointerMove(sheet, on(0.25, 0.25, 'touch'))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
     expect(screen.queryByTestId('plan-room-rest')).toBeNull()
 
     const card = await open(sheet, 0.25, 0.25, 'touch')
@@ -207,6 +211,39 @@ describe('the rooms of a plan', () => {
     } finally {
       restore()
     }
+  })
+
+  it('sends a dragged corner against the revision the drag began on, though the room was listed again meanwhile', async () => {
+    serve([KITCHEN, LIVING])
+    const sheet = await planWithRooms()
+    await open(sheet, 0.25, 0.25)
+    const sent = serve([{ ...KITCHEN, revision: 2 }, LIVING])
+
+    const [corner] = screen.getAllByTestId('plan-room-corner')
+    fireEvent.pointerDown(corner, on(0.1, 0.1))
+    fireEvent.pointerMove(corner, { ...on(0.05, 0.1), buttons: 1 })
+    fireEvent.click(screen.getByRole('button', { name: 'open details' }))
+    fireEvent.click(await within(screen.getByTestId('details')).findByRole('button', { name: 'All rooms' }))
+    await waitFor(() => expect(sent.some((call) => call.url.includes('limit='))).toBe(true))
+    fireEvent.pointerUp(corner, on(0.05, 0.1))
+
+    await waitFor(() => expect(sent.find((call) => call.method === 'PATCH')?.body).toMatchObject({ expectedRevision: 1 }))
+  })
+
+  it('opens the card of a room without an outline at its label', async () => {
+    const hall = room({ id: 'room-3', label: '1.03', name: 'Flur', points: [], labelAt: [0.6, 0.7], stamp: [], printedArea: null, measurement: null })
+    serve([KITCHEN, hall])
+    const sheet = await planWithRooms()
+    await rest(sheet, 0.25, 0.25, '1.01 Küche')
+    fireEvent.click(screen.getByRole('button', { name: 'open details' }))
+    const panel = screen.getByTestId('details')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'All rooms' }))
+    const table = await within(panel).findByTestId('rooms-table')
+    fireEvent.click(within(table).getAllByTestId('rooms-table-row')[1])
+
+    const card = screen.getByTestId('plan-room-card')
+    expect(card).toHaveTextContent('1.03 Flur')
+    expect(card.style).toMatchObject({ left: '60%', top: '70%' })
   })
 
   it('draws the room as it is again when somebody changed it meanwhile, and says so', async () => {

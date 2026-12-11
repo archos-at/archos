@@ -9,6 +9,7 @@ import { mockFile, openDetails } from './document-view.fixtures'
 import { KITCHEN, LIVING, read } from './plan-rooms.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
+const link = vi.hoisted(() => ({ search: 'doc=doc-1' }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 vi.mock('@/features/knowledge/lib/picture-page', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/knowledge/lib/picture-page')>()),
@@ -17,7 +18,7 @@ vi.mock('@/features/knowledge/lib/picture-page', async (importOriginal) => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/app/projects/proj-1/files',
-  useSearchParams: () => new URLSearchParams('doc=doc-1'),
+  useSearchParams: () => new URLSearchParams(link.search),
 }))
 
 const json = (body: unknown, status = 200): Response =>
@@ -49,8 +50,28 @@ function serve(pages: RoomPageView[] = [read([KITCHEN, LIVING])]): string[] {
   return asked
 }
 
+async function roomsSheet(): Promise<HTMLElement> {
+  const layer = await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
+  const box = 1000
+  vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+    top: 0,
+    width: box,
+    height: box,
+    right: box,
+    bottom: box,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect)
+  return layer.parentElement?.parentElement as HTMLElement
+}
+
+const KITCHEN_AT = { clientX: 250, clientY: 250, pointerType: 'mouse', pointerId: 1, button: 0 }
+
 let restoreLayout = () => {}
 beforeEach(() => {
+  link.search = 'doc=doc-1'
   pdf.fail = false
   pdf.pages = [{ items: [] }]
   restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, intersecting: true })
@@ -64,25 +85,11 @@ describe('the rooms in the document view', () => {
   it('steps back from Details first, then closes the card, one Escape each', async () => {
     serve()
     render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
-    const layer = await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
-    const box = 1000
-    vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      width: box,
-      height: box,
-      right: box,
-      bottom: box,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    } as DOMRect)
-    const sheet = layer.parentElement?.parentElement as HTMLElement
-    const at = { clientX: 250, clientY: 250, pointerType: 'mouse', pointerId: 1, button: 0 }
+    const sheet = await roomsSheet()
     await waitFor(
       () => {
-        fireEvent.pointerDown(sheet, at)
-        fireEvent.click(sheet, at)
+        fireEvent.pointerDown(sheet, KITCHEN_AT)
+        fireEvent.click(sheet, KITCHEN_AT)
         expect(screen.getByTestId('plan-room-card')).toBeInTheDocument()
       },
       { timeout: 3000 }
@@ -137,5 +144,14 @@ describe('the rooms in the document view', () => {
     expect(within(section).getByTestId('rooms-details-toggle')).toBeInTheDocument()
     expect(screen.getAllByTestId('document-details-take-room')).toHaveLength(1)
     expect(screen.getAllByRole('region', { name: 'Rooms' })).toHaveLength(1)
+  })
+
+  it('reads the page a link opens the plan at, and not page 1 first', async () => {
+    link.search = 'doc=doc-1&page=2'
+    pdf.pages = [{ items: [] }, { items: [] }]
+    const asked = serve()
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    await waitFor(() => expect(asked.some((url) => url.includes('/rooms?page=2'))).toBe(true), { timeout: 3000 })
+    expect(asked.filter((url) => url.includes('/rooms?page=1'))).toEqual([])
   })
 })

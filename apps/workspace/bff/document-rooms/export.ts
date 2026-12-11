@@ -7,7 +7,7 @@ import { roomListExportCopy } from '@/i18n/namespaces/room-list-export'
 import { getLocale } from '@/i18n/server'
 import { interpolate } from '@/i18n/translate'
 import { storeyLabel } from '@/lib/sheets/storey-label'
-import { outdoor, printedArea, roundArea, stampAgrees } from './room-facts'
+import { outdoor, printedArea, roomTotals, roundArea, stampAgrees } from './room-facts'
 import { ROOM_LIST_MEDIA_TYPE, type RoomPageView, type RoomView } from './wire'
 
 export type RoomListCopy = Dictionary['roomListExport']
@@ -112,7 +112,7 @@ export function roomListTotals(list: RoomList, copy: RoomListCopy): Cell[][] {
   const lines = linesOf(list)
   const inSum = lines.filter((line) => measured(line) && !outdoor(line.room))
   const outside = lines.filter((line) => measured(line) && outdoor(line.room))
-  const without = lines.filter((line) => !measured(line)).length
+  const without = roomTotals(list.pages).withoutArea
   const note = (text: string) => COLUMNS.map((column) => (column.key === 'name' ? text : null))
   return [
     sumRow(inSum, interpolate(copy.total, { count: inSum.length })),

@@ -107,7 +107,9 @@ function PlanContent({
 
 function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
   const { actions, calibration, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
-  const [viewPage, setViewPage] = useState(1)
+  const sentTo = shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)
+  const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
+  const viewPage = (reported?.file === file.id ? reported.page : null) ?? sentTo ?? 1
   const { see } = rooms
   useEffect(() => see(viewPage), [see, viewPage])
   const { setDetailsOpen } = state
@@ -135,13 +137,13 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         src={documentFileUrl(file.id)}
         picture={state.pagePicture}
         title={actions.name}
-        page={shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)}
+        page={sentTo}
         highlight={
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }
         regions={viewerTarget?.regions ?? null}
         focus={rooms.focus ?? plan.focus}
-        onViewport={(viewport) => setViewPage(viewport.page)}
+        onViewport={(viewport) => setReported({ file: file.id, page: viewport.page })}
         onPainted={(paint) =>
           capturePosthog('document_page_painted', {
             ...paint,

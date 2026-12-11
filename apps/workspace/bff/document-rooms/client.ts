@@ -62,9 +62,10 @@ export async function correctRoom(
   documentId: string,
   roomId: string,
   body: { points: [number, number][]; expectedRevision: number },
-  run: RoomsFetch = fetched
+  options: { signal?: AbortSignal; run?: RoomsFetch } = {}
 ): Promise<RoomResponse> {
-  return answered(await run(roomPath(documentId, roomId), sent('PATCH', body)))
+  const run = options.run ?? fetched
+  return answered(await run(roomPath(documentId, roomId), sent('PATCH', body, options.signal)))
 }
 
 export async function revertRoomCorrection(
@@ -72,8 +73,9 @@ export async function revertRoomCorrection(
   roomId: string,
   correctionId: string,
   expectedRevision: number,
-  run: RoomsFetch = fetched
+  options: { signal?: AbortSignal; run?: RoomsFetch } = {}
 ): Promise<RoomResponse> {
+  const run = options.run ?? fetched
   const path = `${roomPath(documentId, roomId)}/corrections/${encodeURIComponent(correctionId)}/revert`
-  return answered(await run(path, sent('POST', { expectedRevision })))
+  return answered(await run(path, sent('POST', { expectedRevision }, options.signal)))
 }

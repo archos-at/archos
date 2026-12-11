@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
 import {
+  areaInDoubt,
   areaWhileMoving,
+  explainedByScale,
   roomAt,
   roomLines,
   roomTitle,
@@ -101,6 +103,30 @@ describe('scaleDoubt', () => {
   it('is sure once a scale was confirmed, and says none was found when every area is assumed', () => {
     expect(scaleDoubt([room({ measurement: measurement(20, { scaleState: 'verified' }) })])).toEqual({ kind: 'sure' })
     expect(scaleDoubt([room({ measurement: measurement(20, { scaleState: 'uncalibrated', scaleRatio: null }) })])).toEqual({ kind: 'none' })
+  })
+
+  it('weighs only the estimated rooms: one confirmed room does not vouch for the rest of the page', () => {
+    const confirmed = room({ id: 'room-0', measurement: measurement(25, { scaleState: 'verified' }) })
+    const doubt = scaleDoubt([confirmed, stamped(20, '20,52 m²'), stamped(30, '30,79 m²'), stamped(12, '12,31 m²')])
+    expect(doubt.kind).toBe('stamps')
+    expect(areaInDoubt(confirmed, doubt)).toBe(false)
+    expect(areaInDoubt(stamped(20, '20,52 m²'), doubt)).toBe(true)
+  })
+})
+
+describe('explainedByScale', () => {
+  const doubt = { kind: 'stamps', printed: 100, ratio: 101.3 } as const
+
+  it('explains a stamp the area agrees with once scaled, at the stamp’s own rounding', () => {
+    expect(explainedByScale(stamped(2.01, '2,1 m²'), doubt)).toBe(true)
+  })
+
+  it('leaves a stamp the scaled area still misses beyond its rounding', () => {
+    expect(explainedByScale(stamped(117.427, '120,00 m²'), doubt)).toBe(false)
+  })
+
+  it('explains nothing on a confirmed scale', () => {
+    expect(explainedByScale(room({ measurement: measurement(2.01, { scaleState: 'verified' }), printedArea: '2,1 m²' }), doubt)).toBe(false)
   })
 })
 

@@ -12,10 +12,12 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import type { DocumentReader } from '@/lib/documents/visibility'
 import type { DrawingCalibrationRow } from '@/lib/db/schema/drawing-calibrations'
-import { listDrawingCalibrations } from '@/lib/drawing-calibrations/repository'
+import { listActiveCalibrationsOfPages, listDrawingCalibrations } from '@/lib/drawing-calibrations/repository'
 import { MAX_PAGE_CALIBRATIONS } from '@/lib/drawing-calibrations/wire'
 import { measureOnReadDocument } from '@/lib/drawing-tape/service'
 import { isTapeDocument, type MeasureResponse } from '@/lib/drawing-tape/wire'
+import type { DocumentMetadata } from '@/lib/documents/reconcile-status/reading-metadata'
+import { READING_KEY } from '@/lib/files/state-mapping'
 import { isUuid } from '@/lib/ids'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
@@ -30,6 +32,7 @@ import {
   finishCarry,
   finishRoomPage,
   listRoomPages,
+  listReadRoomsOfVersion,
   listRoomsOfPages,
   revertRoomCorrection,
   roomListFacts,
@@ -85,8 +88,6 @@ async function openForRooms(session: AuthorizedSession, documentId: string, inte
   return opened
 }
 
-const MAX_DOCUMENT_CALIBRATIONS = 10_000
-
 type Calibration = Pick<DrawingCalibrationRow, 'id' | 'page' | 'scope'>
 
 /** The calibrations a page's areas stand on, as one key: the page's own and the document's, the oldest first. */
@@ -105,13 +106,6 @@ async function calibrationKey({ version, reader }: Opened, page: number): Promis
     offset: 0,
   })
   return keyOf(rows, page)
-}
-
-async function documentCalibrations({ version, reader }: Opened): Promise<Calibration[]> {
-  return listDrawingCalibrations({ ...version, status: 'active' }, reader, {
-    limit: MAX_DOCUMENT_CALIBRATIONS,
-    offset: 0,
-  })
 }
 
 async function namesOf(session: AuthorizedSession, rooms: readonly StoredRoom[]): Promise<PeopleNames> {
@@ -157,11 +151,15 @@ async function listed(
   }
 }
 
-async function totalsOf(opened: Opened): Promise<RoomTotals> {
-  const [all, calibrations] = await Promise.all([listRoomPages(opened.version, opened.reader), documentCalibrations(opened)])
-  const read = all.filter((row) => row.state === 'read')
-  const rooms = await listRoomsOfPages(opened.version, read, opened.reader)
-  return roomTotals(read.map((row) => pageView(row, rooms, keyOf(calibrations, row.page), new Map())))
+async function totalsOf({ version, reader }: Opened): Promise<RoomTotals> {
+  const read = (await listRoomPages(version, reader)).filter((row) => row.state === 'read')
+  if (read.length === 0) return NO_ROOM_TOTALS
+  const [rooms, calibrations] = await Promise.all([
+    listReadRoomsOfVersion(version, reader),
+    listActiveCalibrationsOfPages(version, read.map((row) => row.page), reader),
+  ])
+  const byPage = Map.groupBy(rooms, (stored) => stored.room.pageId)
+  return roomTotals(read.map((row) => pageView(row, byPage.get(row.id) ?? [], keyOf(calibrations, row.page), new Map())))
 }
 
 async function answered(session: AuthorizedSession, opened: Opened, page?: number, window?: OffsetPage): Promise<RoomsListResponse> {
@@ -243,6 +241,10 @@ export async function readRooms(
 ): Promise<RoomsListResponse> {
   const request = readRoomsRequestSchema.parse(input)
   const opened = await openForRooms(session, documentId, 'read')
+  const readTypes = (opened.doc.metadata as { [READING_KEY]?: DocumentMetadata } | null)?.[READING_KEY]?.contentTypes ?? []
+  if (readTypes.length > 0 && !readTypes.includes('drawing')) {
+    throw new UnprocessableError('This PDF holds no drawing, so it has no rooms to read.', { field: 'document', reason: 'not-a-drawing' })
+  }
   const calibrations = await calibrationKey(opened, request.page)
   const claim = await claimRoomPage(
     opened.version,

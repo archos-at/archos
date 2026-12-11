@@ -22,7 +22,7 @@ import type {
   RoomView,
 } from '@/lib/document-rooms/wire'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { boundsOf, scaleDoubt, type ScaleDoubt } from '../../lib/plan-rooms'
+import { roomBox, scaleDoubt, type ScaleDoubt } from '../../lib/plan-rooms'
 import type { PlanFocus } from './use-plan-marks'
 
 const POLL_MS = 3000
@@ -109,6 +109,7 @@ export function usePlanRooms({
   const returnTo = useRef<HTMLElement | null>(null)
   const controller = useRef<AbortController | null>(null)
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
+  const again = useRef(new Set<number>())
 
   const reset = useCallback(() => {
     controller.current?.abort()
@@ -119,16 +120,21 @@ export function usePlanRooms({
     seeing.current = null
     seen.current = new Set()
     settling.current = new Set()
-    lastSeen.current = null
+    again.current = new Set()
     version.current = null
     returnTo.current = null
     setPages(new Map())
     setTotals(NO_ROOM_TOTALS)
+    setCanCorrect(false)
     setSelectedId(null)
     setFocus(null)
+    setSaving(null)
     setTableOpen(false)
     setCursor(null)
   }, [])
+  useLayoutEffect(() => {
+    lastSeen.current = null
+  }, [documentId])
   useLayoutEffect(() => {
     reset()
     const running = controller.current
@@ -138,7 +144,7 @@ export function usePlanRooms({
       pending.forEach(clearTimeout)
       if (seeing.current) clearTimeout(seeing.current)
     }
-  }, [documentId, reset])
+  }, [documentId, enabled, reset])
 
   const take = useCallback((answer: RoomsListResponse) => {
     setCanCorrect(answer.canCorrect)
@@ -158,16 +164,25 @@ export function usePlanRooms({
       settling.current.add(page)
       try {
         const listed = await listRoomPages(documentId, { page }, { signal })
-        if (listed.versionId === null) return
+        if (signal?.aborted) return
+        if (listed.versionId === null) {
+          settling.current.delete(page)
+          return
+        }
         take(listed)
         let view = listed.pages.find((shown) => shown.page === page) ?? null
         if (!view || view.stale || view.state === 'failed') {
           const read = await readRoomPage(documentId, page, { signal })
+          if (signal?.aborted) return
           take(read)
           view = read.pages.find((shown) => shown.page === page) ?? null
         }
         if (view?.state !== 'reading' || tries >= POLL_TRIES) {
           settling.current.delete(page)
+          if (again.current.delete(page)) {
+            seen.current.add(page)
+            void settle(page)
+          } else if (view?.state !== 'read') seen.current.delete(page)
           return
         }
         const timer = setTimeout(() => {
@@ -209,6 +224,7 @@ export function usePlanRooms({
     if (knownKey.current === calibrationKey) return
     knownKey.current = calibrationKey
     seen.current = new Set()
+    again.current = new Set(settling.current)
     if (lastSeen.current !== null) see(lastSeen.current)
   }, [calibrationKey, see])
 
@@ -274,10 +290,8 @@ export function usePlanRooms({
     (room: RoomView, row: HTMLElement | null = null) => {
       returnTo.current = row
       opened(room, tableFrom === 'card' ? 'table' : 'details')
-      if (room.points.length >= 3) {
-        const { x, y, w, h } = boundsOf(room.points)
-        setFocus({ page: room.page, x: x + w / 2, y: y + h / 2, key: `room:${room.id}:${Date.now()}` })
-      }
+      const { x, y, w, h } = roomBox(room)
+      setFocus({ page: room.page, x: x + w / 2, y: y + h / 2, key: `room:${room.id}:${Date.now()}` })
     },
     [opened, tableFrom]
   )
@@ -290,9 +304,10 @@ export function usePlanRooms({
     })
   }, [])
   const reload = useCallback(
-    async (page: number) => {
+    async (page: number, signal = controller.current?.signal) => {
       try {
-        take(await listRoomPages(documentId, { page }, { signal: controller.current?.signal }))
+        const answer = await listRoomPages(documentId, { page }, { signal })
+        if (!signal?.aborted) take(answer)
       } catch {
         // The row stays as it was; the next look at the page reads it again.
       }
@@ -300,53 +315,59 @@ export function usePlanRooms({
     [documentId, take]
   )
   const refused = useCallback(
-    async (room: RoomView, error: unknown, failed: string) => {
+    async (room: RoomView, error: unknown, failed: string, signal?: AbortSignal) => {
+      replace(room)
       if (error instanceof RoomsRequestError && error.status === 409) {
-        replace(room)
         toast(t('card.changed'))
-        await reload(room.page)
+        await reload(room.page, signal)
         return
       }
-      replace(room)
       toast.error(failed)
     },
     [reload, replace, t]
   )
-  const saved = useCallback(
-    (room: RoomView) => {
-      replace(room)
-      void reload(room.page)
+  const write = useCallback(
+    (room: RoomView, send: (signal?: AbortSignal) => Promise<{ room: RoomView }>, failed: string) => {
+      const signal = controller.current?.signal
+      setSaving(room.id)
+      send(signal)
+        .then(({ room: next }) => {
+          if (signal?.aborted) return
+          replace(next)
+          void reload(next.page, signal)
+        })
+        .catch((error: unknown) => {
+          if (!signal?.aborted) void refused(room, error, failed, signal)
+        })
+        .finally(() => {
+          if (!signal?.aborted) setSaving(null)
+        })
     },
-    [reload, replace]
+    [refused, reload, replace]
   )
   const correct = useCallback(
     (room: RoomView, points: [number, number][]) => {
-      setSaving(room.id)
       replace({ ...room, points })
-      correctRoom(documentId, room.id, { points, expectedRevision: room.revision })
-        .then(({ room: next }) => saved(next))
-        .catch((error: unknown) => refused(room, error, t('card.failed')))
-        .finally(() => setSaving(null))
+      write(room, (signal) => correctRoom(documentId, room.id, { points, expectedRevision: room.revision }, { signal }), t('card.failed'))
     },
-    [documentId, refused, replace, saved, t]
+    [documentId, replace, t, write]
   )
   const undo = useCallback(
     (room: RoomView) => {
-      if (!room.correction) return
-      setSaving(room.id)
-      revertRoomCorrection(documentId, room.id, room.correction.id, room.revision)
-        .then(({ room: next }) => saved(next))
-        .catch((error: unknown) => refused(room, error, t('card.undoFailed')))
-        .finally(() => setSaving(null))
+      const { correction } = room
+      if (!correction) return
+      write(room, (signal) => revertRoomCorrection(documentId, room.id, correction.id, room.revision, { signal }), t('card.undoFailed'))
     },
-    [documentId, refused, saved, t]
+    [documentId, t, write]
   )
 
   const loadTable = useCallback(
     async (from: string | null) => {
+      const signal = controller.current?.signal
       setTableLoading(true)
       try {
-        const answer = await listRoomPages(documentId, { cursor: from, limit: TABLE_PAGES }, { signal: controller.current?.signal })
+        const answer = await listRoomPages(documentId, { cursor: from, limit: TABLE_PAGES }, { signal })
+        if (signal?.aborted) return
         take(answer)
         setCursor(answer.nextCursor)
       } catch {
@@ -380,7 +401,7 @@ export function usePlanRooms({
     })
   }, [documentId, t])
 
-  const doubts = useMemo(() => new Map(list.map((page) => [page.page, scaleDoubt(page.rooms)] as const)), [list])
+  const doubts = useMemo(() => new Map(list.map((page) => [page.page, page.stale ? SURE : scaleDoubt(page.rooms)] as const)), [list])
   const doubtOn = useCallback((page: number) => doubts.get(page) ?? SURE, [doubts])
 
   const correctedBy = useCallback(

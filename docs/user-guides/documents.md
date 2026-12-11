@@ -829,12 +829,16 @@ room's printed stamp disagrees with the area, the card says so in plain ink:
 where the outline came from. „Alle Räume“ on the card, and „Räume“ in Details,
 open the table of every room read; the count and the Summe cover every page read,
 not only those listed (balconies and terraces apart, as Außenflächen, not in the
-sum), follow a correction at once, and leave out a page whose scale changed since
-it was read. „Als Excel“ gives the room list. Details hold one „Räume“ section:
+sum), and follow a correction at once. A page whose scale changed since it was
+read keeps its rooms in the count but leaves their areas out of the Summe until
+it is read again, which happens when it next comes into view; a page whose
+reading failed is read again then too. „Als Excel“ gives the room list, with the
+same Summe and the same „ohne Fläche“. Details hold one „Räume“ section:
 before any room is read, only „Raum messen“; then the count and Summe, „Alle Räume“
-and „Raum messen“. A row shows its room on the plan. Rooms answer only while no tool is in hand: with Messen or
+and „Raum messen“, which appears only where Messen is offered. A row shows its
+room on the plan, a room without an outline at its label. Rooms answer only while no tool is in hand: with Messen or
 Anmerkung taken, the pointer is the tool's. A „≈“ before a room's area says the
-scale is in doubt; „Maßstab prüfen“ above the plan then also says what the room
+scale it was measured at is in doubt, which an area at a confirmed scale never is; „Maßstab prüfen“ above the plan then also says what the room
 stamps fit, such as „Plankopf 1:100 · Raumstempel passen zu 1:101,3“; while it
 names that scale, a card leaves out „weicht ab“ where that scale explains the
 stamp, and keeps it where the stamp is off for another reason. „Maßstab festlegen“ there takes

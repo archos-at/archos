@@ -13,4 +13,9 @@ features:
     beside "Measure a room", lists every room read with the total, outdoor
     areas apart, and the Excel room list.
     When the room stamps fit another scale than the title block, "Check the
-    scale" above the plan says which one.
+    scale" above the plan says which one, and a room measured at a confirmed
+    scale never shows "≈".
+  - |
+    A page whose reading failed, or whose scale was set while it was read, is
+    read again, and a PDF whose reading found no drawing is never read for
+    rooms.

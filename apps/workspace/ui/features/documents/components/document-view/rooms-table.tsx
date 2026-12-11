@@ -9,6 +9,7 @@ import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import {
+  areaInDoubt,
   explainedByScale,
   inDoubt,
   roomLines,
@@ -17,7 +18,7 @@ import {
   type RoomLine,
   type RoomWords,
 } from '../../lib/plan-rooms'
-import { useAreaText, useRoomWords } from './plan-rooms'
+import { useAreaText, useRoomWords } from './room-card'
 import type { PlanRooms } from './use-plan-rooms'
 
 const PAGE_NOTES = { failed: 'table.failed', scan: 'table.scan', too_dense: 'table.tooDense', reading: 'table.reading' } as const
@@ -229,7 +230,7 @@ function RoomRow({
         <span className="text-name flex w-full items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate">{roomTitle(room, index, words)}</span>
           <span className={cn('shrink-0 tabular-nums', area === null && 'text-muted-foreground')}>
-            {area === null ? '–' : areaText(area, inDoubt(scale))}
+            {area === null ? '–' : areaText(area, areaInDoubt(room, scale))}
           </span>
         </span>
         {stamp?.differs && (

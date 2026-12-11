@@ -1,35 +1,18 @@
 import { countedArea, outdoor, printedArea, stampAgrees } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
+import { boundsOf, inside, polygonArea } from './sheet-pointing'
 
 export type Place = readonly [number, number]
 
 const STAMP_OFF = 0.005
 const STAMPS_TO_NAME = 3
 
-export function outlineArea(points: readonly Place[]): number {
-  let twice = 0
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    twice += points[j][0] * points[i][1] - points[i][0] * points[j][1]
-  }
-  return Math.abs(twice) / 2
-}
-
-export function inside([x, y]: Place, outline: readonly Place[]): boolean {
-  let within = false
-  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-    const [xi, yi] = outline[i]
-    const [xj, yj] = outline[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) within = !within
-  }
-  return within
-}
-
 export function roomAt(rooms: readonly RoomView[], point: Place): RoomView | null {
   let found: RoomView | null = null
   let smallest = Infinity
   for (const room of rooms) {
     if (room.points.length < 3 || !inside(point, room.points)) continue
-    const area = outlineArea(room.points)
+    const area = polygonArea(room.points)
     if (area < smallest) {
       smallest = area
       found = room
@@ -38,12 +21,10 @@ export function roomAt(rooms: readonly RoomView[], point: Place): RoomView | nul
   return found
 }
 
-export function boundsOf(points: readonly Place[]): { x: number; y: number; w: number; h: number } {
-  const xs = points.map(([x]) => x)
-  const ys = points.map(([, y]) => y)
-  const x = Math.min(...xs)
-  const y = Math.min(...ys)
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+export function roomBox({ points, labelAt }: Pick<RoomView, 'points' | 'labelAt'>): { x: number; y: number; w: number; h: number } {
+  if (points.length < 3) return { x: labelAt[0], y: labelAt[1], w: 0, h: 0 }
+  const [x, y, w, h] = boundsOf(points)
+  return { x, y, w, h }
 }
 
 export const withCorner = (points: readonly Place[], index: number, to: Place): [number, number][] =>
@@ -51,9 +32,9 @@ export const withCorner = (points: readonly Place[], index: number, to: Place): 
 
 /** The area while a corner moves: the measured area scaled by how the outline's own area changed. */
 export function areaWhileMoving(room: Pick<RoomView, 'points' | 'measurement'>, points: readonly Place[]): number | null {
-  const before = outlineArea(room.points)
+  const before = polygonArea(room.points)
   if (!room.measurement || before <= 0) return null
-  return (room.measurement.value * outlineArea(points)) / before
+  return (room.measurement.value * polygonArea(points)) / before
 }
 
 export interface RoomWords {
@@ -153,19 +134,20 @@ function followsArea(evidence: readonly StampEvidence[]): boolean {
   return byArea < byPerimeter
 }
 
+const scaleOf = (room: RoomView) => room.measurement?.scaleState ?? room.noNumber?.scaleState ?? null
+
 /** Whether the scale of a page's areas is in doubt, and what the room stamps say about it. */
 export function scaleDoubt(rooms: readonly RoomView[]): ScaleDoubt {
-  const states = rooms.flatMap((room) => {
-    const state = room.measurement?.scaleState ?? room.noNumber?.scaleState
-    return state ? [state] : []
-  })
-  if (states.includes('verified')) return { kind: 'sure' }
-  if (!states.includes('estimated')) return states.length > 0 ? { kind: 'none' } : { kind: 'sure' }
-  const evidence = rooms.flatMap((room) => {
+  const estimated = rooms.filter((room) => scaleOf(room) === 'estimated')
+  if (estimated.length === 0) {
+    const states = rooms.map(scaleOf)
+    return states.some((state) => state !== null) && !states.includes('verified') ? { kind: 'none' } : { kind: 'sure' }
+  }
+  const evidence = estimated.flatMap((room) => {
     const found = evidenceOf(room)
     return found ? [found] : []
   })
-  const ratios = rooms.flatMap((room) => (room.measurement?.scaleRatio ? [room.measurement.scaleRatio] : []))
+  const ratios = estimated.flatMap((room) => (room.measurement?.scaleRatio ? [room.measurement.scaleRatio] : []))
   if (ratios.length === 0) return { kind: 'none' }
   const printed = median(ratios)
   const off = evidence.filter((item) => Math.abs(item.implied / item.printed - 1) > STAMP_OFF)
@@ -176,7 +158,11 @@ export function scaleDoubt(rooms: readonly RoomView[]): ScaleDoubt {
 
 export const inDoubt = (doubt: ScaleDoubt): boolean => doubt.kind !== 'sure'
 
+export const areaInDoubt = (room: RoomView, doubt: ScaleDoubt): boolean => inDoubt(doubt) && scaleOf(room) !== 'verified'
+
 export function explainedByScale(room: RoomView, doubt: ScaleDoubt): boolean {
-  const evidence = evidenceOf(room)
-  return doubt.kind === 'stamps' && evidence !== null && Math.abs(evidence.implied / doubt.ratio - 1) <= STAMP_OFF
+  const measurement = room.measurement
+  const stamp = printedArea(room)
+  if (doubt.kind !== 'stamps' || measurement?.scaleState !== 'estimated' || !measurement.scaleRatio || !stamp) return false
+  return stampAgrees(measurement.value * (doubt.ratio / measurement.scaleRatio) ** 2, stamp)
 }
