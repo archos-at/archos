@@ -3024,16 +3024,16 @@
    "document-version-reject"
   ],
   "Fassungen eines Dokuments": [
+   "document-revision-question-answer",
    "document-version-list",
+   "document-revision-question-get",
    "document-version-approve",
    "document-version-content-get",
    "document-version-content-replace",
    "document-version-diff",
    "document-version-fork",
    "document-version-get",
-   "document-version-publish",
-   "document-version-submit",
-   "document-revision-link-set"
+   "document-version-publish"
   ],
   "request review release": [
    "mention-request-release",

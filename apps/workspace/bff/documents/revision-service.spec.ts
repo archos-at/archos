@@ -16,8 +16,11 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: 
 vi.mock('@/lib/search/refresh-rows', () => ({ refreshSearchRows: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./declare-changed', () => ({ declareOrLeaveToReconcile: vi.fn().mockResolvedValue(true) }))
 vi.mock('./repository/lookup', () => ({ findDocumentInOrg: vi.fn() }))
-vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn().mockResolvedValue(null) }))
-vi.mock('./revision-link-events', () => ({ markRevisionLinked: vi.fn(), markLikelyPredecessor: vi.fn() }))
+vi.mock('./revision-link-names', () => ({
+  readRevisionLinkNames: vi.fn().mockResolvedValue(null),
+  markRevisionLinked: vi.fn(),
+  markLikelyPredecessor: vi.fn(),
+}))
 vi.mock('./repository/person-facts', () => ({
   setSupersededBy: vi.fn().mockResolvedValue(undefined),
   forgetChosenRevision: vi.fn().mockResolvedValue(undefined),
@@ -31,8 +34,7 @@ import { loadRevisionLinks } from './revision-links-loader'
 import { announceNewRevision } from './revision-notify'
 import { linkChosenRevision, setRevisionLink } from './revision-service'
 import { declareOrLeaveToReconcile } from './declare-changed'
-import { markLikelyPredecessor, markRevisionLinked } from './revision-link-events'
-import { readRevisionLinkNames } from './revision-link-names'
+import { markLikelyPredecessor, markRevisionLinked, readRevisionLinkNames } from './revision-link-names'
 import { findDocumentInOrg } from './repository/lookup'
 import { forgetChosenRevision, setSupersededBy } from './repository/person-facts'
 

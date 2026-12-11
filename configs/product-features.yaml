@@ -463,6 +463,7 @@ not_a_use:
     - {event: push_notification_sent, reason: the system sending}
     - {event: annotation_due_reminders_sent, reason: the system sending}
     - {event: job_run_started, reason: the system starting a scheduled run; its finish is counted}
+    - {event: document_revision_likely, reason: the system guessing a predecessor; the link a person makes is counted}
     - {event: inbound_mail_refused, reason: delivery failure}
     - {event: inbound_mail_dropped, reason: delivery failure}
     - {event: inbound_mail_expired, reason: delivery housekeeping}

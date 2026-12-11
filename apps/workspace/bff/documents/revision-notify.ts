@@ -31,8 +31,7 @@ import {
 } from './revision-announcement-repository'
 import type { RevisionLinkNames } from './revision-links'
 import { mayOpenDocument } from './may-open'
-import { markLikelyPredecessor } from './revision-link-events'
-import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
+import { markLikelyPredecessor, readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import {
   findDocumentInOrg,
   findRevisionCounterparts,
