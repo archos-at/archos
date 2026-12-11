@@ -28,6 +28,7 @@ export function usePreviewChannel(
   handlers: PreviewHandlers
 ) {
   const storeFileId = useFilePreviewStore((state) => state.file?.id ?? null)
+  const storeHidden = useFilePreviewStore((state) => state.hidden)
   const [dialogHeld, setDialogHeld] = useState<FileItem | null>(null)
   const viaStore = shelf.preview.kind === 'store'
   const dialogFile = viaStore ? null : dialogHeld
@@ -86,16 +87,18 @@ export function usePreviewChannel(
     if (patch) store.patchFile(patch)
   }, [viaStore, files])
 
-  return { openId, open, close, dialogFile, patchHeld }
+  return { openId, hidden: viaStore && storeHidden, open, close, dialogFile, patchHeld }
 }
 
 export function useDocParamSync({
   openId,
+  hidden = false,
   files,
   onUrlOpen,
   onUrlClose,
 }: {
   openId: string | null
+  hidden?: boolean
   files: readonly FileItem[]
   onUrlOpen: (id: string) => void
   onUrlClose: () => void
@@ -114,6 +117,10 @@ export function useDocParamSync({
     previousOpenRef.current = openId
 
     if (wanted === openId) {
+      if (wanted !== null && hidden && urlMoved) {
+        if (!files.some((file) => file.id === wanted)) return
+        onUrlOpen(wanted)
+      }
       previousDocRef.current = wanted
       return
     }
@@ -150,5 +157,5 @@ export function useDocParamSync({
     if (!files.some((file) => file.id === wanted)) return
     previousDocRef.current = wanted
     onUrlOpen(wanted)
-  }, [docParam, openId, files, onUrlOpen, onUrlClose, pathname, router, searchParams])
+  }, [docParam, openId, hidden, files, onUrlOpen, onUrlClose, pathname, router, searchParams])
 }

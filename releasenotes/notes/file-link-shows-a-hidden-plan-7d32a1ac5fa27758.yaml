@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A file's name in the „Zu …“ bar, and other links to a file in the Ablage,
+    open it there even while its peek beside the chat is closed. Before, the
+    Ablage showed its grid and kept the file folded away.

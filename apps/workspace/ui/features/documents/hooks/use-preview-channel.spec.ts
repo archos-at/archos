@@ -47,3 +47,35 @@ describe('closing a linked preview', () => {
     expect(replace).toHaveBeenCalledWith('/app/projects/p1/files', { scroll: false })
   })
 })
+
+describe('a link to a document the preview holds hidden', () => {
+  it('shows it, so the page does not stay on the shelf with the document folded away', () => {
+    currentSearch = 'doc=d1'
+    const onUrlOpen = vi.fn()
+    renderHook(() => useDocParamSync({ openId: 'd1', hidden: true, files: [FILE], onUrlOpen, onUrlClose: vi.fn() }))
+
+    expect(onUrlOpen).toHaveBeenCalledWith('d1')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('waits for the listing to hold it before showing it', () => {
+    currentSearch = 'doc=d1'
+    const onUrlOpen = vi.fn()
+    const { rerender } = renderHook(
+      ({ files }: { files: FileItem[] }) => useDocParamSync({ openId: 'd1', hidden: true, files, onUrlOpen, onUrlClose: vi.fn() }),
+      { initialProps: { files: [] as FileItem[] } }
+    )
+    expect(onUrlOpen).not.toHaveBeenCalled()
+
+    rerender({ files: [FILE] })
+    expect(onUrlOpen).toHaveBeenCalledWith('d1')
+  })
+
+  it('leaves a document already shown alone', () => {
+    currentSearch = 'doc=d1'
+    const onUrlOpen = vi.fn()
+    renderHook(() => useDocParamSync({ openId: 'd1', files: [FILE], onUrlOpen, onUrlClose: vi.fn() }))
+
+    expect(onUrlOpen).not.toHaveBeenCalled()
+  })
+})

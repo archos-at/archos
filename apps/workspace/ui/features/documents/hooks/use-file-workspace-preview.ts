@@ -79,6 +79,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
   const selectFile = useCallback((id: string | null) => selectFileRef.current(id), [])
   useDocParamSync({
     openId: channel.openId,
+    hidden: channel.hidden,
     files: openable,
     onUrlOpen: handleSelectFile,
     onUrlClose: channel.close,
