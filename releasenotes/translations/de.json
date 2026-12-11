@@ -2864,6 +2864,10 @@
     "de": "Das Ziehen von Dateien in Dateien lädt diese jetzt auch hoch, wenn sie direkt aus einer E-Mail oder einem cloud-synchronisierten Ordner stammen – zuvor blieb das Ablegen ohne Wirkung."
   },
   {
+    "en": "Dragging on a plan opened as its own page draws a frame again, and after zooming in and back to fit, „Fragen · Anmerkung“ stands right under the frame. Beside a document on a tablet the chat's send button stays in reach, and a letter pressed on the plan brings its letter in the answer into view above the composer.",
+    "de": "Beim Ziehen auf einem Plan, der als eigene Seite geöffnet ist, wird wieder ein Rahmen gezeichnet. Nach dem Hinein- und Zurückzoomen auf die passende Ansicht steht „Fragen · Anmerkung“ direkt unter dem Rahmen. Auf dem Tablet bleibt beim Dokument neben dem Chat die Senden-Schaltfläche erreichbar. Drücken Sie auf dem Plan einen Buchstaben, wird der entsprechende Buchstabe in der Antwort oberhalb des Eingabefelds angezeigt."
+  },
+  {
     "en": "Draw a box around any detail and ask Piloti about exactly that part of the page; the answer appears right beside it and can be kept as an annotation. Piloti's own findings arrive as suggestions you take over or dismiss.",
     "de": "Zeichnen Sie einen Rahmen um ein Detail und fragen Sie Piloti genau zu diesem Teil der Seite. Die Antwort erscheint direkt daneben und kann als Anmerkung gespeichert werden. Eigene Erkenntnisse von Piloti werden als Vorschläge angezeigt, die Sie übernehmen oder verwerfen können."
   },
