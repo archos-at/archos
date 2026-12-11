@@ -9,4 +9,6 @@ features:
   - >
     „Als Anmerkung“ beside an answer about a plan opens it there as a draft
     Anmerkung at the first place it names, its text ready to edit and set, for
-    everyone who may open the document.
+    the office; guests do not see it. Letters and rings stay on the Fassung
+    they were read on, and a draft whose Fassung was replaced meanwhile closes
+    and asks to press „Als Anmerkung“ again.
