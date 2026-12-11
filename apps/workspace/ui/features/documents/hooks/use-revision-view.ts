@@ -13,7 +13,6 @@ type Opened = { documentId: string; versionId: string; view: SheetRevisionView |
 export interface RevisionView {
   revisions: SheetRevision[] | null
   listFailed: boolean
-  listLoading: boolean
   /** The revision on the stage: the opened one, else the current one. */
   shown: SheetRevision | null
   current: SheetRevision | null
@@ -31,7 +30,7 @@ export interface RevisionView {
 }
 
 export function useRevisionView(documentId: string, { enabled = true }: { enabled?: boolean } = {}): RevisionView {
-  const { revisions, failed: listFailed, loading: listLoading, reload } = useSheetRevisions(documentId, { enabled })
+  const { revisions, failed: listFailed, reload } = useSheetRevisions(documentId, { enabled })
   const [opened, setOpened] = useState<Opened | null>(null)
   const ticket = useRef(0)
 
@@ -76,7 +75,6 @@ export function useRevisionView(documentId: string, { enabled = true }: { enable
     () => ({
       revisions,
       listFailed,
-      listLoading,
       shown,
       current,
       isCurrent: older === null,
@@ -89,6 +87,6 @@ export function useRevisionView(documentId: string, { enabled = true }: { enable
       backToCurrent,
       reload,
     }),
-    [revisions, listFailed, listLoading, shown, current, older, view, documentId, items, openRevision, backToCurrent, reload]
+    [revisions, listFailed, shown, current, older, view, documentId, items, openRevision, backToCurrent, reload]
   )
 }

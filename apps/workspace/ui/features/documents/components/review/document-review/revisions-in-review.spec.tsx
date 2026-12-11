@@ -46,7 +46,6 @@ function reviewOf({ current = true, state = 'aligned' as 'aligned' | 'failed', v
     revisions: {
       revisions: [two, revision(3, 'v3', false), four],
       listFailed: false,
-      listLoading: false,
       shown: current ? four : two,
       current: four,
       isCurrent: current,

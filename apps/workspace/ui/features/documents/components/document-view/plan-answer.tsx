@@ -8,6 +8,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
+import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
 import { at, box } from '../../lib/review-overlay-geometry'
 import type { PlanFocus } from './use-plan-marks'
 
@@ -44,6 +45,20 @@ export function planRevisionOf(revisions: readonly SheetRevision[] | null, shown
 }
 
 export const REVISIONS_LOADING = 'loading'
+
+export function usePlanRevision(
+  documentId: string,
+  { enabled, olderShown }: { enabled: boolean; olderShown: SheetRevision | null }
+): PlanRevision | null | typeof REVISIONS_LOADING {
+  const { revisions, failed, loading } = useSheetRevisions(documentId, { enabled })
+  return useMemo(() => {
+    if (!enabled || loading || failed || !revisions) return REVISIONS_LOADING
+    const shown = olderShown
+      ? (revisions.find((revision) => revision.versionId === olderShown.versionId) ?? olderShown)
+      : (revisions.find((revision) => revision.current) ?? null)
+    return planRevisionOf(revisions, shown)
+  }, [enabled, loading, failed, revisions, olderShown])
+}
 
 export interface PlanAnswerOptions {
   enabled: boolean

@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocumentReview, ReviewTool } from '../../hooks/use-document-review'
@@ -44,6 +45,7 @@ function mount(review: DocumentReview) {
 }
 
 const typing = () => renderHook(() => useReportDraftWritten('doc-1', true))
+const aTick = () => new Promise<void>((resolve) => queueMicrotask(resolve))
 
 beforeEach(() => {
   toast.mockClear()
@@ -126,7 +128,7 @@ describe('an answer held for the plan', () => {
 
     expect(review.setDraft).not.toHaveBeenCalled()
     expect(useHeldAnswerDraft.getState().held).toBeNull()
-    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Set or discard it, then press “As annotation” again.')
+    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Place or discard it, then press “As annotation” again.')
   })
 
   it('replaces a draft nobody has written in yet', () => {
@@ -138,6 +140,60 @@ describe('an answer held for the plan', () => {
 
     expect(review.setDraft).toHaveBeenCalledWith({ ...place, body: 'Die Tür bei (A) ist zu schmal.', answer: ANSWER })
     expect(toast).not.toHaveBeenCalled()
+  })
+
+  it('keeps an answer draft whose text the person has changed when another answer is pressed, and says so', () => {
+    const writing = typing()
+    useHeldAnswerDraft.setState({ held: held({ place: { page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null }, answer: { ...ANSWER, messageId: 'msg-2' } }) })
+    const edited = { page: 2, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: 'Die Tür ist zu schmal.', answer: ANSWER }
+    const review = reviewWith('select', { draft: edited } as unknown as Partial<DocumentReview>)
+    mount(review)
+    writing.unmount()
+
+    expect(review.setDraft).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Place or discard it, then press “As annotation” again.')
+  })
+
+  it('opens the same answer afresh over its own changed draft', () => {
+    const writing = typing()
+    const place = { page: 1, shape: 'point' as const, x: 0.5, y: 0.5, w: null, h: null }
+    useHeldAnswerDraft.setState({ held: held({ place }) })
+    const edited = { page: 2, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: 'Die Tür ist zu schmal.', answer: ANSWER }
+    const review = reviewWith('select', { draft: edited } as unknown as Partial<DocumentReview>)
+    mount(review)
+    writing.unmount()
+
+    expect(review.setDraft).toHaveBeenCalledWith({ ...place, body: 'Die Tür bei (A) ist zu schmal.', answer: ANSWER })
+  })
+
+  it('is let go when the review of its plan could not be read', () => {
+    useHeldAnswerDraft.setState({ held: held(), bringing: { documentId: 'doc-1', messageId: 'msg-1', set: { id: 'a9', number: 7 }, key: 2 } })
+    const hook = mount(reviewWith('select', { load: 'loading' } as unknown as Partial<DocumentReview>))
+    expect(useHeldAnswerDraft.getState().held).not.toBeNull()
+
+    hook.rerender({ review: reviewWith('select', { load: 'error' } as unknown as Partial<DocumentReview>) })
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+    expect(useHeldAnswerDraft.getState().bringing).toBeNull()
+  })
+
+  it('is let go when the plan closes before its review is ready', async () => {
+    useHeldAnswerDraft.setState({ held: held(), bringing: { documentId: 'doc-1', messageId: 'msg-1', set: { id: 'a9', number: 7 }, key: 2 } })
+    const hook = mount(reviewWith('select', { load: 'loading' } as unknown as Partial<DocumentReview>))
+    hook.unmount()
+    await aTick()
+
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+    expect(useHeldAnswerDraft.getState().bringing).toBeNull()
+  })
+
+  it('outlives the second mount strict mode makes, while its review loads', async () => {
+    useHeldAnswerDraft.setState({ held: held() })
+    renderHook(() => useAnswerDraftHold(reviewWith('select', { load: 'loading' } as unknown as Partial<DocumentReview>), 'doc-1'), {
+      wrapper: StrictMode,
+    })
+    await aTick()
+
+    expect(useHeldAnswerDraft.getState().held).not.toBeNull()
   })
 
   it('leaves a held answer for another document alone', () => {
@@ -195,7 +251,18 @@ describe('an answer that already is an annotation, opened from the chat', () => 
     expect(bring).not.toHaveBeenCalled()
     expect(useHeldAnswerDraft.getState().bringing).toBeNull()
     expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': { id: 'a9', number: 7 } })
-    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Set or discard it, then press “Annotation 7” again.')
+    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Place or discard it, then press “Annotation 7” again.')
+  })
+
+  it('keeps an answer draft whose text the person has changed instead of selecting another, and says so', () => {
+    const writing = typing()
+    useHeldAnswerDraft.setState({ bringing: { ...SET, messageId: 'msg-4' } })
+    const edited = { page: 2, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: 'Die Tür ist zu schmal.', answer: ANSWER }
+    const bring = bringOn(reviewWith('select', { draft: edited, annotations: [{ id: 'a9' }] } as unknown as Partial<DocumentReview>))
+    writing.unmount()
+
+    expect(bring).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Place or discard it, then press “Annotation 7” again.')
   })
 
   it('selects that annotation once the review is ready', () => {

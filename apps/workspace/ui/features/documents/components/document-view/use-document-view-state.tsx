@@ -29,7 +29,7 @@ import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { usePlanFrame } from './plan-frame'
-import { planRevisionOf, REVISIONS_LOADING, usePlanAnswer } from './plan-answer'
+import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { toast } from 'sonner'
@@ -364,12 +364,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
   }, [viewerTargetKey, viewerTargetPage, showPage])
-  const { revisions: sheetRevisions, shown: shownRevision, listLoading } = review.revisions
-  const revisionsKnown = review.load === 'ready' && !listLoading
-  const answerRevision = useMemo(
-    () => (revisionsKnown ? planRevisionOf(sheetRevisions, shownRevision) : REVISIONS_LOADING),
-    [revisionsKnown, sheetRevisions, shownRevision]
-  )
+  const answerRevision = usePlanRevision(file.id, {
+    enabled: chatHosted && reviewEnabled,
+    olderShown: review.revisions.isCurrent ? null : review.revisions.shown,
+  })
   const answer = usePlanAnswer(file.id, {
     enabled: chatHosted,
     look: plan.look,

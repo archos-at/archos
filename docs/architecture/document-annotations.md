@@ -739,12 +739,12 @@ reads the shown conversation's look cards for this document through
 `answer` places on the page (never an image the answer looked at) and
 `counts[].rings`, only those read on the Fassung on screen (`planRevisionOf`:
 an item's `revision_id`, else the Fassung current when the answer was given).
-Until the review has loaded (`load` reads `ready`) and the list of Fassungen
-is known (`listLoading`), it draws nothing and moves nowhere; a review that
-could not be read draws nothing either. A document whose review reads no
-Fassungen (no drawing-measure entitlement, or no PDF to measure: `canMeasure`
-false), or whose list failed, has nothing to tell them apart by, and the plan
-draws every place.
+The answer reads the list of Fassungen itself (`usePlanRevision`, with read
+access alone), whatever the review measures: an office without the
+drawing-measure entitlement, or a plan that is a page picture, letters its
+plans by looking, and a colleague may have uploaded a newer Fassung since. The
+Fassung on screen is the one the review opened, else the current one. Until the
+list has answered, or when it failed, the plan draws nothing and moves nowhere.
 It shows the newest answer or the one a letter was picked in; a new turn lets
 go of the pick (`forgetAnswerPick` in `beginTurn`). `AnswerPlacesLayer` draws
 letters and rings in paper ink, a ring dashed when `unsure`. The plan moves to
@@ -776,8 +776,12 @@ on screen, then opens the DraftCard at the draft's place
 with its text, or, with no place, arms the point tool and gives the held text to
 the draft the next click places. A draft the person is writing there, one
 with text in it (the DraftCard reports what is typed, `draft-written.ts`), is
-kept against both presses, and a toast asks to set or discard it first; an
-untouched empty one is replaced. The draft remembers its answer, so Setzen sends
+kept against both presses, and a toast asks to place or discard it first; an
+untouched empty one is replaced. An answer's own draft counts once its text
+differs from the answer's, unless the press is for that same answer, which
+opens it afresh. A held draft or a selection waiting for its plan is let go
+when that plan's review cannot be read or the view closes (`useLetGoWithTheView`,
+a microtask late, so React's second mount in Strict Mode keeps it). The draft remembers its answer, so Setzen sends
 it to `answer-annotation-create` with the edited text, place and Fassung
 (`createDraftedAnnotation`), and the card says each refusal in its own words
 (`review.answerDraft.*`, `thread-card/answer-draft-rules.ts`). An Anmerkung from

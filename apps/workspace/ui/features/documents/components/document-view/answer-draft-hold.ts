@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview, ReviewDraft } from '../../hooks/use-document-review'
-import { dropHeldAnswerDraft, forgetAnswerSet, useHeldAnswerDraft, type HeldAnswerDraft } from '../../answer-draft'
+import { dropHeldAnswerDraft, forgetAnswerSet, letGoOfAnswerFor, useHeldAnswerDraft, type HeldAnswerDraft } from '../../answer-draft'
 import { draftInTheWay, useDraftWritten } from '../review/thread-card/draft-written'
 
 const draftAt = ({ place, body, answer }: HeldAnswerDraft & { place: NonNullable<HeldAnswerDraft['place']> }): ReviewDraft => ({
@@ -11,6 +11,22 @@ const draftAt = ({ place, body, answer }: HeldAnswerDraft & { place: NonNullable
   body,
   answer,
 })
+
+function useLetGoWithTheView(documentId: string, load: DocumentReview['load']): void {
+  const shown = useRef<string | null>(null)
+  useEffect(() => {
+    if (load === 'error') letGoOfAnswerFor(documentId)
+  }, [load, documentId])
+  useEffect(() => {
+    shown.current = documentId
+    return () => {
+      shown.current = null
+      queueMicrotask(() => {
+        if (shown.current !== documentId) letGoOfAnswerFor(documentId)
+      })
+    }
+  }, [documentId])
+}
 
 export function useAnswerDraftHold(review: DocumentReview, documentId: string): DocumentReview {
   const t = useTranslations(filesCopy)
@@ -20,7 +36,8 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
   const armed = useRef<number | null>(null)
   const pointing = useRef(false)
   const waitsForClick = held !== null && held.place === null && armed.current === held.key
-  const ownDraftOpen = draftInTheWay(draft, useDraftWritten(documentId))
+  const ownDraftOpen = draftInTheWay(draft, useDraftWritten(documentId), held?.answer.messageId ?? null)
+  useLetGoWithTheView(documentId, load)
 
   useEffect(() => {
     if (!held || load !== 'ready' || armed.current === held.key) return
@@ -62,7 +79,7 @@ export function useBroughtAnswerMark(review: DocumentReview, bring: (annotationI
   const bringing = useHeldAnswerDraft((state) => (state.bringing?.documentId === documentId ? state.bringing : null))
   const { load, annotations, revisions, meeting, draft } = review
   const { isCurrent, backToCurrent } = revisions
-  const inTheWay = draftInTheWay(draft, useDraftWritten(documentId))
+  const inTheWay = draftInTheWay(draft, useDraftWritten(documentId), bringing?.messageId ?? null)
   const hiding = meeting.hiding
   useEffect(() => {
     if (!bringing || load !== 'ready') return

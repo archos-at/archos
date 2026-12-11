@@ -22,5 +22,8 @@ export function useReportDraftWritten(documentId: string, written: boolean): voi
 
 export const useDraftWritten = (documentId: string): boolean => useWrittenDrafts((state) => state.written.has(documentId))
 
-export const draftInTheWay = (draft: ReviewDraft | null, written: boolean): boolean =>
-  draft !== null && !draft.answer && (written || Boolean(draft.body?.trim()))
+export function draftInTheWay(draft: ReviewDraft | null, written: boolean, pressedFor: string | null): boolean {
+  if (!draft) return false
+  if (draft.answer) return written && draft.answer.messageId !== pressedFor
+  return written || Boolean(draft.body?.trim())
+}

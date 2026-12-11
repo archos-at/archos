@@ -34,6 +34,12 @@ export const useHeldAnswerDraft = create<AnswerDraftState>(() => ({ held: null, 
 
 export const dropHeldAnswerDraft = (): void => useHeldAnswerDraft.setState({ held: null })
 
+export const letGoOfAnswerFor = (documentId: string): void =>
+  useHeldAnswerDraft.setState((state) => ({
+    held: state.held?.documentId === documentId ? null : state.held,
+    bringing: state.bringing?.documentId === documentId ? null : state.bringing,
+  }))
+
 export const answerSetKey = (messageId: string, documentId: string): string => `${messageId}:${documentId}`
 
 export function noteAnswerSet(messageId: string, documentId: string, set: AnswerSetAs): void {

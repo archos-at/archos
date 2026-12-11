@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
@@ -7,6 +8,7 @@ import { useChatStore } from '@/features/chat/store'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useHeldAnswerDraft } from '../../answer-draft'
+import { useDraftWritten } from '../review/thread-card/draft-written'
 import { DocumentView } from './document-view'
 import { mockFile } from './document-view.fixtures'
 
@@ -32,6 +34,19 @@ const ANSWER = answerMessage('msg-1', [
   ),
 ])
 
+const ISSUED = {
+  versionId: 'v1',
+  number: 1,
+  current: true,
+  titleBlock: { code: 'A', issuedOn: null },
+  uploadedBy: 'user_anna',
+  uploadedByName: 'Anna Berger',
+  uploadedAt: '2026-11-01T00:00:00Z',
+  note: null,
+  review: null,
+  brought: { changes: 0, correctionsDone: 0 },
+}
+
 const ANSWER_PATH = '/api/conversations/conv-1/messages/msg-1/annotation'
 const VERSION = '33333333-3333-4333-8333-333333333333'
 const sent: { path: string; body: unknown }[] = []
@@ -49,6 +64,7 @@ beforeEach(() => {
       return json({ error: 'already set', code: 'CONFLICT', details: { reason: 'already_set', annotationId: 'a9', number: 7 } }, 409)
     }
     if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate: true, canMeasure: false })
+    if (url.split('?')[0]!.endsWith(`/documents/${mockFile.id}/revisions`)) return json({ documentId: mockFile.id, revisions: [ISSUED], nextCursor: null })
     if (url.endsWith('/preview')) return json({ url: 'https://example.test/plan.pdf', contentType: 'application/pdf' })
     return json({}, 404)
   })
@@ -134,6 +150,17 @@ describe('„As annotation": the answer as a draft on its plan', () => {
     expect(await screen.findByText('This answer is already an annotation on this document.')).toBeInTheDocument()
     expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': { id: 'a9', number: 7 } })
     expect(screen.queryByText('Someone just changed this annotation. You are seeing the current state now.')).toBeNull()
+  })
+
+  it('tells the plan once the person has changed the answer’s text, and not before', async () => {
+    hold({ page: 1, shape: 'region', x: 0.2, y: 0.3, w: 0.1, h: 0.1 })
+    const written = renderHook(() => useDraftWritten('doc-1'))
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
+    const body = await screen.findByTestId('review-draft-body')
+    expect(written.result.current).toBe(false)
+
+    await userEvent.type(body, ' Bitte prüfen.')
+    await waitFor(() => expect(written.result.current).toBe(true))
   })
 
   it('with no place, waits with the point tool for a click on the plan', async () => {

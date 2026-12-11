@@ -846,8 +846,8 @@ draft opens on the current one. Everyone who may open the document sees it, so
 it names no guest; an answer is set once per plan, after which the word names
 its Anmerkung and opens it on the current Fassung. In a Jour fixe with guests
 that Anmerkung stays hidden, since it is for the office only, and you are told
-so. If you are writing another Anmerkung on that plan, it stays: set or discard
-it first.
+so. If you are writing another Anmerkung on that plan, or have changed the text
+of another answer's draft, it stays: set or discard it first.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

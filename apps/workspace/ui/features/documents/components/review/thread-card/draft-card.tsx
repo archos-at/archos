@@ -34,11 +34,13 @@ export function DraftCard({
   const t = useTranslations(filesCopy)
   const [holder, setHolder] = useState<Side | null>(null)
   const [written, setWritten] = useState(Boolean(draft.body?.trim()))
+  const [edited, setEdited] = useState(false)
   const composer = useRef<ComposerHandle | null>(null)
-  useReportDraftWritten(review.documentId, written)
   const share = useShareMentioned()
   const { piloti } = review
   const answer = draft.answer ?? null
+  useReportDraftWritten(review.documentId, answer ? edited : written)
+  const given = draft.body?.trim() ?? ''
   const askAgent = piloti.available
     ? (body: string) => {
         const region = askRegionOf(draft)
@@ -46,10 +48,14 @@ export function DraftCard({
         else piloti.compose(region)
       }
     : undefined
-  const onDraftChange = useCallback(({ body, mentions }: { body: string; mentions: readonly DraftMention[] }) => {
-    setWritten(body.trim().length > 0)
-    setHolder(holderNamed(mentions))
-  }, [])
+  const onDraftChange = useCallback(
+    ({ body, mentions }: { body: string; mentions: readonly DraftMention[] }) => {
+      setWritten(body.trim().length > 0)
+      setEdited(body.trim() !== given)
+      setHolder(holderNamed(mentions))
+    },
+    [given]
+  )
   const roundPeople = review.round.review?.people
   const people = useMemo(() => peopleToMention(roundPeople ?? [], answer !== null), [answer, roundPeople])
   const raiser = review.me && !isGuestId(review.me) ? review.me : null
