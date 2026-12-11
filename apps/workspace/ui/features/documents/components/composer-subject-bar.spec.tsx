@@ -167,7 +167,7 @@ describe('ComposerSubjectBar on one line', () => {
     vi.unstubAllGlobals()
   })
 
-  test('says „Nur in“ and the file once, cut in the middle and never wrapping, with ✕ at its end', async () => {
+  test('says „Zu“ and the file once, cut in the middle and never wrapping, with ✕ at its end', async () => {
     renderBar({
       resourceType: 'document',
       resourceId: 'doc-eg',
@@ -179,17 +179,17 @@ describe('ComposerSubjectBar on one line', () => {
     expect(bar.className).toMatch(/\bflex\b/)
     expect(bar.className).toMatch(/\bwhitespace-nowrap\b/)
     expect(bar.className).not.toMatch(/\bgrid\b/)
-    expect(bar).toHaveTextContent(/^Nur in/)
+    expect(bar).toHaveTextContent(/^Zu/)
     expect(within(bar).getByTitle('EG_Grundriss_Index_B.pdf')).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: 'Nicht mehr auf diese Datei beschränken' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Nicht mehr zu dieser Datei fragen' })).toBeInTheDocument()
   })
 
   test('keeps what the scope means for a screen reader and the pointer, not as a second line', async () => {
     renderBar({ resourceType: 'document', resourceId: 'doc-eg', title: 'EG_Grundriss_Index_B.pdf' })
 
     const bar = await screen.findByTestId('composer-subject-bar')
-    const hint = within(bar).getByText(/sucht in dieser Unterlage/)
+    const hint = within(bar).getByText(/liest diese Unterlage zuerst/)
     expect(hint).toHaveClass('sr-only')
-    expect(within(bar).getByText('Nur in')).toHaveAttribute('title', hint.textContent)
+    expect(within(bar).getByText('Zu')).toHaveAttribute('title', hint.textContent)
   })
 })

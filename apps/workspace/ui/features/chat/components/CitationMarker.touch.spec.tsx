@@ -2,6 +2,9 @@ import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
+import { CitationMarkers } from './CitationMarker'
+import { CitationScope } from './CitationScope'
+import { buildCitationModel } from '../lib/citations'
 import { resetSourcePreviewIndexCache } from './source-preview/source-preview-index'
 import type { CitationSource } from '../types'
 import { popoverMounts, resetPopoverMounts } from '@/test-utils/popover-mounts'
@@ -191,6 +194,17 @@ describe('a citation marker under a finger', () => {
     expect(first).toHaveTextContent('Source 1')
     expect(first.className).toContain('rounded-full')
     expect(first.className).not.toContain('touch-target')
+  })
+
+  test('in the Herleitung, where no nearest tap is spread, the bare number is itself a 44px target to a finger', () => {
+    render(
+      <CitationScope documents={buildCitationModel({ citations: [citation(18, 1)] })} anchorPrefix="answer-src-">
+        <CitationMarkers numbers={[1]} />
+      </CitationScope>
+    )
+    const marker = screen.getByRole('button', { name: /Source 1/i })
+    expect(marker.className).toContain('pointer-coarse:h-11')
+    expect(marker.className).toContain('pointer-coarse:min-w-11')
   })
 
   test('a tap too far from any marker opens nothing', () => {

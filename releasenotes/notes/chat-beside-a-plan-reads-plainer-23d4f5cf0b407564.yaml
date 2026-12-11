@@ -5,6 +5,6 @@ fixes:
   - >
     A source in an answer now reads „Quelle 1“ instead of a bare digit, and a place the answer names is the same circled letter in the text and on its card.
   - >
-    The file a chat is about is named once, on one line: „Nur in EG_Grundriss.pdf ✕“, with „Frage stellen …“ in the field.
+    The file a chat is about is named once, on one line: „Zu EG_Grundriss.pdf ✕“, with „Frage stellen …“ in the field.
   - >
     The arrow down to the latest answer no longer covers text, and „Kollegin oder Kollegen erwähnen“ no longer looks like a link.

@@ -101,7 +101,7 @@ export function ComposerSubjectBar({
         >
           <FileText className="size-3.5 shrink-0" style={{ color: sourceBase('project') }} aria-hidden />
           <span className="text-muted-foreground shrink-0" title={hint}>
-            {t('assignment.onlyIn')}
+            {t('assignment.about')}
           </span>
           {href ? (
             <Link href={href} className="flex min-w-0 font-medium underline-offset-2 hover:underline">

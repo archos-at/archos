@@ -24,7 +24,7 @@ import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 
 const MARKER_PILL =
   'mx-0.5 inline-flex h-5 items-center whitespace-nowrap rounded-full px-2 align-[1px] text-xs leading-none tabular-nums'
-const BARE_NUMBER = 'min-w-5 justify-center px-1.5'
+const BARE_NUMBER = 'min-w-5 justify-center px-1.5 pointer-coarse:h-11 pointer-coarse:min-w-11'
 
 export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: boolean }> = ({
   href,

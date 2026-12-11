@@ -1692,7 +1692,7 @@ export const files = {
     starterOib: 'Which OIB provisions apply here?',
     starterKeyPointsNamed: 'What are the key points in “{name}”?',
     starterOibNamed: 'Which OIB provisions apply to “{name}”?',
-    onlyIn: 'Only in',
+    about: 'About',
     askingAboutPage: 'Whole page · page {page}',
     askingAboutFrame: 'Frame · page {page}',
     frameClear: 'Ask without the frame',
@@ -1701,7 +1701,7 @@ export const files = {
     expandFile: 'Open larger',
     resizeFile: 'Resize file pane',
     subjectHint:
-      '{productName} searches this document. Other project files and Office library stay out.',
+      '{productName} reads this document first. Other project files and the Office library stay in reach.',
     subjectClear: 'Stop focusing on this file',
     loadingPeople: 'Loading people…',
     noPeople: 'No one in this project yet',

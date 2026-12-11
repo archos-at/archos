@@ -99,7 +99,7 @@ questions. In ARCHOS's own answers only numbers are masked (IBAN,
 Sozialversicherungsnummer, Kartennummer); an answer that names a term from the
 list, such as „Es gibt keine Honorarvereinbarung", reads the same after a
 reload. The name of the file you ask
-about („Nur in …") is masked the same way before ARCHOS reads it.
+about („Zu …") is masked the same way before ARCHOS reads it.
 
 The same list masks, without asking, what you write elsewhere that ARCHOS
 later reads:
