@@ -1111,7 +1111,7 @@ times stops being a physical cue and becomes texture.
   A typing indicator already running when the thread mounts is simply there,
   and fades in only for a wait that begins in the open thread. The thread reopens
   where the reader left it (`lib/thread-positions`), and a side reopens the chat
-  last open on it (`lastChatBySide`). Focus is not moved into the composer after
+  last open on it (`lastChatBySide`), unless a link names another. Focus is not moved into the composer after
   a switch: it stays on the switch the reader pressed.
 - **Turning a chat temporary is one calm change, on colour alone** (the owner,
   2026-11-24, against the concept on `claude/funny-meitner-k4hjls`). The

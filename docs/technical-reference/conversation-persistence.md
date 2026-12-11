@@ -144,6 +144,16 @@ refetched on demand.
   server, and one the server confirmed only after the listing started
   (`wasOnServerBefore`). The unscoped listing at start reconciles nothing: it
   does not name colleagues' project chats that a project listing brought.
+- A link to a chat (`?session=`) asks its side for it
+  (`loadServerConversations(projectId, place, id)`), and the ask is recorded
+  with its time (`linkAsks`). The chat is gone only when a listing of that side
+  that began after the ask does not name it, or when the side could not be
+  listed twice (`linkVerdict`, `features/chat/stores/server-sides.ts`). A
+  listing already in flight that began before the ask is waited for and, if it
+  does not name the chat, followed by another: the chat may not have existed
+  when it began, as when „{productName} fragen“ creates the document's
+  conversation and opens it. Until then the page keeps the link and opens
+  nothing else.
 - `updateConversationTitle()` mirrors renames to the server row
   (best-effort; the row may not exist until the first message append).
 
