@@ -109,9 +109,13 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const { actions, calibration, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
   const sentTo = shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)
   const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
-  const viewPage = (reported?.file === file.id ? reported.page : null) ?? sentTo ?? 1
+  if (reported !== null && reported.file !== file.id) setReported(null)
+  const reportedPage = reported?.page ?? null
+  const viewPage = reportedPage ?? sentTo ?? 1
   const { see } = rooms
-  useEffect(() => see(viewPage), [see, viewPage])
+  useEffect(() => {
+    if (reportedPage !== null) see(reportedPage)
+  }, [see, reportedPage])
   const { setDetailsOpen } = state
   const uncover = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
   const marks: PlanLayerProps = {

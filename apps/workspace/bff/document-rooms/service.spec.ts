@@ -357,6 +357,19 @@ describe('reading the rooms of a page', () => {
     expect(vi.mocked(finishRoomPage).mock.calls[0][2]).toMatchObject({ state: 'failed', reason: 'the engine is away', retryable: true })
   })
 
+  it('answers when a failed page is read again on its own, and takes a person’s press to read it now', async () => {
+    const retryAt = new Date('2026-12-11T10:05:00.000Z')
+    vi.mocked(claimRoomPage).mockResolvedValue({ claimed: true, row: page({ state: 'reading', readAt: null }) })
+    vi.mocked(measureOnReadDocument).mockRejectedValue(new UpstreamError('the engine is away'))
+    vi.mocked(finishRoomPage).mockResolvedValue({ page: page({ state: 'failed', retryAt }), rooms: [] })
+    vi.mocked(listRoomPages).mockResolvedValue([page({ state: 'failed', retryAt })])
+    const answer = await readRooms(session(), DOC_ID, { page: 1, trigger: 'retry' })
+
+    expect(vi.mocked(claimRoomPage).mock.calls[0][1]).toMatchObject({ page: 1, trigger: 'retry' })
+    expect(answer.pages).toMatchObject([{ page: 1, state: 'failed', retryAt: '2026-12-11T10:05:00.000Z' }])
+    expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ properties: { trigger: 'retry', outcome: 'failed' } })
+  })
+
   it('marks the page failed and passes on an error it does not expect', async () => {
     vi.mocked(claimRoomPage).mockResolvedValue({ claimed: true, row: page({ state: 'reading', readAt: null }) })
     vi.mocked(measureOnReadDocument).mockRejectedValue(new Error('boom'))

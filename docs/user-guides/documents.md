@@ -833,8 +833,11 @@ open the table of every room read; the count and the Summe cover every page read
 not only those listed (balconies and terraces apart, as Außenflächen, not in the
 sum), and follow a correction at once. A page whose scale changed since it was
 read keeps its rooms in the count but leaves their areas out of the Summe until
-it is read again, which happens when it next comes into view; a page whose
-reading failed is read again then too. „Als Excel“ gives the room list, with the
+it is read again, which happens when it next comes into view. The page read
+first is the one the plan shows: a link's page, or a mark's page once the plan
+has reached it. A page whose reading failed is read again a few minutes later
+on its own while you look at it, and „Räume“ in Details names it with „Erneut
+lesen“, which reads it at once. „Als Excel“ gives the room list, with the
 same Summe and the same „ohne Fläche“. Details hold one „Räume“ section:
 before any room is read, only „Raum messen“; then the count and Summe, „Alle Räume“
 and „Raum messen“, which appears only where Messen is offered. A row shows its

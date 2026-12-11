@@ -57,6 +57,8 @@ export const documentRooms: typeof en.documentRooms = {
     covers: 'Zeilen aus {shown} von {count} gelesenen Seiten',
     reading: 'Die Räume werden gelesen …',
     failed: 'Die Räume dieser Seite konnten nicht gelesen werden.',
+    retry: 'Erneut lesen',
+    retrying: 'Wird gelesen …',
     scan: 'Ein Scan: Räume werden nur aus gezeichneten Linien gelesen.',
     tooDense: 'Seite zu dicht, um alle Räume zu lesen.',
     stale: 'Der Maßstab hat sich geändert; die Räume werden neu gelesen.',

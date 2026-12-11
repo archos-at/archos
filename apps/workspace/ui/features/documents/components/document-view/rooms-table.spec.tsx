@@ -68,6 +68,22 @@ describe('„All rooms“', () => {
     await waitFor(() => expect(summary).toHaveTextContent('3 rooms · 63.71 m²'))
   })
 
+  it('names a page whose reading failed in Details, and „Read again“ reads it at once', async () => {
+    const sent = serve([KITCHEN], { failedOnOpen: true })
+    await planWithRooms()
+    const panel = await details()
+    const line = await within(panel).findByTestId('rooms-details-failed', {}, { timeout: 3000 })
+    expect(line).toHaveTextContent('Page 1 · The rooms of this page could not be read.')
+    expect(sent.filter((call) => call.url.endsWith('/rooms/read'))).toEqual([])
+
+    fireEvent.click(within(line).getByRole('button', { name: 'Read again' }))
+    await waitFor(() => expect(within(panel).getByTestId('rooms-details-summary')).toHaveTextContent('1 room'))
+    expect(within(panel).queryByTestId('rooms-details-failed')).toBeNull()
+    expect(sent.filter((call) => call.url.endsWith('/rooms/read')).map((call) => call.body)).toEqual([
+      { page: 1, trigger: 'retry' },
+    ])
+  })
+
   it('opens the same table from its row in Details', async () => {
     serve([KITCHEN, LIVING, BATH])
     await planWithRooms()

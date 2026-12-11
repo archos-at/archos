@@ -28,6 +28,7 @@ import type { PlanFocus } from './use-plan-marks'
 const POLL_MS = 3000
 const POLL_TRIES = 40
 const SEE_AFTER_MS = 400
+const RETRY_SLACK_MS = 1000
 const TABLE_PAGES = 20
 const SURE: ScaleDoubt = { kind: 'sure' }
 
@@ -44,6 +45,8 @@ export interface PlanRooms {
   totals: RoomTotals
   pageOf: (page: number) => RoomPageView | null
   see: (page: number) => void
+  retry: (page: number) => void
+  retrying: number | null
   selected: RoomView | null
   select: (room: RoomView | null) => void
   close: () => void
@@ -67,6 +70,8 @@ export interface PlanRooms {
 type Reviewing = Pick<DocumentReview, 'tool' | 'draft' | 'selectedId' | 'select' | 'setDraft'>
 
 const aborted = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
+const due = (view: RoomPageView) => view.retryAt !== null && Date.parse(view.retryAt) <= Date.now()
+const pageIn = (answer: RoomsListResponse, page: number) => answer.pages.find((shown) => shown.page === page) ?? null
 
 export function usePlanRooms({
   documentId,
@@ -101,6 +106,7 @@ export function usePlanRooms({
   const [tableLoading, setTableLoading] = useState(false)
   const [cursor, setCursor] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [retrying, setRetrying] = useState<number | null>(null)
   const version = useRef<string | null>(null)
   const seen = useRef(new Set<number>())
   const settling = useRef(new Set<number>())
@@ -110,12 +116,14 @@ export function usePlanRooms({
   const controller = useRef<AbortController | null>(null)
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
   const again = useRef(new Set<number>())
+  const retryTimer = useRef<{ page: number; timer: ReturnType<typeof setTimeout> } | null>(null)
 
   const reset = useCallback(() => {
     controller.current?.abort()
     controller.current = new AbortController()
     timers.current.forEach(clearTimeout)
     timers.current.clear()
+    retryTimer.current = null
     if (seeing.current) clearTimeout(seeing.current)
     seeing.current = null
     seen.current = new Set()
@@ -131,6 +139,7 @@ export function usePlanRooms({
     setSaving(null)
     setTableOpen(false)
     setCursor(null)
+    setRetrying(null)
   }, [])
   useLayoutEffect(() => {
     lastSeen.current = null
@@ -158,31 +167,58 @@ export function usePlanRooms({
     })
   }, [])
 
+  const dropRetry = useCallback(() => {
+    if (!retryTimer.current) return
+    clearTimeout(retryTimer.current.timer)
+    timers.current.delete(retryTimer.current.timer)
+    retryTimer.current = null
+  }, [])
+
   const settle = useCallback(
-    async (page: number, tries = 0): Promise<void> => {
+    async (page: number, tries = 0, pressed = false): Promise<void> => {
       const signal = controller.current?.signal
       settling.current.add(page)
       try {
-        const listed = await listRoomPages(documentId, { page }, { signal })
-        if (signal?.aborted) return
-        if (listed.versionId === null) {
-          settling.current.delete(page)
-          return
+        let view: RoomPageView | null = null
+        if (!pressed) {
+          const listed = await listRoomPages(documentId, { page }, { signal })
+          if (signal?.aborted) return
+          if (listed.versionId === null) {
+            settling.current.delete(page)
+            return
+          }
+          take(listed)
+          view = pageIn(listed, page)
         }
-        take(listed)
-        let view = listed.pages.find((shown) => shown.page === page) ?? null
-        if (!view || view.stale || view.state === 'failed') {
-          const read = await readRoomPage(documentId, page, { signal })
+        if (pressed || !view || view.stale || (view.state === 'failed' && due(view))) {
+          const read = await readRoomPage(documentId, page, { signal, trigger: pressed ? 'retry' : 'opened' })
           if (signal?.aborted) return
           take(read)
-          view = read.pages.find((shown) => shown.page === page) ?? null
+          view = pageIn(read, page)
         }
         if (view?.state !== 'reading' || tries >= POLL_TRIES) {
           settling.current.delete(page)
           if (again.current.delete(page)) {
             seen.current.add(page)
             void settle(page)
-          } else if (view?.state !== 'read') seen.current.delete(page)
+          } else if (view?.state !== 'read') {
+            seen.current.delete(page)
+            if (view?.state === 'failed' && view.retryAt && lastSeen.current === page) {
+              dropRetry()
+              const timer = setTimeout(
+                () => {
+                  timers.current.delete(timer)
+                  retryTimer.current = null
+                  if (lastSeen.current !== page || settling.current.has(page)) return
+                  seen.current.add(page)
+                  void settle(page)
+                },
+                Math.max(POLL_MS, Date.parse(view.retryAt) - Date.now() + RETRY_SLACK_MS)
+              )
+              timers.current.add(timer)
+              retryTimer.current = { page, timer }
+            }
+          }
           return
         }
         const timer = setTimeout(() => {
@@ -192,15 +228,18 @@ export function usePlanRooms({
         timers.current.add(timer)
       } catch (error) {
         settling.current.delete(page)
-        if (!aborted(error)) seen.current.delete(page)
+        if (aborted(error)) return
+        seen.current.delete(page)
+        if (pressed) toast.error(t('table.failed'))
       }
     },
-    [documentId, take]
+    [documentId, dropRetry, t, take]
   )
 
   const see = useCallback(
     (page: number) => {
       lastSeen.current = page
+      if (retryTimer.current?.page !== page) dropRetry()
       if (seeing.current) clearTimeout(seeing.current)
       seeing.current = null
       if (!enabled) return
@@ -212,11 +251,22 @@ export function usePlanRooms({
         void settle(page)
       }, SEE_AFTER_MS)
     },
-    [enabled, settle]
+    [dropRetry, enabled, settle]
   )
   useEffect(() => {
     if (enabled && lastSeen.current !== null) see(lastSeen.current)
   }, [enabled, see])
+
+  const retry = useCallback(
+    (page: number) => {
+      if (!enabled || settling.current.has(page)) return
+      if (retryTimer.current?.page === page) dropRetry()
+      seen.current.add(page)
+      setRetrying(page)
+      void settle(page, 0, true).finally(() => setRetrying((current) => (current === page ? null : current)))
+    },
+    [dropRetry, enabled, settle]
+  )
 
   const calibrationKey = calibrations.map((entry) => entry.id).join(',')
   const knownKey = useRef(calibrationKey)
@@ -428,6 +478,8 @@ export function usePlanRooms({
     totals,
     pageOf,
     see,
+    retry,
+    retrying,
     selected,
     select,
     close,

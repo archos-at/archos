@@ -123,6 +123,7 @@ function pageView(row: DocumentRoomPageRow, rooms: readonly StoredRoom[], calibr
     capped: row.capped,
     reason: row.reason,
     readAt: row.readAt?.toISOString() ?? null,
+    retryAt: row.retryAt?.toISOString() ?? null,
     rooms: rooms.filter((stored) => stored.room.pageId === row.id).map((stored) => roomView(stored, names)),
   }
 }

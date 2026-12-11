@@ -99,6 +99,7 @@ export const read = (rooms: RoomView[], number = 1): RoomPageView => ({
   capped: false,
   reason: null,
   readAt: '2026-12-10T09:00:00.000Z',
+  retryAt: null,
   rooms,
 })
 
@@ -118,6 +119,7 @@ export function serve(
   rooms: RoomView[],
   {
     readOnOpen = false,
+    failedOnOpen = false,
     canCorrect = true,
     conflict = false,
     totals,
@@ -125,6 +127,7 @@ export function serve(
     correctedArea,
   }: {
     readOnOpen?: boolean
+    failedOnOpen?: boolean
     canCorrect?: boolean
     conflict?: boolean
     totals?: RoomTotals
@@ -132,7 +135,13 @@ export function serve(
     correctedArea?: number
   } = {}
 ): Sent[] {
-  let held: RoomPageView[] = readOnOpen ? [] : [read(rooms)]
+  const failed: RoomPageView = {
+    ...read([]),
+    state: 'failed',
+    reason: 'The engine is away',
+    retryAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+  }
+  let held: RoomPageView[] = failedOnOpen ? [failed] : readOnOpen ? [] : [read(rooms)]
   const sent: Sent[] = []
   const hold = (next: RoomView) => {
     held = held.map((page) => ({

@@ -55,6 +55,8 @@ export const documentRooms = {
     covers: 'Rows from {shown} of {count} pages read',
     reading: 'Reading the rooms …',
     failed: 'The rooms of this page could not be read.',
+    retry: 'Read again',
+    retrying: 'Reading …',
     scan: 'A scan: rooms are read from drawn lines only.',
     tooDense: 'Page too dense to read all rooms.',
     stale: 'The scale changed; the rooms are read again.',

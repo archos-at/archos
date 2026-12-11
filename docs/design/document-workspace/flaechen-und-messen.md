@@ -123,9 +123,15 @@ includes a drawing, or, while no reading has named what it holds, its name or
 tag says it is a plan), the
 first time anyone opens it, and a new Fassung of a document with rooms is read
 on arrival. A PDF whose reading found no drawing is never read for rooms: the
-view does not ask, and the BFF refuses with `not-a-drawing`. The page read first
-is the one the plan opens at, a link's page before page 1. A page whose reading
-failed is read again the next time it comes into view, and a page whose scale is
+view does not ask, and the BFF refuses with `not-a-drawing`. A page is read only
+once the viewer reports it in view, so the page read first is the one the plan
+opens at (a link's page, a mark's page once the plan reached it), never page 1
+while the plan is still on its way. A page whose reading failed while the engine
+was away is read again at its `retryAt`, 1, 5 and then 30 minutes after each
+failure: while it stays in view the view reads it then, and otherwise when it
+next comes into view after that time. „Erneut lesen“ beside the failure in
+Details reads it at once (`trigger: retry`), before its `retryAt` and after the
+waits ran out, and starts the waits over. A page whose scale is
 set while it is read is read again once that read ends. On an older Fassung no
 room of the current one is drawn, counted or corrected. Until they are
 read, resting on a room says nothing; „Räume“ in Details offers only „Raum messen“. Rooms

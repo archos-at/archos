@@ -226,6 +226,25 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
     })
   })
 
+  it('reads a failed page again at once when a person asks, and starts the waits over when it fails again', async () => {
+    const at = Date.now()
+    const claimAt = (trigger: 'opened' | 'retry', when = at) =>
+      repo.claimRoomPage(of(), { page: 14, calibrations: '', trigger }, member(), when)
+    await repo.finishRoomPage(of(), (await claimAt('opened')).row, AWAY, [], at)
+    await repo.finishRoomPage(of(), (await claimAt('opened', at + repo.RETRY_AFTER_MS[0])).row, AWAY, [], at)
+    expect((await claimAt('opened')).claimed).toBe(false)
+
+    const pressed = await claimAt('retry')
+    expect(pressed).toMatchObject({ claimed: true, row: { state: 'reading', trigger: 'retry', attempts: 0, retryAt: null } })
+    const away = await repo.finishRoomPage(of(), pressed.row, AWAY, [], at)
+    expect(away?.page).toMatchObject({ attempts: 1, retryAt: new Date(at + repo.RETRY_AFTER_MS[0]) })
+
+    const unusable = { ...AWAY, reason: 'no rooms', retryable: false }
+    await repo.finishRoomPage(of(), (await claimAt('retry')).row, unusable, [], at)
+    expect((await claimAt('opened', at + 86_400_000)).claimed).toBe(false)
+    expect((await claimAt('retry')).claimed).toBe(true)
+  })
+
   it('does not read again a page the engine answered with nothing it could use, until its scale changes', async () => {
     const claim = await repo.claimRoomPage(of(), { page: 10, calibrations: '', trigger: 'opened' }, member())
     await repo.finishRoomPage(of(), claim.row, { ...AWAY, reason: 'no rooms', retryable: false }, [])
@@ -319,6 +338,26 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
     await repo.finishCarry(of(), again.page)
     const [after] = await repo.listRoomPages(of(), member(), 6)
     expect(after.carryFrom).toBeNull()
+  })
+
+  it('lists the rooms of every read page of a version, newest reading only, with their corrections, for the totals', async () => {
+    const documentId = await document('OG_Grundriss.pdf')
+    const plan = of(documentId, await version(documentId))
+    const first = await readPage(1, ['1.01', '1.02'], '', plan)
+    const fix = await repo.correctRoom(plan, correction(first.rooms[1].id, '1.02'), null, member())
+    if (fix === 'conflict') throw new Error('the correction conflicted')
+    await readPage(2, ['2.01'], '', plan)
+    const again = await readPage(2, ['2.01', '2.02'], 'cal-a', plan)
+    await repo.finishRoomPage(plan, (await repo.claimRoomPage(plan, { page: 3, calibrations: '', trigger: 'opened' }, member())).row, AWAY, [])
+
+    const listed = await repo.listReadRoomsOfVersion(plan, member())
+    expect(listed.map((found) => [found.room.id, found.correction?.id ?? null])).toEqual([
+      [first.rooms[0].id, null],
+      [first.rooms[1].id, fix.correction.id],
+      [again.rooms[0].id, null],
+      [again.rooms[1].id, null],
+    ])
+    expect(await repo.listReadRoomsOfVersion(of(ids.held, ids.heldVersion), member())).toEqual([])
   })
 
   it('shows a held document’s rooms only to those the document is not held from', async () => {

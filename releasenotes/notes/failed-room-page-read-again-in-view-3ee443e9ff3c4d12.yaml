@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-11
+improvements:
+  - >
+    A plan page whose rooms could not be read is read again a few minutes later
+    while you look at it, and „Erneut lesen“ in Details reads it at once.
+fixes:
+  - >
+    A plan opened from a link to a mark, or reopened after another plan, no
+    longer reads the rooms of a page you are not looking at.
