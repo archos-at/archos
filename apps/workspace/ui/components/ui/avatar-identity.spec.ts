@@ -135,7 +135,7 @@ describe('the eight inks (tokens.css)', () => {
       const hue = parseOklch(token(LIGHT, verdict))[2]
       for (const ink of PERSON_INK_HUES) {
         const apart = Math.abs(((ink - hue + 540) % 360) - 180)
-        expect(apart, `${ink} beside ${verdict}`).toBeGreaterThanOrEqual(20)
+        expect(apart, `${ink} beside ${verdict}`).toBeGreaterThanOrEqual(35)
       }
     }
   })

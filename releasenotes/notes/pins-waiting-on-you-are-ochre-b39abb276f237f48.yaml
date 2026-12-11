@@ -5,6 +5,8 @@ improvements:
   - >
     A pin that waits on you is now ochre, the colour that says „Sie sind dran“, while its edge keeps the colour of the person who set it.
   - >
+    Two of the eight person colours, the orange and the green, become an indigo and a wine, so nobody's colour reads as a verdict. Everyone keeps their own colour slot, so only the people in those two slots see their colour change, once.
+  - >
     The Postfach now offers „Im Dokument öffnen“ and „Im Dokument beantworten“, as an Anmerkung opens in the document itself.
 fixes:
   - >

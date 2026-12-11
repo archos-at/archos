@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** The eight inks by oklch hue, in the order an office hands them out (ADR-0211); their colours are tokens in `ui/styles/tokens.css`. */
-export const PERSON_INK_HUES = [250, 352, 176, 320, 56, 215, 290, 265] as const
+export const PERSON_INK_HUES = [250, 352, 280, 320, 345, 215, 290, 265] as const
 
 export const personInkSchema = z
   .number()

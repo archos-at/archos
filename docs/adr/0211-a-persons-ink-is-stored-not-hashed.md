@@ -8,7 +8,7 @@ informed: everyone working in this repo
 
 # A person's ink is stored, not hashed
 
-**Amended by [ADR-0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) (2026-12-10):** a person ink keeps 35° or more from each verdict hue, not 20°. Hues 56 and 176 leave the palette for two that hold the bar; the stored index stays, so a person keeps one ink while two slots change colour once.
+**Amended by [ADR-0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) (2026-12-10):** a person ink keeps 35° or more from each verdict hue, not 20°. Hues 56 and 176 leave the palette for an indigo 280 and a wine 345, which hold the bar; the stored index stays, so a person keeps one ink while two slots change colour once.
 
 ## Context and Problem Statement
 
@@ -32,8 +32,8 @@ every project.
 
 ## Decision Outcome
 
-**Eight inks** by oklch hue: 250, 352, 176, 320, 56, 215, 290 and a navy 265
-(`PERSON_INK_HUES`, `bff/person-inks/wire.ts`). Each has three tokens in
+**Eight inks** by oklch hue: 250, 352, 280, 320, 345, 215, 290 and a navy 265
+(280 and 345 took the slots of 176 and 56 under ADR-0218; `PERSON_INK_HUES`, `bff/person-inks/wire.ts`). Each has three tokens in
 `ui/styles/tokens.css`: the paper ink for what is drawn on a document's page,
 which stays white in both themes, so it has no dark step (as `--paper-ink`); the
 ink for the app's planes, lifted in dark; and the avatar's tint. ARCHOS is not a
