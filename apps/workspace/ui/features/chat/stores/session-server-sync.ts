@@ -8,10 +8,11 @@ import {
   markAwaitingServerMessages,
 } from './chat-storage'
 import { mapServerMessagesToChatMessages } from '../lib/server-message-mapper'
-import { mergeRemoteMessages } from './messages-store'
+import { askedBeforeTurn, mergeRemoteMessages } from '../lib/remote-message-merge'
 import { updateConversationInList } from '../lib/conversation-updates'
 import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
-import { wasMintedHere, wasOnServerBefore } from '../lib/conversation-on-server'
+import { isConversationOnServer, wasMintedHere, wasOnServerBefore } from '../lib/conversation-on-server'
+import { runningTurnIn } from '../lib/turn-selectors'
 import { isConversationErased } from '../lib/erased-conversations'
 import { CONVERSATION_LIST_PAGE } from '../lib/conversation-list-page'
 import { keepsProvisionalTitle, named } from '../lib/conversation-title'
@@ -206,9 +207,11 @@ export const createSessionServerSyncSlice: StateCreator<
   hydrateConversationMessages: async (conversationId: string) => {
     const conversation = get().conversations.find((c) => c.id === conversationId)
     if (!conversation) return
-    if (conversation.messages.length > 0 && !isAwaitingServerMessages(conversationId)) return
-    if (conversation.messages.length === 0 && wasMintedHere(conversationId) && !isAwaitingServerMessages(conversationId)) return
-    if (get().currentConversation?.id === conversationId) get().setPendingMessagesFor(conversationId)
+    const awaiting = isAwaitingServerMessages(conversationId)
+    const catchingUp = conversation.messages.length > 0 && !awaiting
+    if (catchingUp && (!isConversationOnServer(conversationId) || runningTurnIn(get().turns, conversationId))) return
+    if (conversation.messages.length === 0 && wasMintedHere(conversationId) && !awaiting) return
+    if (!catchingUp && get().currentConversation?.id === conversationId) get().setPendingMessagesFor(conversationId)
     if (hydratingConversationIds.has(conversationId)) return
     hydratingConversationIds.add(conversationId)
     const settledPending = (): Pick<SessionsSlice, 'pendingMessagesFor'> | Record<string, never> =>
@@ -219,7 +222,7 @@ export const createSessionServerSyncSlice: StateCreator<
       const { messages: serverMessages, withheldFrom } = await conversationsClient.listReadableMessages(conversationId)
       const messages = mapServerMessagesToChatMessages(serverMessages)
 
-      const { conversations, currentConversation, isStreaming, isLoading } = get()
+      const { conversations, currentConversation, isStreaming, isLoading, turns } = get()
       const target = conversations.find((c) => c.id === conversationId)
       if (!target) return
       if (messages.length === 0) {
@@ -227,11 +230,14 @@ export const createSessionServerSyncSlice: StateCreator<
         return
       }
 
-      const merged = target.contentLocked ? messages : mergeRemoteMessages(target.messages, messages, false).messages
+      const running = runningTurnIn(turns, conversationId)
+      const arrived = running ? askedBeforeTurn(messages, target.messages, running.turnId) : messages
+      const merged = target.contentLocked ? messages : mergeRemoteMessages(target.messages, arrived, false).messages
+      clearAwaitingServerMessages(conversationId)
+      if (merged === target.messages && withheldFrom === target.withheldFrom) return
       const hydrated: Conversation = { ...target, messages: merged, withheldFrom }
       const isCurrent = currentConversation?.id === conversationId
 
-      clearAwaitingServerMessages(conversationId)
       set(
         {
           conversations: updateConversationInList(conversations, hydrated),

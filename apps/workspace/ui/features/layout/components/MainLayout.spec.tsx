@@ -47,6 +47,7 @@ vi.mock('@/features/chat', () => ({
   NoSourcesBanner: () => <div data-testid="no-sources-banner">No Sources Banner</div>,
   ChatUsageNotice: ({ isAuthenticated }: { isAuthenticated?: boolean }) =>
     isAuthenticated ? <div data-testid="usage-notice-slot" /> : null,
+  useCatchUpOnReturn: vi.fn(),
 }))
 vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {

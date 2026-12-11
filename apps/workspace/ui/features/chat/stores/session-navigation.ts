@@ -250,10 +250,7 @@ export const createSessionNavigationSlice: StateCreator<
 
       get().restoreSessionState(conversation)
       restoreConversationDataSources(conversation)
-
-      if (conversation.messages.length === 0 || isAwaitingServerMessages(conversation.id)) {
-        void get().hydrateConversationMessages(conversation.id)
-      }
+      void get().hydrateConversationMessages(conversation.id)
     }
   },
 
@@ -272,6 +269,7 @@ export const createSessionNavigationSlice: StateCreator<
           ? last.promptParentId
           : undefined
     if (turnId) set({ resumableTurn: { conversationId: conversation.id, turnId } }, false, 'restoreSessionState:resumable')
+    else if (get().resumableTurn?.conversationId === conversation.id) set({ resumableTurn: null }, false, 'restoreSessionState:answered')
   },
 
   hasAnyBusySession: () => Object.values(get().turns).some((view) => view.phase === 'running'),
