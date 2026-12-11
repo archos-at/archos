@@ -45,6 +45,8 @@ const ASSETS = {
   cMapUrl: `${ASSET_BASE}cmaps/`,
   cMapPacked: true,
   standardFontDataUrl: `${ASSET_BASE}standard_fonts/`,
+  wasmUrl: `${ASSET_BASE}wasm/`,
+  useWorkerFetch: false,
 }
 
 export const documentParameters = (url: string) => ({ url, ...ASSETS })
