@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Lock, Trash2, TriangleAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -276,6 +276,8 @@ export function ScaleControl({
   estimatedRatio = null,
   chip = false,
   label,
+  lead = null,
+  onSet,
 }: {
   calibration: ReviewCalibration
   page: number
@@ -283,6 +285,9 @@ export function ScaleControl({
   /** In the pill: "1:100", or "1:100 not confirmed" in warning (v4). */
   chip?: boolean
   label?: string
+  lead?: ReactNode
+  /** How „Maßstab festlegen“ starts; null leaves it out. By default it starts on this page. */
+  onSet?: ((page: number) => void) | null
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -308,6 +313,7 @@ export function ScaleControl({
         open={calibration.open && !docked}
         onOpenChange={(next) => {
           if (next || !calibration.setting) calibration.setOpen(next)
+          if (!next && !calibration.setting) calibration.cancel()
         }}
         modal={false}
       >
@@ -366,6 +372,7 @@ export function ScaleControl({
                 <ReviewForm calibration={calibration} />
               ) : (
                 <>
+                  {lead}
                   {entries.length > 0 ? (
                     <ul
                       aria-label={t('review.measure.scale.listLabel', { page: shownPage })}
@@ -381,14 +388,14 @@ export function ScaleControl({
                       {t('review.measure.scale.none')}
                     </p>
                   )}
-                  {calibration.canCalibrate ? (
+                  {onSet === null ? null : calibration.canCalibrate ? (
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
                       className="self-start"
                       data-testid="calibration-start"
-                      onClick={() => calibration.beginSetting(page)}
+                      onClick={() => (onSet ?? calibration.beginSetting)(page)}
                     >
                       {t('review.measure.scale.set')}
                     </Button>

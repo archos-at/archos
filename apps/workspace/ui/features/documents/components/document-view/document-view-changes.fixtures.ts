@@ -3,6 +3,8 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import type { RevisionQuestion, RevisionQuestionAnswer } from '@/lib/documents/document-wire'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
+import { roomTotals } from '@/lib/document-rooms/room-facts'
+import type { RoomPageView } from '@/lib/document-rooms/wire'
 import type { RevisionChangesResponse } from '@/lib/drawing-reviews/changes-wire'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { mockFile } from './document-view.fixtures'
@@ -92,6 +94,7 @@ export function serve({
   question = null as RevisionQuestion | null,
   answer = LINKED as RevisionQuestionAnswer,
   canAnnotate = true,
+  rooms = [] as RoomPageView[],
 } = {}) {
   const calls = { patched: [] as Array<{ url: string; body: unknown }>, answered: [] as unknown[], changesRead: 0, questionReads: 0 }
   let asked = question
@@ -120,6 +123,8 @@ export function serve({
       const before = marks.find((one) => one.id === id) ?? mark({ id })
       return json({ annotation: { ...before, canUndoCarry: false, carryPlace: null, onCurrentRevision: false } })
     }
+    if (url.includes('/calibrations')) return json({ calibrations: [], nextCursor: null, versionId: 'ver-1', canCalibrate: true })
+    if (url.includes('/rooms')) return json({ versionId: 'ver-1', nextCursor: null, canCorrect: true, pages: rooms, totals: roomTotals(rooms) })
     if (url.endsWith('/annotations')) return json({ annotations: marks, canAnnotate, canMeasure: true })
     if (url.endsWith('/preview')) return json({ url: 'https://example.test/plan.pdf', contentType: 'application/pdf' })
     return json({}, 404)

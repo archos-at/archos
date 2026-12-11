@@ -10,8 +10,16 @@ vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn(async () =
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn(async (session: { userId: string }) => ({ kind: 'member', userId: session.userId })),
 }))
-vi.mock('@/lib/drawing-calibrations/repository', () => ({ listDrawingCalibrations: vi.fn(async () => []) }))
+vi.mock('@/lib/drawing-calibrations/repository', () => ({
+  listActiveCalibrationsOfPages: vi.fn(async () => []),
+  listDrawingCalibrations: vi.fn(async () => []),
+}))
 vi.mock('@/lib/drawing-tape/service', () => ({ measureOnReadDocument: vi.fn() }))
+vi.mock('@/lib/sharing/directory', () => ({
+  loadOrganizationDirectory: vi.fn(
+    async () => new Map([['user_anna', { userId: 'user_anna', name: 'Anna Berger' }]])
+  ),
+}))
 vi.mock('./export', () => ({
   roomListFile: vi.fn(async (filename: string) => ({ filename: `${filename}.xlsx`, mediaType: 'xlsx', bytes: new Uint8Array([1]) })),
 }))
@@ -22,6 +30,7 @@ vi.mock('./repository', () => ({
   findStoredRoom: vi.fn(),
   finishCarry: vi.fn(),
   finishRoomPage: vi.fn(),
+  listReadRoomsOfVersion: vi.fn(async () => []),
   listRoomPages: vi.fn(async () => []),
   listRoomsOfPages: vi.fn(async () => []),
   revertRoomCorrection: vi.fn(),
@@ -36,8 +45,9 @@ import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import type { DocumentRoomCorrectionRow, DocumentRoomPageRow, DocumentRoomRow } from '@/lib/db/schema/document-rooms'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { listDrawingCalibrations } from '@/lib/drawing-calibrations/repository'
+import { listActiveCalibrationsOfPages, listDrawingCalibrations } from '@/lib/drawing-calibrations/repository'
 import { measureOnReadDocument } from '@/lib/drawing-tape/service'
+import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DetectedRoom, TapeMeasurement } from '@/lib/drawing-tape/wire'
 import {
   claimRoomPage,
@@ -46,6 +56,7 @@ import {
   findStoredRoom,
   finishCarry,
   finishRoomPage,
+  listReadRoomsOfVersion,
   listRoomPages,
   listRoomsOfPages,
   revertRoomCorrection,
@@ -175,6 +186,8 @@ beforeEach(() => {
   vi.mocked(listRoomsOfPages).mockResolvedValue([])
   vi.mocked(correctionsToCarry).mockResolvedValue([])
   vi.mocked(listDrawingCalibrations).mockResolvedValue([])
+  vi.mocked(listReadRoomsOfVersion).mockResolvedValue([])
+  vi.mocked(listActiveCalibrationsOfPages).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -188,17 +201,95 @@ describe('listing the rooms of a drawing', () => {
 
   it('lists nothing for a document that is no PDF drawing', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Baubeschreibung.docx' }))
-    expect(await listRooms(session(), DOC_ID, {})).toEqual({ versionId: null, nextCursor: null, canCorrect: false, pages: [] })
+    expect(await listRooms(session(), DOC_ID, {})).toEqual({
+      versionId: null,
+      nextCursor: null,
+      canCorrect: false,
+      pages: [],
+      totals: {
+        pages: 0,
+        rooms: 0,
+        sum: 0,
+        outdoorSum: 0,
+        withoutArea: 0,
+        stamps: 0,
+        stampsFit: 0,
+      },
+    })
     expect(listRoomPages).not.toHaveBeenCalled()
   })
 
   it('says a page is stale once the scale of the page changed since it was read', async () => {
     vi.mocked(listRoomPages).mockResolvedValue([page({ calibrations: 'cal-a', roomsCalibrations: 'cal-a' })])
     vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room(), correction: null }])
-    vi.mocked(listDrawingCalibrations).mockResolvedValue([{ id: 'cal-b' }] as never)
+    vi.mocked(listDrawingCalibrations).mockResolvedValue([
+      { id: 'cal-b', page: 1, scope: 'page' },
+    ] as never)
     const listed = await listRooms(session(), DOC_ID, { page: 1 })
     expect(listed).toMatchObject({ versionId: VERSION_ID, canCorrect: true, pages: [{ page: 1, state: 'read', stale: true }] })
     expect(listed.pages[0].rooms).toHaveLength(1)
+  })
+
+  it('counts the rooms of every page read, whichever page one answer lists, in one query for the version', async () => {
+    const pages = [
+      page(),
+      page({ id: 'page-2', page: 2 }),
+      page({ id: 'page-3', page: 3, state: 'reading', readAt: null }),
+    ]
+    vi.mocked(listRoomPages).mockImplementation(async (_version, _reader, number) =>
+      pages.filter((row) => number === undefined || row.page === number)
+    )
+    const stored = [
+      { room: room({ printedArea: '62,40 m²' }), correction: null },
+      {
+        room: room({
+          id: 'room-2',
+          pageId: 'page-2',
+          page: 2,
+          use: 'balcony',
+          measurement: measurement(6.004),
+        }),
+        correction: null,
+      },
+      {
+        room: room({ id: 'room-3', pageId: 'page-2', page: 2, measurement: null }),
+        correction: null,
+      },
+    ]
+    vi.mocked(listRoomsOfPages).mockResolvedValue(stored)
+    vi.mocked(listReadRoomsOfVersion).mockResolvedValue(stored)
+    const listed = await listRooms(session(), DOC_ID, { page: 1 })
+    expect(listed.pages.map((shown) => shown.page)).toEqual([1])
+    expect(listed.totals).toEqual({
+      pages: 2,
+      rooms: 3,
+      sum: 62.4,
+      outdoorSum: 6,
+      withoutArea: 1,
+      stamps: 1,
+      stampsFit: 1,
+    })
+    expect(vi.mocked(listRoomsOfPages).mock.calls.map((call) => call[1].map((row) => row.page))).toEqual([[1]])
+    expect(listReadRoomsOfVersion).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(listActiveCalibrationsOfPages).mock.calls.map((call) => call[1])).toEqual([[1, 2]])
+  })
+
+  it('names who corrected a room, and asks the directory only when a room was corrected', async () => {
+    vi.mocked(listRoomPages).mockResolvedValue([page()])
+    vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room(), correction: null }])
+    await listRooms(session(), DOC_ID, { page: 1 })
+    expect(loadOrganizationDirectory).not.toHaveBeenCalled()
+
+    vi.mocked(listRoomsOfPages).mockResolvedValue([
+      { room: room(), correction: correction({ createdBy: 'user_anna' }) },
+    ])
+    const listed = await listRooms(session(), DOC_ID, { page: 1 })
+    expect(listed.pages[0].rooms[0].correction).toMatchObject({
+      by: 'user_anna',
+      byName: 'Anna Berger',
+      carried: false,
+    })
+    expect(loadOrganizationDirectory).toHaveBeenCalledWith('org_1')
   })
 
   it('pages by pages read, and hands on where the next answer starts', async () => {
@@ -216,6 +307,15 @@ describe('reading the rooms of a page', () => {
   it('refuses a document that is no PDF drawing', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ filename: 'Foto.jpg' }))
     await expect(readRooms(session(), DOC_ID, { page: 1 })).rejects.toBeInstanceOf(UnprocessableError)
+  })
+
+  it('refuses a PDF whose reading found no drawing in it', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(doc({ metadata: { filesReading: { contentTypes: ['text'] } } }))
+    await expect(readRooms(session(), DOC_ID, { page: 1 })).rejects.toMatchObject({
+      status: 422,
+      details: { reason: 'not-a-drawing' },
+    })
+    expect(claimRoomPage).not.toHaveBeenCalled()
   })
 
   it('answers what was read without reading again', async () => {
@@ -342,6 +442,14 @@ describe('correcting a room', () => {
     )
     expect(view).toMatchObject({ points, revision: 3, correction: { id: CORRECTION_ID } })
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ event: 'document_room_corrected', properties: { action: 'corrected' } })
+  })
+
+  it('counts the rooms of the corrected room’s page only, and nothing across the document', async () => {
+    vi.mocked(correctRoom).mockResolvedValue({ room: room({ revision: 3 }), correction: correction({ outline: points }) })
+    await updateRoom(session(), DOC_ID, ROOM_ID, { points, expectedRevision: 2 })
+    expect(vi.mocked(listRoomPages).mock.calls.map((call) => call[2])).toEqual([1])
+    expect(listDrawingCalibrations).not.toHaveBeenCalled()
+    expect(listReadRoomsOfVersion).not.toHaveBeenCalled()
   })
 
   it('refuses a room somebody changed since it was read, before measuring', async () => {

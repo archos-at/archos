@@ -25,6 +25,7 @@ import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool } from './use-plan-marks'
 import { usePlanChanges } from './use-plan-changes'
 import { useRevisionQuestion } from './link-question-line'
+import { usePlanRooms } from './use-plan-rooms'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
 import { reviewFilesHref } from '../../lib/open-review'
@@ -234,6 +235,19 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     layout,
     onAsk: askAbout,
   })
+  const readTypes = file.contentTypes
+  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
+  const rooms = usePlanRooms({
+    documentId: file.id,
+    enabled: reviewEnabled && review.load === 'ready' && review.canMeasure && review.revisions.isCurrent && holdsDrawing,
+    review,
+    calibrations: calibration.calibrations,
+    me: review.me,
+    narrow,
+    details: setDetailsOpen,
+    planFocus: plan.focus,
+    dropFrame: frame.stepBack,
+  })
   const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
   const modelLinkRoute = useMemo<ModelLinkRoute>(
     () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),
@@ -262,10 +276,13 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     measures: measuresOn(layout.device),
   })
   const { select: selectMark } = review
+  const { select: selectRoom, selected: roomShown } = rooms
   const makeRoomForChanges = useCallback(() => {
     setDetailsOpen(false)
-    if (narrow) selectMark(null)
-  }, [narrow, selectMark, setDetailsOpen])
+    if (!narrow) return
+    selectMark(null)
+    selectRoom(null)
+  }, [narrow, selectMark, selectRoom, setDetailsOpen])
   const changes = usePlanChanges({
     documentId: file.id,
     review,
@@ -304,6 +321,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const { arm, bring, inHand, stepBack: planStepBack } = plan
   const { stepBack: frameStepBack, dropHeld } = frame
   const { stepBack: modelStepBack, openTool } = model
+  const { stepBack: roomsStepBack } = rooms
   const stepBack = useCallback((): boolean => {
     const inDetails = focusInDetails()
     if (detailsOpen && !calibration.setting && (narrow || inDetails)) {
@@ -312,12 +330,12 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       return true
     }
     if (narrow && changesStepBack()) return true
-    if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || dropHeld()) return true
+    if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || roomsStepBack() || dropHeld()) return true
     if (changesStepBack()) return true
     if (!detailsOpen) return false
     setDetailsOpen(false)
     return true
-  }, [calibration.setting, changesStepBack, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, setDetailsOpen])
+  }, [calibration.setting, changesStepBack, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -330,8 +348,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (narrow && (cardDraft || cardMark)) setDetailsOpen(false)
   }, [narrow, cardDraft, cardMark, setDetailsOpen])
   useEffect(() => {
-    if (narrow && (cardDraft || cardMark)) closeChanges()
-  }, [narrow, cardDraft, cardMark, closeChanges])
+    if (narrow && (cardDraft || cardMark || roomShown)) closeChanges()
+  }, [narrow, cardDraft, cardMark, roomShown, closeChanges])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -348,8 +366,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
   const toolInHand = inHand
-  const readTypes = file.contentTypes
-  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
   const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
   const takeRoom = useCallback(() => {
     if (narrow) setDetailsOpen(false)
@@ -510,6 +526,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     changes,
     annotateChange,
     linkQuestion,
+    rooms,
     frame,
     askAbout,
     canAsk,
@@ -518,6 +535,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     planTools,
     takeRoom,
     takesRooms,
+    holdsDrawing,
     toolInHand,
     showMark,
     markLinkBase,

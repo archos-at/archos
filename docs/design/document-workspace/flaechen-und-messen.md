@@ -42,7 +42,11 @@ it. No room is drawn otherwise, and no tool needs choosing.
 > Wie gemessen · Alle Räume
 
 - A room deviates when its stamp differs from the measured area beyond print
-  rounding. „weicht ab“ is ink, not ochre: ochre says „Sie sind dran“. Where an
+  rounding. „weicht ab“ is ink, not ochre: ochre says „Sie sind dran“. While
+  „Maßstab prüfen“ names the scale the stamps fit, a card leaves „weicht ab“
+  off only where that scale explains the stamp: the room's area, measured at an
+  estimated scale and carried to the fitted one, measured·(fitted/printed)²,
+  agrees with the stamp within the stamp's own rounding. Where an
   Änderung of this Fassung touches the room's walls, the card says why.
 - A room without an area says so („Wände schließen nicht“).
 
@@ -58,8 +62,16 @@ table of the Fassung:
 - A click on a row shows that room on the plan with its corners.
 - Balconies, loggias and terraces form „Außenflächen“, outside the sum.
 - Rooms without an area are listed and left out of the sum, which says so:
-  „+ 1 Raum ohne Fläche“.
-- Areas show „≈“ only when the scale is in doubt.
+  „+ 1 Raum ohne Fläche“. Rooms on a page whose scale changed since the read
+  count in neither until the page is read again.
+- The count and the Summe cover every page of the Fassung read, not only the
+  pages listed; the list answers them, and a correction or its undo reloads the
+  page, so they follow at once.
+- Details hold one „Räume“ section. Before any room is read it holds only
+  „Raum messen“; once rooms are read, the count and the Summe with „Alle Räume“,
+  and „Raum messen“ beside it where Messen is offered.
+- Areas show „≈“ only when the scale they were measured at is in doubt; an
+  area measured at a confirmed scale never does.
 
 **Corners.** The card shows the room's corner handles, the only handles on the
 plan. Dragging a corner corrects it: the area
@@ -84,7 +96,9 @@ line: „Maßstab prüfen“. Opening it says the doubt and offers what helps:
 | Two views at different scales | one line per view |
 
 The scale is not in doubt when a person confirmed it, or when the printed scale
-holds against the stamps. Then there is no line and no „≈“, and „Wie gemessen“
+holds against the stamps. Only the rooms measured at an estimated scale are
+weighed: one confirmed room does not vouch for the others on its page, and a
+page whose scale changed since the read gives no evidence until it is read again. Then there is no line and no „≈“, and „Wie gemessen“
 names the basis („Maßstab 1:100 aus dem Plankopf · passt zu 7 von 7
 Raumstempeln“).
 
@@ -104,9 +118,17 @@ same on the new page (within 0.5 %). A sheet redrawn from 1:100 to 1:200 keeps
 the building's dimensions but fails this, so its scale is read again. „Wie gemessen“ says „bestätigt in Index B,
 Bezugsmaße unverändert“. This amends ADR-0183's „no carry“.
 
-**Reading.** Rooms are read when the page opens, the first time anyone opens
-it, and a new Fassung of a document with rooms is read on arrival. Until they
-are read, resting on a room says nothing; Details does not list „Räume“. Rooms
+**Reading.** Rooms are read when the page of a drawing opens (its read content
+includes a drawing, or, while no reading has named what it holds, its name or
+tag says it is a plan), the
+first time anyone opens it, and a new Fassung of a document with rooms is read
+on arrival. A PDF whose reading found no drawing is never read for rooms: the
+view does not ask, and the BFF refuses with `not-a-drawing`. The page read first
+is the one the plan opens at, a link's page before page 1. A page whose reading
+failed is read again the next time it comes into view, and a page whose scale is
+set while it is read is read again once that read ends. On an older Fassung no
+room of the current one is drawn, counted or corrected. Until they are
+read, resting on a room says nothing; „Räume“ in Details offers only „Raum messen“. Rooms
 are stored per Fassung and
 page. On a new Fassung, each corner correction applies again where the
 room's bounding walls are unchanged (within 2 cm at scale); where they changed,

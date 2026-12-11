@@ -57,7 +57,14 @@ export function outcomeOf(answer: MeasureResponse | Error): PageOutcome {
   return failed('The measuring service answered the rooms with something else.')
 }
 
-export function roomView({ room, correction }: StoredRoom): RoomView {
+export type PeopleNames = ReadonlyMap<string, { name: string }>
+
+const NOBODY_NAMED: PeopleNames = new Map()
+
+export function roomView(
+  { room, correction }: StoredRoom,
+  names: PeopleNames = NOBODY_NAMED
+): RoomView {
   return {
     id: room.id,
     page: room.page,
@@ -78,6 +85,7 @@ export function roomView({ room, correction }: StoredRoom): RoomView {
       ? {
           id: correction.id,
           by: correction.createdBy,
+          byName: names.get(correction.createdBy)?.name ?? null,
           at: correction.createdAt.toISOString(),
           carried: correction.carriedFrom !== null || correction.carryOutcome !== null,
         }

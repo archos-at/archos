@@ -97,6 +97,12 @@ const place = z.tuple([z.number(), z.number()])
 export const roomCorrectionViewSchema = z.object({
   id: z.string(),
   by: z.string(),
+  byName: z
+    .string()
+    .nullable()
+    .describe(
+      'Who corrected the room, by name; null where the office directory does not know them.'
+    ),
   at: z.string(),
   carried: z.boolean().describe('Carried from an earlier read of the page, not drawn on this one.'),
 })
@@ -135,11 +141,23 @@ export const roomPageViewSchema = z.object({
 })
 export type RoomPageView = z.infer<typeof roomPageViewSchema>
 
+/** The rooms of every page read, whichever pages one answer lists. */
+export interface RoomTotals {
+  pages: number
+  rooms: number
+  sum: number
+  outdoorSum: number
+  withoutArea: number
+  stamps: number
+  stampsFit: number
+}
+
 export interface RoomsListResponse {
   versionId: string | null
   nextCursor: string | null
   canCorrect: boolean
   pages: RoomPageView[]
+  totals: RoomTotals
 }
 
 export interface RoomResponse {

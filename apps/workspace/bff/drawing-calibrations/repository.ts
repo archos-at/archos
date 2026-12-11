@@ -73,6 +73,34 @@ export async function listDrawingCalibrations(
   return rows.map(({ row }) => row)
 }
 
+export async function listActiveCalibrationsOfPages(
+  filter: Omit<CalibrationFilter, 'page' | 'status'>,
+  pages: readonly number[],
+  reader: DocumentReader
+): Promise<DrawingCalibrationRow[]> {
+  if (pages.length === 0) return []
+  const db = getDb()
+  const rows = await withTenant({ organizationId: filter.organizationId }, () =>
+    db
+      .select({ row: drawingCalibrations })
+      .from(drawingCalibrations)
+      .innerJoin(documents, eq(documents.id, drawingCalibrations.documentId))
+      .where(
+        and(
+          eq(drawingCalibrations.organizationId, filter.organizationId),
+          eq(documents.organizationId, filter.organizationId),
+          eq(drawingCalibrations.documentId, filter.documentId),
+          eq(drawingCalibrations.versionId, filter.versionId),
+          eq(drawingCalibrations.status, 'active'),
+          or(inArray(drawingCalibrations.page, [...pages]), eq(drawingCalibrations.scope, 'document')),
+          documentVisibleTo(reader)
+        )
+      )
+      .orderBy(asc(drawingCalibrations.createdAt), asc(drawingCalibrations.id))
+  )
+  return rows.map(({ row }) => row)
+}
+
 export async function findDrawingCalibration(
   organizationId: string,
   documentId: string,

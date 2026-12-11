@@ -167,13 +167,23 @@ describe('the room a person sees', () => {
   })
 
   it('is the correction once a person drew one, with who and when, and no doubt left', () => {
-    const view = roomView({ room: stored(), correction: correction() })
+    const view = roomView(
+      { room: stored(), correction: correction() },
+      new Map([['user_1', { name: 'Anna Berger' }]])
+    )
     expect(view).toMatchObject({
       points: correction().outline,
       alternative: [],
       measurement: { value: 48.1 },
-      correction: { id: 'correction-1', by: 'user_1', at: '2026-12-02T09:30:00.000Z', carried: false },
+      correction: {
+        id: 'correction-1',
+        by: 'user_1',
+        byName: 'Anna Berger',
+        at: '2026-12-02T09:30:00.000Z',
+        carried: false,
+      },
     })
+    expect(roomView({ room: stored(), correction: correction() }).correction?.byName).toBeNull()
   })
 
   it('says a correction was carried from an earlier reading', () => {

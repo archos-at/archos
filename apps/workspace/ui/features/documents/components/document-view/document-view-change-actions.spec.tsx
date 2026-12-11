@@ -10,6 +10,7 @@ import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-ch
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { DocumentView } from './document-view'
 import { mark, PLAN, serve } from './document-view-changes.fixtures'
+import { KITCHEN, read } from './plan-rooms.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -31,6 +32,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => nav.params,
 }))
 
+const KITCHEN_AT = { clientX: 250, clientY: 250, pointerType: 'mouse', pointerId: 1, button: 0 }
 const SHEET = { left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) }
 
 let restoreLayout = () => {}
@@ -87,6 +89,33 @@ describe('the narrow view\'s one sheet', () => {
     await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
     expect(screen.getByTestId('review-draft-region')).toBeInTheDocument()
     expect(screen.getByTestId('review-card-sheet')).not.toHaveAttribute('hidden')
+  })
+
+  it('lays an open room card down when the change list takes the sheet, and a room pressed under the list takes it back', async () => {
+    serve({ rooms: [read([KITCHEN])] })
+    render(view({ placement: 'beside', file: { ...PLAN, contentTypes: ['drawing'] } }))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
+    const layer = await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })
+    vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(SHEET as DOMRect)
+    const paper = layer.parentElement?.parentElement as HTMLElement
+    const pressKitchen = () => {
+      fireEvent.pointerDown(paper, KITCHEN_AT)
+      fireEvent.click(paper, KITCHEN_AT)
+    }
+    await waitFor(() => {
+      pressKitchen()
+      expect(screen.getByTestId('plan-room-sheet')).toBeInTheDocument()
+    })
+
+    fireEvent.click(await chip())
+
+    await screen.findByTestId('document-changes')
+    expect(screen.queryByTestId('plan-room-sheet')).toBeNull()
+
+    pressKitchen()
+
+    expect(await screen.findByTestId('plan-room-sheet')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
   })
 
   it('lays an open pin card down when the change list takes the sheet', async () => {
