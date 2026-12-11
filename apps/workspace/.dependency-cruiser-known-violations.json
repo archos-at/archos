@@ -1757,7 +1757,6 @@
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
       "local",
-      "type-only",
       "import"
     ],
     "rule": {
