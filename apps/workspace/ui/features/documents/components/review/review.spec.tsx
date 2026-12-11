@@ -80,14 +80,14 @@ describe('the review', () => {
     expect(screen.getAllByTestId('review-row')).toHaveLength(3)
   })
 
-  it('sets a region dragged out with the region tool, through the API, from this tab', async () => {
+  it('sets a region dragged out with the region tool, one text field and Setzen, through the API, from this tab', async () => {
     serve([])
     const posted: Array<{ body: unknown; peer: string | null }> = []
     server.use(
       http.post('/api/documents/:id/annotations', async ({ request }) => {
         posted.push({ body: await request.json(), peer: request.headers.get('x-room-peer') })
         return HttpResponse.json(
-          { annotation: view({ id: 'new', shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.3, kind: 'question' }) },
+          { annotation: view({ id: 'new', shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.3, kind: 'defect' }) },
           { status: 201 }
         )
       })
@@ -107,8 +107,11 @@ describe('the review', () => {
     fireEvent.pointerUp(capture, { clientX: 320, clientY: 300, pointerId: 1 })
 
     const draft = await screen.findByTestId('review-draft')
-    await userEvent.click(within(draft).getByTestId('review-draft-kind'))
-    await userEvent.click(await screen.findByTestId('thread-kind-question'))
+    expect(within(draft).getAllByRole('textbox')).toHaveLength(1)
+    for (const cut of ['review-draft-title', 'review-draft-kind', 'thread-assignee', 'thread-due', 'thread-visibility', 'review-draft-photo-add']) {
+      expect(within(draft).queryByTestId(cut)).toBeNull()
+    }
+    expect(within(draft).getByTestId('review-draft-add')).toHaveTextContent('Place')
     await userEvent.type(within(draft).getByTestId('review-draft-body'), 'Raumhöhe nachweisen?{Enter}')
 
     await waitFor(() => expect(posted).toHaveLength(1))
@@ -119,12 +122,43 @@ describe('the review', () => {
       y: 0.2,
       w: 0.3,
       h: 0.3,
-      kind: 'question',
+      kind: 'defect',
       body: 'Raumhöhe nachweisen?',
-      assigneeUserId: null,
+      assigneeUserId: 'user_me',
       dueOn: null,
     })
     expect(posted[0].peer).toMatch(/^[A-Za-z0-9]{12,}$/)
+  })
+
+  it('sends a guest’s draft to the office: no holder named, no ball line', async () => {
+    useChatStore.setState({ currentUserId: 'guest_lena' })
+    serve([])
+    const posted: unknown[] = []
+    server.use(
+      http.post('/api/documents/:id/annotations', async ({ request }) => {
+        posted.push(await request.json())
+        return HttpResponse.json({ annotation: view({ id: 'new', kind: 'defect' }) }, { status: 201 })
+      })
+    )
+    render(<Harness transport={scriptedRoom({ userId: 'guest_lena', name: 'Lena Gast' }).transport} />)
+    await screen.findByTestId('review-empty')
+
+    await userEvent.click(screen.getByRole('button', { name: 'region tool' }))
+    const capture = within(screen.getByTestId('sheet')).getByTestId('review-capture')
+    vi.spyOn(capture, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    capture.setPointerCapture = () => {}
+    fireEvent.pointerDown(capture, { button: 0, clientX: 80, clientY: 120, pointerId: 1 })
+    fireEvent.pointerMove(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+    fireEvent.pointerUp(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+
+    const draft = await screen.findByTestId('review-draft')
+    expect(within(draft).queryByTestId('thread-ball')).toBeNull()
+    await userEvent.type(within(draft).getByTestId('review-draft-body'), 'Fensterbrüstung zu niedrig{Enter}')
+
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ body: 'Fensterbrüstung zu niedrig', assigneeUserId: null })
   })
 
   it("takes the agent's proposal over: the thread says what it is, and taking it over opens it", async () => {

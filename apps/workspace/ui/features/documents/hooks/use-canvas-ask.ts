@@ -11,7 +11,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { documentThread } from '@/lib/annotations/client'
-import { regionAround } from '@/lib/annotations/types'
+import { regionAround } from '@/lib/annotations/region'
 import {
   CanvasTurnError,
   createCanvasTurnClient,

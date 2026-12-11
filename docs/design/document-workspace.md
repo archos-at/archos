@@ -34,7 +34,7 @@ Each feature has a trigger; without it the feature shows nothing.
 |---|---|---|---|
 | The plan | a file is clicked: in the Ablage, a shelf, an answer, the bell, the inbox | the click people already make | — |
 | Details | always, as one word | a click; it opens at the side when wide, from the bottom when narrow | closed |
-| Messen | always, on a desktop and a tablet | two clicks make a length; three or more points, or closing the shape, an area | no value, no „Als Anmerkung“ |
+| Messen | always, on a desktop and a tablet, in an office that holds `drawing-measure` (below) | two clicks make a length; three or more points, or closing the shape, an area | no value, no „Als Anmerkung“; without the entitlement, no word at all |
 | „Als Anmerkung“ on a measurement | a measurement is finished | a click | the measurement goes with the next one |
 | Anmerkung | always, as one word; pins once one exists | a drag or a click on the plan, one sentence with @person | no pins, no list |
 | A room's area | the pointer rests on a read room | rest; a click for the card and its corners; a corner dragged | no outlines, no corners |
@@ -396,3 +396,13 @@ change:
 
 Also decided on 2026-12-10: `agent-thread-replies` is on for every
 organization in Production, confirmed 2026-12-10.
+
+Messen and its entitlement: in an office without `drawing-measure`, Messen is
+not shown, since the tape ships dark
+([ADR-0190](../adr/0190-a-drawing-sheet-is-read-on-demand-in-one-frame.md)).
+„Messen is always there on a desktop and a tablet“ (decision 7) therefore holds
+in Production only once the promotion step grants `drawing-measure` to every
+office, as was done for `agent-thread-replies`. That grant is a Production
+write and is asked for at promotion. Where the office holds it and the file is
+a DXF, Messen stays in the bar and says it measures on PDF plans; a photo or an
+office file carries Anmerkung only.
