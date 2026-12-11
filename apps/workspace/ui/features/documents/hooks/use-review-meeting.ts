@@ -15,8 +15,9 @@ import type {
   WalkSheet,
 } from '@/lib/review-meetings/wire'
 import type { useDocumentRoom } from './use-document-room'
+import { useReadOnReturn } from './use-read-on-return'
 
-type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId'>
+type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId' | 'status'>
 
 interface Held {
   documentId: string
@@ -52,6 +53,15 @@ export function liveSheets(sheets: readonly WalkSheet[], documentId: string, ann
   )
 }
 
+interface Reads {
+  documentId: string
+  sent: number
+  answered: number
+  pending: number
+}
+
+const freshReads = (documentId: string): Reads => ({ documentId, sent: 0, answered: 0, pending: 0 })
+
 export function useReviewMeeting({
   documentId,
   enabled,
@@ -64,19 +74,38 @@ export function useReviewMeeting({
   afterItems: () => Promise<unknown>
 }) {
   const [held, setHeld] = useState<Held | null>(null)
-  const ticket = useRef(0)
+  const [unreadFor, setUnreadFor] = useState<string | null>(null)
+  const reads = useRef<Reads>(freshReads(documentId))
 
   const read = useCallback(async () => {
-    const mine = ++ticket.current
-    const response = await readMeeting(documentId)
-    if (mine === ticket.current) setHeld({ documentId, response })
+    const these = reads.current
+    if (these.documentId !== documentId) return
+    const mine = ++these.sent
+    these.pending += 1
+    try {
+      const response = await readMeeting(documentId)
+      if (these !== reads.current || mine <= these.answered) return
+      these.answered = mine
+      setHeld({ documentId, response })
+    } catch (error) {
+      if (these === reads.current && these.answered === 0 && these.pending === 1) setUnreadFor(documentId)
+      throw error
+    } finally {
+      these.pending -= 1
+    }
   }, [documentId])
 
   useEffect(() => {
-    if (!enabled) return
+    reads.current = freshReads(documentId)
     setHeld(null)
-    void read().catch(() => {})
-  }, [enabled, read])
+    setUnreadFor(null)
+    if (enabled) void read().catch(() => {})
+  }, [enabled, documentId, read])
+
+  const outdateReads = useCallback(() => {
+    const these = reads.current
+    if (these.documentId === documentId && these.answered > 0) these.answered = these.sent
+  }, [documentId])
 
   const { onAnnotationsChanged, peerId } = room
   useEffect(() => {
@@ -92,32 +121,40 @@ export function useReviewMeeting({
       if (timer) clearTimeout(timer)
     }
   }, [enabled, onAnnotationsChanged, peerId, read])
+  useReadOnReturn(enabled, room.status, read)
 
   const current = held?.documentId === documentId ? held.response : null
   const meeting = current?.meeting ?? null
   const records = current?.records
   const minutes = current?.minutes
   const hiding = meeting !== null && hidesOfficeOnly(meeting.people)
+  const settling = enabled && current === null && unreadFor !== documentId
   const keepMeeting = useCallback(
-    (next: DocumentMeetingResponse['meeting']) =>
-      setHeld((was) => (was?.documentId === documentId ? { documentId, response: { ...was.response, meeting: next } } : was)),
-    [documentId]
+    (next: DocumentMeetingResponse['meeting']) => {
+      outdateReads()
+      setHeld((was) => (was?.documentId === documentId ? { documentId, response: { ...was.response, meeting: next } } : was))
+      return read().catch(() => {})
+    },
+    [documentId, outdateReads, read]
   )
 
   const proposal = useCallback(() => readMeetingProposal(documentId), [documentId])
   const start = useCallback(
-    async (input: StartMeetingRequest) => keepMeeting(await startMeeting(documentId, input, { peerId })),
+    async (input: StartMeetingRequest) => {
+      void keepMeeting(await startMeeting(documentId, input, { peerId }))
+    },
     [documentId, peerId, keepMeeting]
   )
   const setPresent = useCallback(
-    async (present: readonly string[]) => keepMeeting(await changeMeeting(documentId, { present: [...present] }, { peerId })),
+    async (present: readonly string[]) => {
+      void keepMeeting(await changeMeeting(documentId, { present: [...present] }, { peerId }))
+    },
     [documentId, peerId, keepMeeting]
   )
   const end = useCallback(async () => {
     await changeMeeting(documentId, { end: true }, { peerId })
-    keepMeeting(null)
-    await read().catch(() => {})
-  }, [documentId, peerId, keepMeeting, read])
+    await keepMeeting(null)
+  }, [documentId, peerId, keepMeeting])
   const record = useCallback(
     async (input: RecordItemRequest) => {
       const recorded = await recordItem(documentId, input, { peerId })
@@ -132,10 +169,11 @@ export function useReviewMeeting({
             }
           : was
       )
+      void read().catch(() => {})
       await afterItems().catch(() => {})
       return recorded
     },
-    [documentId, peerId, afterItems]
+    [documentId, peerId, afterItems, read]
   )
 
   const byItem = useMemo(() => new Map((records ?? []).map((row) => [row.annotationId, row])), [records])
@@ -160,6 +198,7 @@ export function useReviewMeeting({
       loaded: current !== null,
       meeting,
       hiding,
+      settling,
       lastMinutes: minutes?.[0] ?? null,
       minutes: minutes ?? [],
       reload: read,
@@ -174,7 +213,7 @@ export function useReviewMeeting({
       lineOf,
       minutesOfReview,
     }),
-    [current, meeting, hiding, minutes, read, proposal, start, setPresent, end, record, shows, walk, recordOf, lineOf, minutesOfReview]
+    [current, meeting, hiding, settling, minutes, read, proposal, start, setPresent, end, record, shows, walk, recordOf, lineOf, minutesOfReview]
   )
 }
 
