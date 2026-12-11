@@ -62,10 +62,10 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
         lines.append(answer_places_line(selected=True))
     if canvas:
         lines.append(
-            "Point everyone in the document at a spot with `canvas__highlight` or `canvas__point` only when the "
-            "person asks you to show it to them; you propose findings with `canvas__mark` as Anmerkungen, the spot "
-            "read off what you saw. What the person explicitly asks for, you do in their name: `canvas__mark` with "
-            "`open=true`, `canvas__update`, `canvas__delete`."
+            "A spot you show the person goes in the answer as `:place`; `canvas__highlight` and `canvas__point` only "
+            "point the others in the document at it while you answer. You propose findings with `canvas__mark` as "
+            "Anmerkungen, the spot read off what you saw. What the person explicitly asks for, you do in their name: "
+            "`canvas__mark` with `open=true`, `canvas__update`, `canvas__delete`."
         )
     if getattr(state, "reply_in_thread", False) and region.annotation_id and canvas:
         lines.append(
@@ -97,7 +97,9 @@ def answer_places_line(*, selected: bool) -> str:
         "w=0.050 h=0.040}` for a box, `:place[A]{page=2 x=0.430 y=0.240}` for a point, as shares of the page with "
         "the origin top left, read off what you saw. Letter them A, B, C in the order you name them, write "
         '`:place[A]` alone to name one again, and add `doc="file name"` for a place on another document. The app '
-        "draws each letter on the page" + ("; the selected place itself needs no mark." if selected else ".")
+        "draws each letter on the page"
+        + ("; the selected place itself needs no mark." if selected else ".")
+        + " Say a spot is marked on the plan only where its `:place` stands in your answer."
     )
 
 

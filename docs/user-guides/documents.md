@@ -800,7 +800,7 @@ the keyboard, the thread takes the focus; closed, the focus goes back to the
 pin. The bar under the document carries two
 words. **Anmerkung** takes a pin in hand: press where it goes and write. The
 draft is one field: the first @ names who has it next, the line under it says
-so („Sie → Anna Berger · einarbeiten“; with no @, you keep it), and **Setzen** sets
+so („Sie → Anna Berger · einarbeiten“; with no @, you keep it: „Sie · einarbeiten“), and **Setzen** sets
 it. Where your office measures, **Messen** stands beside it on a computer and a
 tablet, for everyone who may open the document, since it keeps nothing; on a
 DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and a photo or an

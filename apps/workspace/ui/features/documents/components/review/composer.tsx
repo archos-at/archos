@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
-import { ArrowUp, Sparkles } from 'lucide-react'
+import { ArrowUp, Check, Plus, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -63,6 +63,7 @@ export class SendHeldBack extends Error {}
 
 const keepFocusInField = (event: { preventDefault: () => void }): void => event.preventDefault()
 
+const PICKER_EDGE = { top: 8, bottom: 8, left: 0, right: 0 }
 const PICKER_HEIGHT = 'max-h-[min(16rem,var(--radix-popover-content-available-height,16rem))]'
 
 export function Composer({
@@ -340,13 +341,14 @@ export function Composer({
       type="button"
       variant="secondary"
       size="sm"
-      className={cn('h-6 shrink-0 rounded-full px-2 text-xs pointer-coarse:h-11', agentMentioned && 'bg-accent dark:bg-accent')}
+      className={cn('h-6 shrink-0 gap-1 rounded-full ps-1.5 pe-2 text-xs pointer-coarse:h-11 [&_svg]:size-3', agentMentioned && 'bg-selected hover:bg-selected')}
       aria-pressed={agentMentioned}
       title={t('review.piloti.mentionHint')}
       data-testid={`${testId}-mention`}
       onClick={toggleAgent}
     >
-      {`@${agentName}`}
+      {agentMentioned ? <Check aria-hidden /> : <Plus aria-hidden />}
+      <span>{`@${agentName}`}</span>
     </Button>
   ) : null
 
@@ -426,7 +428,7 @@ export function Composer({
           align="start"
           sideOffset={4}
           avoidCollisions
-          collisionPadding={8}
+          collisionPadding={PICKER_EDGE}
           data-testid={`${testId}-picker`}
           className="w-[var(--radix-popover-trigger-width)] border-0 bg-transparent p-0 shadow-none"
           onOpenAutoFocus={keepFocusInField}

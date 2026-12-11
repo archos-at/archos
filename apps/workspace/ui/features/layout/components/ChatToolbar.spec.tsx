@@ -11,6 +11,12 @@ import {
 } from '@/features/chat/lib/conversation-on-server'
 
 let mockSharingState: ResourceSharingState | null = null
+let mockBesidePlan = false
+
+vi.mock('@/features/documents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/documents')>()),
+  useFilePeekBesideChat: () => mockBesidePlan,
+}))
 const mockUseSharing = vi.fn()
 
 vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
@@ -253,6 +259,7 @@ describe('ChatToolbar — sharing surfaces', () => {
     mockIsAuthenticated = true
     mockCurrentSessionId = 'session-1'
     mockSharingState = null
+    mockBesidePlan = false
   })
 
   test('shows nothing collaboration-related when the feature is off (default-deny)', () => {
@@ -326,6 +333,40 @@ describe('ChatToolbar — sharing surfaces', () => {
     expect(desktop).toHaveAttribute('title', 'Project')
     expect(within(phone).getByTestId('chat-audience-name')).not.toHaveClass('@max-sm/chat:sr-only')
     expect(phone).not.toHaveAttribute('title')
+  })
+
+  test('beside a plan on a touch screen „Teilen“ is in the menu at every width, and the audience still names itself', async () => {
+    mockSharingState = { ...SHARED_STATE, entries: [SHARED_STATE.entries[0]] }
+    mockBesidePlan = true
+    const user = userEvent.setup()
+    render(
+      <ChatToolbar
+        sessionTitle="My Session"
+        isCollaborationEnabled
+        conversationId="session-1"
+        currentUserId="u-me"
+      />,
+    )
+
+    expect(screen.getByTestId('share-open').className).toContain('pointer-coarse:hidden')
+    expect(screen.getByTestId('share-open-divider').className).toContain('pointer-coarse:hidden')
+    expect(screen.getByTestId('chat-audience-name')).toHaveTextContent('Only you')
+    await openThreadMenu(user)
+    expect(screen.getByTestId('share-button')).toBeInTheDocument()
+  })
+
+  test('away from a plan „Teilen“ keeps its press in the header on every device', () => {
+    mockSharingState = { ...SHARED_STATE, entries: [SHARED_STATE.entries[0]] }
+    render(
+      <ChatToolbar
+        sessionTitle="My Session"
+        isCollaborationEnabled
+        conversationId="session-1"
+        currentUserId="u-me"
+      />,
+    )
+
+    expect(screen.getByTestId('share-open').className).not.toContain('pointer-coarse:hidden')
   })
 
   test('„Only you“ and „Project“ are one press of one shape, and each says who reads in a sentence on a click', async () => {

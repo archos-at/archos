@@ -132,6 +132,8 @@ describe('AccessOverview — the named exceptions', () => {
     expect(within(block).getByText('Project member', { exact: false })).toBeInTheDocument()
     expect(within(block).getByText('Klaus Berger', { exact: false })).toBeInTheDocument()
     expect(screen.getAllByTestId('access-row')).toHaveLength(1)
+    expect(block).toHaveClass('border')
+    expect(block).not.toHaveClass('bg-muted')
   })
 
   test('a long derived list is bounded and counts the remainder', () => {

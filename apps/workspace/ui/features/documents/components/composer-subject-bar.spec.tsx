@@ -167,6 +167,25 @@ describe('ComposerSubjectBar on one line', () => {
     vi.unstubAllGlobals()
   })
 
+  test('links a project file to the Ablage', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100', shelf: 'project' })
+    const projectBar = await screen.findByTestId('composer-subject-bar')
+    expect(within(projectBar).getByRole('link')).toHaveAttribute('href', '/app/projects/proj-1/files?doc=doc-aufsicht')
+  })
+
+  test('links a file from the office shelf nowhere, since the project’s Ablage does not hold it', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100', shelf: 'office_shelf' })
+    const shelfBar = await screen.findByTestId('composer-subject-bar')
+    expect(within(shelfBar).getByTitle('Aufsicht 1:100')).toBeInTheDocument()
+    expect(within(shelfBar).queryByRole('link')).toBeNull()
+  })
+
+  test('links a restored subject nowhere until its shelf is known', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100' })
+    const bar = await screen.findByTestId('composer-subject-bar')
+    expect(within(bar).queryByRole('link')).toBeNull()
+  })
+
   test('says „Zu“ and the file once, cut in the middle and never wrapping, with ✕ at its end', async () => {
     renderBar({
       resourceType: 'document',

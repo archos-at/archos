@@ -68,7 +68,7 @@ describe('where the @ list of an annotation opens', () => {
     await userEvent.type(field, '@Ber')
     const list = await screen.findByTestId('mention-picker')
 
-    expect(lastPlacement()).toMatchObject({ side: 'bottom', align: 'start', avoidCollisions: true, collisionPadding: 8 })
+    expect(lastPlacement()).toMatchObject({ side: 'bottom', align: 'start', avoidCollisions: true })
     expect(list.className).toContain('max-h-[min(16rem,var(--radix-popover-content-available-height,16rem))]')
     expect(screen.getByTestId('draft-body-picker')).toHaveClass('w-[var(--radix-popover-trigger-width)]')
     expect(container.contains(list)).toBe(false)
@@ -94,6 +94,16 @@ describe('where the @ list of an annotation opens', () => {
 
     expect(placed.anchor.at(-1)).toMatchObject({ virtualRef: card })
     expect(placed.anchor.some((props) => props.asChild)).toBe(false)
+  })
+
+  it('keeps the draft’s own x and width at the screen’s edge, giving way only above and below', async () => {
+    const { field } = renderComposer({ pickerAnchor: createRef<HTMLDivElement>() })
+
+    await userEvent.type(field, '@')
+    await screen.findByTestId('mention-picker')
+
+    expect(lastPlacement()).toMatchObject({ align: 'start', collisionPadding: { top: 8, bottom: 8, left: 0, right: 0 } })
+    expect(screen.getByTestId('draft-body-picker')).toHaveClass('w-[var(--radix-popover-trigger-width)]')
   })
 
   it('closes on Escape and keeps the draft; the next Escape is the draft’s', async () => {

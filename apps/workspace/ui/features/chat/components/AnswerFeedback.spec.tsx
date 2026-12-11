@@ -85,6 +85,17 @@ describe('AnswerFeedback', () => {
       })
     })
 
+    test('a picked thumb takes the picked grey with its glyph in ink, never a solid ink square', async () => {
+      const user = userEvent.setup()
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+
+      await user.click(upThumb())
+
+      expect(upThumb().className).toContain('bg-selected')
+      expect(upThumb().className).toContain('text-foreground')
+      expect(upThumb().className).not.toMatch(/\bbg-foreground\b|\btext-background\b/)
+    })
+
     test('clicking the active thumb again retracts the vote (DELETE)', async () => {
       const user = userEvent.setup()
       render(<AnswerFeedback messageId="msg_1" />)

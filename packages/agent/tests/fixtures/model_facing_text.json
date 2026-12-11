@@ -12384,7 +12384,7 @@
     }
   },
   "tool:chat:canvas__highlight": {
-    "description": "Shows everyone in the document a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg 1,10 m“, when the person asks you to show it to them; a spot your answer names goes in the answer as `:place` instead. Disappears when your answer is finished. Look first with `look`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+    "description": "Shows the others who have the document open a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg 1,10 m“, while you answer; it disappears when your answer is finished. A spot you show the person who asked, „zeig mir die Stelle“ too, goes in the answer as `:place`, which stays on the plan with the answer. Look first with `look`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
     "schema": {
       "properties": {
         "document": {
@@ -12615,7 +12615,7 @@
     }
   },
   "tool:chat:canvas__point": {
-    "description": "Moves your pointer, for everyone in the document, to `page`, `x`, `y`, with a short `label` (at most 80 characters). Disappears when your answer is finished. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
+    "description": "Moves your pointer, for everyone in the document, to `page`, `x`, `y`, with a short `label` (at most 80 characters). Disappears when your answer is finished; a spot your answer shows goes in it as `:place`. Locations are a share of the page as displayed: 0 to 1, origin top left, no pixels. `document` (optional): the file name from the overview, or the id; without it, the document open on the canvas, otherwise this chat's document.",
     "schema": {
       "properties": {
         "document": {

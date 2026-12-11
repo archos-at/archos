@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
-import { lookItemColor } from '@/shared/cards/look'
+import { EVIDENCE_INK } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
 import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
@@ -32,7 +32,7 @@ import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { PlanTool } from './use-plan-marks'
 import type { ViewMeeting } from './view-round'
 
-const CITED_PLACE_TINT = lookItemColor('stored', 'look')
+const CITED_PLACE_TINT = EVIDENCE_INK
 const NO_ROOMS: readonly RoomView[] = []
 
 export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {

@@ -187,7 +187,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                 className={
                   controller.isNote
                     ? 'border-input bg-muted relative overflow-hidden rounded-control border'
-                    : 'border-input bg-input-background relative overflow-hidden rounded-control border'
+                    : 'border-input bg-card relative overflow-hidden rounded-control border'
                 }
               >
                 {/* Answer body — the hero white surface. It fills the top of the card

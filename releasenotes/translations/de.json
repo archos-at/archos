@@ -1084,6 +1084,10 @@
     "de": "Ein Projektdokument, für das eine rechtliche Sperre gilt, lässt sich nicht mehr in den Papierkorb löschen. „Löschen“ sagt, dass das Dokument einer rechtlichen Sperre unterliegt, und es bleibt, wo es ist."
   },
   {
+    "en": "A project file's name in the „Zu …“ bar opens it in the Ablage, whether its peek beside the chat is open or closed, and closing it there keeps the chat asking about it. Before, the Ablage showed its grid with the file folded away.",
+    "de": "Der Name einer Projektdatei in der „Zu …“-Leiste öffnet sie in der Ablage – unabhängig davon, ob ihre Vorschau neben dem Chat geöffnet oder geschlossen ist. Wenn Sie sie dort schließen, fragt der Chat weiterhin danach. Bisher zeigte die Ablage ihr Raster mit der eingeklappten Datei."
+  },
+  {
     "en": "A project link with a mistyped or truncated address now shows the same \"no access\" page as any project you cannot open, instead of a general error page.",
     "de": "Ein Projektlink mit einer falsch eingegebenen oder abgeschnittenen Adresse zeigt jetzt dieselbe Seite „Kein Zugriff“ wie jedes Projekt, das Sie nicht öffnen können, statt einer allgemeinen Fehlerseite."
   },
@@ -1882,6 +1886,10 @@
   {
     "en": "An answer that names which edition of a guideline applies at your site, and since when, is no longer rated low confidence just for that statement. The confidence check now reads the same record of what applies at the site that the answer was written from.",
     "de": "Eine Antwort, die angibt, welche Ausgabe einer Richtlinie an Ihrem Standort gilt und seit wann, wird nicht mehr allein für diese Aussage mit geringer Konfidenz bewertet. Die Konfidenzprüfung greift jetzt auf denselben Datensatz zu, der festhält, was an dem Standort gilt, auf dessen Grundlage die Antwort erstellt wurde."
+  },
+  {
+    "en": "An answer that says a spot is marked on the plan now leaves it there as a lettered place, also when ARCHOS only pointed at it while answering. The places a source was read at, in the preview and in older crops, are drawn in the same ink as the plan's letters instead of green.",
+    "de": "Wenn eine Antwort angibt, dass eine Stelle im Plan markiert ist, wird diese nun als beschrifteter Ort hinterlassen – auch wenn ARCHOS beim Antworten nur darauf gezeigt hat. Die Stellen, an denen eine Quelle gelesen wurde, werden in der Vorschau und in älteren Ausschnitten nun in derselben Farbe wie die Planbeschriftungen statt grün dargestellt."
   },
   {
     "en": "An answer to a question asked by a connected agent, woken by a reply, or still running when you closed the chat now shows its steps after a reload, like an answer you watched arrive. An answer that failed or was handed to a run still shows none.",
@@ -6488,6 +6496,10 @@
     "de": "Die Einstellungsübersicht eines Projekts, dessen Erfassung nie abgeschlossen wurde, zeigt keinen Fehler mehr. Ähnliche abgeschlossene Projekte werden wieder geladen."
   },
   {
+    "en": "The share dialog has white fields on one even spacing and says „Gespeichert · für alle im Projekt sichtbar“ after a change. In an Anmerkung's draft, the @ list keeps the draft's edge, an empty draft reads „Sie · einarbeiten“, and „@ARCHOS“ shows a „+“ or a tick.",
+    "de": "Der Freigabedialog zeigt weiße Felder mit gleichmäßigen Abständen und nach einer Änderung „Gespeichert · für alle im Projekt sichtbar“. Im Entwurf einer Anmerkung bleibt die @-Liste innerhalb des Entwurfs, ein leerer Entwurf zeigt „Sie · einarbeiten“, und bei „@ARCHOS“ erscheint ein „+“ oder ein Häkchen."
+  },
+  {
     "en": "The sidebar entry that opens a conversation is now simply called \"Chat\", on the desktop and on the phone.",
     "de": "Der Sidebar-Eintrag zum Öffnen einer Unterhaltung heißt jetzt am Desktop und am Smartphone einfach „Chat“."
   },
@@ -6538,6 +6550,10 @@
   {
     "en": "The source picker in the message box is hidden for now. Piloti draws on every available source, and the Herleitung still shows which ones it used.",
     "de": "Die Quellenauswahl im Eingabefeld ist vorerst ausgeblendet. Piloti greift auf alle verfügbaren Quellen zu, und die Herleitung zeigt weiterhin, welche es verwendet hat."
+  },
+  {
+    "en": "The source sheet on a touch screen is titled with the source's name and keeps its actions on screen under a long passage. A picked thumb under an answer turns grey instead of a solid black square, and the answer has no grey boxes inside it.",
+    "de": "Das Quellenblatt auf einem Touchscreen trägt den Namen der Quelle als Titel und zeigt seine Aktionen auch unter einer langen Passage weiterhin an. Ein ausgewählter Daumen unter einer Antwort wird grau statt als durchgehend schwarzes Quadrat dargestellt, und die Antwort enthält keine grauen Kästchen."
   },
   {
     "en": "The sources in a Word or PDF export, in a copied or shared answer, and in an answer {productName} hands to another agent are now named by title, edition, clause and page, such as \"OIB-Richtlinie 2, Ausgabe Mai 2023, Pkt. 5.1.1, S. 4\", never by an internal file name.",
@@ -8066,6 +8082,10 @@
   {
     "en": "„Projekt abschließen“ no longer fails for a project whose brief was never filled in.",
     "de": "„Projekt abschließen“ schlägt nicht mehr fehl, wenn das Projektbriefing nie ausgefüllt wurde."
+  },
+  {
+    "en": "„Temporär“ stands beside the glasses in the composer whether the chat is temporary or not. Beside a plan on a tablet, „Teilen“ is always in the chat's „…“ menu.",
+    "de": "„Temporär“ steht im Composer neben dem Brillensymbol, unabhängig davon, ob der Chat temporär ist. Bei einem Plan auf dem Tablet finden Sie „Teilen“ immer im „…“-Menü des Chats."
   },
   {
     "en": "„Zitierbar“ no longer appears on every file. A status shows only when it changes what you can do next: a document still being read, one that failed, or a report Piloti wrote and deliberately kept out of search.",

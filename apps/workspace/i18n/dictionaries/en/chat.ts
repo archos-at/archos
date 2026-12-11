@@ -300,7 +300,6 @@ export const chat = {
     wholeDocument: 'Whole document',
     openAtPage: 'Open at this passage',
     notOpenable: 'No file for this source is available in {productName}.',
-    sheetTitle: 'Source {number}',
     marker: 'Source {number}',
     sheetDescription: 'The cited passage and the way into the document.',
     noInlineViewer:

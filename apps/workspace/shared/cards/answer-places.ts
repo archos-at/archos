@@ -1,3 +1,5 @@
+import { shownSpotLetters } from './look'
+
 export type PlanBox = readonly [x: number, y: number, w: number, h: number]
 
 export interface PlanRevision {
@@ -74,12 +76,13 @@ export function readsOn(revisionId: unknown, answeredAt: Date, revision: PlanRev
 const looksOn = (cards: unknown, documentId: string): Entry[] =>
   entries(cards).filter((card) => card.type === 'look' && isEntry(card.document) && card.document.id === documentId)
 
-function placeOf(item: Entry, documentId: string): AnswerPlace | null {
-  if (item.origin !== 'answer' || (item.frame ?? 'page') !== 'page' || typeof item.page !== 'number') return null
+function placeOf(item: Entry, documentId: string, shown: string | null = null): AnswerPlace | null {
+  const named = item.origin === 'answer'
+  if (!(named || shown) || (item.frame ?? 'page') !== 'page' || typeof item.page !== 'number') return null
   const region = boxOf(item.region)
   const point = region ? null : pointOf(item.point)
   const box = region ?? (point && pointBox(point))
-  return box ? { documentId, letter: letterOf(item), page: item.page, box, point } : null
+  return box ? { documentId, letter: named ? letterOf(item) : shown, page: item.page, box, point } : null
 }
 
 export function answerPlacesOf(cards: unknown, { documentId, answeredAt, revision }: AnswerScope): AnswerPlaces {
@@ -87,9 +90,11 @@ export function answerPlacesOf(cards: unknown, { documentId, answeredAt, revisio
   const framed: AnswerPlace[] = []
   const rings: AnswerRing[] = []
   for (const card of looksOn(cards, documentId)) {
-    for (const item of entries(card.items)) {
+    const items = entries(card.items)
+    const shown = shownSpotLetters(items)
+    for (const [index, item] of items.entries()) {
       if (!readsOn(item.revision_id, answeredAt, revision)) continue
-      const place = placeOf(item, documentId)
+      const place = placeOf(item, documentId, shown[index])
       if (!place) continue
       const { letter } = place
       if (letter === null) framed.push(place)
@@ -134,7 +139,8 @@ export function answerLetters(cards: unknown): ReadonlyMap<string, AnswerLetter>
 export function answerDocumentOf(cards: unknown): string | null {
   for (const card of entries(cards)) {
     if (card.type !== 'look' || !isEntry(card.document) || typeof card.document.id !== 'string') continue
-    if (entries(card.items).some((item) => item.origin === 'answer')) return card.document.id
+    const placed = entries(card.items).some((item) => item.origin === 'answer' || item.origin === 'reference')
+    if (placed) return card.document.id
   }
   return null
 }

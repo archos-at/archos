@@ -20,10 +20,18 @@ describe('DocumentView', () => {
     expect(screen.getByTestId('file-preview-facts')).toHaveTextContent(/1 MB/i)
   })
 
+  it('stands its presses 12 px apart at every width a mouse reaches, so ⓘ and „…“ never touch', () => {
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" onClose={() => {}} onExpand={() => {}} />)
+
+    const header = screen.getByTestId('document-view-header')
+    expect(header).toHaveClass('gap-3')
+    expect(header.className).not.toMatch(/(^|\s)(@max-sm:|@max-xs:)gap-/)
+  })
+
   it('keeps the name and every control inside a view down to 280 px, on touch too: the name truncates, never the controls', () => {
     render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" onClose={() => {}} onExpand={() => {}} />)
 
-    expect(screen.getByTestId('document-view-header')).toHaveClass('@max-sm:gap-1', '@max-sm:pl-3', '@max-xs:gap-0.5', '@max-xs:pr-1')
+    expect(screen.getByTestId('document-view-header')).toHaveClass('@max-sm:pl-3', '@max-xs:pr-1', 'pointer-coarse:@max-sm:gap-1.5')
     expect(screen.getByTestId('document-view-title')).toHaveClass('min-w-20', 'flex-1', '@max-sm:min-w-12')
     expect(screen.getByTestId('document-view-name')).toHaveClass('min-w-0', 'truncate')
     const details = screen.getByRole('button', { name: 'Details' })

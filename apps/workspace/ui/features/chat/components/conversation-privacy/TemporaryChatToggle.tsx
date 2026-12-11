@@ -11,9 +11,7 @@ import { useThreadRole } from '@/shared/collaboration/thread-sharing'
 import { onTemporaryRefused, setConversationTemporary, useTemporarySwitch } from '../../lib/temporary-conversation'
 
 const TEMPORARY_LAYER =
-  'absolute rounded-[calc(var(--radius-control)+var(--temporary-out))] transition-[clip-path,background-color,opacity] duration-base ease-entrance motion-reduce:transition-none ' +
-  '[clip-path:inset(0_0_0_calc(100%-var(--temporary-box)-2*var(--temporary-out))_round_calc(var(--radius-control)+var(--temporary-out)))] ' +
-  'group-data-[state=on]/temporary:[clip-path:inset(0_round_calc(var(--radius-control)+var(--temporary-out)))]'
+  'absolute rounded-[calc(var(--radius-control)+var(--temporary-out))] transition-[background-color,opacity] duration-base ease-entrance motion-reduce:transition-none'
 
 const TEMPORARY_FOCUS = 'opacity-0 group-focus-visible/temporary:opacity-100'
 
@@ -64,29 +62,11 @@ export function TemporaryChatToggleView({
           )}
         />
       </span>
-      <span className="flex h-full items-center px-[calc((var(--temporary-box)-18px)/2)]">
-        <span className="size-[18px] shrink-0" />
-        <span
-          aria-hidden="true"
-          data-testid="temporary-chat-word"
-          data-shown={pressed}
-          className={cn(
-            'ps-1.5 transition-opacity ease-out motion-reduce:transition-none @max-sm:hidden',
-            pressed ? 'opacity-100 delay-(--motion-snap) duration-quick' : 'opacity-0 duration-snap'
-          )}
-        >
+      <span className="flex h-full items-center gap-1.5 px-[calc((var(--temporary-box)-18px)/2)]">
+        <HatGlasses aria-hidden="true" className="size-[18px] shrink-0 @max-sm:hidden" data-testid="temporary-chat-glyph" />
+        <span aria-hidden="true" data-testid="temporary-chat-word">
           {t('temporary.label')}
         </span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          'absolute inset-y-0 start-[calc((var(--temporary-box)-18px)/2)] flex w-[calc(100%-var(--temporary-box))] items-center',
-          'transition-transform duration-base ease-entrance motion-reduce:transition-none',
-          pressed ? 'translate-x-0' : 'translate-x-full'
-        )}
-      >
-        <HatGlasses className="size-[18px]" data-testid="temporary-chat-glyph" />
       </span>
     </Toggle>
   )

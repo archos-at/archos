@@ -116,14 +116,18 @@ interface FilePreviewState {
   mode: FilePreviewMode
   hidden: boolean
   handoff: boolean
+  keepsSubject: boolean
   peekWidth: number
   ownPeekWidth: number
   context: FilePreviewContext
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
+  /** Shows a file in the Ablage; closing it there keeps what the chat asks about. */
+  reveal: (file: FileItem, context: FilePreviewContext) => void
   peek: () => void
   expand: () => void
   hide: () => void
   close: () => void
+  drop: (fileId: string) => void
   beginHandoff: () => void
   endHandoff: () => void
   setPeekWidth: (width: number) => void
@@ -138,6 +142,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   mode: 'modal',
   hidden: false,
   handoff: false,
+  keepsSubject: false,
   peekWidth: FILE_PEEK_WIDTH_DEFAULT,
   ownPeekWidth: FILE_PEEK_WIDTH_DEFAULT,
   context: {},
@@ -147,10 +152,24 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       file,
       mode,
       hidden: false,
+      keepsSubject: false,
       viewerTarget: null,
       peekWidth: mode === 'peek' ? peekWidthFor(file, get().peekWidth) : get().peekWidth,
       context: { ...get().context, ...context },
     }),
+
+  reveal: (file, context) => {
+    const { file: held, viewerTarget } = get()
+    const same = held?.id === file.id
+    set({
+      file: same ? held : file,
+      mode: 'modal',
+      hidden: false,
+      keepsSubject: true,
+      viewerTarget: same ? viewerTarget : null,
+      context: { ...get().context, ...context },
+    })
+  },
 
   beginHandoff: () => {
     if (get().file) set({ handoff: true })
@@ -162,12 +181,12 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     const { file, mode, hidden, peekWidth } = get()
     if (!file) return
     const arriving = mode !== 'peek' || hidden
-    set({ mode: 'peek', hidden: false, peekWidth: arriving ? peekWidthFor(file, peekWidth) : peekWidth })
+    set({ mode: 'peek', hidden: false, keepsSubject: false, peekWidth: arriving ? peekWidthFor(file, peekWidth) : peekWidth })
   },
 
   expand: () => {
     if (!get().file) return
-    set({ mode: 'expanded', hidden: false })
+    set({ mode: 'expanded', hidden: false, keepsSubject: false })
   },
 
   hide: () => {
@@ -175,9 +194,18 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   },
 
   close: () => {
-    const file = get().file
-    set({ file: null, hidden: false, mode: 'modal', handoff: false, viewerTarget: null })
-    clearMatchingComposerSubject(file)
+    const { file, keepsSubject } = get()
+    set({ file: null, hidden: false, mode: 'modal', handoff: false, keepsSubject: false, viewerTarget: null })
+    if (!keepsSubject) clearMatchingComposerSubject(file)
+  },
+
+  drop: (fileId) => {
+    const held = get().file
+    if (held?.id === fileId) {
+      set({ file: null, hidden: false, mode: 'modal', handoff: false, keepsSubject: false, viewerTarget: null })
+    }
+    const chat = useChatStore.getState()
+    if (chat.composerSubject?.resourceId === fileId) chat.setComposerSubject(null)
   },
 
   setPeekWidth: (width) => {

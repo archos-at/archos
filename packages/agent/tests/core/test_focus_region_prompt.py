@@ -82,10 +82,18 @@ class TestWhatItSays:
         assert "the selected place itself needs no mark" in block
         assert "`:place[" not in focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), ["read_file"])
 
-    def test_it_points_the_room_only_when_the_person_asks(self):
+    def test_a_spot_shown_to_the_asker_is_a_place_and_the_pointer_is_for_the_others(self):
         block = focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES)
 
-        assert "`canvas__highlight` or `canvas__point` only when the person asks" in block
+        assert "A spot you show the person goes in the answer as `:place`" in block
+        assert "`canvas__highlight` and `canvas__point` only point the others" in block
+
+    def test_it_claims_a_mark_on_the_plan_only_where_a_place_stands(self):
+        for rendered in (
+            focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), CANVAS_NAMES),
+            _render(focus_file_name="Grundriss_EG.pdf"),
+        ):
+            assert "Say a spot is marked on the plan only where its `:place` stands in your answer." in rendered
 
     def test_an_open_document_without_a_place_asks_for_place_marks_too(self):
         rendered = _render(focus_file_name="Grundriss_EG.pdf")

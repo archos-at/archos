@@ -72,6 +72,21 @@ describe('LookCard', () => {
     expect(screen.queryByRole('button', { name: 'Explanation' })).toBeNull()
   })
 
+  test('letters the spot an answer showed when its text named none, as the plan draws it', () => {
+    render(<LookCard document={DOCUMENT} items={ITEMS} />)
+    const [look, reference] = screen.getAllByTestId('look-item')
+    expect(within(reference!).getByTestId('answer-place')).toHaveAttribute('data-letter', 'A')
+    expect(within(look!).queryByTestId('answer-place')).toBeNull()
+    expect(lookItemPlace(DOCUMENT, ITEMS[1]!, 'A').label).toBe('A')
+  })
+
+  test('sits on the answer’s white with no grey box of its own', () => {
+    render(<LookCard document={DOCUMENT} items={ITEMS} />)
+    const card = screen.getByTestId('look-card')
+    expect(card.tagName).toBe('SECTION')
+    expect(card.className).not.toMatch(/bg-muted|shadow/)
+  })
+
   test('folds the explanation, and opens it on a press: the question, the reading, marked as read', async () => {
     const user = userEvent.setup()
     render(<LookCard document={DOCUMENT} items={ITEMS} />)

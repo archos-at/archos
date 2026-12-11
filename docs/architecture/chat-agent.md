@@ -207,8 +207,10 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   matched by its id (the turn's `focus_document_id`) before its file name, so another document
   with the same file name never takes its place, else on the one document this turn looked at, and only with no document open on the one
   whose page an earlier turn looked at. Any other place lands nowhere, and the client shows
-  its letter as plain text. `canvas__highlight` and `canvas__point` show everyone in the document a spot
-  only when the person asks, so naming a place costs no extra model call.
+  its letter as plain text. A spot shown to the person who asked is named in the answer as
+  `:place`; `canvas__highlight` and `canvas__point` are for the others in the document, and an
+  answer that wrote no `:place` keeps the spots it highlighted as lettered places
+  (`shownSpotLetters`), so „im Plan markiert“ is never empty.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
   typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open
