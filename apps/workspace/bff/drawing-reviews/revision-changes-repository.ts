@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
-import { revisionChanges, type NewRevisionChange, type RevisionChangeRow } from '@/lib/db/schema/revision-changes'
+import type { DbTransaction } from '@/lib/db/executor'
+import { MAX_CHANGES_PER_PAGE, revisionChanges, type NewRevisionChange, type RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'createdAt' | 'updatedAt'>
@@ -11,7 +12,26 @@ export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'co
 const sameChange = (column: AnyPgColumn) =>
   sql`CASE WHEN ${revisionChanges.kind} = excluded.kind AND ${revisionChanges.newerBox} = excluded.newer_box THEN ${column} END`
 
-/** The changes of one page pair as the engine found them this run: each kept by its place in reading order, none twice, none left from a run before. */
+const ofPair = (organizationId: string, comparisonId: string) =>
+  and(eq(revisionChanges.organizationId, organizationId), eq(revisionChanges.comparisonId, comparisonId))
+
+const moveLinkedPastTheEnginesPlaces = (tx: DbTransaction, organizationId: string, comparisonId: string, changes: readonly ChangeValues[], at: Date) =>
+  tx
+    .update(revisionChanges)
+    .set({ foundAt: sql`${revisionChanges.foundAt} + ${MAX_CHANGES_PER_PAGE}`, updatedAt: at })
+    .where(
+      and(
+        ofPair(organizationId, comparisonId),
+        isNotNull(revisionChanges.fromAnnotationId),
+        lt(revisionChanges.foundAt, MAX_CHANGES_PER_PAGE),
+        sql`NOT EXISTS (
+          SELECT 1 FROM jsonb_to_recordset(${JSON.stringify(changes.map(({ foundAt, kind, newerBox }) => ({ found_at: foundAt, kind, newer_box: newerBox })))}::jsonb)
+            AS found(found_at integer, kind text, newer_box jsonb)
+          WHERE found.found_at = ${revisionChanges.foundAt} AND found.kind = ${revisionChanges.kind} AND found.newer_box = ${revisionChanges.newerBox})`
+      )
+    )
+
+/** The changes of one page pair as the engine found them this run: each kept by its place in reading order, none twice, none left from a run before; an Anmerkung's change this run no longer finds at its place moves past the engine's places, never lost. */
 export async function saveChanges(
   organizationId: string,
   comparisonId: string,
@@ -20,11 +40,12 @@ export async function saveChanges(
 ): Promise<number> {
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
+      await moveLinkedPastTheEnginesPlaces(tx, organizationId, comparisonId, changes, at)
       const stale = and(
-        eq(revisionChanges.organizationId, organizationId),
-        eq(revisionChanges.comparisonId, comparisonId),
-        notInArray(revisionChanges.foundAt, changes.map((change) => change.foundAt)),
-        isNull(revisionChanges.fromAnnotationId)
+        ofPair(organizationId, comparisonId),
+        lt(revisionChanges.foundAt, MAX_CHANGES_PER_PAGE),
+        isNull(revisionChanges.fromAnnotationId),
+        notInArray(revisionChanges.foundAt, changes.map((change) => change.foundAt))
       )
       await tx.delete(revisionChanges).where(stale)
       if (changes.length === 0) return 0
