@@ -11,10 +11,7 @@ import { useMailThreadOfDocument } from './use-mail-thread-of-document'
 export interface MailThreadRailInput {
   projectId: string | undefined
   file: { id: string; filename: string; tags?: readonly string[] | null }
-  peeking: boolean
-  reader: boolean
-  setPeekView: (view: 'details') => void
-  setDetailsOpen: (open: boolean) => void
+  openDetails: () => void
 }
 
 export interface MailThreadRail {
@@ -24,7 +21,7 @@ export interface MailThreadRail {
   mailFocus: { entryId: string } | undefined
 }
 
-export function useMailThreadRail({ projectId, file, peeking, reader, setPeekView, setDetailsOpen }: MailThreadRailInput): MailThreadRail {
+export function useMailThreadRail({ projectId, file, openDetails }: MailThreadRailInput): MailThreadRail {
   const mailThread = useMailThreadOfDocument(projectId, file, mailThreadClient)
   const [railView, setRailView] = useState<RailView>('mail')
   useEffect(() => {
@@ -36,8 +33,7 @@ export function useMailThreadRail({ projectId, file, peeking, reader, setPeekVie
   useEffect(() => {
     if (!mailThread || !mailEntryParam) return
     setRailView('mail')
-    if (peeking) setPeekView('details')
-    if (reader) setDetailsOpen(true)
-  }, [mailThread, mailEntryParam, peeking, reader, setPeekView, setDetailsOpen])
+    openDetails()
+  }, [mailThread, mailEntryParam, openDetails])
   return { mailThread, railView, setRailView, mailFocus }
 }

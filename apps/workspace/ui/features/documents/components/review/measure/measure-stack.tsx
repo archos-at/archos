@@ -7,14 +7,14 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DetectedRoom } from '@/lib/drawing-tape/wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import type { StripMode } from '../../../hooks/use-sheet-tape'
+import { closesShape, type StripMode } from '../../../hooks/use-sheet-tape'
 import { DetectedRoomsPanel } from './detected-rooms-panel'
 import { MeasureModeStrip } from './measure-mode-strip'
 
 const step = (tape: DocumentReview['tape']): 'start' | 'next' | 'close' => {
   const placed = tape.phase === 'placing' ? tape.points.length : 0
   if (placed === 0) return 'start'
-  return tape.mode === 'area' && placed >= 3 ? 'close' : 'next'
+  return closesShape(tape.mode, placed) ? 'close' : 'next'
 }
 
 export function MeasureStack({
@@ -45,7 +45,7 @@ export function MeasureStack({
     if (on) load(shownPage)
   }, [on, load, shownPage])
   useEffect(() => {
-    if (on && counting) setMode('distance')
+    if (on && counting) setMode('drawn')
   }, [on, counting, setMode])
   const wanted = on && Boolean(rooms?.wanted)
   const detect = rooms?.detect

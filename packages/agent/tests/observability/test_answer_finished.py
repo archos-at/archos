@@ -3,8 +3,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from agent.common.wire_v2 import HeartbeatBody
+from agent.common.wire_v2 import HeartbeatValue
 from agent.common.wire_v2 import RunErrorBody
 from agent.common.wire_v2 import RunFinishedBody
+from agent.common.wire_v2 import RunStartedBody
+from agent.common.wire_v2 import StepStartedBody
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import TurnTrigger
 from agent.observability import answer_finished
@@ -37,7 +41,7 @@ def _properties(terminal, effort=None) -> dict:
         (True, "agent_consult", "platform", "ui", TurnOrigin(None, None, "agent_consult")),
         (True, "thread_reply", None, None, TurnOrigin("event", "ui", "thread_reply")),
         (True, "assigned", None, None, TurnOrigin("event", "ui", "assigned")),
-        (True, "new_document", None, None, TurnOrigin("event", "system", "new_document")),
+        (True, "plan_check", None, None, TurnOrigin("event", "system", "plan_check")),
         (True, None, None, None, TurnOrigin(None, None, None)),
     ],
 )
@@ -70,6 +74,8 @@ def _turn(terminal, **over) -> SimpleNamespace:
         "reasoning_effort": None,
         "asker_subject": "user_1",
         "organization_id": "org_1",
+        "focus": None,
+        "first_sign_ms": None,
     }
     return SimpleNamespace(**{**fields, **over})
 
@@ -90,3 +96,34 @@ def test_the_report_never_raises(monkeypatch, caplog):
     monkeypatch.setattr(posthog_client, "capture", broken)
     answer_finished.report_turn_finished(_turn(_finished("answered")))
     assert "answer_finished for turn t1 was not sent" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("message", "focus"),
+    [
+        (SimpleNamespace(focus_region=object(), focus_document_id="d1", focus_file_name="EG.pdf"), "region"),
+        (SimpleNamespace(focus_region=None, focus_document_id="d1", focus_file_name=None), "document"),
+        (SimpleNamespace(focus_region=None, focus_document_id=None, focus_file_name="EG.pdf"), "document"),
+        (SimpleNamespace(focus_region=None, focus_document_id=None, focus_file_name=None), None),
+    ],
+)
+def test_the_focus_says_whether_a_place_or_a_document_was_asked_about(message, focus):
+    assert answer_finished.focus_of(message) == focus
+
+
+def test_a_document_question_reports_its_focus_and_its_first_sign(monkeypatch):
+    sent = []
+    monkeypatch.setattr(posthog_client, "capture", lambda event, **kw: sent.append(kw["properties"]) or True)
+    answer_finished.report_turn_finished(_turn(_finished("answered"), focus="region", first_sign_ms=640))
+    answer_finished.report_turn_finished(_turn(_finished("answered")))
+    asked, typed = sent
+    assert (asked["focus"], asked["first_sign_ms"]) == ("region", 640)
+    assert "focus" not in typed and "first_sign_ms" not in typed
+
+
+def test_only_work_the_asker_can_see_is_a_first_sign():
+    step = StepStartedBody(step={"kind": "status", "id": "s1", "slot": "synthesis"})
+    assert answer_finished.is_sign_of_work(step)
+    assert not answer_finished.is_sign_of_work(RunStartedBody(message_id="m1"))
+    assert not answer_finished.is_sign_of_work(HeartbeatBody(value=HeartbeatValue(every_ms=20_000)))
+    assert not answer_finished.is_sign_of_work(_finished("answered"))
