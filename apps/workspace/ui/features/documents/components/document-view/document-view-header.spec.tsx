@@ -25,7 +25,7 @@ describe('DocumentView', () => {
 
     expect(screen.getByTestId('document-view-header')).toHaveClass('@max-xs:gap-1', '@max-xs:pr-2', '@max-xs:pl-3')
     expect(screen.getByTestId('document-view-title')).toHaveClass('min-w-20', 'flex-1')
-    expect(screen.getByTestId('document-view-name')).toHaveClass('min-w-0', 'flex-1', 'truncate')
+    expect(screen.getByTestId('document-view-name')).toHaveClass('min-w-0', 'truncate')
     expect(screen.getByTestId('document-view-details-toggle')).toHaveClass('shrink-0', '@max-xs:px-2')
     for (const control of ['document-view-expand', 'document-view-close']) {
       expect(screen.getByTestId(control)).toHaveClass('shrink-0')

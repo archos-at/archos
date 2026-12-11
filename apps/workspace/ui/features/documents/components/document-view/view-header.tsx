@@ -66,7 +66,7 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
         )}
         <h2
           data-testid="document-view-name"
-          className="text-foreground min-w-0 flex-1 truncate text-sm font-medium"
+          className="text-foreground min-w-0 truncate text-sm font-medium"
           title={actions.isRenamed ? `${actions.name}\n${file.filename}` : actions.name}
         >
           {actions.name}
