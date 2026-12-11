@@ -817,8 +817,10 @@ Nothing else keeps a measurement. A „≈“ before the value, and the one line
 „Maßstab prüfen“ above the plan, say the scale is in doubt; the line shows the
 page's scale and sets it from a length you know.
 
-**The rooms of a drawing are read when its page opens.** Nothing needs pressing,
-and a PDF that holds no drawing is not read for rooms. Rest the pointer on a room and its name and area stand in it. A click (on a
+**The rooms of a drawing are read when its page opens.** Nothing needs pressing.
+A PDF whose reading found no drawing is not read for rooms. Until a reading has
+named what a PDF holds, its name or tag decides, so a PDF named as a plan is
+read for rooms even if it holds only text. Rest the pointer on a room and its name and area stand in it. A click (on a
 tablet or phone, a tap) opens the room's card and shows its corners; on a narrow
 view the card rises from the bottom of the document, inside it. Whoever may edit
 the document drags a corner to where the wall really is, or moves it with the

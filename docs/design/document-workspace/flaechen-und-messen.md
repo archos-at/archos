@@ -119,7 +119,8 @@ the building's dimensions but fails this, so its scale is read again. „Wie gem
 Bezugsmaße unverändert“. This amends ADR-0183's „no carry“.
 
 **Reading.** Rooms are read when the page of a drawing opens (its read content
-includes a drawing, or, before any reading, its name says it is a plan), the
+includes a drawing, or, while no reading has named what it holds, its name or
+tag says it is a plan), the
 first time anyone opens it, and a new Fassung of a document with rooms is read
 on arrival. A PDF whose reading found no drawing is never read for rooms: the
 view does not ask, and the BFF refuses with `not-a-drawing`. The page read first
