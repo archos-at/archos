@@ -8,8 +8,11 @@ import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import { readDocumentLocus } from '../../lib/document-locus'
 import { hrefWithParams, readReviewParams, setReviewParams, type ReviewParams } from '../../lib/open-review'
 import { tapeInHand } from '../review/measure/measure-keys'
+import { useDraftWritten } from '../review/thread-card/draft-written'
 
 export type PlanTool = 'point' | 'measure' | 'room' | 'ask'
+/** Where a step back was asked for: on the plan, or in the empty chat field beside it, which leaves a written draft alone. */
+export type StepFrom = 'plan' | 'chat'
 
 const keyOf = (link: Pick<ReviewParams, 'annotationId' | 'tool' | 'spot'>): string =>
   [link.annotationId, link.tool, link.spot && `${link.spot.page}:${link.spot.x}:${link.spot.y}`].join('|')
@@ -28,7 +31,7 @@ export interface PlanMarks {
   look: (spot: Omit<PlanFocus, 'key'>, key: string) => void
   arm: (tool: PlanTool) => void
   inHand: PlanTool | null
-  stepBack: () => boolean
+  stepBack: (from?: StepFrom) => boolean
   measureKey: (key: string) => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
   linkedMark: string | null
@@ -94,15 +97,17 @@ export function usePlanMarks({
   )
 
   const { setting, back } = calibration
-  const stepBack = useCallback((): boolean => {
+  const written = useDraftWritten(documentId)
+  const stepBack = useCallback((from: StepFrom = 'plan'): boolean => {
     if (setting) back()
+    else if (draft && from === 'chat' && (written || Boolean(draft.body?.trim()))) return false
     else if (draft) setDraft(null)
     else if (tapeInHand(review)) clear()
     else if (tool !== 'select') setTool('select')
     else if (selectedId && annotations.some((annotation) => annotation.id === selectedId)) select(null)
     else return false
     return true
-  }, [annotations, back, clear, draft, review, select, selectedId, setDraft, setTool, setting, tool])
+  }, [annotations, back, clear, draft, review, select, selectedId, setDraft, setTool, setting, tool, written])
 
   const measureKey = useCallback(
     (key: string): boolean => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
@@ -282,6 +282,39 @@ describe('Escape from the empty chat beside the plan', () => {
     act(() => useFilePreviewStore.setState({ hidden: true }))
     expect(canvasBeside()).toBeNull()
     expect(canvasStepBack()).toBe(false)
+  })
+
+  it('leaves an Anmerkung with words in it standing, so a press meant for the chat loses no writing', async () => {
+    serve()
+    chatWith([])
+    besideTheChat()
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(within(await screen.findByTestId('plan-frame-offer')).getByRole('button', { name: 'Annotation' }))
+    const sheet = await screen.findByTestId('review-card-sheet')
+    fireEvent.change(within(sheet).getByTestId('review-draft-body'), { target: { value: 'Brüstung prüfen' } })
+
+    let stepped = true
+    act(() => {
+      stepped = canvasStepBack()
+    })
+    expect(stepped).toBe(false)
+    expect(within(screen.getByTestId('review-card-sheet')).getByTestId('review-draft-body')).toHaveValue('Brüstung prüfen')
+  })
+
+  it('still lays down an Anmerkung nobody has written in yet', async () => {
+    serve()
+    chatWith([])
+    besideTheChat()
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(within(await screen.findByTestId('plan-frame-offer')).getByRole('button', { name: 'Annotation' }))
+    await screen.findByTestId('review-draft-body')
+
+    let stepped = false
+    act(() => {
+      stepped = canvasStepBack()
+    })
+    expect(stepped).toBe(true)
+    expect(screen.queryByTestId('review-draft-body')).toBeNull()
   })
 })
 

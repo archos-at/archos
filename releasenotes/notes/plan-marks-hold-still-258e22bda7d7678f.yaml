@@ -6,3 +6,5 @@ fixes:
     On a plan page with no scale, „Messen“ now says „Kein Maßstab gefunden“ and where to set one, instead of asking for a point a click would not set. A screen reader now hears each line the tool in hand says.
   - >
     A change label no longer moves by a pixel when its change opens, and with a mouse it takes only clicks on itself. A Brandschutz change's red label and the count on a „△“ are now as legible in dark mode as in light.
+  - >
+    Escape in the empty chat beside a plan no longer throws away an Anmerkung you have started writing. Opening an older Fassung with „Fragen“ in hand now puts it down, so a frame drawn there no longer starts a question that would be refused.

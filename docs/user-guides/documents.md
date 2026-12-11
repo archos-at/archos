@@ -729,7 +729,8 @@ that lands as the next revision of this drawing, whatever its name.
 viewing Revision 2, issued 6 Nov. Current is Revision 4.“) with **Go to
 Revision 4**. Annotate is off („Annotate only on the current revision“), and so
 is asking: **Fragen** at a frame and in the bar says „Asking works on the current
-revision“, because ARCHOS reads the current one. Measuring still works. The list shows the review of that time and nothing to act
+revision“, because ARCHOS reads the current one; with **Fragen** in hand, the
+plan goes back to selecting. Measuring still works. The list shows the review of that time and nothing to act
 on: the items raised on that revision, and those still open from before, as
 they stood once the next revision had dealt with them. A closed one shows a
 check and says in which revision it closed („No. 1 · closed in Revision 3“).
@@ -880,7 +881,8 @@ stays on the plan, dashed, with that answer's letters and on the Fassung you
 drew it on, until Escape, a new frame on any plan or a new question. Escape lays a frame down. Each
 Escape lays down one thing you can see, and never closes the document. Beside a
 conversation it works from the chat field too: with the field empty, Escape
-steps the plan back; with text in it, Escape stays with the field. On a touch screen a finger drag moves the plan, so the bar also carries
+steps the plan back, but leaves an annotation you have started writing; with
+text in it, Escape stays with the field. On a touch screen a finger drag moves the plan, so the bar also carries
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 

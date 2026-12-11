@@ -24,7 +24,7 @@ import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
-import { usePlanMarks, type PlanTool } from './use-plan-marks'
+import { usePlanMarks, type PlanTool, type StepFrom } from './use-plan-marks'
 import { usePlanChanges } from './use-plan-changes'
 import { useRevisionQuestion } from './link-question-line'
 import { usePlanRooms } from './use-plan-rooms'
@@ -358,7 +358,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const { stepBack: frameStepBack, dropHeld } = frame
   const { stepBack: modelStepBack, openTool } = model
   const { stepBack: roomsStepBack } = rooms
-  const stepBack = useCallback((): boolean => {
+  const stepBack = useCallback((from?: StepFrom): boolean => {
     const inDetails = focusInDetails()
     if (detailsOpen && !calibration.setting && (narrow || inDetails)) {
       if (inDetails) closeDetails()
@@ -366,7 +366,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       return true
     }
     if (narrow && changesStepBack()) return true
-    if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || roomsStepBack() || dropHeld()) return true
+    if (isModel ? modelStepBack() : frameStepBack() || planStepBack(from) || roomsStepBack() || dropHeld()) return true
     if (changesStepBack()) return true
     if (!detailsOpen) return false
     setDetailsOpen(false)

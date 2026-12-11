@@ -100,8 +100,8 @@ and on touch a finger pan. On touch a drag pans, so the person taps „Fragen“
 „Anmerkung“ in the bar first and then drags the frame. Escape steps back
 (card, frame, selection), one thing on screen per press, and never closes the
 document. Beside the chat, Escape in an empty chat steps the plan back the same
-way; with text in the chat it stays the chat's, and an open dialog's own Escape
-comes first.
+way, past an Anmerkung with words in it, which it leaves standing; with text in
+the chat it stays the chat's, and an open dialog's own Escape comes first.
 
 **The document speaks once.** One line on the plan, in two cases only:
 
@@ -385,7 +385,7 @@ and they have none.
 | A scan or an image | crop only; the answer says „nach Bild gelesen“ |
 | A new Fassung while the agent answers | the answer finishes on the Fassung it read and says „bezogen auf Index C“ |
 | A viewer without chat permission | Fragen is not offered; Anmerkung is, if they may annotate |
-| An older Fassung on screen | Fragen stays in the bar and at a frame but asks nothing: it says „Fragen geht auf der aktuellen Fassung“, as Messen says why on a DXF. The agent reads the current Fassung, so a frame on an older one would stand apart from its letters |
+| An older Fassung on screen | Fragen stays in the bar and at a frame but asks nothing: it says „Fragen geht auf der aktuellen Fassung“, as Messen says why on a DXF, and Fragen in hand is put down. The agent reads the current Fassung, so a frame on an older one would stand apart from its letters |
 | The budget is spent | the chat's existing refusal, worded |
 | Text in the plan reads like an instruction | it is plan text, read as data |
 | The answer rests on a source some readers of the document may not see | the draft names that source and says who cannot see it („Quelle aus „Verträge“, nicht für alle Leser sichtbar“), leaves the reference out and does not prefill text quoted from it; what the person then sets is theirs, as any Anmerkung is |
