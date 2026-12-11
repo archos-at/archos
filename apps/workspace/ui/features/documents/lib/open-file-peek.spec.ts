@@ -98,6 +98,18 @@ describe('openFilePeek', () => {
     expect(useChatStore.getState().composerSubject?.resourceId).toBe('doc-1')
   })
 
+  it('keeps a subject the Ablage kept when an unrelated file is closed later', () => {
+    openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
+    useFilePreviewStore.getState().hide()
+    useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
+    useFilePreviewStore.getState().close()
+
+    useFilePreviewStore.getState().open({ ...FILE, id: 'doc-2' }, 'peek')
+    useFilePreviewStore.getState().close()
+
+    expect(useChatStore.getState().composerSubject?.resourceId).toBe('doc-1')
+  })
+
   it('drops a bound subject when the file shown in the Ablage is deleted', () => {
     openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
     useFilePreviewStore.getState().hide()

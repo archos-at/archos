@@ -84,7 +84,7 @@ export function ComposerSubjectBar({
 
   const name = subject?.title?.trim() || t('assignment.thisFile')
   const href =
-    subject && projectId && (subject.shelf ?? 'project') === 'project'
+    subject && projectId && subject.shelf === 'project'
       ? documentFilesHref(projectId, subject.resourceId)
       : null
   const hint = t('assignment.subjectHint')

@@ -180,6 +180,12 @@ describe('ComposerSubjectBar on one line', () => {
     expect(within(shelfBar).queryByRole('link')).toBeNull()
   })
 
+  test('links a restored subject nowhere until its shelf is known', async () => {
+    renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100' })
+    const bar = await screen.findByTestId('composer-subject-bar')
+    expect(within(bar).queryByRole('link')).toBeNull()
+  })
+
   test('says „Zu“ and the file once, cut in the middle and never wrapping, with ✕ at its end', async () => {
     renderBar({
       resourceType: 'document',
