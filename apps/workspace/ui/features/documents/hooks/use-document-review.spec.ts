@@ -127,7 +127,7 @@ describe('the review', () => {
     await waitFor(() => expect(result.current.load).toBe('ready'))
     let saved: Promise<unknown> = Promise.resolve()
     act(() => {
-      saved = result.current.create({ body: 'Auf Dokument A' }, { page: 1, shape: 'pin', x: 0.4, y: 0.4, w: null, h: null })
+      saved = result.current.create({ kind: 'defect', body: 'Auf Dokument A' }, { page: 1, shape: 'pin', x: 0.4, y: 0.4, w: null, h: null })
     })
 
     rerender({ id: 'doc_2' })
