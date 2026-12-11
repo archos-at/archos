@@ -6,6 +6,7 @@ import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
 import { revisionName, type RevisionName } from '../../lib/revision-change-list'
 import type { PlanChanges } from './use-plan-changes'
 
@@ -44,4 +45,10 @@ export function useComparedNames({
     ),
     older: words(revisionName(indexOf(olderSheet) ?? summary.declared.before, olderNumber)),
   }
+}
+
+/** The Index printed on the document that replaced this one, read from that document's own Fassungen. */
+export function useNewerIndex(documentId: string | null): string | null {
+  const { revisions } = useSheetRevisions(documentId ?? '', { enabled: documentId !== null })
+  return documentId === null ? null : indexOf(revisions?.find((revision) => revision.current))
 }

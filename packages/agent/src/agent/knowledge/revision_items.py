@@ -11,6 +11,8 @@ from typing import Any
 from typing import Literal
 
 from agent.drawings import sheet_diff
+from agent.drawings.sheet_figures import is_area
+from agent.drawings.sheet_figures import room_stamps
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
@@ -49,6 +51,7 @@ AREA_NAME = re.compile(
     r"|corridor|stair|stairs|staircase|stairwell|lobby|core|landing|foyer|flur|gang|stiege|stiegenhaus|treppenhaus)$",
     re.IGNORECASE,
 )
+ROOM_NUMBER = re.compile(r"^[A-Z]{0,2}\d+(?:[.\-/]\d+)*[a-z]?\s+(?=\S)")
 
 
 @dataclass(frozen=True)
@@ -101,15 +104,34 @@ def why_not_aligned(older: Sheet, newer: Sheet, found: sheet_diff.NotAligned) ->
     return reasons
 
 
+def _stamp_name(sheet: Sheet, block: Sequence[int]) -> tuple[Point, str] | None:
+    for index in block:
+        figure = sheet.figures[index]
+        line = " ".join(figure.text.split())
+        if is_area(figure) or not any(char.isalpha() for char in line):
+            continue
+        return figure.centre, ROOM_NUMBER.sub("", line)
+    return None
+
+
+def area_names(sheet: Sheet) -> list[tuple[Point, str]]:
+    """Every name a change can be placed by: a room stamp's name, a unit's, a corridor's or a stair's."""
+    kept = sheet.memo.get("area_names")
+    if kept is None:
+        stamps = [named for block in room_stamps(sheet.figures) if (named := _stamp_name(sheet, block)) is not None]
+        spaces = [
+            (figure.centre, " ".join(figure.text.split()))
+            for figure in sheet.figures
+            if AREA_NAME.match(" ".join(figure.text.split()))
+        ]
+        kept = sheet.memo["area_names"] = stamps + spaces
+    return kept
+
+
 def area_of(sheet: Sheet, box: Box) -> str | None:
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     reach = AREA_REACH_SHARE * math.hypot(sheet.width_pt, sheet.height_pt)
-    named = [
-        (math.hypot(figure.centre[0] - cx, figure.centre[1] - cy), " ".join(figure.text.split()))
-        for figure in sheet.figures
-        if AREA_NAME.match(" ".join(figure.text.split()))
-    ]
-    near = [entry for entry in named if entry[0] <= reach]
+    near = [(distance, name) for (x, y), name in area_names(sheet) if (distance := math.hypot(x - cx, y - cy)) <= reach]
     if not near:
         return None
     return inert(min(near)[1], MAX_AREA) or None

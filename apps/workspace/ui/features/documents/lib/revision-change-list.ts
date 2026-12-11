@@ -51,6 +51,9 @@ export function changePages(response: Pick<RevisionChangesResponse, 'comparisons
     })
 }
 
+export const unassessed = (change: Pick<ChangeView, 'wordsBy' | 'figures' | 'kind'>): boolean =>
+  change.wordsBy === 'rule' && change.figures.length === 0 && (change.kind === 'added' || change.kind === 'removed' || change.kind === 'changed')
+
 export const listedChanges = (pages: readonly ChangePage[]): ChangeView[] => pages.flatMap((page) => page.changes)
 
 export const marksOn = (pages: readonly ChangePage[], page: number): ChangeView[] =>

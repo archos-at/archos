@@ -436,8 +436,9 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   (`PlanMeasure`), while the scale is in doubt and a value shows, or the page
   has none, and with it „≈“ before the value. The pins are live: a press opens the thread
   beside the pin, or from the bottom on a narrow view, and Escape steps back
-  one thing at a time. The header keeps its one shape; comparing Fassungen
-  stays the „Ersetzt … · Änderungen zeigen“ row under it. Preview:
+  one thing at a time. The header keeps its one shape; what a new Fassung
+  changed is the Index chip on the plan and its one row in Details, in the
+  chip's words („△ Index C · 3 Änderungen“). Preview:
   `/dev/drawing-tape?variant=preview`.
 
 ## The card of a document that is still being read

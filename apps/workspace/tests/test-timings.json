@@ -2061,7 +2061,6 @@
   "ui/features/documents/components/review/sheet/use-sheet-screen.spec.tsx": 406,
   "ui/features/documents/components/review/thread-card/site-photo-lines.spec.tsx": 528,
   "ui/features/documents/components/revision-badge.spec.tsx": 495,
-  "ui/features/documents/components/revision-compare-row.spec.tsx": 267,
   "ui/features/documents/components/revision-compare/aligned-transform.spec.ts": 158,
   "ui/features/documents/components/revision-compare/lib/compare-analytics.spec.ts": 24,
   "ui/features/documents/components/revision-compare/lib/compare-kind.spec.ts": 20,

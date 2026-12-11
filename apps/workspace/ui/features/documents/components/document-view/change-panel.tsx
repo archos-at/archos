@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
@@ -9,7 +10,7 @@ import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { askedBy, foundNoChange, POINTS_HELP, type ChangePage } from '../../lib/revision-change-list'
+import { askedBy, foundNoChange, POINTS_HELP, unassessed, type ChangePage } from '../../lib/revision-change-list'
 import { AlignByPointsDialog } from '../review/revision-changes/align-by-points-dialog'
 import { useReasonWords } from '../review/revision-changes/reason-words'
 import { openPageSource } from '../revision-compare/lib/page-source'
@@ -58,7 +59,8 @@ export function ChangePanel({
   )
   if (!changes.open) return null
   const { summary, pages } = changes
-  const heading = names.newer ? t('list.title', { name: names.newer }) : t('list.titlePlain')
+  const count = summary.state === 'compared' && summary.changes > 0 ? t('chip.changes', { count: summary.changes }) : null
+  const heading = [names.newer, count].filter(Boolean).join(' · ') || t('list.titlePlain')
   const sub = names.older ? t('list.comparedWith', { name: names.older }) : t('list.comparedWithPlain')
   const answers = review.revisionChanges.changes?.answers ?? []
   return (
@@ -225,7 +227,17 @@ function ChangeRow({
           opened && 'bg-desk'
         )}
       >
-        <span className="text-foreground min-w-0 flex-1">{change.words}</span>
+        <span aria-hidden className="text-muted-foreground shrink-0" data-testid="change-list-triangle">
+          {t('mark.short')}
+        </span>
+        <span className="text-foreground min-w-0 flex-1">
+          {change.words}
+          {unassessed(change) && (
+            <span className="text-muted-foreground block text-xs" data-testid="change-list-by-rule">
+              {t('list.byRule')}
+            </span>
+          )}
+        </span>
         {change.guard === 'fire_rating' && (
           <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
         )}
@@ -353,9 +365,20 @@ function CarriedFoot({
   )
 }
 
-/** The way to the change list from Details, where the newest Fassung was compared. */
-export function ChangesRow({ changes, className }: { changes: Pick<PlanChanges, 'summary' | 'openList'>; className?: string }): JSX.Element | null {
+/** The way to the change list from Details: one row in the chip's own words, the whole row pressed. */
+export function ChangesRow({
+  changes,
+  file,
+  review,
+  className,
+}: {
+  changes: Pick<PlanChanges, 'summary' | 'openList' | 'pages'>
+  file: Pick<FileItem, 'id' | 'revisionFacts'>
+  review: Pick<DocumentReview, 'revisions' | 'revisionChanges'>
+  className?: string
+}): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
+  const names = useComparedNames({ file, review, changes })
   const { summary } = changes
   if (summary.state === 'none') return null
   const words =
@@ -365,20 +388,22 @@ export function ChangesRow({ changes, className }: { changes: Pick<PlanChanges, 
         ? t('chip.notCompared')
         : t('chip.changes', { count: summary.changes })
   return (
-    <div className={cn('flex items-center gap-3 border-b px-3.5 py-2 @md:px-5', className)} data-testid="document-changes-row">
-      <p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-        {t('details.row')} · {words}
-      </p>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="h-7 shrink-0 pointer-coarse:h-11"
-        onClick={() => changes.openList('details')}
-        data-attr="document-changes-row-open"
-      >
-        {t('chip.openList')}
-      </Button>
-    </div>
+    <button
+      type="button"
+      title={t('chip.openList')}
+      onClick={() => changes.openList('details')}
+      data-testid="document-changes-row"
+      data-attr="document-changes-row-open"
+      className={cn(
+        'hover:bg-desk focus-visible:ring-ring/60 flex w-full items-center gap-2 border-b px-3.5 py-2 text-left outline-none focus-visible:ring-2 pointer-coarse:min-h-11 @md:px-5',
+        className
+      )}
+    >
+      <span aria-hidden className="text-muted-foreground shrink-0 text-sm">
+        {t('mark.short')}
+      </span>
+      <span className="text-foreground min-w-0 flex-1 text-sm">{[names.newer, words].filter(Boolean).join(' · ')}</span>
+      <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
+    </button>
   )
 }

@@ -1340,6 +1340,33 @@ body {
   color: var(--paper-ink-foreground);
 }
 
+/* Changes too close to label apart share one „△“, drawn as a small stack;
+   it is red when it holds a Brandschutz change. */
+.change-mark-fold {
+  --change-ink: var(--paper-ink);
+  box-shadow:
+    1px -1px 0 0 var(--paper-ink-foreground),
+    2px -2px 0 0 color-mix(in oklch, var(--change-ink) 64%, transparent);
+}
+
+.change-mark-fold[data-guard='fire_rating'] {
+  --change-ink: var(--signal-error);
+}
+
+/* A label takes a finger's 44 px on touch; the layout keeps that room free of
+   every other label, pin and patch (change-mark-layout.ts). */
+@media (pointer: coarse) {
+  .change-mark-label::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+  }
+}
+
 .change-ink-before {
   stroke: color-mix(in oklch, var(--paper-ink) 45%, transparent);
 }

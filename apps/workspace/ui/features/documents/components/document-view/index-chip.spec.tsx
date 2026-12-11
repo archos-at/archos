@@ -1,10 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { changePages, comparedSummary } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { IndexChip } from './index-chip'
+
+const readSheetRevisions = vi.hoisted(() => vi.fn<(documentId: string) => Promise<{ revisions: SheetRevision[] }>>())
+vi.mock('@/lib/documents/sheet-revisions-client', () => ({ readSheetRevisions }))
+beforeEach(() => {
+  readSheetRevisions.mockReset()
+})
 
 const sheet = (number: number, code: string | null): SheetRevision =>
   sheetRevision(number, { versionId: `ver-${number}`, current: number === 2, titleBlock: { code, issuedOn: null }, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner' })
@@ -19,9 +25,23 @@ describe('the index chip on a Fassung that is not the newest', () => {
     render(<IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
 
     const chip = screen.getByTestId('document-index-chip')
-    expect(chip).toHaveTextContent('EG · Scale 1:100 · Index A·Index B is newer')
+    expect(chip).toHaveTextContent('EG · Scale 1:100·Index A·Index B is newer')
     fireEvent.click(chip)
     expect(backToCurrent).toHaveBeenCalledTimes(1)
+  })
+
+  it('never shortens its own Index: the sheet and scale give way first, and on a narrow view leave it to the screen reader', () => {
+    const revisions = { shown: sheet(1, 'B'), current: sheet(2, 'C'), isCurrent: false, backToCurrent: vi.fn() }
+    const facts = { title: 'Grundriss Erdgeschoss', scale: '1:100' }
+    render(<IndexChip file={{ id: 'doc-1', revisionFacts: facts, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
+
+    const sheetAndScale = screen.getByTestId('document-index-chip-sheet')
+    expect(sheetAndScale).toHaveTextContent('Grundriss Erdgeschoss · Scale 1:100')
+    expect(sheetAndScale).toHaveClass('truncate', '@max-sm:sr-only')
+    const index = screen.getByTestId('document-index-chip-index')
+    expect(index).toHaveTextContent(/^Index B$/)
+    expect(index).toHaveClass('shrink-0')
+    expect(index).not.toHaveClass('truncate')
   })
 
   it('names a Fassung without a read Index by its number', () => {
@@ -31,7 +51,8 @@ describe('the index chip on a Fassung that is not the newest', () => {
     expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Revision 1·Revision 2 is newer')
   })
 
-  it('on a sheet a newer document replaced, opens that document', () => {
+  it('on a sheet a newer document replaced, names that document\'s Index and opens it', async () => {
+    readSheetRevisions.mockResolvedValue({ revisions: [sheet(2, 'B'), sheet(1, 'A')] })
     const onOpenDocument = vi.fn()
     const revisions = { shown: sheet(2, 'A'), current: sheet(2, 'A'), isCurrent: true, backToCurrent: vi.fn() }
     const revision = { supersededBy: { id: 'doc-newer', filename: 'EG_Index_B.pdf' }, supersedes: [], suggestion: null, changeSummary: null }
@@ -45,9 +66,23 @@ describe('the index chip on a Fassung that is not the newest', () => {
     )
 
     const chip = screen.getByTestId('document-index-chip')
-    expect(chip).toHaveTextContent('EG · Scale 1:100 · Index A·EG_Index_B.pdf is newer')
+    await waitFor(() => expect(chip).toHaveTextContent('EG · Scale 1:100·Index A·Index B is newer'))
+    expect(readSheetRevisions).toHaveBeenCalledWith('doc-newer')
+    expect(chip).not.toHaveTextContent('EG_Index_B.pdf')
     fireEvent.click(chip)
     expect(onOpenDocument).toHaveBeenCalledWith('doc-newer')
+  })
+
+  it('says a newer Fassung is there, without a file name, when that document\'s Index was not read', async () => {
+    readSheetRevisions.mockResolvedValue({ revisions: [sheet(2, null)] })
+    const revisions = { shown: sheet(2, 'B'), current: sheet(2, 'B'), isCurrent: true, backToCurrent: vi.fn() }
+    const revision = { supersededBy: { id: 'doc-newer', filename: 'EG_Grundriss_Index_C.pdf' }, supersedes: [], suggestion: null, changeSummary: null }
+    render(<IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
+
+    await waitFor(() => expect(readSheetRevisions).toHaveBeenCalledWith('doc-newer'))
+    const chip = screen.getByTestId('document-index-chip')
+    await waitFor(() => expect(chip).toHaveTextContent('Index B·newer revision available'))
+    expect(chip).not.toHaveTextContent('.pdf')
   })
 
   it('says nothing on a document that prints no sheet, scale or Index and was never compared', () => {
