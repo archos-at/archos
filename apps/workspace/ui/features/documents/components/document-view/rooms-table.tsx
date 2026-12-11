@@ -27,7 +27,7 @@ const PAGE_NOTES = { failed: 'table.failed', scan: 'table.scan', too_dense: 'tab
 type AreaText = (value: number, doubt: boolean) => string
 
 const anyDoubt = (rooms: PlanRooms) => rooms.pages.some((page) => inDoubt(rooms.doubtOn(page.page)))
-const failedNow = (page: RoomPageView) => page.state === 'failed' && !page.stale
+const failedNow = (page: RoomPageView) => page.state === 'failed'
 
 /** „Räume“ in Details: the count and sum of every page read, each page that failed with „Erneut lesen“, the table behind „Alle Räume“, and „Raum messen“. */
 export function RoomsDetails({
@@ -101,11 +101,11 @@ export function RoomsDetails({
               type="button"
               data-testid="rooms-details-retry"
               data-attr="rooms-details-retry"
-              disabled={rooms.retrying === page.page}
+              disabled={rooms.reading.has(page.page)}
               onClick={() => rooms.retry(page.page)}
               className="text-foreground hover:bg-hover h-7 shrink-0 rounded-full px-2 font-medium disabled:opacity-50 pointer-coarse:h-11"
             >
-              {rooms.retrying === page.page ? t('table.retrying') : t('table.retry')}
+              {rooms.reading.has(page.page) ? t('table.retrying') : t('table.retry')}
             </button>
           </p>
         ))}

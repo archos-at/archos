@@ -7,5 +7,5 @@ improvements:
     while you look at it, and „Erneut lesen“ in Details reads it at once.
 fixes:
   - >
-    A plan opened from a link to a mark, or reopened after another plan, no
-    longer reads the rooms of a page you are not looking at.
+    A plan opened after another one no longer reads the rooms of the page the
+    other one showed, and a link to a page reads that page's rooms first.

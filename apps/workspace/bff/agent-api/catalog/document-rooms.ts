@@ -59,8 +59,8 @@ export const documentRoomOperations = [
     summary: 'Read every room of a page of a PDF drawing',
     description:
       'Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change, or for a failed ' +
-      'page at its `retryAt` (`trigger: retry` reads it now). Returns the page as document-rooms-list does; `scan` or ' +
-      '`too_dense` comes with a `reason`. Refuses `not-a-drawing` for a PDF whose reading found no drawing.',
+      'page at its `retryAt`. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`. ' +
+      'Refuses `not-a-drawing` for a PDF whose reading found no drawing.',
     method: 'POST',
     path: '/api/documents/[id]/rooms/read',
     params: documentParams,

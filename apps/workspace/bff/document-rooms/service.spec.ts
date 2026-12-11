@@ -230,6 +230,18 @@ describe('listing the rooms of a drawing', () => {
     expect(listed.pages[0].rooms).toHaveLength(1)
   })
 
+  it('answers a failed page as due once its scale changed since it failed, which the next read takes up', async () => {
+    const failedAt = new Date('2026-12-11T10:00:00.000Z')
+    vi.mocked(listRoomPages).mockResolvedValue([
+      page({ state: 'failed', calibrations: 'cal-a', readAt: failedAt, retryAt: new Date('2026-12-11T10:30:00.000Z') }),
+    ])
+    vi.mocked(listDrawingCalibrations).mockResolvedValue([{ id: 'cal-b', page: 1, scope: 'page' }] as never)
+    expect((await listRooms(session(), DOC_ID, { page: 1 })).pages).toMatchObject([{ state: 'failed', retryAt: failedAt.toISOString() }])
+
+    vi.mocked(listDrawingCalibrations).mockResolvedValue([{ id: 'cal-a', page: 1, scope: 'page' }] as never)
+    expect((await listRooms(session(), DOC_ID, { page: 1 })).pages).toMatchObject([{ retryAt: '2026-12-11T10:30:00.000Z' }])
+  })
+
   it('counts the rooms of every page read, whichever page one answer lists, in one query for the version', async () => {
     const pages = [
       page(),
@@ -368,6 +380,16 @@ describe('reading the rooms of a page', () => {
     expect(vi.mocked(claimRoomPage).mock.calls[0][1]).toMatchObject({ page: 1, trigger: 'retry' })
     expect(answer.pages).toMatchObject([{ page: 1, state: 'failed', retryAt: '2026-12-11T10:05:00.000Z' }])
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ properties: { trigger: 'retry', outcome: 'failed' } })
+  })
+
+  it('reads an agent’s retry at the agent’s pace, never as a person’s press', async () => {
+    vi.mocked(claimRoomPage).mockResolvedValue({ claimed: true, row: page({ state: 'reading', readAt: null }) })
+    vi.mocked(measureOnReadDocument).mockRejectedValue(new UpstreamError('the engine is away'))
+    vi.mocked(finishRoomPage).mockResolvedValue({ page: page({ state: 'failed' }), rooms: [] })
+    await readRooms({ ...session(), pinnedForTurn: true }, DOC_ID, { page: 1, trigger: 'retry' })
+
+    expect(vi.mocked(claimRoomPage).mock.calls[0][1]).toMatchObject({ page: 1, trigger: 'agent' })
+    expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ properties: { trigger: 'agent' } })
   })
 
   it('marks the page failed and passes on an error it does not expect', async () => {

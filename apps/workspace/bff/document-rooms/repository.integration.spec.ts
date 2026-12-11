@@ -348,7 +348,9 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
     if (fix === 'conflict') throw new Error('the correction conflicted')
     await readPage(2, ['2.01'], '', plan)
     const again = await readPage(2, ['2.01', '2.02'], 'cal-a', plan)
-    await repo.finishRoomPage(plan, (await repo.claimRoomPage(plan, { page: 3, calibrations: '', trigger: 'opened' }, member())).row, AWAY, [])
+    await readPage(3, ['3.01'], '', plan)
+    const failing = await repo.claimRoomPage(plan, { page: 3, calibrations: 'cal-a', trigger: 'scale' }, member())
+    await repo.finishRoomPage(plan, failing.row, AWAY, [])
 
     const listed = await repo.listReadRoomsOfVersion(plan, member())
     expect(listed.map((found) => [found.room.id, found.correction?.id ?? null])).toEqual([
@@ -357,7 +359,14 @@ describe.skipIf(!url)('document rooms against live Postgres', () => {
       [again.rooms[0].id, null],
       [again.rooms[1].id, null],
     ])
-    expect(await repo.listReadRoomsOfVersion(of(ids.held, ids.heldVersion), member())).toEqual([])
+
+    const heldId = await document('Held_OG_Grundriss.pdf', true)
+    const held = of(heldId, await version(heldId))
+    const { rooms } = await readPage(1, ['H.01'], '', held, readers.memberReader(UPLOADER))
+    expect(await repo.listReadRoomsOfVersion(held, member())).toEqual([])
+    expect((await repo.listReadRoomsOfVersion(held, readers.memberReader(UPLOADER))).map((found) => found.room.id)).toEqual([
+      rooms[0].id,
+    ])
   })
 
   it('shows a held document’s rooms only to those the document is not held from', async () => {

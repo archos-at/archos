@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@/test-utils'
-import { BATH, KITCHEN, LIVING, on, open, planWithRooms, room, serve } from './plan-rooms.fixtures'
+import { BATH, failedPage, KITCHEN, LIVING, on, open, planWithRooms, read, room, serve } from './plan-rooms.fixtures'
 
 const capture = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
@@ -69,7 +69,7 @@ describe('„All rooms“', () => {
   })
 
   it('names a page whose reading failed in Details, and „Read again“ reads it at once', async () => {
-    const sent = serve([KITCHEN], { failedOnOpen: true })
+    const sent = serve([KITCHEN], { onOpen: [failedPage(30 * 60_000)] })
     await planWithRooms()
     const panel = await details()
     const line = await within(panel).findByTestId('rooms-details-failed', {}, { timeout: 3000 })
@@ -82,6 +82,32 @@ describe('„All rooms“', () => {
     expect(sent.filter((call) => call.url.endsWith('/rooms/read')).map((call) => call.body)).toEqual([
       { page: 1, trigger: 'retry' },
     ])
+  })
+
+  it('offers „Read again“ for a failed page that still shows the rooms of an earlier scale, and asks nothing before', async () => {
+    const stuck = failedPage(null, { stale: true, rooms: read([LIVING]).rooms })
+    const sent = serve([KITCHEN], { onOpen: [stuck] })
+    await planWithRooms()
+    const panel = await details()
+    const line = await within(panel).findByTestId('rooms-details-failed', {}, { timeout: 3000 })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(sent.filter((call) => call.url.endsWith('/rooms/read'))).toEqual([])
+
+    fireEvent.click(within(line).getByRole('button', { name: 'Read again' }))
+    await waitFor(() => expect(within(panel).queryByTestId('rooms-details-failed')).toBeNull())
+    expect(sent.filter((call) => call.url.endsWith('/rooms/read')).map((call) => call.body)).toEqual([{ page: 1, trigger: 'retry' }])
+  })
+
+  it('holds „Read again“ while the page is being read on its own', async () => {
+    let finish: (value?: unknown) => void = () => {}
+    serve([KITCHEN], { onOpen: [failedPage(-60_000)], readHeld: new Promise((resolve) => (finish = resolve)) })
+    await planWithRooms()
+    const panel = await details()
+    const retry = await within(panel).findByRole('button', { name: 'Reading …' }, { timeout: 3000 })
+    expect(retry).toBeDisabled()
+
+    finish()
+    await waitFor(() => expect(within(panel).queryByTestId('rooms-details-failed')).toBeNull())
   })
 
   it('opens the same table from its row in Details', async () => {

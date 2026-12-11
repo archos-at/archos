@@ -137,7 +137,10 @@ export const roomPageViewSchema = z.object({
   capped: z.boolean(),
   reason: z.string().nullable(),
   readAt: z.string().nullable(),
-  retryAt: z.string().nullable().describe('When a failed page is read again on its own; null when it is not.'),
+  retryAt: z
+    .string()
+    .nullable()
+    .describe('When a failed page is read again on its own, already past once its scale changed since; null when it is not.'),
   rooms: z.array(roomViewSchema).max(MAX_DETECTED_ROOMS),
 })
 export type RoomPageView = z.infer<typeof roomPageViewSchema>
