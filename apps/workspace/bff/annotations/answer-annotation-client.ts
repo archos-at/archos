@@ -28,8 +28,9 @@ export function readAnswerAnnotationDraft(
 }
 
 function answerRequestOf(documentId: string, versionId: string | null, mark: CreateAnnotationRequest): AnswerAnnotationRequest {
-  const { page, shape, x, y, w = null, h = null, kind, body, mentions, title, assigneeUserId, dueOn, photoIds } = mark
+  const { page, shape, x, y, w = null, h = null, kind, body, mentions, title, assigneeUserId, dueOn, photoIds, sharedWith } = mark
   if (shape !== 'point' && shape !== 'region') throw new Error(`An answer is set as a point or a region, not a ${shape}.`)
+  if (sharedWith && sharedWith.length > 0) throw new Error('An answer is set for everyone who may open the document; it shares with no one apart.')
   return {
     documentId,
     ...(versionId ? { versionId } : {}),
@@ -44,7 +45,7 @@ function answerRequestOf(documentId: string, versionId: string | null, mark: Cre
   }
 }
 
-export function createDraftedAnnotation(
+export async function createDraftedAnnotation(
   documentId: string,
   { answer, ...mark }: CreateAnnotationRequest & { answer?: AnswerDraftSource },
   options: WriteOptions = {}

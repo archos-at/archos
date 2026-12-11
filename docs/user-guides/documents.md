@@ -841,9 +841,10 @@ counts something („14 Türen“), each place it found is ringed, dashed where 
 is to check. Beside the answer, **Als Anmerkung** opens a draft on the plan at
 the first place the answer names, or else at the frame you asked about, its
 text the answer's point and sources: edit it, then **Setzen**. When the answer
-names no place, click the spot on the plan. Everyone who may open the document
-sees it; an answer is set once per plan, after which the word names its
-Anmerkung.
+names no place, click the spot on the plan. If an older Fassung is open, the
+draft opens on the current one. Everyone who may open the document sees it, so
+it names no guest; an answer is set once per plan, after which the word names
+its Anmerkung.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

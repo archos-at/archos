@@ -737,8 +737,10 @@ review screen (`DocumentReviewMode`) is the guest's page alone
 reads the shown conversation's look cards for this document through
 `apps/workspace/shared/cards/answer-places.ts`, the parser the BFF's draft reads too: lettered
 `answer` places on the page (never an image the answer looked at) and
-`counts[].rings`, only those read on the Fassung on screen (`planFassungOf`:
+`counts[].rings`, only those read on the Fassung on screen (`planRevisionOf`:
 an item's `revision_id`, else the Fassung current when the answer was given).
+Until the list of Fassungen is known (`listLoading`) it draws nothing and moves
+nowhere; with no list, or a failed one, it draws every place.
 It shows the newest answer or the one a letter was picked in; a new turn lets
 go of the pick (`forgetAnswerPick` in `beginTurn`). `AnswerPlacesLayer` draws
 letters and rings in paper ink, a ring dashed when `unsure`. The plan moves to
@@ -751,16 +753,22 @@ both ways through `features/chat/answer-on-plan.ts`: a letter in the text
 opens its own document beside the chat when it is not shown
 (`documents/open-answer-place.ts`; a toast when it cannot) and brings its place
 into view; a letter on the plan lights the one in the text. „Als Anmerkung“ in
-the answer's actions reads `answer-annotation-draft`, is shown only with
-`canSet`, and names the Anmerkung once `alreadySet`. Pressing it holds the
-draft (`documents/answer-draft.ts`) and opens the document; the view
-(`answer-draft-hold.ts`) opens the DraftCard at the draft's place with its
-text, or, with no place, arms the point tool and gives the held text to the
-draft the next click places. The draft remembers its answer, so Setzen sends
-it to `answer-annotation-create` with the edited text, place and the Fassung on
-screen (`createDraftedAnnotation`), and the card says each refusal in its own
-words (`review.answerDraft.*`); it offers no visibility choice, since there are
-no private Anmerkungen.
+the answer's actions stands wherever the answer letters a place on a document,
+and reads `answer-annotation-draft` fresh on every press, waiting out a 404
+while the agent host is still storing the answer (`readFreshAnswerDraft`): no
+draft is kept, so a refused one is never set again. A reader without `canSet`
+is told why; an answer `alreadySet` names its Anmerkung and opens nothing.
+Otherwise the press holds the draft (`documents/answer-draft.ts`) and opens the
+document; the view (`answer-draft-hold.ts`) goes back to the current Fassung
+when an older one is on screen, then opens the DraftCard at the draft's place
+with its text, or, with no place, arms the point tool and gives the held text to
+the draft the next click places. The draft remembers its answer, so Setzen sends
+it to `answer-annotation-create` with the edited text, place and Fassung
+(`createDraftedAnnotation`), and the card says each refusal in its own words
+(`review.answerDraft.*`, `thread-card/answer-draft-rules.ts`). An Anmerkung from
+an answer is for everyone who may open the document: its draft offers no guest
+to mention and asks to share with no one, and the client refuses a `sharedWith`
+rather than drop it.
 
 ### A reply its author takes back or rewords
 

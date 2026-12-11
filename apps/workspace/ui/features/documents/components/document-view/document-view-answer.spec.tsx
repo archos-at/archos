@@ -132,6 +132,7 @@ describe('„As annotation": the answer as a draft on its plan', () => {
       kind: 'defect',
     })
     expect(await screen.findByText('This answer is already an annotation on this document.')).toBeInTheDocument()
+    expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': 7 })
     expect(screen.queryByText('Someone just changed this annotation. You are seeing the current state now.')).toBeNull()
   })
 

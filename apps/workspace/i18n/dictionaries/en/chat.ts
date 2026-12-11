@@ -278,6 +278,8 @@ export const chat = {
     asAnnotationIsSet: 'Annotation {number}',
     asAnnotationPickPlace: 'Click the spot on the plan where the annotation goes.',
     asAnnotationNotOpened: 'The plan could not be opened.',
+    asAnnotationNotAllowed: 'You may not set annotations on this document.',
+    asAnnotationNotRead: 'The answer could not be read as an annotation. Try again in a moment.',
     placeNotOpened: 'The plan this place is on could not be opened.',
     share: 'Share answer',
     shareTitle: 'Answer from {productName}',

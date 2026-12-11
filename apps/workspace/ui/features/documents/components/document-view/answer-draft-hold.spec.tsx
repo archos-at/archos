@@ -15,8 +15,20 @@ const held = (over: Partial<HeldAnswerDraft> = {}): HeldAnswerDraft => ({
   ...over,
 })
 
+const onCurrent = { isCurrent: true, backToCurrent: vi.fn() }
+
 function reviewWith(tool: ReviewTool, over: Partial<DocumentReview> = {}) {
-  return { load: 'ready', canAnnotate: true, tool, draft: null, setDraft: vi.fn(), setTool: vi.fn(), ...over } as unknown as DocumentReview
+  return {
+    load: 'ready',
+    writable: true,
+    canAnnotate: true,
+    revisions: onCurrent,
+    tool,
+    draft: null,
+    setDraft: vi.fn(),
+    setTool: vi.fn(),
+    ...over,
+  } as unknown as DocumentReview
 }
 
 function mount(review: DocumentReview) {
@@ -71,10 +83,26 @@ describe('an answer held for the plan', () => {
 
   it('is let go on a plan the person may not annotate', () => {
     useHeldAnswerDraft.setState({ held: held({ place: { page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null } }) })
-    const review = reviewWith('select', { canAnnotate: false })
+    const review = reviewWith('select', { writable: false, canAnnotate: false })
     mount(review)
     expect(review.setDraft).not.toHaveBeenCalled()
     expect(useHeldAnswerDraft.getState().held).toBeNull()
+  })
+
+  it('on an older revision, goes back to the current one and opens the draft there instead of letting it go', () => {
+    const place = { page: 1, shape: 'point' as const, x: 0.5, y: 0.5, w: null, h: null }
+    useHeldAnswerDraft.setState({ held: held({ place }) })
+    const older = { isCurrent: false, backToCurrent: vi.fn() }
+    const onOlder = reviewWith('select', { canAnnotate: false, revisions: older } as unknown as Partial<DocumentReview>)
+    const hook = mount(onOlder)
+
+    expect(older.backToCurrent).toHaveBeenCalled()
+    expect(onOlder.setDraft).not.toHaveBeenCalled()
+    expect(useHeldAnswerDraft.getState().held).not.toBeNull()
+
+    const back = reviewWith('select')
+    hook.rerender({ review: back })
+    expect(back.setDraft).toHaveBeenCalledWith({ ...place, body: 'Die Tür bei (A) ist zu schmal.', answer: ANSWER })
   })
 
   it('leaves a held answer for another document alone', () => {

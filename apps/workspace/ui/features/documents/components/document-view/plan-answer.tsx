@@ -43,10 +43,13 @@ export function planRevisionOf(revisions: readonly SheetRevision[] | null, shown
   return { versionId: shown.versionId, from: new Date(shown.uploadedAt), until: next ? new Date(next.uploadedAt) : null }
 }
 
+export const REVISIONS_LOADING = 'loading'
+
 export interface PlanAnswerOptions {
   enabled: boolean
   look: (focus: PlanFocus) => void
-  revision: PlanRevision | null
+  /** The revision on screen; null where there is none to tell, REVISIONS_LOADING until the list is known. */
+  revision: PlanRevision | null | typeof REVISIONS_LOADING
   targeted: boolean
 }
 
@@ -55,7 +58,7 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
   const pointed = useAnswerOnPlan((state) => state.pointed)
   const messages = useChatStore((state) => (enabled ? state.currentConversation?.messages : undefined))
   const answer = useMemo(
-    () => (messages ? shownAnswer(messages, documentId, picked, revision) : null),
+    () => (messages && revision !== REVISIONS_LOADING ? shownAnswer(messages, documentId, picked, revision) : null),
     [messages, documentId, picked, revision]
   )
   const latest = useRef({ answer, targeted })

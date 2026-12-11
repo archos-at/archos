@@ -10,15 +10,17 @@ const draftAt = ({ place, body, answer }: HeldAnswerDraft & { place: NonNullable
 
 export function useAnswerDraftHold(review: DocumentReview, documentId: string): DocumentReview {
   const held = useHeldAnswerDraft((state) => (state.held?.documentId === documentId ? state.held : null))
-  const { load, canAnnotate, setDraft, setTool, tool } = review
+  const { load, writable, revisions, setDraft, setTool, tool } = review
+  const { isCurrent, backToCurrent } = revisions
   const armed = useRef<number | null>(null)
   const pointing = useRef(false)
   const waitsForClick = held !== null && held.place === null && armed.current === held.key
 
   useEffect(() => {
     if (!held || load !== 'ready' || armed.current === held.key) return
+    if (writable && !isCurrent) return backToCurrent()
     armed.current = held.key
-    if (!canAnnotate) dropHeldAnswerDraft()
+    if (!writable) dropHeldAnswerDraft()
     else if (held.place) {
       setDraft(draftAt({ ...held, place: held.place }))
       dropHeldAnswerDraft()
@@ -26,7 +28,7 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
       pointing.current = false
       setTool('point')
     }
-  }, [held, load, canAnnotate, setDraft, setTool])
+  }, [held, load, writable, isCurrent, backToCurrent, setDraft, setTool])
 
   useEffect(() => {
     if (!waitsForClick) return

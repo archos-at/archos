@@ -95,17 +95,53 @@ describe('„As annotation" on an answer about a plan', () => {
     expect(useHeldAnswerDraft.getState().held).toBeNull()
   })
 
-  test('names the annotation the answer already is, and opens no second draft', async () => {
-    serve(200, { draft: draft({ alreadySet: { id: 'a9', number: 7 } }) })
+  test('offers the word from the letters at once, before the answer is stored, and waits out its 404 on the click', async () => {
+    let reads = 0
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      reads += 1
+      return (reads === 1
+        ? { ok: false, status: 404, json: async () => ({ error: 'Not found', code: 'NOT_FOUND' }) }
+        : { ok: true, status: 200, json: async () => ({ draft: draft() }) }) as Response
+    })
+    const user = userEvent.setup()
     render(actions())
 
-    expect(await screen.findByRole('button', { name: 'Annotation 7' })).toBeDisabled()
+    const word = screen.getByRole('button', { name: 'As annotation' })
+    expect(fetch).not.toHaveBeenCalled()
+    await user.click(word)
+
+    await waitFor(() => expect(useHeldAnswerDraft.getState().held).toMatchObject({ documentId: DOC }), { timeout: 3000 })
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
-  test('names the annotation the person just set from the draft', async () => {
-    serve(200, { draft: draft() })
+  test('reads a fresh draft on every click, so a draft refused as version_changed is never set again', async () => {
+    const versions = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => ({ ok: true, status: 200, json: async () => ({ draft: draft({ versionId: versions.shift() }) }) }) as Response
+    )
+    const user = userEvent.setup()
     render(actions())
-    await screen.findByRole('button', { name: 'As annotation' })
+
+    await user.click(screen.getByRole('button', { name: 'As annotation' }))
+    await waitFor(() => expect(useHeldAnswerDraft.getState().held?.answer.versionId).toBe('11111111-1111-4111-8111-111111111111'))
+    await user.click(screen.getByRole('button', { name: 'As annotation' }))
+
+    await waitFor(() => expect(useHeldAnswerDraft.getState().held?.answer.versionId).toBe('22222222-2222-4222-8222-222222222222'))
+  })
+
+  test('names the annotation the answer already is, and opens no second draft', async () => {
+    serve(200, { draft: draft({ alreadySet: { id: 'a9', number: 7 } }) })
+    const user = userEvent.setup()
+    render(actions())
+
+    await user.click(screen.getByRole('button', { name: 'As annotation' }))
+
+    expect(await screen.findByRole('button', { name: 'Annotation 7' })).toBeDisabled()
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+  })
+
+  test('names the annotation the person just set from the draft', () => {
+    render(actions())
 
     act(() => noteAnswerSet('msg-1', DOC, 4))
 
@@ -113,15 +149,17 @@ describe('„As annotation" on an answer about a plan', () => {
   })
 
   test.each([
-    ['may only read the document', 200, { draft: draft({ canSet: false }) }],
-    ['may not read the document', 404, { error: 'Not found', code: 'NOT_FOUND' }],
-    ['may not read the conversation', 403, { error: 'Forbidden', code: 'FORBIDDEN' }],
-  ])('is not offered to a person who %s', async (_who, status, body) => {
-    const fetch = serve(status, body)
+    ['may only read the document', 200, { draft: draft({ canSet: false }) }, 'You may not set annotations on this document.'],
+    ['may not read the conversation', 403, { error: 'Forbidden', code: 'FORBIDDEN' }, 'The answer could not be read as an annotation. Try again in a moment.'],
+  ])('tells a person who %s why, and holds no draft', async (_who, status, body, said) => {
+    serve(status, body)
+    const user = userEvent.setup()
     render(actions())
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith(DRAFT_PATH, { method: 'GET' }))
-    expect(screen.queryByTestId('answer-as-annotation')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'As annotation' }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(said))
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
   })
 
   test('is not offered, nor asked about, for an answer that names no place on a document', () => {

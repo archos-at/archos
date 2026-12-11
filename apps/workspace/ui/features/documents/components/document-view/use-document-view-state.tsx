@@ -29,7 +29,7 @@ import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { usePlanFrame } from './plan-frame'
-import { planRevisionOf, usePlanAnswer } from './plan-answer'
+import { planRevisionOf, REVISIONS_LOADING, usePlanAnswer } from './plan-answer'
 import { useAnswerDraftHold } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { toast } from 'sonner'
@@ -363,8 +363,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
   }, [viewerTargetKey, viewerTargetPage, showPage])
-  const { revisions: sheetRevisions, shown: shownRevision } = review.revisions
-  const answerRevision = useMemo(() => planRevisionOf(sheetRevisions, shownRevision), [sheetRevisions, shownRevision])
+  const { revisions: sheetRevisions, shown: shownRevision, listLoading } = review.revisions
+  const answerRevision = useMemo(
+    () => (listLoading ? REVISIONS_LOADING : planRevisionOf(sheetRevisions, shownRevision)),
+    [listLoading, sheetRevisions, shownRevision]
+  )
   const answer = usePlanAnswer(file.id, {
     enabled: chatHosted,
     look: plan.look,

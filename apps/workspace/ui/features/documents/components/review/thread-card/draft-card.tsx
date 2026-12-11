@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState, type JSX } from 'react'
+import { useCallback, useMemo, useRef, useState, type JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -12,7 +12,7 @@ import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-re
 import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
 import { BallLineView, type Side } from './ball-line'
-import { answerRefusalOf } from './answer-refusal'
+import { answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
 import { useShareMentioned } from './share-mentioned'
 import { ReviewCard, type CardPlacement } from './review-card'
 
@@ -48,6 +48,8 @@ export function DraftCard({
     setWritten(body.trim().length > 0)
     setHolder(holderNamed(mentions))
   }, [])
+  const roundPeople = review.round.review?.people
+  const people = useMemo(() => peopleToMention(roundPeople ?? [], answer !== null), [answer, roundPeople])
   const raiser = review.me && !isGuestId(review.me) ? review.me : null
   const self = raiser ? { userId: raiser, name: review.room.self?.name ?? '' } : null
   return (
@@ -69,17 +71,23 @@ export function DraftCard({
           }}
           onAskAgent={askAgent}
           documentId={review.documentId}
-          round={{ people: review.round.review?.people ?? [], namesAssignee: !holder }}
+          round={{ people, namesAssignee: !holder }}
           onSubmit={async (body, { mentions }) => {
-            const shownTo = await share.confirm(mentions, [])
-            const created = await review.create({
-              kind: 'defect',
-              body,
-              mentions,
-              assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
-              dueOn: null,
-              ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
-            })
+            const shownTo = answer ? [] : await share.confirm(mentions, [])
+            const created = await review
+              .create({
+                kind: 'defect',
+                body,
+                mentions,
+                assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
+                dueOn: null,
+                ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
+              })
+              .catch((error: unknown) => {
+                const number = answer ? answerSetBy(error) : null
+                if (answer && number !== null) noteAnswerSet(answer.messageId, review.documentId, number)
+                throw error
+              })
             if (created && answer) noteAnswerSet(answer.messageId, review.documentId, created.number)
             return created?.mentions
           }}

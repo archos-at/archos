@@ -4,7 +4,7 @@ import { forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
-import { planRevisionOf, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
+import { planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
 
 const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:00:00Z') =>
   answerMessage(
@@ -117,5 +117,18 @@ describe('the Fassung on screen', () => {
     const shown = { versionId: 'v2', from: new Date('2026-12-01T00:00:00Z'), until: null }
     const { view } = mount(doc, { revision: shown })
     expect(view.result.current).toBeNull()
+  })
+
+  it('draws nothing and jumps nowhere until the list of revisions is known, then brings the answer once', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc, '2026-11-20T00:00:00Z'))
+    const { look, view } = mount(doc, { revision: REVISIONS_LOADING })
+
+    expect(view.result.current).toBeNull()
+    expect(look).not.toHaveBeenCalled()
+
+    view.rerender({ enabled: true, look, revision: null, targeted: false })
+    expect(view.result.current?.messageId).toBe('m1')
+    expect(look).toHaveBeenCalledTimes(1)
   })
 })

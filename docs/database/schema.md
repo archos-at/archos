@@ -1798,6 +1798,19 @@ row, so no row can break them. The down is a hand-run rollback only: it unlinks 
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.
 
+## document_annotations: the answer it was set from (migration 0320)
+
+„Als Anmerkung“ under an answer sets it on the plan it was about, once
+([`document-annotations.md`](../architecture/document-annotations.md)).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `answer_message_id` | `uuid` | FK `messages` (`document_annotations_answer_message_fkey`), ON DELETE SET NULL; unique with `document_id` where set (`uniq_document_annotations_answer_message`) | the answer the Anmerkung was set from; null on every other Anmerkung. The index refuses a second set of the same answer on the same document (409 `already_set` with the number); the same answer may be set on another document it names |
+
+The key is added `NOT VALID` and then validated: the column is new and null on
+every row, so the check finds nothing and holds no long lock. Deleting the
+conversation leaves the Anmerkung standing without its link.
+
 ---
 
 ## project_memory.restricted_folder_ids (migration 0113, ADR-0087, ADR-0088)

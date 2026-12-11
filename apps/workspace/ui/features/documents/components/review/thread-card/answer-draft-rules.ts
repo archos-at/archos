@@ -1,3 +1,4 @@
+import { isGuestId } from '@/lib/drawing-reviews/wire'
 import { AnnotationRequestError } from '@/lib/annotations/client'
 import { ANSWER_REFUSAL } from '@/lib/annotations/answer-annotation-wire'
 
@@ -13,3 +14,13 @@ const isAnswerRefusal = (reason: string | null): reason is keyof typeof ANSWER_R
 
 export const answerRefusalOf = (error: unknown) =>
   error instanceof AnnotationRequestError && isAnswerRefusal(error.reason) ? ANSWER_REFUSAL_COPY[error.reason] : null
+
+export function answerSetBy(error: unknown): number | null {
+  if (!(error instanceof AnnotationRequestError) || error.reason !== ANSWER_REFUSAL.alreadySet) return null
+  const number = error.details?.number
+  return typeof number === 'number' ? number : null
+}
+
+export function peopleToMention<Person extends { personId: string }>(people: readonly Person[], answer: boolean): readonly Person[] {
+  return answer ? people.filter((person) => !isGuestId(person.personId)) : people
+}

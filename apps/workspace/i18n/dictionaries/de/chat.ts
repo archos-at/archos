@@ -283,6 +283,8 @@ export const chat: typeof en.chat = {
     asAnnotationIsSet: 'Anmerkung {number}',
     asAnnotationPickPlace: 'Klicken Sie auf die Stelle im Plan, an die die Anmerkung kommt.',
     asAnnotationNotOpened: 'Der Plan ließ sich nicht öffnen.',
+    asAnnotationNotAllowed: 'Auf diesem Dokument dürfen Sie keine Anmerkungen setzen.',
+    asAnnotationNotRead: 'Die Antwort ließ sich nicht als Anmerkung lesen. Versuchen Sie es gleich noch einmal.',
     placeNotOpened: 'Der Plan mit dieser Stelle ließ sich nicht öffnen.',
     share: 'Antwort teilen',
     shareTitle: 'Antwort von {productName}',
