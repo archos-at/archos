@@ -41,6 +41,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
+  'lib/annotations/version-guard.ts#requireStillCurrent':
+    "A writer's insert, its document already authorized by `createAnnotation`, re-reads under the document's lock only which Fassung is current: no row leaves it, and a row it cannot find refuses the insert.",
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/files/adopt-stored.ts#housingOf':

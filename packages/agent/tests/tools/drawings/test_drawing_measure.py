@@ -621,11 +621,12 @@ async def test_a_count_held_for_the_plan_tells_the_model_its_places_are_ringed(s
     (x0, y0), (x1, y1) = FLOOR.share(5.9, 0.7), FLOOR.share(7.4, 1.9)
     region = [min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)]
 
-    monkeypatch.setattr(measure_register, "note_count", lambda *_args: False)
-    assert RINGED not in await _run(operation="count", region=region)
+    monkeypatch.setattr(measure_register, "note_count", lambda *_args: "")
+    unheld = await _run(operation="count", region=region)
+    assert RINGED not in unheld and not unheld.endswith("\n")
 
-    monkeypatch.setattr(measure_register, "note_count", lambda *_args: True)
-    assert (await _run(operation="count", region=region)).endswith(RINGED)
+    monkeypatch.setattr(measure_register, "note_count", lambda *_args: RINGED)
+    assert (await _run(operation="count", region=region)).endswith(f"\n{RINGED}")
 
 
 async def test_rooms_detected_lists_every_room_with_its_area_its_stamp_and_the_total(store: StandIn) -> None:

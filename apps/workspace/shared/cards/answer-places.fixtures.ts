@@ -1,5 +1,5 @@
 import type { AnswerMessage } from './answer-places'
-import type { AnswerCard } from './schemas'
+import type { AnswerCard, LookCountData } from './schemas'
 
 type LookCard = Extract<AnswerCard, { type: 'look' }>
 type LookItem = LookCard['items'][number]
@@ -24,7 +24,7 @@ export const lookItem = (over: Partial<LookItem> = {}): LookItem => ({
 export const lookCard = (
   documentId: string,
   items: LookItem[],
-  counts?: ReadonlyArray<{ page: number; rings: ReadonlyArray<{ region: number[]; unsure: boolean }> }>
+  counts?: ReadonlyArray<Pick<LookCountData, 'page' | 'rings' | 'revision_id'>>
 ): LookCard => ({ type: 'look', document: { id: documentId, name: 'plan.pdf', shelf: 'stored' }, items, ...(counts ? { counts } : {}) }) as LookCard
 
 export const answerMessage = (
