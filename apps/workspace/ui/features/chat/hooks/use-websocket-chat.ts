@@ -22,7 +22,7 @@ import { useDocumentsStore } from '@/features/documents/store'
 import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
 import {
-  clampFocusRegion,
+  focusRegionOf,
   openCanvasFocus,
   registerCanvasChatSender,
   registerCanvasChatSteerer,
@@ -410,7 +410,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         data_source_count: dataSourcesForMessage?.length ?? null,
       })
       const clientTools = viewerClientTools()
-      const question: UserMessage & { focus_region?: CanvasFocusRegion | null; reply_in_thread?: boolean } = {
+      const question: UserMessage = {
         type: 'user_message',
         conversation_id: conversationId,
         message_id: messageId,
@@ -421,7 +421,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         focus_document_id: canvas ? canvas.documentId : (subject?.resourceId ?? null),
         focus_version_id: canvas ? canvas.versionId : (subject?.versionId ?? null),
         focus_version_state: openVersionState(canvas ? canvas.versionState : subject?.versionState),
-        ...(canvas ? { focus_region: canvas.region ? clampFocusRegion(canvas.region) : null } : {}),
+        ...(canvas ? { focus_region: canvas.region ? focusRegionOf(canvas.region) : null } : {}),
         ...(canvas?.replyInThread ? { reply_in_thread: true } : {}),
         source_preset: useLayoutStore.getState().activeSourcePreset ?? null,
         reasoning_effort: effort,

@@ -1382,6 +1382,16 @@ away makes one call per 40 seconds of answer rather than one per second; on
 prod in November 2026 a claude.ai chat made up to nine reads an ask when the
 read returned at once. The organization's `piloti-ask` switch
 gates it, and the turn's budget pays for it.
+An ask may name what it is about with `focus`: a document (`documentId`) and,
+optionally, a place on one of its pages (`region`: `page` and an outline of
+`points`, the shape a question framed in the app sends). The BFF reads the
+document with the person's own rights (`bff/agent-asks/ask-focus.ts`), runs a
+new conversation in the document's project when the ask names none, and refuses
+with 409 a document the conversation cannot read: another project's, an own
+document outside the personal side, another conversation's attachment. The turn
+gets the document as its focus and the place as `focus_region`, so it sees the
+place cropped in its first call as a question framed in the app does; a server
+that would drop the region is refused, never asked without it.
 A completed answer carries `answer.sources` (`documentId`, `name`, `page`, and a
 `url` that opens the cited page in the agent for the asker) and `answer.confidence`,
 both as the answer's message stored them and absent where it stored none: an

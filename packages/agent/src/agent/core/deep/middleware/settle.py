@@ -119,6 +119,7 @@ class AnswerSettleMiddleware(AgentMiddleware):
             tools=self._tools,
             patch=self._models.patcher(),
             context=turn_check_context(asked) if asked is not None else (),
+            focus=getattr(asked, "focus_file_name", None),
         )
         turn_sources = list(get_turn_captures())
         fields = answer_fields(
@@ -147,6 +148,7 @@ async def settle_answer(
     tools: Sequence[BaseTool],
     patch: QuotePatchFn | None,
     context: Sequence[str] = (),
+    focus: str | None = None,
 ) -> Settled:
     turn = with_full_results(this_turn(messages))
     read = await read_settled_input(content_to_text(messages[index].content), turn)
@@ -159,11 +161,13 @@ async def settle_answer(
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)
 
+    from agent.tools.look.cards import place_answer_places
     from agent.tools.look.cards import place_look_cards
     from agent.tools.look.cards import relied_readings
     from agent.tools.look.cards import take_looks
 
     looks = take_looks()
+    place_answer_places(content, looks, focus)
     place_look_cards(looks, cited)
     pairs = [(source.entry, source.number) for source in cited if not is_look_place(source.entry)]
     stamps = await asyncio.to_thread(stamp_quote_lines, content, pairs, registry.all_sources())

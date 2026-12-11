@@ -1076,7 +1076,12 @@ values, edition and citation a right answer gives, and what it must not do.
 (`configs/knowledge-packs/at-golden-cases.json`; the project-work cases, asked in the
 dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, and the four cases of the
 `reading-drawings` skill, asked in the dev project `plan-checks-detail`, are
-`at-reading-drawings-golden-cases.json`, each note naming the operation that produced its values). An expected value may carry `after`, the labels
+`at-reading-drawings-golden-cases.json`, each note naming the operation that produced its values).
+A case may frame a place, as a person does on a plan: `context.focus` names a document of the
+case's project by `file`, a `page` and a `box` `[x, y, w, h]` in shares of the page; the run finds the
+document there and asks the first turn with the box as the ask's `focus` (`golden/focus.ts`), so the
+answer looks at the place first. The frame set, rooms framed on `plan-checks-detail`'s ground floor, is
+`at-frame-golden-cases.json`. An expected value may carry `after`, the labels
 it belongs to (a storey, a room, a model): it then counts only within 60 characters after one
 of them, with no other label of the turn nearer, so swapped storeys fail (both scorers). A golden run also records, per case and per turn,
 `rounds` and `inputTokens` from the usage ledger rows of the answer message, and `seconds`

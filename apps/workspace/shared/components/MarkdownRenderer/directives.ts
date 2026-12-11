@@ -3,11 +3,13 @@ import type { Data, Parent, Root, RootContent, Text } from 'mdast'
 import type { ContainerDirective, LeafDirective, TextDirective } from 'mdast-util-directive'
 import {
   ENERGY_CLASS_DIRECTIVE,
+  PLACE_DIRECTIVE,
   PROJECT_DIRECTIVE,
   energyClass,
   isDirectiveBlock,
   isDirectiveMarker,
   isProjectKey,
+  placeLetter,
 } from '@/lib/text/answer-directives'
 
 type Directive = ContainerDirective | LeafDirective | TextDirective
@@ -21,6 +23,7 @@ export const ANSWER_BLOCK_LABEL_TAG = 'answer-block-label'
 export const ANSWER_MARKER_TAG = 'answer-marker'
 export const ANSWER_ENERGY_TAG = 'answer-energy'
 export const ANSWER_PROJECT_TAG = 'answer-project'
+export const ANSWER_PLACE_TAG = 'answer-place'
 
 const isDirective = (node: RootContent): node is Directive =>
   node.type === 'containerDirective' || node.type === 'leafDirective' || node.type === 'textDirective'
@@ -49,6 +52,12 @@ function transform(node: Directive, source: string): RootContent[] {
       if (!isProjectKey(key)) return [{ type: 'text', value: key } satisfies Text]
       setElement(node, ANSWER_PROJECT_TAG, { dataKey: key })
       node.children = [{ type: 'text', value: key }]
+      return [node]
+    }
+    const letter = node.name === PLACE_DIRECTIVE ? placeLetter(label) : null
+    if (letter) {
+      setElement(node, ANSWER_PLACE_TAG, { dataLetter: letter })
+      node.children = [{ type: 'text', value: letter }]
       return [node]
     }
     const rating = node.name === ENERGY_CLASS_DIRECTIVE ? energyClass(label) : null
