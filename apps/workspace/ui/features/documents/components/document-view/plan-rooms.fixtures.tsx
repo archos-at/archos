@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { recordingClient } from '@/test-utils/calibration-sheet'
 import { roomTotals } from '@/lib/document-rooms/room-facts'
