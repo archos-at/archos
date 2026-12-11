@@ -233,8 +233,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Place an annotation on a document',
     description:
-      'Sets an annotation (page position or text range) with a body; returns its number. It is stored on the Fassung `versionId` ' +
-      'names (else the current one) and, when a newer Fassung is current, carried on to it at once; `kind` stays `defect` unless ' +
+      'Sets an annotation (page position or text range) with a body; returns its number. It is stored on the revision `versionId` ' +
+      'names (else the current one) and, when a newer revision is current, carried on to it at once; `kind` stays `defect` unless ' +
       'given. A check’s result is a ' +
       '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.',
     method: 'POST',

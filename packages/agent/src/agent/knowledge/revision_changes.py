@@ -33,6 +33,7 @@ ENGINE_VERSION = 1
 SLICE_PAGES = 12
 MAX_PER_PAGE = 400
 TOO_HEAVY_S = 45.0
+REDRAWN_SHARE = 0.15
 PT_PER_MM = 72 / 25.4
 
 State = Literal["aligned", "failed", "redrawn"]
@@ -102,7 +103,7 @@ def _aligned(
     if isinstance(alignment, sheet_diff.NotAligned):
         why = [failure("points_apart")] if picked else revision_items.why_not_aligned(older, newer, alignment)
         return _page(pair, "failed", why)
-    found = sheet_diff.diff(older, newer, alignment)
+    found = sheet_diff.diff(older, newer, alignment, max_share=REDRAWN_SHARE)
     if isinstance(found, sheet_diff.TooDifferent):
         return _page(pair, "redrawn", [failure("redrawn", count=round(found.changed_share * 100))])
     clock.check()

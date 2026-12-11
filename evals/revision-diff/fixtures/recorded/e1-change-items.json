@@ -9,7 +9,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.149
+     "seconds": 0.075
     }
    ],
    "places": [
@@ -102,7 +102,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.057
+     "seconds": 0.059
     }
    ],
    "places": [
@@ -133,7 +133,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.044
+     "seconds": 0.045
     }
    ],
    "places": [
@@ -163,7 +163,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.045
+     "seconds": 0.046
     }
    ],
    "places": [
@@ -194,7 +194,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.045
     }
    ],
    "places": [
@@ -325,39 +325,52 @@
    "pages": [
     {
      "page": 1,
-     "state": "failed",
-     "reason": "too_different",
-     "seconds": 0.039
-    }
-   ],
-   "places": [],
-   "answers_marks": true,
-   "verdicts": {},
-   "cost_usd": null,
-   "notes": []
-  },
-  {
-   "pair": "n01-reordered",
-   "engine": "e1-change-items",
-   "pages": [
-    {
-     "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.044
+     "seconds": 0.796
     }
    ],
-   "places": [],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.18095,
+      0.2963,
+      0.47619,
+      0.44444
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.26667,
+      0.2963,
+      0.09524,
+      0.08081
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.40952,
+      0.2963,
+      0.08571,
+      0.08081
+     ],
+     "guard": null
+    }
+   ],
    "answers_marks": true,
    "verdicts": {
-    "a1": "not_done",
-    "a2": "not_done"
+    "a1": "done"
    },
    "cost_usd": null,
    "notes": []
   },
   {
-   "pair": "n02-lines-split",
+   "pair": "n01-reordered",
    "engine": "e1-change-items",
    "pages": [
     {
@@ -377,6 +390,26 @@
    "notes": []
   },
   {
+   "pair": "n02-lines-split",
+   "engine": "e1-change-items",
+   "pages": [
+    {
+     "page": 1,
+     "state": "aligned",
+     "reason": null,
+     "seconds": 0.047
+    }
+   ],
+   "places": [],
+   "answers_marks": true,
+   "verdicts": {
+    "a1": "not_done",
+    "a2": "not_done"
+   },
+   "cost_usd": null,
+   "notes": []
+  },
+  {
    "pair": "n03-shifted",
    "engine": "e1-change-items",
    "pages": [
@@ -384,7 +417,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.045
+     "seconds": 0.047
     }
    ],
    "places": [],
@@ -404,7 +437,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.047
     }
    ],
    "places": [],
@@ -444,7 +477,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.051
     }
    ],
    "places": [
