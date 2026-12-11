@@ -1908,6 +1908,10 @@
     "de": "Die Standardsprache eines Büros unter Organisation → Einstellungen ist jetzt „Nicht festgelegt“, bis ein Administrator eine Sprache auswählt. Anschließend startet jede Person in der Sprache ihres Browsers. Bei Büros, bei denen Englisch als Voreinstellung gespeichert war, wird diese zurückgesetzt. Wählen Sie Englisch dort erneut aus, wenn Ihr Büro Englisch verwenden möchte."
   },
   {
+    "en": "An older Fassung's chip names the newer Fassung as the plans themselves do, rather than by its file name, and is no longer cut off.",
+    "de": "Der Chip einer älteren Fassung zeigt die neuere Fassung wie in den Plänen selbst statt mit ihrem Dateinamen an und wird nicht mehr abgeschnitten."
+  },
+  {
     "en": "An open annotation from an earlier revision can now be carried over to the current one from its card, or all of them at once from the list, keeping its number, its place and its thread.",
     "de": "Eine offene Anmerkung aus einer früheren Revision lässt sich jetzt über ihre Karte in die aktuelle Revision übernehmen – oder alle auf einmal über die Liste. Nummer, Position und Kommentarverlauf bleiben dabei erhalten."
   },
@@ -2766,6 +2770,10 @@
   {
     "en": "Deleting an Archiv document or a chat attachment now also removes its version history.",
     "de": "Beim Löschen eines Archiv-Dokuments oder eines Chat-Anhangs verschwindet jetzt auch sein Versionsverlauf."
+  },
+  {
+    "en": "Details shows one line with the number of changes, and each change in the list is named by its room.",
+    "de": "Details zeigt eine Zeile mit der Anzahl der Änderungen. In der Liste ist jede Änderung nach dem jeweiligen Raum benannt."
   },
   {
     "en": "Detect rooms now names each room from the plan's legend, leaves out wall fills and door pockets, and lists a room whose walls do not close without an area. Count takes one kind of symbol in an area, pointed at or named in words, keeps the unsure places apart and also works on scanned plans.",
@@ -6026,6 +6034,10 @@
   {
     "en": "The live length follows the pointer from the first click; the pointer stays a guide, never a corner.",
     "de": "Die Live-Länge folgt ab dem ersten Klick dem Mauszeiger; dieser dient nur als Orientierung und wird nie zum Eckpunkt."
+  },
+  {
+    "en": "The marks of a new Fassung no longer cover each other or a pin. Changes too close to label apart share one „△“ whose list opens the change you press, and on a touch screen a tap opens the change it lands on.",
+    "de": "Die Markierungen einer neuen Fassung überdecken einander oder einen Pin nicht mehr. Änderungen, die zu nahe beieinander liegen, um einzeln beschriftet zu werden, teilen sich ein „△“; dessen Liste öffnet die Änderung, die Sie auswählen. Auf einem Touchscreen öffnet ein Tippen die Änderung, auf die Sie tippen."
   },
   {
     "en": "The message box at the bottom of a chat now has a thin grey outline, so it is easier to see where the typing area begins when a long conversation scrolls behind it.",
