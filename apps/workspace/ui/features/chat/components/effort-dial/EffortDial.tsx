@@ -87,7 +87,6 @@ export function resetEffortDialDefaultRequest(): void {
 }
 
 export interface EffortDialHandle {
-  menuEntry: () => string | null
   openFrom: (anchor: HTMLElement) => void
 }
 
@@ -97,6 +96,7 @@ interface EffortDialProps {
   disabled?: boolean
   hidden?: boolean
   focusOnHide?: RefObject<HTMLElement | null>
+  onMenuEntry?: (entry: string | null) => void
   className?: string
 }
 
@@ -106,6 +106,7 @@ export const EffortDial: FC<EffortDialProps> = ({
   disabled = false,
   hidden = false,
   focusOnHide,
+  onMenuEntry,
   className,
 }) => {
   const t = useTranslations(chatCopy)
@@ -121,26 +122,41 @@ export const EffortDial: FC<EffortDialProps> = ({
   const label = t(`effortDial.levels.${effort}`)
   const isMaximum = effort === MAXIMUM
   const [open, setOpen] = useState(false)
-  const [openedFrom, setOpenedFrom] = useState<HTMLElement | null>(null)
-  const openedFromRef = useMemo(() => ({ current: openedFrom }), [openedFrom])
+  const [openedFrom, setOpenedFrom] = useState<{ anchor: HTMLElement } | null>(null)
+  const anchorRef = useMemo(() => openedFrom && { current: openedFrom.anchor }, [openedFrom])
+  useEffect(() => {
+    if (openedFrom) setOpen(true)
+  }, [openedFrom])
 
-  const triggerRef = useRef<HTMLButtonElement>(null)
   useImperativeHandle(
     ref,
     () => ({
-      menuEntry: () => {
-        const trigger = triggerRef.current
-        if (hidden || !trigger || getComputedStyle(trigger).display !== 'none') return null
-        return t('effortDial.trigger', { level: label })
-      },
       openFrom: (anchor) => {
         resetSide()
-        setOpenedFrom(anchor)
-        setOpen(true)
+        setOpenedFrom({ anchor })
       },
     }),
-    [hidden, label, resetSide, t]
+    [resetSide]
   )
+
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const [outOfRow, setOutOfRow] = useState(false)
+  const placeTrigger = useCallback((node: HTMLButtonElement | null) => {
+    triggerRef.current = node
+    if (!node) return
+    const measure = () => setOutOfRow(getComputedStyle(node).display === 'none')
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => {
+      observer.disconnect()
+      if (triggerRef.current === node) triggerRef.current = null
+    }
+  }, [])
+  const menuEntry = outOfRow && !hidden ? t('effortDial.trigger', { level: label }) : null
+  useEffect(() => {
+    onMenuEntry?.(menuEntry)
+  }, [menuEntry, onMenuEntry])
 
   const contentRef = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
@@ -171,10 +187,10 @@ export const EffortDial: FC<EffortDialProps> = ({
         setOpen(next)
       }}
     >
-      {openedFrom && <PopoverAnchor virtualRef={openedFromRef} />}
+      {anchorRef && <PopoverAnchor virtualRef={anchorRef} />}
       <PopoverTrigger asChild>
         <Button
-          ref={triggerRef}
+          ref={placeTrigger}
           variant="ghost"
           size="sm"
           data-testid="effort-dial-trigger"
@@ -220,8 +236,9 @@ export const EffortDial: FC<EffortDialProps> = ({
           if (!openedFrom) return
           event.preventDefault()
           setOpenedFrom(null)
+          setOpen(false)
           const focusLost = !document.activeElement || document.activeElement === document.body
-          if (!hidden && focusLost) openedFrom.focus()
+          if (!hidden && focusLost) openedFrom.anchor.focus()
         }}
       >
         <div className="flex items-center justify-between gap-2">

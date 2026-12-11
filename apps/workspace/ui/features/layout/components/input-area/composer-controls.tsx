@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowUp, FileText, Loader2, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -15,6 +15,7 @@ import { COMPOSER_ACTIONS, COMPOSER_ROW, EFFORT_IN_ROW } from './composer-helper
 
 export function ComposerControls({ controller }: { controller: InputAreaController }) {
   const effortDial = useRef<EffortDialHandle>(null)
+  const [effortInMenu, setEffortInMenu] = useState<string | null>(null)
   return (
     <>
       <div className={COMPOSER_ROW}>
@@ -125,6 +126,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                         the paperclip's menu, which opens it from there. */}
             <EffortDial
               ref={effortDial}
+              onMenuEntry={setEffortInMenu}
               className={EFFORT_IN_ROW}
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
@@ -138,21 +140,14 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               acceptedTypes={controller.fileUploadConfig.acceptedTypes}
               photos={controller.photos}
               personal={!controller.chatHasProject}
-              disabled={
-                controller.cannotContribute ||
-                controller.isUploading ||
-                controller.isBusy ||
-                !controller.knowledgeLayerAvailable
-              }
-              title={
-                controller.isBusy
-                  ? controller.t('inputArea.uploadDisabledBusy')
-                  : !controller.knowledgeLayerAvailable
-                    ? controller.t('inputArea.uploadNotAvailable')
-                    : controller.t('inputArea.selectFiles')
-              }
+              disabled={controller.cannotContribute}
+              refusal={controller.attachRefusal}
               onFiles={(files, source) => void controller.handleFilesSelected(files, source)}
-              effort={effortDial}
+              effort={
+                effortInMenu
+                  ? { label: effortInMenu, open: (anchor) => effortDial.current?.openFrom(anchor) }
+                  : null
+              }
             />
 
             {/* Voice dictation, beside Send: the most used one-handed action

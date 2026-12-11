@@ -1150,17 +1150,27 @@ times stops being a physical cue and becomes texture.
   drops its chevron, and a recording with a mouse shows only its stop
   square, as wide as the microphone, with the touch strip's pulsing dot on
   its corner; under 28rem the mention offer is its `@` and a recording
-  drops its wave but keeps its time. On a touch screen a card under 24rem
-  has no „Aufwand“ in the row at all: it is the last entry of the
-  paperclip's menu, „Aufwand: Mittel“, and opens the same slider from the
-  paperclip. That is what makes the row one line beside a document on a
-  1024px tablet, where the column is 301px: `@`, the switch, the paperclip,
-  the microphone and Send need 216px of the 245px the card leaves. A chat
-  column beside a document on a tablet is as narrow as a phone's while the
-  screen is wide, so folds by the screen never reached it. Where even the
-  folded row does not fit, it wraps, right-aligned, with Send last and
-  whole. `/dev/composer-addressee` shows columns of 280, 301 and 320px, and
-  the touch row at 301px.
+  drops its wave but keeps its time. On a touch screen a card under 20rem
+  (`@xs`) has no „Aufwand“ in the row at all: it is the last entry of the
+  paperclip's menu, „Aufwand: Mittel“, opens the same slider from the
+  paperclip, and is the paperclip's accessible description. The dial
+  watches whether its chip is displayed, and the entry and the description
+  exist exactly when it is not, so „Aufwand“ is in one place at every
+  width. That is what makes the row one line beside a document on a 1024px
+  tablet, where the column is 301px and the card 269px: `@`, the switch,
+  the paperclip, the microphone and Send need 216px of the 245px the card
+  leaves. A phone from about 352px wide has a card of 20rem or more and
+  keeps „Aufwand“ in the row, where it fits. On a touch screen the
+  paperclip's menu opens whenever the person may write in the chat: while
+  the agent answers, a file uploads or file upload is unavailable, its three
+  ways to attach are off and the menu says why, the reason the drop zone
+  gives, and „Aufwand“ still works. A chat column beside a document on a
+  tablet is as narrow as a phone's while the screen is wide, so folds by
+  the screen never reached it. Where even the folded row does not fit, it
+  wraps, right-aligned, with Send last and whole. `/dev/composer-addressee`
+  shows columns of 280, 301 and 320px, the touch row at 301px with
+  „Aufwand“ in the menu, and the touch row at 416px, a card of 24rem, the
+  narrowest where the switch keeps its word and „Aufwand“ its chevron.
 - **The thread's sides follow the chat column, not the screen.** The chat
   column is the container `chat` (`CHAT_COLUMN` in `thread-column.ts`); under
   40rem it has the phone's 16px gutter (`THREAD_GUTTER`) and the composer

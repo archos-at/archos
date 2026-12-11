@@ -30,11 +30,13 @@ function MockComposer({
   children,
   hint,
   touch = false,
+  effortInMenu = false,
 }: {
   text: string
   children: React.ReactNode
   hint?: { icon: 'at' | 'agent'; body: string }
   touch?: boolean
+  effortInMenu?: boolean
 }): JSX.Element {
   const [temporary, setTemporary] = useState(false)
   const square = cn(
@@ -53,7 +55,7 @@ function MockComposer({
               onPressedChange={setTemporary}
               className={touch ? 'h-11 min-w-11 [--temporary-box:2.75rem]' : undefined}
             />
-            {!touch && <EffortDial conversationId={null} className={EFFORT_IN_ROW} />}
+            {!effortInMenu && <EffortDial conversationId={null} className={EFFORT_IN_ROW} />}
             <span className={square}>
               <Paperclip className="size-4" aria-hidden />
             </span>
@@ -185,8 +187,17 @@ function Previews(): JSX.Element {
       </section>
 
       <section className="space-y-3">
-        <Eyebrow>Touch, a chat column of 301 px: „Aufwand“ is the last entry of the paperclip’s menu</Eyebrow>
+        <Eyebrow>Touch, a chat column of 301 px (a card under 20rem): „Aufwand“ is the last entry of the paperclip’s menu</Eyebrow>
         <ChatColumn width={301} testId="composer-column-301-touch">
+          <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch effortInMenu>
+            <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+          </MockComposer>
+        </ChatColumn>
+      </section>
+
+      <section className="space-y-3">
+        <Eyebrow>Touch, a chat column of 416 px (a card of 24rem, the narrowest without folds): „Aufwand“ stays in the row</Eyebrow>
+        <ChatColumn width={416} testId="composer-column-416-touch">
           <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch>
             <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
           </MockComposer>

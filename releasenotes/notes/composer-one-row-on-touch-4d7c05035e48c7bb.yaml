@@ -3,5 +3,7 @@
 # date: 2026-12-11
 fixes:
   - >
-    Beside a document on a tablet, the composer's controls now fit on one line: „Aufwand“ moves into the paperclip's menu there and opens the same slider.
+    On a touch screen, in a composer narrower than 320 pixels, as beside a document on a tablet or on a phone under about 350 pixels wide, „Aufwand“ moves into the paperclip's menu, so the controls fit on one line.
+    That menu now also opens while ARCHOS answers: the ways to attach say why they are off, and „Aufwand“ works.
+  - >
     A dictation with a mouse in a narrow chat shows a pulsing red dot, and a slightly wider chat keeps its controls on one line while you dictate.

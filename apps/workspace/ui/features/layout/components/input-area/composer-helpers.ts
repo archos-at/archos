@@ -7,7 +7,7 @@ export const COMPOSER_ROW = 'mt-2 flex flex-wrap items-center gap-1.5'
 
 export const COMPOSER_ACTIONS = 'order-3 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1'
 
-export const EFFORT_IN_ROW = '@max-sm:px-1.5 @max-sm:[&>svg]:hidden @max-sm:pointer-coarse:hidden'
+export const EFFORT_IN_ROW = '@max-sm:px-1.5 @max-sm:[&>svg]:hidden @max-xs:pointer-coarse:hidden'
 
 export function normalizeSendResult(result: unknown): {
   ok: boolean
