@@ -772,6 +772,10 @@
     "de": "Ein Buchstabe in einer Antwort, die ARCHOS in einer anderen Fassung als der angezeigten gelesen hat, öffnet diese Fassung an der entsprechenden Stelle, statt nichts zu tun."
   },
   {
+    "en": "A letter in an older answer that does not say which Fassung ARCHOS read now says so, no longer that the plan could not be opened. Closing the plan while a letter waits for it no longer opens the place in a window, and on Safari closing that window puts you back on the letter.",
+    "de": "Ein Brief in einer älteren Antwort nennt nun die Fassung, die ARCHOS gelesen hat, statt zu melden, dass der Plan nicht geöffnet werden konnte. Wenn Sie den Plan schließen, während ein Brief auf ihn wartet, wird der Speicherort nicht mehr in einem Fenster geöffnet; in Safari gelangen Sie nach dem Schließen dieses Fensters wieder zum Brief."
+  },
+  {
     "en": "A licensed standard your office holds but has not cleared for AI processing is now named in answers as held and not read, so the answer says why it cannot quote it instead of leaving it out.",
     "de": "Eine lizenzierte Norm, über die Ihr Büro verfügt, die aber nicht für die KI-Verarbeitung freigegeben ist, wird in Antworten jetzt als vorhanden, aber nicht gelesen genannt. So erklärt die Antwort, warum sie daraus nicht zitieren kann, statt die Norm auszulassen."
   },
@@ -7018,6 +7022,10 @@
   {
     "en": "When a title block prints the revision letter on its own, comparing two revisions now counts the new letter as part of the title block change instead of listing it as a separate change.",
     "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
+  },
+  {
+    "en": "When an answer cites one passage twice, as [2] and [3], both numbers now open that passage and both stand in the copied list of sources.",
+    "de": "Wenn eine Antwort dieselbe Passage zweimal zitiert, etwa als [2] und [3], öffnen jetzt beide Nummern diese Passage und stehen beide in der kopierten Quellenliste."
   },
   {
     "en": "When an answer fails partway, the words already written stay on screen, dimmed above the error, and Erneut versuchen replaces them with a fresh answer.",
