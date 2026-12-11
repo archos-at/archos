@@ -29,6 +29,7 @@ import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
 import { ARCHIVE_UNDO_MS, useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
+import { askFrameOn } from '@/features/chat/ask-frame'
 import { reviewCounts } from '../lib/review-counts'
 import { reviewFocusOf } from '../lib/review-focus'
 import { rebased, type HeldDecision } from '../lib/held-decision'
@@ -317,6 +318,7 @@ export function useDocumentReview(
   focusNow.current = () =>
     reviewFocusOf({
       documentId,
+      frame: askFrameOn(documentId)?.region ?? null,
       draft,
       selected: annotations.find((annotation) => annotation.id === selectedId) ?? null,
       document: agentOptions ?? null,

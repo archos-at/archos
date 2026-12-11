@@ -17,6 +17,7 @@ import { revealAbove, SHOWN_MEASURE_SELECTOR } from '../review/document-review/r
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
+import { PlanFrameLayer, type PlanFrame } from './plan-frame'
 
 export interface PlanLayerProps {
   review: DocumentReview
@@ -27,6 +28,8 @@ export interface PlanLayerProps {
   covered?: boolean
   uncover?: () => void
   meetingBlock?: (annotation: AnnotationView) => ReactNode
+  frame: PlanFrame
+  drawing: boolean
 }
 
 export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
@@ -63,15 +66,18 @@ export function PlanPageLayer({
   calibration,
   ...props
 }: PlanLayerProps & { page: number; calibration: ReviewCalibration }): JSX.Element {
-  const { review, cardsBeside, covered, uncover } = props
+  const { review, cardsBeside, frame, covered, uncover } = props
   const card = usePlanCard(props)
   return (
     <>
       <CalibrationPageLayer page={page} calibration={calibration} />
+      <PlanFrameLayer page={page} frame={frame} documentId={review.documentId} drawing={props.drawing} />
       <ReviewPageLayer
         page={page}
         review={review}
         focused
+        onAsk={(region) => frame.ask(region, 'word')}
+        onRegionDrawn={(region) => frame.drawnWithWord('annotated', region)}
         blocked={calibration.setting}
         onPinCovered={covered ? uncover : undefined}
         renderThread={

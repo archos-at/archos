@@ -18,4 +18,15 @@ describe('reviewFocusOf', () => {
       region: { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
     })
   })
+
+  it('is the frame asked about before a draft or a selected pin', () => {
+    const focus = reviewFocusOf({
+      documentId: 'd1',
+      frame: { page: 3, x: 0.4, y: 0.4, w: 0.2, h: 0.1 },
+      draft: { page: 2, shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+      selected: null,
+      document,
+    })
+    expect(focus?.region).toEqual({ page: 3, x: 0.4, y: 0.4, w: 0.2, h: 0.1 })
+  })
 })

@@ -2800,6 +2800,10 @@
     "de": "Ziehen Sie eine Datei aus dem Browser auf Ihren Desktop oder in eine E-Mail, wird sie dort gespeichert (Chrome und Edge)."
   },
   {
+    "en": "Drag a frame across a plan and choose „Fragen“ to ask ARCHOS about that place in the chat, or „Anmerkung“ to start an Anmerkung there; on a touch screen, tap the word first and then draw the frame.",
+    "de": "Ziehen Sie einen Rahmen über einen Plan und wählen Sie „Fragen“, um ARCHOS im Chat zu dieser Stelle zu befragen, oder „Anmerkung“, um dort eine Anmerkung zu beginnen; auf einem Touchscreen tippen Sie zuerst auf das Wort und ziehen dann den Rahmen."
+  },
+  {
     "en": "Dragging a file onto a folder no longer flickers or shows the upload overlay; the drop hint appears only for files from your computer.",
     "de": "Beim Ziehen einer Datei auf einen Ordner flackert nichts mehr, und der Upload-Hinweis erscheint nur noch für Dateien vom Rechner."
   },
@@ -4270,6 +4274,10 @@
   {
     "en": "Opening an annotation from the file preview or a link now scrolls the review view to that annotation, not to a page a few pages earlier.",
     "de": "Wenn Sie eine Anmerkung aus der Dateivorschau oder über einen Link öffnen, scrollt die Review-Ansicht jetzt direkt zu dieser Anmerkung statt zu einer Seite ein paar Seiten davor."
+  },
+  {
+    "en": "Opening another model starts its marks fresh: a notice about missing elements or the resolved filter of the model before no longer carries over, and a link to a mark you already followed opens it again.",
+    "de": "Beim Öffnen eines anderen Modells werden dessen Markierungen zurückgesetzt: Ein Hinweis auf fehlende Elemente oder der aufgelöste Filter des vorherigen Modells wird nicht übernommen, und ein Link zu einer Markierung, der Sie bereits gefolgt sind, öffnet sie erneut."
   },
   {
     "en": "Opening the inbox from the bell puts the keyboard in it, so j and k work right away; Escape closes it and returns you to the bell.",
@@ -7300,6 +7308,10 @@
     "de": "Während Piloti eine Antwort schreibt, wird nur der Teil aktualisiert, der gerade entsteht. Lange Antworten bleiben bis zum Ende flüssig, auch auf dem Smartphone, im gleichen Tempo und mit demselben Aussehen wie bisher."
   },
   {
+    "en": "While a model is still being read, a failed check for its progress no longer closes the open model; the next check simply tries again.",
+    "de": "Während ein Modell noch eingelesen wird, wird das geöffnete Modell bei einer fehlgeschlagenen Fortschrittsprüfung nicht mehr geschlossen; die nächste Prüfung wird einfach erneut versucht."
+  },
+  {
     "en": "While a run is going, „Dokument hinzufügen“ adds another document, and the block shows whether each named document was read. A report names any document it did not reach.",
     "de": "Während ein Durchlauf läuft, fügt „Dokument hinzufügen“ ein weiteres Dokument hinzu, und der Block zeigt für jedes genannte Dokument, ob es gelesen wurde. Ein Bericht nennt jedes Dokument, das er nicht erreicht hat."
   },
@@ -7610,6 +7622,10 @@
   {
     "en": "Übersicht now stands with the project's other sections, under the project switcher, rather than at the foot of the sidebar among the organisation's Büroablage, Suche and Postfach.",
     "de": "Die Übersicht befindet sich jetzt bei den anderen Projektbereichen unter dem Projektwechsler und nicht mehr unten in der Seitenleiste bei Büroablage, Suche und Postfach der Organisation."
+  },
+  {
+    "en": "„ARCHOS fragen“ above a document opens your own conversation about it beside the plan, so every question about that document stays in one place.",
+    "de": "„ARCHOS fragen“ oberhalb eines Dokuments öffnet einen eigenen Chat dazu neben dem Plan, sodass alle Fragen zu diesem Dokument an einem Ort bleiben."
   },
   {
     "en": "„Abgleichen“ in Dateien and in the review, and „Mit Raumbuch abgleichen“, are gone, with the checks they started and the findings those checks marked. Comparing a drawing with an older Fassung stays under „Vergleichen mit …“.",

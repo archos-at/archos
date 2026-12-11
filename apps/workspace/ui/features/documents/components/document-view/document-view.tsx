@@ -31,14 +31,18 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
   const round = useViewRound(state)
-  const { plan, stepBack } = state
+  const { plan, frame, stepBack } = state
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div
       ref={root}
       data-testid="document-view"
       onKeyDown={(event) =>
-        planKey(event, { stepBack, measureKey: state.isModel ? state.model.measureKey : plan.measureKey }, round.walkKey)
+        planKey(
+          event,
+          { stepBack, measureKey: state.isModel ? state.model.measureKey : plan.measureKey },
+          (key) => frame.frameKey(key) || round.walkKey(key)
+        )
       }
       data-placement={layout.placement}
       data-width={layout.width}
@@ -85,6 +89,8 @@ function ViewChanges({ state, side }: { state: DocumentViewState; side: boolean 
   )
 }
 
+const PRESSABLE = 'button, a, [role="button"], [role="menuitem"]'
+
 function planKey(
   event: KeyboardEvent<HTMLElement>,
   plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>,
@@ -93,7 +99,9 @@ function planKey(
   if (event.defaultPrevented) return
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
   const plain = !typing(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey
-  const taken = event.key === 'Escape' ? plan.stepBack() : plain && (plan.measureKey(event.key) || walkKey(event.key))
+  const pressesItself = event.key === 'Enter' && event.target instanceof Element && event.target.closest(PRESSABLE) !== null
+  const taken =
+    event.key === 'Escape' ? plan.stepBack() : plain && (plan.measureKey(event.key) || (!pressesItself && walkKey(event.key)))
   if (!taken) return
   event.preventDefault()
   event.stopPropagation()

@@ -177,11 +177,13 @@ export const files = {
       room: 'Rooms',
       takeRoom: 'Measure a room',
       annotate: 'Annotation',
+      ask: 'Ask',
       needsPdf: 'Measuring works on PDF drawings',
       hint: {
         measure: 'Distances and areas, in the drawing’s scale',
         room: 'One click inside a room gives its outline, area and perimeter',
         annotate: 'Put an annotation on the page',
+        ask: 'Draw a frame and ask about it in the chat',
       },
     },
     revision: {
@@ -369,10 +371,18 @@ export const files = {
     dialogLabel: 'File preview: {name}',
     view: {
       ask: 'Ask {productName}',
+      askRefused: 'You may not ask {productName} in this project. Your project admin can give you chat access.',
+      askFailed: 'The conversation about this document could not be opened. Try again.',
       details: 'Details',
       closeDetails: 'Close details',
       openPage: 'Open as a page',
       back: 'Back to {place}',
+    },
+    frame: {
+      label: 'Frame on page {page}',
+      ask: 'Ask',
+      annotate: 'Annotation',
+      asked: 'Frame for the next question',
     },
     peekViews: {
       details: 'Details',
@@ -1677,6 +1687,9 @@ export const files = {
     starterOibNamed: 'Which OIB provisions apply to “{name}”?',
     askingAbout: 'Asking about {name}',
     askingAboutPrefix: 'Asking about',
+    askingAboutPage: 'Whole page · page {page}',
+    askingAboutFrame: 'Frame · page {page}',
+    frameClear: 'Ask without the frame',
     thisFile: 'this file',
     showFile: 'Show file',
     expandFile: 'Open larger',
