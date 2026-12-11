@@ -419,6 +419,9 @@ const GUARDED_TABLES: Record<string, string> = {
   drawingSymbolKinds: 'drawing_symbol_kinds',
   drawingSymbolGroups: 'drawing_symbol_groups',
   drawingSymbolGroupKinds: 'drawing_symbol_group_kinds',
+  documentRoomPages: 'document_room_pages',
+  documentRooms: 'document_rooms',
+  documentRoomCorrections: 'document_room_corrections',
 }
 
 function documentRelations(): Set<string> {

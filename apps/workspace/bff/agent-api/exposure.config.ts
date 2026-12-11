@@ -218,6 +218,15 @@ export const EXPOSURE = {
   'document-annotations-export': OFFERED,
   'document-measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },
   'document-rooms-keep': OFFERED,
+  'document-rooms-export': OFFERED,
+  'document-rooms-list': OFFERED,
+  'document-rooms-read': OFFERED,
+  'document-room-update': externalOnly(
+    'a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them'
+  ),
+  'document-room-correction-revert': externalOnly(
+    'a person undoes their own correction of a room outline; the agent never redraws or restores one for them'
+  ),
   'drawing-calibration-list': { external: false, agent: true, reason: DRAWING_CALIBRATION },
   'drawing-calibration-set': { external: false, agent: true, reason: DRAWING_CALIBRATION },
   'drawing-calibration-withdraw': { external: false, agent: true, reason: DRAWING_CALIBRATION },

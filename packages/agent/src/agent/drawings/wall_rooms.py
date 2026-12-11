@@ -26,11 +26,12 @@ SMALLER = 0.6  # an annex is clearly smaller than the room it opens off: two tin
 Links = dict[int, set[int]]
 
 
-def cells(walls: Sequence[Wall], metres: float) -> list[Polygon]:
+def cells(walls: Sequence[Wall], metres: float, partitions: Sequence[Polygon] = ()) -> list[Polygon]:
     if not walls:
         return []
     grow = CLOSE_M / metres
-    grown = shapely.unary_union([wall.strip.buffer(grow, join_style="mitre") for wall in walls])
+    barriers = [*(wall.strip for wall in walls), *partitions]
+    grown = shapely.unary_union([barrier.buffer(grow, join_style="mitre") for barrier in barriers])
     parts = list(shapely.get_parts(grown))
     holes = [Polygon(ring) for part in parts for ring in part.interiors]
     return [piece for hole in holes for piece in _hole_split_at_necks(hole, parts, metres)]
@@ -52,24 +53,46 @@ def room_at(
     me = next((k for k, cell in enumerate(found) if cell.contains(here)), None)
     if me is None:
         return []
+    marks = [ShapelyPoint(*mark) for mark in labels or ()]
+    limit = ANNEX_M2 if labels is not None else CABIN_M2
+    group = annexes(found, door_links(walls, found, metres), metres, marks, limit, rooms={me})
+    return [found[me], *(found[k] for k in group.get(me, []))]
+
+
+def door_links(walls: Sequence[Wall], found: Sequence[Polygon], metres: float) -> tuple[Links, Links]:
+    """Which cells a door leaf joins, and which an opening without a leaf joins."""
     tree = STRtree(list(found))
     reach = 2 * CLOSE_M / metres
     leaf = linked([w.strip for w in walls if w.role in DOORS], found, tree, reach)
     way = linked([w.strip for w in walls if w.role in WAYS], found, tree, reach)
-    marks = [ShapelyPoint(*mark) for mark in labels or ()]
-    limit = ANNEX_M2 if labels is not None else CABIN_M2
+    return leaf, way
+
+
+def annexes(
+    found: Sequence[Polygon],
+    links: tuple[Links, Links],
+    metres: float,
+    marks: Sequence[ShapelyPoint],
+    limit: float = ANNEX_M2,
+    rooms: set[int] | None = None,
+) -> dict[int, list[int]]:
+    """Each room's annexes: small unlabelled cells, alone or in a row, whose only way out is a door into that room."""
+    leaf, way = links
     small = {
         k
         for k in leaf
-        if k != me and found[k].area * metres**2 < limit and not any(found[k].contains(mark) for mark in marks)
+        if (rooms is None or k not in rooms)
+        and found[k].area * metres**2 < limit
+        and not any(found[k].contains(mark) for mark in marks)
     }
-    annex = [
-        found[k]
-        for group in _cabins_in_a_row(small, leaf, way)
-        if _opens_only_into(group, me, leaf, way) and sum(found[k].area for k in group) <= SMALLER * found[me].area
-        for k in group
-    ]
-    return [found[me], *annex]
+    out: dict[int, list[int]] = {}
+    for group in _cabins_in_a_row(small, leaf, way):
+        me = _only_way_into(group, leaf, way)
+        if me is None or me in small or (rooms is not None and me not in rooms):
+            continue
+        if sum(found[k].area for k in group) <= SMALLER * found[me].area:
+            out.setdefault(me, []).extend(sorted(group))
+    return out
 
 
 def _cabins_in_a_row(small: set[int], leaf: Links, way: Links) -> list[set[int]]:
@@ -95,9 +118,12 @@ def _linked_small_cells(k: int, small: set[int], leaf: Links, way: Links) -> set
     return group
 
 
-def _opens_only_into(group: set[int], me: int, leaf: Links, way: Links) -> bool:
+def _only_way_into(group: set[int], leaf: Links, way: Links) -> int | None:
     outside = set().union(*(way.get(x, set()) | leaf.get(x, set()) for x in group)) - group
-    return outside == {me} and any(me in leaf.get(x, set()) for x in group)
+    if len(outside) != 1:
+        return None
+    (me,) = outside
+    return me if any(me in leaf.get(x, set()) for x in group) else None
 
 
 def linked(doors: list[Polygon], found: Sequence[Polygon], tree: STRtree, reach: float) -> Links:
