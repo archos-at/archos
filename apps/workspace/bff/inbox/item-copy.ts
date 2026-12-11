@@ -46,6 +46,8 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
     due: item.dueOn ? formatDayRange(item.dueOn, item.dueOn, locale) : '',
     marks: item.openMarks ?? 0,
     revision: item.marksRevision ?? '',
+    changes: item.changes ?? 0,
+    guarded: item.guarded ?? 0,
     restoreDays: INBOUND_MAIL_RESTORE_DAYS,
     noticeDays: INBOUND_MAIL_EXPIRING_NOTICE_DAYS,
     followNoticeDays: MAIL_THREAD_FOLLOW_EXPIRING_NOTICE_DAYS,

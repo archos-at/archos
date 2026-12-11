@@ -131,7 +131,7 @@ export async function raiseGuestItem(guest: GuestContext, input: CreateAnnotatio
         y: input.y,
         w: input.w ?? null,
         h: input.h ?? null,
-        kind: input.kind,
+        kind: input.kind ?? 'defect',
         body: input.body,
         basis: null,
         assigneeUserId: officeReviewerOf(guest.review),

@@ -10,6 +10,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { assignInks } from '@/lib/person-inks/repository'
 import type { PersonInks } from '@/lib/person-inks/wire'
 import { replacingDocumentOf } from './carry'
+import { carryUndoable } from './carry-wire'
 import { findReview } from '@/lib/drawing-reviews/repository'
 import {
   findDocumentAnnotation,
@@ -179,6 +180,8 @@ export function toView(
     carriedFrom: linkView(record.carriedFrom, linked),
     carriedTo: linkView(record.carriedTo, linked),
     carryTarget: writable ? carryTargetOf(record, doc, carryWay) : null,
+    carryPlace: record.carryPlace ?? null,
+    canUndoCarry: writable && carryUndoable(record),
     canEdit: writable,
     canDelete: own && deleteRefused === null,
     deleteRefused,

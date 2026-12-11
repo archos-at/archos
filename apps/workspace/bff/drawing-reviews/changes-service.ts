@@ -2,6 +2,7 @@ import 'server-only'
 import { ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
+import type { RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
@@ -12,11 +13,13 @@ import {
   comparisonReasonSchema,
   type AlignByPointsResponse,
   type AnswerView,
+  type ChangeView,
   type ComparisonView,
   type RevisionChangesResponse,
   type RevisionFactsView,
 } from './changes-wire'
 import { listComparisons, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
+import { listChanges } from './revision-changes-repository'
 import { listBulkNotes } from './repository'
 import { bulkNoteView } from './service'
 
@@ -58,7 +61,41 @@ export function comparisonView(row: RevisionComparisonRow): ComparisonView {
     comparedAt: row.comparedAt?.toISOString() ?? null,
     olderDocumentId: row.olderDocumentId,
     olderVersionId: row.olderVersionId,
+    olderPage: row.olderPage,
+    declared: row.declared,
   }
+}
+
+export function changeView(row: RevisionChangeRow, comparison: RevisionComparisonRow): ChangeView {
+  return {
+    id: row.id,
+    comparisonId: row.comparisonId,
+    page: comparison.page,
+    olderPage: comparison.olderPage,
+    foundAt: row.foundAt,
+    kind: row.kind,
+    guard: row.guard,
+    area: row.area,
+    words: row.words,
+    wordsBy: row.wordsBy,
+    newerBox: row.newerBox,
+    olderBox: row.olderBox,
+    figures: row.figures,
+    shiftMm: row.move?.shift_mm ?? null,
+    inkBefore: row.inkBefore,
+    annotationId: row.annotationId,
+  }
+}
+
+export async function changesOf(organizationId: string, rows: readonly RevisionComparisonRow[]): Promise<ChangeView[]> {
+  const aligned = new Map(rows.filter((row) => row.state === 'aligned').map((row) => [row.id, row]))
+  const changes = await listChanges(organizationId, [...aligned.keys()])
+  return changes
+    .flatMap((change) => {
+      const comparison = aligned.get(change.comparisonId)
+      return comparison ? [changeView(change, comparison)] : []
+    })
+    .sort((a, b) => a.page - b.page || a.foundAt - b.foundAt)
 }
 
 /** What the new revision did at each annotation that asked for something; a page that did not align answers nothing. */
@@ -99,6 +136,7 @@ export async function readRevisionChanges(session: AuthorizedSession, documentId
   const current = currentComparisons(rows, doc.publishedVersionId ?? null)
   return {
     comparisons: current.map(comparisonView),
+    changes: await changesOf(session.organizationId, current),
     answers: answersOf(current),
     revision: await revisionFacts(session, doc.id, current[0]),
     bulkNotes: bulkNotes.map(bulkNoteView),

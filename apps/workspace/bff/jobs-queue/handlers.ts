@@ -18,6 +18,7 @@ import { endRunOfDepartedRequester, runRootSortSlice } from '@/lib/filing/root-s
 import { runInboxPush } from '@/lib/push/inbox-push-job'
 import { runDueRemindersSlice } from '@/lib/annotations/due-reminders'
 import { runRevisionChanges } from '@/lib/drawing-reviews/changes-job'
+import { runRevisionTold } from '@/lib/documents/revision-told'
 import { runInboundMailFiling } from '@/lib/inbound-mail/file-job'
 import { runInboundMailFollow } from '@/lib/inbound-mail/follow-job'
 import { runInboundMailReceive } from '@/lib/inbound-mail/receive-job'
@@ -46,6 +47,7 @@ import {
   reindexProjectPayloadSchema,
   reingestFailedPayloadSchema,
   revisionChangesPayloadSchema,
+  revisionToldPayloadSchema,
   inboundMailFilePayloadSchema,
   inboundMailFollowPayloadSchema,
   inboundMailSenderFilePayloadSchema,
@@ -155,6 +157,7 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   }),
   annotation_due_reminders: systemSliceHandler(annotationDueRemindersPayloadSchema, runDueRemindersSlice),
   revision_changes: systemHandler(revisionChangesPayloadSchema, runRevisionChanges),
+  revision_told: systemHandler(revisionToldPayloadSchema, runRevisionTold),
   inbound_mail_receive: systemSliceHandler(inboundMailReceivePayloadSchema, runInboundMailReceive),
   inbound_mail_suggest: systemHandler(inboundMailSuggestPayloadSchema, runInboundMailSuggest),
   inbound_mail_file: handler(inboundMailFilePayloadSchema, runInboundMailFiling),
