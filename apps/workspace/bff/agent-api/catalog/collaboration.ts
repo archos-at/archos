@@ -246,8 +246,8 @@ export const collaborationOperations = [
     description:
       'Grants `subjectUserId` (from sharing-candidate-list) a `role` on the resource: `viewer`, `collaborator` ' +
       '(default) or `owner`. Only the owner may grant. `{ escalate: true }` instead makes a project administrator ' +
-      'owner of a resource they can read, as its own recorded act, and tells its owners; one they cannot read ' +
-      'answers 404. Returns the sharing state. Sensitive: the organization switches it on for agents, and the ' +
+      'owner of a resource they can read but do not own, as its own recorded act, and tells its owners; otherwise ' +
+      'it answers 404. Returns the sharing state. Sensitive: the organization switches it on for agents, and the ' +
       'person confirms every call.',
     method: 'POST',
     path: '/api/sharing/[resourceType]/[resourceId]/grants',

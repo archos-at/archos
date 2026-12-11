@@ -253,10 +253,10 @@ export const documentsOperations = [
       'Starts a run copying `documentIds` and `folderIds` (one shelf) into folder `folderId` (null: top level) of ' +
       'shelf `target`: another project, the office shelf or the caller’s own; without it, the same shelf. Needs ' +
       'read on every item and write on the target; a licensed standard never leaves the office shelf. Each copy is ' +
-      'a new document, read again; versions and annotations stay with the original; a copy into its own folder is ' +
-      'named „<name> (Kopie)“. Answers at once in `copying`; follow with document-copy-run-get. What the caller may' +
-      ' not read or write is in `refused`; name clashes in `conflicts`, for document-copy-run-resolve. Undo: ' +
-      'document-copy-run-undo.',
+      'a new document, read again; versions, annotations and review state stay with the original; a copy into its ' +
+      'own folder is named „<name> (Kopie)“, numbered when that is taken. Answers at once in `copying`; follow with' +
+      ' document-copy-run-get. What the caller may not read or write is in `refused`; name clashes in `conflicts`, ' +
+      'for document-copy-run-resolve. Undo: document-copy-run-undo, which deletes the copies.',
     method: 'POST',
     path: '/api/documents/copy-runs',
     body: startDocumentCopyRunSchema,

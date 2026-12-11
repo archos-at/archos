@@ -133,8 +133,8 @@ export const conversationsOperations = [
       'The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has' +
       ' id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project' +
       ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-message-changes. ' +
-      '`withheldFrom` is the first message left out: from that turn the chat rests on a source the person may not ' +
-      'open.',
+      '`withheldFrom`, when present, is the first message left out; it and every later one are withheld, because ' +
+      'from that turn the chat rests on a source the person may not open.',
     method: 'GET',
     path: '/api/conversations/[id]/messages',
     params: conversationParams,

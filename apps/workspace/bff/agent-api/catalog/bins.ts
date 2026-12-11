@@ -97,11 +97,11 @@ export const binOperations = [
     domain: 'folders',
     summary: 'Restore several bin entries, or empty a bin, at once',
     description:
-      'Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal), one entry at a ' +
-      'time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); `kind: purge` ' +
-      'empties the bin of every entry the caller may delete for good, which cannot be undone. Answers at once in ' +
-      '`running`; follow with bin-entry-run-get. Entries under a legal hold or out of the caller’s reach are listed' +
-      ' in `refused` with the reason.',
+      'Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal: the caller’s own), ' +
+      'one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); ' +
+      '`kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers' +
+      ' at once in `running`; follow with bin-entry-run-get. Entries under a legal hold or out of the caller’s ' +
+      'reach are listed in `refused` with the reason.',
     method: 'POST',
     path: '/api/documents/bin-entry-runs',
     body: startBinEntryRunSchema,

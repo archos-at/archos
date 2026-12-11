@@ -43,9 +43,10 @@ export const bimOperations = [
       'One deterministic query on one model, as numbers and rows, by `op`: overview, health, schedule, compliance, ' +
       'compliance-diff, profile, takeoff, compare, types, elements, element, properties, aggregate. Use it for ' +
       'every count, sum and filter; never estimate. Start with `overview` and copy storey names exactly; read ' +
-      '`properties` before filtering on one. A missing value is about the export, not the building; compliance ' +
-      'reads published values only and never says the building complies. A number the export lacks (clear height, ' +
-      'sill height, an unpublished area): ifc-measure. Changes nothing. Model id: bim-model-list.',
+      '`properties` before filtering on a property you have not seen. A missing value is about the export, not the ' +
+      'building; compliance reads published values only and never says the building complies. A number the export ' +
+      'lacks (clear height, sill height, an unpublished area): ifc-measure. Changes nothing. Model id: ' +
+      'bim-model-list.',
     method: 'POST',
     path: '/api/bim/models/[modelId]/query',
     params: modelParams,

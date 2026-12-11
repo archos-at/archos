@@ -8,10 +8,10 @@ export const baseKnowledgeTimeOperations = [
     summary: 'Which edition of a law or norm applied on a date or to a permit procedure',
     description:
       'Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile' +
-      ' facts filed_on@p1, decided_on@p1, …), or by the procedure; its reference-date rule and the editions’ ' +
+      ' facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ ' +
       'transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the ' +
       'first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at ' +
-      'a site on a day is project-base-get with `asOf`.',
+      'a site on a day (a guideline or standard a law names) is project-base-get with `asOf`.',
     method: 'GET',
     path: '/api/base-knowledge/editions/as-of',
     query: asOfQuerySchema,
