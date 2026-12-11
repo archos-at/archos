@@ -364,7 +364,8 @@ no measuring (`measuresOn`).
   and a drawing (`isDrawingKind`: floor plan, section, site plan) at least
   480 px (`peekWidthFor` in `stores/file-preview-store.ts`), as far as the
   chat keeps 360 px (`FILE_PEEK_CHAT_MIN`, `DockedSplit`'s `pageFloor`). The
-  widening is never stored as the reader's width.
+  widening is never stored as the reader's width, and the floor never cuts the
+  width the reader chose (`ownPeekWidth`).
 
 **Details are an inspector.** Inset grouped lists on the sunken rail, the shape
 of a macOS „Informationen" panel: a quiet label directly above each group, one

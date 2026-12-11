@@ -181,6 +181,16 @@ describe('DockedSplit with the real panel library', () => {
     expect(widthOf('file-ask-page')).toBe(360)
   })
 
+  it('never cuts the width the reader chose for the page’s floor, only a drawing’s widening', () => {
+    rootWidths.set('file-ask', 752)
+    const own = (open: boolean): DockedSplitProps => ({ ...filePeek(open), width: 440, ownWidth: 440, pageFloor: 360 })
+    const { rerender } = render(<DockedSplit {...own(false)} />)
+    deliverResizes()
+
+    rerender(<DockedSplit {...own(true)} />)
+    expect(widthOf('file-ask-panel')).toBe(440)
+  })
+
   it('opens at the reader’s width where the page keeps its floor anyway', () => {
     rootWidths.set('file-ask', 1168)
     const beside = (open: boolean): DockedSplitProps => ({ ...filePeek(open), width: 480, pageFloor: 360 })

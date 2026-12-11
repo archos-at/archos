@@ -434,7 +434,7 @@ const ThreadStatus: FC<ThreadStatusProps> = ({
         />
       )}
       {showAccessChip && sharingState && (
-        <AccessChip visibility={sharingState.visibility} labelClassName={surface === 'desktop' ? '@max-sm/chat:hidden' : undefined} />
+        <AccessChip visibility={sharingState.visibility} labelClassName={surface === 'desktop' ? '@max-sm/chat:sr-only' : undefined} />
       )}
     </div>
   )

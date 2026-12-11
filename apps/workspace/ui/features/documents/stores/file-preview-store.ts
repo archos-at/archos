@@ -117,6 +117,7 @@ interface FilePreviewState {
   hidden: boolean
   handoff: boolean
   peekWidth: number
+  ownPeekWidth: number
   context: FilePreviewContext
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
   peek: () => void
@@ -138,6 +139,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   hidden: false,
   handoff: false,
   peekWidth: FILE_PEEK_WIDTH_DEFAULT,
+  ownPeekWidth: FILE_PEEK_WIDTH_DEFAULT,
   context: {},
 
   open: (file, mode, context) =>
@@ -180,7 +182,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
 
   setPeekWidth: (width) => {
     const next = clampPeekWidth(width)
-    set({ peekWidth: next })
+    set({ peekWidth: next, ownPeekWidth: next })
     persistPeekWidth(next)
   },
 
@@ -189,10 +191,10 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     if (stored === null) {
       const fallback = defaultPeekWidth()
       if (fallback === FILE_PEEK_WIDTH_DEFAULT) return null
-      set({ peekWidth: fallback })
+      set({ peekWidth: fallback, ownPeekWidth: fallback })
       return fallback
     }
-    set({ peekWidth: stored })
+    set({ peekWidth: stored, ownPeekWidth: stored })
     return stored
   },
 

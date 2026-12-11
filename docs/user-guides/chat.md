@@ -83,7 +83,7 @@ The same **…** menu (Rename, Delete) stands at each chat under the sidebar's *
 
 Everything in this pill comes and goes during a conversation — the participants resolve a moment after the chat opens, research starts and finishes, the menu appears with the first thing worth listing — so arrivals fade in rather than blinking into place, and the controls already there keep their position instead of sliding sideways.
 
-If neither **Rename chat** nor **Share** applies, a desktop shows no menu button either; in a narrow column it shows one for **Share** alone. There is no report entry here: a research report is read in the run block of the thread that commissioned it (see [Deep research vs simple chat](#deep-research-vs-simple-chat) below).
+If only **Share** applies, a desktop shows no menu button; in a narrow column it shows one for **Share** alone. There is no report entry here: a research report is read in the run block of the thread that commissioned it (see [Deep research vs simple chat](#deep-research-vs-simple-chat) below).
 
 The whole header is hidden on an empty chat that has not started yet, apart from the sessions and navigation doors.
 

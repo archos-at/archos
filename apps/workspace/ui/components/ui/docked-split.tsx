@@ -18,8 +18,9 @@ export interface DockedSplitProps {
   width: number
   minWidth: number
   maxWidth: number
-  /** The page keeps at least this much of the row when the panel opens; dragging the seam may still give it less. */
+  /** Opening wider than `ownWidth`, the width the reader chose, stops where the page keeps this much of the row. */
   pageFloor?: number
+  ownWidth?: number
   defaultWidth: () => number
   onWidthChange: (width: number) => void
   onDismiss: () => void
@@ -41,6 +42,7 @@ export function DockedSplit({
   minWidth,
   maxWidth,
   pageFloor,
+  ownWidth,
   defaultWidth,
   onWidthChange,
   onDismiss,
@@ -74,12 +76,14 @@ export function DockedSplit({
   const widthRef = useRef(width)
   widthRef.current = width
   const mountWidthRef = useRef(open ? width : 0)
+  const ownWidthRef = useRef(ownWidth ?? 0)
+  ownWidthRef.current = ownWidth ?? 0
 
   const openingWidth = (wanted: number): number => {
     const row =
       (pageElementRef.current?.offsetWidth ?? 0) + (panelElementRef.current?.offsetWidth ?? 0) - (seamElementRef.current?.offsetWidth ?? 0)
     if (!pageFloor || row <= 0) return wanted
-    return Math.max(minWidth, Math.min(wanted, row - pageFloor))
+    return Math.max(minWidth, Math.min(wanted, ownWidthRef.current), Math.min(wanted, row - pageFloor))
   }
 
   const restoredRef = useRef(false)
@@ -89,6 +93,7 @@ export function DockedSplit({
     const stored = restoreWidth()
     if (stored === null) return
     widthRef.current = stored
+    ownWidthRef.current = stored
     panelRef.current?.resize(stored)
   }, [restoreWidth, panelRef])
 

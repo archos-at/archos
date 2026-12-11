@@ -319,9 +319,9 @@ describe('ChatToolbar — sharing surfaces', () => {
     const desktop = chips.find((chip) => chip.closest('[data-status-surface="desktop"]'))
     const phone = chips.find((chip) => chip.closest('[data-status-surface="phone"]'))
     if (!desktop || !phone) throw new Error('the chip stands on both surfaces')
-    expect(within(desktop).getByTestId('access-chip-label')).toHaveClass('@max-sm/chat:hidden')
+    expect(within(desktop).getByTestId('access-chip-label')).toHaveClass('@max-sm/chat:sr-only')
     expect(desktop).toHaveAttribute('title', 'Project')
-    expect(within(phone).getByTestId('access-chip-label')).not.toHaveClass('@max-sm/chat:hidden')
+    expect(within(phone).getByTestId('access-chip-label')).not.toHaveClass('@max-sm/chat:sr-only')
     expect(phone).not.toHaveAttribute('title')
   })
 
