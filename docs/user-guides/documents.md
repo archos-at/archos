@@ -665,7 +665,8 @@ newer Fassung of another, it asks „Ist das eine neuere Fassung von …?“ and
 why: the drawing number and index in the title block (Plankopf), the index and
 date in the names, or what it read in both documents. This works when the names
 differ. „Ja, neuere Fassung“ links them, „Nein“ is remembered. Anyone who may
-edit the folder can answer.
+edit the folder can answer. The section does not open itself for the
+suggestion where the plan asks the same question over the drawing.
 
 People assigned to the older document, and whoever uploaded it, get a note in the
 inbox when a newer Fassung is linked or uploaded over it, if they
@@ -801,7 +802,8 @@ the „Räume“ section of **Details**: „Raum messen“ takes Messen in its r
 room gives its outline, area and perimeter. Escape puts back one thing at a
 time: the step of a scale you are setting and then its panel, Details while
 they cover the document or hold the focus, what you were writing, the points
-you measured, the tool, the open thread, and last Details beside the document. **Details** list every open Anmerkung;
+you measured, the tool, the open thread, an open change and then the change list,
+and last Details beside the document. **Details** list every open Anmerkung;
 pressing one shows it on its page.
 A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
 the document at that Anmerkung.
@@ -864,6 +866,55 @@ the whole document. A question carries its frame once: the next one is about
 the document again, and × on the chip asks without it. Escape lays a frame
 down. On a touch screen a finger drag moves the plan, so the bar also carries
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger.
+
+**What a new Fassung changed shows on the plan.** A chip at the plan's top left
+names the sheet, its scale and its Index: „EG · M 1:100 · Index B“. On the
+newest Fassung of a compared plan it adds how many changes it brought,
+„3 Änderungen“ (the changes the list names and those it only counts), or
+„wird verglichen …“ while the comparison runs. When no page could be laid on
+the earlier one, or the comparison has not come after a few minutes, it says
+„nicht verglichen“; the list then says why, page by page, and says „Keine
+Änderung“ only when every page was compared. Pressing the chip opens the change
+list, and pressing it again closes it. On an older Fassung it says the newer one
+exists, „Index A · Index B ist neuer“, and opens that one.
+
+Each change stands on the plan as a soft patch over its place, with a small dark
+label: the change in words („△ Tür 80 → 90 cm“) when the sheet is drawn large
+enough, „△“ at sheet zoom, where pointing at one shows its words. The patches are ink, and red only for a change to a
+fire rating (Brandschutz). Pressing one opens it and draws, dashed and faint,
+what stood there before. The marks show on the newest Fassung only, until the
+next one arrives, and they take no click while a tool is in hand; a drag that
+starts on one draws a frame as anywhere on the paper. A page where
+more than 15 % of the sheet changed shows none: it says how much changed and that
+it is too much to tell a change from a new drawing.
+
+**The change list** („Neu in Index B · verglichen mit Index A“) takes the place
+of Details, from the chip or from the „Änderungen“ row in Details. It lists
+every change page by page, in words; pressing one shows it on the plan and opens
+its card under it: the place before and after, side by side („Vorher · Index A“,
+„Nachher · Index B“), and the next step. When an open Anmerkung asked about that
+place, the card names it („Bei Nr. 7 „Tür prüfen““) and offers „Nr. 7
+erledigt“; ARCHOS never marks one done itself. „Fragen“, for whoever may chat in
+the project, asks ARCHOS about the change: beside a chat it hands that chat the
+change's place, as a frame would. „Anmerkung“, for whoever may annotate the
+plan, starts one over the change; while another Anmerkung is being written it
+waits until that one is saved or discarded. On a narrow view the list takes the one sheet
+at the bottom: an open card lays down, a draft waits under the list, and Escape
+closes the list first. A link to one of the change items earlier Fassungen
+listed opens that change. A page that could
+not be compared says why, and where two points on both Fassungen would help,
+offers to set them. At the foot, the open Anmerkungen the new Fassung brought
+along: „3 offene Anmerkungen aus Index A übernommen“, with „Rückgängig“ to take
+them back to the Fassung they came from; the list then says how many it took
+back. One whose place could not be checked on
+the new sheet says so: „Nr. 4 · Ort nicht nachgeprüft“, or „Blatt entfallen ·
+Ort nicht nachgeprüft“ when its sheet is gone.
+
+**A plan that looks like a new Fassung of another asks once**, over the plan:
+„Neue Fassung von „Grundriss EG Index A.pdf“?“ with „Ja“ and „Nein“. „Ja“
+links them, and the chip says „wird verglichen …“ until the comparison is there;
+„Nein“ is kept, and the pair is not asked again. On a narrow view the question
+stands in the chip's place until it is answered.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

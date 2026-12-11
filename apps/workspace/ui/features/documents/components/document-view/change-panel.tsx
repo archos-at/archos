@@ -1,0 +1,384 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import { Button } from '@/components/ui/button'
+import { useTranslations } from '@/i18n'
+import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
+import { filesCopy } from '@/i18n/namespaces/files'
+import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
+import { cn } from '@/lib/utils'
+import type { FileItem } from '../../file-types'
+import type { DocumentReview } from '../../hooks/use-document-review'
+import { askedBy, foundNoChange, POINTS_HELP, type ChangePage } from '../../lib/revision-change-list'
+import { AlignByPointsDialog } from '../review/revision-changes/align-by-points-dialog'
+import { useReasonWords } from '../review/revision-changes/reason-words'
+import { openPageSource } from '../revision-compare/lib/page-source'
+import type { SourceLoader } from '../revision-compare/types'
+import { ChangeCard, type ChangeAsk } from './change-card'
+import { useHeldSources } from './held-sources'
+import { useComparedNames } from './revision-names'
+import type { PlanChanges } from './use-plan-changes'
+import { ViewSidePanel } from './view-details'
+
+/** Every change the newest Fassung made, page by page, in words; pressing one goes to it on the plan and opens its card. */
+export function ChangePanel({
+  changes,
+  review,
+  file,
+  projectId,
+  ask,
+  side,
+  onAnnotate,
+  loadSource = openPageSource,
+}: {
+  changes: PlanChanges
+  review: Pick<DocumentReview, 'revisions' | 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate' | 'draft'>
+  file: FileItem
+  projectId: string | null
+  ask: ChangeAsk
+  side: boolean
+  onAnnotate: (change: ChangeView) => void
+  loadSource?: SourceLoader
+}): JSX.Element | null {
+  const t = useTranslations(documentChangesCopy)
+  const names = useComparedNames({ file, review, changes })
+  const heldSources = useHeldSources(loadSource, changes.open)
+  const panelRef = useRef<HTMLElement | null>(null)
+  const [status, setStatus] = useState('')
+  useEffect(() => {
+    if (changes.open) panelRef.current?.focus({ preventScroll: true })
+    else setStatus('')
+  }, [changes.open])
+  const undone = useCallback(
+    (count: number) => {
+      panelRef.current?.focus({ preventScroll: true })
+      setStatus(t('list.undone', { count }))
+    },
+    [t]
+  )
+  if (!changes.open) return null
+  const { summary, pages } = changes
+  const heading = names.newer ? t('list.title', { name: names.newer }) : t('list.titlePlain')
+  const sub = names.older ? t('list.comparedWith', { name: names.older }) : t('list.comparedWithPlain')
+  const answers = review.revisionChanges.changes?.answers ?? []
+  return (
+    <ViewSidePanel
+      panelRef={panelRef}
+      id={`document-changes-${file.id}`}
+      side={side}
+      label={heading}
+      heading={heading}
+      sub={summary.state === 'compared' || summary.state === 'pending' ? sub : undefined}
+      onClose={changes.dismiss}
+      closeLabel={t('list.close')}
+      testId="document-changes"
+    >
+      <div className="flex flex-col gap-4" aria-live="polite">
+        {summary.state === 'pending' && (
+          <p className="text-muted-foreground text-sm">
+            {names.older ? t('list.pending', { name: names.older }) : t('list.pendingPlain')}
+          </p>
+        )}
+        {summary.state === 'scan' && (
+          <p className="text-muted-foreground text-sm">
+            {names.newer ? t('list.scan', { name: names.newer }) : t('list.scanPlain')}
+          </p>
+        )}
+        {summary.state === 'notCompared' && pages.length === 0 && (
+          <p className="text-muted-foreground text-sm">
+            {names.older ? t('list.notYet', { name: names.older }) : t('list.notYetPlain')}
+          </p>
+        )}
+        {foundNoChange(summary) && (
+          <p className="text-muted-foreground text-sm" data-testid="change-list-none">
+            {summary.declared.before && summary.declared.after && summary.declared.before !== summary.declared.after
+              ? t('list.titleBlockOnly', { before: summary.declared.before, after: summary.declared.after })
+              : names.older
+                ? t('list.none', { name: names.older })
+                : t('list.nonePlain')}
+          </p>
+        )}
+        {summary.state !== 'scan' &&
+          pages.map((page) => (
+            <PageSection
+              key={page.page}
+              page={page}
+              changes={changes}
+              review={review}
+              answers={answers}
+              file={file}
+              projectId={projectId}
+              ask={ask}
+              names={names}
+              onAnnotate={onAnnotate}
+              onResolved={(number) => setStatus(t('card.resolved', { number }))}
+              loadSource={heldSources}
+            />
+          ))}
+        <CarriedFoot changes={changes} older={names.older} onUndone={undone} />
+        <p role="status" className="text-muted-foreground text-xs empty:hidden" data-testid="change-list-status">
+          {status}
+        </p>
+      </div>
+    </ViewSidePanel>
+  )
+}
+
+function PageSection({
+  page,
+  changes,
+  review,
+  answers,
+  file,
+  projectId,
+  ask,
+  names,
+  onAnnotate,
+  onResolved,
+  loadSource,
+}: {
+  page: ChangePage
+  changes: PlanChanges
+  review: Pick<DocumentReview, 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate' | 'draft'>
+  answers: Answers
+  file: FileItem
+  projectId: string | null
+  ask: ChangeAsk
+  names: { newer: string | null; older: string | null }
+  onAnnotate: (change: ChangeView) => void
+  onResolved: (number: number) => void
+  loadSource: SourceLoader
+}): JSX.Element | null {
+  const t = useTranslations(documentChangesCopy)
+  if (page.word === 'pending') return null
+  if (page.word !== 'aligned') return <PageNote page={page} review={review} file={file} />
+  if (page.changes.length === 0 && page.comparison.leftOut === 0) return null
+  return (
+    <section className="flex flex-col gap-1" data-testid="change-list-page" data-page={page.page}>
+      <h4 className="text-muted-foreground text-xs font-medium">{t('list.page', { page: page.page })}</h4>
+      <ul className="flex flex-col">
+        {page.changes.map((change) => (
+          <ChangeRow
+            key={change.id}
+            change={change}
+            opened={changes.selected?.id === change.id}
+            onPress={(opened) => (opened ? changes.stepBack() : changes.select(change.id, 'list'))}
+          >
+            {(focusRow) => (
+              <ChangeCard
+                change={change}
+                comparison={page.comparison}
+                file={file}
+                names={names}
+                asked={askedBy(change, answers, review.annotations)}
+                review={review}
+                projectId={projectId}
+                ask={ask}
+                onAnnotate={onAnnotate}
+                onResolved={(number) => {
+                  focusRow()
+                  onResolved(number)
+                }}
+                loadSource={loadSource}
+              />
+            )}
+          </ChangeRow>
+        ))}
+      </ul>
+      {page.comparison.leftOut > 0 && (
+        <p className="text-muted-foreground text-xs">{t('list.leftOut', { count: page.comparison.leftOut, page: page.page })}</p>
+      )}
+    </section>
+  )
+}
+
+type Answers = NonNullable<DocumentReview['revisionChanges']['changes']>['answers']
+
+function ChangeRow({
+  change,
+  opened,
+  onPress,
+  children,
+}: {
+  change: ChangeView
+  opened: boolean
+  onPress: (opened: boolean) => void
+  children: (focusRow: () => void) => JSX.Element
+}): JSX.Element {
+  const t = useTranslations(documentChangesCopy)
+  const rowRef = useRef<HTMLLIElement | null>(null)
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (opened) rowRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [opened])
+  return (
+    <li ref={rowRef} className="border-base border-b last:border-b-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={opened}
+        onClick={() => onPress(opened)}
+        data-testid="change-list-row"
+        data-attr="document-change-row"
+        className={cn(
+          'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm outline-none focus-visible:ring-2 pointer-coarse:min-h-11',
+          opened && 'bg-desk'
+        )}
+      >
+        <span className="text-foreground min-w-0 flex-1">{change.words}</span>
+        {change.guard === 'fire_rating' && (
+          <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
+        )}
+      </button>
+      {opened && children(() => buttonRef.current?.focus({ preventScroll: true }))}
+    </li>
+  )
+}
+
+function PageNote({
+  page,
+  review,
+  file,
+}: {
+  page: ChangePage
+  review: Pick<DocumentReview, 'revisionChanges'>
+  file: FileItem
+}): JSX.Element {
+  const t = useTranslations(documentChangesCopy)
+  const tf = useTranslations(filesCopy)
+  const revision = review.revisionChanges.changes?.revision ?? null
+  const reasonWords = useReasonWords(revision)
+  const [aligning, setAligning] = useState(false)
+  const { comparison } = page
+  const title =
+    page.word === 'redrawn'
+      ? t('list.redrawn', { page: page.page })
+      : page.word === 'new_sheet'
+        ? t('list.newSheet', { page: page.page })
+        : t('list.failed', { page: page.page })
+  const pointsHelp = page.word === 'failed' && comparison.reasons.some((reason) => POINTS_HELP.has(reason.reason))
+  return (
+    <section className="flex flex-col gap-1" data-testid="change-list-page" data-page={page.page} data-word={page.word}>
+      <h4 className="text-foreground text-sm">{title}</h4>
+      {comparison.reasons.length > 0 && (
+        <p className="text-muted-foreground text-xs">{comparison.reasons.map(reasonWords).join(' ')}</p>
+      )}
+      {pointsHelp && (
+        <>
+          <div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setAligning(true)}
+              data-attr="document-change-align-open"
+            >
+              {tf('review.revisionChanges.failed.align')}
+            </Button>
+          </div>
+          <AlignByPointsDialog
+            open={aligning}
+            onOpenChange={setAligning}
+            page={page.page}
+            older={{
+              id: comparison.olderDocumentId,
+              versionId: comparison.olderVersionId,
+              filename: file.filename,
+              number: revision?.olderNumber ?? null,
+            }}
+            newer={{ id: file.id, filename: file.filename, number: revision?.number ?? null }}
+            onAlign={review.revisionChanges.align}
+          />
+        </>
+      )}
+    </section>
+  )
+}
+
+function CarriedFoot({
+  changes,
+  older,
+  onUndone,
+}: {
+  changes: PlanChanges
+  older: string | null
+  onUndone: (count: number) => void
+}): JSX.Element | null {
+  const t = useTranslations(documentChangesCopy)
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const count = changes.carried.length
+  if (count === 0) return null
+  const unsure = changes.carried.filter((mark) => mark.carryPlace === 'unchecked' || mark.carryPlace === 'sheet_gone')
+  const undo = async () => {
+    setState('busy')
+    const all = await changes.undoCarries(changes.carried)
+    setState(all ? 'idle' : 'failed')
+    if (all) onUndone(count)
+  }
+  return (
+    <footer className="border-base flex flex-col gap-1.5 border-t pt-3" data-testid="change-list-carried">
+      <div className="flex items-center gap-2">
+        <p className="text-foreground min-w-0 flex-1 text-sm">
+          {older ? t('list.carried', { count, name: older }) : t('list.carriedPlain', { count })}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={state === 'busy'}
+          onClick={() => void undo()}
+          data-attr="document-change-undo-carry"
+        >
+          {t('list.undo')}
+        </Button>
+      </div>
+      {unsure.length > 0 && (
+        <ul className="text-muted-foreground flex flex-col gap-0.5 text-xs" data-testid="change-list-carried-places">
+          {unsure.map((mark) => (
+            <li key={mark.id}>
+              {t('place.row', {
+                number: mark.number,
+                place: mark.carryPlace === 'sheet_gone' ? t('place.sheetGone') : t('place.unchecked'),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+      {state === 'failed' && (
+        <p role="alert" className="text-feedback-danger text-xs">
+          {t('list.undoFailed')}
+        </p>
+      )}
+    </footer>
+  )
+}
+
+/** The way to the change list from Details, where the newest Fassung was compared. */
+export function ChangesRow({ changes, className }: { changes: Pick<PlanChanges, 'summary' | 'openList'>; className?: string }): JSX.Element | null {
+  const t = useTranslations(documentChangesCopy)
+  const { summary } = changes
+  if (summary.state === 'none') return null
+  const words =
+    summary.state === 'pending'
+      ? t('chip.pending')
+      : summary.state === 'scan' || summary.state === 'notCompared'
+        ? t('chip.notCompared')
+        : t('chip.changes', { count: summary.changes })
+  return (
+    <div className={cn('flex items-center gap-3 border-b px-3.5 py-2 @md:px-5', className)} data-testid="document-changes-row">
+      <p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+        {t('details.row')} · {words}
+      </p>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="h-7 shrink-0 pointer-coarse:h-11"
+        onClick={() => changes.openList('details')}
+        data-attr="document-changes-row-open"
+      >
+        {t('chip.openList')}
+      </Button>
+    </div>
+  )
+}
