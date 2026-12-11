@@ -1,3 +1,4 @@
+import { documentDisplayName } from '@/lib/documents/display-name'
 import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isPagePicture, isRenditionSource } from '@/lib/documents/preview-types'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
@@ -176,6 +177,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     piloti: {
       projectId: scope === 'officeShelf' ? null : projectId,
       fileName: file.filename,
+      shownName: documentDisplayName(file),
       versionState: file.versionState ?? null,
       shelf,
       chatHosted,
@@ -368,6 +370,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (canAsk && layout.device !== 'pointer') offered.add('ask')
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
+  const { offered: framed, ask: askFramed } = frame
+  const takeTool = useCallback(
+    (tool: PlanTool) => {
+      if (tool === 'ask' && framed) askFramed(framed)
+      else arm(tool)
+    },
+    [arm, askFramed, framed]
+  )
   const toolInHand = inHand
   const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
   const takeRoom = useCallback(() => {
@@ -458,6 +468,15 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
 
   const handleReingest = useCallback(() => void actions.reingest(), [actions])
 
+  const [searchAsked, setSearchAsked] = useState<{ fileId: string; count: number } | null>(null)
+  if (searchAsked && searchAsked.fileId !== file.id) setSearchAsked(null)
+  const askSearch = useCallback(
+    () => setSearchAsked((asked) => ({ fileId: file.id, count: asked?.fileId === file.id ? asked.count + 1 : 1 })),
+    [file.id]
+  )
+  const searchRequest = searchAsked?.fileId === file.id ? searchAsked.count : 0
+  const searchable = pagesInWell && !pagePicture
+
   const [similarAsk, setSimilarAsk] = useState<SimilarPassagesRequest | null>(null)
   const findSimilar = isCitable(file)
     ? ({ text, page }: { text: string; page: number }) =>
@@ -543,10 +562,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     frame,
     answer,
     askAbout,
+    askSearch,
+    searchable,
+    searchRequest,
     canAsk,
     canAskDocument,
     drawing: isDrawingKind(kind),
     planTools,
+    takeTool,
     takeRoom,
     takesRooms,
     holdsDrawing,

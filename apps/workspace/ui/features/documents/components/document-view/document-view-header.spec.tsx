@@ -101,7 +101,7 @@ describe('DocumentView', () => {
     render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open document' })).toBeNull()
     expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
   })
 

@@ -60,15 +60,27 @@ one, with the Protokoll export at its head (also in ⋯):
 Each row shows the pin's number, the text and that one line. A carried row adds
 the verdict line from the comparison („✓ Index C: sieht erledigt aus“). On the
 plan a pin is the holder's ink with the number in white; resting on it says its
-text and holder. An erledigt pin is drawn only while its folded group is open.
+text and holder. A pin that waits on the reader fills ochre inside that ink:
+ochre says „Sie sind dran“ ([Colour is a verdict](../document-workspace.md)).
+An agent's proposal that waits on the reader stays dashed with the pressed grey,
+not ochre: ochre says a person handed the mark to you, and the agent's unasked
+proposals leave the plan ([The agent speaks when asked](../document-workspace.md)),
+so they never carry a verdict colour while they are still drawn.
+An erledigt pin is drawn only while its folded group is open. Once „Setzen“
+sets a mark from the sheet of a narrow view, the focus goes to its new pin.
 
 ### The thread and the handshake
 
 A click on a pin or a row opens its thread as a card, at the side when the view
 is wide and from the bottom when narrow. A link from the bell, push or the inbox
 opens the view at the pin with its thread open. Replies, photos in
-replies (ADR-0213), @mentions and @{productName} (ADR-0106) stay as built. The
-handshake stays as ADR-0210 built it: the holder marks it „Eingearbeitet“, the
+replies (ADR-0213), @mentions and @{productName} (ADR-0106) stay as built.
+People can be mentioned only behind `collaboration`: without it the draft reads
+„Worum es geht“ with no „@ für Personen“ (the list of Anmerkungen says so as
+`canMention`). „@“ then offers the open Prüfrunde's people as the holder of a
+new mark, and no one else; with neither `collaboration` nor an open round it
+offers no one. The person chosen is told as holder, as before
+(`annotation.assigned_to_you` is operational); only a mention tells no one. The handshake stays as ADR-0210 built it: the holder marks it „Eingearbeitet“, the
 drafter's word, and the raiser presses „Bestätigen“ or „Zurückgeben“.
 „Erledigt“ is a person's resolve and nothing else.
 

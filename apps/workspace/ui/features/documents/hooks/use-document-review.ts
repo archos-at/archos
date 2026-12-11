@@ -98,7 +98,7 @@ export function useDocumentReview(
   const [notice, setNotice] = useState<'conflict' | null>(null)
   const { carried, fetchCarried, retryCarried } = useCarriedAnnotations({ enabled, documentId, revision, canvas })
 
-  const { load, stored, setAnnotations, canAnnotate, canMeasure, measureNeedsPdf, pilotiWakes, canInvite, canMeet, setAttempt, replace, drop, fetchList } =
+  const { load, stored, setAnnotations, canAnnotate, canMeasure, measureNeedsPdf, pilotiWakes, canInvite, canMeet, canMention, setAttempt, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
@@ -543,6 +543,7 @@ export function useDocumentReview(
       revisionChanges,
       canInvite,
       canMeet,
+      canMention,
       agentWakes: pilotiWakes,
       tape,
       rooms,
@@ -602,6 +603,7 @@ export function useDocumentReview(
       revisionChanges,
       canInvite,
       canMeet,
+      canMention,
       pilotiWakes,
       tape,
       rooms,

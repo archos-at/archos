@@ -383,6 +383,7 @@ export const files: typeof en.files = {
       details: 'Details',
       closeDetails: 'Details schließen',
       openPage: 'Als Seite öffnen',
+      search: 'Im Dokument suchen',
       back: 'Zurück zu {place}',
     },
     frame: {
@@ -1741,7 +1742,7 @@ export const files: typeof en.files = {
       'Gesetzt, bevor die aktuelle Fassung kam. Die Stelle kann sich verschoben haben, darum ist sie nicht eingezeichnet.',
     loadError: 'Anmerkungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
-    empty: 'Setzen Sie Anmerkungen direkt auf Seiten und Ausschnitte – für sich, mit Kolleg:innen oder mit {productName}.',
+    empty: 'Setzen Sie Anmerkungen direkt auf Seiten und Ausschnitte – mit Kolleg:innen oder mit {productName}.',
     peopleHere: '{count, plural, one {{names} ist gerade in diesem Dokument} other {{names} sind gerade in diesem Dokument}}',
     replies: '{count, plural, one {# Antwort} other {# Antworten}}',
     showOnPage: 'Auf der Seite zeigen',
@@ -1810,9 +1811,9 @@ export const files: typeof en.files = {
     },
   },
   review: {
-    open: 'Prüfansicht öffnen',
-    openAll: 'Alle {count} in der Prüfansicht',
-    close: 'Prüfansicht schließen',
+    open: 'Dokument öffnen',
+    openAll: 'Alle {count} im Dokument',
+    close: 'Dokument schließen',
     revision: 'Fassung {number}',
     nothingOpen: 'Nichts offen',
     listOpen: 'Anmerkungen: {marks}',
@@ -1858,7 +1859,7 @@ export const files: typeof en.files = {
       ask: 'Ziehen Sie mit einem Finger einen Rahmen um das Detail, zu dem Sie {productName} fragen',
     },
     popout: 'In neuem Fenster öffnen',
-    copyReviewLink: 'Link zur Prüfansicht kopieren',
+    copyReviewLink: 'Link zum Dokument kopieren',
     photos: {
       add: 'Foto hinzufügen',
       addHint: 'Foto hinzufügen. Sie können eines auch hier einfügen oder hierher ziehen.',
@@ -1905,7 +1906,6 @@ export const files: typeof en.files = {
       peopleFailed: 'Die Personen konnten nicht geladen werden. Tippen Sie „@“ noch einmal.',
     },
     piloti: {
-      conversationTitle: '{name} · Prüfansicht',
       ask: '{productName} fragen',
       mention: '{productName} erwähnen',
       mentionHint: '{productName} antwortet in diesem Verlauf',
@@ -2276,6 +2276,7 @@ export const files: typeof en.files = {
     },
     composer: {
       body: 'Worum es geht · @ für Personen',
+      bodyAlone: 'Worum es geht',
       add: 'Setzen',
     },
     stack: 'Hier {count} Anmerkungen: {numbers}',

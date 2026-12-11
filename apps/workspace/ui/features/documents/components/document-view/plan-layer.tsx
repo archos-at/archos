@@ -107,6 +107,7 @@ const pinOf = (well: HTMLElement | null, mark: string | null): HTMLElement | nul
 
 function useSheetFocus(sheet: RefObject<HTMLElement | null>, open: boolean, mark: string | null, drafting: boolean): void {
   const viaKeys = useRef(false)
+  const drafted = useRef(drafting)
   const shown = useRef<{ mark: string | null; well: HTMLElement | null } | null>(null)
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -123,9 +124,12 @@ function useSheetFocus(sheet: RefObject<HTMLElement | null>, open: boolean, mark
     }
   }, [])
   useEffect(() => {
+    const set = drafted.current && !drafting && mark !== null
+    drafted.current = drafting
     if (open) {
       shown.current = { mark, well: sheet.current?.closest<HTMLElement>(WELL_SELECTOR) ?? null }
-      if (!drafting && viaKeys.current) sheet.current?.querySelector<HTMLElement>('[data-review-card]')?.focus({ preventScroll: true })
+      if (set) pinOf(shown.current.well, mark)?.focus({ preventScroll: true })
+      else if (!drafting && viaKeys.current) sheet.current?.querySelector<HTMLElement>('[data-review-card]')?.focus({ preventScroll: true })
       return
     }
     const was = shown.current

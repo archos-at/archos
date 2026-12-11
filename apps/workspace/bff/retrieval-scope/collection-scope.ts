@@ -10,8 +10,12 @@ export interface ScopedCollection {
   countries?: string[]
 }
 
+const SESSION_PREFIX = 's_'
+
+export const isSessionCollectionName = (name: string | null | undefined): boolean => Boolean(name?.startsWith(SESSION_PREFIX))
+
 export function sessionCollectionName(conversationId: string): string {
-  return conversationId.startsWith('s_') ? conversationId : `s_${conversationId}`
+  return isSessionCollectionName(conversationId) ? conversationId : `${SESSION_PREFIX}${conversationId}`
 }
 
 export interface ScopeContext {

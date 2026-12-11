@@ -60,7 +60,7 @@ function setup(status?: (path: string) => number) {
     conversationId: 'conv_1',
     projectId: 'proj_1',
     documentId: 'doc_1',
-    title: 'Grundriss.pdf · Prüfansicht',
+    title: 'Grundriss.pdf',
     onTurn: (view) => views.push(view),
     onConversation,
     createSocket: socket.create,
@@ -94,7 +94,7 @@ describe('the canvas turn client', () => {
         path: '/api/conversations',
         body: {
           id: 'conv_1',
-          title: 'Grundriss.pdf · Prüfansicht',
+          title: 'Grundriss.pdf',
           projectId: 'proj_1',
           subjectResourceType: 'document',
           subjectResourceId: 'doc_1',

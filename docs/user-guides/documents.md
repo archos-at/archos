@@ -865,7 +865,19 @@ in the head opens that conversation without a frame, so the question is about
 the whole document. A question carries its frame once: the next one is about
 the document again, and × on the chip asks without it. Escape lays a frame
 down. On a touch screen a finger drag moves the plan, so the bar also carries
-**Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger.
+**Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
+frame already standing, **Fragen** asks about that frame at once.
+
+**The bar under the plan** carries only those words. The page turning joins them
+on a document of more than one page, and once you zoom, the zoom („125 %“)
+stands beside them: press it to fit the page again. **Im Dokument suchen** is in
+⋯ (and on Ctrl+F or ⌘F while the plan has the focus). From 280 px up the bar fits
+the view; on the narrowest view the words drop their icons.
+
+**A source of an answer opens here too.** The chip of a project document, a
+look's crop or a page place in a work list opens this view at the cited page,
+with the passage or region marked: beside the conversation when one is open,
+else in a window. A law text of the base knowledge still opens in its reader.
 
 **The answer shows on the plan.** Beside the chat, the places an answer names
 stand on the plan as letters A, B, C, in the plan's own ink, never a person's

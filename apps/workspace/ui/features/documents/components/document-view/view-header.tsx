@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { ArrowLeft, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
+import { ArrowLeft, Info, Maximize2, MessageSquareText, Search, X } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -35,6 +35,20 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
     ? exportMenuFor(state.review.annotations, file.id, state.protocolFiling, { inMenu: true })
     : null
   const extraEntries: readonly ActionMenuEntry[] = [
+    ...(state.searchable
+      ? [
+          {
+            type: 'item' as const,
+            id: 'search',
+            label: t('preview.view.search'),
+            icon: Search,
+            onSelect: state.askSearch,
+            movesFocus: true,
+            testId: 'document-view-search',
+            attr: 'document-view-search',
+          },
+        ]
+      : []),
     ...(protocol ? [{ type: 'submenu' as const, id: 'protocol', menu: protocol }] : []),
     ...(menuEntries ?? []),
   ]

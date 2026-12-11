@@ -251,9 +251,11 @@ describe('the fold’s actions and a citation’s', () => {
 
   it('opens a citation at its box, else its words (as long as the wire allows), else its page', () => {
     const cited = { documentId: 'doc-1', documentName: 'Grundriss EG.pdf', page: 2 }
-    expect(citationViewerAction({ ...cited, box: [0.1, 0.2, 0.4, 0.5] })).toMatchObject({
+    const regions = [{ box: [0.1, 0.2, 0.4, 0.5] as [number, number, number, number] }, { box: [0.6, 0.6, 0.9, 0.8] as [number, number, number, number], label: 'B' }]
+    expect(citationViewerAction({ ...cited, regions })).toMatchObject({
       tool_call_name: 'highlight_region',
       args: { page: 2, region: [0.1, 0.2, expect.closeTo(0.3), expect.closeTo(0.3)] },
+      regions,
     })
     expect(citationViewerAction({ ...cited, passage: ' Fluchtweg ' })).toMatchObject({
       tool_call_name: 'highlight_passage',

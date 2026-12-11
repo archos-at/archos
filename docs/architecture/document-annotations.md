@@ -216,7 +216,7 @@ colleague's move first 409. Every view carries `carryPlace` (`placed`,
 an arrival moved.
 
 The list answers `pilotiWakes`, whether the organization lets events wake
-the agent. A reply answers `{annotation, replyId, wake}` and a PATCH that
+the agent, and `canMention`, whether people can be mentioned here. A reply answers `{annotation, replyId, wake}` and a PATCH that
 delegates `{annotation, wake}`, where `wake` is `none` (no rule met), `off`
 (the switch is off), `queued` (the server wakes the agent) or `suppressed` (a cap
 held it).
@@ -1091,7 +1091,16 @@ name that contains it, then a person found only by their e-mail address; the
 server's order stands among equals. Every new letter puts the selection back
 on the best match, so Enter after „@Le“ mentions Lena, not Anna whose address
 reads `…@lehner-architekten.at`. The chat's composer ranks alike: it is the
-same picker.
+same picker. People are offered only where the list answers `canMention`
+(`isCollaborationEnabled`, the gate of the candidates route and of
+`standingMentions`): without it the composer asks for no directory, the draft's
+placeholder drops „@ für Personen“, and only the agent stays where a reply may
+ask it. A new mark in an open Prüfrunde still names its holder through „@“: the
+picker offers the round's office people and nobody else (`reviewMentions` with
+no directory). The person chosen is told as holder, as before this gate
+(`annotation.assigned_to_you`, operational, not behind `collaboration`); only the
+mention tells no one. „@“ offers nobody only in an office with neither
+`collaboration` nor an open round. A list without the field, from an older server, means yes.
 
 **In a review (v2)** the picker groups by who takes part
 (`ui/features/documents/lib/review-mentions.ts`): „Office“ lists the office,
@@ -1618,7 +1627,7 @@ every request on a mark (`annotation.assigned_to_you`, `piloti.asks_you`,
 | `answerIn` | When | The row offers |
 |---|---|---|
 | `row` | the reader may write the document | „Antworten“, which answers in the thread from the row, and on an assigned mark „Erledigen“ (`status: 'resolved'`, `expectedStatus: 'open'`, so a mark someone moved meanwhile is a `409`, not overwritten). The write waits for the undo window, as archiving a row does (`useUndoableArchive`, `ARCHIVE_UNDO_MS`): the row says „Als erledigt markiert. Rückgängig“ at once, and the PATCH goes when the window ends, the page is hidden or the row goes. „Rückgängig“ inside it lets go and sends nothing, so the request is still open and the list's re-read keeps the row; a write refused when it goes says the row's conflict (409) or failure words. The focus follows: „Rückgängig“ takes it from „Erledigen“, „Erledigen“ takes it back on an undo, and when the window ends with the write, the outcome line (`tabIndex -1`) takes it, since „Erledigen“ is not drawn again (`useFocusBackOnClose`). Under „Für mich“ the re-read after the write drops the row, outcome line and all; the list hands the focus to the row now at its place, or to the list when none is left, without scrolling, so a reader who scrolled on during the window stays where they read (`InboxList`, any row a refresh takes with the focus in it) |
-| `review` | The agent's Rückfrage while events do not wake the agent (`piloti-wakes` off) | „In der Prüfansicht beantworten“ in place of „Zur Anmerkung“: the thread card asks the agent with the answer, which a row cannot |
+| `review` | The agent's Rückfrage while events do not wake the agent (`piloti-wakes` off) | „Im Dokument beantworten“ in place of „Zur Anmerkung“: the thread card asks the agent with the answer, which a row cannot |
 | null | the reader may only read the document (a mention reaches readers too), or the row is no open request | „Zur Anmerkung“ alone |
 
 „Antworten“ opens the thread's own composer (`Composer`, `review/composer.tsx`)

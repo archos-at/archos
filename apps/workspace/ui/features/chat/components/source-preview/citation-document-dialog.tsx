@@ -93,11 +93,12 @@ export const CitationDocumentDialog: FC<{
         documentName: beside.filename,
         page: page ?? null,
         passage,
-        box: regions?.[0]?.box ?? null,
+        regions,
       })
     )
     if (result.outcome === 'shown') closeDialog(false)
-    else toast.error(t(result.outcome === 'refused' ? `viewerActions.refused.${result.reason}` : 'viewerActions.status.failed'))
+    else if (result.outcome !== 'superseded')
+      toast.error(t(result.outcome === 'refused' ? `viewerActions.refused.${result.reason}` : 'viewerActions.status.failed'))
   }
   const similarRail = similar.request && (
     <SimilarPassagesPanel

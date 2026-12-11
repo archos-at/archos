@@ -16,7 +16,7 @@ export interface CommentPinProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   pending?: boolean
   ghost?: boolean
   unread?: boolean
-  /** Waits on the viewer: a person's pin fills with its ink, an agent's proposal with the pressed grey. */
+  /** Waits on the viewer: a person's pin fills ochre inside its ink, an agent's proposal with the pressed grey. */
   forYou?: boolean
   /** Outside the work the list has open: a 6 px dot at half strength that keeps the pin's fill and edge. */
   outside?: boolean
@@ -72,7 +72,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
   const pinStyle: React.CSSProperties = {
     borderColor: color,
     ...(ghost && !filled ? { color } : {}),
-    ...(filled ? { backgroundColor: color } : {}),
+    ...(filled ? { backgroundColor: waiting ? 'var(--paper-turn)' : color } : {}),
     ...style,
   }
   const face = outside ? null : stack !== undefined ? (

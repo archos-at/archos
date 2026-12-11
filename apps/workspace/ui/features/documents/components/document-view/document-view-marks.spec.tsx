@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { HOVER_QUERY } from '../inline-mark-peek'
@@ -57,7 +58,7 @@ describe('the drawing layer is the view', () => {
     render(view())
     await screen.findByTestId('inline-annotate')
 
-    expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open document' })).toBeNull()
     expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
     expect(screen.queryByTestId('review-mode')).toBeNull()
   })
@@ -367,6 +368,15 @@ describe('the marks in Details', () => {
     expect(rows).toHaveLength(2)
     fireEvent.click(rows[1])
     expect(await screen.findByTestId('review-thread')).toHaveTextContent('Brüstung zu niedrig')
+  })
+
+  it('says with no marks yet who they are for: colleagues and the agent, never „for yourself"', async () => {
+    serve([])
+    render(view())
+    openDetails()
+    expect(await screen.findByTestId('annotations-summary-empty')).toHaveTextContent(
+      `Put annotations right on pages and areas – with colleagues or with ${PRODUCT_NAME}.`,
+    )
   })
 
   it('says when the marks could not be read, and reads them again', async () => {

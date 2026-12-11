@@ -376,6 +376,7 @@ export const files = {
       details: 'Details',
       closeDetails: 'Close details',
       openPage: 'Open as a page',
+      search: 'Find in document',
       back: 'Back to {place}',
     },
     frame: {
@@ -1722,7 +1723,7 @@ export const files = {
       'Set before the current revision arrived. The place may have moved, so it is not drawn.',
     loadError: 'Annotations could not be loaded.',
     retry: 'Try again',
-    empty: 'Put annotations right on pages and areas – for yourself, with colleagues or with {productName}.',
+    empty: 'Put annotations right on pages and areas – with colleagues or with {productName}.',
     peopleHere: '{count, plural, one {{names} is in this document right now} other {{names} are in this document right now}}',
     replies: '{count, plural, one {# reply} other {# replies}}',
     showOnPage: 'Show on the page',
@@ -1791,9 +1792,9 @@ export const files = {
     },
   },
   review: {
-    open: 'Open review',
-    openAll: 'All {count} in the review',
-    close: 'Close review',
+    open: 'Open document',
+    openAll: 'All {count} in the document',
+    close: 'Close document',
     revision: 'Revision {number}',
     nothingOpen: 'Nothing open',
     listOpen: 'Annotations: {marks}',
@@ -1839,7 +1840,7 @@ export const files = {
       ask: 'Drag a frame around the detail to ask {productName} about, with one finger',
     },
     popout: 'Open in a new window',
-    copyReviewLink: 'Copy link to the review',
+    copyReviewLink: 'Copy link to the document',
     photos: {
       add: 'Add photo',
       addHint: 'Add a photo. You can also paste or drop one here.',
@@ -1886,7 +1887,6 @@ export const files = {
       peopleFailed: 'Could not load the people. Type "@" again.',
     },
     piloti: {
-      conversationTitle: '{name} · Review',
       ask: 'Ask {productName}',
       mention: 'Mention {productName}',
       mentionHint: '{productName} answers in this thread',
@@ -2257,6 +2257,7 @@ export const files = {
     },
     composer: {
       body: 'What it is about · @ for people',
+      bodyAlone: 'What it is about',
       add: 'Place',
     },
     stack: '{count} annotations here: {numbers}',

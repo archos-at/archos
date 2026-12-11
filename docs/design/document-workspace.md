@@ -202,7 +202,8 @@ The bars the screenshots cannot show:
 - *Cut:* inks near a verdict hue. `avatar-identity.spec.ts` raises its bar from
   20° to 35°, which removes hues 56 and 176 from `PERSON_INK_HUES` in
   `apps/workspace/bff/person-inks/wire.ts`. Two new hues that hold the bar take
-  their slots, and the stored index stays, so a person keeps one ink while two
+  their slots, an indigo 280 and a wine 345, told apart from the six others by
+  lightness as much as by hue, and the stored index stays, so a person keeps one ink while two
   slots change colour once. This amends ADR-0211.
 - *Brings it back:* nothing reaches back into the verdict hues. If more
   people work on one document than the palette tells apart, the palette grows.

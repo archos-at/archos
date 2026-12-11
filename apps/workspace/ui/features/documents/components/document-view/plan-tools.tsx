@@ -17,6 +17,10 @@ const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'
   { tool: 'ask', copy: 'ask', icon: MessageSquareText, testId: 'plan-tool-ask', attr: 'plan-tool-ask' },
 ]
 
+const WORD = 'gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
+
+export const offersWords = (offered: ReadonlySet<PlanTool>): boolean => WORDS.some(({ tool }) => offered.has(tool))
+
 const pressedBy = (tool: BarTool, inHand: PlanTool | null): boolean =>
   tool === 'measure' ? inHand === 'measure' || inHand === 'room' : inHand === tool
 
@@ -53,7 +57,7 @@ export function PlanTools({
             <TooltipTrigger asChild>
               <ToolbarTextButton
                 aria-pressed={pressedBy(tool, inHand)}
-                className={cn('text-foreground gap-1 px-2 [&_svg]:size-3.5', pressedBy(tool, inHand) && 'bg-accent')}
+                className={cn('text-foreground', WORD, pressedBy(tool, inHand) && 'bg-accent')}
                 data-testid={testId}
                 data-attr={attr}
                 onClick={() => onArm(tool)}
@@ -81,7 +85,7 @@ function RefusedWord({ reason, testId, children }: { reason: string; testId: str
           <ToolbarTextButton
             aria-disabled="true"
             aria-describedby={why}
-            className="text-muted-foreground gap-1 px-2 [&_svg]:size-3.5"
+            className={cn('text-muted-foreground', WORD)}
             data-testid={testId}
             data-refused=""
             onClick={(event) => {
