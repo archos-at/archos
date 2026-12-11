@@ -1660,6 +1660,10 @@
     "de": "Nach dem Heranzoomen bleibt die Leiste zum Kopieren des ausgewählten Textes als Zitat jetzt neben der Auswahl."
   },
   {
+    "en": "After „Fragen“ on a frame, the frame now stays on the plan once the question is sent, while the answer comes in and beside its letters. It goes with Escape, a new frame or a new question.",
+    "de": "Nach „Fragen“ zu einem Rahmen bleibt dieser nach dem Absenden der Frage im Plan, während die Antwort eintrifft und daneben angezeigt wird. Mit Escape, einem neuen Rahmen oder einer neuen Frage wird er entfernt."
+  },
+  {
     "en": "After „Setzen“ on a narrow document, the keyboard focus lands on the new pin instead of the page.",
     "de": "Nach „Setzen“ bei einem schmalen Dokument landet der Tastaturfokus auf dem neuen Pin statt auf der Seite."
   },
