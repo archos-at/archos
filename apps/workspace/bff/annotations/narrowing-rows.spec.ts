@@ -52,6 +52,11 @@ describe('measuredText', () => {
     expect(measuredText({ body: 'Length', reading: reading(2, 'm', 'estimated') }, 'Length', 'en')).toBe('Length ≈ 2.00 m')
   })
 
+  it('leaves a text that carries its value in either language, so a switch of language adds it no second time', () => {
+    expect(measuredText({ body: 'Strecke 3.52 m', reading: reading(3.52, 'm') }, 'Strecke', 'de')).toBe('Strecke 3.52 m')
+    expect(measuredText({ body: 'Length 3,52 m', reading: reading(3.52, 'm') }, 'Length', 'en')).toBe('Length 3,52 m')
+  })
+
   it('leaves a text that already carries its value, or has none to add', () => {
     expect(measuredText({ body: 'Strecke 3,52 m bis Achse B', reading: reading(3.52, 'm') }, 'Strecke', 'de')).toBe('Strecke 3,52 m bis Achse B')
     expect(measuredText({ body: 'Fluchtweg', reading: null }, 'Strecke', 'de')).toBe('Fluchtweg')
@@ -92,12 +97,12 @@ describe('foundTheItem', () => {
 })
 
 describe('movedChange', () => {
-  it('keeps a change item’s place, words, figures and guard for revision_changes', () => {
+  it('keeps a change item’s place, words, figures and guard for revision_changes, and no box on the older page it never had', () => {
     expect(movedChange(item)).toEqual({
       comparisonId: 'cmp-1',
       foundAt: 3,
       newerBox: { x: 0.4, y: 0.4, w: 0.1, h: 0.05 },
-      olderBox: { x: 0.39, y: 0.4, w: 0.1, h: 0.05 },
+      olderBox: null,
       kind: 'changed',
       figures: [{ kind: 'changed', before: '80', after: '90' }],
       guard: 'dimension',

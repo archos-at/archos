@@ -172,19 +172,52 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
     await dropKept()
   })
 
-  it('keeps an Anmerkung’s link on the engine’s change while the place holds that change, and lets it go when another change took it', async () => {
-    const fromOf = async () => (await repo.listChanges(ORG, [ids.comparison])).map((row) => row.fromAnnotationId)
-    await save(change(0, 0.1))
-    await inOrg(() =>
+  const linkFrom = (foundAt: number) =>
+    inOrg(() =>
       db.execute(sql`
         update revision_changes set from_annotation_id = ${ids.annotation}::uuid
-        where comparison_id = ${ids.comparison}::uuid and found_at = 0`)
+        where comparison_id = ${ids.comparison}::uuid and found_at = ${foundAt}`)
     )
+  const held = async () =>
+    (await repo.listChanges(ORG, [ids.comparison])).map((row) => [row.foundAt, row.newerBox.x, row.fromAnnotationId])
 
+  it('keeps an Anmerkung’s change at its place while a run finds the same change there', async () => {
     await save(change(0, 0.1))
-    expect(await fromOf()).toEqual([ids.annotation])
-    await save(change(0, 0.3))
-    expect(await fromOf()).toEqual([null])
+    await linkFrom(0)
+
+    await save(change(0, 0.1), change(1, 0.2))
+    expect(await held()).toEqual([
+      [0, 0.1, ids.annotation],
+      [1, 0.2, null],
+    ])
+    await dropKept()
+  })
+
+  it('moves an Anmerkung’s change a run no longer finds past the engine’s places, with its link and its words', async () => {
+    await save(...[0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((x, at) => change(at, x)))
+    await linkFrom(5)
+
+    await save(change(0, 0.1), change(1, 0.2), change(2, 0.3))
+    const rows = await repo.listChanges(ORG, [ids.comparison])
+    expect(rows.map((row) => [row.foundAt, row.newerBox.x, row.fromAnnotationId, row.words])).toEqual([
+      [0, 0.1, null, 'Änderung bei 0.1'],
+      [1, 0.2, null, 'Änderung bei 0.2'],
+      [2, 0.3, null, 'Änderung bei 0.3'],
+      [MAX_CHANGES_PER_PAGE + 5, 0.6, ids.annotation, 'Änderung bei 0.6'],
+    ])
+    await dropKept()
+  })
+
+  it('moves an Anmerkung’s change whose place now holds another change past the engine’s places, and the new change takes the place', async () => {
+    await save(change(0, 0.1))
+    await linkFrom(0)
+
+    await save(change(0, 0.4))
+    expect(await held()).toEqual([
+      [0, 0.4, null],
+      [MAX_CHANGES_PER_PAGE, 0.1, ids.annotation],
+    ])
+    await dropKept()
   })
 
   it('lists every change of a page: a full page of the engine’s and the ones kept past it', async () => {

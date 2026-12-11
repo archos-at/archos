@@ -1740,7 +1740,7 @@ job runs again. Behind `secure_table` (`organization_id = current_org()`).
 | `organization_id` | `text` | NOT NULL | RLS |
 | `comparison_id` | `uuid` | FK `revision_comparisons` (with the org), ON DELETE CASCADE | The page pair |
 | `found_at` | `integer` | NOT NULL, ≥ 0 | Its place in reading order on the newer page; the engine's are below 400, a change kept from an Anmerkung is at 400 plus its old place |
-| `newer_box`, `older_box` | `jsonb` | `newer_box` NOT NULL | Shares of each page; no `older_box` for a PDF ink markup |
+| `newer_box`, `older_box` | `jsonb` | `newer_box` NOT NULL | Shares of each page; no `older_box` for a PDF ink markup or a change copied from an Anmerkung, which never had one |
 | `kind` | `text` | `added`, `removed`, `changed`, `moved`, `markup` | |
 | `figures` | `jsonb` | array | `[{ kind, before, after }]`, the printed values that changed |
 | `guard` | `text` | `fire_rating`, `level`, `dimension`, or null | |
@@ -1750,7 +1750,7 @@ job runs again. Behind `secure_table` (`organization_id = current_org()`).
 | `ink_before` | `jsonb` | array | The older strokes the change replaced, `[x0, y0, x1, y1]` in ten-thousandths of the newer page |
 | `annotation_id` | `uuid` | FK `document_annotations`, ON DELETE SET NULL | The open Anmerkung it is evidence for |
 | `declared_row` | `integer` | | The title-block row that declared it |
-| `from_annotation_id` | `uuid` | unique where set | The change item a row was migrated from; such a row survives a rerun, and on an engine row it holds only while the place holds that change |
+| `from_annotation_id` | `uuid` | unique where set | The change item a row was migrated from; such a row survives a rerun: on an engine row whose place a rerun no longer holds with the same change, the row moves to 400 plus its place |
 | `created_at`, `updated_at` | `timestamptz` | | |
 
 The down drops both tables and the three columns; the change items stay,
@@ -1792,10 +1792,7 @@ run, and a person can take the move back
 | `carry_undone` | `boolean` | not null, default false | a copy a person took back: dismissed, kept with its thread and its `carried_from_id`; `uniq_document_annotations_carried_from` now skips it, so its original may be carried again |
 
 The two checks are added `NOT VALID`: the columns are new and null on every
-row, so no row can break them, and the table is not read under the
-`ACCESS EXCLUSIVE` lock the `ADD` takes. A `VALIDATE` in the same file would
-not help: `drizzle-kit migrate` runs every pending migration in one
-transaction, which holds that lock until it commits. The down is a hand-run rollback only: it unlinks the copies taken back
+row, so no row can break them. The down is a hand-run rollback only: it unlinks the copies taken back
 (`carried_from_id` null, losing their link to the source), restores the unique
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.
