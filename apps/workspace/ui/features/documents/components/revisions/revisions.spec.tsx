@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@/test-utils'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { SheetRevision, SheetRevisionView } from '@/lib/documents/sheet-revisions-wire'
+import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { OlderRevisionPanel } from './older-revision-panel'
 import { OlderTitleBlockWarning } from './older-title-block-warning'
 import { RevisionsMenu } from './revisions-menu'
@@ -16,20 +17,8 @@ afterAll(() => {
   vi.useRealTimers()
 })
 
-const revision = (number: number, overrides: Partial<SheetRevision> = {}): SheetRevision => ({
-  versionId: `v${number}`,
-  number,
-  current: false,
-  titleBlock: { code: null, issuedOn: null },
-  uploadedBy: 'user_anna',
-  uploadedByName: 'Anna Berger',
-  uploadedAt: '2026-10-16T09:00:00.000Z',
-  currentFrom: '2026-10-16T09:00:00.000Z',
-  note: null,
-  review: null,
-  brought: { changes: 0, correctionsDone: 0 },
-  ...overrides,
-})
+const revision = (number: number, overrides: Partial<SheetRevision> = {}): SheetRevision =>
+  sheetRevision(number, { uploadedAt: '2026-10-16T09:00:00.000Z', ...overrides })
 
 const REVISIONS = [
   revision(4, {

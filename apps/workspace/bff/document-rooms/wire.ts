@@ -14,7 +14,7 @@ export const ROOM_LIST_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocume
 
 export const ROOM_PAGE_STATES = ['reading', 'read', 'failed', 'scan', 'too_dense'] as const
 export type RoomPageState = (typeof ROOM_PAGE_STATES)[number]
-export const ROOM_READ_TRIGGERS = ['opened', 'agent', 'scale'] as const
+export const ROOM_READ_TRIGGERS = ['opened', 'agent', 'scale', 'retry'] as const
 export type RoomReadTrigger = (typeof ROOM_READ_TRIGGERS)[number]
 export const ROOM_METHODS = ['walls', 'weights'] as const
 export type RoomMethod = (typeof ROOM_METHODS)[number]
@@ -57,9 +57,9 @@ export const readRoomsRequestSchema = z
   .object({
     page: pageNumber.describe('The page, from 1.'),
     trigger: z
-      .enum(['opened', 'agent'])
+      .enum(['opened', 'agent', 'retry'])
       .default('opened')
-      .describe('`agent` when an agent asks.'),
+      .describe('`agent` when an agent asks; `retry` when a person asks to read a failed page again now, before its `retryAt`.'),
   })
   .strict()
 export type ReadRoomsRequest = z.input<typeof readRoomsRequestSchema>
@@ -137,6 +137,10 @@ export const roomPageViewSchema = z.object({
   capped: z.boolean(),
   reason: z.string().nullable(),
   readAt: z.string().nullable(),
+  retryAt: z
+    .string()
+    .nullable()
+    .describe('When a failed page is read again on its own, already past once its scale changed since; null when it is not.'),
   rooms: z.array(roomViewSchema).max(MAX_DETECTED_ROOMS),
 })
 export type RoomPageView = z.infer<typeof roomPageViewSchema>

@@ -5,6 +5,7 @@ import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-ut
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
+import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { DocumentView } from './document-view'
@@ -26,9 +27,9 @@ vi.mock('./use-plan-marks', async (importOriginal) => {
       const plan = marks.usePlanMarks(...args)
       return {
         ...plan,
-        look: (focus: Parameters<typeof plan.look>[0]) => {
-          looked.push(focus)
-          plan.look(focus)
+        look: (...look: Parameters<typeof plan.look>) => {
+          looked.push(look[0])
+          plan.look(...look)
         },
       }
     },
@@ -37,19 +38,8 @@ vi.mock('./use-plan-marks', async (importOriginal) => {
 
 const json = (body: unknown, status = 200): Response => ({ ok: status < 400, status, json: async () => body }) as Response
 
-const revision = (number: number, current: boolean, uploadedAt: string): SheetRevision => ({
-  versionId: `v${number}`,
-  number,
-  current,
-  titleBlock: { code: String.fromCharCode(64 + number), issuedOn: null },
-  uploadedBy: 'user_anna',
-  uploadedByName: 'Anna Berger',
-  uploadedAt,
-  currentFrom: uploadedAt,
-  note: null,
-  review: null,
-  brought: { changes: 0, correctionsDone: 0 },
-})
+const revision = (number: number, current: boolean, uploadedAt: string): SheetRevision =>
+  sheetRevision(number, { current, uploadedAt, titleBlock: { code: String.fromCharCode(64 + number), issuedOn: null } })
 
 const ON_B = answerMessage('msg-b', [
   lookCard(mockFile.id, [lookItem({ origin: 'answer', letter: 'A', region: [0.2, 0.3, 0.1, 0.1], revision_id: 'v2' })]),

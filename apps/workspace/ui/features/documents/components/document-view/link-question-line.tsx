@@ -14,6 +14,15 @@ import {
 
 const CONFLICT = 409
 
+type Answering = 'busy' | 'failed'
+
+const noted = (all: ReadonlyMap<string, Answering>, id: string, now: Answering | null): ReadonlyMap<string, Answering> => {
+  const next = new Map(all)
+  if (now) next.set(id, now)
+  else next.delete(id)
+  return next
+}
+
 export interface RevisionQuestionState {
   question: RevisionQuestionView | null
   busy: boolean
@@ -32,8 +41,7 @@ export function useRevisionQuestion({
   onAnswered: (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome, stillShown: boolean) => void
 }): RevisionQuestionState {
   const [read, setRead] = useState<{ documentId: string; question: RevisionQuestionView | null } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [answering, setAnswering] = useState<ReadonlyMap<string, Answering>>(new Map())
   const shown = useRef(documentId)
   useEffect(() => {
     shown.current = documentId
@@ -45,17 +53,17 @@ export function useRevisionQuestion({
   }, [documentId])
 
   useEffect(() => {
-    setFailed(false)
+    setAnswering((all) => (all.get(documentId) === 'failed' ? noted(all, documentId, null) : all))
     if (!enabled) return
     void load().catch(() => {})
-  }, [enabled, load])
+  }, [documentId, enabled, load])
 
   const question = read?.documentId === documentId ? read.question : null
   const answer = useCallback(
     async (said: 'yes' | 'no') => {
       if (!question) return
-      setBusy(true)
-      setFailed(false)
+      setAnswering((all) => noted(all, documentId, 'busy'))
+      let failed = false
       try {
         const outcome = await answerRevisionQuestion(documentId, question.older.id, said)
         const stillShown = shown.current === documentId
@@ -67,15 +75,16 @@ export function useRevisionQuestion({
         onAnswered(said, outcome, stillShown)
       } catch (error) {
         if (error instanceof RevisionRequestError && error.status === CONFLICT) await load().catch(() => {})
-        else setFailed(true)
+        else failed = true
       } finally {
-        setBusy(false)
+        setAnswering((all) => noted(all, documentId, failed ? 'failed' : null))
       }
     },
     [documentId, question, load, onAnswered]
   )
 
-  return { question, busy, failed, answer }
+  const now = answering.get(documentId)
+  return { question, busy: now === 'busy', failed: now === 'failed', answer }
 }
 
 export function LinkQuestionLine({ state }: { state: RevisionQuestionState }): JSX.Element | null {

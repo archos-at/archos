@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useId, useRef, useState, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { MessageSquarePlus, MessagesSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -57,6 +57,8 @@ export function ChangeCard({
   const t = useTranslations(documentChangesCopy)
   const router = useRouter()
   const [resolving, setResolving] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const waitsId = useId()
+  const draftOpen = review.draft !== null
   const before = change.olderBox ?? (change.kind === 'added' ? null : change.newerBox)
   const olderFile: CompareFile = { id: comparison.olderDocumentId, filename: file.filename, versionId: comparison.olderVersionId }
   const newerFile: CompareFile = { id: file.id, filename: file.filename }
@@ -152,12 +154,14 @@ export function ChangeCard({
             {t('card.ask')}
           </Button>
         )}
-        {review.canAnnotate && review.draft === null && (
+        {review.canAnnotate && (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="gap-1.5"
+            disabled={draftOpen}
+            aria-describedby={draftOpen ? waitsId : undefined}
             data-attr="document-change-annotate"
             data-testid="change-annotate"
             onClick={() => onAnnotate(change)}
@@ -165,6 +169,11 @@ export function ChangeCard({
             <MessageSquarePlus className="size-3.5" aria-hidden />
             {t('card.annotate')}
           </Button>
+        )}
+        {review.canAnnotate && draftOpen && (
+          <p id={waitsId} className="text-muted-foreground w-full text-xs" data-testid="change-annotate-waits">
+            {t('card.annotateWaits')}
+          </p>
         )}
       </div>
     </div>

@@ -123,6 +123,7 @@ function pageView(row: DocumentRoomPageRow, rooms: readonly StoredRoom[], calibr
     capped: row.capped,
     reason: row.reason,
     readAt: row.readAt?.toISOString() ?? null,
+    retryAt: (row.state === 'failed' && row.calibrations !== calibrations ? row.readAt : row.retryAt)?.toISOString() ?? null,
     rooms: rooms.filter((stored) => stored.room.pageId === row.id).map((stored) => roomView(stored, names)),
   }
 }
@@ -240,6 +241,7 @@ export async function readRooms(
   input: ReadRoomsRequest
 ): Promise<RoomsListResponse> {
   const request = readRoomsRequestSchema.parse(input)
+  const trigger = request.trigger === 'retry' && session.pinnedForTurn ? 'agent' : request.trigger
   const opened = await openForRooms(session, documentId, 'read')
   const readTypes = (opened.doc.metadata as { [READING_KEY]?: DocumentMetadata } | null)?.[READING_KEY]?.contentTypes ?? []
   if (readTypes.length > 0 && !readTypes.includes('drawing')) {
@@ -248,7 +250,7 @@ export async function readRooms(
   const calibrations = await calibrationKey(opened, request.page)
   const claim = await claimRoomPage(
     opened.version,
-    { page: request.page, calibrations, trigger: request.trigger },
+    { page: request.page, calibrations, trigger },
     opened.reader
   )
   if (!claim.claimed) {
@@ -281,7 +283,7 @@ export async function readRooms(
         scale_state: scaleStateOf(finished.rooms),
         read_by_model: finished.page.modelRead,
         again: finished.page.generation > 1,
-        trigger: request.trigger,
+        trigger,
         ms: Date.now() - started,
       },
     })

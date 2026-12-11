@@ -3,6 +3,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import type { RevisionQuestion, RevisionQuestionAnswer } from '@/lib/documents/document-wire'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
+import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { roomTotals } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView } from '@/lib/document-rooms/wire'
 import type { RevisionChangesResponse } from '@/lib/drawing-reviews/changes-wire'
@@ -59,18 +60,8 @@ export const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView =>
   ...overrides,
 })
 
-export const sheet = (number: number, code: string, current: boolean): SheetRevision => ({
-  versionId: `ver-${number}`,
-  number,
-  current,
-  titleBlock: { code, issuedOn: null },
-  uploadedBy: 'user_lena',
-  uploadedByName: 'Lena Wagner',
-  uploadedAt: '2026-12-11T07:00:00.000Z',
-  note: null,
-  review: null,
-  brought: { changes: 0, correctionsDone: 0 },
-})
+export const sheet = (number: number, code: string, current: boolean): SheetRevision =>
+  sheetRevision(number, { versionId: `ver-${number}`, current, titleBlock: { code, issuedOn: null }, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner' })
 
 export const json = (body: unknown, status = 200): Response => ({ ok: status < 400, status, json: async () => body }) as Response
 

@@ -1,24 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
+import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { changePages, comparedSummary } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { IndexChip } from './index-chip'
 
-const sheet = (number: number, code: string | null): SheetRevision => ({
-  versionId: `ver-${number}`,
-  number,
-  current: number === 2,
-  titleBlock: { code, issuedOn: null },
-  uploadedBy: 'user_lena',
-  uploadedByName: 'Lena Wagner',
-  uploadedAt: '2026-12-11T07:00:00.000Z',
-  note: null,
-  review: null,
-  brought: { changes: 0, correctionsDone: 0 },
-})
+const sheet = (number: number, code: string | null): SheetRevision =>
+  sheetRevision(number, { versionId: `ver-${number}`, current: number === 2, titleBlock: { code, issuedOn: null }, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner' })
 
-const NO_CHANGES = { pages: [], summary: comparedSummary([]), newest: false, open: false, openList: vi.fn(), dismiss: vi.fn() }
+const NO_CHANGES = { pages: [], summary: comparedSummary([]), newest: false, open: false, openList: vi.fn(), close: vi.fn() }
 const FACTS = { title: 'EG', scale: '1:100' }
 
 describe('the index chip on a Fassung that is not the newest', () => {
@@ -82,7 +73,7 @@ describe('the index chip on the newest Fassung', () => {
       revision: { number: 3, olderNumber: 2, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner', uploadedAt: '2026-12-11T07:00:00.000Z' },
     })
     const pages = changePages(response)
-    const changes = { pages, summary: comparedSummary(pages), newest: true, open: false, openList: vi.fn(), dismiss: vi.fn() }
+    const changes = { pages, summary: comparedSummary(pages), newest: true, open: false, openList: vi.fn(), close: vi.fn() }
     render(
       <IndexChip
         file={{ id: 'doc-1', revisionFacts: null, revision: null }}

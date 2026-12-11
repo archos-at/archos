@@ -1798,7 +1798,7 @@ row, so no row can break them. The down is a hand-run rollback only: it unlinks 
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.
 
-## document_annotations: the answer it was set from (migration 0320)
+## document_annotations: the answer it was set from (migration 0321)
 
 „Als Anmerkung“ under an answer sets it on the plan it was about, once
 ([`document-annotations.md`](../architecture/document-annotations.md)).

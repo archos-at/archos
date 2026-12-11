@@ -51,6 +51,7 @@ const page = (rooms: RoomView[], overrides: Partial<RoomPageView> = {}): RoomPag
   capped: false,
   reason: null,
   readAt: null,
+  retryAt: null,
   rooms,
   ...overrides,
 })

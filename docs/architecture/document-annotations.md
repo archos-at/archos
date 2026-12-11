@@ -245,7 +245,7 @@ draft also says `canSet` (the person may write the document) and `alreadySet`
 (the Anmerkung the answer already is there). `answer-annotation-create` sets it
 through `createAnnotation`, as the person, with the text and place the person
 edited or the draft's, kind `defect` unless the person picks another, and
-keeps the answer on the row (`answer_message_id`, migration 0320). It refuses,
+keeps the answer on the row (`answer_message_id`, migration 0321). It refuses,
 with the reason in `details.reason`: `no_place` and `no_text` (422) when
 neither the request nor the answer has one, `version_changed` (409) when the
 answer's places were all read on another Fassung and the request sends no

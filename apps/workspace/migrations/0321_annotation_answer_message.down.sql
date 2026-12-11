@@ -1,4 +1,4 @@
--- Reverse 0320. Lossy by design: an Anmerkung set from an answer keeps its
+-- Reverse 0321. Lossy by design: an Anmerkung set from an answer keeps its
 -- text, place and thread, and forgets which answer it came from; that answer
 -- can then be set on its document again.
 DROP INDEX IF EXISTS "uniq_document_annotations_answer_message";
