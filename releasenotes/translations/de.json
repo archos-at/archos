@@ -1,5 +1,9 @@
 [
   {
+    "en": "\"All rooms\", on a room's card and in the one \"Rooms\" section of Details beside \"Measure a room\", lists every room read with the total, outdoor areas apart, and the Excel room list. When the room stamps fit another scale than the title block, \"Check the scale\" above the plan says which one, and a room measured at a confirmed scale never shows \"≈\".",
+    "de": "„Alle Räume“ auf der Raumkarte und im einzigen Abschnitt „Räume“ unter „Details“ neben „Raum messen“ listet alle erfassten Räume, die Gesamtzahl ohne Außenflächen und die Excel-Raumliste auf. Wenn die Raumstempel zu einem anderen Maßstab als der Plankopf passen, zeigt „Maßstab prüfen“ oberhalb des Plans an, welcher Maßstab gilt. Ein Raum, der mit einem bestätigten Maßstab gemessen wurde, zeigt nie „≈“."
+  },
+  {
     "en": "\"Check photo\" now appears only on a photo from the building site. The side panel of a report or a drawing no longer offers to compare it with the open marks.",
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
@@ -920,6 +924,10 @@
     "de": "Eine einmalige Aufgabe trägt auf ihrer Karte jetzt dieselbe Farbe wie ihr Block im Stundenplan."
   },
   {
+    "en": "A page whose reading failed, or whose scale was set while it was read, is read again, and a PDF whose reading found no drawing is never read for rooms.",
+    "de": "Eine Seite, deren Einlesen fehlgeschlagen ist oder bei deren Einlesen der Maßstab festgelegt wurde, wird erneut eingelesen. Ein PDF, bei dessen Einlesen keine Zeichnung gefunden wurde, wird nie nach Räumen durchsucht."
+  },
+  {
     "en": "A page {productName} opens while answering now always shows up as a numbered source. Before, a citation to such a page could lead nowhere.",
     "de": "Eine von {productName} während der Beantwortung geöffnete Seite wird jetzt immer als nummerierte Quelle angezeigt. Bisher konnte ein Verweis auf eine solche Seite ins Leere führen."
   },
@@ -1610,6 +1618,10 @@
   {
     "en": "An Anmerkung opened from the keyboard takes the focus, and closing it returns you to where you were, so Enter never resolves one by accident. A screen reader hears what colleagues and Piloti change on the drawing.",
     "de": "Eine per Tastatur geöffnete Anmerkung erhält den Fokus. Beim Schließen kehren Sie an die vorherige Stelle zurück, damit Sie nicht versehentlich mit Enter eine Anmerkung als erledigt markieren. Ein Screenreader gibt wieder, was Kolleginnen und Kollegen und Piloti in der Zeichnung ändern."
+  },
+  {
+    "en": "An Anmerkung saved just as you move to another document stays on its own document instead of appearing, selected, on the next one.",
+    "de": "Eine Anmerkung, die genau beim Wechsel zu einem anderen Dokument gespeichert wird, bleibt im ursprünglichen Dokument, statt im nächsten Dokument ausgewählt zu werden."
   },
   {
     "en": "An IFC file now behaves the same everywhere: a click opens a preview with the building in it, and a button below leads into the model area.",
@@ -3484,6 +3496,10 @@
     "de": "Im Tab E-Mails eines Mail-Threads werden lange Namen nicht mehr mitten im Wort umgebrochen, und beim Verschieben einer Mail in einen anderen Thread erscheint der gewohnte Dialog."
   },
   {
+    "en": "In a meeting with someone from outside, a sheet change no longer shows the office-only Anmerkungen of the next sheet for a moment: a sheet's Anmerkungen appear once its meeting is known.",
+    "de": "Bei einem Meeting mit einer externen Person werden beim Planwechsel die bürointernen Anmerkungen des nächsten Plans nicht mehr kurzzeitig angezeigt: Die Anmerkungen eines Plans erscheinen erst, sobald das zugehörige Meeting bekannt ist."
+  },
+  {
     "en": "In a narrow Dateien list, such as beside the chat, file names no longer collapse under their status and long names are no longer cut off mid-letter: the list shows fewer columns and keeps the end of each name readable.",
     "de": "In einer schmalen Dateienliste, etwa neben dem Chat, werden Dateinamen nicht mehr vom Status überlagert und lange Namen nicht mehr mitten in einem Buchstaben abgeschnitten: Die Liste zeigt weniger Spalten an und hält das Ende jedes Namens lesbar."
   },
@@ -5140,6 +5156,10 @@
     "de": "Wenn Sie zu einer anderen Unterhaltung wechseln und zurückkehren oder während einer Antwort die Seite neu laden, wird der bereits eingetroffene Text sofort vollständig angezeigt, statt erneut schrittweise eingeblendet zu werden. Außerdem öffnet sich jede Unterhaltung wieder an der Stelle, an der Sie sie verlassen haben."
   },
   {
+    "en": "Switching to another document no longer shows the Anmerkungen of the one before while its own loads, or for good when that load fails.",
+    "de": "Beim Wechsel zu einem anderen Dokument werden die Anmerkungen des vorherigen nicht mehr angezeigt, solange die des neuen geladen werden, und auch nicht dauerhaft, wenn das Laden fehlschlägt."
+  },
+  {
     "en": "Switching to another project keeps you on the page you are on: from Files you land in the other project's Files, from a settings page in the same settings page. Only chat opens fresh, since a conversation belongs to the project you left.",
     "de": "Wenn Sie zu einem anderen Projekt wechseln, bleiben Sie auf der aktuellen Seite: Aus den Dateien gelangen Sie zu den Dateien des anderen Projekts, von einer Einstellungsseite zur gleichen Einstellungsseite. Nur der Chat wird neu geöffnet, da eine Unterhaltung zum Projekt gehört, das Sie verlassen."
   },
@@ -6160,6 +6180,10 @@
     "de": "Die Prüfung der Raumliste heißt auf Englisch jetzt „Compare with room list“, und in den Ergebnissen steht „list“ statt „schedule“."
   },
   {
+    "en": "The rooms of a drawing are read as soon as its page opens: resting the pointer on a room shows its name and area, and a click opens its card with the printed stamp, saying \"differs\" when the stamp disagrees with the area. Whoever may edit the document drags a corner to correct the outline for everyone, and \"Undo\" on the card takes the correction back.",
+    "de": "Die Räume einer Zeichnung werden erkannt, sobald die Seite geöffnet wird: Wenn Sie den Mauszeiger über einen Raum bewegen, werden Name und Fläche angezeigt; ein Klick öffnet die Karte mit dem aufgedruckten Stempel, der „weicht ab“ anzeigt, wenn der Stempel nicht mit der Fläche übereinstimmt. Wer das Dokument bearbeiten darf, zieht eine Ecke, um den Umriss für alle zu korrigieren; mit „Undo“ auf der Karte wird die Korrektur rückgängig gemacht."
+  },
+  {
     "en": "The rooms of a plan page are read once per version and kept, so opening the page again shows them at once instead of reading the plan anew. A page is read again on its own when its scale was calibrated differently or the last reading failed.",
     "de": "Die Räume einer Planseite werden pro Version einmal eingelesen und gespeichert. Beim erneuten Öffnen der Seite werden sie daher sofort angezeigt, statt den Plan erneut einzulesen. Eine Seite wird automatisch erneut eingelesen, wenn ihr Maßstab anders kalibriert wurde oder das letzte Einlesen fehlgeschlagen ist."
   },
@@ -6950,6 +6974,10 @@
   {
     "en": "When several files of an upload are skipped, the notice now names each file and why it was skipped, such as „bereits hinzugefügt“ or too large; before, it said only „2 Dateien haben Probleme“.",
     "de": "Wenn mehrere Dateien eines Uploads übersprungen werden, nennt der Hinweis jetzt jede Datei und den Grund dafür, etwa „bereits hinzugefügt“ oder „zu groß“; bisher hieß es nur „2 Dateien haben Probleme“."
+  },
+  {
+    "en": "When someone starts a meeting, ends it or marks who is present, every other screen on the meeting's sheets now follows at once, and so does a screen that comes back from sleep. A guest marked present hides the office-only Anmerkungen there too.",
+    "de": "Wenn jemand ein Meeting startet, beendet oder Anwesenheit markiert, ziehen alle anderen Bildschirme auf den Meeting-Blättern jetzt sofort nach – ebenso ein Bildschirm, der aus dem Ruhezustand zurückkehrt. Wird ein Gast als anwesend markiert, werden dort auch die nur im Büro sichtbaren Anmerkungen ausgeblendet."
   },
   {
     "en": "When something fails, the error message now carries a short reference for support that you can copy with one click.",
