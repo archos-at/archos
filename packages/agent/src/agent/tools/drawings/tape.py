@@ -151,6 +151,8 @@ def _found_room(room: FoundRoom, scan: bool) -> dict[str, Any]:
         "label": inert(room.label) if room.label else None,
         "name": inert(room.name, 160) if room.name else None,
         "use": room.use,
+        "method": room.method,
+        "alternative": _pairs(room.alternative),
         **structured(room.answer, scan),
     }
 
