@@ -10,8 +10,9 @@ import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { getAccessibleDocument } from './access'
 import { collectionFileRef } from './collection-file-ref'
 import { hasPassedScreening, internalRead } from './document-reader'
-import { changeSummaryAgainst, type RevisionLinks } from './revision-links'
+import { changeSummaryAgainst, type RevisionBasis, type RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
+import { markLikelyPredecessor, markRevisionLinked, readRevisionLinkNames, type RevisionLinkFrom } from './revision-link-names'
 import { announceNewRevision } from './revision-notify'
 import { declareOrLeaveToReconcile } from './declare-changed'
 import { storedFilingChoice } from './filing-choice'
@@ -75,6 +76,7 @@ export async function setRevisionLink(
   olderId: string,
   linked: boolean,
   request: Request,
+  from: RevisionLinkFrom = 'details',
 ): Promise<RevisionLinkResult> {
   if (newerId === olderId) throw new BadRequestError('A document is not its own earlier Fassung', { reason: 'same_document' })
 
@@ -84,8 +86,10 @@ export async function setRevisionLink(
     throw new BadRequestError('Both documents must be in the same collection', { reason: 'different_collection' })
   }
 
+  const likely = linked && (await suggestedBasis(newer, older)) !== null
   await putLink(session, newer, older, linked)
   await markSuperseded(session.organizationId, newer, older, linked)
+  if (linked) markRevisionLinked(session, newer.id, from, likely)
 
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -121,6 +125,12 @@ export async function setRevisionLink(
   }
 }
 
+async function suggestedBasis(newer: Document, older: Document): Promise<RevisionBasis | null> {
+  const ref = collectionFileRef(newer)
+  const suggestion = ref ? (await readRevisionLinkNames(ref))?.suggestion : null
+  return suggestion && (suggestion.of === older.id || suggestion.of === older.filename) ? suggestion.basis : null
+}
+
 async function markSuperseded(organizationId: string, newer: Document, older: Document, linked: boolean): Promise<void> {
   if (!linked && personFactsOf(older).supersededBy !== newer.id) return
   await setSupersededBy(organizationId, older.id, linked ? newer.id : null)
@@ -134,7 +144,11 @@ export async function linkChosenRevision(organizationId: string, newer: Document
   const older = await findDocumentInOrg(olderId, organizationId, internalRead('ingest'))
   if (!older || older.id === newer.id || older.collectionName !== newer.collectionName) return false
   if (older.lifecycle !== 'active' || !hasPassedScreening(older)) return false
-  await putLink({ organizationId, userId: newer.createdBy }, newer, older, true)
+  const actor = { organizationId, userId: newer.createdBy }
+  const basis = await suggestedBasis(newer, older)
+  if (basis) markLikelyPredecessor(actor, newer.id, basis)
+  await putLink(actor, newer, older, true)
   await markSuperseded(organizationId, newer, older, true)
+  markRevisionLinked(actor, newer.id, 'upload', basis !== null)
   return true
 }
