@@ -103,10 +103,7 @@ the reader to reload.
 6. **The page reads the document again before anything moves**, with
    `GET /api/documents/{id}` (`document-get`), the read Files and every agent
    door already use. A 403 or 404 moves nothing, and the row says neutrally
-   that the document is not available. A read that places the document in a
-   chat's own collection (`s_…`, `isSessionCollectionName`) moves nothing either
-   (`chatAttachment`): the view shows no chat attachment, so a source's place
-   opens in its reader instead. A comparison reads both documents at
+   that the document is not available. A comparison reads both documents at
    once and runs only for two Fassungen of one document: one shelf (`projectId`,
    `collectionName`) and linked as Fassungen in `revision` (the links a person
    confirmed, ADR-0099).
@@ -185,8 +182,7 @@ undone or switched off.
 * `tests/aiq_agent/agents/piloti/test_register_decisions.py`: the tool is not
   bound for a turn that declared nothing; `tests/aiq_agent/turn/test_payload.py`:
   the declaration is per turn.
-* `viewer-action-runner.spec.ts`: a 403 or 404 moves nothing, nor does a chat
-  attachment; a comparison of
+* `viewer-action-runner.spec.ts`: a 403 or 404 moves nothing; a comparison of
   unlinked or cross-shelf documents is refused; no room opens the pane as a
   dialog; each undo says whether it acted.
 * `use-websocket-chat.spec.ts`: actions wait for the answer, a failed turn drops

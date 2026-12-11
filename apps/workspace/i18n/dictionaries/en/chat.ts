@@ -1780,7 +1780,6 @@ export const chat = {
     refused: {
       unavailable: 'Not opened: document not available',
       notRevisions: 'Not opened: not two revisions of one document',
-      chatAttachment: 'Not opened beside the chat: an attachment in this chat opens in the chat',
     },
     offered: {
       off: '{productName} suggests this place',

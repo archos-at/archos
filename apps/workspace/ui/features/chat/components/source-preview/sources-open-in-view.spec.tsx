@@ -88,20 +88,9 @@ describe('a source opens in the one view, not in a second viewer', () => {
     expect(ran).toEqual([])
   })
 
-  test('a look crop on an attachment in this chat opens in the reader, since the document read names the chat as its shelf', async () => {
+  test('a look crop on an attachment in this chat opens in the reader, since the document read finds it on no shelf', async () => {
     release()
-    const attachment = {
-      id: look().document_id,
-      filename: 'Grundriss EG.pdf',
-      fileSize: 10,
-      contentType: 'application/pdf',
-      status: 'completed',
-      createdAt: '2026-10-01T00:00:00.000Z',
-      projectId: null,
-      collectionName: 's_conv_1',
-      revision: null,
-    }
-    const read = vi.fn(async () => new Response(JSON.stringify({ document: attachment }), { status: 200 }))
+    const read = vi.fn(async () => new Response(null, { status: 404 }))
     release = registerViewerActionRunner(
       createViewerActionRunner({
         hasRoom: () => true,

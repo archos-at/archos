@@ -560,7 +560,7 @@
    arrived: neutral, never a guess.
    * paper ink: what sits on a document's page, which stays white in both themes,
      so it has no `.dark` step (as `--paper-ink`). White words on it: 4.5:1.
-   * ink: the app's planes. Dark lifts it to 3:1 or more on every plane.
+   * ink: the app's planes. Dark lifts it to 3:1 on every plane; its pills carry dark's words at 4.5:1.
    * tint: an avatar's base, mixed into the card and the words as the theme says.
    `avatar-identity.spec.ts` holds the contrasts and the distances, also as colour-blind eyes see them.
    ============================================================================= */
@@ -599,7 +599,7 @@
 .dark {
   --person-ink-0: oklch(0.7 0.14 250);
   --person-ink-1: oklch(0.72 0.15 352);
-  --person-ink-2: oklch(0.59 0.22 280);
+  --person-ink-2: oklch(0.6 0.22 280);
   --person-ink-3: oklch(0.68 0.16 320);
   --person-ink-4: oklch(0.6 0.14 345);
   --person-ink-5: oklch(0.78 0.1 215);

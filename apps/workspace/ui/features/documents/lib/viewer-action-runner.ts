@@ -7,7 +7,6 @@ import type {
 import { buildModelHref, buildOfficeShelfModelHref } from '@/features/bim/lib/model-link'
 import { placeRegions } from '@/features/knowledge/lib/page-place'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
-import { isSessionCollectionName } from '@/lib/retrieval-scope/collection-scope'
 import type { CompareFile } from '../components/revision-compare/types'
 import { toFileItem, type DocumentWireRow } from './file-item'
 import { openFilePeek } from './open-file-peek'
@@ -156,7 +155,6 @@ export function createViewerActionRunner(deps: ViewerActionRunnerDeps): ViewerAc
       const read = await readDocument(call.args.document_id, fetcher)
       if (!current()) return SUPERSEDED
       if ('outcome' in read) return read.outcome
-      if (isSessionCollectionName(read.row.collectionName)) return refused('chatAttachment')
       if (call.tool_call_name === 'focus_ifc_element') return model(call, read.row)
       return openAtPlace(call, read.row, deps.hasRoom())
     },

@@ -1793,7 +1793,6 @@ export const chat: typeof en.chat = {
     refused: {
       unavailable: 'Nicht geöffnet: Dokument nicht verfügbar',
       notRevisions: 'Nicht geöffnet: keine zwei Fassungen desselben Dokuments',
-      chatAttachment: 'Nicht daneben geöffnet: eine Beilage in diesem Chat öffnet sich im Chat',
     },
     offered: {
       off: '{productName} schlägt diese Stelle vor',

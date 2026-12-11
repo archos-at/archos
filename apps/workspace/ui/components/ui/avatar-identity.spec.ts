@@ -161,6 +161,13 @@ describe('the eight inks (tokens.css)', () => {
     expect(contrast('oklch(1 0 0)', token(LIGHT, '--person-paper-ink-none'))).toBeGreaterThanOrEqual(4.5)
   })
 
+  test('as a pill under the theme’s own words (`text-background`), carry dark mode’s near-black words at 4.5:1', () => {
+    const words = token(DARK, '--background')
+    for (const ink of INKS) {
+      expect(contrast(words, token(DARK, `--person-ink-${ink}`)), `ink ${ink}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
   test('as a ring or chip on the app’s planes, stand 3:1 off every plane in both themes (WCAG 1.4.11)', () => {
     for (const [name, theme] of [
       ['light', LIGHT],
