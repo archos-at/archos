@@ -179,12 +179,12 @@ describe('the effort dial in a narrow card', () => {
     useChatStore.setState({ isStreaming: false })
   })
 
-  test('leaves the row only in a card under 20rem on a touch screen', () => {
+  test('leaves the row on a touch screen only inside a card under 18.5rem, a screen under 352px, so a 360 or 375px phone keeps it', () => {
     pointer(true)
     render(<InputArea isAuthenticated={true} />)
 
     const hides = [...dial().classList].filter((name) => /(^|:)hidden$/.test(name) && !name.includes('[&'))
-    expect(hides).toEqual(['@max-xs:pointer-coarse:hidden'])
+    expect(hides).toEqual(['@max-[18.5rem]:pointer-coarse:hidden'])
   })
 
   test('is then the last entry of the paperclip\'s menu, „Effort: Medium“, and opens the same slider from there', async () => {
@@ -212,7 +212,8 @@ describe('the effort dial in a narrow card', () => {
     await user.click(attach())
     const menu = await screen.findByTestId('composer-attach-menu')
     await user.click(within(menu).getByTestId('composer-attach-effort'))
-    await screen.findByTestId('effort-dial-slider')
+    const slider = await screen.findByTestId('effort-dial-slider')
+    await waitFor(() => expect(slider).toHaveFocus())
 
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByTestId('effort-dial')).not.toBeInTheDocument())

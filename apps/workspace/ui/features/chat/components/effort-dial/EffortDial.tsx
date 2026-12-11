@@ -148,17 +148,22 @@ export const EffortDial: FC<EffortDialProps> = ({
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
+    if (node.parentElement) observer.observe(node.parentElement)
     return () => {
       observer.disconnect()
       if (triggerRef.current === node) triggerRef.current = null
     }
   }, [])
+  useEffect(() => {
+    setOpen(false)
+  }, [outOfRow])
   const menuEntry = outOfRow && !hidden ? t('effortDial.trigger', { level: label }) : null
   useEffect(() => {
     onMenuEntry?.(menuEntry)
   }, [menuEntry, onMenuEntry])
 
   const contentRef = useRef<HTMLDivElement | null>(null)
+  const sliderRef = useRef<HTMLInputElement | null>(null)
   useLayoutEffect(() => {
     if (!hidden) return
     const focused = document.activeElement
@@ -231,6 +236,10 @@ export const EffortDial: FC<EffortDialProps> = ({
         collisionPadding={isMaximum ? 0 : { top: WARNING_ROOM, bottom: WARNING_ROOM }}
         className="group/effort flex w-72 flex-col p-4"
         data-testid="effort-dial"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          sliderRef.current?.focus()
+        }}
         onCloseAutoFocus={(event) => {
           if (hidden) event.preventDefault()
           if (!openedFrom) return
@@ -287,6 +296,7 @@ export const EffortDial: FC<EffortDialProps> = ({
           <span>{t('effortDial.smarter')}</span>
         </div>
         <EffortSlider
+          ref={sliderRef}
           label={t('effortDial.title')}
           index={index}
           valueText={label}
@@ -298,6 +308,7 @@ export const EffortDial: FC<EffortDialProps> = ({
 }
 
 interface EffortSliderProps {
+  ref?: Ref<HTMLInputElement>
   label: string
   index: number
   valueText: string
@@ -342,7 +353,7 @@ const Stop: FC<{ position: MotionValue<number>; at: number }> = ({ position, at 
   )
 }
 
-const EffortSlider: FC<EffortSliderProps> = ({ label, index, valueText, onChoose }) => {
+const EffortSlider: FC<EffortSliderProps> = ({ ref, label, index, valueText, onChoose }) => {
   const sliderId = useId()
   const reducedMotion = useReducedMotionConfig()
   const share = index / (CHAT_EFFORTS.length - 1)
@@ -402,6 +413,7 @@ const EffortSlider: FC<EffortSliderProps> = ({ label, index, valueText, onChoose
         {label}
       </label>
       <input
+        ref={ref}
         id={sliderId}
         type="range"
         data-testid="effort-dial-slider"
