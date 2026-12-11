@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
+import { layOutPdfPages } from '@/test-utils/pdf-page-layout'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
@@ -106,6 +107,7 @@ describe('the narrow view\'s one sheet', () => {
 
   it('lays an open room card down when the change list takes the sheet, and a room pressed under the list takes it back', async () => {
     serve({ rooms: [read([KITCHEN])] })
+    layOutPdfPages()
     render(view({ placement: 'beside', file: { ...PLAN, contentTypes: ['drawing'] } }))
     await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
     const layer = await screen.findByTestId('plan-rooms-1', {}, { timeout: 3000 })

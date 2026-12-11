@@ -67,6 +67,7 @@ const page = (rooms: RoomView[], number = 1, stale = false): RoomPageView => ({
   capped: false,
   reason: null,
   readAt: '2026-12-10T09:00:00.000Z',
+  retryAt: null,
   rooms,
 })
 

@@ -251,6 +251,7 @@ export type Claimed = { claimed: true; row: DocumentRoomPageRow } | { claimed: f
 function readAgain(row: DocumentRoomPageRow, claim: PageClaim, now: number): boolean {
   if (row.state === 'reading') return now - row.startedAt.getTime() > READING_TAKEN_OVER_MS
   if (row.calibrations !== claim.calibrations) return true
+  if (row.state === 'failed' && claim.trigger === 'retry') return true
   return row.retryAt !== null && now >= row.retryAt.getTime()
 }
 
@@ -295,7 +296,7 @@ export async function claimRoomPage(
             .set({
               ...reading,
               generation: current.row.generation + 1,
-              attempts: current.row.calibrations === claim.calibrations ? current.row.attempts : 0,
+              attempts: current.row.calibrations === claim.calibrations && claim.trigger !== 'retry' ? current.row.attempts : 0,
             })
             .where(and(eq(documentRoomPages.organizationId, version.organizationId), eq(documentRoomPages.id, current.row.id)))
             .returning()

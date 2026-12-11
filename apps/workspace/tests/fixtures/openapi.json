@@ -17400,7 +17400,7 @@
       "post": {
         "operationId": "document-rooms-read",
         "summary": "Read every room of a page of a PDF drawing",
-        "description": "Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`.",
+        "description": "Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change, or for a failed page at its `retryAt`. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`. Refuses `not-a-drawing` for a PDF whose reading found no drawing.",
         "tags": [
           "review"
         ],
@@ -17431,11 +17431,12 @@
                   },
                   "trigger": {
                     "default": "opened",
-                    "description": "`agent` when an agent asks.",
+                    "description": "`agent` when an agent asks; `retry` when a person asks to read a failed page again now, before its `retryAt`.",
                     "type": "string",
                     "enum": [
                       "opened",
-                      "agent"
+                      "agent",
+                      "retry"
                     ]
                   }
                 },

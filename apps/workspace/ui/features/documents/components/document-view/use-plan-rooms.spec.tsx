@@ -12,6 +12,7 @@ vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -68,6 +69,39 @@ function planRooms(initialProps: Props) {
 }
 
 const pass = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+const MINUTE = 60_000
+
+const failed = (page: number, retryIn: number | null): RoomPageView => ({
+  ...read([], page),
+  state: 'failed',
+  reason: 'The engine is away',
+  retryAt: retryIn === null ? null : new Date(Date.now() + retryIn).toISOString(),
+})
+
+/** Keeps each page as the last read left it; `reading(page, n)` answers the n-th read of a page, counted from 1, and a list waits for `listed`. */
+function server(
+  reading: (page: number, n: number) => RoomPageView | Promise<RoomPageView>,
+  listed: () => Promise<unknown> = async () => {}
+): string[] {
+  const stored = new Map<number, RoomPageView>()
+  const reads: string[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://test')
+    if (init?.method !== 'POST') {
+      await listed()
+      const page = Number(url.searchParams.get('page'))
+      const shown = stored.get(page)
+      return listing(shown ? [shown] : [])
+    }
+    const { page, trigger } = JSON.parse(String(init.body)) as { page: number; trigger: string }
+    reads.push(`${page} ${trigger}`)
+    const view = await reading(page, reads.filter((sent) => sent.startsWith(`${page} `)).length)
+    stored.set(page, view)
+    return listing([view])
+  })
+  return reads
+}
 
 describe('the rooms of one document', () => {
   it('drops a correction that answers after another document opened', async () => {
@@ -131,20 +165,101 @@ describe('the rooms of one document', () => {
     await waitFor(() => expect(result.current.pageOf(1)?.stale).toBe(false))
   })
 
-  it('reads a page again on the next look once its reading failed', async () => {
-    let reads = 0
-    api((method) => {
-      if (method !== 'POST') return listing([])
-      reads += 1
-      return reads === 1 ? listing([{ ...read([]), state: 'failed', reason: 'The engine is away' }]) : listing([read([KITCHEN])])
-    })
+  it('reads a failed page again at its retry time while it stays in view, and forgets that once unmounted', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const reads = server((page, n) => (n === 2 ? read([KITCHEN]) : failed(page, (n === 1 ? 1 : 5) * MINUTE)))
+    const { result, unmount } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
+
+    await advance(MINUTE - 1000)
+    expect(reads).toEqual(['1 opened'])
+    await advance(5000)
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+    expect(reads).toEqual(['1 opened', '1 opened'])
+
+    act(() => result.current.retry(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
+    const before = vi.mocked(fetch).mock.calls.length
+    unmount()
+    await advance(10 * MINUTE)
+    expect(vi.mocked(fetch).mock.calls.length).toBe(before)
+  })
+
+  it('reads a failed page neither before its retry time nor after it left the view, but on the next look once the time passed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const reads = server((page, n) => (page === 1 && n === 1 ? failed(1, MINUTE) : read([KITCHEN], page)))
     const { result } = planRooms({ documentId: 'doc-1' })
     act(() => result.current.see(1))
     await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
 
     act(() => result.current.see(1))
-    await waitFor(() => expect(reads).toBe(2))
+    await advance(SEE_PASSED_MS)
+    expect(reads).toEqual(['1 opened'])
+
+    act(() => result.current.see(2))
+    await waitFor(() => expect(result.current.pageOf(2)?.state).toBe('read'))
+    await advance(2 * MINUTE)
+    expect(reads).toEqual(['1 opened', '2 opened'])
+
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('read'))
+    expect(reads).toEqual(['1 opened', '2 opened', '1 opened'])
+  })
+
+  it('reads a failed page at once when a person presses „Erneut lesen“, long before its retry time', async () => {
+    const pressed = later<RoomPageView>()
+    const reads = server((page, n) => (n === 1 ? failed(page, 30 * MINUTE) : pressed.promise))
+    const { result } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
+
+    act(() => result.current.retry(1))
+    await waitFor(() => expect(reads).toEqual(['1 opened', '1 retry']))
+    expect(result.current.reading.has(1)).toBe(true)
+    pressed.resolve(read([KITCHEN]))
     await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+    expect(result.current.reading.size).toBe(0)
+    expect(reads).toEqual(['1 opened', '1 retry'])
+  })
+
+  it('keeps a press that comes while the page is being looked up, and reads it once that ends', async () => {
+    let gate: Promise<unknown> = Promise.resolve()
+    const reads = server((page, n) => (n === 1 ? failed(page, 30 * MINUTE) : read([KITCHEN])), () => gate)
+    const { result } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
+
+    const listing = later<void>()
+    gate = listing.promise
+    act(() => result.current.see(1))
+    await pass(SEE_PASSED_MS)
+    act(() => result.current.retry(1))
+    listing.resolve()
+    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
+    expect(reads).toEqual(['1 opened', '1 retry'])
+  })
+
+  it('waits twice as long each time the server still refuses a page at the retry time it named', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let named: RoomPageView | null = null
+    const reads = server((page, n) => {
+      named ??= failed(page, MINUTE)
+      return n < 4 ? named : read([KITCHEN])
+    })
+    const { result } = planRooms({ documentId: 'doc-1' })
+    act(() => result.current.see(1))
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
+
+    await advance(MINUTE + 1500)
+    await waitFor(() => expect(reads).toHaveLength(2))
+    await advance(4000)
+    expect(reads).toHaveLength(2)
+    await advance(2500)
+    await waitFor(() => expect(reads).toHaveLength(3))
+    await advance(12_500)
+    await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('read'))
+    expect(reads).toHaveLength(4)
   })
 
   it('draws no scale from the rooms of a page read before its scale changed', async () => {

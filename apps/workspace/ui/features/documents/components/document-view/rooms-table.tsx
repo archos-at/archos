@@ -7,6 +7,7 @@ import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-grou
 import { useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { filesCopy } from '@/i18n/namespaces/files'
+import type { RoomPageView } from '@/lib/document-rooms/wire'
 import { cn } from '@/lib/utils'
 import {
   areaInDoubt,
@@ -26,8 +27,9 @@ const PAGE_NOTES = { failed: 'table.failed', scan: 'table.scan', too_dense: 'tab
 type AreaText = (value: number, doubt: boolean) => string
 
 const anyDoubt = (rooms: PlanRooms) => rooms.pages.some((page) => inDoubt(rooms.doubtOn(page.page)))
+const failedNow = (page: RoomPageView) => page.state === 'failed'
 
-/** „Räume“ in Details: the count and sum of every page read, the table behind „Alle Räume“, and „Raum messen“. */
+/** „Räume“ in Details: the count and sum of every page read, each page that failed with „Erneut lesen“, the table behind „Alle Räume“, and „Raum messen“. */
 export function RoomsDetails({
   rooms,
   measure = null,
@@ -42,7 +44,8 @@ export function RoomsDetails({
   const areaText = useAreaText()
   const { totals } = rooms
   const read = rooms.enabled && totals.rooms > 0
-  if (!read && !measure) return null
+  const failed = rooms.enabled ? rooms.pages.filter(failedNow) : []
+  if (!read && !measure && failed.length === 0) return null
   const { open } = rooms.table
   const take = measure && (
     <button
@@ -80,11 +83,32 @@ export function RoomsDetails({
       }
     >
       <InspectorGroup>
-        <p className="text-meta text-muted-foreground px-3 py-2 tabular-nums" data-testid="rooms-details-summary">
-          {read
-            ? t('table.summary', { count: totals.rooms, sum: areaText(totals.sum, anyDoubt(rooms)) })
-            : files('preview.drawingTools.hint.room')}
-        </p>
+        {(read || measure) && (
+          <p className="text-meta text-muted-foreground px-3 py-2 tabular-nums" data-testid="rooms-details-summary">
+            {read
+              ? t('table.summary', { count: totals.rooms, sum: areaText(totals.sum, anyDoubt(rooms)) })
+              : files('preview.drawingTools.hint.room')}
+          </p>
+        )}
+        {failed.map((page) => (
+          <p
+            key={page.page}
+            className="text-meta text-muted-foreground flex items-center gap-2 px-3 py-1"
+            data-testid="rooms-details-failed"
+          >
+            <span className="min-w-0 flex-1">{`${t('table.page', { page: page.page })} · ${t('table.failed')}`}</span>
+            <button
+              type="button"
+              data-testid="rooms-details-retry"
+              data-attr="rooms-details-retry"
+              disabled={rooms.reading.has(page.page)}
+              onClick={() => rooms.retry(page.page)}
+              className="text-foreground hover:bg-hover h-7 shrink-0 rounded-full px-2 font-medium disabled:opacity-50 pointer-coarse:h-11"
+            >
+              {rooms.reading.has(page.page) ? t('table.retrying') : t('table.retry')}
+            </button>
+          </p>
+        ))}
         {read && open && <RoomsTable rooms={rooms} areaText={areaText} />}
       </InspectorGroup>
     </InspectorSection>
@@ -100,7 +124,7 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
   const shownPages = new Set(lines.map((line) => line.page.page)).size
   const inside = lines.filter((line) => !line.outdoor)
   const outdoor = lines.filter((line) => line.outdoor)
-  const notes = rooms.pages.filter((page) => page.state !== 'read' || page.stale)
+  const notes = rooms.pages.filter((page) => (page.state !== 'read' || page.stale) && !failedNow(page))
   const row = (line: RoomLine, pageHead: boolean) => (
     <RoomRow
       key={line.room.id}
