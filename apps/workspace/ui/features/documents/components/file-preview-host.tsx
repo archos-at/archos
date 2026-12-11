@@ -45,6 +45,7 @@ export function FilePreviewHost({
   const hidden = useFilePreviewStore((state) => state.hidden)
   const context = useFilePreviewStore((state) => state.context)
   const close = useFilePreviewStore((state) => state.close)
+  const drop = useFilePreviewStore((state) => state.drop)
   const hide = useFilePreviewStore((state) => state.hide)
   const peek = useFilePreviewStore((state) => state.peek)
   const expand = useFilePreviewStore((state) => state.expand)
@@ -230,7 +231,7 @@ export function FilePreviewHost({
           context.onRenamed?.(fileId, displayName)
         }}
         onDeleted={(fileId) => {
-          if (fileId === file.id) close()
+          drop(fileId)
           context.onDeleted?.(fileId)
         }}
         onReingested={(fileId, status) => {
