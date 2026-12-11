@@ -1,4 +1,4 @@
-import { useCallback, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,8 @@ import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools } from './plan-tools'
+import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
+import { RoomsScaleLine, ScaleSuggestion } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { ModelView } from './ifc-viewers'
@@ -104,8 +106,12 @@ function PlanContent({
 }
 
 function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
-  const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
-  const [viewPage, setViewPage] = useState(1)
+  const { actions, calibration, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
+  const sentTo = shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)
+  const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
+  const viewPage = (reported?.file === file.id ? reported.page : null) ?? sentTo ?? 1
+  const { see } = rooms
+  useEffect(() => see(viewPage), [see, viewPage])
   const { setDetailsOpen } = state
   const uncover = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
   const marks: PlanLayerProps = {
@@ -121,6 +127,8 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     drawing: state.drawing,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
+  const pointing = review.tool === 'select' && !review.draft && !calibration.setting
+  const wide = state.layout.width === 'wide'
   if (!state.wellSeen) return <PageMock skeleton />
   return (
     <>
@@ -129,13 +137,13 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         src={documentFileUrl(file.id)}
         picture={state.pagePicture}
         title={actions.name}
-        page={shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)}
+        page={sentTo}
         highlight={
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }
         regions={viewerTarget?.regions ?? null}
-        focus={plan.focus}
-        onViewport={(viewport) => setViewPage(viewport.page)}
+        focus={rooms.focus ?? plan.focus}
+        onViewport={(viewport) => setReported({ file: file.id, page: viewport.page })}
         onPainted={(paint) =>
           capturePosthog('document_page_painted', {
             ...paint,
@@ -148,7 +156,16 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         onFindSimilar={state.findSimilar}
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
-        pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
+        pageOverlay={
+          interactive
+            ? (page) => (
+                <>
+                  <PlanPageLayer page={page} calibration={calibration} {...marks} />
+                  <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={pointing} cardBeside={wide} />
+                </>
+              )
+            : undefined
+        }
         toolbarLead={
           meeting.bar ?? (
             <PlanTools
@@ -161,12 +178,20 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         }
         stageHead={
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
-            <PlanMeasure review={review} page={viewPage} calibration={calibration} />
-          ) : undefined
+            <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
+          ) : (
+            <RoomsScaleLine
+              rooms={rooms}
+              page={viewPage}
+              calibration={calibration}
+              tool={state.planTools.has('measure') ? plan : null}
+            />
+          )
         }
         className="size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}
+      {interactive && !wide && <PlanRoomSheet rooms={rooms} />}
     </>
   )
 }

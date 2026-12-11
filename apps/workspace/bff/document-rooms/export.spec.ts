@@ -89,7 +89,15 @@ describe('the room list', () => {
       list([
         page([
           room({ measurement: measurement(26.3), method: 'weights', alternative: SQUARE }),
-          room({ correction: { id: 'c', by: 'user_1', at: '2026-12-10T10:00:00.000Z', carried: false } }),
+          room({
+            correction: {
+              id: 'c',
+              by: 'user_1',
+              byName: null,
+              at: '2026-12-10T10:00:00.000Z',
+              carried: false,
+            },
+          }),
           room({
             points: [],
             measurement: null,
@@ -139,10 +147,15 @@ describe('the room list', () => {
     const rows = roomListRows(list(pages), de)
     expect(rows[1].slice(AREA, STAMP_CHECK + 1)).toEqual([null, null, null, 24.1, null])
     expect(rows[1][STATUS]).toBe('veraltet: Maßstab geändert')
-    expect(roomListTotals(list(pages), de).map((row) => [row[3], row[AREA]])).toEqual([
-      ['Summe, Räume: 1', 24.1],
-      ['Räume ohne Fläche: 1', null],
-    ])
+    expect(roomListTotals(list(pages), de).map((row) => [row[3], row[AREA]])).toEqual([['Summe, Räume: 1', 24.1]])
+  })
+
+  it('counts as without an area what the view counts: no outdoor room, no room of a page whose scale changed', () => {
+    const pages = [
+      page([room(), room({ label: '1.02', measurement: null }), room({ label: null, name: null, use: 'balcony', measurement: null })]),
+      page([room({ page: 2, label: '2.01' })], 2, true),
+    ]
+    expect(roomListTotals(list(pages), de).map((row) => row[3])).toEqual(['Summe, Räume: 1', 'Räume ohne Fläche: 1'])
   })
 
   it('totals balconies, loggias and terraces apart from the rooms, and sums the areas as they are shown', () => {
