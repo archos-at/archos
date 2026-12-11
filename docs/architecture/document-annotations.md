@@ -240,7 +240,12 @@ place, since the selected place needs no mark; the agent then keeps the frame
 on the look card as an `answer` place without a letter (`place_answer_places`).
 The sources name only the document itself, building law and the web: an
 Anmerkung is read by everyone in the office who may open the document, and another of the
-office's documents the answer cited may be one some of them cannot open. The
+office's documents the answer cited may be one some of them cannot open. A
+cited source is the document itself by its stored id (`stored_document_id`),
+which an answer the agent persisted keeps too (`encodeBackendSources`,
+`bff/conversations/agent-answer-metadata.ts`). The point keeps a citation mark
+(„[2]“) only while its source is named in that line; the mark of a source left
+out is dropped with it. The
 draft also says `canSet` (the person may write the document) and `alreadySet`
 (the Anmerkung the answer already is there). `answer-annotation-create` sets it
 through `createAnnotation`, as the person, with the text and place the person

@@ -70,6 +70,19 @@ describe('encodeBackendSources', () => {
     })
   })
 
+  it('keeps the stored document a source names, so the answer still opens and annotates its own document (QA: a look citation lost it)', () => {
+    const plan = '66666666-6666-4666-8666-666666666666'
+    const encoded = encodeBackendSources([
+      kbSource({ tool: 'look', document_id: `doc:id:${plan}`, stored_document_id: plan, kind: 'project', lane: 'project' }),
+      kbSource({ stored_document_id: 'col_p:A-101.pdf' }),
+    ])
+
+    expect(encoded?.sources[0]).toMatchObject({ document_id: `doc:id:${plan}`, stored_document_id: plan })
+    expect(encoded?.sources[1]).not.toHaveProperty('stored_document_id')
+    const [citation] = decodeCitations(encoded, new Date('2026-12-10T09:00:00.000Z')) ?? []
+    expect(citation?.storedDocumentId).toBe(plan)
+  })
+
   it('stores the versioned envelope the reader decodes', () => {
     const encoded = encodeBackendSources([kbSource()])
     expect(encoded?.v).toBe(CITATIONS_PAYLOAD_VERSION)

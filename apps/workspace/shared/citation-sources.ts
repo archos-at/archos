@@ -4,7 +4,7 @@ import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
-import { citedLoci, isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
+import { citationNumbers, citedLoci, isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { answerDocuments, bibliographyRows } from '@/features/chat/lib/citations/views'
 
@@ -98,18 +98,26 @@ export interface CitedSourceFacts {
   kind: string
 }
 
-export const storedSourceLabels = (
+export interface StoredSourcesKept {
+  labels: string[]
+  numbers: ReadonlySet<number>
+}
+
+export const storedSourcesKept = (
   citations: unknown,
   answeredAt: Date,
   options: SourceListOptions,
   keep: (source: CitedSourceFacts) => boolean
-): string[] => {
+): StoredSourcesKept => {
   const decoded = decodeCitations(citations, answeredAt)
-  if (!decoded) return []
-  const labels = buildCitationModel({ citations: decoded })
-    .filter((document) => keep({ storedDocumentId: document.storedDocumentId, kind: document.kind }))
-    .flatMap((document) => citedLoci(document).map((locus) => sourceLabel({ document, locus }, { now: answeredAt, ...options })))
-  return [...new Set(labels)]
+  if (!decoded) return { labels: [], numbers: new Set() }
+  const kept = buildCitationModel({ citations: decoded }).filter((document) =>
+    keep({ storedDocumentId: document.storedDocumentId, kind: document.kind })
+  )
+  const labels = kept.flatMap((document) =>
+    citedLoci(document).map((locus) => sourceLabel({ document, locus }, { now: answeredAt, ...options }))
+  )
+  return { labels: [...new Set(labels)], numbers: new Set(kept.flatMap(citationNumbers)) }
 }
 
 export const sourceListLine = (entry: SourceListEntry): string => {

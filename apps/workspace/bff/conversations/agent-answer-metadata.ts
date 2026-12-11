@@ -5,6 +5,7 @@ import type { WireCitationSource } from '@/features/chat/types'
 import { citationLineOf, type CitationLineWire } from '@/shared/citation-line'
 import { sanitizeProvenance, type MessageProvenance } from './message-provenance'
 import { toProjectStatus, type ProjectStatus } from '@/lib/projects/project-status'
+import { isUuid } from '@/lib/ids'
 import { sanitizeAnswerMeta } from './message-answer-meta'
 import { sanitizeFindings } from './message-findings'
 import { sanitizePromptDetail } from './message-prompt'
@@ -54,6 +55,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const text = (value: unknown, max: number): string | undefined =>
   typeof value === 'string' && value.trim() ? value.slice(0, max) : undefined
 
+const storedId = (value: unknown): string | undefined => (typeof value === 'string' && isUuid(value) ? value : undefined)
+
 const positiveInt = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
 
@@ -65,6 +68,7 @@ export type StoredCitationSource = Partial<
     | 'title'
     | 'citation_key'
     | 'document_id'
+    | 'stored_document_id'
     | 'collection'
     | 'source_type'
     | 'tool'
@@ -109,6 +113,7 @@ function normalizeSource(input: unknown): StoredCitationSource | null {
     title: text(input.title, MAX_TEXT),
     citation_key: text(input.citation_key, MAX_IDENTIFIER),
     document_id: text(input.document_id, MAX_IDENTIFIER),
+    stored_document_id: storedId(input.stored_document_id),
     file_name: text(input.file_name, MAX_TEXT),
     page: positiveInt(input.page),
     collection: text(input.collection, MAX_IDENTIFIER),
@@ -155,6 +160,7 @@ function normalizeReadSource(input: unknown): StoredCitationSource | null {
 
   const source: StoredCitationSource = {
     document_id: text(input.document_id, MAX_IDENTIFIER),
+    stored_document_id: storedId(input.stored_document_id),
     citation_key: text(input.citation_key, MAX_IDENTIFIER),
     file_name: text(input.file_name, MAX_TEXT),
     page: positiveInt(input.page),
