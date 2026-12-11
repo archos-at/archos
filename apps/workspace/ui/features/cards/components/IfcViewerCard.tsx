@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { IfcModelViewer } from '@/features/bim/components/ifc-model-viewer'
 import { resolveHighlights, storeyKey, supportsWebGpu } from '@/features/bim/lib/model-index'
-import type { BimModelView } from '@/features/bim/lib/model-link'
+import type { BimModelView } from '@/features/bim/model-handoff'
 import { ModelOpenLink } from './model-open-link'
 import { CARD_SHELL } from './card-chrome'
 import {

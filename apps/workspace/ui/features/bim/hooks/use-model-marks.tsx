@@ -98,6 +98,9 @@ export function useModelMarks(stage: ModelMarksStage) {
   picturesRef.current = pictures
   useEffect(() => {
     setPictures(new Map())
+    setOpen(false)
+    setCapturing(false)
+    setDraftState(null)
     return () => {
       for (const url of picturesRef.current.values()) URL.revokeObjectURL(url)
       if (draftRef.current?.pictureUrl) URL.revokeObjectURL(draftRef.current.pictureUrl)

@@ -636,23 +636,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/IfcViewerCard.tsx",
-    "to": "ui/features/bim/lib/model-link.ts",
-    "unresolvedTo": "@/features/bim/lib/model-link",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/LookCard.tsx",
     "to": "ui/features/knowledge/components/page-place-button.tsx",
     "unresolvedTo": "@/features/knowledge/components/page-place-button",

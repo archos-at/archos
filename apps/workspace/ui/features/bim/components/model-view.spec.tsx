@@ -3,6 +3,8 @@ import { useEffect, type JSX } from 'react'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import type { AnnotationView } from '@/lib/annotations/types'
+import { EMPTY_COMPONENTS } from '@/lib/annotations/viewpoint-wire'
 import type { BimViewerElement } from '../lib/model-index'
 import { dropModelView, handModelView } from '../lib/model-view-handoff'
 import type { ViewerHover } from './ifc-viewer-canvas-contract'
@@ -137,7 +139,59 @@ function Harness({
   )
 }
 
-const stepBack = () => act(() => void controller.stepBack())
+const MARK = {
+  id: 'ann-1',
+  documentId: 'doc-1',
+  number: 1,
+  page: 1,
+  shape: 'point',
+  x: 0.5,
+  y: 0.5,
+  w: null,
+  h: null,
+  kind: 'defect',
+  body: 'Brandschutztür fehlt',
+  basis: null,
+  authorKind: 'person',
+  status: 'open',
+  assigneeUserId: null,
+  assigneeName: null,
+  dueOn: null,
+  revisionNumber: 1,
+  onCurrentRevision: true,
+  createdBy: 'user_anna',
+  createdByName: 'Anna Berger',
+  createdAt: '2026-10-01T08:00:00.000Z',
+  updatedAt: '2026-10-01T08:00:00.000Z',
+  acceptedBy: null,
+  acceptedByName: null,
+  closedBy: null,
+  closedByName: null,
+  closedAt: null,
+  delegatedBy: null,
+  delegatedByName: null,
+  delegatedAt: null,
+  replies: [],
+  canEdit: true,
+  canDelete: true,
+  anchor: 'view',
+  viewpoint: { id: 'vp-1', versionId: null, selectionCount: 1, hasSection: false, hasSnapshot: false },
+} as AnnotationView
+
+function serveMarks(marks: AnnotationView[]): void {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const found = url.endsWith('/api/documents/doc-1/annotations')
+    const body = found ? { annotations: marks, canAnnotate: true } : {}
+    return { ok: found, status: found ? 200 : 404, json: async () => body } as Response
+  })
+}
+
+const stepBack = (): void => {
+  act(() => {
+    controller.stepBack()
+  })
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -165,7 +219,10 @@ beforeEach(() => {
   setWebGpu(true)
 })
 
-afterEach(() => setWebGpu(false))
+afterEach(() => {
+  setWebGpu(false)
+  vi.restoreAllMocks()
+})
 
 describe('ModelView — the bar', () => {
   it('carries Measure and Section as words, and no rail of storeys', async () => {
@@ -195,7 +252,7 @@ describe('ModelView — the bar', () => {
     expect(measure).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Click the first point')).toBeInTheDocument()
 
-    await stepBack()
+    stepBack()
     expect(measure).toHaveAttribute('aria-pressed', 'false')
 
     act(() => void controller.measureKey('m'))
@@ -255,11 +312,11 @@ describe('ModelView — an element', () => {
     await user.click(await screen.findByTestId('click-wall'))
     await user.click(within(screen.getByTestId('model-element-offer')).getByRole('button', { name: 'Properties' }))
 
-    await stepBack()
+    stepBack()
     expect(screen.queryByRole('complementary', { name: 'AW 38' })).not.toBeInTheDocument()
     expect(screen.getByTestId('model-element-offer')).toBeInTheDocument()
 
-    await stepBack()
+    stepBack()
     expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
   })
 
@@ -288,6 +345,13 @@ describe('ModelView — the rare tools in Details', () => {
     expect(within(rows).getByTestId('model-details-check')).toHaveTextContent('Check model')
   })
 
+  it('offers BCF where marks can be set on the model', async () => {
+    serveMarks([])
+    render(<Harness />)
+    const rows = await screen.findByTestId('model-details-rows')
+    expect(await within(rows).findByTestId('model-details-bcf')).toBeInTheDocument()
+  })
+
   it('leaves Check model out on the office shelf, which has no project rules', async () => {
     render(<Harness projectId={null} />)
     const rows = await screen.findByTestId('model-details-rows')
@@ -301,8 +365,41 @@ describe('ModelView — the rare tools in Details', () => {
     expect(screen.getByTestId('model-tool-panel')).toHaveAttribute('data-tab', 'quantities')
     expect(screen.getByTestId('model-view')).toBeInTheDocument()
 
-    await stepBack()
+    stepBack()
     expect(screen.queryByTestId('model-tool-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('ModelView — marks', () => {
+  it('keeps Anmerkungen open when a mark in it is chosen', async () => {
+    const user = userEvent.setup()
+    serveMarks([MARK])
+    render(<Harness />)
+    await user.click(await screen.findByTestId('model-details-marks'))
+    await user.click(await screen.findByTestId('mark-row'))
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(screen.getByTestId('model-marks-panel')).toBeInTheDocument()
+    expect(controller.marks.review.selectedId).toBe('ann-1')
+  })
+
+  it('keeps a mark being drafted while the review answers', async () => {
+    serveMarks([MARK])
+    render(<Harness />)
+    await screen.findByTestId('model-details-marks')
+    act(() => controller.marks.startMark())
+    act(() =>
+      controller.marks.bridge?.onViewpoint({
+        viewpoint: { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: ['g-w1'] } },
+        snapshot: null,
+        place: { x: 0.5, y: 0.5 },
+        notices: { selectionCut: false, visibilityDropped: false, noSnapshot: false },
+      })
+    )
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(controller.marks.draft).not.toBeNull()
+    expect(screen.getByTestId('model-marks-panel')).toBeInTheDocument()
   })
 })
 

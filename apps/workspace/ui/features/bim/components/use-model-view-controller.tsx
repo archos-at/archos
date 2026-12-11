@@ -84,7 +84,7 @@ export function useModelViewController(options: ModelViewOptions) {
     [own]
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setHistory([])
     hoverStore.clear()
     dropModelView(own)
@@ -93,6 +93,7 @@ export function useModelViewController(options: ModelViewOptions) {
       if (documentId !== own) return
       const handed = readModelView(own)
       dropModelView(own)
+      if (buildModelQuery(handed) === buildModelQuery(viewRef.current)) return
       pushStep({ view: viewRef.current, visibility: null })
       showView(handed)
     })
@@ -236,9 +237,6 @@ export function useModelViewController(options: ModelViewOptions) {
 
   const toolTab = view.tab ?? null
   const { setOpen: setMarksOpen, close: closeMarks } = marks
-  useEffect(() => {
-    closeMarks()
-  }, [own, closeMarks])
   const openTool = useCallback(
     (tool: ModelTool) => {
       setPropertiesOpen(false)

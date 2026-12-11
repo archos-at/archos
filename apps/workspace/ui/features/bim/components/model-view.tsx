@@ -158,7 +158,7 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
             type="button"
             aria-label={t('stage.selection.close')}
             data-attr="model-element-close"
-            className="hover:bg-background/15 focus-visible:bg-background/15 border-background/25 grid place-items-center border-l px-2 outline-none"
+            className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 grid place-items-center border-l px-2 outline-none"
             onClick={() => model.handleSelect(null)}
           >
             <X className="size-3.5" aria-hidden />
@@ -182,7 +182,7 @@ function PillWord({
     <button
       type="button"
       data-attr={attr}
-      className="hover:bg-background/15 focus-visible:bg-background/15 border-background/25 shrink-0 border-l px-2.5 py-1.5 outline-none pointer-coarse:min-h-11"
+      className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 shrink-0 border-l px-2.5 py-1.5 outline-none pointer-coarse:min-h-11"
       onClick={onClick}
     >
       {label}
