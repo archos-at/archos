@@ -185,6 +185,7 @@ export const listBody = ({
   annotations: AnnotationView[]
   canAnnotate?: boolean
   canMeasure?: boolean
+  measureNeedsPdf?: boolean
   canInvite?: boolean
   canMeet?: boolean
   agentWakes?: boolean

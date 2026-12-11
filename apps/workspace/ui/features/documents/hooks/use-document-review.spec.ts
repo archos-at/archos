@@ -10,6 +10,22 @@ import { view, scriptedRoom, ANNA, listBody } from '../components/review/review.
 
 beforeEach(() => useChatStore.setState({ currentUserId: 'user_me' }))
 
+const OUTSIDER_PRESENT = {
+  meeting: {
+    id: 'meeting_1',
+    documentId: 'doc_1',
+    startedBy: 'user_me',
+    startedAt: '2026-12-11T09:00:00.000Z',
+    day: '2026-12-11',
+    endedAt: null,
+    people: [{ personId: 'guest_lena', name: 'Lena Gruber', label: null, external: true, present: true }],
+    sheets: [],
+  },
+  records: [],
+  minutes: [],
+  proposal: null,
+}
+
 describe('the review', () => {
   it("never draws a mark of the document left behind: a re-read that answers after the switch lands nowhere", async () => {
     let release: () => void = () => {}
@@ -45,13 +61,19 @@ describe('the review', () => {
       http.get('/api/documents/:id/annotations', async ({ params }) => {
         if (params.id === 'doc_1') {
           return HttpResponse.json(
-            listBody({ annotations: [view({ id: 'm', documentId: 'doc_1' })], canMeasure: true, agentWakes: true, canInvite: true, canMeet: true })
+            listBody({
+              annotations: [view({ id: 'm', documentId: 'doc_1' })],
+              measureNeedsPdf: true,
+              agentWakes: true,
+              canInvite: true,
+              canMeet: true,
+            })
           )
         }
         await new Promise<void>((resolve) => (second.fail = resolve))
         return HttpResponse.json({}, { status: 500 })
       }),
-      http.get('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting: null, records: [], minutes: [] }))
+      http.get('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting: null, records: [], minutes: [], proposal: null }))
     )
     const room = scriptedRoom()
     const { result, rerender } = renderHook(({ id }) => useDocumentReview(id, { enabled: true, transport: room.transport }), {
@@ -60,9 +82,11 @@ describe('the review', () => {
     await waitFor(() => expect(result.current.annotations).toHaveLength(1))
     expect(result.current.canAnnotate).toBe(true)
     expect(result.current.canMeet).toBe(true)
+    expect(result.current.tape.needsPdf).toBe(true)
 
     rerender({ id: 'doc_2' })
     expect(result.current.annotations).toEqual([])
+    expect(result.current.tape.needsPdf).toBe(false)
     expect(result.current.canAnnotate).toBe(false)
     expect(result.current.agentWakes).toBe(false)
     expect(result.current.canInvite).toBe(false)
@@ -76,7 +100,7 @@ describe('the review', () => {
   })
 
   it('lists the marks of a sheet only once its meeting state is known, all at once, so none flashes on a shared screen', async () => {
-    let answerMeeting: () => void = () => {}
+    let answerMeeting: (() => void) | null = null
     server.use(
       http.get('/api/documents/:id/annotations', () =>
         HttpResponse.json(
@@ -88,7 +112,7 @@ describe('the review', () => {
       ),
       http.get('/api/documents/:id/review/meeting', async () => {
         await new Promise<void>((resolve) => (answerMeeting = resolve))
-        return HttpResponse.json({ meeting: null, records: [], minutes: [] })
+        return HttpResponse.json({ meeting: null, records: [], minutes: [], proposal: null })
       })
     )
     const room = scriptedRoom()
@@ -97,14 +121,18 @@ describe('the review', () => {
     expect(result.current.load).toBe('loading')
     expect(result.current.annotations).toEqual([])
 
-    answerMeeting()
+    await waitFor(() => expect(answerMeeting).not.toBeNull())
+    act(() => answerMeeting?.())
     await waitFor(() => expect(result.current.load).toBe('ready'))
     expect(result.current.annotations.map((annotation) => annotation.id).sort()).toEqual(['office', 'shared'])
   })
 
-  it('lists the marks when the latest read of the meeting state fails, though an earlier one was still on its way', async () => {
-    let answerFirst: () => void = () => {}
-    let reads = 0
+  it.each([
+    { reads: 'a later read fails, then the earlier one finds an outsider present', first: 'outsider', second: 'fails', failing: 1, shown: [] },
+    { reads: 'an earlier read fails, then the later one finds an outsider present', first: 'fails', second: 'outsider', failing: 0, shown: [] },
+    { reads: 'both reads fail', first: 'fails', second: 'fails', failing: 1, shown: ['office'] },
+  ] as const)('settles the marks only once no read of the meeting state is left to answer: $reads', async ({ first, second, failing, shown }) => {
+    const answers: Array<() => void> = []
     server.use(
       http.get('/api/documents/:id/annotations', () =>
         HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
@@ -113,10 +141,9 @@ describe('the review', () => {
         HttpResponse.json({ annotation: view({ id: 'office', documentId: 'doc_1' }) })
       ),
       http.get('/api/documents/:id/review/meeting', async () => {
-        reads += 1
-        if (reads > 1) return HttpResponse.json({}, { status: 500 })
-        await new Promise<void>((resolve) => (answerFirst = resolve))
-        return HttpResponse.json({ meeting: null, records: [], minutes: [] })
+        const outcome = answers.length === 0 ? first : second
+        await new Promise<void>((resolve) => answers.push(resolve))
+        return outcome === 'fails' ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(OUTSIDER_PRESENT)
       })
     )
     const room = scriptedRoom()
@@ -126,11 +153,48 @@ describe('the review', () => {
       kind: 'event',
       event: { kind: 'annotations.changed', annotationIds: ['office'], change: 'updated', actor: { ...ANNA } },
     })
-    await waitFor(() => expect(reads).toBe(2))
-    answerFirst()
+    await waitFor(() => expect(answers).toHaveLength(2))
 
+    act(() => answers[failing]?.())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(result.current.load).toBe('loading')
+    expect(result.current.annotations).toEqual([])
+
+    act(() => answers[1 - failing]?.())
     await waitFor(() => expect(result.current.load).toBe('ready'))
-    expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office'])
+    expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(shown)
+  })
+
+  it('reads the meeting state afresh on coming back from a model, which has no review, so an outsider who joined meanwhile sees no office-only mark', async () => {
+    let outsider = false
+    server.use(
+      http.get('/api/documents/:id/annotations', () =>
+        HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
+      ),
+      http.get('/api/documents/:id/review/meeting', async () => {
+        if (!outsider) return HttpResponse.json({ meeting: null, records: [], minutes: [], proposal: null })
+        await new Promise(() => {})
+        return HttpResponse.json(OUTSIDER_PRESENT)
+      })
+    )
+    const room = scriptedRoom()
+    const drawn: string[][] = []
+    const { result, rerender } = renderHook(
+      ({ id, enabled }) => {
+        const review = useDocumentReview(id, { enabled, transport: room.transport })
+        drawn.push(review.annotations.map((annotation) => annotation.id))
+        return review
+      },
+      { initialProps: { id: 'doc_1', enabled: true } }
+    )
+    await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office']))
+
+    rerender({ id: 'model_1', enabled: false })
+    outsider = true
+    const back = drawn.length
+    rerender({ id: 'doc_1', enabled: true })
+
+    expect(drawn.slice(back).flat()).toEqual([])
   })
 
   it('shows office-only marks when the meeting state cannot be read', async () => {

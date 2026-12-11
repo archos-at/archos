@@ -52,6 +52,14 @@ export function liveSheets(sheets: readonly WalkSheet[], documentId: string, ann
   )
 }
 
+interface Reads {
+  sent: number
+  answered: number
+  pending: number
+}
+
+const freshReads = (): Reads => ({ sent: 0, answered: 0, pending: 0 })
+
 export function useReviewMeeting({
   documentId,
   enabled,
@@ -65,24 +73,30 @@ export function useReviewMeeting({
 }) {
   const [held, setHeld] = useState<Held | null>(null)
   const [unreadFor, setUnreadFor] = useState<string | null>(null)
-  const ticket = useRef(0)
+  const reads = useRef<Reads>(freshReads())
 
   const read = useCallback(async () => {
-    const mine = ++ticket.current
+    const these = reads.current
+    const mine = ++these.sent
+    these.pending += 1
     try {
       const response = await readMeeting(documentId)
-      if (mine === ticket.current) setHeld({ documentId, response })
+      if (these !== reads.current || mine < these.answered) return
+      these.answered = mine
+      setHeld({ documentId, response })
     } catch (error) {
-      if (mine === ticket.current) setUnreadFor(documentId)
+      if (these === reads.current && these.answered === 0 && these.pending === 1) setUnreadFor(documentId)
       throw error
+    } finally {
+      these.pending -= 1
     }
   }, [documentId])
 
   useEffect(() => {
-    if (!enabled) return
+    reads.current = freshReads()
     setHeld(null)
     setUnreadFor(null)
-    void read().catch(() => {})
+    if (enabled) void read().catch(() => {})
   }, [enabled, read])
 
   const { onAnnotationsChanged, peerId } = room

@@ -3,8 +3,8 @@
 # date: 2026-12-11
 fixes:
   - >
-    Switching to another document no longer shows the marks of the one before
-    while its own loads, or for good when that load fails.
+    Switching to another document no longer shows the Anmerkungen of the one
+    before while its own loads, or for good when that load fails.
   - >
     In a meeting with someone from outside, a sheet change no longer shows the
     office-only Anmerkungen of the next sheet for a moment: a sheet's
