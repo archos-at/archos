@@ -699,14 +699,31 @@ describe('the selected element', () => {
   })
 
   it('is outlined in the page’s ink, and the outline follows the theme', async () => {
+    const pageWatchers: (() => void)[] = []
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe(target: Node): void {
+          if (target === document.documentElement) pageWatchers.push(() => this.callback())
+        }
+        disconnect(): void {}
+        takeRecords(): [] {
+          return []
+        }
+      }
+    )
     await mountLoaded()
     expect(overlayThemes.at(-1)).toMatchObject({ selectionOutline: pageInk('light') })
+    expect(pageWatchers.length).toBeGreaterThan(0)
 
     document.documentElement.classList.add('dark')
     try {
-      await waitFor(() =>
-        expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.dark, selectionOutline: pageInk('dark') })
-      )
+      for (const deliver of pageWatchers) deliver()
+      expect(overlayThemes.at(-1)).toMatchObject({
+        selection: SELECTION_INK.dark,
+        selectionOutline: pageInk('dark'),
+      })
     } finally {
       document.documentElement.classList.remove('dark')
     }
