@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import { cn } from '@/lib/utils'
@@ -154,6 +155,7 @@ function ChipFace({
       className={cn(CHIP, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer outline-none focus-visible:ring-2')}
     >
       {words}
+      <ChevronRight aria-hidden data-testid="document-index-chip-more" className="text-muted-foreground size-3.5 shrink-0" />
     </button>
   )
 }

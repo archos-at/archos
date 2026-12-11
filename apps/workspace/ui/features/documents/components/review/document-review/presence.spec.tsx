@@ -54,3 +54,28 @@ describe('the faces in the header of a narrow view', () => {
     expect(screen.queryByTestId('review-presence-more')).toBeNull()
   })
 })
+
+describe('the faces in the header', () => {
+  it('never show the reader, though the same reader has the document open in another tab', () => {
+    const otherTab: RoomPeer = { peerId: 'tab-anna-2', userId: 'user_anna', name: 'Anna Berger', kind: 'person' }
+    const review = {
+      room: { peers: fixedStore([here(otherTab), here(PEOPLE[1])]), self: { userId: 'user_anna', name: 'Anna Berger', kind: 'person' } },
+    } as unknown as DocumentReview
+    render(<Presence review={review} compact />)
+
+    const faces = Array.from(screen.getByTestId('review-presence').children)
+    expect(faces).toHaveLength(1)
+    expect(faces[0]).toHaveTextContent('JH')
+  })
+
+  it('show nothing when the only other session is the reader’s own', () => {
+    const review = {
+      room: {
+        peers: fixedStore([here({ peerId: 'tab-anna-2', userId: 'user_anna', name: 'Anna Berger', kind: 'person' })]),
+        self: { userId: 'user_anna', name: 'Anna Berger', kind: 'person' },
+      },
+    } as unknown as DocumentReview
+    render(<Presence review={review} compact />)
+    expect(screen.queryByTestId('review-presence')).toBeNull()
+  })
+})

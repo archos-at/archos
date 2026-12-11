@@ -119,7 +119,7 @@ export function ChangePanel({
           ))}
         {summary.state !== 'scan' && listedChanges(pages).some(unassessed) && (
           <p className="text-muted-foreground text-xs" data-testid="change-list-by-rule">
-            {t('list.byRule')}
+            {t('list.byRule', { count: listedChanges(pages).filter(unassessed).length })}
           </p>
         )}
         <CarriedFoot changes={changes} older={names.older} onUndone={undone} />
@@ -219,7 +219,11 @@ function ChangeRow({
     if (opened) rowRef.current?.scrollIntoView({ block: 'nearest' })
   }, [opened])
   return (
-    <li ref={rowRef} className="border-base border-b last:border-b-0">
+    <li
+      ref={rowRef}
+      data-opened={opened || undefined}
+      className="border-base border-b last:border-b-0 [&:has(+li[data-opened])]:border-b-transparent"
+    >
       <button
         ref={buttonRef}
         type="button"

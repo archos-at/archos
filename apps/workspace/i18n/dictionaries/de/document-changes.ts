@@ -20,7 +20,8 @@ export const documentChanges: typeof en.documentChanges = {
     close: 'Änderungen schließen',
     page: 'Seite {page}',
     fireRating: 'Brandschutz',
-    byRule: 'ohne {productName}-Auswertung',
+    byRule:
+      '{count, plural, one {# Änderung nur aus der Zeichnung benannt} other {# Änderungen nur aus der Zeichnung benannt}}, ohne {productName}-Auswertung',
     none: 'Keine Änderung gegenüber {name} gefunden',
     nonePlain: 'Keine Änderung gegenüber der vorigen Fassung gefunden',
     titleBlockOnly: 'Nur das Schriftfeld geändert: Index {before} → {after}',

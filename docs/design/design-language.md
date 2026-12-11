@@ -1202,10 +1202,9 @@ times stops being a physical cue and becomes texture.
   fails on any shift at 1280 and 390.
 - **The chat's header folds by its column, not by the screen.** `MainLayout`'s
   chat column is the container `chat` (`@container-size/chat`). Under 36rem
-  „Geändert am“ leaves the row for a line of its own under the title, and the
-  header keeps that line's room whether a date is there or not
-  (`md:@max-xl/chat:pb-7`), so the date never runs under „Nur Sie“ and its
-  arrival moves nothing. Under 24rem „Nur Sie“ and „Teilen“ are their glyphs
+  „Geändert am“ gives way (`@max-xl/chat:hidden`): as a line of its own under
+  the title it hung below the pill beside a plan and read as a stray caption,
+  so the date never runs under „Nur Sie“ and its arrival moves nothing. Under 24rem „Nur Sie“ and „Teilen“ are their glyphs
   alone, their names kept for screen readers, and the pill keeps 8rem for who
   can read instead of 12rem: room for the folded pills on a touch screen too:
   at 301px every sharing state fits, and at 280px with a mouse a chat the whole

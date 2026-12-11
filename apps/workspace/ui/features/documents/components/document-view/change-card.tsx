@@ -130,11 +130,11 @@ export function ChangeCard({
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-3">
         {ask.can && (ask.beside || projectId) && (
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             data-attr="document-change-ask"
@@ -157,7 +157,7 @@ export function ChangeCard({
         {review.canAnnotate && (
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             disabled={draftOpen}

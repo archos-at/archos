@@ -16,6 +16,7 @@ import type { PlanChanges } from './use-plan-changes'
 
 const INK_SPAN = 10_000
 const DRAG_PX = 4
+const SETTLE_MS = 160
 
 type Size = { width: number; height: number }
 type MarkPin = { page: number; x: number; y: number }
@@ -95,19 +96,7 @@ function PageMarks({
   const [ref, size] = useLayerSize()
   const wordy = size.width >= WORDS_FROM_PX
   const opened = selected?.page === page ? selected : null
-  const [layout, setLayout] = useState<LabelLayout | null>(null)
-  useLayoutEffect(() => {
-    setLayout((previous) =>
-      layOutChangeLabels({
-        marks: marks.map((change) => ({ id: change.id, box: change.newerBox, words: change.words })),
-        pins: pins.filter((pin) => pin.page === page),
-        size,
-        wordy,
-        touch,
-        previous,
-      })
-    )
-  }, [marks, pins, page, size, wordy, touch])
+  const layout = useSettledLabels({ marks, pins: pins.filter((pin) => pin.page === page), size, wordy, touch })
   const spots = layout?.spots ?? []
   const own = new Map(spots.filter((spot) => spot.ids.length === 1).map((spot) => [spot.ids[0], spot]))
   const folds = spots.filter((spot) => spot.ids.length > 1)
@@ -126,10 +115,56 @@ function PageMarks({
         />
       ))}
       {folds.map((spot) => (
-        <MarkFold key={spot.ids.join(':')} spot={spot} changes={marks.filter((change) => spot.ids.includes(change.id))} select={select} inert={inert} />
+        <MarkFold
+          key={spot.ids.join(':')}
+          spot={spot}
+          changes={marks.filter((change) => spot.ids.includes(change.id))}
+          opened={opened !== null && spot.ids.includes(opened.id)}
+          select={select}
+          inert={inert}
+        />
       ))}
     </div>
   )
+}
+
+/** A label keeps its place across a zoom, but only from the last layout that came to rest, and new marks or pins lay the page out afresh: the same plan at the same size labels the same way, whatever the way there. */
+function useSettledLabels({
+  marks,
+  pins,
+  size,
+  wordy,
+  touch,
+}: {
+  marks: readonly ChangeView[]
+  pins: readonly MarkPin[]
+  size: Size
+  wordy: boolean
+  touch: boolean
+}): LabelLayout | null {
+  const [layout, setLayout] = useState<LabelLayout | null>(null)
+  const settled = useRef<{ field: string; layout: LabelLayout } | null>(null)
+  const field = `${touch}|${marks.map((change) => `${change.id}:${change.words}:${change.newerBox.x},${change.newerBox.y},${change.newerBox.w},${change.newerBox.h}`).join(';')}|${pins.map((pin) => `${pin.x},${pin.y}`).join(';')}`
+  const { width, height } = size
+  useLayoutEffect(() => {
+    if (settled.current?.field !== field) settled.current = null
+    const next = layOutChangeLabels({
+      marks: marks.map((change) => ({ id: change.id, box: change.newerBox, words: change.words })),
+      pins,
+      size: { width, height },
+      wordy,
+      touch,
+      previous: settled.current?.layout ?? null,
+    })
+    setLayout(next)
+    if (width <= 0) return
+    const rest = window.setTimeout(() => {
+      settled.current = { field, layout: next }
+    }, SETTLE_MS)
+    return () => window.clearTimeout(rest)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [field, width, height, wordy, touch])
+  return layout
 }
 
 function useMarkWords(): (change: Pick<ChangeView, 'guard' | 'words'>) => string {
@@ -198,7 +233,7 @@ function MarkPatch({
               aria-hidden
               data-testid="change-mark-label"
               className={cn(
-                'change-mark-label rounded-control absolute z-[25] text-[11px] leading-[18px] font-medium whitespace-nowrap',
+                'change-mark-label rounded-control absolute z-[45] text-[11px] leading-[18px] font-medium whitespace-nowrap',
                 wordy ? 'px-1 text-left' : 'text-center'
               )}
               style={{ left: label.box.x - patch.x, top: label.box.y - patch.y, width: label.box.w, height: label.box.h }}
@@ -223,11 +258,13 @@ function MarkPatch({
 function MarkFold({
   spot,
   changes,
+  opened,
   select,
   inert,
 }: {
   spot: LabelSpot
   changes: readonly ChangeView[]
+  opened: boolean
   select: PlanChanges['select']
   inert: boolean
 }): JSX.Element {
@@ -239,7 +276,7 @@ function MarkFold({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <span
-        className={cn('absolute z-[25]', inert ? 'pointer-events-none' : 'pointer-events-auto')}
+        className={cn('absolute z-[45]', inert ? 'pointer-events-none' : 'pointer-events-auto')}
         style={{ left: spot.box.x, top: spot.box.y, width: spot.box.w, height: spot.box.h }}
       >
         <Tooltip>
@@ -249,13 +286,21 @@ function MarkFold({
                 type="button"
                 tabIndex={inert ? -1 : 0}
                 aria-label={t('mark.fold', { count: changes.length, words: all.map((one) => one.words).join('; ') })}
+                aria-current={opened}
                 data-guard={fire ? 'fire_rating' : undefined}
                 data-frame-through
                 data-testid="change-mark-fold"
                 data-attr="document-change-mark-fold"
-                className="change-mark-fold change-mark-label rounded-control focus-visible:ring-ring/60 touch-target size-full cursor-pointer text-center text-[11px] leading-[18px] font-medium outline-none focus-visible:ring-2"
+                className="change-mark-fold change-mark-label rounded-control focus-visible:ring-ring/60 touch-target relative size-full cursor-pointer text-center text-[11px] leading-[18px] font-medium outline-none focus-visible:ring-2"
               >
                 {t('mark.short')}
+                <span
+                  aria-hidden
+                  data-testid="change-mark-fold-count"
+                  className="change-mark-fold-count absolute -top-2 -right-2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 font-mono text-[9px] leading-none font-semibold tabular-nums"
+                >
+                  {changes.length}
+                </span>
               </button>
             </PopoverTrigger>
           </TooltipTrigger>

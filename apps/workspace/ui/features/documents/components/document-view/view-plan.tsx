@@ -12,7 +12,7 @@ import { BcfFileActions } from '@/features/bim'
 import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
-import { PlanTools, offersWords } from './plan-tools'
+import { ArmedHint, PlanTools, offersWords } from './plan-tools'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
@@ -22,6 +22,9 @@ import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
+import type { DocumentReview } from '../../hooks/use-document-review'
+import type { PlanFrame } from './plan-frame'
+import type { PlanTool } from './use-plan-marks'
 import type { ViewMeeting } from './view-round'
 
 export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
@@ -152,6 +155,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const pointing = review.tool === 'select' && !review.draft && !calibration.setting
   const wide = state.layout.width === 'wide'
   const narrow = state.layout.width === 'narrow'
+  const waitingOn = calibration.setting ? null : waitingTool(state.toolInHand, review, state.frame)
   if (!state.wellSeen) return <PageMock skeleton />
   return (
     <>
@@ -213,6 +217,9 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
             />
           ) : null)
         }
+        toolbarNote={
+          !meeting.bar && waitingOn ? <ArmedHint tool={waitingOn} touch={state.layout.device !== 'pointer'} /> : null
+        }
         controls="plan"
         searchRequest={state.searchRequest}
         stageHead={
@@ -229,12 +236,25 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
             />
           )
         }
-        className="size-full"
+        className="evidence-plan size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}
       {interactive && !wide && <PlanRoomSheet rooms={rooms} />}
     </>
   )
+}
+
+const waitingTool = (
+  inHand: PlanTool | null,
+  review: Pick<DocumentReview, 'draft' | 'tape'>,
+  frame: Pick<PlanFrame, 'offered' | 'held'>
+): PlanTool | null => {
+  if (inHand === 'point') return review.draft === null ? 'point' : null
+  if (inHand === 'ask') return frame.offered === null && frame.held === null ? 'ask' : null
+  if (inHand === null) return null
+  const { tape } = review
+  if (tape.mode === 'count' || tape.points.length > 0 || tape.reading !== null) return null
+  return tape.mode === 'room' ? 'room' : 'measure'
 }
 
 function PlanPicture({ state }: { state: DocumentViewState }): JSX.Element {

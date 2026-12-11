@@ -1331,13 +1331,59 @@ body {
   --change-ink: var(--signal-error);
 }
 
+/* The open change is ringed as everything the plan points at is: the evidence
+   edge below, in the change's own ink, around its patch and its label. */
 .change-mark[aria-current='true'] {
-  border-color: color-mix(in oklch, var(--change-ink) 64%, transparent);
+  border: 2px solid var(--change-ink);
+  box-shadow: 0 0 0 2px var(--evidence-halo);
 }
 
 .change-mark-label {
   background-color: var(--change-ink);
   color: var(--paper-ink-foreground);
+}
+
+.change-mark[aria-current='true'] .change-mark-label,
+.change-mark-fold[aria-current='true'] {
+  box-shadow:
+    0 0 0 2px var(--paper-ink-foreground),
+    0 0 0 4px var(--change-ink);
+}
+
+/* How many changes a fold holds, on its corner, so a finger that cannot rest
+   on it still sees there is more than one. */
+.change-mark-fold-count {
+  background-color: var(--paper-ink-foreground);
+  color: var(--change-ink);
+  box-shadow: 0 0 0 1.5px var(--change-ink);
+}
+
+/* Everything the plan points at for the agent or the person (a count's rings,
+   an answer's places, the region a source was read at, the open change) is
+   one evidence ink: the paper's ink at 2 px, with a paper halo so it reads off
+   the drawing's own lines. The ink is neutral by the design's rule, „colour is
+   a verdict“ (docs/design/document-workspace.md). */
+:root {
+  --evidence-ink: var(--paper-ink);
+  --evidence-halo: color-mix(in oklch, var(--paper-ink-foreground) 85%, transparent);
+}
+
+.plan-evidence {
+  border: 2px solid var(--evidence-ink);
+  box-shadow:
+    0 0 0 2px var(--evidence-halo),
+    inset 0 0 0 1px var(--evidence-halo);
+}
+
+.plan-evidence[data-unsure] {
+  border-style: dashed;
+}
+
+/* On a plan the region a source was read at is evidence too: its frame and its
+   wash take the evidence ink instead of the passage's tint. */
+.evidence-plan .region-highlight {
+  --passage-tint: var(--evidence-ink);
+  outline-color: var(--evidence-ink);
 }
 
 /* Changes too close to label apart share one „△“, drawn as a small stack;
@@ -1353,15 +1399,21 @@ body {
   --change-ink: var(--signal-error);
 }
 
-/* A label takes a finger's 44 px on touch; the layout keeps that room free of
-   every other label, pin and patch middle (change-mark-layout.ts). */
+/* A label takes 24 px under a mouse and a finger's 44 px on touch; the layout
+   keeps that room free of every other label, pin and patch middle
+   (change-mark-layout.ts). */
+.change-mark-label::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+}
+
 @media (pointer: coarse) {
   .change-mark-label::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    translate: -50% -50%;
     width: max(100%, 44px);
     height: max(100%, 44px);
   }

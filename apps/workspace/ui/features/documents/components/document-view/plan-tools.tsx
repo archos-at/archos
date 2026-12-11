@@ -2,7 +2,7 @@
 
 import { useId, useState, type JSX } from 'react'
 import { MessageSquarePlus, MessageSquareText, Ruler, type LucideIcon } from 'lucide-react'
-import { ToolbarTextButton } from '@/components/ui/floating-toolbar'
+import { FloatingNote, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -18,6 +18,9 @@ const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'
 ]
 
 const WORD = 'gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
+
+const ARMED =
+  'bg-primary text-primary-foreground hover:bg-interaction-primary-hover hover:text-primary-foreground contrast-more:text-primary-foreground'
 
 export const offersWords = (offered: ReadonlySet<PlanTool>): boolean => WORDS.some(({ tool }) => offered.has(tool))
 
@@ -57,7 +60,7 @@ export function PlanTools({
             <TooltipTrigger asChild>
               <ToolbarTextButton
                 aria-pressed={pressedBy(tool, inHand)}
-                className={cn('text-foreground', WORD, pressedBy(tool, inHand) && 'bg-accent')}
+                className={cn('text-foreground', WORD, pressedBy(tool, inHand) && ARMED)}
                 data-testid={testId}
                 data-attr={attr}
                 onClick={() => onArm(tool)}
@@ -104,5 +107,15 @@ function RefusedWord({ reason, testId, children }: { reason: string; testId: str
         {reason}
       </span>
     </>
+  )
+}
+
+/** What the armed tool wants next, in one line over the words: a tap on touch, a click with a mouse. */
+export function ArmedHint({ tool, touch }: { tool: PlanTool; touch: boolean }): JSX.Element {
+  const t = useTranslations(filesCopy)
+  return (
+    <FloatingNote role="status" data-testid="plan-tool-armed" data-tool={tool} className="text-foreground pointer-events-none">
+      {t(`preview.drawingTools.armed.${tool}.${touch ? 'touch' : 'pointer'}`)}
+    </FloatingNote>
   )
 }

@@ -189,6 +189,12 @@ export const files: typeof en.files = {
         annotate: 'Eine Anmerkung auf die Seite setzen',
         ask: 'Einen Ausschnitt aufziehen und im Chat dazu fragen',
       },
+      armed: {
+        point: { pointer: 'Klicken Sie auf die Stelle.', touch: 'Tippen Sie auf die Stelle.' },
+        measure: { pointer: 'Klicken Sie auf den ersten Punkt.', touch: 'Tippen Sie auf den ersten Punkt.' },
+        room: { pointer: 'Klicken Sie in einen Raum.', touch: 'Tippen Sie in einen Raum.' },
+        ask: { pointer: 'Ziehen Sie einen Rahmen um die Stelle.', touch: 'Ziehen Sie einen Rahmen um die Stelle.' },
+      },
     },
     revision: {
       unlink: 'Verknüpfung lösen',

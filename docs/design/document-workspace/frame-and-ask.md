@@ -49,12 +49,16 @@ opened, or the person opens a document meanwhile, the first moves nothing.
 **The default screen** is the plan, its name, the
 [Index chip](aenderungen.md#the-index-chip) at the plan's top left, and two
 words on the plan: **Messen** and **Anmerkung**. On touch the bar also carries
-**Fragen**; with a frame standing, it asks about that frame at once. Nothing
-else shows until something calls it: the page turning stands beside the words
-only on a document of more than one page, and once the person zooms, the zoom
-(„125 %“) stands there and fits the page again when pressed. Finding text is in
-⋯. From 280 px up the bar fits without scrolling; under 304 px the words drop
-their glyphs.
+**Fragen**; with a frame standing, it asks about that frame at once. A word
+in hand is filled dark, not tinted, and one line over the bar says what it
+wants next, „Klicken Sie auf die Stelle.“ with a mouse and „Tippen Sie auf die
+Stelle.“ on touch (Messen: „… auf den ersten Punkt.“), until the first place is
+set. Nothing else shows until something calls it: the page turning, the way
+back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the zoom
+(„125 %“, which fits the page again when pressed) stand in one row over the
+words, in the same place at every width and on every device. Finding text is
+in ⋯. From 280 px up the bar fits without scrolling; under 304 px the words
+drop their glyphs.
 
 **The header.**
 

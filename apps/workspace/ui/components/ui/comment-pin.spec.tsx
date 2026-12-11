@@ -34,4 +34,16 @@ describe('CommentPin', () => {
     expect(screen.getByRole('button', { name: 'done' })).not.toHaveAttribute('data-for-you')
     expect(screen.getByRole('button', { name: 'ghost' })).not.toHaveAttribute('data-for-you')
   })
+
+  it('draws a draft as the pin in its author\'s ink, hollow, with no „+“ that reads as „add“', () => {
+    const { container } = render(<CommentPin as="span" color={PERSON} pending />)
+
+    const pin = container.querySelector('[data-slot="comment-pin"]') as HTMLElement
+    expect(pin).toHaveAttribute('data-pending')
+    expect(pin.style.borderColor).toBe(PERSON)
+    expect(pin.style.backgroundColor).toBe('')
+    expect(pin).toHaveClass('bg-white', 'rounded-bl-none')
+    expect(pin.querySelector('svg')).toBeNull()
+    expect(pin).toHaveTextContent('')
+  })
 })

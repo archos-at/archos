@@ -27,7 +27,9 @@ it, see whose move it is, and see it settled, across Fassungen.
 ### The draft
 
 Anmerkung is one of the two words on the plan, at every width and on a phone.
-With it, a click sets a pin and a drag frames a region. The same draft opens
+With it, a click sets a pin and a drag frames a region. Until the draft is
+set, its pin is the pin's own shape in the author's ink, hollow, with no number
+and no „+“, which read as „add another“. The same draft opens
 from „Anmerkung“ on a frame, „Als Anmerkung“ on a finished measurement or an
 answer, and „Anmerkung“ on a change card. The draft is one text field:
 

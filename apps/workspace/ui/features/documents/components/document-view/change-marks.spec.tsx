@@ -23,10 +23,11 @@ const CLIPS = /(^|\s)(truncate|overflow-\S+|text-ellipsis|line-clamp-\S+|contain
 let restoreLayout = () => {}
 afterEach(() => restoreLayout())
 
-const marks = ({ width, height, touch }: { width: number; height: number; touch: boolean }) => {
+const marks = ({ width, height, touch, selected = null }: { width: number; height: number; touch: boolean; selected?: string | null }) => {
   restoreLayout = installLayoutObservers({ frameWidth: width, frameHeight: height })
   const select = vi.fn()
-  render(<ChangeMarks page={1} changes={{ pages: CLUSTER, selected: null, select }} revision={null} pins={[PIN_SIX]} touch={touch} inert={false} />)
+  const open = CLUSTER.flatMap((page) => page.changes).find((change) => change.id === selected) ?? null
+  render(<ChangeMarks page={1} changes={{ pages: CLUSTER, selected: open, select }} revision={null} pins={[PIN_SIX]} touch={touch} inert={false} />)
   return select
 }
 
@@ -49,6 +50,25 @@ describe('change marks too close for a finger', () => {
 
     expect(select).toHaveBeenCalledExactlyOnceWith('chg-door', 'mark')
     await waitFor(() => expect(screen.queryByTestId('change-mark-fold-list')).toBeNull())
+  })
+
+  it('carry on their corner how many changes they hold, so a finger sees there is more than one before it presses', () => {
+    marks({ width: 400, height: 280, touch: true })
+
+    const count = within(screen.getByTestId('change-mark-fold')).getByTestId('change-mark-fold-count')
+    expect(count).toHaveTextContent(/^3$/)
+    expect(count).toHaveAttribute('aria-hidden', 'true')
+    expect(count).toHaveClass('change-mark-fold-count')
+  })
+
+  it('are ringed as the open change while they hold it, and only then', () => {
+    marks({ width: 400, height: 280, touch: true, selected: 'chg-lines' })
+    expect(screen.getByTestId('change-mark-fold')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('are not ringed while the open change is elsewhere', () => {
+    marks({ width: 400, height: 280, touch: true })
+    expect(screen.getByTestId('change-mark-fold')).toHaveAttribute('aria-current', 'false')
   })
 
   it('at 200 % each get their own label in words, and a press on a label opens the change it names', () => {

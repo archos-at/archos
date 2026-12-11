@@ -37,6 +37,15 @@ describe('the index chip on a Fassung that is not the newest', () => {
     expect(backToCurrent).toHaveBeenCalledTimes(1)
   })
 
+  it('ends in a chevron, so it reads as something to press, not a label', () => {
+    const revisions = { shown: sheet(1, 'A'), current: sheet(2, 'B'), isCurrent: false, backToCurrent: vi.fn() }
+    render(<IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
+
+    const chip = screen.getByTestId('document-index-chip')
+    expect(chip.lastElementChild).toBe(screen.getByTestId('document-index-chip-more'))
+    expect(screen.getByTestId('document-index-chip-more')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('never shortens its own Index: the sheet and scale give way first, and on a narrow view leave it to the screen reader', () => {
     const revisions = { shown: sheet(1, 'B'), current: sheet(2, 'C'), isCurrent: false, backToCurrent: vi.fn() }
     const facts = { title: 'Grundriss Erdgeschoss', scale: '1:100' }
@@ -118,6 +127,7 @@ describe('the index chip on a Fassung that is not the newest', () => {
 
     expect(screen.getByTestId('document-index-chip').tagName).toBe('SPAN')
     expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByTestId('document-index-chip-more')).toBeNull()
   })
 })
 
