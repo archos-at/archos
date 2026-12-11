@@ -2264,6 +2264,10 @@
     "de": "Neben dem Chat öffnet sich eine Zeichnung breiter, damit Platz zum Messen ist, und ⤢ öffnet das Dokument als Seite."
   },
   {
+    "en": "Beside the chat, the places an answer names stand on the plan as letters A, B, C, and a letter in the answer and on the plan point to each other; what an answer counts is ringed on the plan, dashed where it is to check.",
+    "de": "Neben dem Chat werden die in einer Antwort genannten Orte im Plan mit A, B, C gekennzeichnet; die Buchstaben in der Antwort und im Plan verweisen aufeinander. Was die Antwort mitzählt, ist im Plan eingekreist; zu prüfende Stellen sind gestrichelt markiert."
+  },
+  {
     "en": "Blog posts now use the ARCHOS name, and their links no longer lead to pages that do not exist; old post addresses forward to the new ones.",
     "de": "Blogbeiträge verwenden jetzt den Namen ARCHOS, und ihre Links führen nicht mehr auf nicht vorhandene Seiten; alte Beitrags-URLs werden auf die neuen weitergeleitet."
   },
@@ -7694,6 +7698,10 @@
   {
     "en": "„Alle auswählen“ now selects every file in the folder, also those further down that were not shown yet.",
     "de": "„Alle auswählen“ wählt jetzt alle Dateien im Ordner aus, auch jene weiter unten, die noch nicht angezeigt werden."
+  },
+  {
+    "en": "„Als Anmerkung“ beside an answer about a plan opens it there as a draft Anmerkung at the first place it names, its text ready to edit and set, for the office; guests do not see it. Letters and rings stay on the Fassung they were read on, and a draft whose Fassung was replaced meanwhile closes and asks to press „Als Anmerkung“ again.",
+    "de": "Mit „Als Anmerkung“ neben einer Antwort zu einem Plan wird diese für das Büro an der zuerst darin genannten Stelle als Entwurf einer Anmerkung geöffnet; der Text kann bearbeitet und platziert werden. Gäste sehen sie nicht. Buchstaben und Kreise bleiben auf der Fassung, auf der sie gelesen wurden. Wird diese Fassung inzwischen ersetzt, wird der Entwurf geschlossen und Sie werden aufgefordert, erneut auf „Als Anmerkung“ zu klicken."
   },
   {
     "en": "„Als PDF herunterladen“ also gives the PDF of a Word, Excel or PowerPoint file.",
