@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { DbExecutor } from '@/lib/db/executor'
 import { conversations } from '@/lib/db/schema/conversations'
 import { inboxItems, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
@@ -114,9 +115,8 @@ function anchoredRows(input: AnchoredRows) {
 
 const inertValues = () => ({ inertAt: new Date(), payload: {}, count: 0 })
 
-export async function markItemsInertAnchoredOn(input: AnchoredRows): Promise<string[]> {
+export async function markItemsInertAnchoredOn(input: AnchoredRows, db: DbExecutor = getDb()): Promise<string[]> {
   if (input.types.length === 0) return []
-  const db = getDb()
   const rows = await db
     .update(inboxItems)
     .set(inertValues())

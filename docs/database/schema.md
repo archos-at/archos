@@ -1740,7 +1740,7 @@ job runs again. Behind `secure_table` (`organization_id = current_org()`).
 | `organization_id` | `text` | NOT NULL | RLS |
 | `comparison_id` | `uuid` | FK `revision_comparisons` (with the org), ON DELETE CASCADE | The page pair |
 | `found_at` | `integer` | NOT NULL, ≥ 0 | Its place in reading order on the newer page; the engine's are below 400, a change kept from an Anmerkung is at 400 plus its old place |
-| `newer_box`, `older_box` | `jsonb` | `newer_box` NOT NULL | Shares of each page; no `older_box` for a PDF ink markup |
+| `newer_box`, `older_box` | `jsonb` | `newer_box` NOT NULL | Shares of each page; no `older_box` for a PDF ink markup or a change copied from an Anmerkung, which never had one |
 | `kind` | `text` | `added`, `removed`, `changed`, `moved`, `markup` | |
 | `figures` | `jsonb` | array | `[{ kind, before, after }]`, the printed values that changed |
 | `guard` | `text` | `fire_rating`, `level`, `dimension`, or null | |

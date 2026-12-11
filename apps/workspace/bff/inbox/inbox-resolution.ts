@@ -1,5 +1,6 @@
 import 'server-only'
 import { publishToUser } from '@/lib/events/bus'
+import type { DbTransaction } from '@/lib/db/executor'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import {
@@ -39,30 +40,34 @@ export async function resolveInboxItemsAnchoredOn(input: {
   anchorId: string
   recipientUserId?: string
 }): Promise<number> {
-  return nudge(await resolveOpenItemsAnchoredOn(input))
+  return nudgeInbox(await resolveOpenItemsAnchoredOn(input))
 }
 
 export async function resolveInboxItemsOfType(input: OpenItemsOfType): Promise<number> {
-  return nudge(await resolveOpenItemsOfType(input))
+  return nudgeInbox(await resolveOpenItemsOfType(input))
 }
 
-async function nudge(recipients: readonly string[]): Promise<number> {
+export async function nudgeInbox(recipients: readonly string[]): Promise<number> {
   await Promise.all(recipients.map((userId) => publishToUser(userId, { kind: 'inbox.changed', pending: -1 })))
   return recipients.length
 }
 
 export async function markInboxItemsInertAnchoredOn(input: AnchoredRows): Promise<number> {
-  return nudge(await markItemsInertAnchoredOn(input))
+  return nudgeInbox(await markItemsInertAnchoredOn(input))
+}
+
+export async function markInboxItemsInertWithin(tx: DbTransaction, input: AnchoredRows): Promise<string[]> {
+  return markItemsInertAnchoredOn(input, tx)
 }
 
 export async function retractInboxOccurrenceAnchoredOn(
   input: AnchoredRows & { clear: readonly string[]; inertWhenSpent: boolean }
 ): Promise<number> {
-  return nudge(await retractOccurrenceAnchoredOn(input))
+  return nudgeInbox(await retractOccurrenceAnchoredOn(input))
 }
 
 export async function rewriteInboxPayloadsAnchoredOn(input: AnchoredRows & { facts: Record<string, unknown> }): Promise<number> {
-  return nudge(await rewriteItemPayloadsAnchoredOn(input))
+  return nudgeInbox(await rewriteItemPayloadsAnchoredOn(input))
 }
 
 export async function markItemsInertForSubject(
