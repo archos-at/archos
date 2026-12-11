@@ -1,0 +1,240 @@
+import { useState, type JSX, type ReactNode } from 'react'
+import Image from 'next/image'
+import { Download, RotateCcw, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { capturePosthog } from '@/lib/analytics/posthog'
+import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
+import { isOptimizerEligible } from '@/lib/images/optimizable'
+import { cn } from '@/lib/utils'
+import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
+import { PdfDocumentView } from '@/features/knowledge'
+import { BcfFileActions } from '@/features/bim'
+import { isBcfFilename } from '@/lib/bim/types'
+import { dropFileSubject } from '../../lib/open-file-peek'
+import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
+import { PlanTools } from './plan-tools'
+import { PageMock } from './page-mock'
+import { FileTextPage } from '../file-text-page'
+import { IfcFilePreview } from './ifc-viewers'
+import type { DocumentViewState } from './use-document-view-state'
+import type { ViewMeeting } from './view-round'
+
+export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
+  const { canPreview, file, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
+  const fillsWell = isModel || pagesInWell
+  return (
+    <div
+      ref={wellRef}
+      data-testid="file-preview-well"
+      tabIndex={0}
+      className={cn(
+        'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+        fillsWell
+          ? 'overflow-hidden'
+          : 'overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&>*]:my-auto',
+      )}
+    >
+      {isModel ? (
+        <IfcFilePreview
+          documentId={file.id}
+          filename={file.filename}
+          projectId={state.projectId}
+          canOpenWorkspace={state.showModels}
+          className="size-full"
+        />
+      ) : (
+        <PlanContent
+          state={state}
+          meeting={meeting}
+          loading={(isTextual || canPreview) && isLoading}
+          shown={canPreview && Boolean(previewUrl)}
+        />
+      )}
+    </div>
+  )
+}
+
+function PlanContent({
+  state,
+  meeting,
+  loading,
+  shown,
+}: {
+  state: DocumentViewState
+  meeting: ViewMeeting
+  loading: boolean
+  shown: boolean
+}): JSX.Element {
+  const { actions, file, isHtmlView, isOfficeRendition, isTextual, previewText, t } = state
+  const bcfProject = isBcfFilename(file.filename) && state.showModels && state.scope !== 'officeShelf' ? state.projectId : null
+  if (bcfProject) {
+    return (
+      <PageMock
+        kind={state.kind}
+        action={
+          <BcfFileActions
+            projectId={bcfProject}
+            documentId={file.id}
+            onDownload={() => void actions.download()}
+            downloading={actions.isDownloading}
+          />
+        }
+      />
+    )
+  }
+  if (isHtmlView) {
+    return (
+      <div
+        className="bg-sheet h-full min-h-[320px] w-full max-w-[960px] overflow-hidden rounded-surface shadow-md"
+        data-testid="file-preview-html"
+      >
+        <HtmlView key={file.id} title={actions.name} source={{ src: documentViewUrl(file.id) }} trust="foreign" layout="fill" />
+      </div>
+    )
+  }
+  if (loading) {
+    return <PageMock skeleton caption={isOfficeRendition && !isTextual ? t('preview.renditionPending') : undefined} />
+  }
+  if (isTextual && previewText) {
+    return (
+      <FileTextPage
+        text={previewText.text}
+        truncated={previewText.truncated}
+        contentType={file.contentType}
+        truncatedLabel={t('preview.textTruncated')}
+      />
+    )
+  }
+  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} /> : <PlanPicture state={state} />
+  return <PlanUnavailable state={state} />
+}
+
+function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
+  const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
+  const [viewPage, setViewPage] = useState(1)
+  const marks: PlanLayerProps = {
+    review,
+    documentName: actions.name,
+    canPickAssignee: state.canCollaborate,
+    linkBase: state.markLinkBase,
+    cardsBeside: state.layout.width === 'wide',
+    meetingBlock: meeting.cardBlock,
+  }
+  const interactive = state.reviewEnabled && review.load === 'ready'
+  if (!state.wellSeen) return <PageMock skeleton />
+  return (
+    <>
+      <PdfDocumentView
+        key={file.id}
+        src={documentFileUrl(file.id)}
+        picture={state.pagePicture}
+        title={actions.name}
+        page={shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)}
+        highlight={
+          viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
+        }
+        regions={viewerTarget?.regions ?? null}
+        focus={plan.focus}
+        onViewport={(viewport) => setViewPage(viewport.page)}
+        onPainted={(paint) =>
+          capturePosthog('document_page_painted', {
+            ...paint,
+            document_id: file.id,
+            kind: state.pagePicture ? 'image' : 'pdf',
+            placement: state.layout.placement,
+            device: state.layout.device,
+          })
+        }
+        onFindSimilar={state.findSimilar}
+        onLoadError={state.handlePdfFailed}
+        bleed={state.layout.device === 'phone'}
+        pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
+        toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
+        stageHead={
+          state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
+            <PlanMeasure review={review} page={viewPage} calibration={calibration} />
+          ) : undefined
+        }
+        className="size-full"
+      />
+      {interactive && <PlanCardSheet {...marks} />}
+    </>
+  )
+}
+
+function PlanPicture({ state }: { state: DocumentViewState }): JSX.Element {
+  const source = state.previewImageUrl ?? state.previewUrl ?? ''
+  return (
+    <Image
+      src={source}
+      alt={state.actions.name}
+      width={0}
+      height={0}
+      sizes="(min-width: 1536px) 720px, 90vw"
+      unoptimized={!isOptimizerEligible(source)}
+      onError={state.handlePdfFailed}
+      className="bg-sheet h-fit max-h-full w-auto max-w-full rounded-surface object-contain shadow-md"
+    />
+  )
+}
+
+function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
+  const { actions, canPreview, isHeld, isTextual, previewFailed, previewFailures, previewGone, previewMissing, t } = state
+  const caption = previewGone
+    ? t('preview.gone')
+    : previewMissing
+      ? t('preview.fileMissing')
+      : previewFailed
+        ? isHeld
+          ? t('preview.heldNoPreview')
+          : t('preview.loadFailed')
+        : t('preview.noInlinePreview')
+  let action: ReactNode = null
+  if (previewGone) {
+    action = (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="gap-1.5"
+        data-attr="document-gone-dismiss"
+        onClick={() => dropFileSubject({ cleared: t('preview.goneCleared'), undo: t('preview.goneUndo') })}
+      >
+        <X className="size-3.5" aria-hidden />
+        {t('preview.goneAction')}
+      </Button>
+    )
+  } else if (previewMissing || (previewFailed && isHeld)) {
+    action = null
+  } else if (previewFailed && (canPreview || isTextual)) {
+    action = (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="gap-1.5"
+        onClick={previewFailures >= 2 ? () => window.location.reload() : state.loadPreview}
+        data-testid="file-preview-retry"
+      >
+        <RotateCcw className="size-3.5" aria-hidden />
+        {previewFailures >= 2 ? t('preview.reloadPage') : t('preview.tryAgain')}
+      </Button>
+    )
+  } else {
+    action = (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="gap-1.5"
+        data-attr="document-download"
+        onClick={() => void actions.download()}
+        disabled={actions.isDownloading}
+      >
+        <Download className="size-3.5" aria-hidden />
+        {t('preview.download')}
+      </Button>
+    )
+  }
+  return <PageMock kind={state.kind} caption={caption} action={action} />
+}

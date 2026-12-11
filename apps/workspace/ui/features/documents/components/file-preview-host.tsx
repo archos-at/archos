@@ -1,29 +1,24 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { CSSProperties, JSX } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { AlertCircle, FileText } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { navCopy } from '@/i18n/namespaces/nav'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { cn } from '@/lib/utils'
-import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { Spinner } from '@/components/ui/spinner'
-import { useFileFacts } from '../hooks/use-file-facts'
-import { FileExtChip } from './file-ext-chip'
 import { DockedSplit } from '@/components/ui/docked-split'
 import { useSettlingRefresh } from '../hooks/use-settling-refresh'
 import type { DocumentScope } from './document-actions'
-import { PeekActions } from './file-preview-peek-actions'
-import { failedWithPreviousVersion, isCitableStatus, isFailedStatus, isSettlingStatus } from './document-status'
-import { FilePreviewPane } from './file-preview-pane'
+import { isCitableStatus, isSettlingStatus } from './document-status'
+import { DocumentView } from './document-view/document-view'
+import { MarkLinkRelease } from './mark-link-release'
 import { fileItemFromStatus } from '../lib/document-question'
 import { refreshedFileFields } from '../lib/file-item'
 import { STATUS_FIELDS } from '../lib/document-status-reads'
 import { peekHasRoom } from '../lib/peek-room'
-import type { FileItem } from './project-file-workspace'
 import {
   defaultPeekWidth,
   FILE_PEEK_WIDTH_MAX,
@@ -41,6 +36,7 @@ export function FilePreviewHost({
   presentation?: 'split'
 } = {}): JSX.Element | null {
   const t = useTranslations(filesCopy)
+  const tNav = useTranslations(navCopy)
   const pathname = usePathname()
   const isMobile = useIsMobile()
   const file = useFilePreviewStore((state) => state.file)
@@ -80,6 +76,7 @@ export function FilePreviewHost({
     inSplit || (mode === 'peek' && peekHasRoom(pathname, isMobile) && !hidden)
   const chromeVisible = file !== null && (overlay || peeking)
   const parked = file !== null && !chromeVisible
+  const pageBox = usePageBox(chromeVisible && !peeking && !isMobile)
 
   useEffect(() => {
     if (handoff && onChat) endHandoff()
@@ -100,11 +97,6 @@ export function FilePreviewHost({
     const onKey = (event: KeyboardEvent) => {
       const layer = event.target instanceof Element ? event.target.closest('[role="dialog"], [role="alertdialog"]') : null
       if (layer && layer !== panelRef.current) return
-      if (event.key === 'Escape') {
-        if (mode === 'expanded') peek()
-        else close()
-        return
-      }
       if (event.key !== 'Tab') return
       const panel = panelRef.current
       if (!panel) return
@@ -131,7 +123,7 @@ export function FilePreviewHost({
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [chromeVisible, overlay, mode, close, peek])
+  }, [chromeVisible, overlay])
 
   useEffect(() => {
     if (chromeVisible) return
@@ -179,120 +171,119 @@ export function FilePreviewHost({
   if (!file) return null
 
   const name = documentDisplayName(file)
-  const panePresentation = carrying
-    ? 'modal'
-    : mode === 'peek'
-      ? 'peek'
-      : mode === 'expanded'
-        ? 'expanded'
-        : 'modal'
+  const onPage = !parked && !peeking
+  const closePage = mode === 'expanded' && !carrying ? peek : close
+  const placeLabel = onChat ? tNav('sections.chat') : placeLabelOf(context.scope ?? 'files', tNav)
 
   return (
-    <>
-      {chromeVisible && overlay && (
-        <div
-          className="bg-overlay animate-in fade-in-0 fixed inset-0 z-50 backdrop-blur-sm duration-quick ease-out motion-reduce:animate-none"
-          onClick={mode === 'expanded' ? peek : close}
-          aria-hidden
-        />
+    <div
+      ref={panelRef}
+      role={parked ? undefined : peeking ? 'complementary' : 'dialog'}
+      aria-modal={onPage ? true : undefined}
+      aria-label={parked ? undefined : t('preview.dialogLabel', { name })}
+      aria-hidden={parked || undefined}
+      tabIndex={parked ? undefined : -1}
+      data-testid="file-preview-host"
+      data-mode={parked ? 'parked' : peeking ? 'peek' : 'page'}
+      onAnimationEnd={() => setArriving(false)}
+      onKeyDown={
+        peeking
+          ? (event) => {
+              if (event.key !== 'Escape' || event.defaultPrevented) return
+              event.stopPropagation()
+              dismissPeek(hide)
+            }
+          : undefined
+      }
+      className={cn(
+        'flex flex-col overflow-hidden outline-none',
+        parked && 'invisible pointer-events-none fixed top-0 left-[-120vw] z-[-1] h-[80dvh]',
+        peeking && 'h-full min-h-0 min-w-0 bg-card',
+        peeking && !inSplit && 'border-l border-border',
+        peeking &&
+          arriving &&
+          'animate-in fade-in-0 slide-in-from-right-4 duration-deliberate ease-entrance motion-reduce:animate-none',
+        onPage &&
+          'bg-card fixed inset-0 z-40 animate-in fade-in-0 duration-base ease-entrance motion-reduce:animate-none',
       )}
-      <div
-        ref={panelRef}
-        role={parked ? undefined : peeking ? 'complementary' : 'dialog'}
-        aria-modal={chromeVisible && overlay ? true : undefined}
-        aria-label={parked ? undefined : t('preview.dialogLabel', { name })}
-        aria-hidden={parked || undefined}
-        tabIndex={parked ? undefined : -1}
-        data-testid="file-preview-host"
-        data-mode={parked ? 'parked' : peeking ? 'peek' : mode}
-        onAnimationEnd={() => setArriving(false)}
-        onKeyDown={
-          peeking
-            ? (event) => {
-                if (event.key !== 'Escape') return
-                event.stopPropagation()
-                dismissPeek(hide)
-              }
-            : undefined
-        }
-        className={cn(
-          'flex flex-col overflow-hidden outline-none',
-          parked &&
-            'invisible pointer-events-none fixed top-0 left-[-120vw] z-[-1] h-[80dvh]',
-          peeking && 'group h-full min-h-0 min-w-0 bg-card',
-          peeking && !inSplit && 'border-l border-border',
-          peeking &&
-            arriving &&
-            'animate-in fade-in-0 slide-in-from-right-4 duration-deliberate ease-entrance motion-reduce:animate-none',
-          !parked && !peeking && 'group z-40',
-          !parked &&
-            !peeking &&
-            'bg-popover text-popover-foreground fixed left-1/2 top-1/2 z-50 h-[85dvh] w-[min(960px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-overlay shadow-lg',
-          !parked &&
-            !peeking &&
-            'phone:inset-0 phone:h-dvh phone:w-full phone:translate-x-0 phone:translate-y-0 phone:rounded-none phone:border-0 phone:shadow-none',
-          !parked && !peeking && 'animate-in fade-in-0 zoom-in-95 duration-base ease-entrance motion-reduce:animate-none',
-        )}
-        style={{
-          width: parked || (peeking && !inSplit) ? peekWidth : undefined,
+      style={parked || (peeking && !inSplit) ? { width: peekWidth } : onPage ? pageBox : undefined}
+    >
+      <DocumentView
+        file={file}
+        placement={peeking ? 'beside' : 'page'}
+        placeLabel={onPage ? placeLabel : undefined}
+        projectId={context.projectId}
+        projectName={context.projectName}
+        canManage={context.canManage}
+        scope={context.scope}
+        shelf={context.shelf}
+        canCollaborate={context.canCollaborate}
+        lifecyclePermissions={context.lifecyclePermissions}
+        viewerUserId={context.viewerUserId}
+        showModels={context.showModels}
+        onClose={onPage ? closePage : () => dismissPeek(hide)}
+        onExpand={peeking ? expand : undefined}
+        onRenamed={(fileId, displayName) => {
+          if (fileId === file.id) patchFile({ displayName })
+          context.onRenamed?.(fileId, displayName)
         }}
-      >
-        {peeking && (
-          <PeekToolbar
-            file={file}
-            scope={context.scope ?? 'files'}
-            name={name}
-            onExpand={expand}
-            onHide={hide}
-          />
-        )}
-        <FilePreviewPane
-          file={file}
-          projectId={context.projectId}
-          projectName={context.projectName}
-          canManage={context.canManage}
-          scope={context.scope}
-          shelf={context.shelf}
-          canCollaborate={context.canCollaborate}
-          lifecyclePermissions={context.lifecyclePermissions}
-          viewerUserId={context.viewerUserId}
-          showModels={context.showModels}
-          presentation={panePresentation}
-          onClose={overlay ? (mode === 'expanded' ? peek : close) : hide}
-          onRenamed={(fileId, displayName) => {
-            if (fileId === file.id) patchFile({ displayName })
-            context.onRenamed?.(fileId, displayName)
-          }}
-          onDeleted={(fileId) => {
-            if (fileId === file.id) close()
-            context.onDeleted?.(fileId)
-          }}
-          onReingested={(fileId, status) => {
-            if (fileId === file.id) patchFile({ status })
-            context.onReingested?.(fileId, status)
-          }}
-          onTagsUpdated={(fileId, tags, topics) => {
-            if (fileId === file.id) patchFile(topics === undefined ? { tags } : { tags, topics })
-            context.onTagsUpdated?.(fileId, tags, topics)
-          }}
-          onOpenDocument={context.onOpenDocument}
-          onRevisionChanged={(fileId, revision) => {
-            if (fileId === file.id) patchFile({ revision })
-            context.onRevisionChanged?.(fileId, revision)
-          }}
-          onAssigneesChanged={(assignees) => patchFile({ assignees })}
-          onLifecycleChanged={(fileId, summary) => {
-            if (fileId === file.id) patchFile(summary)
-            context.onLifecycleChanged?.(fileId, summary)
-          }}
-          onMarksChanged={(fileId, marks) => {
-            if (fileId === file.id) patchFile({ marks })
-            context.onMarksChanged?.(fileId, marks)
-          }}
-        />
-      </div>
-    </>
+        onDeleted={(fileId) => {
+          if (fileId === file.id) close()
+          context.onDeleted?.(fileId)
+        }}
+        onReingested={(fileId, status) => {
+          if (fileId === file.id) patchFile({ status })
+          context.onReingested?.(fileId, status)
+        }}
+        onTagsUpdated={(fileId, tags, topics) => {
+          if (fileId === file.id) patchFile(topics === undefined ? { tags } : { tags, topics })
+          context.onTagsUpdated?.(fileId, tags, topics)
+        }}
+        onOpenDocument={context.onOpenDocument}
+        onRevisionChanged={(fileId, revision) => {
+          if (fileId === file.id) patchFile({ revision })
+          context.onRevisionChanged?.(fileId, revision)
+        }}
+        onAssigneesChanged={(assignees) => patchFile({ assignees })}
+        onLifecycleChanged={(fileId, summary) => {
+          if (fileId === file.id) patchFile(summary)
+          context.onLifecycleChanged?.(fileId, summary)
+        }}
+        onMarksChanged={(fileId, marks) => {
+          if (fileId === file.id) patchFile({ marks })
+          context.onMarksChanged?.(fileId, marks)
+        }}
+      />
+    </div>
   )
+}
+
+function placeLabelOf(scope: DocumentScope, tNav: (key: 'personalShelf' | 'sections.officeShelf' | 'sections.files') => string): string {
+  if (scope === 'personal') return tNav('personalShelf')
+  if (scope === 'officeShelf') return tNav('sections.officeShelf')
+  return tNav('sections.files')
+}
+
+function usePageBox(active: boolean): CSSProperties | undefined {
+  const [box, setBox] = useState<CSSProperties | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!active) return
+    const main = document.getElementById('main-content')
+    if (!main) return
+    const measure = () => {
+      const rect = main.getBoundingClientRect()
+      setBox(rect.width > 0 ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height } : undefined)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(main)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [active])
+  return active ? box : undefined
 }
 
 export type FilePeekPlacement = 'beside' | 'dismissed' | 'away'
@@ -351,7 +342,14 @@ function FilePreviewSplit({
 
 export function FilePreviewBridge({ children }: { children: ReactNode }): JSX.Element {
   const split = useFilePeekBesideChat()
-  return <FilePreviewSplit split={split}>{children}</FilePreviewSplit>
+  return (
+    <>
+      <Suspense fallback={null}>
+        <MarkLinkRelease />
+      </Suspense>
+      <FilePreviewSplit split={split}>{children}</FilePreviewSplit>
+    </>
+  )
 }
 
 function dismissPeek(hide: () => void): void {
@@ -359,119 +357,4 @@ function dismissPeek(hide: () => void): void {
   requestAnimationFrame(() => {
     document.querySelector<HTMLElement>('[data-testid="composer-show-file"]')?.focus()
   })
-}
-
-function PeekToolbar({
-  file,
-  scope,
-  name,
-  onExpand,
-  onHide,
-}: {
-  file: FileItem
-  scope: DocumentScope
-  name: string
-  onExpand: () => void
-  onHide: () => void
-}): JSX.Element {
-  const t = useTranslations(filesCopy)
-  const facts = useFileFacts(file)
-  const showDetails = useFilePreviewStore((state) => state.setPeekDetails)
-  return (
-    <>
-    {/* Held 10px off the top, the band the chat's own pills occupy
-        (`ChatToolbar`: `pt-2.5` + `min-h-12`), so the file's name and the
-        session's title sit on one line across the seam. */}
-    <div className="mt-2.5 flex min-h-12 shrink-0 items-center gap-2.5 pr-3 pb-2.5 pl-4">
-      <FileExtChip filename={file.filename} size="sm" fallback={<FileText className="size-3.5" />} />
-      <div className="min-w-0 flex-1">
-        <p
-          className="text-foreground truncate text-sm font-medium leading-tight"
-          title={name}
-        >
-          {name}
-        </p>
-        {facts && (
-          <p
-            data-testid="file-peek-facts"
-            className="text-muted-foreground mt-0.5 truncate text-xs tabular-nums"
-          >
-            {facts}
-          </p>
-        )}
-      </div>
-      <PeekActions file={file} scope={scope} onExpand={onExpand} onClose={() => dismissPeek(onHide)} />
-    </div>
-    {/* A STRIP, not a chip beside the name.
-        The status has to be here at all: a peek exists because this file is
-        what the next question is about, and a document still being read (or
-        one that failed) is a document the agent cannot cite — the modal has
-        said so under the name since it was built, and the peek, the surface
-        whose whole reason is that sentence, said nothing.
-        It is a strip because the row above is 280px at its narrowest and a
-        badge in it left "Brandschutzp…" beside "Wird verarbeitet": the
-        identity truncated to make room for a word whose CONSEQUENCE — the
-        answer will not use this file — fitted nowhere but a tooltip. On its
-        own line both fit, and the sentence is the part that matters.
-        Nothing at all for a citable file: quiet chrome is the point of the
-        peek, and a badge that says "fine" on every document is a badge nobody
-        reads when it says something else. */}
-    {!isCitableStatus(file.status) && (
-      <div
-        role="status"
-        className={cn(
-          'mx-3 mb-2.5 flex shrink-0 items-start gap-2 rounded-control border px-3 py-2 text-xs',
-          isFailedStatus(file.status)
-            ? 'border-destructive/25 bg-destructive/[0.05]'
-            : 'border-base bg-surface-sunken',
-        )}
-      >
-        {/* ONE carrier of state per strip. A solid destructive badge on a
-            destructive ground said "failed" twice and shouted the second time,
-            next to the control the reader actually needs; and a badge plus a
-            sentence that already names the state is the same word rendered at
-            two weights. So the mark is a mark: a spinner while the document is
-            being read — which is the honest answer to "what do I do about
-            this", since the answer is "nothing, it is happening" — and an alert
-            glyph when it will not resolve on its own. */}
-        {isFailedStatus(file.status) ? (
-          <AlertCircle className="text-destructive mt-0.5 size-3.5 shrink-0" aria-hidden />
-        ) : (
-          <Spinner size="xs" aria-hidden className="text-muted-foreground mt-0.5 shrink-0" />
-        )}
-        <p className="text-muted-foreground min-w-0 flex-1 text-pretty leading-snug">
-          {/* A failed NEW version is not a file the agent cannot cite: the
-              previous version's passages stay in the index, so the sentence
-              that says "cannot cite" would be wrong about the one thing the
-              strip exists to say. Same rule as the pane's failure panel. */}
-          {failedWithPreviousVersion(file)
-            ? t('preview.peekFailedPreviousVersionHint')
-            : isFailedStatus(file.status)
-              ? t('preview.peekFailedHint')
-              : t('preview.peekIndexingHint')}
-        </p>
-        {/* NO DEAD ENDS. "the agent cannot cite this file" was a statement with
-            nothing after it — the worst kind of message, because it tells the
-            reader the question they are about to ask is already compromised
-            and then leaves them holding it. The details are where this
-            document's own account of the failure lives: the ingestion error in
-            full, and the retry for whoever may run it. So the strip opens them, as ⓘ does.
-            The indexing case needs no control — it resolves itself, and the
-            poll above is what makes that visible. */}
-        {isFailedStatus(file.status) && (
-          <button data-attr="files-expand"
-            type="button"
-            onClick={() => showDetails(true)}
-            className={cn(
-              'text-foreground hover:bg-hover flex h-7 shrink-0 items-center rounded-full px-2 font-medium pointer-coarse:h-11 underline-offset-2 hover:underline',
-              FOCUS_RING,
-            )}
-          >
-            {t('preview.peekFailedAction')}
-          </button>
-        )}
-      </div>
-    )}
-    </>
-  )
 }

@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-10
+improvements:
+  - >
+    A document opens the same way everywhere, as a page beside the rail or beside the chat, with its name, „{productName} fragen“, „Details“ and ⋯ in one row; „Details“ stays closed until you open it, beside the document when there is room and from the bottom when there is not.
+  - >
+    Beside the chat a drawing opens wider, so there is room to measure, and ⤢ opens the document as a page.

@@ -126,6 +126,7 @@ export const common: typeof en.common = {
     recommended: 'empfohlen',
     excerptSource: 'Fundstelle',
     energyClass: 'Energieeffizienzklasse {rating}',
+    placeLetter: 'Stelle {letter}, auf der Seite eingezeichnet',
     details: 'Details',
     figureLimit: 'Grenzwert',
     caseNotApplies: 'trifft nicht zu',

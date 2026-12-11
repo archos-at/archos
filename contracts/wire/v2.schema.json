@@ -989,15 +989,8 @@
             }
           ],
           "default": null,
-          "description": "The Anmerkung this box is the region of, when the question was asked in its thread.",
+          "description": "The Anmerkung this outline is the region of, when the question was asked in its thread.",
           "title": "Annotation Id"
-        },
-        "h": {
-          "description": "Height, as a share of the page's height; y + h is at most 1.",
-          "exclusiveMinimum": 0,
-          "maximum": 1,
-          "title": "H",
-          "type": "number"
         },
         "page": {
           "description": "The page, from 1.",
@@ -1005,34 +998,27 @@
           "title": "Page",
           "type": "integer"
         },
-        "w": {
-          "description": "Width, as a share of the page's width; x + w is at most 1.",
-          "exclusiveMinimum": 0,
-          "maximum": 1,
-          "title": "W",
-          "type": "number"
-        },
-        "x": {
-          "description": "Left edge, as a share of the page's width.",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "X",
-          "type": "number"
-        },
-        "y": {
-          "description": "Top edge, as a share of the page's height.",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Y",
-          "type": "number"
+        "points": {
+          "description": "The outline drawn on the page, as [x, y] shares of the page in drawing order, origin top left: a frame's four corners, a change's box, or a free shape. Sent only to a server whose hello accepts 'user_message.focus_region.points'; an older server reads the outline's box as x, y, w, h.",
+          "items": {
+            "items": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "maxItems": 64,
+          "minItems": 3,
+          "title": "Points",
+          "type": "array"
         }
       },
       "required": [
         "page",
-        "x",
-        "y",
-        "w",
-        "h"
+        "points"
       ],
       "title": "FocusRegion",
       "type": "object"
@@ -2754,7 +2740,7 @@
             }
           ],
           "default": null,
-          "description": "A box drawn on the canvas while the agent works: what the note is about."
+          "description": "A place drawn on the document while the agent works: what the note is about."
         },
         "steer_id": {
           "description": "Idempotency key and ack correlation.",
@@ -4222,7 +4208,7 @@
             }
           ],
           "default": null,
-          "description": "A box drawn on a page of the conversation's document: the turn looks at that crop before it answers. Sent only to a server whose hello accepts 'user_message.focus_region'."
+          "description": "A place on a page of the conversation's document, drawn as an outline: the turn answers about what lies within it. Sent only to a server whose hello accepts 'user_message.focus_region'."
         },
         "focus_shelf": {
           "anyOf": [

@@ -20624,7 +20624,7 @@
       "post": {
         "operationId": "agent-ask-create",
         "summary": "Ask ARCHOS a question and get its answer",
-        "description": "Asks ARCHOS, the office’s own agent, as the signed-in person: it answers from the office’s documents, the project’s files and building law, and may file a document. Waits up to 40 s (less with waitSeconds). \"completed\" carries answer.text, answer.sources (documentId, name, page, a url opening the cited page) and answer.confidence (level, reason); an answer with neither is not grounded in a document. \"submitted\" or \"working\": call agent-ask-get at once; it waits. \"rejected\" or \"failed\" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask about one project: without it ARCHOS answers for the office as a whole, reads no project’s files, and files a new chat on the person’s personal side (personal=false: on none). conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass an id from conversation-create. Uses the organization’s model budget.",
+        "description": "Asks ARCHOS, the office’s own agent, as the signed-in person: it answers from the office’s documents, the project’s files and building law, and may file a document. Waits up to 40 s (less with waitSeconds). \"completed\" carries answer.text, answer.sources (documentId, name, page, a url opening the cited page) and answer.confidence (level, reason); an answer with neither is not grounded in a document. \"submitted\" or \"working\": call agent-ask-get at once; it waits. \"rejected\" or \"failed\" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask about one project: without it ARCHOS answers for the office as a whole, reads no project’s files, and files a new chat on the person’s personal side (personal=false: on none). conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass an id from conversation-create. focus asks about one document (documentId), or one place on one of its pages (region: page and an outline), which the answer looks at first. Uses the organization’s model budget.",
         "tags": [
           "conversations"
         ],
@@ -20654,6 +20654,60 @@
                     "description": "Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get. ARCHOS then sees the earlier questions and answers. Omit to start a new conversation.",
                     "type": "string",
                     "pattern": "^s_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$"
+                  },
+                  "focus": {
+                    "description": "The document, and a place on it, the question is about. Without projectId or conversationId the ask runs in the document’s project.",
+                    "type": "object",
+                    "properties": {
+                      "documentId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The document the question is about, from document-list or document-search."
+                      },
+                      "region": {
+                        "description": "A place on one of its pages: the answer looks at that place cropped from the page first, and is about what lies within it. Omit to ask about the whole document.",
+                        "type": "object",
+                        "properties": {
+                          "page": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "The page, from 1."
+                          },
+                          "points": {
+                            "minItems": 3,
+                            "maxItems": 64,
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              ],
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "description": "The place as an outline: [x, y] shares of the page from 0 to 1, origin top left, in drawing order. A box is its four corners."
+                          }
+                        },
+                        "required": [
+                          "page",
+                          "points"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "documentId"
+                    ],
+                    "additionalProperties": false
                   },
                   "waitSeconds": {
                     "description": "How long to wait for the answer before returning (default and most 40); 0 returns the ask at once, and agent-ask-get reads it later.",
@@ -42213,6 +42267,37 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "focus": {
+                                  "description": "A place framed on a plan of the project, asked about in the first turn: its file, page and box [x, y, w, h] in shares of the page.",
+                                  "type": "object",
+                                  "properties": {
+                                    "file": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    "page": {
+                                      "type": "integer",
+                                      "minimum": 1
+                                    },
+                                    "box": {
+                                      "minItems": 4,
+                                      "maxItems": 4,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "file",
+                                    "page",
+                                    "box"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               }
                             },

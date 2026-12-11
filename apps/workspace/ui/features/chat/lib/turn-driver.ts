@@ -6,7 +6,7 @@ import { invalidateHealthCache } from '@/shared/hooks/use-backend-health'
 import { isSteerRead, type TurnView } from '@/lib/turns/turn-fold'
 import { watchRestoring } from '../connection-restoring'
 import { useChatStore } from '../store'
-import { clampFocusRegion, type CanvasFocusRegion } from './canvas-bridge'
+import { focusRegionOf, type CanvasFocusRegion } from './canvas-bridge'
 import { fetchRunMessage } from './commissioned-run'
 import { endFailedTurn, endInterruptedTurn, ending } from './turn-endings'
 import { stagesExpected } from './turn-projection'
@@ -344,7 +344,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
         turn_id: turnId,
         steer_id: steerId,
         text,
-        ...(options?.focusRegion ? { focus_region: clampFocusRegion(options.focusRegion) } : {}),
+        ...(options?.focusRegion ? { focus_region: focusRegionOf(options.focusRegion) } : {}),
       }
       steers.set(steerId, { turnId, text, onLeftover: options?.onLeftover })
       sent.set(keyOf(message), message)
