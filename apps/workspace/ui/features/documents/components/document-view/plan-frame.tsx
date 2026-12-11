@@ -287,9 +287,13 @@ export function offerSpot(region: FramedRegion, sheet: Size, pill: Size): { left
   const left = Math.min(Math.max(0, centre - pill.width / 2), Math.max(0, sheet.width - pill.width))
   const top = region.y * sheet.height
   const bottom = (region.y + region.h) * sheet.height
-  if (sheet.height - bottom >= pill.height + GAP) return { left, top: bottom + GAP }
-  if (top >= pill.height + GAP) return { left, top: top - pill.height - GAP }
-  return { left, top: Math.max(0, bottom - pill.height - GAP) }
+  if (sheet.height - bottom >= pill.height + GAP) return pixels(left, bottom + GAP)
+  if (top >= pill.height + GAP) return pixels(left, top - pill.height - GAP)
+  return pixels(left, Math.max(0, bottom - pill.height - GAP))
+}
+
+function pixels(left: number, top: number): { left: number; top: number } {
+  return { left: Math.round(left), top: Math.round(top) }
 }
 
 const WELL = '[data-testid="file-preview-well"]'

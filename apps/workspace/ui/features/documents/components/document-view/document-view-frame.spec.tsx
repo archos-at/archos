@@ -12,6 +12,10 @@ import { mockFile } from './document-view.fixtures'
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+vi.mock('@/features/knowledge/lib/picture-page', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/knowledge/lib/picture-page')>()),
+  fetchPageDocument: async () => new TextEncoder().encode('%PDF-1.4\n'),
+}))
 vi.mock('sonner', () => ({ toast }))
 vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/analytics/posthog')>()),
