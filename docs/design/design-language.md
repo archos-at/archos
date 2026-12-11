@@ -1164,8 +1164,8 @@ times stops being a physical cue and becomes texture.
 - **The thread's sides follow the chat column, not the screen.** The chat
   column is the container `chat` (`CHAT_COLUMN` in `thread-column.ts`); under
   40rem it has the phone's 16px gutter (`THREAD_GUTTER`) and the composer
-  card the phone's 12px padding (`COMPOSER_CARD_PADDING`), at any screen
-  width. A page that shows the thread or the composer outside the app's
+  card the phone's 12px padding (`@min-[40rem]/chat:px-4` on the card), at
+  any screen width. A page that shows the thread or the composer outside the app's
   column gives its frame `CHAT_COLUMN`, or it gets the narrow sides.
 - **The chat's header joins in its final shape and moves nothing** (the
   owner, 2026-11-25: „no layout shift ever“). The first message lays out

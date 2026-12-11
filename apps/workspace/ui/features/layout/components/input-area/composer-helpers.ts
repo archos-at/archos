@@ -3,8 +3,6 @@ import { MENTION_ERROR_REASONS } from '@/lib/mentions/types'
 import { SHARING_ERROR_REASONS } from '@/lib/sharing/types'
 import type { SendMessageOutcome } from '@/features/chat/hooks/use-websocket-chat'
 
-export const COMPOSER_CARD_PADDING = 'px-3 py-2.5 @min-[40rem]/chat:px-4'
-
 export const COMPOSER_ROW = 'mt-2 flex flex-wrap items-center gap-1.5'
 
 export const COMPOSER_ACTIONS = 'order-3 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1'

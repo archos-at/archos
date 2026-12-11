@@ -9,7 +9,6 @@ import { TemporaryChatToggleView } from '@/features/chat/conversation-privacy'
 import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
 import {
   COMPOSER_ACTIONS,
-  COMPOSER_CARD_PADDING,
   COMPOSER_ROW,
   EFFORT_IN_ROW,
 } from '@/features/layout/components/input-area/composer-helpers'
@@ -43,7 +42,7 @@ function MockComposer({
     touch ? 'size-11' : 'size-[34px] pointer-coarse:size-11'
   )
   return (
-    <div className={cn('@container bg-card relative flex flex-col rounded-xl shadow-sm', COMPOSER_CARD_PADDING)}>
+    <div className="@container bg-card relative flex flex-col rounded-xl px-3 py-2.5 shadow-sm @min-[40rem]/chat:px-4">
       <p className="min-h-[40px] px-1.5 py-1 text-[14.5px] leading-[1.5] text-foreground">{text}</p>
 
       <div className={COMPOSER_ROW}>
