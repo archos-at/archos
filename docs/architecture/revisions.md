@@ -615,7 +615,7 @@ name, each labelled as what it is.
   A `revision_told` job queued in the same transaction for ten minutes later
   writes the row without numbers (`not_compared`, or the open marks' wording)
   for whoever the comparison has not told by then (`revision-told.ts`,
-  `revision-told-queue.ts`). An unreadable or non-PDF pair tells at once
+  `drawing-reviews/changes-queue.ts`). An unreadable or non-PDF pair tells at once
   without numbers. An announcement no comparison waits for (no person made it)
   writes its rows at once, as before.
 - **A fire rating changed.** The same recipients get a

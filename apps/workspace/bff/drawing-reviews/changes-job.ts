@@ -10,7 +10,7 @@ import {
 } from '@/lib/annotations/repository'
 import { carryOnArrival, type Arrival, type ComparedPage } from '@/lib/annotations/carry-on-arrival'
 import { tellNewRevision } from '@/lib/documents/revision-told'
-import type { RevisionFound } from '@/lib/documents/revision-told-queue'
+import type { RevisionFound } from './changes-queue'
 import { sheetNumberFloor } from '@/lib/annotations/sheet-number-floor'
 import { isOpenItem } from '@/lib/annotations/types'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'

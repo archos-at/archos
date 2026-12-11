@@ -3,7 +3,7 @@ import type { JobAttempt, RevisionTell, RevisionToldPayload } from '@/lib/jobs-q
 import { SCREENED_ONLY } from './document-reader'
 import { findDocumentInOrg } from './repository'
 import { writeRevisionItems } from './revision-notify'
-import type { RevisionFound } from './revision-told-queue'
+import type { RevisionFound } from '@/lib/drawing-reviews/changes-queue'
 
 /** One `document.new_revision` row per recipient, with what the comparison found, or saying it has not compared yet. */
 export async function tellNewRevision(

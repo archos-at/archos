@@ -1,9 +1,14 @@
 import 'server-only'
 import { markParticipants } from '@/lib/annotations/attention'
 import {
+  comparedFacts,
   insertRevisionChanges,
   planRevisionChanges,
+  planRevisionTold,
+  tellOf,
   type RevisionChangesJob,
+  type RevisionFound,
+  type RevisionToldJob,
 } from '@/lib/drawing-reviews/changes-queue'
 import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
@@ -38,7 +43,6 @@ import {
   type RevisionCounterpartRow,
 } from './repository'
 import { findPreviousVersion, findPublishedVersion } from './version-repository'
-import { comparedFacts, planRevisionTold, tellOf, type RevisionFound, type RevisionToldJob } from './revision-told-queue'
 import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 
 const SUMMARY_LINE_MAX = 200
