@@ -131,6 +131,7 @@ beforeEach(() => {
     version: 2,
     bytes: 16,
     mediaType: 'text/markdown',
+    filedAtVersion: null,
   })
   vi.mocked(findDocumentAuthoredByRef).mockResolvedValue(null)
   vi.mocked(listProjectDocuments).mockResolvedValue([])

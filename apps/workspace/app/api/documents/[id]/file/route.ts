@@ -13,7 +13,10 @@ export const GET = apiRoute<Params>(
     const versionId = params.versionId ?? query.versionId
     return versionId
       ? streamVersionFile(session, params.id, versionId, { download: query.download === '1' })
-      : streamDocumentFile(session, params.id, request.headers.get('range'))
+      : streamDocumentFile(session, params.id, {
+          range: request.headers.get('range'),
+          ifNoneMatch: request.headers.get('if-none-match'),
+        })
   },
   {
     authz: {

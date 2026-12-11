@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { contentDisposition } from './content-disposition'
 import { deliveredFilename } from './agent-namespace'
 import { isFolderVisibleToMember } from '@/lib/authz/folder-access'
@@ -124,22 +125,39 @@ export async function getDocumentPreview(
 export async function streamDocumentFile(
   session: AuthorizedSession,
   documentId: string,
-  range: string | null = null
+  asked: { range?: string | null; ifNoneMatch?: string | null } = {}
 ): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
   const served = isPagePicture(doc.contentType)
     ? () => recordDocumentAccess(session, doc, 'preview')
     : () => recordDocumentAccess(session, doc, 'pdf')
-  return streamPagesOf(doc, served, range)
+  return streamPagesOf(doc, served, asked)
+}
+
+const servedTag = (doc: Pick<Document, 'contentHash' | 'updatedAt'>, file: string, form: 'original' | 'pdf'): string => {
+  const stamp = [file, form, doc.contentHash ?? '', String(new Date(doc.updatedAt ?? 0).getTime())].join('\u0000')
+  return `"${createHash('sha256').update(stamp).digest('base64url').slice(0, 27)}"`
 }
 
 /** The pages the document viewer draws (a PDF, a file's PDF form, or a picture as its own page) to a caller already holding the right: a member's session, or a guest's link (ADR-0214). */
-export async function streamPagesOf(doc: Document, served: () => Promise<unknown>, range: string | null = null): Promise<Response> {
+export async function streamPagesOf(
+  doc: Document,
+  served: () => Promise<unknown>,
+  { range = null, ifNoneMatch = null }: { range?: string | null; ifNoneMatch?: string | null } = {}
+): Promise<Response> {
   const picture = pagePictureType(doc.contentType)
   const asItIs = doc.contentType === PDF || picture !== null
+  const form = asItIs ? 'original' : 'pdf'
+  const file = fileOf(doc)
+  const etag = servedTag(doc, file, form)
+  const cacheHeaders = { 'Cache-Control': 'private, no-cache', ETag: etag }
+  if (ifNoneMatch?.split(',').some((tag) => tag.trim() === etag)) {
+    return new Response(null, { status: 304, headers: cacheHeaders })
+  }
+
   const name = deliveredFilename(doc.filename)
   const bytes = await answered(
-    files.bytes(doc.organizationId, fileOf(doc), { form: asItIs ? 'original' : 'pdf', range: range ?? undefined }),
+    files.bytes(doc.organizationId, file, { form, range: range ?? undefined }),
     unsupported('Only PDF documents and pictures stream from this route', doc.contentType || 'application/octet-stream')
   )
   await releasedAfter(bytes, served)
@@ -148,8 +166,7 @@ export async function streamPagesOf(doc: Document, served: () => Promise<unknown
     'Content-Type': picture ?? PDF,
     'X-Content-Type-Options': 'nosniff',
     'Content-Disposition': contentDisposition('inline', asItIs ? name : pdfFilename(name)),
-    // Private: these bytes are tenant data.
-    'Cache-Control': 'private, max-age=300',
+    ...cacheHeaders,
     'X-Frame-Options': 'SAMEORIGIN',
     'Content-Security-Policy': "frame-ancestors 'self'",
   })

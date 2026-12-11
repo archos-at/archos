@@ -7,6 +7,7 @@ export const conversationDraftPreviewSchema = z.object({
   version: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
   mediaType: z.string().optional(),
+  filedAtVersion: z.number().int().nonnegative().nullable().optional(),
 })
 
 export type ConversationDraftPreview = z.infer<typeof conversationDraftPreviewSchema>
