@@ -476,7 +476,7 @@ The checklist:
 1. delete the model from its module under `cards/` (and from `AnswerCard` in `cards/models.py`,
    `CARD_EXAMPLES`, the trigger table and any craft or note naming it);
 2. add its name and replacement to `RETIRED_CARD_REPLACEMENTS`;
-3. regenerate: `uv run python scripts/generate_card_schema.py`, then
+3. regenerate: `.venv/bin/python scripts/generate_card_schema.py`, then
    `npm run generate:cards` in `apps/workspace`;
 4. remove it from every platform skill's `cards` metadata and body, in
    Platform → Skills;
@@ -985,7 +985,7 @@ without re-plumbing generation or transport.
    spends a `describe_card` call. Nothing else is needed to advertise the type:
    the index, the shapes, the human catalog endpoint and the gallery are all
    derived from the union.
-2. Regenerate the schema: `uv run python scripts/generate_card_schema.py`, then
+2. Regenerate the schema: `.venv/bin/python scripts/generate_card_schema.py`, then
    `cd apps/workspace && npm run generate:cards`.
 3. **Classify it in `CARD_INTERACTIVITY`** (`features/cards/card-decision.ts`).
    `tsc` fails until you do — see [Interactive cards](#interactive-cards-the-answer-must-be-persisted)
