@@ -1620,6 +1620,10 @@
     "de": "Eine bei der Projekterstellung eingegebene statt aus den Suchergebnissen ausgewählte Adresse gilt nun erst nach Ihrer Bestätigung als bestätigt."
   },
   {
+    "en": "An agent can ask whether an upload is the next revision of an earlier plan, once for a whole set of sheets. Yes links them; no is not asked again.",
+    "de": "Ein Agent kann einmal für einen ganzen Plansatz nachfragen, ob ein Upload die nächste Revision eines früheren Plans ist. Mit Ja werden die Pläne verknüpft; mit Nein wird nicht erneut gefragt."
+  },
+  {
     "en": "An agent connected to Piloti, such as Claude or Cursor, now learns when a project it has open changes: a new name, status, profile or document. It hears only about projects the signed-in person may open.",
     "de": "Ein mit Piloti verbundener Agent wie Claude oder Cursor wird jetzt informiert, wenn sich ein geöffnetes Projekt ändert – etwa Name, Status, Profil oder Dokument. Er erhält nur Informationen zu Projekten, die die angemeldete Person öffnen darf."
   },
