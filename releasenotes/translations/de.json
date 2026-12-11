@@ -1528,6 +1528,10 @@
     "de": "Eine Wortsuche, die nicht alle Ihre Dokumente durchsuchen konnte, wird in der Herleitung nicht mehr als vollständig angezeigt. Sie ist mit einem gestrichelten Ring markiert und weist darauf hin, dass ein fehlender Treffer kein Beweis ist; eine unvollständige Suche ohne Treffer erscheint unter „Offen“."
   },
   {
+    "en": "A „△“ on the plan that holds several changes now shows how many on its corner, as „3×“, and the open change is ringed. Change labels no longer move when a pane opens or between light and dark.",
+    "de": "Ein „△“ im Plan, das mehrere Änderungen enthält, zeigt jetzt an seiner Ecke deren Anzahl als „3×“ an; die offene Änderung ist eingekreist. Änderungslabels verschieben sich nicht mehr, wenn ein Bereich geöffnet wird oder Sie zwischen hellem und dunklem Modus wechseln."
+  },
+  {
     "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
     "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
   },
@@ -5016,6 +5020,10 @@
     "de": "Der Rechtsklick im Bereich Dateien eines Projekts funktioniert wie im Finder und im Explorer: Eine Datei, ein Ordner und die leere Liste öffnen jeweils ein eigenes Menü. Die Schaltfläche ⋯ an einer Datei oder einem Ordner bietet dieselben Aktionen, sodass das Menü auch dann erreichbar bleibt, wenn Sie nie mit der rechten Maustaste klicken."
   },
   {
+    "en": "Rings, the places an answer names, the region a source was read at and counted symbols are now drawn in one ink on the plan. A draft Anmerkung's pin is now the pin in your own colour, hollow, without the „+“.",
+    "de": "Kreise, die in einer Antwort genannten Orte, der Bereich, in dem eine Quelle gelesen wurde, und gezählte Symbole werden im Plan jetzt in derselben Farbe dargestellt. Der Pin einer Entwurfs-Anmerkung ist jetzt hohl, in Ihrer eigenen Farbe und ohne „+“."
+  },
+  {
     "en": "Rooms on a plan are found whole: a room closes across a window of any width, keeps the floor under its door swing, and its area is measured at the scale a dimension chain confirms, each figure read between its own ticks.",
     "de": "Räume werden im Plan vollständig erkannt: Ihre Kontur wird über Fenster jeder Breite geschlossen, die Fläche unter dem Türflügel im Schwenkbereich bleibt erhalten und die Raumfläche wird im durch eine Maßkette bestätigten Maßstab ermittelt, wobei jede Maßzahl zwischen den zugehörigen Maßstrichen abgelesen wird."
   },
@@ -6214,6 +6222,10 @@
   {
     "en": "The plan you approve binds the research: its sections become the report's sections in that order.",
     "de": "Der freigegebene Plan bindet die Recherche: Seine Abschnitte werden in dieser Reihenfolge zu denen des Berichts."
+  },
+  {
+    "en": "The plan's header no longer shows your own face when you have the document open in another tab, and the chip naming the plan's revision ends in a chevron so it reads as a button. The change list now says how many changes were named from the drawing alone, and in a narrow chat column the „Geändert am“ date gives way.",
+    "de": "Die Kopfzeile des Plans zeigt Ihr eigenes Profilbild nicht mehr an, wenn Sie das Dokument in einem anderen Tab geöffnet haben. Der Chip mit der Revisionsbezeichnung des Plans endet jetzt mit einem Chevron und wirkt dadurch wie eine Schaltfläche. Die Änderungsliste zeigt jetzt an, wie viele Änderungen allein anhand der Zeichnung benannt wurden, und in einer schmalen Chat-Spalte muss das Datum „Geändert am“ weichen."
   },
   {
     "en": "The preview now shows the summary Piloti made of the document, under the document itself. A file without an inline preview offers its download instead.",
@@ -7894,6 +7906,10 @@
   {
     "en": "„An dieser Stelle öffnen“ on a source zooms the plan to the cited place and marks that place, instead of a faint grey line on the whole sheet.",
     "de": "Wenn Sie bei einer Quelle auf „An dieser Stelle öffnen“ klicken, zoomt der Plan auf die zitierte Stelle und markiert sie, statt eine blassgraue Linie über das gesamte Blatt anzuzeigen."
+  },
+  {
+    "en": "„Anmerkung“ and „Messen“ on the plan now fill dark while in hand, and one line over the bar says what they want next, such as „Klicken Sie auf die Stelle.“. The way back to a cited place now reads „Zur Fundstelle“, and it stands with the zoom over the words, in the same place on every device.",
+    "de": "„Anmerkung“ und „Messen“ auf dem Plan sind jetzt im aktiven Zustand dunkel hinterlegt. Eine Zeile über der Leiste zeigt an, was als Nächstes zu tun ist, etwa „Klicken Sie auf die Stelle.“. Der Rückweg zu einer zitierten Stelle heißt jetzt „Zur Fundstelle“ und erscheint zusammen mit der Zoomfunktion über den Wörtern – auf jedem Gerät an derselben Stelle."
   },
   {
     "en": "„Ansehen“ on the line saying that documents could not be read seemed to do nothing once their list was open; the line now steps aside while that list is shown and returns when you go back to the folder.",
