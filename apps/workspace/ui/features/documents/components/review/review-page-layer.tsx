@@ -170,6 +170,7 @@ export function ReviewPageLayer({
   renderThread,
   renderAsk,
   onAsk,
+  onRegionDrawn,
   blocked = false,
   dimmed = false,
   menu = null,
@@ -178,6 +179,8 @@ export function ReviewPageLayer({
   review: DocumentReview
   /** Where a frame drawn with „Fragen“ in hand goes; without it, the review's own composer. */
   onAsk?: (region: CanvasAskRegion) => void
+  /** A region a word in hand framed for an Anmerkung, told as it becomes the draft. */
+  onRegionDrawn?: (region: CanvasAskRegion) => void
   /** The right-click menus on the paper and on a pin (v13). */
   menu?: SheetMenuHost | null
   blocked?: boolean
@@ -317,8 +320,10 @@ export function ReviewPageLayer({
     })
   }
   const place = (next: ReviewDraft) => {
-    if (tool !== 'ask') review.setDraft(next)
-    else if (onAsk) onAsk(askRegionOf(next))
+    if (tool !== 'ask') {
+      review.setDraft(next)
+      if (next.shape === 'region') onRegionDrawn?.(askRegionOf(next))
+    } else if (onAsk) onAsk(askRegionOf(next))
     else agent.compose(askRegionOf(next))
   }
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {

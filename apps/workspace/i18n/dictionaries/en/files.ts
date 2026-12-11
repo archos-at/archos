@@ -369,6 +369,8 @@ export const files = {
     dialogLabel: 'File preview: {name}',
     view: {
       ask: 'Ask {productName}',
+      askRefused: 'You may not ask {productName} in this project. Your project admin can give you chat access.',
+      askFailed: 'The conversation about this document could not be opened. Try again.',
       details: 'Details',
       closeDetails: 'Close details',
       openPage: 'Open as a page',
@@ -1683,6 +1685,7 @@ export const files = {
     starterOibNamed: 'Which OIB provisions apply to “{name}”?',
     askingAbout: 'Asking about {name}',
     askingAboutPrefix: 'Asking about',
+    askingAboutPage: 'Whole page · page {page}',
     askingAboutFrame: 'Frame · page {page}',
     frameClear: 'Ask without the frame',
     thisFile: 'this file',

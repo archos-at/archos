@@ -1,13 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { at, box, onPage, pointIn } from '../../lib/review-overlay-geometry'
+import { box, onPage, pointIn } from '../../lib/review-overlay-geometry'
 import type { ViewLayout } from './view-layout'
 
 export const MIN_FRAME = 0.012
@@ -16,7 +16,8 @@ const PRESSES = 'button, a, input, textarea, select, [role="button"], [role="dia
 
 const NEUTRAL_FRAME: CSSProperties = { backgroundColor: 'color-mix(in oklch, var(--paper-ink) 6%, transparent)' }
 
-type FrameOutcome = 'ask' | 'annotate' | 'abandoned'
+export type FrameOutcome = 'asked' | 'annotated' | 'abandoned'
+export type FrameStart = 'drag' | 'word'
 
 export interface PlanFrame {
   enabled: boolean
@@ -24,9 +25,11 @@ export interface PlanFrame {
   canAsk: boolean
   canAnnotate: boolean
   offer: (region: FramedRegion) => void
-  ask: (region: FramedRegion) => void
+  ask: (region: FramedRegion, started?: FrameStart) => void
   annotate: (region: FramedRegion) => void
+  drawnWithWord: (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => void
   stepBack: () => boolean
+  dropHeld: () => boolean
   frameKey: (key: string) => boolean
 }
 
@@ -46,15 +49,15 @@ export function usePlanFrame({
   onAsk: (region: FramedRegion) => void
 }): PlanFrame {
   const [offered, setOffered] = useState<FramedRegion | null>(null)
+  const offeredAt = useRef(0)
   const canAnnotate = review.canAnnotate
-  useEffect(() => {
-    setOffered(null)
-  }, [documentId])
 
   const record = useCallback(
-    (outcome: FrameOutcome, region: FramedRegion) =>
+    (outcome: FrameOutcome, region: FramedRegion, started: FrameStart) =>
       capturePosthog('document_frame_drawn', {
         outcome,
+        started,
+        ...(started === 'drag' ? { waited_ms: Math.max(0, Math.round(performance.now() - offeredAt.current)) } : {}),
         document_id: documentId,
         page: region.page,
         share: Math.round(region.w * region.h * 1000) / 1000,
@@ -63,18 +66,40 @@ export function usePlanFrame({
       }),
     [documentId, layout.placement, layout.device]
   )
+  const standing = useRef<{ region: FramedRegion; record: typeof record } | null>(null)
+  useEffect(() => {
+    standing.current = offered ? { region: offered, record } : null
+  })
+  useEffect(
+    () => () => {
+      const left = standing.current
+      if (left) left.record('abandoned', left.region, 'drag')
+      standing.current = null
+      setOffered(null)
+    },
+    [documentId]
+  )
+
+  const enabled = interactive && review.tool === 'select' && !review.draft && (canAsk || canAnnotate)
+  const shown = enabled ? offered : null
+  useEffect(() => {
+    if (enabled || !offered) return
+    record('abandoned', offered, 'drag')
+    setOffered(null)
+  }, [enabled, offered, record])
 
   const offer = useCallback(
     (region: FramedRegion) => {
-      if (offered) record('abandoned', offered)
+      if (offered) record('abandoned', offered, 'drag')
+      offeredAt.current = performance.now()
       setOffered(region)
     },
     [offered, record]
   )
   const { setDraft, setTool } = review
   const ask = useCallback(
-    (region: FramedRegion) => {
-      record('ask', region)
+    (region: FramedRegion, started: FrameStart = 'drag') => {
+      record('asked', region, started)
       setOffered(null)
       setTool('select')
       onAsk(region)
@@ -83,34 +108,38 @@ export function usePlanFrame({
   )
   const annotate = useCallback(
     (region: FramedRegion) => {
-      record('annotate', region)
+      record('annotated', region, 'drag')
       setOffered(null)
       setDraft({ page: region.page, shape: 'region', x: region.x, y: region.y, w: region.w, h: region.h })
     },
     [record, setDraft]
   )
+  const drawnWithWord = useCallback(
+    (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => record(outcome, region, 'word'),
+    [record]
+  )
   const stepBack = useCallback((): boolean => {
-    if (offered) {
-      record('abandoned', offered)
-      setOffered(null)
-      return true
-    }
+    if (!shown) return false
+    record('abandoned', shown, 'drag')
+    setOffered(null)
+    return true
+  }, [record, shown])
+  const dropHeld = useCallback((): boolean => {
     if (!askFrameOn(documentId)) return false
     dropAskFrame(documentId)
     return true
-  }, [documentId, offered, record])
+  }, [documentId])
   const frameKey = useCallback(
     (key: string): boolean => {
-      if (key !== 'Enter' || !offered) return false
-      if (canAsk) ask(offered)
-      else annotate(offered)
+      if (key !== 'Enter' || !shown) return false
+      if (canAsk) ask(shown)
+      else annotate(shown)
       return true
     },
-    [annotate, ask, canAsk, offered]
+    [annotate, ask, canAsk, shown]
   )
 
-  const enabled = interactive && review.tool === 'select' && !review.draft && (canAsk || canAnnotate)
-  return { enabled, offered: enabled ? offered : null, canAsk, canAnnotate, offer, ask, annotate, stepBack, frameKey }
+  return { enabled, offered: shown, canAsk, canAnnotate, offer, ask, annotate, drawnWithWord, stepBack, dropHeld, frameKey }
 }
 
 interface Drag {
@@ -177,6 +206,7 @@ function usePaperDrag(
     return () => {
       sheet.removeEventListener('pointerdown', down)
       release?.()
+      setDrag(null)
     }
   }, [layer, enabled, overText, page])
   return drag
@@ -196,6 +226,7 @@ export function PlanFrameLayer({
   const t = useTranslations(filesCopy)
   const layer = useRef<HTMLDivElement | null>(null)
   const drag = usePaperDrag(layer, { page, enabled: frame.enabled, overText: !drawing, onFramed: frame.offer })
+  const sheet = useSheetSize(layer)
   const asked = useAskFrame((state) =>
     state.frame?.documentId === documentId && state.frame.region.page === page ? state.frame.region : null
   )
@@ -211,7 +242,7 @@ export function PlanFrameLayer({
           style={{ ...box(shown.x, shown.y, shown.w, shown.h), ...NEUTRAL_FRAME }}
         />
       )}
-      {offered && !drag && <FrameOffer region={offered} frame={frame} />}
+      {offered && !drag && <FrameOffer region={offered} frame={frame} sheet={sheet} />}
       {asked && !shown && (
         <span
           role="img"
@@ -226,27 +257,84 @@ export function PlanFrameLayer({
   )
 }
 
-const LOW_EDGE = 0.86
+interface Size {
+  width: number
+  height: number
+}
 
-function FrameOffer({ region, frame }: { region: FramedRegion; frame: PlanFrame }): JSX.Element {
+function useSheetSize(layer: RefObject<HTMLDivElement | null>): Size {
+  const [size, setSize] = useState<Size>({ width: 0, height: 0 })
+  useLayoutEffect(() => {
+    const node = layer.current
+    if (!node) return
+    const measure = () => {
+      const { width, height } = node.getBoundingClientRect()
+      setSize((current) => (current.width === width && current.height === height ? current : { width, height }))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [layer])
+  return size
+}
+
+const GAP = 8
+
+export function offerSpot(region: FramedRegion, sheet: Size, pill: Size): { left: number; top: number } {
+  const centre = (region.x + region.w / 2) * sheet.width
+  const left = Math.min(Math.max(0, centre - pill.width / 2), Math.max(0, sheet.width - pill.width))
+  const top = region.y * sheet.height
+  const bottom = (region.y + region.h) * sheet.height
+  if (sheet.height - bottom >= pill.height + GAP) return { left, top: bottom + GAP }
+  if (top >= pill.height + GAP) return { left, top: top - pill.height - GAP }
+  return { left, top: Math.max(0, bottom - pill.height - GAP) }
+}
+
+const WELL = '[data-testid="file-preview-well"]'
+
+function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: PlanFrame; sheet: Size }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const group = useRef<HTMLDivElement | null>(null)
   const first = useRef<HTMLButtonElement | null>(null)
+  const [pill, setPill] = useState<Size>({ width: 0, height: 0 })
+  useLayoutEffect(() => {
+    const node = group.current
+    if (!node) return
+    setPill((current) =>
+      current.width === node.offsetWidth && current.height === node.offsetHeight
+        ? current
+        : { width: node.offsetWidth, height: node.offsetHeight }
+    )
+  }, [frame.canAsk, frame.canAnnotate])
   useEffect(() => {
     first.current?.focus({ preventScroll: true })
   }, [region])
-  const above = region.y + region.h > LOW_EDGE
+  useLayoutEffect(() => {
+    const node = group.current
+    const well = node?.closest<HTMLElement>(WELL) ?? null
+    return () => {
+      if (!node?.contains(document.activeElement)) return
+      requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) well?.focus({ preventScroll: true })
+      })
+    }
+  }, [])
+  const spot = offerSpot(region, sheet, pill)
   const word =
     'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium outline-none pointer-coarse:min-h-11'
   return (
     <div
+      ref={group}
       role="group"
       aria-label={t('preview.frame.label', { page: region.page })}
       data-testid="plan-frame-offer"
-      className="bg-paper-ink text-paper-ink-foreground pointer-events-auto absolute z-40 flex overflow-hidden rounded-control text-xs whitespace-nowrap shadow-md"
-      style={{
-        ...at(region.x + region.w / 2, above ? region.y : region.y + region.h),
-        transform: above ? 'translate(-50%, calc(-100% - 8px))' : 'translate(-50%, 8px)',
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.stopPropagation()
       }}
+      className="bg-paper-ink text-paper-ink-foreground pointer-events-auto absolute z-40 flex overflow-hidden rounded-control text-xs whitespace-nowrap shadow-md"
+      style={{ left: spot.left, top: spot.top }}
     >
       {frame.canAsk && (
         <button

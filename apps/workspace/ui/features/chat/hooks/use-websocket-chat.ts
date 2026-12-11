@@ -395,12 +395,12 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       asked?: CanvasFocus,
       answerExcerpt?: AnswerExcerpt
     ): boolean => {
-      const canvas = asked ?? openCanvasFocus() ?? undefined
-      if (!asked && canvas) dropAskFrame(canvas.documentId)
       if (!conversationId) {
         addErrorCard('system.unknown', 'No active conversation')
         return false
       }
+      const canvas = asked ?? openCanvasFocus() ?? undefined
+      if (!asked && canvas) dropAskFrame(canvas.documentId)
       const subject = useChatStore.getState().composerSubject
       const subjectName = subject?.filename?.trim() || subject?.title?.trim() || undefined
       const effort = reasoningEffort ?? useEffortStore.getState().levelForSend(conversationId)

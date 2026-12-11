@@ -611,16 +611,24 @@ region draft there. „Fragen" hands the frame to the chat
 question, which the review's focus provider (`reviewFocusOf`, frame before draft
 before selected pin) puts on the wire as `focus_region`, and the send lets it go
 (`openAgentTurn`); on the page `askInDocumentConversation`
-(`lib/ask-in-document.ts`) holds it, opens the person's document conversation
-(`POST /api/documents/{id}/thread`) and moves the view beside it. The composer
+(`lib/ask-in-document.ts`) opens the person's document conversation
+(`POST /api/documents/{id}/thread`), holds the frame once it has one, and moves
+the view beside it; a refusal (403, no `project:chat`) is told and holds
+nothing. „Fragen" is offered where the person may chat (`project:chat` among
+the view's permissions), on a PDF beside a chat or in a project, never on an
+image or a site photo. A peek put away drops the frame it held. The composer
 shows a held frame as a chip (`composer-frame-chip.tsx`). On touch the pill
 carries „Fragen", which puts the review's `ask` tool in hand; its frame goes the
-same way (`ReviewPageLayer`'s `onAsk`). Each settled frame sends
-`document_frame_drawn`. Escape steps back one thing at
+same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
+`document_frame_drawn`, with `started` saying whether it began as a drag or a
+word. Enter on the offer, or on any other button in the view, presses that
+button; Enter elsewhere asks. The offer stays inside its page however narrow,
+above or inside the frame when it cannot go below, and when it closes the focus
+goes back to the plan. Escape steps back one thing at
 a time (`stepBack` of the view state): Details when the focus is in them (the
-focus goes back to the Details word), an offered frame, a frame held for the
-chat, the scale being set, the draft, the
-tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
+focus goes back to the Details word), an offered frame, the scale being set,
+the draft, the tape's points, the tool, the open card, and only then a frame
+held for the chat. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. A

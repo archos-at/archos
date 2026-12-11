@@ -169,7 +169,7 @@ features:
     label: Auf dem Plan fragen
     uses:
       - event: document_frame_drawn
-        where: {outcome: [ask]}
+        where: {outcome: [asked]}
     clicks: [plan-frame-ask, plan-tool-ask, composer-frame-clear]
   - id: docs.annotations
     capability: Documents and the Ablage

@@ -11,6 +11,8 @@ import { mockFile } from './document-view.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
 vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/analytics/posthog')>()),
   capturePosthog: vi.fn(),
@@ -30,14 +32,14 @@ vi.mock('next/navigation', () => ({
 const json = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response
 
-function serve({ canAnnotate = true, canMeasure = false } = {}) {
+function serve({ canAnnotate = true, canMeasure = false, thread = 200 } = {}) {
   const threads: string[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate, canMeasure })
     if (url.endsWith('/thread')) {
       threads.push(url)
-      return json({ conversationId: 'conv-doc-1' })
+      return thread === 200 ? json({ conversationId: 'conv-doc-1' }) : json({ error: 'No chat here', code: 'FORBIDDEN' }, thread)
     }
     if (url.endsWith('/preview')) return json({ url: 'https://example.test/plan.pdf', contentType: 'application/pdf' })
     return json({}, 404)
@@ -72,6 +74,7 @@ beforeEach(() => {
   nav.params = new URLSearchParams('doc=doc-1')
   nav.push.mockReset()
   vi.mocked(capturePosthog).mockClear()
+  toast.error.mockClear()
   dropAskFrame()
   useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false })
 })
@@ -94,8 +97,13 @@ async function drawFrame(from: [number, number], to: [number, number]) {
   fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: to[0], clientY: to[1] })
 }
 
-const framed = (outcome: string) =>
-  vi.mocked(capturePosthog).mock.calls.filter(([event, facts]) => event === 'document_frame_drawn' && facts?.outcome === outcome)
+const framed = (outcome: string, started?: string) =>
+  vi
+    .mocked(capturePosthog)
+    .mock.calls.filter(
+      ([event, facts]) =>
+        event === 'document_frame_drawn' && facts?.outcome === outcome && (!started || facts?.started === started)
+    )
 
 describe('a frame on the paper (decision 8)', () => {
   it('offers „Ask · Annotation" at its edge, and „Annotation" drafts one at the frame', async () => {
@@ -110,7 +118,7 @@ describe('a frame on the paper (decision 8)', () => {
     fireEvent.click(within(offer).getByRole('button', { name: 'Annotation' }))
     expect(await screen.findByTestId('review-draft-region')).toBeInTheDocument()
     expect(screen.queryByTestId('plan-frame-offer')).toBeNull()
-    expect(framed('annotate')).toHaveLength(1)
+    expect(framed('annotated', 'drag')).toHaveLength(1)
   })
 
   it("on a page, „Ask\" opens the person's conversation about the document beside the view, carrying the frame", async () => {
@@ -123,7 +131,7 @@ describe('a frame on the paper (decision 8)', () => {
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
     expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(useFilePreviewStore.getState().mode).toBe('peek')
-    expect(framed('ask')).toHaveLength(1)
+    expect(framed('asked', 'drag')).toHaveLength(1)
   })
 
   it('beside the chat, „Ask" keeps the frame for the question typed there, and Escape lets it go', async () => {
@@ -232,5 +240,125 @@ describe('the header\'s „Ask" (decision 4)', () => {
     render(view({ placement: 'beside' }))
     await screen.findByTestId('plan-frame-layer-1')
     expect(screen.queryByTestId('document-view-ask')).toBeNull()
+  })
+})
+
+describe('the frame, as the review found it should behave', () => {
+  it('lets Enter press the word that has the focus, so „Annotation" is reachable from the keyboard', async () => {
+    serve()
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside' }))
+    await drawFrame([100, 200], [400, 300])
+    const annotate = await screen.findByTestId('plan-frame-annotate')
+    annotate.focus()
+    fireEvent.keyDown(annotate, { key: 'Enter' })
+    fireEvent.click(annotate)
+
+    expect(await screen.findByTestId('review-draft-region')).toBeInTheDocument()
+    expect(askFrameOn('doc-1')).toBeNull()
+  })
+
+  it('lays an offer down when a tool is taken up, so Enter no longer asks about a frame nobody sees', async () => {
+    serve()
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside' }))
+    await drawFrame([100, 200], [400, 300])
+    await screen.findByTestId('plan-frame-offer')
+    fireEvent.click(screen.getByTestId('inline-annotate'))
+
+    await waitFor(() => expect(screen.queryByTestId('plan-frame-offer')).toBeNull())
+    expect(framed('abandoned', 'drag')).toHaveLength(1)
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Enter' })
+    expect(askFrameOn('doc-1')).toBeNull()
+  })
+
+  it('counts a frame left standing as abandoned when the view closes', async () => {
+    serve()
+    const { unmount } = render(view())
+    await drawFrame([100, 200], [400, 300])
+    await screen.findByTestId('plan-frame-offer')
+    unmount()
+    expect(framed('abandoned', 'drag')).toHaveLength(1)
+  })
+
+  it('says why when the person may not chat in the project, and holds no frame', async () => {
+    const { threads } = serve({ thread: 403 })
+    render(view())
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('You may not ask')))
+    expect(threads).toHaveLength(1)
+    expect(nav.push).not.toHaveBeenCalled()
+    expect(askFrameOn('doc-1')).toBeNull()
+  })
+
+  it('offers „Ask" only to a person who may chat, never on an image, and beside a chat for an office document too', async () => {
+    serve()
+    const { unmount } = render(view({ lifecyclePermissions: ['project:view', 'project:documents:write'] }))
+    await drawFrame([100, 200], [400, 300])
+    expect(within(await screen.findByTestId('plan-frame-offer')).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Annotation',
+    ])
+    expect(screen.queryByTestId('document-view-ask')).toBeNull()
+    unmount()
+
+    media((query) => query === '(pointer: coarse)')
+    nav.params = new URLSearchParams('doc=img-2')
+    const photo = render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
+    await screen.findByTestId('inline-annotate')
+    expect(screen.queryByTestId('plan-tool-ask')).toBeNull()
+    photo.unmount()
+    window.matchMedia = realMatchMedia
+
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside', projectId: undefined }))
+    await drawFrame([100, 200], [400, 300])
+    expect(within(await screen.findByTestId('plan-frame-offer')).getByRole('button', { name: 'Ask' })).toBeInTheDocument()
+  })
+
+  it('records a frame drawn with a word in hand as started from the word', async () => {
+    media((query) => query === '(pointer: coarse)')
+    serve()
+    render(view())
+    fireEvent.click(await screen.findByTestId('inline-annotate'))
+    const capture = await screen.findByTestId('review-capture')
+    fireEvent.pointerDown(capture, { button: 0, pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 200 })
+    fireEvent.pointerMove(capture, { pointerId: 1, pointerType: 'touch', clientX: 400, clientY: 300 })
+    fireEvent.pointerUp(capture, { pointerId: 1, pointerType: 'touch', clientX: 400, clientY: 300 })
+
+    expect(await screen.findByTestId('review-draft-region')).toBeInTheDocument()
+    expect(framed('annotated', 'word')).toHaveLength(1)
+  })
+
+  it('steps back the tool before a frame held for the chat, and gives the focus back to the plan', async () => {
+    serve()
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside' }))
+    await drawFrame([100, 200], [400, 300])
+    await screen.findByTestId('plan-frame-offer')
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('file-preview-well')))
+
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
+    fireEvent.click(screen.getByTestId('inline-annotate'))
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    expect(screen.getByTestId('inline-annotate')).toHaveAttribute('aria-pressed', 'false')
+    expect(askFrameOn('doc-1')).not.toBeNull()
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    expect(askFrameOn('doc-1')).toBeNull()
+  })
+
+  it('drops a held frame when the peek is put away', async () => {
+    serve()
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside' }))
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
+    expect(askFrameOn('doc-1')).not.toBeNull()
+
+    act(() => useFilePreviewStore.setState({ hidden: true }))
+    await waitFor(() => expect(askFrameOn('doc-1')).toBeNull())
   })
 })

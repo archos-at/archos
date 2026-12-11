@@ -27,9 +27,9 @@ export interface ViewHeaderProps {
 
 export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting = null }: ViewHeaderProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const { actions, file, layout, onClose, projectId } = state
+  const { actions, file, layout, onClose } = state
   const onPage = layout.placement === 'page'
-  const asks = onPage && Boolean(projectId) && !state.chatHosted
+  const asks = onPage && state.canAskDocument && !state.chatHosted
   return (
     <header
       data-testid="document-view-header"
