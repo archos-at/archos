@@ -8,7 +8,7 @@ import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import { readDocumentLocus } from '../../lib/document-locus'
 import { hrefWithParams, readReviewParams, setReviewParams, type ReviewParams } from '../../lib/open-review'
 import { tapeInHand } from '../review/measure/measure-keys'
-import { useDraftWritten } from '../review/thread-card/draft-written'
+import { draftInTheWay, useDraftWritten } from '../review/thread-card/draft-written'
 
 export type PlanTool = 'point' | 'measure' | 'room' | 'ask'
 /** Where a step back was asked for: on the plan, or in the empty chat field beside it, which leaves a written draft alone. */
@@ -100,7 +100,7 @@ export function usePlanMarks({
   const written = useDraftWritten(documentId)
   const stepBack = useCallback((from: StepFrom = 'plan'): boolean => {
     if (setting) back()
-    else if (draft && from === 'chat' && (written || Boolean(draft.body?.trim()))) return false
+    else if (from === 'chat' && draftInTheWay(draft, written, null)) return false
     else if (draft) setDraft(null)
     else if (tapeInHand(review)) clear()
     else if (tool !== 'select') setTool('select')

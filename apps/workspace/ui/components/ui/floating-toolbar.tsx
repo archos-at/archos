@@ -39,7 +39,7 @@ export function ToolbarIconButton({
   )
 }
 
-/** A word with its glyph on a plan's bar; under 19rem the glyphs go first. */
+/** A word with its glyph on a plan's or a model's bar; under 19rem the glyphs go first. */
 export const TOOLBAR_WORD = 'gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
 
 export function ToolbarTextButton({

@@ -252,14 +252,14 @@ const waitingTool = (
   inHand: PlanTool | null,
   review: Pick<DocumentReview, 'draft' | 'tape'>,
   frame: Pick<PlanFrame, 'offered' | 'held'>,
-  { page, calibration }: { page: number; calibration: Pick<ReviewCalibration, 'canCalibrate'> }
+  { page, calibration }: { page: number; calibration: Pick<ReviewCalibration, 'canCalibrate' | 'shown'> }
 ): ArmedWait | null => {
   if (inHand === 'point') return review.draft === null ? 'point' : null
   if (inHand === 'ask') return frame.offered === null && frame.held === null ? 'ask' : null
   if (inHand === null) return null
   const { tape } = review
   if (tape.mode === 'count' || tape.points.length > 0 || tape.reading !== null) return null
-  if (tape.unscaled(tape.page ?? page)) return calibration.canCalibrate ? 'setScale' : 'noScale'
+  if (tape.unscaled(tape.page ?? page)) return !calibration.shown ? null : calibration.canCalibrate ? 'setScale' : 'noScale'
   return tape.mode === 'room' ? 'room' : 'measure'
 }
 

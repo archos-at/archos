@@ -112,7 +112,7 @@ describe('„Ask" in the bar on an older Fassung', () => {
   })
 })
 
-describe('„Ask" in hand when the Fassung on screen turns older', () => {
+describe('„Ask“ in hand when the Fassung on screen turns older', () => {
   it('is put down, so the plan selects again and no drag starts a question it would refuse', () => {
     const inHand: Review = { ...REVIEW, tool: 'ask', setTool: vi.fn() }
     const onAsk = vi.fn()
