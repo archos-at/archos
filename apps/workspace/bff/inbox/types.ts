@@ -33,6 +33,8 @@ export interface InboxItemView {
   via?: string | null
   openMarks?: number | null
   marksRevision?: number | null
+  changes?: number | null
+  guarded?: number | null
   uploadReport?: UploadReport | null
   answerIn: InboxAnswerPlace | null
   pilotiWakes?: boolean
@@ -140,6 +142,8 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'mail_thread.follow_ended': { icon: 'mail-x', i18nKey: 'mailThreadFollowEnded', tone: 'info' },
   'inbound_mail.fraud_reported': { icon: 'shield-alert', i18nKey: 'inboundMailFraudReported', tone: 'warning' },
   'base_knowledge.new_edition': { icon: 'layers', i18nKey: 'baseKnowledgeNewEdition', tone: 'info' },
+  'document.fire_rating_changed': { icon: 'shield-alert', i18nKey: 'documentFireRatingChanged', tone: 'warning' },
+  'annotation.looks_done': { icon: 'check-circle', i18nKey: 'annotationLooksDone', tone: 'info', anchor: 'mark' },
 }
 
 export const LEGACY_INBOX_TYPES: Readonly<Record<string, InboxItemType>> = {

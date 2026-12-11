@@ -5,11 +5,64 @@ import {
   MAX_ANNOTATION_TITLE,
   SHARED_WITH_ALL,
   type ChangeFacts,
+  type ChangeGuard,
   type ChangeItemKind,
 } from '@/lib/annotations/types'
 import { changeWords } from '@/lib/documents/revision-change-words'
+import type { CompareChange } from '@/lib/documents/revision-compare-types'
 import type { Translator } from '@/i18n/translate'
-import type { BackendChange } from './revision-items-backend'
+import type { EngineChange } from './revision-changes-backend'
+
+type Box = { x: number; y: number; w: number; h: number }
+type Shift = { x: number; y: number }
+
+export interface BackendChange {
+  page: number
+  x: number
+  y: number
+  w: number
+  h: number
+  label: string
+  before_box: Box
+  change: CompareChange
+  area: string | null
+  guard: ChangeGuard | null
+  move: { before?: Box; shift_mm: Shift; shift_m: Shift | null; scale: number | null } | null
+}
+
+const SMALLEST_SHARE = 0.0005
+const MAX_ITEM_FIGURES = 3
+
+export function itemBoxOf(box: Box): Box {
+  return {
+    x: box.x,
+    y: box.y,
+    w: Math.min(Math.max(box.w, SMALLEST_SHARE), 1 - box.x),
+    h: Math.min(Math.max(box.h, SMALLEST_SHARE), 1 - box.y),
+  }
+}
+
+export function asItemChange(change: EngineChange, page: number): BackendChange {
+  const { x, y, w, h } = itemBoxOf(change.newer_box)
+  return {
+    page,
+    x,
+    y,
+    w,
+    h,
+    label: '',
+    before_box: change.older_box ?? change.newer_box,
+    change: {
+      figures: change.figures.slice(0, MAX_ITEM_FIGURES),
+      more_figures: Math.max(0, change.figures.length - MAX_ITEM_FIGURES),
+      lines: change.lines,
+      markup: change.markup,
+    },
+    area: change.area,
+    guard: change.guard,
+    move: change.move ? { before: change.move.before, shift_mm: change.move.shift_mm, shift_m: change.move.shift_m, scale: change.move.scale } : null,
+  }
+}
 
 const FACT_MAX = 120
 const AREA_MAX = 60
@@ -32,7 +85,7 @@ function leadFigure(change: BackendChange['change']): { before: string | null; a
   return figure ? { before: fact(figure.before), after: fact(figure.after) } : null
 }
 
-export function changeKindOf(found: Pick<BackendChange, 'change' | 'move'>): ChangeItemKind {
+export function changeKindOf(found: { move: object | null; change: { figures: readonly unknown[] } }): ChangeItemKind {
   if (found.move) return 'moved'
   return found.change.figures.length > 0 ? 'value' : 'drawing'
 }

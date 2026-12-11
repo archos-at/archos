@@ -24,16 +24,30 @@ vi.mock('@/lib/drawing-reviews/changes-queue', async (importOriginal) => ({
 }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, fn: () => unknown) => fn() }))
 const committedClaims: string[] = []
+const toldJobs: Array<{ kind: string; organizationId: string; payload: unknown }> = []
+vi.mock('@/lib/jobs-queue/repository', () => ({
+  insertJobIfAbsent: vi.fn(async (job: { kind: string; organizationId: string; payload: unknown }) => {
+    toldJobs.push(job)
+    return true
+  }),
+}))
 vi.mock('@/lib/db', () => ({
   getDb: () => ({
     transaction: async (fn: (tx: { writes: string[] }) => Promise<unknown>) => {
       const tx = { writes: [] as string[] }
+      toldJobs.length = 0
       const result = await fn(tx)
       committedClaims.push(...tx.writes)
+      await tellLater(toldJobs.splice(0))
       return result
     },
   }),
 }))
+
+async function tellLater(jobs: ReadonlyArray<{ organizationId: string; payload: unknown }>): Promise<void> {
+  const { runRevisionTold } = await import('./revision-told')
+  for (const job of jobs) await runRevisionTold(job.organizationId, job.payload as RevisionToldPayload, { last: true })
+}
 vi.mock('@/lib/annotations/site-photo-queue', () => ({ queueSitePhotoCheck: vi.fn().mockResolvedValue(false) }))
 vi.mock('@/lib/upload-batches/repository', () => ({ findBatchSettleEffects: vi.fn() }))
 vi.mock('./revision-announcement-repository', () => ({
@@ -51,6 +65,8 @@ import type { DirectoryPerson } from '@/lib/sharing/types'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { insertRevisionChanges } from '@/lib/drawing-reviews/changes-queue'
+import type { RevisionToldPayload } from '@/lib/jobs-queue/types'
+import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 import { findBatchSettleEffects } from '@/lib/upload-batches/repository'
 import { SCREENED_ONLY } from './document-reader'
 import { claimRevisionAnnouncement, releaseRevisionAnnouncement } from './revision-announcement-repository'
@@ -218,9 +234,8 @@ describe('notifyNewRevision — a confirmed link', () => {
   it('tells the older document\'s assignees and uploader, not the person who linked, pointing at the newer document', async () => {
     assignedTo('anna', 'editor')
 
-    const told = await notifyNewRevision({ ...link, changeSummary: 'Wand verschoben.\nTür neu.' })
+    expect(await notifyNewRevision({ ...link, changeSummary: 'Wand verschoben.\nTür neu.' })).toBe(0)
 
-    expect(told).toBe(2)
     const items = emitted()
     expect(items.map((item) => item.recipientUserId).sort()).toEqual(['anna', 'uploader'])
     for (const item of items) {
@@ -791,11 +806,11 @@ describe('notifyNewRevision — announced once', () => {
     expect(claimRevisionAnnouncement).not.toHaveBeenCalled()
   })
 
-  it('gives the claim back when the announcement fails, so the next settle tries again', async () => {
+  it('gives the claim back when an announcement no comparison waits for fails, so the next settle tries again', async () => {
     assignedTo('anna')
     vi.mocked(emitInboxItems).mockRejectedValue(new Error('db down'))
 
-    await expect(notifyNewRevision(link)).rejects.toThrow('db down')
+    await expect(notifyNewRevision({ ...link, actorUserId: null })).rejects.toThrow('db down')
     expect(releaseRevisionAnnouncement).toHaveBeenCalledWith({ organizationId: 'org-1', documentId: 'doc-b', anchorId: 'doc-a' })
   })
 })
@@ -825,5 +840,59 @@ describe('notifyNewRevision — the change list, and nothing the agent writes un
     await notifyNewRevision(link)
 
     expect(insertRevisionChanges).not.toHaveBeenCalled()
+  })
+})
+
+describe('notifyNewRevision — told after the comparison (ADR-0218)', () => {
+  it('writes no row while the comparison runs: it queues the comparison with what to tell, and a row without numbers for ten minutes later', async () => {
+    assignedTo('anna')
+    vi.mocked(insertJobIfAbsent).mockClear()
+    const now = Date.now()
+
+    await notifyNewRevision({ ...link, changeSummary: 'Wand verschoben.', previousUploaderIds: ['ben', null, 'ben'] })
+
+    const tell = { anchorId: 'doc-a', actorUserId: 'editor', versionId: null, previousUploaderIds: ['ben'], changeSummary: 'Wand verschoben.' }
+    expect(insertRevisionChanges).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ tell }) }), expect.anything())
+    const [told] = vi.mocked(insertJobIfAbsent).mock.calls[0]
+    expect(told).toMatchObject({ kind: 'revision_told', payload: { newerId: 'doc-b', olderId: 'doc-a', tell } })
+    expect((told.notBefore as Date).getTime() - now).toBeGreaterThanOrEqual(10 * 60_000 - 1000)
+  })
+
+  it('says it has not compared yet when the row goes out without numbers', async () => {
+    assignedTo('anna')
+
+    await notifyNewRevision(link)
+
+    expect(emitted()[0].payload).toMatchObject({ variant: 'not_compared' })
+  })
+
+  it('says what the comparison found, and tells the fire rating changes in a row of their own', async () => {
+    const { tellNewRevision } = await import('./revision-told')
+    assignedTo('anna')
+    const tell = { anchorId: 'doc-a', actorUserId: 'editor', versionId: null, previousUploaderIds: [], changeSummary: null }
+
+    expect(await tellNewRevision('org-1', 'doc-b', 'doc-a', tell, { changes: 4, guarded: 1 })).toBe(4)
+
+    const rows = emitted()
+    expect(rows.filter((row) => row.type === 'document.new_revision').map((row) => row.payload)).toEqual([
+      expect.objectContaining({ variant: 'compared_guarded', changes: 4, guarded: 1 }),
+      expect.objectContaining({ variant: 'compared_guarded', changes: 4, guarded: 1 }),
+    ])
+    const fire = rows.filter((row) => row.type === 'document.fire_rating_changed')
+    expect(fire.map((row) => row.recipientUserId).sort()).toEqual(['anna', 'uploader'])
+    for (const row of fire) expect(row).toMatchObject({ resourceId: 'doc-b', anchorId: 'doc-a', payload: { subject: 'Grundriss_B', guarded: 1 } })
+  })
+
+  it('says nothing changed when the comparison found nothing, and sends no fire rating row', async () => {
+    const { tellNewRevision } = await import('./revision-told')
+    assignedTo('anna')
+    const tell = { anchorId: 'doc-a', actorUserId: 'editor', versionId: null, previousUploaderIds: [], changeSummary: null }
+
+    await tellNewRevision('org-1', 'doc-b', 'doc-a', tell, { changes: 0, guarded: 0 })
+
+    expect(emitted().map((row) => [row.type, row.payload?.variant])).toEqual([
+      ['document.new_revision', 'compared_none'],
+      ['document.new_revision', 'compared_none'],
+    ])
   })
 })
