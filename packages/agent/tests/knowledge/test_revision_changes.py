@@ -12,6 +12,7 @@ from pypdfium2 import raw
 
 from agent.drawings import sheet_diff
 from agent.knowledge import revision_changes
+from agent.knowledge import revision_geometry
 from agent.knowledge import revision_items
 from agent.knowledge import revision_recheck
 
@@ -30,7 +31,7 @@ class Plan:
     door_at: float = 1.5
     origin: tuple[float, float] = (120.0, 120.0)
     scale: float = 1.0
-    redrawn: bool = False
+    crossed_by: int = 0
     axes_as_text: bool = True
     labels_as_text: bool = True
 
@@ -56,9 +57,8 @@ class Plan:
             (leaf[0] + 0.9 * unit, leaf[1] - 0.5 * unit),
             (leaf[0] + 0.9 * unit, leaf[1]),
         )
-        if self.redrawn:
-            for step in range(40):
-                page.line(*p(step * 0.35, 0), *p(14 - step * 0.35, 7))
+        for step in range(self.crossed_by):
+            page.line(*p(step * 0.35, 0), *p(14 - step * 0.35, 7))
         axes = (((x, -1.2), name) for x, name in ((0, "1"), (4.5, "2"), (9.0, "3"), (14.0, "4")))
         rows = (((-1.2, y), name) for y, name in ((0, "A"), (3.5, "B"), (7.0, "C")))
         for at, name in (*axes, *rows) if self.axes_as_text else ():
@@ -230,13 +230,22 @@ class TestTheTitleBlockIsTheDeclaredBlock:
 
 class TestAPageRedrawn:
     def test_a_page_past_the_changed_share_is_redrawn_and_lists_nothing(self):
-        page = one_page(Plan(), Plan(redrawn=True))
+        page = one_page(Plan(), Plan(crossed_by=40))
 
         assert page["state"] == "redrawn" and page["changes"] == []
         assert (
             page["reasons"][0]["reason"] == "redrawn"
-            and page["reasons"][0]["count"] > sheet_diff.MAX_CHANGED_SHARE * 100
+            and page["reasons"][0]["count"] > revision_changes.REDRAWN_SHARE * 100
         )
+
+    def test_a_page_a_question_still_compares_is_redrawn_for_the_change_list(self):
+        older, newer = Plan(), Plan(crossed_by=6)
+
+        page = one_page(older, newer)
+
+        assert page["state"] == "redrawn" and page["changes"] == []
+        assert revision_changes.REDRAWN_SHARE * 100 < page["reasons"][0]["count"] <= sheet_diff.MAX_CHANGED_SHARE * 100
+        assert revision_geometry.compare_pages(pdf(older), pdf(newer), 1) is not None
 
 
 class TestAMarkupDrawnOverThePdf:

@@ -233,8 +233,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Place an annotation on a document',
     description:
-      'Sets an annotation (page position or text range) with a body; returns its number. It is stored on the Fassung `versionId` ' +
-      'names (else the current one) and, when a newer Fassung is current, carried on to it at once; `kind` stays `defect` unless ' +
+      'Sets an annotation (page position or text range) with a body; returns its number. It is stored on the revision `versionId` ' +
+      'names (else the current one) and, when a newer revision is current, carried on to it at once; `kind` stays `defect` unless ' +
       'given. A check’s result is a ' +
       '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.',
     method: 'POST',
@@ -279,7 +279,7 @@ export const reviewOperations = [
     description:
       'Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. ' +
       '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes ' +
-      'back the move a new Fassung made on arrival.',
+      'back the move a new revision made on arrival.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,

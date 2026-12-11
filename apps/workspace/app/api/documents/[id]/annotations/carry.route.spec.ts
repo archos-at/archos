@@ -38,7 +38,10 @@ vi.mock('@/lib/inbox/service', () => ({
   resolveInboxItemsAnchoredOn: vi.fn().mockResolvedValue(1),
   markInboxItemsInertAnchoredOn: vi.fn().mockResolvedValue(1),
 }))
-vi.mock('@/lib/annotations/carry-place', () => ({ placeOnReplacement: vi.fn(async () => null) }))
+vi.mock('@/lib/annotations/carry-place', () => ({
+  placeOnReplacement: vi.fn(async () => null),
+  placeOnNewer: vi.fn(async () => new Map()),
+}))
 vi.mock('@/lib/annotations/carry-repository', () => ({ undoInPlace: vi.fn(async () => true), undoAcross: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
 vi.mock('@/lib/annotations/attention', async (original) => ({
@@ -592,9 +595,9 @@ describe('„Rückgängig“ on an Anmerkung a new Fassung carried', () => {
 
     const { annotations } = await listAnnotations('doc_a', run)
 
-    expect(annotations.map((mark) => [mark.carryPlace, mark.canUndoCarry])).toEqual([
-      ['unchecked', true],
-      [null, false],
+    expect(annotations.map((mark) => [mark.page, mark.carryPlace, mark.canUndoCarry])).toEqual([
+      [2, null, false],
+      [3, 'unchecked', true],
     ])
   })
 
