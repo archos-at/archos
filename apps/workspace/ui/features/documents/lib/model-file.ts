@@ -1,4 +1,4 @@
-import type { BimModelHeaderView } from '@/features/bim/model-view'
+import type { BimModelHeaderView } from '@/features/bim/model-handoff'
 import type { FileItem } from '../file-types'
 
 export function modelFile(model: BimModelHeaderView): FileItem {

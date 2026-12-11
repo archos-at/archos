@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { handModelView, parseModelView, pickStageModel, useProjectBimModels } from '@/features/bim/model-view'
+import { handModelView, parseModelView, pickStageModel, useProjectBimModels } from '@/features/bim/model-handoff'
 import type { FileItem } from '../file-types'
 import { modelFile } from '../lib/model-file'
 
