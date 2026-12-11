@@ -6,6 +6,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isLive, type MarkTally } from '@/lib/annotations/types'
+import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
@@ -20,6 +21,8 @@ import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool } from './use-plan-marks'
+import { usePlanChanges } from './use-plan-changes'
+import { useRevisionQuestion } from './link-question-line'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
 import { reviewFilesHref } from '../../lib/open-review'
@@ -158,6 +161,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     enabled: reviewEnabled,
     viewerUserId,
     revision: reviewRevision,
+    changeItems: false,
     piloti: {
       projectId: scope === 'officeShelf' ? null : projectId,
       fileName: file.filename,
@@ -217,13 +221,44 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     touch: layout.device !== 'pointer',
     measures: measuresOn(layout.device),
   })
+  const hideDetails = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
+  const changes = usePlanChanges({
+    documentId: file.id,
+    review,
+    look: plan.look,
+    replaced: replacedBy !== null,
+    beforeOpen: hideDetails,
+  })
+  const { close: closeChanges, stepBack: changesStepBack } = changes
+  useEffect(() => {
+    if (detailsOpen) closeChanges()
+  }, [detailsOpen, closeChanges])
+  const { refresh: refreshChanges } = review.revisionChanges
+  const linked = useCallback(() => void refreshChanges().catch(() => {}), [refreshChanges])
+  const linkQuestion = useRevisionQuestion({
+    documentId: file.id,
+    enabled: reviewEnabled && review.load === 'ready' && review.canAnnotate,
+    onLinked: linked,
+  })
+  const { setDraft: placeDraft } = review
+  const annotateChange = useCallback(
+    (change: ChangeView) => {
+      closeChanges()
+      const box = change.newerBox
+      placeDraft({ page: change.page, shape: 'region', x: box.x, y: box.y, w: box.w, h: box.h, body: change.words })
+    },
+    [closeChanges, placeDraft]
+  )
   const { bring, stepBack: planStepBack } = plan
   const { stepBack: modelStepBack, openTool } = model
   const stepBack = useCallback((): boolean => {
-    if (!focusInDetails()) return isModel ? modelStepBack() : planStepBack()
-    closeDetails()
-    return true
-  }, [closeDetails, focusInDetails, isModel, modelStepBack, planStepBack])
+    if (focusInDetails()) {
+      closeDetails()
+      return true
+    }
+    if (isModel) return modelStepBack()
+    return planStepBack() || changesStepBack()
+  }, [closeDetails, focusInDetails, isModel, modelStepBack, planStepBack, changesStepBack])
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -394,6 +429,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     calibration,
     plan,
+    changes,
+    annotateChange,
+    linkQuestion,
     planTools,
     toolInHand,
     showMark,

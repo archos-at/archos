@@ -6,25 +6,15 @@ import { listBatchDocuments } from '@/lib/upload-batches/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
-import type { RevisionQuestionAnswerInput } from './document-wire'
+import type { RevisionQuestion, RevisionQuestionAnswerInput, RevisionQuestionPair } from './document-wire'
 import { hasPassedScreening, type DocumentReader } from './document-reader'
-import type { RevisionBasis, RevisionLinks } from './revision-links'
+import type { RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
 import { setRevisionLink } from './revision-service'
 
 export const REVISION_QUESTION_MAX_SHEETS = 40
 
-export interface RevisionQuestionPair {
-  newerId: string
-  olderId: string
-}
-
-export interface RevisionQuestion {
-  older: { id: string; filename: string }
-  basis: RevisionBasis
-  reason: string
-  sheets: RevisionQuestionPair[]
-}
+export type { RevisionQuestion, RevisionQuestionPair }
 
 export interface RevisionQuestionAnswer {
   answer: RevisionQuestionAnswerInput['answer']

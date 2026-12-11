@@ -45,6 +45,7 @@ export type PostHogEvent =
   | 'document_preview_failed'
   | 'document_page_painted'
   | 'revision_compared'
+  | 'revision_change_opened'
   | 'ifc_model_opened'
   | 'ifc_model_load_failed'
   | 'ifc_model_load_stopped'

@@ -35,6 +35,7 @@ import { searchExport } from './search-export'
 import { roomListExport } from './room-list-export'
 import { uploadBatches } from './upload-batches'
 import { references } from './references'
+import { documentChanges } from './document-changes'
 import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
@@ -91,6 +92,7 @@ export const en = {
   roomListExport,
   uploadBatches,
   references,
+  documentChanges,
   projectIntake,
   intakeProfileStep,
   intakeQuestionsStep,

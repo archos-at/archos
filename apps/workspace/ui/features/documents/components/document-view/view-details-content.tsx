@@ -34,6 +34,7 @@ import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-threa
 import { RevisionCompareRow } from '../revision-compare-row'
 import { isFindable } from '../../lib/in-flight-wording'
 import type { DocumentViewState } from './use-document-view-state'
+import { ChangesRow } from './change-panel'
 
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
@@ -82,6 +83,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               </div>
               {projectId && !mailThread && <MailProvenanceRow key={file.id} projectId={projectId} documentId={file.id} />}
               {!mailThread && <RevisionCompareRow key={`compare-${file.id}`} file={file} className="mb-4 rounded-control border px-3" />}
+              {reviewEnabled && <ChangesRow changes={state.changes} className="mb-4 rounded-control border px-3" />}
               {detailsLead && <div className="mb-5" data-testid="file-preview-details-lead">{detailsLead}</div>}
               {hasOwnershipBlock && (
               <div className="mb-5 flex flex-col gap-3">

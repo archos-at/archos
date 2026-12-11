@@ -13,6 +13,9 @@ import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools } from './plan-tools'
+import { ChangeMarks } from './change-marks'
+import { IndexChip } from './index-chip'
+import { LinkQuestionLine } from './link-question-line'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { ModelView } from './ifc-viewers'
@@ -104,7 +107,7 @@ function PlanContent({
 }
 
 function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
-  const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
+  const { actions, calibration, changes, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
   const [viewPage, setViewPage] = useState(1)
   const marks: PlanLayerProps = {
     review,
@@ -115,6 +118,9 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     meetingBlock: meeting.cardBlock,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
+  const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
+  const marksInert = state.toolInHand !== null || review.draft !== null
+  const revisionFacts = review.revisionChanges.changes?.revision ?? null
   if (!state.wellSeen) return <PageMock skeleton />
   return (
     <>
@@ -142,11 +148,27 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         onFindSimilar={state.findSimilar}
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
-        pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
+        pageOverlay={
+          interactive
+            ? (page) => (
+                <>
+                  <ChangeMarks page={page} changes={changes} revision={revisionFacts} inert={marksInert} />
+                  <PlanPageLayer page={page} calibration={calibration} {...marks} />
+                </>
+              )
+            : undefined
+        }
+        stageCorner={
+          interactive ? (
+            <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+          ) : undefined
+        }
         toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
         stageHead={
-          state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
+          measuring ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} />
+          ) : interactive && state.linkQuestion.question ? (
+            <LinkQuestionLine state={state.linkQuestion} />
           ) : undefined
         }
         className="size-full"

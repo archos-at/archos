@@ -71,9 +71,12 @@ export function useDocumentReview(
     revision,
     inbox = inboxClient,
     askOnCanvas = true,
+    changeItems = true,
   }: {
     enabled: boolean
     askOnCanvas?: boolean
+    /** False where the change list and its marks show what a Fassung changed, so its items of kind change leave the pins, the list and the counts. */
+    changeItems?: boolean
     transport?: RoomTransport
     inbox?: InboxClient
     piloti?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
@@ -294,16 +297,15 @@ export function useDocumentReview(
     [documentId, guard, replace, write, holdOn, undoDecision]
   )
 
-  const everyAnnotation = useMemo(
-    () =>
-      held.size === 0
-        ? stored
-        : stored.map((annotation) => {
-            const decision = held.get(annotation.id)
-            return decision ? { ...annotation, status: decision.status } : annotation
-          }),
-    [stored, held]
-  )
+  const everyAnnotation = useMemo(() => {
+    const kept = changeItems ? stored : stored.filter((annotation) => annotation.kind !== 'change')
+    return held.size === 0
+      ? kept
+      : kept.map((annotation) => {
+          const decision = held.get(annotation.id)
+          return decision ? { ...annotation, status: decision.status } : annotation
+        })
+  }, [stored, held, changeItems])
   const annotations = useMemo(
     () => revisions.items(meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
     [everyAnnotation, meeting.hiding, meeting.shows, revisions]
@@ -396,6 +398,16 @@ export function useDocumentReview(
       if (annotation.documentId !== documentId || after.documentId !== documentId) {
         await Promise.all([fetchList().catch(() => undefined), fetchCarried()])
       }
+      return after
+    },
+    [documentId, guard, write, replace, fetchList, fetchCarried]
+  )
+
+  const undoCarry = useCallback(
+    async (annotation: Pick<AnnotationView, 'id' | 'documentId'>) => {
+      const after = await guard(() => updateAnnotation(annotation.documentId, annotation.id, { undoCarry: true }, write))
+      if (after.documentId === documentId) replace(after)
+      else await Promise.all([fetchList().catch(() => undefined), fetchCarried()])
       return after
     },
     [documentId, guard, write, replace, fetchList, fetchCarried]
@@ -558,6 +570,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
+      undoCarry,
       carryAll,
       resolveCarried,
       unread,
@@ -612,6 +625,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
+      undoCarry,
       carryAll,
       resolveCarried,
       unread,

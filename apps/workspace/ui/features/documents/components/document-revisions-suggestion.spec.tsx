@@ -4,7 +4,7 @@ import { act, screen, waitFor } from '@/test-utils'
 import { toast } from 'sonner'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { requestRevisionLink } from '../lib/revision-request'
-import { answer, copy, facts, fileFixture, fill, ref, renderSection } from './document-revisions.fixtures'
+import { answer, copy, facts, fileFixture, fill, ref, renderOpen, renderSection, toggle } from './document-revisions.fixtures'
 
 vi.mock('../lib/revision-request', () => ({
   requestRevisionLink: vi.fn(),
@@ -35,19 +35,25 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
   const confirmLabel = copy.preview.revision.confirm
   const dismissLabel = copy.preview.revision.dismiss
 
+  it('waits closed: the plan asks whether it is a new Fassung, so Details do not open themselves for it', async () => {
+    renderSection({ file: suggested('name') })
+
+    expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('names the older document and says what the suggestion rests on', async () => {
-    const { unmount } = renderSection({ file: suggested('name') })
+    const { unmount } = await renderOpen({ file: suggested('name') })
     const card = await screen.findByTestId('revision-suggestion')
     expect(card).toHaveTextContent(fill(copy.preview.revision.suggestion, { name: 'Grundriss_B.pdf' }))
     expect(card).toHaveTextContent(copy.preview.revision.basisName)
     unmount()
 
-    renderSection({ file: suggested('title_block') })
+    await renderOpen({ file: suggested('title_block') })
     expect(await screen.findByTestId('revision-suggestion')).toHaveTextContent(copy.preview.revision.basisTitleBlock)
   })
 
   it('says the agent read both documents when the basis is the content, and adds its reason', async () => {
-    renderSection({ file: suggested('content', 'Gleicher Grundriss, neue Maße.') })
+    await renderOpen({ file: suggested('content', 'Gleicher Grundriss, neue Maße.') })
 
     const card = await screen.findByTestId('revision-suggestion')
     expect(card).toHaveTextContent(`${copy.preview.revision.basisContent} Gleicher Grundriss, neue Maße.`)
@@ -60,7 +66,7 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
     const olderFacts = facts({ supersededBy: ref('doc_1', 'Grundriss_C.pdf') })
     vi.mocked(requestRevisionLink).mockResolvedValueOnce(answer(returned, olderFacts))
     const onRevisionChanged = vi.fn()
-    renderSection({ file: suggested('name'), canManage: true, onRevisionChanged })
+    await renderOpen({ file: suggested('name'), canManage: true, onRevisionChanged })
 
     await user.click(await screen.findByRole('button', { name: confirmLabel }))
 
@@ -74,7 +80,7 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
   it('dismisses with linked=false and leaves the document’s own Fassung, without the suggestion', async () => {
     const user = userEvent.setup()
     vi.mocked(requestRevisionLink).mockResolvedValueOnce(answer(EMPTY_REVISION_LINKS))
-    renderSection({ file: suggested('name'), canManage: true })
+    await renderOpen({ file: suggested('name'), canManage: true })
 
     await user.click(await screen.findByRole('button', { name: dismissLabel }))
 
@@ -87,7 +93,7 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
     const user = userEvent.setup()
     const pending = deferred<ReturnType<typeof answer>>()
     vi.mocked(requestRevisionLink).mockReturnValueOnce(pending.promise)
-    renderSection({ file: suggested('name'), canManage: true })
+    await renderOpen({ file: suggested('name'), canManage: true })
 
     await user.click(await screen.findByRole('button', { name: confirmLabel }))
 
@@ -99,7 +105,7 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
   it('reports a refused request with a toast and keeps the suggestion for another try', async () => {
     const user = userEvent.setup()
     vi.mocked(requestRevisionLink).mockRejectedValueOnce(new Error('409 conflict'))
-    renderSection({ file: suggested('name'), canManage: true })
+    await renderOpen({ file: suggested('name'), canManage: true })
 
     await user.click(await screen.findByRole('button', { name: confirmLabel }))
 
@@ -109,7 +115,7 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
   })
 
   it('shows neither answer, but says who may answer, to a reader who may not manage the folder', async () => {
-    renderSection({ file: suggested('name'), canManage: false })
+    await renderOpen({ file: suggested('name'), canManage: false })
 
     await screen.findByTestId('revision-suggestion')
     expect(screen.queryByRole('button', { name: confirmLabel })).toBeNull()

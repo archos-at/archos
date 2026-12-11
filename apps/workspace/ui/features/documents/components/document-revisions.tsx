@@ -168,7 +168,6 @@ export function DocumentRevisions({
   const lifecycle = listing?.lifecycle ?? 'active'
 
   const attention =
-    suggestion !== null ||
     supersededBy !== null ||
     (viewer !== undefined && listing !== null && lifecycleNeedsReader(newest, lifecycle, viewer))
   const [open, setOpen] = useState(attention)
