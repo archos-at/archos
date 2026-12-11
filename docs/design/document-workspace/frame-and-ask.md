@@ -36,7 +36,8 @@ it as the page; a chat card or a citation opens it beside the chat. The sidebar
 is the same view, narrower. A source of an answer (its chip, a look's crop, a
 page place in a work list) that is a project document opens the same view at
 the cited page and region: beside the chat when there is one, else in the
-dialog host. A law text of the base knowledge keeps its reader: it is a file of
+dialog host. The view zooms to the region as it does to an answer's letter, and
+marks it in the green of a look's crop, so it reads at a 320 px plan too. A law text of the base knowledge keeps its reader: it is a file of
 the platform's corpus, addressed by name, not an office document the view can
 open. A place on an earlier Fassung, a measured line and a session file keep the
 dialog until the view draws them. A source the reader may not open is refused by

@@ -4,7 +4,18 @@ import { answersShownOn, forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } f
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
-import { planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
+import { citedFocus, planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
+
+describe('citedFocus', () => {
+  it('fits every region a citation marks on its page, centred on them', () => {
+    const focus = citedFocus(2, [{ box: [0.1, 0.2, 0.2, 0.3] }, { box: [0.4, 0.1, 0.5, 0.25] }], 'cited:k')
+    expect(focus).toEqual({ page: 2, x: 0.3, y: 0.2, key: 'cited:k', box: [0.1, 0.1, 0.5, 0.3] })
+  })
+
+  it('has nothing to fit without a region', () => {
+    expect(citedFocus(1, [], 'cited:k')).toBeNull()
+  })
+})
 
 const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:00:00Z') =>
   answerMessage(
