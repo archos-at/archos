@@ -12,3 +12,7 @@ fixes:
   - >
     An Anmerkung saved just as you move to another document stays on its own
     document instead of appearing, selected, on the next one.
+  - >
+    When someone starts a meeting, ends it or marks who is present, every other
+    screen on the sheet now follows at once, so a guest marked present hides the
+    office-only Anmerkungen there too.

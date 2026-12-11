@@ -131,28 +131,31 @@ export function useReviewMeeting({
     (next: DocumentMeetingResponse['meeting']) => {
       outdateReads()
       setHeld((was) => (was?.documentId === documentId ? { documentId, response: { ...was.response, meeting: next } } : was))
+      return read().catch(() => {})
     },
-    [documentId, outdateReads]
+    [documentId, outdateReads, read]
   )
 
   const proposal = useCallback(() => readMeetingProposal(documentId), [documentId])
   const start = useCallback(
-    async (input: StartMeetingRequest) => keepMeeting(await startMeeting(documentId, input, { peerId })),
+    async (input: StartMeetingRequest) => {
+      void keepMeeting(await startMeeting(documentId, input, { peerId }))
+    },
     [documentId, peerId, keepMeeting]
   )
   const setPresent = useCallback(
-    async (present: readonly string[]) => keepMeeting(await changeMeeting(documentId, { present: [...present] }, { peerId })),
+    async (present: readonly string[]) => {
+      void keepMeeting(await changeMeeting(documentId, { present: [...present] }, { peerId }))
+    },
     [documentId, peerId, keepMeeting]
   )
   const end = useCallback(async () => {
     await changeMeeting(documentId, { end: true }, { peerId })
-    keepMeeting(null)
-    await read().catch(() => {})
-  }, [documentId, peerId, keepMeeting, read])
+    await keepMeeting(null)
+  }, [documentId, peerId, keepMeeting])
   const record = useCallback(
     async (input: RecordItemRequest) => {
       const recorded = await recordItem(documentId, input, { peerId })
-      outdateReads()
       setHeld((was) =>
         was?.documentId === documentId
           ? {
@@ -164,10 +167,11 @@ export function useReviewMeeting({
             }
           : was
       )
+      void read().catch(() => {})
       await afterItems().catch(() => {})
       return recorded
     },
-    [documentId, peerId, afterItems, outdateReads]
+    [documentId, peerId, afterItems, read]
   )
 
   const byItem = useMemo(() => new Map((records ?? []).map((row) => [row.annotationId, row])), [records])

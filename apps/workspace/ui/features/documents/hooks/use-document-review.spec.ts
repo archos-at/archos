@@ -26,6 +26,25 @@ const OUTSIDER_PRESENT = {
   proposal: null,
 }
 
+const ABSENT_OUTSIDER = {
+  ...OUTSIDER_PRESENT.meeting,
+  people: OUTSIDER_PRESENT.meeting.people.map((person) => ({ ...person, present: false })),
+}
+
+const ANNAS_RECORD = {
+  meetingId: 'meeting_1',
+  annotationId: 'office',
+  documentId: 'doc_1',
+  decision: 'Bleibt so.',
+  assigneeId: null,
+  assigneeName: null,
+  dueOn: null,
+  closed: false,
+  recordedBy: 'user_anna',
+  recordedAt: '2026-12-11T09:30:00.000Z',
+  day: '2026-12-11',
+}
+
 describe('the review', () => {
   it("never draws a mark of the document left behind: a re-read that answers after the switch lands nowhere", async () => {
     let release: () => void = () => {}
@@ -234,7 +253,7 @@ describe('the review', () => {
   })
 
   it('keeps an outsider marked present though a read sent before the change answers after it', async () => {
-    const running = { ...OUTSIDER_PRESENT.meeting, people: [{ ...OUTSIDER_PRESENT.meeting.people[0], present: false }] }
+    let meeting = ABSENT_OUTSIDER
     let answerRead: (() => void) | null = null
     let reads = 0
     server.use(
@@ -246,10 +265,14 @@ describe('the review', () => {
       ),
       http.get('/api/documents/:id/review/meeting', async () => {
         reads += 1
-        if (reads > 1) await new Promise<void>((resolve) => (answerRead = resolve))
-        return HttpResponse.json({ meeting: running, records: [], minutes: [], proposal: null })
+        const served = meeting
+        if (reads === 2) await new Promise<void>((resolve) => (answerRead = resolve))
+        return HttpResponse.json({ meeting: served, records: [], minutes: [], proposal: null })
       }),
-      http.patch('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting: OUTSIDER_PRESENT.meeting }))
+      http.patch('/api/documents/:id/review/meeting', () => {
+        meeting = OUTSIDER_PRESENT.meeting
+        return HttpResponse.json({ meeting })
+      })
     )
     const room = scriptedRoom()
     const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
@@ -266,6 +289,64 @@ describe('the review', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
     expect(result.current.meeting.hiding).toBe(true)
+    expect(result.current.annotations).toEqual([])
+  })
+
+  it("shows a colleague's record that came in just before my own change to the meeting", async () => {
+    const running = { ...OUTSIDER_PRESENT.meeting, people: [] }
+    let records: unknown[] = []
+    let answerRead: (() => void) | null = null
+    let reads = 0
+    server.use(
+      http.get('/api/documents/:id/annotations', () =>
+        HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
+      ),
+      http.get('/api/documents/:id/annotations/:annotationId', () =>
+        HttpResponse.json({ annotation: view({ id: 'office', documentId: 'doc_1' }) })
+      ),
+      http.get('/api/documents/:id/review/meeting', async () => {
+        reads += 1
+        const served = records
+        if (reads === 2) await new Promise<void>((resolve) => (answerRead = resolve))
+        return HttpResponse.json({ meeting: running, records: served, minutes: [], proposal: null })
+      }),
+      http.patch('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting: running }))
+    )
+    const room = scriptedRoom()
+    const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
+    await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office']))
+
+    records = [ANNAS_RECORD]
+    room.send({
+      kind: 'event',
+      event: { kind: 'annotations.changed', annotationIds: ['office'], change: 'updated', actor: { ...ANNA } },
+    })
+    await waitFor(() => expect(answerRead).not.toBeNull())
+    await act(() => result.current.meeting.setPresent([]))
+    act(() => answerRead?.())
+
+    await waitFor(() => expect(result.current.meeting.recordOf('office')?.decision).toBe('Bleibt so.'))
+  })
+
+  it('reads the meeting again when a colleague changes it, so an outsider they mark present hides office-only marks here too', async () => {
+    let meeting = ABSENT_OUTSIDER
+    server.use(
+      http.get('/api/documents/:id/annotations', () =>
+        HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
+      ),
+      http.get('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting, records: [], minutes: [], proposal: null }))
+    )
+    const room = scriptedRoom()
+    const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
+    await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office']))
+
+    meeting = OUTSIDER_PRESENT.meeting
+    room.send({
+      kind: 'event',
+      event: { kind: 'annotations.changed', annotationIds: [], change: 'updated', actor: { ...ANNA } },
+    })
+
+    await waitFor(() => expect(result.current.meeting.hiding).toBe(true))
     expect(result.current.annotations).toEqual([])
   })
 
