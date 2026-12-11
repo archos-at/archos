@@ -220,6 +220,46 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
     await dropKept()
   })
 
+  const someoneWaits = async () => {
+    const rows = await inOrg(() =>
+      db.execute<{ n: number }>(sql`
+        select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
+        where not l.granted and a.datname = current_database() and a.query ilike '%revision_c%'`)
+    )
+    return Number(Array.from(rows)[0]?.n ?? 0) > 0
+  }
+
+  it('keeps the link a backfill sets while a run of the same pair waits for it, by moving the change past the engine’s places', async () => {
+    await save(change(0, 0.1))
+    let linked: () => void = () => {}
+    let release: () => void = () => {}
+    const isLinked = new Promise<void>((resolve) => (linked = resolve))
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const backfill = inOrg(() =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`select id from revision_comparisons where id = ${ids.comparison}::uuid for update`)
+        await tx.execute(sql`
+          update revision_changes set from_annotation_id = ${ids.annotation}::uuid
+          where comparison_id = ${ids.comparison}::uuid and found_at = 0`)
+        linked()
+        await gate
+      })
+    )
+    await isLinked
+    const rerun = save(change(0, 0.4))
+    for (let tries = 0; tries < 200 && !(await someoneWaits()); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+    release()
+    await Promise.all([backfill, rerun])
+
+    expect(await held()).toEqual([
+      [0, 0.4, null],
+      [MAX_CHANGES_PER_PAGE, 0.1, ids.annotation],
+    ])
+    await dropKept()
+  })
+
   it('lists every change of a page: a full page of the engine’s and the ones kept past it', async () => {
     await save(...Array.from({ length: MAX_CHANGES_PER_PAGE }, (_, at) => change(at, 0.01 + at / 1000)))
     await keptFrom(MAX_CHANGES_PER_PAGE + 3, 'Brüstung 90 → 100 cm')

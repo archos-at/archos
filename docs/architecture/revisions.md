@@ -727,10 +727,11 @@ no switch and no model: the comparison is geometry only, from the two files.
    revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
    `not_found`); or `failed`, with its reasons (`scanned`, `axes_unread`,
    `page_size`, `few_shared`, `points_apart`, `too_heavy`, …). A page past 15 %
-   changed (`revision_changes.REDRAWN_SHARE`) is `too_different` („eher neu
-   gezeichnet“); a question about two plans still compares up to 35 %; a sheet with no sheet before it is
-   `page_missing`. Up to 400 changes per page are listed; the rest are counted
-   (`left_out`).
+   changed (`revision_changes.REDRAWN_SHARE`) is `too_different`, and the page
+   says how much changed and that it is too much to tell a change from a new
+   drawing; a question about two plans still compares up to 35 %. A sheet with
+   no sheet before it is `page_missing`. Up to 400 changes per page are listed;
+   the rest are counted (`left_out`).
 4. **Kept.** One `revision_comparisons` row per page pair holds that answer,
    with its `older_page` and `declared` block, and each change of an aligned
    page is one `revision_changes` row: its kind, guard, area, words (by rule,
@@ -748,10 +749,10 @@ no switch and no model: the comparison is geometry only, from the two files.
    engine answers the same on a retry, the only rerun of an aligned pair, so
    this stays rare. The rerun and the backfill's copy lock the pair's
    comparison row first, so neither writes over a link the other just set.
-   Until the review panel
-   reads these rows, each change is also written as an item, shared with every
-   guest of the round, numbered after the highest number the sheet's earlier
-   documents gave (`sheetNumberFloor`), and written once (`found_in`,
+   Until the review panel reads these rows, each change is also written as an
+   item, shared with every guest of the round, numbered after the highest
+   number the sheet's earlier documents gave (`sheetNumberFloor`), and written
+   once (`found_in`,
    `found_at`, or a place an Anmerkung's change holds in `revision_changes`,
    `writtenFindings`), whatever reruns.
 5. **A failed page.** The panel says why and that nothing is listed or pinned.
