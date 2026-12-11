@@ -2934,6 +2934,7 @@
    "project-intake-start",
    "project-root-sort-get",
    "document-revision-list",
+   "document-rooms-list",
    "conversation-list"
   ],
   "ungelesene Nachrichten im Eingang": [
