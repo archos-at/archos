@@ -307,6 +307,11 @@ The crop and the text go in as content, never as instructions.
 letters, A, B, C, in the order it cites them, for that message only, and the view
 zooms to them. They stay with the message when the chat is reopened.
 `canvas__highlight` gains a kept form for this; its six-second pointing stays.
+The frame a question asked about stays on the plan with that answer's letters,
+dashed in neutral ink, while the answer streams and after, until Escape, a new
+frame or a new question; the next question carries no frame unless the person
+frames again. The sent message does not keep its frame yet, so a reopened chat
+shows the letters without it.
 Sources are a line of names, each opening where it was read („OIB-Richtlinie 3,
 Punkt 9.1.1 · A-101, Index C“).
 

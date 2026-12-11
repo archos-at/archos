@@ -39,3 +39,9 @@ export function askFrameOn(documentId: string): AskFrame | null {
   const { frame } = useAskFrame.getState()
   return frame?.documentId === documentId ? frame : null
 }
+
+export function takeAskFrame(documentId: string): AskFrame | null {
+  const frame = askFrameOn(documentId)
+  if (frame) useAskFrame.setState({ frame: null })
+  return frame
+}

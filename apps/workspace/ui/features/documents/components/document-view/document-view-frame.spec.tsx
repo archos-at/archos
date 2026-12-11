@@ -3,7 +3,11 @@ import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
-import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
+import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { askFrameOn, dropAskFrame, takeAskFrame } from '@/features/chat/ask-frame'
+import { keepAskedArea, useAskedArea } from '@/features/chat/asked-area'
+import { useChatStore } from '@/features/chat/store'
+import { answerMessage } from '@/shared/cards/answer-places.fixtures'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { DocumentView } from './document-view'
@@ -82,6 +86,9 @@ beforeEach(() => {
   vi.mocked(capturePosthog).mockClear()
   toast.error.mockClear()
   dropAskFrame()
+  useAskedArea.setState({ area: null })
+  useAnswerOnPlan.setState({ picked: null, pointed: null })
+  useChatStore.setState({ currentConversation: null })
   useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false })
 })
 afterEach(() => {
@@ -149,11 +156,14 @@ describe('a frame on the paper (decision 8)', () => {
 
     expect(nav.push).not.toHaveBeenCalled()
     expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
-    expect(await screen.findByTestId('plan-frame-asked')).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Frame for the next question' })).toHaveAttribute(
+      'data-testid',
+      'plan-frame-held'
+    )
 
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(askFrameOn('doc-1')).toBeNull()
-    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+    expect(screen.queryByTestId('plan-frame-held')).toBeNull()
   })
 
   it('takes Enter for „Ask", and Escape lays an offered frame down as abandoned', async () => {
@@ -240,6 +250,106 @@ describe('a frame on the paper (decision 8)', () => {
     expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
     expect(screen.getByTestId('plan-tool-ask')).toHaveAttribute('aria-pressed', 'false')
     expect(framed('asked')).toHaveLength(1)
+  })
+})
+
+describe('the frame a sent question asked about, kept with its answer', () => {
+  const FRAMED = { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 }
+  const question = (id: string) => answerMessage(id, [], 'user')
+  const answer = (id: string) => answerMessage(id, [])
+  const conversation = (id: string, messages: ReturnType<typeof answerMessage>[]) => ({ id, messages }) as never
+
+  function besideTheChat(messages: ReturnType<typeof answerMessage>[]) {
+    serve()
+    useChatStore.setState({ currentConversation: conversation('conv-1', messages) })
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside' }))
+  }
+
+  async function askAndSend(questionId: string) {
+    await drawFrame([100, 200], [400, 300])
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }))
+    await screen.findByTestId('plan-frame-held')
+    act(() => keepAskedArea(questionId, takeAskFrame('doc-1')))
+  }
+
+  it('stays on the plan once the question is sent, while the answer comes and after it is there', async () => {
+    besideTheChat([question('q-1')])
+    await askAndSend('q-1')
+
+    expect(askFrameOn('doc-1')).toBeNull()
+    expect(screen.queryByTestId('plan-frame-held')).toBeNull()
+    const asked = await screen.findByRole('img', { name: 'Frame of the question asked' })
+    expect(asked).toHaveAttribute('data-testid', 'plan-frame-asked')
+    expect(asked.className).toContain('border-dashed')
+
+    act(() => useChatStore.setState({ currentConversation: conversation('conv-1', [question('q-1'), answer('a-1')]) }))
+    expect(screen.getByTestId('plan-frame-asked')).toBeInTheDocument()
+  })
+
+  it('goes with Escape, as the last step back', async () => {
+    besideTheChat([question('q-1')])
+    await askAndSend('q-1')
+    await screen.findByTestId('plan-frame-asked')
+
+    fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+    expect(useAskedArea.getState().area).toBeNull()
+  })
+
+  it('goes when a new frame is drawn, which is then the only frame on the plan', async () => {
+    besideTheChat([question('q-1')])
+    await askAndSend('q-1')
+    await screen.findByTestId('plan-frame-asked')
+
+    await drawFrame([500, 500], [700, 700])
+    await screen.findByTestId('plan-frame-offer')
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+    expect(useAskedArea.getState().area).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByTestId('plan-frame-held')).toBeInTheDocument()
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+  })
+
+  it('goes when a new question is asked without a frame', async () => {
+    besideTheChat([question('q-1'), question('q-2')])
+    await askAndSend('q-1')
+    await screen.findByTestId('plan-frame-asked')
+
+    act(() => keepAskedArea('q-2', takeAskFrame('doc-1')))
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+  })
+
+  it("stands only with its own turn's places: not beside an older answer picked, nor in another conversation", async () => {
+    besideTheChat([answer('a-0'), question('q-1')])
+    await askAndSend('q-1')
+    await screen.findByTestId('plan-frame-asked')
+
+    act(() => useAnswerOnPlan.setState({ picked: 'a-0' }))
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+    act(() => useAnswerOnPlan.setState({ picked: null }))
+    expect(screen.getByTestId('plan-frame-asked')).toBeInTheDocument()
+
+    act(() => useChatStore.setState({ currentConversation: conversation('conv-2', [question('q-9')]) }))
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+  })
+
+  it('never draws the area asked about another document, nor on the page with no chat beside it', async () => {
+    serve()
+    useChatStore.setState({ currentConversation: conversation('conv-1', [question('q-1')]) })
+    useAskedArea.setState({ area: { documentId: 'doc-2', region: FRAMED, questionId: 'q-1' } })
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    const beside = render(view({ placement: 'beside' }))
+    await screen.findByTestId('plan-frame-layer-1')
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
+    beside.unmount()
+
+    useAskedArea.setState({ area: { documentId: 'doc-1', region: FRAMED, questionId: 'q-1' } })
+    useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false })
+    render(view())
+    await screen.findByTestId('plan-frame-layer-1')
+    expect(screen.queryByTestId('plan-frame-asked')).toBeNull()
   })
 })
 

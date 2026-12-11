@@ -715,8 +715,11 @@ another PDF a drag that starts on text still selects it. „Anmerkung" sets a
 region draft there. „Fragen" hands the frame to the chat
 (`features/chat/ask-frame.ts`): beside the chat it is held for the next
 question, which the review's focus provider (`reviewFocusOf`, frame before draft
-before selected pin) puts on the wire as `focus_region`, and the send lets it go
-(`openAgentTurn`); on the page `askInDocumentConversation`
+before selected pin) puts on the wire as `focus_region`. The send (`openAgentTurn`)
+takes it, so the next question carries none, and keeps it as that question's
+asked area (`features/chat/asked-area.ts`): `PlanFrameLayer` draws it beside the
+chat while the current conversation holds the question and no older answer is
+picked, until Escape (`dropHeld`), a new frame or the next question. On the page `askInDocumentConversation`
 (`lib/ask-in-document.ts`) opens the person's document conversation
 (`POST /api/documents/{id}/thread`), holds the frame once it has one, and moves
 the view beside it; a refusal (403, no `project:chat`) is told and holds

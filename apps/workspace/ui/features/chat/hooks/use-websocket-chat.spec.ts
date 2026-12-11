@@ -96,7 +96,8 @@ import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocke
 import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-restoring'
 import type { ChatMessage, Conversation } from '../types'
 import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
-import { askFrameOn, holdAskFrame } from '../ask-frame'
+import { askFrameOn, dropAskFrame, holdAskFrame } from '../ask-frame'
+import { useAskedArea } from '../asked-area'
 
 const conversationOf = (id: string, messages: ChatMessage[] = []): Conversation => ({
   id,
@@ -172,6 +173,8 @@ beforeEach(() => {
     composerDrafts: {},
     composerSubject: null,
   })
+  dropAskFrame()
+  useAskedArea.setState({ area: null })
 })
 afterEach(() => vi.useRealTimers())
 
@@ -248,7 +251,7 @@ describe('a question', () => {
     expect(sentOf('user_message')[1]).not.toHaveProperty('focus_region')
   })
 
-  it('sends a frame asked about with one question, and the next question goes without it', () => {
+  it("sends a frame asked about with one question, keeps it as that question's area, and the next question goes without it", () => {
     const { result } = open(conversationOf(CONVERSATION))
     holdAskFrame('doc-1', { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 })
     const withdraw = registerCanvasFocusProvider(() => {
@@ -270,11 +273,52 @@ describe('a question', () => {
     expect(sentOf('user_message')[0]).toMatchObject({
       focus_region: focusRegionOf({ page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }),
     })
+    const questionId = sentOf('user_message')[0]!.message_id as string
     expect(askFrameOn('doc-1')).toBeNull()
+    expect(useAskedArea.getState().area).toEqual({
+      documentId: 'doc-1',
+      region: { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 },
+      questionId,
+    })
 
-    deliver(retarget(answered, CONVERSATION, sentOf('user_message')[0]!.message_id as string).slice(0, 1))
+    deliver(retarget(answered, CONVERSATION, questionId).slice(0, 1))
+    expect(useAskedArea.getState().area?.questionId).toBe(questionId)
     act(() => void result.current.sendMessage('Und sonst?'))
     expect(sentOf('user_message')[1]).not.toHaveProperty('focus_region')
+    expect(useAskedArea.getState().area).toBeNull()
+    withdraw()
+  })
+
+  it('asks a turn from a thread about its own region, and leaves a frame held for the composer where it is', () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    const held = { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }
+    holdAskFrame('doc-1', held)
+    const withdraw = registerCanvasFocusProvider(() => ({
+      documentId: 'doc-1',
+      fileName: 'Grundriss.pdf',
+      versionId: null,
+      versionState: null,
+      shelf: 'project',
+      region: held,
+      replyInThread: false,
+    }))
+    const thread = {
+      documentId: 'doc-1',
+      fileName: 'Grundriss.pdf',
+      versionId: null,
+      versionState: null,
+      shelf: 'project' as const,
+      region: { page: 2, x: 0.5, y: 0.5, w: 0.1, h: 0.1, annotation_id: 'mark-1' },
+      replyInThread: true,
+    }
+
+    act(() => void result.current.sendMessage('Was gilt hier?', { canvas: thread }))
+    expect(sentOf('user_message')[0]).toMatchObject({
+      focus_region: focusRegionOf(thread.region),
+      reply_in_thread: true,
+    })
+    expect(askFrameOn('doc-1')?.region).toEqual(held)
+    expect(useAskedArea.getState().area).toBeNull()
     withdraw()
   })
 

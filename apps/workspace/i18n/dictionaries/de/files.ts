@@ -388,7 +388,8 @@ export const files: typeof en.files = {
       label: 'Ausschnitt auf Seite {page}',
       ask: 'Fragen',
       annotate: 'Anmerkung',
-      asked: 'Ausschnitt für die nächste Frage',
+      held: 'Ausschnitt für die nächste Frage',
+      asked: 'Ausschnitt der gestellten Frage',
     },
     peekViews: {
       details: 'Details',

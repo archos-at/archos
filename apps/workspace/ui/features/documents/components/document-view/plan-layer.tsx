@@ -76,7 +76,7 @@ export function PlanPageLayer({
   return (
     <>
       <CalibrationPageLayer page={page} calibration={calibration} />
-      <PlanFrameLayer page={page} frame={frame} documentId={review.documentId} drawing={props.drawing} />
+      <PlanFrameLayer page={page} frame={frame} drawing={props.drawing} />
       <ReviewPageLayer
         page={page}
         review={review}
