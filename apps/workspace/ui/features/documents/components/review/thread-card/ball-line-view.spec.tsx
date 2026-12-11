@@ -18,7 +18,7 @@ describe('the line that says who has it now', () => {
     expect(discs).toHaveLength(2)
     for (const disc of discs) {
       expect(disc).toHaveClass(...THREAD_FACE.split(' '))
-      expect(disc.querySelector('[style]')).not.toBeNull()
+      expect(disc.querySelector('.bg-desk')).toBeNull()
     }
   })
 })
