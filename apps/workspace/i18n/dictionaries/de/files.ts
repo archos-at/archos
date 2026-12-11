@@ -383,6 +383,7 @@ export const files: typeof en.files = {
       details: 'Details',
       closeDetails: 'Details schließen',
       openPage: 'Als Seite öffnen',
+      search: 'Im Dokument suchen',
       back: 'Zurück zu {place}',
     },
     frame: {

@@ -376,6 +376,7 @@ export const files = {
       details: 'Details',
       closeDetails: 'Close details',
       openPage: 'Open as a page',
+      search: 'Find in document',
       back: 'Back to {place}',
     },
     frame: {

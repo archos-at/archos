@@ -58,6 +58,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   toolbarLead,
   toolbarLeadFirst = false,
   controls = 'full',
+  searchRequest = 0,
   toolbarZoomLead,
   toolbarTrail,
   stageHead,
@@ -239,6 +240,10 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     scrollRef,
     scrollToRects,
   })
+
+  useEffect(() => {
+    if (searchRequest > 0) openSearch()
+  }, [searchRequest, openSearch])
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {

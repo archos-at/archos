@@ -176,6 +176,8 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
             />
           )
         }
+        controls="plan"
+        searchRequest={state.searchRequest}
         stageHead={
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />

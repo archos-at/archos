@@ -391,6 +391,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
 
   const handleReingest = useCallback(() => void actions.reingest(), [actions])
 
+  const [searchAsked, setSearchAsked] = useState<{ fileId: string; count: number } | null>(null)
+  const askSearch = useCallback(
+    () => setSearchAsked((asked) => ({ fileId: file.id, count: asked?.fileId === file.id ? asked.count + 1 : 1 })),
+    [file.id]
+  )
+  const searchRequest = searchAsked?.fileId === file.id ? searchAsked.count : 0
+  const searchable = pagesInWell && !pagePicture
+
   const [similarAsk, setSimilarAsk] = useState<SimilarPassagesRequest | null>(null)
   const findSimilar = isCitable(file)
     ? ({ text, page }: { text: string; page: number }) =>
@@ -472,6 +480,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     rooms,
     frame,
     askAbout,
+    askSearch,
+    searchable,
+    searchRequest,
     canAsk,
     canAskDocument,
     drawing: isDrawingKind(kind),

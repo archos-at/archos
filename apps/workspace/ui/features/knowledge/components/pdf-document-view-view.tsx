@@ -56,7 +56,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
     >
       <Ground className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
         {/* A rail of one thumbnail is a 150px column that says „1". */}
-        {doc && railOpen && doc.numPages > 1 && controls === 'full' && (
+        {doc && railOpen && doc.numPages > 1 && controls !== 'compact' && (
           <PdfThumbnailRail
             doc={doc}
             pages={pages}
@@ -206,7 +206,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               onToggleRail={() => setRailOpen((open) => !open)}
               lead={toolbarLead}
               leadFirst={toolbarLeadFirst}
-              compact={controls === 'compact'}
+              mode={controls}
               zoomLead={toolbarZoomLead}
               trail={toolbarTrail}
             />

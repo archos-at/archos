@@ -12,6 +12,7 @@ import {
   Plus,
   RectangleVertical,
   Search,
+  Shrink,
   X,
 } from 'lucide-react'
 import {
@@ -46,7 +47,7 @@ export interface PdfControlsProps {
   onToggleRail: () => void
   lead?: ReactNode
   leadFirst?: boolean
-  compact?: boolean
+  mode?: 'full' | 'compact' | 'plan'
   zoomLead?: ReactNode
   trail?: ReactNode
 }
@@ -69,11 +70,12 @@ export const PdfControls: FC<PdfControlsProps> = ({
   hasRail = true,
   lead,
   leadFirst = false,
-  compact = false,
+  mode = 'full',
   zoomLead,
   trail,
 }) => {
   const t = useTranslations(knowledgeCopy)
+  const compact = mode === 'compact'
   const ready = pageCount !== null
   const percent = Math.round(zoom * 100)
   const zoomRow = leadFirst ? 'phone:hidden' : undefined
@@ -109,6 +111,61 @@ export const PdfControls: FC<PdfControlsProps> = ({
       </ToolbarIconButton>
     </>
   )
+  if (mode === 'plan') {
+    const turning = (pageCount ?? 1) > 1
+    const zoomed = ready && !isFitted(zoom)
+    return (
+      <div
+        role="group"
+        aria-label={t('viewer.controls')}
+        data-testid="pdf-floating-toolbar"
+        className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
+      >
+        {lead && (
+          <FloatingToolbar data-testid="pdf-plan-words" className="pointer-events-auto max-w-full">
+            {lead}
+          </FloatingToolbar>
+        )}
+        {(turning || zoomed || onRevealPassage) && (
+          <FloatingToolbar data-testid="pdf-plan-place" className="pointer-events-auto max-w-full">
+            {turning && (
+              <>
+                <ToolbarIconButton
+                  className={cn('@max-3xl:hidden phone:hidden', !hasRail && 'hidden')}
+                  aria-pressed={railOpen}
+                  aria-label={t(railOpen ? 'viewer.hidePages' : 'viewer.showPages')}
+                  title={t(railOpen ? 'viewer.hidePages' : 'viewer.showPages')}
+                  onClick={onToggleRail}
+                  disabled={!ready}
+                >
+                  <PanelLeft aria-hidden />
+                </ToolbarIconButton>
+                {pages}
+              </>
+            )}
+            {onRevealPassage && (
+              <ToolbarIconButton aria-label={t('viewer.toPassage')} title={t('viewer.toPassage')} onClick={onRevealPassage}>
+                <Crosshair aria-hidden />
+              </ToolbarIconButton>
+            )}
+            {zoomed && (
+              <ToolbarTextButton
+                onClick={onResetZoom}
+                aria-label={t('viewer.zoomReset', { percent })}
+                aria-keyshortcuts="Control+0 Meta+0"
+                title={t('viewer.zoomReset', { percent })}
+                data-testid="pdf-fit-again"
+                className="gap-1 px-2"
+              >
+                <Shrink aria-hidden />
+                {percent}%
+              </ToolbarTextButton>
+            )}
+          </FloatingToolbar>
+        )}
+      </div>
+    )
+  }
   if (compact) {
     return (
       <FloatingToolbar aria-label={t('viewer.controls')} data-testid="pdf-floating-toolbar" className="scrollbar-hide pointer-events-auto max-w-full overflow-x-auto">
