@@ -1078,7 +1078,8 @@ values, edition and citation a right answer gives, and what it must not do.
 (`configs/knowledge-packs/at-golden-cases.json`; the project-work cases, asked in the
 dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, and the four cases of the
 `reading-drawings` skill, asked in the dev project `plan-checks-detail`, are
-`at-reading-drawings-golden-cases.json`, each note naming the operation that produced its values).
+`at-reading-drawings-golden-cases.json`, and the count set on the Lacknergasse plans, asked in the dev
+project `Holzbau Wien`, is `at-count-golden-cases.json`, each note naming the operation that produced its values).
 A case may frame a place, as a person does on a plan: `context.focus` names a document of the
 case's project by `file`, a `page` and a `box` `[x, y, w, h]` in shares of the page; the run finds the
 document there and asks the first turn with the box as the ask's `focus` (`golden/focus.ts`), so the

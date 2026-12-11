@@ -162,18 +162,9 @@ async def settle_answer(
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)
-
-    from agent.tools.look.cards import place_answer_places
-    from agent.tools.look.cards import place_look_cards
-    from agent.tools.look.cards import relied_readings
-    from agent.tools.look.cards import take_looks
-
-    looks = take_looks()
-    place_answer_places(content, looks, focus, asked_region)
-    place_look_cards(looks, cited)
+    looks, readings = _placed_looks(content, cited, focus, asked_region)
     pairs = [(source.entry, source.number) for source in cited if not is_look_place(source.entry)]
     stamps = await asyncio.to_thread(stamp_quote_lines, content, pairs, registry.all_sources())
-    readings = relied_readings(looks, cited)
     _emit_answer_scores(
         looks, sum(1 for e in looks if e["item"]["origin"] == "look"), content, cited, readings, grounding
     )
@@ -199,6 +190,23 @@ async def settle_answer(
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))
     return Settled(content, kept, final, str(read.meta.kind), evidence, read.unread)
+
+
+def _placed_looks(
+    content: str, cited: Sequence[Any], focus: str | None, asked_region: Any
+) -> tuple[list[dict[str, Any]], list[str]]:
+    from agent.tools.look.cards import place_answer_places
+    from agent.tools.look.cards import place_look_cards
+    from agent.tools.look.cards import relied_readings
+    from agent.tools.look.cards import take_looks
+    from agent.tools.look.counts import place_counts
+    from agent.tools.look.counts import take_counts
+
+    looks = take_looks()
+    place_answer_places(content, looks, focus, asked_region)
+    place_look_cards(looks, cited)
+    place_counts(content, take_counts())
+    return looks, relied_readings(looks, cited)
 
 
 async def read_settled_input(text: str, turn: Sequence[Any]) -> Read:
