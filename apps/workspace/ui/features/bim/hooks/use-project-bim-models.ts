@@ -55,7 +55,12 @@ export function useProjectBimModels(projectId: string | null): AsyncState<BimMod
         )
       })
       .catch(() => {
-        if (!cancelled) setState({ data: null, isLoading: false, error: 'load-failed' })
+        if (cancelled) return
+        setState((previous) =>
+          carryOver && previous.data
+            ? { data: previous.data, isLoading: false, error: null }
+            : { data: null, isLoading: false, error: 'load-failed' }
+        )
       })
     return () => {
       cancelled = true

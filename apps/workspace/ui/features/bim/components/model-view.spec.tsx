@@ -473,14 +473,24 @@ describe('ModelView — one document at a time', () => {
     expect(screen.queryByTestId('model-marks-panel')).not.toBeInTheDocument()
   })
 
-  it('opens a linked mark again, on Erledigt when resolved, after another model was open', async () => {
-    serveMarks([{ ...MARK, status: 'resolved' }])
+  it('opens a linked mark again, on Erledigt when resolved, and moves the camera to it, after another model was open', async () => {
+    let lists = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (!url.endsWith('/api/documents/doc-1/annotations')) return { ok: false, status: 404, json: async () => ({}) } as Response
+      lists += 1
+      if (lists > 1) return new Promise<Response>(() => {})
+      return { ok: true, status: 200, json: async () => ({ annotations: [{ ...MARK, status: 'resolved' }], canAnnotate: true }) } as Response
+    })
+    const viewpointReads = () =>
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes('/annotations/ann-1/viewpoint')).length
     state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
     handModelView('doc-1', { mark: 'ann-1' })
     const { rerender } = render(<Harness />)
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(controller.marks.open).toBe(true)
     expect(controller.marks.filter).toBe('closed')
+    expect(viewpointReads()).toBe(1)
 
     rerender(<Harness documentId="doc-2" />)
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
@@ -492,6 +502,7 @@ describe('ModelView — one document at a time', () => {
     expect(controller.marks.open).toBe(true)
     expect(controller.marks.filter).toBe('closed')
     expect(controller.marks.review.selectedId).toBe('ann-1')
+    expect(viewpointReads()).toBe(2)
   })
 
   it('opens another revision as its own document instead of swapping the model in this one', async () => {

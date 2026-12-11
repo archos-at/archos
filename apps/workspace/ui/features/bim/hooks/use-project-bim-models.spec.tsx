@@ -168,6 +168,23 @@ describe('waiting for an extraction', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps the models it shows when a re-read fails, and reads again on the slow clock', async () => {
+    fetchMock
+      .mockResolvedValueOnce(listing('extracting'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(listing('ready'))
+    const { result } = renderHook(() => useProjectBimModels('proj-1'))
+    await landed()
+
+    await act(() => vi.advanceTimersByTimeAsync(EXTRACTION_FALLBACK_POLL_MS))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBeNull()
+    expect(result.current.data?.[0]?.status).toBe('extracting')
+
+    await act(() => vi.advanceTimersByTimeAsync(EXTRACTION_FALLBACK_POLL_MS))
+    expect(result.current.data?.[0]?.status).toBe('ready')
+  })
+
   it('opens no channel for a project whose models are all ready', async () => {
     fetchMock.mockResolvedValue(listing('ready'))
     renderHook(() => useProjectBimModels('proj-1'))
