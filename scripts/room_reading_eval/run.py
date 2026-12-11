@@ -70,7 +70,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--key-file", type=Path, help="a file with an OPENROUTER_API_KEY= line, for the decision model")
     parser.add_argument("--no-model", action="store_true", help="read without the decision model")
     parser.add_argument("--only", nargs="*", default=[], help="document id prefixes to run")
-    parser.add_argument("--ground-truth", action="store_true", help="also read the 17 sheets of the ground-truth set")
+    truth = "also read the 17 sheets of the ground-truth set and the numbered plan"
+    parser.add_argument("--ground-truth", action="store_true", help=truth)
     parser.add_argument("--report", type=Path, help="re-render a results.json, no reading")
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("BEFORE", "AFTER"), help="two results.json")
     return parser.parse_args()
@@ -172,6 +173,30 @@ def _ground_truth(read: Read) -> tuple[int, int]:
     return held, of
 
 
+def _numbered_plan(read: Read) -> list[dict[str, Any]]:
+    from knowledge_layer_testing.drawing_sheets import NumberedPlan
+    from knowledge_layer_testing.drawing_sheets import legend_name
+    from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+    from shapely.geometry import Point
+    from shapely.geometry import Polygon
+
+    os.environ[MODEL_SWITCH] = "false"
+    plan = NumberedPlan()
+    sheet, refused, _ = _sheet(build_sheet_pdf([plan.page]), 1)
+    found: list[Found] | str = refused or "unread"
+    if sheet is not None:
+        box = (0.0, 0.0, sheet.width_pt, sheet.height_pt)
+        scale = Calibration(box, plan.metres_per_point, sheet.width_pt, "the plan's scale")
+        found = read(sheet, Request(page=1, calibrations=(scale,)))
+    outlined = [] if isinstance(found, str) else [item for item in found if len(item.points) >= 3]
+    rooms = []
+    for room in plan.rooms:
+        centre = Point(plan.share(*room.centre))
+        areas = [item.value_m2 for item in outlined if Polygon(item.points).contains(centre)]
+        rooms.append({"name": legend_name(room.label), "drawn_m2": room.area_m2, "found_m2": areas})
+    return rooms
+
+
 def _scores(results: dict[str, Any], pages: list[Page]) -> list[PageScore]:
     by_key = {f"{page.doc}/{page.page}": page for page in pages}
     scores = []
@@ -195,7 +220,7 @@ def main() -> int:
         return 0
     if arguments.report:
         results = json.loads(arguments.report.read_text(encoding="utf-8"))
-        print(render(results["reader"], _scores(results, pages), _ground(results)))
+        print(render(results["reader"], _scores(results, pages), _ground(results), results.get("numbered_plan")))
         return 0
     if arguments.documents is None:
         print("--documents is needed to read", file=sys.stderr)
@@ -211,9 +236,10 @@ def main() -> int:
         print(f"read {page.doc[:8]} p{page.page}", file=sys.stderr)
     if arguments.ground_truth:
         results["ground_truth"] = _ground_truth(read)
+        results["numbered_plan"] = _numbered_plan(read)
     arguments.out.mkdir(parents=True, exist_ok=True)
     (arguments.out / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
-    report = render(arguments.reader, _scores(results, pages), _ground(results))
+    report = render(arguments.reader, _scores(results, pages), _ground(results), results.get("numbered_plan"))
     (arguments.out / "report.md").write_text(report, encoding="utf-8")
     print(report)
     print(f"written to {arguments.out}", file=sys.stderr)
