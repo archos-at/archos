@@ -240,6 +240,10 @@
     "de": "Ein Klick auf eine Komponente zeigt ihren Namen an und bietet „Eigenschaften“; die seltener genutzten Werkzeuge („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) sind Zeilen in „Details“, das sich über dem Gebäude statt auf einer eigenen Seite öffnet."
   },
   {
+    "en": "A click that opens the side panel no longer draws a focus ring along it. The zoom press reads „Einpassen 125 %“ and steps back under an open sheet, and a change's „△“ at sheet zoom is drawn light.",
+    "de": "Ein Klick zum Öffnen des Seitenbereichs zeichnet dort keinen Fokusring mehr. Die Zoom-Schaltfläche zeigt „Einpassen 125 %“ an und tritt hinter ein geöffnetes Blatt zurück; außerdem wird das „△“ einer Änderung bei Blattzoom hell dargestellt."
+  },
+  {
     "en": "A connection that hangs while it is being set up is retried after a few seconds, and the chat says it is restoring the connection also when you return to a tab mid-answer.",
     "de": "Eine Verbindung, deren Aufbau hängen bleibt, wird nach einigen Sekunden erneut hergestellt. Der Chat meldet auch „Verbindung wird wiederhergestellt“, wenn Sie während einer Antwort zu einem Tab zurückkehren."
   },
@@ -3700,6 +3704,10 @@
     "de": "In einem geteilten Chat durchsucht Piloti nur, was alle Beteiligten öffnen dürfen."
   },
   {
+    "en": "In a view under 480 px wide, a plan that opens with nothing to show fits its drawing instead of the whole sheet, so the pane is not mostly margin.",
+    "de": "Bei einer Ansichtsbreite unter 480 px wird ein Plan, der ohne sichtbaren Inhalt geöffnet wird, an die Zeichnung statt an das ganze Blatt angepasst, damit der Ansichtsbereich nicht größtenteils aus Rand besteht."
+  },
+  {
     "en": "In an Outlook archive import, a line of a mail that looks like a heading, a list or a code block now stays plain text in the mail's note, so a mail can no longer pose as a section of its own when ARCHOS cites it.",
     "de": "Beim Import eines Outlook-Archivs bleibt eine Zeile einer E-Mail, die wie eine Überschrift, Liste oder ein Codeblock aussieht, in der E-Mail-Notiz nun reiner Text, sodass eine E-Mail beim Zitieren durch ARCHOS nicht mehr als eigener Abschnitt erscheinen kann."
   },
@@ -4428,6 +4436,10 @@
     "de": "Offene Punkte werden nur dann farblich markiert, wenn sie Ihnen zugewiesen oder überfällig sind. Die Filter stehen in einer Zeile aus abgerundeten Chips; „Alle“ setzt sie zurück. Wer für einen Punkt zuständig ist und bis wann, steht rechts jeweils in einer eigenen Spalte."
   },
   {
+    "en": "Opening a change now zooms and pans the plan to it, above the sheet that covers the plan in a narrow view. A thread card beside a mark ends above the plan's bar instead of under it.",
+    "de": "Wenn Sie eine Änderung öffnen, zoomt der Plan jetzt darauf und verschiebt sich dorthin – über das Sheet, das den Plan in der schmalen Ansicht verdeckt. Eine Thread-Karte neben einer Markierung endet oberhalb der Planleiste statt darunter."
+  },
+  {
     "en": "Opening a chat no longer flashes the warning that no data sources are selected, the label „Project knowledge only“ on the sources button, or a greyed-out attach button while the sources are still loading.",
     "de": "Beim Öffnen eines Chats werden während des Ladens der Quellen nicht mehr kurzzeitig die Warnung angezeigt, dass keine Datenquellen ausgewählt sind, die Beschriftung „Nur Projektwissen“ auf dem Quellen-Button oder ein ausgegrauter Anhängen-Button."
   },
@@ -4866,6 +4878,10 @@
   {
     "en": "Piloti's work steps say \"in the office filing\" where they still said \"in the office archive\".",
     "de": "In Piloti steht in den Arbeitsschritten jetzt „in der Büroablage“ statt „im Büroarchiv“."
+  },
+  {
+    "en": "Pins and an answer's letters now stand clear of room stamps, dimensions, change labels and each other, on a short leader where they had to move, and a pin carries a paper halo so it reads on busy linework. While an answer's places or an open change show, the other pins step back, and the unexplained hollow rings are gone.",
+    "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
     "en": "Previews of spreadsheets and text files saved on Windows show euro signs, dashes and curly quotes again instead of leaving them blank.",
@@ -5800,6 +5816,10 @@
     "de": "Die Karten in der Reasoning-Ansicht einer Antwort – die Frage, jeder Schritt und die Quellen, auf denen die Antwort beruht – zeigen jetzt rundum einen Rahmen statt nur an den Ecken."
   },
   {
+    "en": "The change list names the place first, as in „0.05 Bad · 1,20 → 2,30“, and says on the row itself when a change was named from the drawing alone. Each row ends in a „›“ that turns while it is open, and a one-page plan has no „Seite 1“ heading.",
+    "de": "Die Änderungsliste nennt zuerst den Ort, wie in „0.05 Bad · 1,20 → 2,30“, und gibt direkt in der Zeile an, wenn eine Änderung nur anhand der Zeichnung benannt wurde. Jede Zeile endet mit einem „›“, das sich beim Öffnen dreht, und ein einseitiger Plan hat keine Überschrift „Seite 1“."
+  },
+  {
     "en": "The changelog on piloti.at is quicker to read: the latest week shows its new features and improvements, older busy weeks open with their headings, and fixes stay folded until you open them.",
     "de": "Der Changelog auf piloti.at liest sich schneller: Die jüngste Woche zeigt ihre neuen Funktionen und Verbesserungen, ältere Wochen mit vielen Änderungen zeigen zuerst ihre Überschriften, und Fehlerbehebungen bleiben eingeklappt, bis Sie sie öffnen."
   },
@@ -6126,6 +6146,10 @@
   {
     "en": "The knowledge base and the platform's document list now show when a file was read in, and what kind of file it is, for older files too. Before, both went blank a day after the upload.",
     "de": "Die Wissensdatenbank und die Dokumentenliste der Plattform zeigen jetzt auch bei älteren Dateien an, wann sie eingelesen wurden und um welchen Dateityp es sich handelt. Bisher wurden beide Angaben einen Tag nach dem Upload nicht mehr angezeigt."
+  },
+  {
+    "en": "The label at the plan's top left uses one separator and drops the sheet and scale whole when space is short, never cutting the revision. A label that opens nothing reads as quiet text, and on the plan in the dark theme it stays a sheet of paper.",
+    "de": "Die Beschriftung oben links am Plan verwendet ein einzelnes Trennzeichen und lässt bei Platzmangel Blatt und Maßstab vollständig weg, statt die Revision abzuschneiden. Eine Beschriftung, die nichts öffnet, erscheint als unauffälliger Text; im dunklen Theme bleibt das Symbol auf dem Plan ein Blatt Papier."
   },
   {
     "en": "The last card of an answer's derivation now names the binding edition of a guideline together with the regulation that makes it binding, and says a paragraph or a table as written with its page, instead of a file name or „Pkt. § 1“.",
@@ -7626,6 +7650,10 @@
   {
     "en": "While a model is still being read, a failed check for its progress no longer closes the open model; the next check simply tries again.",
     "de": "Während ein Modell noch eingelesen wird, wird das geöffnete Modell bei einer fehlgeschlagenen Fortschrittsprüfung nicht mehr geschlossen; die nächste Prüfung wird einfach erneut versucht."
+  },
+  {
+    "en": "While a room's corner moves in a narrow view, the card shows the same live area as the label beside the corner, and on a touch screen a loupe magnifies the plan under the finger. „Wie gemessen“ opens its lines right under it, with a chevron that turns.",
+    "de": "Beim Verschieben einer Raumecke in einer schmalen Ansicht zeigt die Karte dieselbe aktuelle Fläche wie die Beschriftung neben der Ecke; auf einem Touchscreen vergrößert eine Lupe den Plan unter Ihrem Finger. „Wie gemessen“ klappt die Zeilen direkt darunter auf, und der Chevron dreht sich."
   },
   {
     "en": "While a run is going, „Dokument hinzufügen“ adds another document, and the block shows whether each named document was read. A report names any document it did not reach.",
