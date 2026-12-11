@@ -1,4 +1,5 @@
--- A copy taken back lets go of its source first, so one carry per mark holds again.
+-- A hand-run rollback only: it sets carried_from_id to NULL on every copy a person took back (carry_undone),
+-- so those dismissed copies lose the link to their source and the one-carry-per-mark index can return.
 UPDATE "document_annotations" SET "carried_from_id" = NULL WHERE "carry_undone";
 DROP INDEX IF EXISTS "uniq_document_annotations_carried_from";
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_document_annotations_carried_from"

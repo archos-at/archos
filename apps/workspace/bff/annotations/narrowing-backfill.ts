@@ -6,7 +6,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
-import { revisionChanges } from '@/lib/db/schema/revision-changes'
+import { MAX_CHANGES_PER_PAGE, revisionChanges } from '@/lib/db/schema/revision-changes'
 import { revisionComparisons } from '@/lib/db/schema/revision-comparisons'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { markInboxItemsInertAnchoredOn } from '@/lib/inbox/service'
@@ -14,7 +14,7 @@ import { personLocale } from '@/lib/user-preferences/person-locale'
 import { MARKS_SET_BY } from './attention'
 import type { ChangeFacts } from './item-facts'
 import type { KeptReading, PagePoint } from './measure-shapes'
-import { measuredText, movedChange, regionOf, type MovedChange } from './narrowing-rows'
+import { foundTheItem, measuredText, movedChange, type ChangeRow, type MovedChange } from './narrowing-rows'
 
 const PAGE = 100
 const DEFAULT_DEADLINE_MS = 15 * 60 * 1000
@@ -110,7 +110,7 @@ async function candidatePage(afterId: string | null, organizationId: string | un
 
 type Copy = 'changes_copied' | 'changes_linked' | 'changes_unplaced'
 
-async function copyChange(tx: DbTransaction, row: Candidate, moved: MovedChange | null): Promise<Copy> {
+async function copyChange(tx: DbTransaction, row: Candidate, item: ChangeRow, moved: MovedChange | null): Promise<Copy> {
   if (!moved) return 'changes_unplaced'
   const [comparison] = await tx
     .select({ id: revisionComparisons.id })
@@ -118,15 +118,21 @@ async function copyChange(tx: DbTransaction, row: Candidate, moved: MovedChange 
     .where(and(eq(revisionComparisons.id, moved.comparisonId), eq(revisionComparisons.organizationId, row.organization_id)))
   if (!comparison) return 'changes_unplaced'
   const [found] = await tx
-    .select({ id: revisionChanges.id, from: revisionChanges.fromAnnotationId })
+    .select({
+      id: revisionChanges.id,
+      from: revisionChanges.fromAnnotationId,
+      newerBox: revisionChanges.newerBox,
+      move: revisionChanges.move,
+      figures: revisionChanges.figures,
+    })
     .from(revisionChanges)
     .where(and(eq(revisionChanges.comparisonId, moved.comparisonId), eq(revisionChanges.foundAt, moved.foundAt)))
-  if (found && found.from) return 'changes_unplaced'
-  if (found) {
+  if (found && !found.from && foundTheItem(found, item)) {
     await tx.update(revisionChanges).set({ fromAnnotationId: row.id, updatedAt: new Date() }).where(eq(revisionChanges.id, found.id))
     return 'changes_linked'
   }
-  await tx.insert(revisionChanges).values({ ...moved, organizationId: row.organization_id, fromAnnotationId: row.id })
+  const keptAt = MAX_CHANGES_PER_PAGE + moved.foundAt
+  await tx.insert(revisionChanges).values({ ...moved, foundAt: keptAt, organizationId: row.organization_id, fromAnnotationId: row.id })
   return 'changes_copied'
 }
 
@@ -146,10 +152,11 @@ async function keepAsDefect(tx: DbTransaction, row: Candidate): Promise<void> {
 
 async function moveChange(row: Candidate, counts: NarrowingCounts): Promise<void> {
   const tenant = { organizationId: row.organization_id }
-  const moved = row.copied ? null : movedChange({ ...row, foundIn: row.found_in, foundAt: row.found_at })
+  const item: ChangeRow = { ...row, foundIn: row.found_in, foundAt: row.found_at }
+  const moved = row.copied ? null : movedChange(item)
   const copy = await withTenant(tenant, () =>
     getDb().transaction(async (tx) => {
-      const done = row.copied ? null : await copyChange(tx, row, moved)
+      const done = row.copied ? null : await copyChange(tx, row, item, moved)
       if (row.discussed && done !== 'changes_unplaced') await keepAsDefect(tx, row)
       return done
     })
@@ -188,11 +195,13 @@ function wordingCache(): Wording {
 
 async function convertMeasurement(row: Candidate, wording: Wording, counts: NarrowingCounts): Promise<void> {
   const { word, locale } = await wording(row)
+  const body = measuredText(row, word, locale)
+  if (body === row.body) return
   const changed = await withTenant({ organizationId: row.organization_id }, () =>
     getDb()
       .update(documentAnnotations)
-      .set({ shape: 'region', ...regionOf(row), points: null, reading: null, body: measuredText(row, word, locale), updatedAt: new Date() })
-      .where(and(eq(documentAnnotations.id, row.id), eq(documentAnnotations.shape, row.shape)))
+      .set({ body, updatedAt: new Date() })
+      .where(and(eq(documentAnnotations.id, row.id), eq(documentAnnotations.body, row.body)))
       .returning({ id: documentAnnotations.id })
   )
   if (changed.length > 0) counts[row.status === 'proposed' ? 'proposals_converted' : 'measurements_converted'] += 1

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { measuredText, movedChange, regionOf, type ChangeRow } from './narrowing-rows'
+import { foundTheItem, measuredText, movedChange, regionOf, type ChangeRow } from './narrowing-rows'
 import type { KeptReading } from './measure-shapes'
 
 const reading = (value: number, unit: 'm' | 'm2', scaleState: KeptReading['scaleState'] = 'verified'): KeptReading => ({
@@ -57,25 +57,41 @@ describe('measuredText', () => {
     expect(measuredText({ body: 'Fluchtweg', reading: null }, 'Strecke', 'de')).toBe('Fluchtweg')
   })
 
-  it('keeps a long text within the length of an Anmerkung', () => {
-    expect(measuredText({ body: 'x'.repeat(2000), reading: reading(1, 'm') }, 'Strecke', 'de')).toHaveLength(2000)
+  it('leaves a text with no room for the value as it was, since the reading still holds the value', () => {
+    expect(measuredText({ body: 'x'.repeat(2000), reading: reading(1, 'm') }, 'Strecke', 'de')).toBe('x'.repeat(2000))
+  })
+})
+
+const item: ChangeRow = {
+  shape: 'region',
+  x: 0.4,
+  y: 0.4,
+  w: 0.1,
+  h: 0.05,
+  points: null,
+  body: 'Tür 80 → 90 cm\nim Flur',
+  change: { revision: 2, guard: 'dimension', kind: 'value', area: 'Flur', before: '80', after: '90', beforeBox: { x: 0.39, y: 0.4, w: 0.1, h: 0.05 } },
+  foundIn: 'cmp-1',
+  foundAt: 3,
+}
+
+describe('foundTheItem', () => {
+  const found = { newerBox: { x: 0.4, y: 0.4, w: 0.1, h: 0.05 }, move: null, figures: [{ kind: 'changed', before: '80', after: '90' }] }
+
+  it('knows the engine’s change an item was written from by its kind and the box the item took', () => {
+    expect(foundTheItem(found, item)).toBe(true)
+    expect(foundTheItem({ ...found, newerBox: { ...found.newerBox, w: 0.0001 } }, { ...item, w: 0.0005 })).toBe(true)
+  })
+
+  it('takes another change at the same place for another change', () => {
+    expect(foundTheItem({ ...found, figures: [] }, item)).toBe(false)
+    expect(foundTheItem({ ...found, move: { shift_mm: { x: 1, y: 0 } } }, item)).toBe(false)
+    expect(foundTheItem({ ...found, newerBox: { ...found.newerBox, x: 0.7 } }, item)).toBe(false)
+    expect(foundTheItem(found, { ...item, change: { ...item.change!, kind: null } })).toBe(false)
   })
 })
 
 describe('movedChange', () => {
-  const item: ChangeRow = {
-    shape: 'region',
-    x: 0.4,
-    y: 0.4,
-    w: 0.1,
-    h: 0.05,
-    points: null,
-    body: 'Tür 80 → 90 cm\nim Flur',
-    change: { revision: 2, guard: 'dimension', kind: 'value', area: 'Flur', before: '80', after: '90', beforeBox: { x: 0.39, y: 0.4, w: 0.1, h: 0.05 } },
-    foundIn: 'cmp-1',
-    foundAt: 3,
-  }
-
   it('keeps a change item’s place, words, figures and guard for revision_changes', () => {
     expect(movedChange(item)).toEqual({
       comparisonId: 'cmp-1',
