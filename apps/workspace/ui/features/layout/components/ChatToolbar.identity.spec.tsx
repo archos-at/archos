@@ -14,6 +14,17 @@ vi.mock('@/features/chat/store', () => ({
     }),
 }))
 
+const CONTAINER_PX: Record<string, number> = { xs: 320, sm: 384, md: 448, lg: 512, xl: 576 }
+const COLUMN_BESIDE_A_DOCUMENT_PX = 301
+
+function chatColumnNarrowerThan(element: Element | null, utility: string): number {
+  for (const name of element?.classList ?? []) {
+    const fold = /^(?:[\w-]+:)?@max-(\w+)\/chat:(.+)$/.exec(name)
+    if (fold && fold[2] === utility) return CONTAINER_PX[fold[1]] ?? 0
+  }
+  return 0
+}
+
 describe('what the header says about the chat', () => {
   test('the date of the last change stands beside the title', () => {
     render(<ChatToolbar sessionTitle="My Session" />)
@@ -29,6 +40,21 @@ describe('what the header says about the chat', () => {
 
     expect(screen.getByTestId('chat-only-you')).toHaveTextContent('Only you')
     expect(await screen.findByTestId('chat-only-you-statement')).toHaveTextContent('Only you see this chat until you share it.')
+  })
+
+  test('in the 301px chat column beside a document the date has a line of its own and „Only you“ is its lock, so neither runs under the other', () => {
+    render(<ChatToolbar sessionTitle="Stellplatznachweis Tiefgarage" />)
+
+    const changedOn = screen.getByTestId('chat-changed-on')
+    expect(chatColumnNarrowerThan(changedOn, 'absolute')).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
+    expect(chatColumnNarrowerThan(changedOn, 'top-full')).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
+    expect(chatColumnNarrowerThan(changedOn.closest('header'), 'pb-7')).toBe(chatColumnNarrowerThan(changedOn, 'absolute'))
+
+    expect(chatColumnNarrowerThan(screen.getByTestId('chat-only-you-name'), 'sr-only')).toBeGreaterThan(COLUMN_BESIDE_A_DOCUMENT_PX)
+    expect(screen.getByRole('button', { name: 'Only you' })).toBe(screen.getByTestId('chat-only-you'))
+    expect(chatColumnNarrowerThan(document.querySelector('[data-slot="chat-header-thread"]'), 'max-w-[calc(100%-9rem)]')).toBe(
+      chatColumnNarrowerThan(screen.getByTestId('chat-only-you-name'), 'sr-only'),
+    )
   })
 
   test('the menu deletes the chat, after the question', async () => {

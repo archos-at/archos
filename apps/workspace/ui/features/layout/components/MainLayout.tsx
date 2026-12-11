@@ -147,7 +147,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
             whole column is the drop target for attachments, toolbar and
             transcript included, not only the composer card (`ChatDropZone`). */}
         <ChatDropZone
-          className={cn('flex min-w-0 flex-col overflow-hidden [container-type:size]', COMPOSER_ON_PHONE_FLOOR)}
+          className={cn('flex min-w-0 flex-col overflow-hidden @container-size/chat', COMPOSER_ON_PHONE_FLOOR)}
           style={{
             width: '100%',
             ...columnVars,

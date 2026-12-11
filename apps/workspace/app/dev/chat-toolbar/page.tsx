@@ -98,6 +98,8 @@ const ROWS = [
 
 const JOURNEY_ID = 'conv-journey'
 
+const NARROW_COLUMN_PX = 301
+
 const STATES_BY_ID = new Map<string, ResourceSharingState>([
   ...ROWS.map((row): [string, ResourceSharingState] => [row.id, row.state]),
   [JOURNEY_ID, sharingState(JOURNEY_ID, 'private', [ME_ENTRY])],
@@ -135,7 +137,7 @@ function ToolbarJourney(): JSX.Element {
       >
         {step === 0 ? 'Erste Nachricht senden' : 'Den Namen des Chats bringen'}
       </button>
-      <div className="relative h-20 rounded-lg border border-dashed border-base max-md:h-36">
+      <div className="@container/chat relative h-20 rounded-lg border border-dashed border-base max-md:h-36">
         <ChatToolbar
           sessionTitle={title}
           conversationId={step === 0 ? null : JOURNEY_ID}
@@ -189,9 +191,11 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
 
   const [ready, setReady] = useState(false)
   const [journey, setJourney] = useState(false)
+  const [narrow, setNarrow] = useState(false)
   useEffect(() => {
-    const isRunning =
-      new URLSearchParams(window.location.search).get('variant') === 'running'
+    const params = new URLSearchParams(window.location.search)
+    const isRunning = params.get('variant') === 'running'
+    const isNarrow = params.get('case') === 'narrow'
     useChatStore.setState({
       currentUserId: ME,
       hasHydrated: true,
@@ -219,9 +223,21 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
               ],
             },
           }
-        : {}),
+        : isNarrow
+          ? {
+              currentConversation: {
+                id: CONV_ID,
+                userId: ME,
+                title: '',
+                createdAt: new Date('2026-12-11T09:00:00Z'),
+                updatedAt: new Date('2026-12-11T09:00:00Z'),
+                messages: [],
+              },
+            }
+          : {}),
     })
-    setJourney(new URLSearchParams(window.location.search).get('case') === 'journey')
+    setJourney(params.get('case') === 'journey')
+    setNarrow(isNarrow)
     setReady(true)
   }, [])
 
@@ -244,7 +260,10 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
                     does against the chat plane in MainLayout. On the phone shell the
                     toolbar is its pills, and a line more while the connection
                     line speaks. */}
-                <div className="relative h-20 rounded-lg border border-dashed border-base max-md:h-36">
+                <div
+                  className="@container/chat relative h-20 rounded-lg border border-dashed border-base max-md:h-36"
+                  style={narrow ? { width: NARROW_COLUMN_PX } : undefined}
+                >
                   <ChatToolbar
                     sessionTitle={row.sessionTitle}
                     conversationId={row.id}
