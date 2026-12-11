@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from scripts.room_reading_eval.scoring import PageScore
 from scripts.room_reading_eval.scoring import Totals
 from scripts.room_reading_eval.scoring import totals
@@ -75,7 +77,26 @@ def _total_lines(total: Totals) -> list[str]:
     ]
 
 
-def render(reader: str, scores: list[PageScore], ground_truth: tuple[int, int] | None = None) -> str:
+def _whole(room: dict[str, Any]) -> bool:
+    areas = room["found_m2"]
+    return len(areas) == 1 and areas[0] is not None and abs(areas[0] - room["drawn_m2"]) <= 0.01 * room["drawn_m2"]
+
+
+def _numbered_lines(rooms: list[dict[str, Any]]) -> list[str]:
+    lines = [f"- Numbered plan, rooms found whole within 1 %: {_share(sum(map(_whole, rooms)), len(rooms))}"]
+    for room in rooms:
+        if not _whole(room):
+            found = ", ".join("no area" if area is None else f"{area:.2f}" for area in room["found_m2"]) or "nothing"
+            lines.append(f"  - {room['name']}: drawn {room['drawn_m2']:.2f} m², found {found}")
+    return lines
+
+
+def render(
+    reader: str,
+    scores: list[PageScore],
+    ground_truth: tuple[int, int] | None = None,
+    numbered_plan: list[dict[str, Any]] | None = None,
+) -> str:
     lines = [
         f"# Rooms eval: reader `{reader}`",
         "",
@@ -88,6 +109,8 @@ def render(reader: str, scores: list[PageScore], ground_truth: tuple[int, int] |
     if ground_truth is not None:
         held, of = ground_truth
         lines.append(f"- Ground-truth set, rooms found once inside their interval: {_share(held, of)}")
+    if numbered_plan is not None:
+        lines += _numbered_lines(numbered_plan)
     wrong = _wrong(scores)
     if wrong:
         lines += ["", "## Not right", "", *wrong]

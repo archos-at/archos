@@ -658,7 +658,10 @@ whatever their interval, the scale found per page, the pages refused rightly,
 and three times per page: reading the sheet, outlines without the
 decision model, and outlines with names, with the model. `--ground-truth` adds
 whether the reader keeps two rooms per view of the 17-sheet ground-truth set
-inside their interval.
+inside their interval, and reads the numbered plan of the drawing tests
+(`NumberedPlan`, 15 rooms around a 55.68 m² corridor) at its scale: how many of
+its rooms come out as one outline within 1 % of the drawn area, and each that
+does not, with what was found instead.
 
 The bars are the spec's: at least 95 % right without a correction, no non-room
 in a sum, and names within 30 s on a page.
