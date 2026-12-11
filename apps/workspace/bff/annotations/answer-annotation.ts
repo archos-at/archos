@@ -12,7 +12,7 @@ import { isUuid } from '@/lib/ids'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { stripDirectives } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
-import { storedSourcesKept, type CitedSourceFacts } from '@/shared/citation-sources'
+import { storedSourcesKept, type CitedSourceFacts, type KeptSource } from '@/shared/citation-sources'
 import { annotatable, type AnnotationActor } from './annotation-access'
 import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
@@ -57,7 +57,7 @@ function clipAtSentence(text: string, max: number): string {
   return end > max / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, max - 1).trimEnd()}…`
 }
 
-const CITATION_MARKER = /[ \t]*\[(\d+)\]/g
+const CITATION_MARKER = /(?<![ \t])[ \t]*\[(\d+)\]/g
 
 const withNamedMarkers = (text: string, named: ReadonlySet<number>): string =>
   text.replace(CITATION_MARKER, (marker, number: string) => (named.has(Number(number)) ? marker : ''))
@@ -81,15 +81,48 @@ export interface AnswerSources {
   named: ReadonlySet<number>
 }
 
+const SOURCE_GAP = ' · '
+const PARAGRAPH = '\n\n'
+
+const namedIn = (sources: readonly KeptSource[]): ReadonlySet<number> => new Set(sources.flatMap((source) => source.numbers))
+
+function fitted(sources: readonly KeptSource[], room: number): AnswerSources {
+  const kept: KeptSource[] = []
+  let length = 0
+  for (const source of sources) {
+    const grown = length + (kept.length > 0 ? SOURCE_GAP.length : 0) + source.label.length
+    if (grown > room) continue
+    kept.push(source)
+    length = grown
+  }
+  return { line: kept.map((source) => source.label).join(SOURCE_GAP), named: namedIn(kept) }
+}
+
+function sharedSources(metadata: unknown, answeredAt: Date, documentId: string, styles?: CitationStylePayload): KeptSource[] {
+  const citations = isRecord(metadata) ? metadata.citations : undefined
+  return storedSourcesKept(citations, answeredAt, { untitled: UNTITLED, styles }, sharedWithReaders(documentId))
+}
+
 export function answerSources(
   metadata: unknown,
   answeredAt: Date,
   documentId: string,
   styles?: CitationStylePayload
 ): AnswerSources {
-  const citations = isRecord(metadata) ? metadata.citations : undefined
-  const kept = storedSourcesKept(citations, answeredAt, { untitled: UNTITLED, styles }, sharedWithReaders(documentId))
-  return { line: kept.labels.join(' · '), named: kept.numbers }
+  return fitted(sharedSources(metadata, answeredAt, documentId, styles), Number.POSITIVE_INFINITY)
+}
+
+export function answerBody(
+  content: string,
+  metadata: Record<string, unknown>,
+  answeredAt: Date,
+  documentId: string,
+  styles?: CitationStylePayload
+): string {
+  const sources = sharedSources(metadata, answeredAt, documentId, styles)
+  const point = answerPoint(content, metadata.cards, namedIn(sources))
+  const { line, named } = fitted(sources, MAX_ANNOTATION_BODY - (point ? point.length + PARAGRAPH.length : 0))
+  return [withNamedMarkers(point, named), line].filter(Boolean).join(PARAGRAPH)
 }
 
 const toWire = ({ page, box: [x, y, w, h], point }: SharedPlace): AnswerPlace =>
@@ -138,9 +171,7 @@ async function readAnswerAnnotation(
     annotatable(doc) ? canWriteDocument(session, doc.id) : Promise.resolve(false),
     findAnswerAnnotation(session.organizationId, doc.id, message.id),
   ])
-  const sources = answerSources(metadata, answeredAt, doc.id, styles ?? undefined)
-  const point = answerPoint(message.content, metadata.cards, sources.named)
-  const body = [point, sources.line].filter(Boolean).join('\n\n').slice(0, MAX_ANNOTATION_BODY)
+  const body = answerBody(message.content, metadata, answeredAt, doc.id, styles ?? undefined)
   const place = firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision })
   const readElsewhere = !place && firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision: null }) !== null
   return { draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }

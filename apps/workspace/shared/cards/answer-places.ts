@@ -112,16 +112,23 @@ export function firstAnswerPlace(cards: unknown, scope: AnswerScope): AnswerPlac
   return byLetter[0] ?? framed[0] ?? null
 }
 
-export function answerLetterDocuments(cards: unknown): ReadonlyMap<string, string> {
-  const documents = new Map<string, string>()
+export type AnswerLetter = LetteredPlace & { documentName: string; revisionId: string | null }
+
+const revisionOf = (item: Entry): string | null =>
+  typeof item.revision_id === 'string' && item.revision_id ? item.revision_id : null
+
+export function answerLetters(cards: unknown): ReadonlyMap<string, AnswerLetter> {
+  const letters = new Map<string, AnswerLetter>()
   for (const card of entries(cards)) {
     if (card.type !== 'look' || !isEntry(card.document) || typeof card.document.id !== 'string') continue
+    const documentName = typeof card.document.name === 'string' ? card.document.name : ''
     for (const item of entries(card.items)) {
-      const letter = letterOf(item)
-      if (item.origin === 'answer' && letter && !documents.has(letter)) documents.set(letter, card.document.id)
+      const place = placeOf(item, card.document.id)
+      if (!place?.letter || letters.has(place.letter)) continue
+      letters.set(place.letter, { ...place, letter: place.letter, documentName, revisionId: revisionOf(item) })
     }
   }
-  return documents
+  return letters
 }
 
 export function answerDocumentOf(cards: unknown): string | null {

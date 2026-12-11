@@ -262,9 +262,11 @@ cited source is the document itself by its stored id (`stored_document_id`),
 which an answer the agent persisted keeps too (`encodeBackendSources`,
 `bff/conversations/agent-answer-metadata.ts`); an answer stored before has it
 only as its `doc:id:<uuid>` document id, which the reader takes it from
-(`citationFromWire`). The point keeps a citation mark
-(„[2]“) only while its source is named in that line; the mark of a source left
-out is dropped with it. The
+(`citationFromWire`). The text holds at most 2,000 characters: the line takes
+whole source labels, in order, while they fit after the point, and never cuts
+one. The point keeps a citation mark („[2]“) only while its source is named in
+that line; the mark of a source left out, or of one that did not fit, is
+dropped with it (`answerBody`). The
 draft also says `canSet` (the person may write the document) and `alreadySet`
 (the Anmerkung the answer already is there). `answer-annotation-create` sets it
 through `createAnnotation`, as the person, with the text and place the person
@@ -795,7 +797,13 @@ opens its own document beside the chat when it is not shown
 (`documents/open-answer-place.ts`; a toast when it cannot, and the answer the
 plan showed comes back unless a later letter was pressed; a slower open gives
 way to a later letter's) and brings its place into view, at once under reduced
-motion. Once the answer is settled, a letter no card item places is plain
+motion. A letter read on another Fassung than the one the view shows (its
+`revision_id`, against the Fassung the view reports through `showAnswersOn`,
+or against the current one read from `/revisions` when no view of the document
+is open) is never drawn there: its press opens that Fassung in the page-place
+dialog at its page and region (`PagePlaceDialog`, held by the answer), the way
+a place on an earlier Fassung keeps the dialog, and the plan keeps the answer
+it showed. Once the answer is settled, a letter no card item places is plain
 text, with no mark that it is drawn; a letter placed where the answer cannot
 open a document (a read-only conversation) is a mark without a press. A letter pressed for one
 document keeps another from fitting its answer only on its own document. A

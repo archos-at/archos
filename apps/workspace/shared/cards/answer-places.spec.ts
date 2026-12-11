@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { answerDocumentOf, answerLetterDocuments, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer } from './answer-places'
+import { answerDocumentOf, answerLetters, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer } from './answer-places'
 import { answerMessage, lookCard, lookItem } from './answer-places.fixtures'
 
 const DOC = 'doc-1'
@@ -88,18 +88,28 @@ describe('the places an answer names on a plan', () => {
     expect(answerOnPlan(question, DOC)).toBeNull()
   })
 
-  it('opens each letter on its own document', () => {
+  it('opens each letter on its own document and Fassung, and leaves a letter with no place out', () => {
     const cards = [
-      lookCard(DOC, [lookItem({ origin: 'answer', letter: 'A', region: [0.1, 0.1, 0.1, 0.1] })]),
+      lookCard(DOC, [lookItem({ origin: 'answer', letter: 'A', revision_id: V2, region: [0.1, 0.1, 0.1, 0.1] })]),
       lookCard('doc-2', [
-        lookItem({ origin: 'answer', letter: 'B', region: [0.1, 0.1, 0.1, 0.1] }),
+        lookItem({ origin: 'answer', letter: 'B', page: 3, scope: 'point', point: [0.4, 0.5] }),
         lookItem({ origin: 'look', letter: 'C', region: [0.1, 0.1, 0.1, 0.1] }),
+        lookItem({ origin: 'answer', letter: 'D', frame: 'image', region: [0.1, 0.1, 0.1, 0.1] }),
       ]),
     ]
-    expect([...answerLetterDocuments(cards)]).toEqual([
-      ['A', DOC],
-      ['B', 'doc-2'],
-    ])
+    const letters = answerLetters(cards)
+
+    expect([...letters.keys()]).toEqual(['A', 'B'])
+    expect(letters.get('A')).toEqual({
+      documentId: DOC,
+      documentName: 'plan.pdf',
+      revisionId: V2,
+      letter: 'A',
+      page: 1,
+      box: [0.1, 0.1, 0.1, 0.1],
+      point: null,
+    })
+    expect(letters.get('B')).toMatchObject({ documentId: 'doc-2', revisionId: null, page: 3, point: [0.4, 0.5] })
   })
 
   it('knows the document an answer names a place on, for „As annotation"', () => {

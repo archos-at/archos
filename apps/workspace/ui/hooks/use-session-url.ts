@@ -128,6 +128,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
 
   const updateSessionUrl = useCallback(
     (sessionId: string | null) => {
+      setInitialSyncDone(true)
       if (!pathname) return
       const newParams = new URLSearchParams(searchParams?.toString() ?? '')
       if (sessionId) {

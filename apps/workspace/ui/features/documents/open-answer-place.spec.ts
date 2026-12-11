@@ -2,25 +2,46 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import type { AnswerLetter } from '@/shared/cards/answer-places'
 
 const pointLater = () => pointAnswerPlace('m2', 'B', 'text', 'doc-b')
 
 const preview = vi.hoisted(() => ({ file: null as { id: string } | null, hidden: false }))
 vi.mock('./stores/file-preview-store', () => ({ useFilePreviewStore: { getState: () => preview } }))
 
-import { openAnswerPlace } from './open-answer-place'
+import { openAnswerPlace, type AnswerPlaceOpeners } from './open-answer-place'
+
+const INDEX_B = 'version-b'
+const INDEX_C = 'version-c'
+const SHOWING_C = { versionId: INDEX_C, from: new Date('2026-12-01T00:00:00Z'), until: null }
+
+const letter = (documentId: string, name: string, revisionId: string | null = null): AnswerLetter => ({
+  documentId,
+  documentName: 'plan.pdf',
+  letter: name,
+  page: 2,
+  box: [0.1, 0.2, 0.3, 0.1],
+  point: null,
+  revisionId,
+})
+
+const openers = (over: Partial<AnswerPlaceOpeners> = {}): AnswerPlaceOpeners => ({
+  onFassung: vi.fn(() => true),
+  currentFassung: vi.fn(async () => INDEX_C),
+  ...over,
+})
 
 describe('a letter in the answer text', () => {
   beforeEach(() => {
     preview.file = null
     preview.hidden = false
-    useAnswerOnPlan.setState({ picked: null, pointed: null })
+    useAnswerOnPlan.setState({ picked: null, pointed: null, shownOn: {} })
   })
 
   it('points at its place and opens the document beside the chat when it is not shown', async () => {
     const open = vi.fn(async () => true)
-    expect(await openAnswerPlace({ messageId: 'm1', documentId: 'doc-1', letter: 'B', projectId: 'proj-1' }, open)).toBe(true)
+    expect(await openAnswerPlace({ messageId: 'm1', place: letter('doc-1', 'B'), projectId: 'proj-1' }, openers({ open }))).toBe(true)
 
     expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'B', from: 'text', documentId: 'doc-1' })
     expect(useAnswerOnPlan.getState().picked).toBe('m1')
@@ -30,28 +51,84 @@ describe('a letter in the answer text', () => {
   it('only points when the document is already beside the chat', async () => {
     preview.file = { id: 'doc-1' }
     const open = vi.fn(async () => true)
-    await openAnswerPlace({ messageId: 'm1', documentId: 'doc-1', letter: 'A' }, open)
+    await openAnswerPlace({ messageId: 'm1', place: letter('doc-1', 'A') }, openers({ open }))
 
     expect(useAnswerOnPlan.getState().pointed?.letter).toBe('A')
     expect(open).not.toHaveBeenCalled()
   })
 
+  it('opens a letter read on Index B in the dialog at its Fassung while the view shows Index C, never doing nothing', async () => {
+    preview.file = { id: 'doc-1' }
+    showAnswersOn('doc-1', SHOWING_C)
+    useAnswerOnPlan.setState({ picked: 'm0', pointed: null })
+    const open = vi.fn(async () => true)
+    const onFassung = vi.fn(() => true)
+    const place = letter('doc-1', 'A', INDEX_B)
+
+    expect(await openAnswerPlace({ messageId: 'm1', place }, openers({ open, onFassung }))).toBe(true)
+
+    expect(onFassung).toHaveBeenCalledWith(place)
+    expect(open).not.toHaveBeenCalled()
+    expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm0', pointed: null })
+  })
+
+  it('says so for the chat to tell the person when the letter’s Fassung cannot open', async () => {
+    preview.file = { id: 'doc-1' }
+    showAnswersOn('doc-1', SHOWING_C)
+
+    expect(await openAnswerPlace({ messageId: 'm1', place: letter('doc-1', 'A', INDEX_B) }, openers({ onFassung: () => false }))).toBe(false)
+  })
+
+  it('only points when the view shows the Fassung the letter was read on', async () => {
+    preview.file = { id: 'doc-1' }
+    showAnswersOn('doc-1', SHOWING_C)
+    const onFassung = vi.fn(() => true)
+    await openAnswerPlace({ messageId: 'm1', place: letter('doc-1', 'A', INDEX_C) }, openers({ onFassung }))
+
+    expect(onFassung).not.toHaveBeenCalled()
+    expect(useAnswerOnPlan.getState().pointed?.letter).toBe('A')
+  })
+
+  it('opens a closed document’s letter on an earlier Fassung in the dialog, not the view on the current one', async () => {
+    const open = vi.fn(async () => true)
+    const onFassung = vi.fn(() => true)
+    const currentFassung = vi.fn(async () => INDEX_C)
+    await openAnswerPlace({ messageId: 'm1', place: letter('doc-1', 'A', INDEX_B) }, openers({ open, onFassung, currentFassung }))
+
+    expect(currentFassung).toHaveBeenCalledWith('doc-1')
+    expect(onFassung).toHaveBeenCalledTimes(1)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('opens the view when the closed document’s current Fassung is the letter’s, or cannot be read', async () => {
+    const open = vi.fn(async () => true)
+    const onFassung = vi.fn(() => true)
+    await openAnswerPlace({ messageId: 'm1', place: letter('doc-1', 'A', INDEX_C) }, openers({ open, onFassung }))
+    await openAnswerPlace({ messageId: 'm1', place: letter('doc-1', 'A', INDEX_B) }, openers({ open, onFassung, currentFassung: async () => null }))
+
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(onFassung).not.toHaveBeenCalled()
+  })
+
   it('says when the document did not open, for the chat to tell the person', async () => {
     const open = vi.fn(async () => false)
-    expect(await openAnswerPlace({ messageId: 'm1', documentId: 'gone', letter: 'A' }, open)).toBe(false)
+    expect(await openAnswerPlace({ messageId: 'm1', place: letter('gone', 'A') }, openers({ open }))).toBe(false)
     expect(open).toHaveBeenCalledWith({ documentId: 'gone', projectId: undefined, source: 'session', stillWanted: expect.any(Function) })
   })
 
   it('gives the plan back the answer it showed when the document does not open', async () => {
     useAnswerOnPlan.setState({ picked: 'm2', pointed: null })
-    expect(await openAnswerPlace({ messageId: 'm1', documentId: 'gone', letter: 'A' }, async () => false)).toBe(false)
+    expect(await openAnswerPlace({ messageId: 'm1', place: letter('gone', 'A') }, openers({ open: async () => false }))).toBe(false)
     expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm2', pointed: null })
   })
 
   it('leaves a later letter standing when an earlier one fails, and says nothing of it', async () => {
     let fail: (opened: boolean) => void = () => {}
-    const slow = openAnswerPlace({ messageId: 'm1', documentId: 'gone', letter: 'A' }, () => new Promise((done) => (fail = done)))
-    await openAnswerPlace({ messageId: 'm2', documentId: 'doc-2', letter: 'B' }, async () => true)
+    const slow = openAnswerPlace(
+      { messageId: 'm1', place: letter('gone', 'A') },
+      openers({ open: () => new Promise((done) => (fail = done)) })
+    )
+    await openAnswerPlace({ messageId: 'm2', place: letter('doc-2', 'B') }, openers({ open: async () => true }))
     fail(false)
     expect(await slow).toBe(true)
     expect(useAnswerOnPlan.getState()).toMatchObject({ picked: 'm2', pointed: { messageId: 'm2', letter: 'B' } })
@@ -59,11 +136,16 @@ describe('a letter in the answer text', () => {
 
   it('lets a slower open give way to a later letter', async () => {
     const wanted: boolean[] = []
-    const first = openAnswerPlace({ messageId: 'm1', documentId: 'doc-a', letter: 'A' }, async (target) => {
-      await Promise.resolve()
-      wanted.push(target.stillWanted?.() ?? true)
-      return true
-    })
+    const first = openAnswerPlace(
+      { messageId: 'm1', place: letter('doc-a', 'A') },
+      openers({
+        open: async (target) => {
+          await Promise.resolve()
+          wanted.push(target.stillWanted?.() ?? true)
+          return true
+        },
+      })
+    )
     pointLater()
     await first
     expect(wanted).toEqual([false])

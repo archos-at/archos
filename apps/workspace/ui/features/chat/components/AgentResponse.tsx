@@ -67,6 +67,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
             into this body. */}
                 {controller.retractionLine}
                 {controller.viewerActionRow}
+                {controller.placeDialog}
                 <CardSlotLiveProvider value={controller.live}>
                   <MarkdownSlotProvider render={controller.renderCardSlot}>
                     <div
@@ -216,6 +217,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
               into this body. */}
                   {controller.retractionLine}
                   {controller.viewerActionRow}
+                  {controller.placeDialog}
                   <AnswerOutline
                     markdown={controller.body}
                     scopeRef={controller.proseRef}

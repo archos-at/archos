@@ -9,4 +9,8 @@ fixes:
   - >
     A source of an answer opens at the places it cites on the plan and marks each of them also after the conversation is reopened, for answers given from this release on.
   - >
-    A follow-up question about a plan letters the places it names on the pages ARCHOS looked at earlier in the conversation. A letter that stands on no page reads as plain text, no longer as a place drawn on the plan.
+    A follow-up question about a plan letters the places it names on the pages ARCHOS looked at earlier in the conversation, on the open plan even when another document has the same file name. A letter that stands on no page reads as plain text, no longer as a place drawn on the plan.
+  - >
+    A letter in an answer that ARCHOS read on another Fassung than the one on screen opens that Fassung at its place, instead of doing nothing.
+  - >
+    „Neuer Chat“ pressed while a linked conversation is still loading keeps the new chat, instead of reopening the most recent one.

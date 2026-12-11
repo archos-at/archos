@@ -168,6 +168,29 @@ def test_an_earlier_look_of_the_page_outranks_this_turns_look_of_another_page(re
     assert [item["revision_id"] for item in card["items"]] == ["B"]
 
 
+OTHER_PLAN = {**PLAN, "id": "11111111-0000-4000-8000-0000000000a1"}
+
+
+def test_a_follow_up_place_lands_on_the_open_document_not_on_another_with_its_file_name(registry):
+    earlier = earlier_looks(_answered([_look(OTHER_PLAN, 2, "a1")]))
+
+    held = [_look(PLAN, 5, "b1")]
+    assert place_answer_places(FOLLOW_UP, held, focus="Grundriss_EG.pdf", earlier=earlier, focus_id=PLAN["id"]) == 1
+    [card] = _cards(registry)
+    assert card["document"] == PLAN
+    assert [item["revision_id"] for item in card["items"]] == ["b1"]
+
+
+def test_the_open_documents_own_earlier_look_of_the_page_still_outranks_its_look_of_another_page(registry):
+    earlier = earlier_looks(_answered([_look(OTHER_PLAN, 2, "a1"), _look(PLAN, 2, "b0")]))
+
+    held = [_look(PLAN, 5, "b1")]
+    assert place_answer_places(FOLLOW_UP, held, focus="Grundriss_EG.pdf", earlier=earlier, focus_id=PLAN["id"]) == 1
+    [card] = _cards(registry)
+    assert card["document"] == PLAN
+    assert [item["revision_id"] for item in card["items"]] == ["b0"]
+
+
 @pytest.mark.parametrize(
     ("text", "focus"),
     [

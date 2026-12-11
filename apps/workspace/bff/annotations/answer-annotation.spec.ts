@@ -156,6 +156,14 @@ describe('the answer’s point', () => {
     expect(answerPoint(marked, [], named)).toBe('Im Grundriss sind 12 Steckdosen eingetragen [1], im internen Konzept sind es 14. Die Tür ist T 90 [3].')
     expect(answerPoint(marked, [], new Set())).toBe('Im Grundriss sind 12 Steckdosen eingetragen, im internen Konzept sind es 14. Die Tür ist T 90.')
   })
+
+  it('reads a long run of blanks in one pass, never once per blank (100,000 took seconds)', () => {
+    const blanks = `Die Tür${' '.repeat(100_000)}ist zu schmal [1] [2].`
+    const started = performance.now()
+
+    expect(answerPoint(blanks, [], new Set([1]))).toBe('Die Tür ist zu schmal [1].')
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
 })
 
 describe('the answer’s sources on the annotation', () => {
@@ -249,6 +257,37 @@ describe('answerAnnotationDraft', () => {
     const [point, sources] = draft.body.split('\n\n')
     expect(point).toMatch(/^Die Tür bei \(A\) /)
     expect(sources).toMatch(/^A-101 Grundriss EG.* · OIB-Richtlinie 3/)
+  })
+
+  it('names only whole sources that fit 2,000 characters, and keeps no mark whose source it left out', async () => {
+    const laws = Array.from({ length: 40 }, (_, index) =>
+      fromAgent({
+        number: index + 1,
+        tool: 'knowledge_search',
+        document_id: `doc:base:richtlinie-${index + 1}.pdf`,
+        content: `[KB] richtlinie-${index + 1}.pdf, p.9`,
+        citation_key: `richtlinie-${index + 1}.pdf, p.9`,
+        file_name: `richtlinie-${index + 1}.pdf`,
+        title: `Richtlinie ${index + 1} ${'zum Brandschutz in Gebäuden und an Fluchtwegen '.repeat(3).trim()}`,
+        collection: 'base',
+        shelf: 'base',
+        kind: 'building_law',
+        page: 9,
+      })
+    )
+    const citations = normalizeAgentAnswerMetadata({ sources: laws })?.citations
+    const marks = laws.map((_, index) => `[${index + 1}]`).join(' ')
+    vi.mocked(findMessageInConversation).mockResolvedValue(message({ content: `Die Tür ist zu schmal ${marks}.`, metadata: { cards: CARDS, citations } }))
+
+    const draft = await answerAnnotationDraft(SESSION, THREAD, ANSWER, PLAN)
+    const [point = '', line = ''] = draft.body.split('\n\n')
+    const marked = [...point.matchAll(/\[(\d+)\]/g)].map(([, number]) => Number(number))
+
+    expect(draft.body.length).toBeLessThanOrEqual(2000)
+    expect(marked.length).toBeGreaterThan(0)
+    expect(marked.length).toBeLessThan(40)
+    for (const number of marked) expect(line).toContain(`Richtlinie ${number} zum`)
+    expect(line.split(' · ').every((label) => label.includes('Fluchtwegen'))).toBe(true)
   })
 
   it('leaves no bare citation mark when the answer rests on a source the draft leaves out', async () => {

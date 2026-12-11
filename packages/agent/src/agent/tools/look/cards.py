@@ -268,7 +268,8 @@ def _answer_item(place: AnswerPlace) -> dict[str, Any] | None:
     return {**item, "scope": "region", "region": box, "where": _where(box)} if box is not None else None
 
 
-Looked = dict[str, tuple[dict[str, Any], str | None]]
+Found = tuple[dict[str, Any], str | None]
+Looked = dict[str, Found]
 
 
 def _looked_now(held: Sequence[dict[str, Any]], page: int, read: Read) -> Looked:
@@ -277,25 +278,48 @@ def _looked_now(held: Sequence[dict[str, Any]], page: int, read: Read) -> Looked
         if entry["item"]["origin"] == "look":
             key = document_key(entry["document"])
             revision = read.get((key, page)) or read.get((key, None))
-            looked[_key(entry["document"].get("name"))] = (entry["document"], revision)
+            looked[key] = (entry["document"], revision)
     return looked
 
 
 def _looked_before(earlier: Sequence[dict[str, Any]], page: int) -> Looked:
     return {
-        _key(look["document"].get("name")): (look["document"], look.get("revision_id"))
+        document_key(look["document"]): (look["document"], look.get("revision_id"))
         for look in earlier
         if look["page"] == page
     }
 
 
-def _place_document(
-    place: AnswerPlace, here: Looked, before: Looked, now: Looked, focus: str | None
-) -> tuple[dict[str, Any], str | None] | None:
-    named = place.document or focus
-    key = _key(named.rsplit("/", 1)[-1]) if named else None
-    if key and (found := here.get(key) or before.get(key) or now.get(key)):
+def _file_key(name: str) -> str:
+    return _key(name.rsplit("/", 1)[-1])
+
+
+def _found(tiers: Sequence[Looked], name: str, opened: str | None) -> Found | None:
+    if opened and (found := next((tier[opened] for tier in tiers if opened in tier), None)):
         return found
+    return next(
+        (
+            found
+            for tier in tiers
+            for found in tier.values()
+            if _key(found[0].get("name")) == name and not (opened and found[0].get("id"))
+        ),
+        None,
+    )
+
+
+def _opened(name: str | None, focus: str | None, focus_id: str | None) -> str | None:
+    return f"id:{focus_id}" if focus_id and focus and name == _file_key(focus) else None
+
+
+def _place_document(
+    place: AnswerPlace, tiers: tuple[Looked, Looked, Looked], focus: str | None, focus_id: str | None
+) -> Found | None:
+    named = place.document or focus
+    name = _file_key(named) if named else None
+    if name and (found := _found(tiers, name, _opened(name, focus, focus_id))):
+        return found
+    _, before, now = tiers
     sole = now or (before if focus is None else {})
     return next(iter(sole.values())) if place.document is None and len(sole) == 1 else None
 
@@ -306,6 +330,7 @@ def _land_place(
     held: Sequence[dict[str, Any]],
     earlier: Sequence[dict[str, Any]],
     focus: str | None,
+    focus_id: str | None,
     read: Read,
 ) -> bool:
     item = _answer_item(place)
@@ -313,12 +338,16 @@ def _land_place(
         return False
     page = place.page
     here = _looked_now([entry for entry in held if entry["item"].get("page") == page], page, read)
-    found = _place_document(place, here, _looked_before(earlier, page), _looked_now(held, page, read), focus)
+    tiers = (here, _looked_before(earlier, page), _looked_now(held, page, read))
+    found = _place_document(place, tiers, focus, focus_id)
     return found is not None and _land(registry, found[0], _with_revision(item, found[1]))
 
 
-def _land_asked(registry: Any, asked: Any, held: Sequence[dict[str, Any]], focus: str | None, read: Read) -> bool:
-    found = _looked_now(held, asked.page, read).get(_key((focus or "").rsplit("/", 1)[-1]))
+def _land_asked(
+    registry: Any, asked: Any, held: Sequence[dict[str, Any]], focus: str | None, focus_id: str | None, read: Read
+) -> bool:
+    name = _file_key(focus or "")
+    found = _found((_looked_now(held, asked.page, read),), name, _opened(name, focus, focus_id))
     box = clamp_region(asked.box)
     if found is None or box is None:
         return False
@@ -360,16 +389,19 @@ def place_answer_places(
     focus: str | None = None,
     asked: Any = None,
     earlier: Sequence[dict[str, Any]] = (),
+    focus_id: str | None = None,
 ) -> int:
     registry = get_card_registry()
     if registry is None or not (held or earlier):
         return 0
     try:
         read = _read_revisions(held)
-        landed = sum(_land_place(registry, place, held, earlier, focus, read) for place in answer_places(content))
+        landed = sum(
+            _land_place(registry, place, held, earlier, focus, focus_id, read) for place in answer_places(content)
+        )
         if landed or asked is None:
             return landed
-        return int(_land_asked(registry, asked, held, focus, read))
+        return int(_land_asked(registry, asked, held, focus, focus_id, read))
     except Exception:  # noqa: BLE001 - the letters on the page are never worth the answer
         logger.warning("The places the answer names could not be kept with it", exc_info=True)
         return 0

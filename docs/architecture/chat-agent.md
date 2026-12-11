@@ -204,7 +204,8 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   answer's looks, one per page with its Fassung, on the answer message
   (`response_metadata["answer_looks"]`, never sent to the model), so a follow-up that does
   not look again still letters the plan. A place without `doc=` is on the open document,
-  else on the one document this turn looked at, and only with no document open on the one
+  matched by its id (the turn's `focus_document_id`) before its file name, so another document
+  with the same file name never takes its place, else on the one document this turn looked at, and only with no document open on the one
   whose page an earlier turn looked at. Any other place lands nowhere, and the client shows
   its letter as plain text. `canvas__highlight` and `canvas__point` show everyone in the document a spot
   only when the person asks, so naming a place costs no extra model call.

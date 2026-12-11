@@ -1,24 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
-import { renderHook } from '@/test-utils'
+import { act, renderHook } from '@/test-utils'
+import type { AnswerPlaceOpeners, AnswerPlaceTarget } from '@/features/documents/open-answer-place'
 import { validateAnswerCards } from '@/shared/cards/schemas'
 import { useAnswerPlaceLinks } from './use-answer-place-links'
 
-const openAnswerPlace = vi.hoisted(() => vi.fn(() => Promise.resolve(true)))
+const openAnswerPlace = vi.hoisted(() => vi.fn((..._: unknown[]) => Promise.resolve(true)))
 vi.mock('@/features/documents/open-answer-place', () => ({ openAnswerPlace }))
 
 const PLAN = '00000000-0000-4000-8000-0000000000c1'
+const INDEX_B = '00000000-0000-4000-8000-0000000000b2'
 const LETTERED = validateAnswerCards([
   {
     type: 'look',
     document: { id: PLAN, name: 'Grundriss EG.pdf', shelf: 'stored' },
-    items: [{ origin: 'answer', letter: 'A', page: 2, frame: 'page', scope: 'point', point: [0.4, 0.5] }],
+    items: [
+      { origin: 'answer', letter: 'A', page: 2, frame: 'page', scope: 'point', point: [0.4, 0.5] },
+      { origin: 'answer', letter: 'B', page: 2, frame: 'page', scope: 'region', region: [0.1, 0.2, 0.3, 0.1], revision_id: INDEX_B },
+    ],
   },
 ])
 
-const links = (props: Partial<Parameters<typeof useAnswerPlaceLinks>[0]>) =>
-  renderHook(() =>
-    useAnswerPlaceLinks({ messageId: 'm1', cards: LETTERED, projectId: 'p1', settled: true, ...props })
-  ).result.current
+const mount = (props: Partial<Parameters<typeof useAnswerPlaceLinks>[0]>) =>
+  renderHook(() => useAnswerPlaceLinks({ messageId: 'm1', cards: LETTERED, projectId: 'p1', settled: true, ...props }))
+
+const links = (props: Partial<Parameters<typeof useAnswerPlaceLinks>[0]>) => mount(props).result.current.links
 
 describe('useAnswerPlaceLinks', () => {
   it('says a settled follow-up whose cards letter no place drew none of its letters', () => {
@@ -32,7 +37,35 @@ describe('useAnswerPlaceLinks', () => {
 
     expect(places?.has('A')).toBe(true)
     places?.open?.('A')
-    expect(openAnswerPlace).toHaveBeenCalledWith({ messageId: 'm1', documentId: PLAN, letter: 'A', projectId: 'p1' })
+    expect(openAnswerPlace).toHaveBeenCalledWith(
+      {
+        messageId: 'm1',
+        place: expect.objectContaining({ documentId: PLAN, letter: 'A', page: 2, revisionId: null }),
+        projectId: 'p1',
+      },
+      { onFassung: expect.any(Function) }
+    )
+  })
+
+  it('opens a letter on another Fassung than the view shows in the dialog, at its Fassung, page and region', async () => {
+    const view = mount({})
+    openAnswerPlace.mockImplementationOnce(async (target, openers) =>
+      (openers as AnswerPlaceOpeners).onFassung((target as AnswerPlaceTarget).place)
+    )
+
+    await act(async () => view.result.current.links?.open?.('B'))
+
+    expect(view.result.current.fassung).toEqual({
+      document: { id: PLAN, name: 'Grundriss EG.pdf', shelf: 'stored' },
+      page: 2,
+      frame: 'page',
+      region: [0.1, 0.2, 0.3, 0.1],
+      point: null,
+      revisionId: INDEX_B,
+      label: 'B',
+    })
+    act(() => view.result.current.closeFassung())
+    expect(view.result.current.fassung).toBeNull()
   })
 
   it('decides nothing while the answer is still written', () => {

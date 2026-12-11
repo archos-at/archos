@@ -98,9 +98,9 @@ export interface CitedSourceFacts {
   kind: string
 }
 
-export interface StoredSourcesKept {
-  labels: string[]
-  numbers: ReadonlySet<number>
+export interface KeptSource {
+  label: string
+  numbers: readonly number[]
 }
 
 export const storedSourcesKept = (
@@ -108,16 +108,23 @@ export const storedSourcesKept = (
   answeredAt: Date,
   options: SourceListOptions,
   keep: (source: CitedSourceFacts) => boolean
-): StoredSourcesKept => {
+): KeptSource[] => {
   const decoded = decodeCitations(citations, answeredAt)
-  if (!decoded) return { labels: [], numbers: new Set() }
-  const kept = buildCitationModel({ citations: decoded }).filter((document) =>
-    keep({ storedDocumentId: document.storedDocumentId, kind: document.kind })
-  )
-  const labels = kept.flatMap((document) =>
-    citedLoci(document).map((locus) => sourceLabel({ document, locus }, { now: answeredAt, ...options }))
-  )
-  return { labels: [...new Set(labels)], numbers: new Set(kept.flatMap(citationNumbers)) }
+  if (!decoded) return []
+  const kept = new Map<string, Set<number>>()
+  for (const document of buildCitationModel({ citations: decoded })) {
+    if (!keep({ storedDocumentId: document.storedDocumentId, kind: document.kind })) continue
+    const loci = citedLoci(document)
+    const unplaced = citationNumbers(document).filter((number) => !loci.some((locus) => locus.number === number))
+    loci.forEach((locus, index) => {
+      const label = sourceLabel({ document, locus }, { now: answeredAt, ...options })
+      const numbers = kept.get(label) ?? new Set<number>()
+      if (locus.number !== undefined) numbers.add(locus.number)
+      if (index === 0) for (const number of unplaced) numbers.add(number)
+      kept.set(label, numbers)
+    })
+  }
+  return [...kept].map(([label, numbers]) => ({ label, numbers: [...numbers].sort((a, b) => a - b) }))
 }
 
 export const sourceListLine = (entry: SourceListEntry): string => {
