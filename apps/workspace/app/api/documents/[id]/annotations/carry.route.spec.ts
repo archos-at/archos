@@ -38,7 +38,10 @@ vi.mock('@/lib/inbox/service', () => ({
   resolveInboxItemsAnchoredOn: vi.fn().mockResolvedValue(1),
   markInboxItemsInertAnchoredOn: vi.fn().mockResolvedValue(1),
 }))
-vi.mock('@/lib/annotations/carry-place', () => ({ placeOnReplacement: vi.fn(async () => null) }))
+vi.mock('@/lib/annotations/carry-place', () => ({
+  placeOnReplacement: vi.fn(async () => null),
+  placeOnNewer: vi.fn(async () => new Map()),
+}))
 vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
 vi.mock('@/lib/annotations/attention', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/attention')>()),
