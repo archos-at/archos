@@ -14,7 +14,7 @@ import { AlignByPointsDialog } from '../review/revision-changes/align-by-points-
 import { useReasonWords } from '../review/revision-changes/reason-words'
 import type { SourceLoader } from '../revision-compare/types'
 import { ChangeCard } from './change-card'
-import { useComparedNames } from './fassung-names'
+import { useComparedNames } from './revision-names'
 import type { PlanChanges } from './use-plan-changes'
 import { ViewSidePanel } from './view-details'
 

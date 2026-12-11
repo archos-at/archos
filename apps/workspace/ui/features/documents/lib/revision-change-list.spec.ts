@@ -6,7 +6,7 @@ import {
   changePages,
   comparedSummary,
   cropOf,
-  fassungName,
+  revisionName,
   listedChanges,
   marksOn,
   pageWord,
@@ -70,11 +70,11 @@ describe('comparedSummary', () => {
   })
 })
 
-describe('fassungName', () => {
+describe('revisionName', () => {
   it('prefers the printed Index, then the number', () => {
-    expect(fassungName('B', 2)).toEqual({ index: 'B' })
-    expect(fassungName(null, 2)).toEqual({ number: 2 })
-    expect(fassungName('', null)).toBeNull()
+    expect(revisionName('B', 2)).toEqual({ index: 'B' })
+    expect(revisionName(null, 2)).toEqual({ number: 2 })
+    expect(revisionName('', null)).toBeNull()
   })
 })
 

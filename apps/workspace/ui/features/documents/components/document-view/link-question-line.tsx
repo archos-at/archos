@@ -82,7 +82,7 @@ export function LinkQuestionLine({ state }: { state: RevisionQuestionState }): J
       role="group"
       aria-label={words}
       data-testid="revision-link-question"
-      className="bg-card/95 border-base rounded-control pointer-events-auto flex max-w-full flex-wrap items-center gap-2 border py-1 pr-1 pl-3 text-sm shadow-sm backdrop-blur-sm"
+      className="bg-card/95 rounded-control pointer-events-auto flex max-w-full flex-wrap items-center gap-2 py-1 pr-1 pl-3 text-sm shadow-sm backdrop-blur-sm"
     >
       <span className="text-foreground min-w-0 truncate">{words}</span>
       <span className="flex shrink-0 items-center gap-1">

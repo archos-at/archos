@@ -149,7 +149,7 @@ function RedrawnNotice({
     <div className="absolute inset-x-0 top-3 flex justify-center px-3">
       <p
         data-testid="change-redrawn"
-        className="bg-card/95 text-foreground border-base rounded-control max-w-md border px-3 py-1.5 text-center text-sm shadow-sm"
+        className="bg-card/95 text-foreground rounded-control max-w-md px-3 py-1.5 text-center text-sm shadow-sm"
       >
         {reason ? words(reason) : null}
       </p>

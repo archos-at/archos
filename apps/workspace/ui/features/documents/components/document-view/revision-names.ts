@@ -6,15 +6,15 @@ import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { fassungName, type FassungName } from '../../lib/revision-change-list'
+import { revisionName, type RevisionName } from '../../lib/revision-change-list'
 import type { PlanChanges } from './use-plan-changes'
 
 export const indexOf = (revision: SheetRevision | null | undefined): string | null => revision?.titleBlock.code ?? null
 
-export function useFassungWords(): (name: FassungName) => string | null {
+export function useRevisionWords(): (name: RevisionName) => string | null {
   const t = useTranslations(documentChangesCopy)
   return useCallback(
-    (name: FassungName) =>
+    (name: RevisionName) =>
       name === null ? null : 'index' in name ? t('chip.index', { index: name.index }) : t('chip.revision', { number: name.number }),
     [t]
   )
@@ -30,7 +30,7 @@ export function useComparedNames({
   review: Pick<DocumentReview, 'revisions' | 'revisionChanges'>
   changes: Pick<PlanChanges, 'pages' | 'summary'>
 }): { newer: string | null; older: string | null } {
-  const words = useFassungWords()
+  const words = useRevisionWords()
   const { revisions } = review
   const { summary } = changes
   const facts = review.revisionChanges.changes?.revision ?? null
@@ -40,8 +40,8 @@ export function useComparedNames({
   const newerNumber = across ? facts?.number : (revisions.current?.number ?? facts?.number)
   return {
     newer: words(
-      fassungName(indexOf(revisions.current) ?? file.revisionFacts?.revision ?? summary.declared.after, newerNumber)
+      revisionName(indexOf(revisions.current) ?? file.revisionFacts?.revision ?? summary.declared.after, newerNumber)
     ),
-    older: words(fassungName(indexOf(olderSheet) ?? summary.declared.before, olderNumber)),
+    older: words(revisionName(indexOf(olderSheet) ?? summary.declared.before, olderNumber)),
   }
 }

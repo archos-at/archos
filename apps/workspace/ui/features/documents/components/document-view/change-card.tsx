@@ -218,7 +218,7 @@ function CropCanvas({
   if (failed) return <CropNote words={t('card.cropFailed')} />
   const at = (start: number, from: number, of: number) => `${((start - from) / of) * 100}%`
   return (
-    <div className="border-base flex justify-center overflow-hidden rounded-[6px] border bg-white">
+    <div className="border-base bg-sheet flex justify-center overflow-hidden rounded-[6px] border">
       <div className="relative max-w-full" style={{ width, aspectRatio: `${width} / ${height}` }}>
         <canvas ref={canvasRef} role="img" aria-label={label} data-testid="change-crop" className="block size-full" />
         <span

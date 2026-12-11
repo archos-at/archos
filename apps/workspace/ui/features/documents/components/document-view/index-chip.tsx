@@ -6,12 +6,12 @@ import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { fassungName, type ChangePage } from '../../lib/revision-change-list'
-import { indexOf, useComparedNames, useFassungWords } from './fassung-names'
+import { revisionName, type ChangePage } from '../../lib/revision-change-list'
+import { indexOf, useComparedNames, useRevisionWords } from './revision-names'
 import type { PlanChanges } from './use-plan-changes'
 
 const CHIP =
-  'bg-card/95 text-foreground border-base rounded-control inline-flex h-8 max-w-[min(32rem,calc(100cqw-1.5rem))] min-w-0 items-center gap-1.5 border px-2.5 text-sm whitespace-nowrap shadow-sm backdrop-blur-sm pointer-coarse:h-11'
+  'bg-card/95 text-foreground rounded-control inline-flex h-8 max-w-[min(32rem,calc(100cqw-1.5rem))] min-w-0 items-center gap-1.5 px-2.5 text-sm whitespace-nowrap shadow-sm backdrop-blur-sm pointer-coarse:h-11'
 
 const comparedScale = (pages: readonly ChangePage[]): string | null => {
   const scale = pages.find((page) => page.comparison.scale)?.comparison.scale
@@ -33,13 +33,13 @@ export function IndexChip({
   const t = useTranslations(documentChangesCopy)
   const { revisions } = review
   const facts = file.revisionFacts ?? null
-  const nameOf = useFassungWords()
+  const nameOf = useRevisionWords()
   const compared = useComparedNames({ file, review, changes })
 
   const shownIndex = revisions.isCurrent
     ? (indexOf(revisions.shown) ?? facts?.revision ?? changes.summary.declared.after)
     : indexOf(revisions.shown)
-  const shown = revisions.isCurrent ? compared.newer : nameOf(fassungName(shownIndex, revisions.shown?.number))
+  const shown = revisions.isCurrent ? compared.newer : nameOf(revisionName(shownIndex, revisions.shown?.number))
   const sheet = facts?.title ?? facts?.documentNumber ?? null
   const scale = facts?.scale ?? comparedScale(changes.pages)
   const lead = [sheet, scale && t('chip.scale', { scale }), shown].filter(Boolean).join(' · ')
@@ -48,7 +48,7 @@ export function IndexChip({
   if (replacedBy || !revisions.isCurrent) {
     const newer = replacedBy
       ? replacedBy.filename
-      : nameOf(fassungName(indexOf(revisions.current), revisions.current?.number))
+      : nameOf(revisionName(indexOf(revisions.current), revisions.current?.number))
     const open = replacedBy ? (onOpenDocument ? () => onOpenDocument(replacedBy.id) : null) : revisions.backToCurrent
     const words = newer ? t('chip.newer', { name: newer }) : null
     return (

@@ -79,9 +79,9 @@ export function comparedSummary(pages: readonly ChangePage[]): ComparedSummary {
   return { state: 'compared', ...summary }
 }
 
-export type FassungName = { index: string } | { number: number } | null
+export type RevisionName = { index: string } | { number: number } | null
 
-export function fassungName(index: string | null | undefined, number: number | null | undefined): FassungName {
+export function revisionName(index: string | null | undefined, number: number | null | undefined): RevisionName {
   if (index) return { index }
   if (number) return { number }
   return null
