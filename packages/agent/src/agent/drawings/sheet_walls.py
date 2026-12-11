@@ -28,6 +28,7 @@ from agent.drawings.wall_openings import as_caps
 from agent.drawings.wall_openings import as_windows
 from agent.drawings.wall_openings import bridges
 from agent.drawings.wall_openings import openings
+from agent.drawings.wall_partitions import lone_partitions
 from agent.drawings.wall_rooms import cells
 from agent.drawings.wall_style import styled
 from agent.drawings.wall_types import EPS
@@ -60,8 +61,8 @@ def read_walls(sheet: Sheet, metres: float, point: Point) -> WallPlan:
     key = f"walls {metres!r} {box!r}"
     kept = sheet.memo.get(key)
     if kept is None:
-        walls = _walls(sheet, metres, box)
-        kept = sheet.memo[key] = WallPlan(tuple(walls), tuple(cells(walls, metres)), metres, box)
+        walls, partitions = _walls(sheet, metres, box)
+        kept = sheet.memo[key] = WallPlan(tuple(walls), tuple(cells(walls, metres, partitions)), metres, box)
     return kept
 
 
@@ -82,17 +83,17 @@ def linework(sheet: Sheet, metres: float, box: Box | None) -> Linework:
     return Linework(ends.reshape(-1, 4), pens, metres)
 
 
-def _walls(sheet: Sheet, metres: float, box: Box | None) -> list[Wall]:
+def _walls(sheet: Sheet, metres: float, box: Box | None) -> tuple[list[Wall], list[Polygon]]:
     work = linework(sheet, metres, box)
     if not len(work.every):
-        return []
+        return [], []
     walls = networked(styled(bands(work), work) + arc_walls(work), metres)
     gone = sorted(exploded(sheet))
     dashed = all_ends(sheet)[gone] if gone else np.zeros((0, 4))
     walls = walls + openings(walls, metres, dashed) + arc_openings(walls, metres)
     walls = walls + bridges(work, walls)
     shut = leaf_doors(work, walls) + panels(work, walls)
-    return as_caps(as_leaves(work, as_windows(work, walls))) + shut
+    return as_caps(as_leaves(work, as_windows(work, walls))) + shut, lone_partitions(work, walls)
 
 
 def networked(walls: list[Wall], metres: float) -> list[Wall]:

@@ -4,7 +4,7 @@ import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
-import { isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
+import { citedLoci, isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { answerDocuments, bibliographyRows } from '@/features/chat/lib/citations/views'
 
@@ -91,6 +91,25 @@ export const storedSourceList = (citations: unknown, answeredAt: Date, options: 
   const decoded = decodeCitations(citations, answeredAt)
   if (!decoded) return []
   return sourceListEntries(buildCitationModel({ citations: decoded }), { now: answeredAt, ...options })
+}
+
+export interface CitedSourceFacts {
+  storedDocumentId?: string
+  kind: string
+}
+
+export const storedSourceLabels = (
+  citations: unknown,
+  answeredAt: Date,
+  options: SourceListOptions,
+  keep: (source: CitedSourceFacts) => boolean
+): string[] => {
+  const decoded = decodeCitations(citations, answeredAt)
+  if (!decoded) return []
+  const labels = buildCitationModel({ citations: decoded })
+    .filter((document) => keep({ storedDocumentId: document.storedDocumentId, kind: document.kind }))
+    .flatMap((document) => citedLoci(document).map((locus) => sourceLabel({ document, locus }, { now: answeredAt, ...options })))
+  return [...new Set(labels)]
 }
 
 export const sourceListLine = (entry: SourceListEntry): string => {
