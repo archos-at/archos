@@ -5,6 +5,7 @@ from agent.cards.look_card import LookCard
 from agent.drawings.sheet_count import MAX_LISTED
 from agent.drawings.sheet_count import Count
 from agent.tools.look.cards import place_answer_places
+from agent.tools.look.counts import RINGED
 from agent.tools.look.counts import note_count
 from agent.tools.look.counts import place_counts
 from agent.tools.look.counts import take_counts
@@ -167,9 +168,8 @@ def test_a_count_whose_places_to_check_were_cut_says_only_some_are_ringed(regist
     assert said.startswith("Only some of the places found are ringed")
 
 
-def test_a_count_with_the_symbol_pointed_at_names_no_number_it_cannot_vouch_for(registry):
-    said = note_count(
-        PLAN_ID, "EG_Elektro.pdf", Count(1, (0.9, 0.9, 0.01, 0.01), SOCKETS.boxes, 3, looked_for="Steckdose")
-    )
+def test_a_count_with_the_symbol_pointed_at_says_every_place_is_ringed_and_names_no_number(registry):
+    said = note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, POINTED_AT, SOCKETS.boxes, 2, looked_for="Steckdose"))
 
+    assert said == RINGED
     assert not any(ch.isdigit() for ch in said)

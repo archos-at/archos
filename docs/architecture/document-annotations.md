@@ -251,8 +251,8 @@ neither the request nor the answer has one, `version_changed` (409) when the
 answer's places were all read on another Fassung and the request sends no
 place of its own (a place sent for the current Fassung is set), when the
 `versionId` sent is no longer current, or when another Fassung became current
-between the read and the insert (`requireStillCurrent` in
-`annotations/version-guard.ts` checks it under the document's lock, so nothing
+between the read and the insert (`insertDocumentAnnotations` reads it
+under the document's lock and `requireStillCurrent` refuses, so nothing
 carries the new Anmerkung afterwards), and `already_set` (409, with
 `annotationId` and `number`) for a second set of one answer on one document,
 which a unique index refuses whatever raced it.
@@ -749,7 +749,8 @@ an item's or a count's `revision_id`, else the Fassung current when the answer
 was given, from its `currentFrom`). The card holds at most four counts a
 document and a bounded number of rings a count, and the tool's reply says only
 what lands (`note_count` in `tools/look/counts.py`): nothing of rings for a
-fifth count, and how many of the places found are ringed when not all are.
+fifth count, and only that some are ringed when a list was cut (more than 200
+found, or 200 to check).
 The answer reads the list of Fassungen itself (`usePlanRevision`, with read
 access alone), whatever the review measures: an office without the
 drawing-measure entitlement, or a plan that is a page picture, letters its
@@ -793,10 +794,11 @@ with its text, or, with no place, arms the point tool and gives the held text to
 the draft the next click places. A draft the person is writing there, one
 with text in it (the DraftCard reports what is typed, `draft-written.ts`), is
 kept against both presses, and a toast asks to place or discard it first; an
-untouched empty one is replaced. With the point tool already in hand, a
+untouched empty one is replaced, and closed when the press arms the point
+tool, so nothing typed in it later is lost to the click. With the point tool already in hand, a
 press for an answer with no place waits for the next click again; a draft that
 brings its own text meanwhile (a change annotated from the change list) is
-placed as it is, and the answer is let go. An answer's own draft counts once its text
+placed as it is, the answer is let go and the tool goes back to select. An answer's own draft counts once its text
 differs from the answer's, unless the press is for that same answer, which
 opens it afresh. A held draft or a selection waiting for its plan is let go
 when that plan's review cannot be read or the view closes (`useLetGoWithTheView`,

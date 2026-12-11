@@ -297,7 +297,14 @@ export async function insertDocumentAnnotations(
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${`document_annotations:${input.documentId}`}, 0))`
       )
-      if (input.checkedVersionId !== undefined) await requireStillCurrent(tx, { ...input, checkedVersionId: input.checkedVersionId })
+      if (input.checkedVersionId !== undefined) {
+        const [doc] = await tx
+          .select({ current: documents.publishedVersionId })
+          .from(documents)
+          .where(and(eq(documents.id, input.documentId), eq(documents.organizationId, input.organizationId)))
+          .for('share')
+        requireStillCurrent(doc?.current ?? null, input.checkedVersionId)
+      }
       const [current] = await tx
         .select({
           highest: sql<number | string | null>`greatest(max(${documentAnnotations.number}), (${floorOf([input.documentId])}))`,

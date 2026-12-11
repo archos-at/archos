@@ -37,6 +37,7 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
   const pointing = useRef(false)
   const waitsForClick = held !== null && held.place === null
   const ownDraftOpen = draftInTheWay(draft, useDraftWritten(documentId), held?.answer.messageId ?? null)
+  const draftShown = draft !== null
   useLetGoWithTheView(documentId, load)
 
   useEffect(() => {
@@ -51,10 +52,11 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
       setDraft(draftAt({ ...held, place: held.place }))
       dropHeldAnswerDraft()
     } else {
+      if (draftShown) setDraft(null)
       pointing.current = false
       setTool('point')
     }
-  }, [held, load, writable, isCurrent, backToCurrent, ownDraftOpen, setDraft, setTool, t])
+  }, [held, load, writable, isCurrent, backToCurrent, ownDraftOpen, draftShown, setDraft, setTool, t])
 
   useEffect(() => {
     if (!waitsForClick || armed.current !== held?.key) return
@@ -66,9 +68,11 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
     (next: ReviewDraft | null) => {
       if (!next || !held || !waitsForClick || next.answer || next.viewpoint) return setDraft(next)
       dropHeldAnswerDraft()
-      setDraft(next.body?.trim() ? next : { ...next, body: held.body, answer: held.answer })
+      if (!next.body?.trim()) return setDraft({ ...next, body: held.body, answer: held.answer })
+      setTool('select')
+      setDraft(next)
     },
-    [held, waitsForClick, setDraft]
+    [held, waitsForClick, setDraft, setTool]
   )
 
   return useMemo(() => (waitsForClick ? { ...review, setDraft: placeHeld } : review), [review, waitsForClick, placeHeld])

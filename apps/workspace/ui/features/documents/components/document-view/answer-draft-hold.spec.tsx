@@ -105,7 +105,18 @@ describe('an answer held for the plan', () => {
     act(() => hook.result.current.setDraft(change))
 
     expect(pointing.setDraft).toHaveBeenCalledWith(change)
+    expect(pointing.setTool).toHaveBeenCalledWith('select')
     expect(useHeldAnswerDraft.getState().held).toBeNull()
+  })
+
+  it('closes the untouched draft it finds when it arms, so nothing typed later is replaced by the answer', () => {
+    useHeldAnswerDraft.setState({ held: held() })
+    const empty = { page: 1, shape: 'point' as const, x: 0.2, y: 0.2, w: null, h: null, body: '' }
+    const withEmpty = reviewWith('select', { draft: empty } as unknown as Partial<DocumentReview>)
+    mount(withEmpty)
+
+    expect(withEmpty.setDraft).toHaveBeenCalledWith(null)
+    expect(withEmpty.setTool).toHaveBeenCalledWith('point')
   })
 
   it('is let go when the person puts the point tool down', () => {
