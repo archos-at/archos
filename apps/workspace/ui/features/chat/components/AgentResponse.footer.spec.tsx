@@ -45,6 +45,17 @@ describe('AgentResponse', () => {
       expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
     })
 
+    test('the foot takes the answer’s own white under one hairline, never a grey band', () => {
+      render(<AgentResponse content="Answer" />)
+
+      const footer = screen.getByTestId('answer-footer')
+      const shell = footer.closest('article')?.firstElementChild
+      expect(footer.className).toContain('border-t')
+      expect(footer.className).not.toMatch(/\bbg-/)
+      expect(shell?.className).toContain('bg-card')
+      expect(shell?.className).not.toMatch(/bg-input-background|bg-muted/)
+    })
+
     test('beside a plan the actions wrap inside the chat column instead of running under the plan, the vote keeps its divider and every press keeps 44px on touch', () => {
       vi.stubGlobal(
         'fetch',

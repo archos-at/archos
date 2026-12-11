@@ -120,6 +120,42 @@ describe('the places an answer names on a plan', () => {
     expect(letters.get('B')).toMatchObject({ documentId: 'doc-2', revisionId: null, page: 3, point: [0.4, 0.5] })
   })
 
+  it('keeps the spots an answer showed as its lettered places when it wrote none, so „im Plan markiert“ stays true', () => {
+    const shownOnly = answerMessage('m1', [
+      lookCard(DOC, [
+        lookItem({ origin: 'look', region: [0.22, 0.48, 0.12, 0.11] }),
+        lookItem({ origin: 'reference', label: 'Türöffnung Bad 0.05', region: [0.263, 0.518, 0.017, 0.015] }),
+        lookItem({ origin: 'reference', scope: 'point', point: [0.4, 0.4] }),
+      ]),
+    ])
+    const alsoNamed = answerMessage('m2', [
+      lookCard(DOC, [
+        lookItem({ origin: 'answer', letter: 'A', region: [0.2, 0.2, 0.1, 0.1] }),
+        lookItem({ origin: 'reference', label: 'Bad 0.05', region: [0.25, 0.56, 0.09, 0.14] }),
+      ]),
+    ])
+
+    expect(answerOnPlan(shownOnly, DOC)?.places).toEqual([
+      { documentId: DOC, letter: 'A', page: 1, box: [0.263, 0.518, 0.017, 0.015], point: null },
+      expect.objectContaining({ letter: 'B', point: [0.4, 0.4] }),
+    ])
+    expect(answerOnPlan(alsoNamed, DOC)?.places.map((place) => place.letter)).toEqual(['A'])
+    expect(answerDocumentOf(shownOnly.cards)).toBe(DOC)
+  })
+
+  it('letters the spots an answer showed when the only answer item is the frame the question came with', () => {
+    const askedWithFrame = answerMessage('m1', [
+      lookCard(DOC, [
+        lookItem({ origin: 'answer', region: [0.2, 0.45, 0.15, 0.15] }),
+        lookItem({ origin: 'reference', label: 'Türöffnung Bad 0.05', region: [0.263, 0.518, 0.017, 0.015] }),
+      ]),
+    ])
+
+    expect(answerOnPlan(askedWithFrame, DOC)?.places).toEqual([
+      { documentId: DOC, letter: 'A', page: 1, box: [0.263, 0.518, 0.017, 0.015], point: null },
+    ])
+  })
+
   it('knows the document an answer names a place on, for „As annotation"', () => {
     expect(answerDocumentOf([lookCard(DOC, [lookItem({ origin: 'answer', region: [0.1, 0.1, 0.1, 0.1] })])])).toBe(DOC)
     expect(answerDocumentOf([lookCard(DOC, [lookItem({ origin: 'look' })])])).toBeNull()

@@ -37,6 +37,7 @@ import { useCitationDownload } from './use-citation-download'
 import { useCitationStyles } from '../../hooks/use-citation-styles'
 import { LocusRail } from './locus-rail'
 import { CitedPassageBox } from './cited-passage-box'
+import { EVIDENCE_INK } from '@/shared/cards/look'
 
 export const CitationDocumentDialog: FC<{
   target: DocumentTarget
@@ -126,7 +127,7 @@ export const CitationDocumentDialog: FC<{
       isImage={isImageTarget(target)}
       highlight={passage}
       regions={openedView ? undefined : regions}
-      highlightColor={`var(--source-${headerSignal})`}
+      highlightColor={!openedView && regions?.length ? EVIDENCE_INK : `var(--source-${headerSignal})`}
       quoteFormat={
         citation && !openedView
           ? ({ text, page: quotedPage }) =>

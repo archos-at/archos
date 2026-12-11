@@ -31,6 +31,11 @@ export const collaboration: typeof en.collaboration = {
       projectHint: 'Alle Projektmitglieder können mitlesen und mitschreiben.',
       organization: 'Alle in der Organisation',
       organizationHint: 'Alle Mitglieder Ihrer Organisation können mitlesen und mitschreiben.',
+      saved: {
+        private: 'Gespeichert · nur für Sie und Eingeladene sichtbar',
+        project: 'Gespeichert · für alle im Projekt sichtbar',
+        organization: 'Gespeichert · für alle in der Organisation sichtbar',
+      },
       narrowLoss: {
         project: 'Alle im Projekt verlieren dadurch den Zugriff auf diesen Chat.',
         organization: 'Alle in der Organisation verlieren dadurch den Zugriff auf diesen Chat.',

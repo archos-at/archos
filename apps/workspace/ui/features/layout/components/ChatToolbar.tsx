@@ -26,6 +26,7 @@ import { useConversationOnServer } from '@/features/chat/lib/conversation-on-ser
 import { ParticipantStrip } from '@/features/collaboration/components/ParticipantStrip'
 import { ShareDialog } from '@/features/collaboration/components/ShareDialog'
 import { useSharing } from '@/features/collaboration/hooks/use-sharing'
+import { useFilePeekBesideChat } from '@/features/documents'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -87,6 +88,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const [isShareOpen, setIsShareOpen] = useState(false)
   const shareOpenRef = useRef<HTMLButtonElement>(null)
   const [shareInMenu, setShareInMenu] = useState(false)
+  const besidePlan = useFilePeekBesideChat()
   const sharingState = isSharingReachable ? sharing.state : null
   const canShare = Boolean(sharingState || (isSharingReachable && sharing.loadError))
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
@@ -265,7 +267,8 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       className={cn(
                         'size-11 shrink-0 rounded-[5px] px-0 sm:size-7',
                         !(canRename || canDelete) && 'sm:hidden',
-                        !(canRename || canDelete) && canShare && 'sm:@max-sm/chat:inline-flex'
+                        !(canRename || canDelete) && canShare && 'sm:@max-sm/chat:inline-flex',
+                        !(canRename || canDelete) && canShare && besidePlan && 'sm:pointer-coarse:inline-flex'
                       )}
                       aria-label={t('chatToolbar.moreActions')}
                       title={t('chatToolbar.moreActions')}
@@ -329,7 +332,8 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
             {...joins}
             className={cn(
               'pointer-events-auto flex min-h-12 shrink-0 items-center gap-0.5 rounded-surface border border-base bg-card/60 p-0.5 backdrop-blur supports-[backdrop-filter]:bg-card/50 max-sm:hidden sm:min-h-8',
-              !(hasStatus || onlyReader) && '@max-sm/chat:hidden'
+              !(hasStatus || onlyReader) && '@max-sm/chat:hidden',
+              !(hasStatus || onlyReader) && besidePlan && 'pointer-coarse:hidden'
             )}
             data-slot="chat-header-people"
           >
@@ -349,12 +353,12 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
             </AnimatePresence>
             {canShare && (
               <>
-                {(hasStatus || onlyReader) && <div aria-hidden="true" className="mr-1 h-4 w-px bg-border @max-sm/chat:hidden" data-testid="share-open-divider" />}
+                {(hasStatus || onlyReader) && <div aria-hidden="true" className={cn('mr-1 h-4 w-px bg-border @max-sm/chat:hidden', besidePlan && 'pointer-coarse:hidden')} data-testid="share-open-divider" />}
                 <Button
                   ref={shareOpenRef}
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium @max-sm/chat:hidden"
+                  className={cn('h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium @max-sm/chat:hidden', besidePlan && 'pointer-coarse:hidden')}
                   onClick={() => setIsShareOpen(true)}
                   data-testid="share-open"
                 >

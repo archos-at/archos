@@ -11,8 +11,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { ShareCandidate } from '@/lib/sharing/types'
+import { cn } from '@/lib/utils'
 import type { UseSharingResult } from '../../hooks/use-sharing'
 import { ShareCandidateRow } from './share-candidate-row'
+import { SHARE_FIELD } from './share-field'
 
 interface ShareInviteSectionProps {
   sharing: UseSharingResult
@@ -38,7 +40,7 @@ export function ShareInviteSection({
   const t = useTranslations(collaborationCopy)
 
   return (
-    <section className="space-y-2.5">
+    <section className="space-y-3">
       <SectionLabel as="h3">{t('sharing.invite.label')}</SectionLabel>
       <div className="relative">
         <Search
@@ -50,7 +52,7 @@ export function ShareInviteSection({
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder={t('sharing.invite.placeholder')}
           aria-label={t('sharing.invite.label')}
-          className="pl-9"
+          className={cn('pl-9', SHARE_FIELD)}
         />
       </div>
 

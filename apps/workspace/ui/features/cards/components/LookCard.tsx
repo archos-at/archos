@@ -2,7 +2,6 @@
 
 import { useState, type FC } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { Card } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
@@ -15,8 +14,7 @@ import { cn } from '@/lib/utils'
 import { Quote } from '@/components/ui/quote'
 import { PlaceLetterMark } from '@/shared/components/MarkdownRenderer/answer-atoms'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { lookItemColor, lookItemShown as shown } from '@/shared/cards/look'
-import { CARD_SHELL } from './card-chrome'
+import { EVIDENCE_INK, lookItemShown as shown, shownSpotLetters } from '@/shared/cards/look'
 
 type LookCardData = Extract<AnswerCard, { type: 'look' }>
 type LookItem = LookCardData['items'][number]
@@ -29,7 +27,7 @@ interface LookCardProps {
 
 const THUMBNAIL_MAX_HEIGHT = 180
 
-export const lookItemPlace = (document: LookCardData['document'], item: LookItem): PagePlace => ({
+export const lookItemPlace = (document: LookCardData['document'], item: LookItem, shownLetter: string | null = null): PagePlace => ({
   document: { id: document.id ?? null, name: document.name, shelf: document.shelf ?? 'stored' },
   page: item.page,
   frame: item.frame ?? 'page',
@@ -37,7 +35,7 @@ export const lookItemPlace = (document: LookCardData['document'], item: LookItem
   point: item.point ?? null,
   imageIndex: item.image_index ?? null,
   revisionId: item.revision_id ?? null,
-  label: item.origin === 'answer' ? (item.letter ?? null) : item.origin === 'reference' ? (item.label ?? null) : null,
+  label: item.origin === 'answer' ? (item.letter ?? null) : item.origin === 'reference' ? (shownLetter ?? item.label ?? null) : null,
 })
 
 const placeWords = (t: Translator, item: LookItem): string | null => {
@@ -58,9 +56,10 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
   const [open, setOpen] = useState(false)
   const explained = items.filter(hasExplanation)
   const hasReading = explained.some((item) => item.reading)
+  const shownLetters = shownSpotLetters(items)
 
   return (
-    <Card data-testid="look-card" className={cn(CARD_SHELL, 'gap-3 p-4 sm:p-5')}>
+    <section data-testid="look-card" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <SectionLabel>{t('cards.look.eyebrow')}</SectionLabel>
         <p className="card-title text-foreground break-all">{document.name}</p>
@@ -68,11 +67,12 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
       <ul className={cn('grid grid-cols-1 gap-3', items.length > 1 && 'sm:grid-cols-2')}>
         {items.map((item, index) => {
           const reference = item.origin === 'reference'
+          const letter = item.letter ?? shownLetters[index]
           return (
             <li key={index} data-testid="look-item" data-origin={item.origin ?? 'look'} className="min-w-0">
               <PagePlaceButton
-                place={lookItemPlace(document, item)}
-                color={lookItemColor(document.shelf, item.origin)}
+                place={lookItemPlace(document, item, shownLetters[index])}
+                color={EVIDENCE_INK}
                 label={t('cards.look.open', { document: document.name, page: item.page })}
                 thumbnailMaxHeight={THUMBNAIL_MAX_HEIGHT}
                 eager={eager}
@@ -81,7 +81,7 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
                 <span className="card-caption flex flex-col gap-0.5 px-0.5">
                   <span className="text-muted-foreground">{addressLine(t, item)}</span>
                   {reference && item.label && <span className="text-foreground">{item.label}</span>}
-                  {item.letter && <PlaceLetterMark letter={item.letter} className="mx-0 self-start" />}
+                  {letter && <PlaceLetterMark letter={letter} className="mx-0 self-start" />}
                 </span>
               </PagePlaceButton>
             </li>
@@ -138,6 +138,6 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
           </CollapsibleContent>
         </Collapsible>
       )}
-    </Card>
+    </section>
   )
 }

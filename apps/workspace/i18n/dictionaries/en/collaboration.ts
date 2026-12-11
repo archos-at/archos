@@ -29,6 +29,11 @@ export const collaboration = {
       projectHint: 'Every member of this project can read and contribute.',
       organization: 'Everyone in the organization',
       organizationHint: 'Every member of your organization can read and contribute.',
+      saved: {
+        private: 'Saved · visible to you and the people you invite',
+        project: 'Saved · visible to everyone in the project',
+        organization: 'Saved · visible to everyone in the organization',
+      },
       narrowLoss: {
         project: 'Everyone in this project loses access to this conversation.',
         organization: 'Everyone in the organization loses access to this conversation.',

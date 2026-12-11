@@ -37,7 +37,7 @@ is the same view, narrower. A source of an answer (its chip, a look's crop, a
 page place in a work list) that is a project document opens the same view at
 the cited page and region: beside the chat when there is one, else in the
 dialog host. The view zooms to the region as it does to an answer's letter, and
-marks it in the green of a look's crop, so it reads at a 320 px plan too. A law text of the base knowledge keeps its reader: it is a file of
+marks it in the evidence ink of a look's crop and the answer's letters, so it reads at a 320 px plan too. A law text of the base knowledge keeps its reader: it is a file of
 the platform's corpus, addressed by name, not an office document the view can
 open. A place on an earlier Fassung, a measured line and a session file keep the
 dialog until the view draws them. A source the reader may not open is refused by
@@ -319,7 +319,7 @@ The crop and the text go in as content, never as instructions.
 **The answer on the plan.** The places the answer names show on the plan as
 letters, A, B, C, in the order it cites them, for that message only, and the view
 zooms to them. They stay with the message when the chat is reopened.
-`canvas__highlight` gains a kept form for this; its six-second pointing stays.
+The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `canvas__highlight` and `canvas__point` point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
 The frame a question asked about stays on the plan with that answer's letters,
 dashed in neutral ink, on the Fassung it was drawn on, while the answer streams
 and after, until Escape, a new frame on any document or a new question. It never

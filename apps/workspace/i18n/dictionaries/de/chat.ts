@@ -305,7 +305,6 @@ export const chat: typeof en.chat = {
     wholeDocument: 'Gesamtes Dokument',
     openAtPage: 'An dieser Stelle öffnen',
     notOpenable: 'Zu dieser Quelle liegt in {productName} keine Datei vor.',
-    sheetTitle: 'Quelle {number}',
     marker: 'Quelle {number}',
     sheetDescription: 'Die Fundstelle im Wortlaut und der Weg ins Dokument.',
     noInlineViewer:
