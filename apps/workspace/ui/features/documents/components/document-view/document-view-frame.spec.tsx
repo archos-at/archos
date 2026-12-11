@@ -223,6 +223,22 @@ describe('a frame on the paper (decision 8)', () => {
     expect(threads).toEqual(['/api/documents/doc-1/thread'])
     expect(askFrameOn('doc-1')?.region).toMatchObject({ page: 1, x: 0.1, y: 0.2 })
   })
+
+  it('on touch „Ask" in the bar asks at once about a frame already standing, with its region', async () => {
+    media((query) => query === '(pointer: coarse)')
+    const { threads } = serve()
+    render(view())
+    await screen.findByTestId('plan-tool-ask')
+    await drawFrame([100, 200], [400, 300])
+    await screen.findByTestId('plan-frame-offer')
+    fireEvent.click(screen.getByTestId('plan-tool-ask'))
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=conv-doc-1'))
+    expect(threads).toEqual(['/api/documents/doc-1/thread'])
+    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    expect(screen.getByTestId('plan-tool-ask')).toHaveAttribute('aria-pressed', 'false')
+    expect(framed('asked')).toHaveLength(1)
+  })
 })
 
 describe('the header\'s „Ask" (decision 4)', () => {

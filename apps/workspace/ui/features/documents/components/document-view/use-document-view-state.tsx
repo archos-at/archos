@@ -311,6 +311,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (canAsk && layout.device !== 'pointer') offered.add('ask')
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
+  const { offered: framed, ask: askFramed } = frame
+  const takeTool = useCallback(
+    (tool: PlanTool) => {
+      if (tool === 'ask' && framed) askFramed(framed)
+      else arm(tool)
+    },
+    [arm, askFramed, framed]
+  )
   const toolInHand = inHand
   const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
   const takeRoom = useCallback(() => {
@@ -487,6 +495,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     canAskDocument,
     drawing: isDrawingKind(kind),
     planTools,
+    takeTool,
     takeRoom,
     takesRooms,
     holdsDrawing,
