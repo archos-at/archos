@@ -112,7 +112,7 @@ export function usePlanRooms({
   const [tableOpen, setTableOpen] = useState(false)
   const [tableFrom, setTableFrom] = useState<TableFrom>('details')
   const [tableAim, setTableAim] = useState<TableAim | null>(null)
-  const [tableLoading, setTableLoading] = useState(false)
+  const [tableLoadsOut, setTableLoadsOut] = useState(0)
   const tableLoads = useRef(0)
   const [cursor, setCursor] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -454,7 +454,7 @@ export function usePlanRooms({
   const loadTable = useCallback(
     async (from: string | null) => {
       const signal = controller.current?.signal
-      setTableLoading(true)
+      setTableLoadsOut((out) => out + 1)
       try {
         const answer = await listRoomPages(documentId, { cursor: from, limit: TABLE_PAGES }, { signal })
         if (signal?.aborted) return
@@ -463,7 +463,7 @@ export function usePlanRooms({
       } catch {
         // What was read stays listed; the next open tries again.
       } finally {
-        setTableLoading(false)
+        setTableLoadsOut((out) => out - 1)
       }
     },
     [documentId, take]
@@ -540,7 +540,7 @@ export function usePlanRooms({
     undo,
     doubtOn,
     valueShown: tableOpen || Boolean(selected?.measurement),
-    table: { open: tableOpen, loading: tableLoading, more: cursor !== null, aim: tableAim },
+    table: { open: tableOpen, loading: tableLoadsOut > 0, more: cursor !== null, aim: tableAim },
     openTable,
     closeTable,
     dropAim,

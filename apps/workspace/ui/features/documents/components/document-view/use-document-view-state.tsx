@@ -300,6 +300,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (detailsOpen) closeChanges()
   }, [detailsOpen, closeChanges])
+  const { dropAim: dropRoomAim } = rooms
+  useEffect(() => {
+    if (!detailsOpen) dropRoomAim()
+  }, [detailsOpen, dropRoomAim])
   const { awaitComparison } = review.revisionChanges
   const answered = useCallback(
     (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome, stillShown: boolean) => {

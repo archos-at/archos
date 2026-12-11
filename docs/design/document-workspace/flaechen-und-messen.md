@@ -52,7 +52,8 @@ it. No room is drawn otherwise, and no tool needs choosing.
 
 **The table.** „Alle Räume“ on a card, or the row „Räume“ in Details, opens the
 table of the Fassung; from a card it opens at that room's row, scrolled into view
-and holding the focus once the table has loaded:
+and holding the focus once the table has loaded. Moving the focus elsewhere, or
+closing Details, before then gives that landing up:
 
 > **Räume** · Index C
 > 1.01 Vorraum 6,48 m²

@@ -71,11 +71,13 @@ describe('„All rooms“', () => {
     expect(result.current.table.aim).toMatchObject({ loaded: false })
 
     fromDetails.open()
-    await waitFor(() => expect(result.current.table.loading).toBe(false))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(result.current.table.loading).toBe(true)
     expect(result.current.table.aim).toMatchObject({ loaded: false })
 
     fromCard.open()
     await waitFor(() => expect(result.current.table.aim).toMatchObject({ loaded: true }))
+    expect(result.current.table.loading).toBe(false)
   })
 
   it('opens from the card as the table in Details, with its total, how the stamps fit, and the Excel export', async () => {
