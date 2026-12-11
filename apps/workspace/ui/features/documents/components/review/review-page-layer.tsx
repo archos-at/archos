@@ -404,6 +404,7 @@ export function ReviewPageLayer({
         unread={unread}
         focused={focused}
         selectedId={selectedId}
+        covered={Boolean(onPinCovered)}
         hoveredId={hoveredId}
         selections={selections}
         onPin={onPin}
@@ -415,6 +416,7 @@ export function ReviewPageLayer({
         unread={unread}
         focused={focused}
         selectedId={selectedId}
+        covered={Boolean(onPinCovered)}
         hoveredId={hoveredId}
         selections={selections}
         readerId={selfUserId}

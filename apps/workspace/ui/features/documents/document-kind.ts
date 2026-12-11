@@ -76,7 +76,7 @@ export function inferDocumentKind({ filename, contentType, tags }: DocumentKindI
 
 function scannedKindFromName(name: string): DocumentKind | null {
   if (/lageplan|bebauungsplan|fl(ä|ae)chenwidmung|site.?plan/.test(name)) return 'siteplan'
-  if (/schnitt|ansicht/.test(name)) return 'section'
+  if (/(?<!ab|durch)schnitt|ansicht/.test(name)) return 'section'
   if (/grundriss|grundriß|floor.?plan/.test(name)) return 'floorplan'
   if (/bescheid/.test(name)) return 'notice'
   return null

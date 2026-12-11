@@ -120,7 +120,7 @@ describe('the drawing layer is the view', () => {
 
   it('offers no „Measure a room" on an unread PDF whose name only ends in -plan, a schedule say', async () => {
     serve([], { canMeasure: true })
-    render(view({ file: { ...mockFile, filename: 'Terminplan.pdf', contentTypes: null } }))
+    render(view({ file: { ...mockFile, filename: 'Terminplan Bauabschnitt 2.pdf', contentTypes: null } }))
     await screen.findByTestId('plan-tool-measure')
     openDetails()
     await screen.findByTestId('annotations-summary-empty')
@@ -466,17 +466,25 @@ describe('beside the conversation', () => {
     expect(within(screen.getByTestId('review-card-sheet')).getAllByRole('textbox')[0]).toHaveTextContent('Brüstung prüfen')
   })
 
-  it('shows the hidden thread again when its pin is pressed under Details, rather than closing it', async () => {
+  it('shows the hidden thread again when its pin is pressed under Details, rather than closing it, and a key takes the focus into it', async () => {
     serve([mark()])
     render(view({ placement: 'beside' }))
     const pin = await screen.findByTestId('review-pin')
     fireEvent.click(pin)
     await screen.findByTestId('review-card-sheet')
+    expect(pin).toHaveAttribute('aria-expanded', 'true')
     openDetails()
+    expect(pin).toHaveAttribute('aria-expanded', 'false')
 
+    pin.focus()
+    fireEvent.keyDown(pin, { key: 'Enter' })
     fireEvent.click(pin)
     expect(screen.queryByTestId('document-details')).toBeNull()
-    expect(within(screen.getByTestId('review-card-sheet')).getByTestId('review-thread')).toBeVisible()
+    const thread = within(screen.getByTestId('review-card-sheet')).getByTestId('review-thread')
+    expect(thread).toBeVisible()
+    await waitFor(() => expect(thread).toHaveFocus())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(thread).toHaveFocus()
   })
 
   it('leaves the focus where it was when a key pressed outside the view came before the mark opened', async () => {

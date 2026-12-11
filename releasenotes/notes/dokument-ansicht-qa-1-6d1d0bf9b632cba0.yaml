@@ -36,7 +36,8 @@ fixes:
 features:
   - >
     The Anmerkung draft is one field: the first @ names who has it next, with
-    no @ you hold it yourself, and „Setzen“ sets it. Titel, Art, „Bei“, due
+    no @ you hold it yourself (a guest's goes to the office), and „Setzen“
+    sets it. Titel, Art, „Bei“, due
     date, visibility and photo are no longer in the draft.
   - >
     The bar under a drawing carries two words, Messen and Anmerkung, and rooms
