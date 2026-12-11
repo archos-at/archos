@@ -593,16 +593,28 @@ bottom when it is narrow (`ReviewCardSheet`). „Anmerkung" in the viewer's pill
 the page sets it and opens the draft card there; „Messen" beside it takes the
 tape where measuring is offered (a drawing, a reader who may set marks, not a
 phone), and „Räume" the tape in its room mode, until the rooms of the Flächen
-work take its place. A JPG, PNG or WebP drawn as its one page carries the same.
-Escape steps back one thing at a time (`stepBack` of the view state): Details
-when the focus is in them (the focus goes back to the Details word), the draft,
-the tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
+work take its place. A measurement is no mark: the engine's value stands at the
+line until the next one starts, and „Als Anmerkung" writes it as the words of
+an ordinary point draft (`ReviewDraft.body`). Enter ends the tape's shape and
+Backspace takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG
+or WebP drawn as its one page carries the same. Escape steps back one thing at
+a time (`stepBack` of the view state): Details when the focus is in them (the
+focus goes back to the Details word), the scale being set, the draft, the
+tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. A
 pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
 mark's words; the click on the pin opens its card. The header shows who is in
-the document with the review's own `Presence`, without following. The full
+the document with the review's own `Presence`, without following. The round
+starts from ⋯: „Planlauf starten" (or „Einladen" while one runs) opens the
+round's own dialog with its guest links (`document-view/view-round.tsx`, the
+`useRoundControls` the guest page uses), on the current Fassung and only where
+the annotations read says `canInvite` (the `review-invites` flag). Inside a
+running round, ⋯ also starts a meeting and writes its minutes, and a running
+meeting's bar, record, header and J/K keys come from the review's own
+`useMeetingInReview`, where the read says `canMeet` (the `review-meetings`
+flag). The full
 review screen (`DocumentReviewMode`) is the guest's page alone
 (`review/guests/guest-review-page.tsx`).
 

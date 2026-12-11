@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import { readDocumentLocus } from '../../lib/document-locus'
 import { hrefWithParams, readReviewParams, setReviewParams, type ReviewParams } from '../../lib/open-review'
 import { tapeInHand } from '../review/measure/measure-keys'
@@ -26,18 +27,21 @@ export interface PlanMarks {
   arm: (tool: PlanTool) => void
   inHand: PlanTool | null
   stepBack: () => boolean
+  measureKey: (key: string) => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
 }
 
 export function usePlanMarks({
   documentId,
   review,
+  calibration,
   enabled,
   addressedWithoutDocument,
   measures,
 }: {
   documentId: string
   review: DocumentReview
+  calibration: Pick<ReviewCalibration, 'setting' | 'back'>
   enabled: boolean
   addressedWithoutDocument: boolean
   measures: boolean
@@ -63,7 +67,7 @@ export function usePlanMarks({
     [annotations, show]
   )
 
-  const { setMode, clear } = tape
+  const { setMode, clear, canFinish, finish, points, undo } = tape
   const inHand: PlanTool | null = tool === 'measure' ? (tape.mode === 'room' ? 'room' : 'measure') : tool === 'point' ? 'point' : null
   const arm = useCallback(
     (next: PlanTool) => {
@@ -77,20 +81,33 @@ export function usePlanMarks({
         setTool('point')
         return
       }
-      setMode(next === 'room' ? 'room' : 'distance')
+      setMode(next === 'room' ? 'room' : 'drawn')
       setTool('measure')
     },
     [inHand, select, setDraft, setMode, setTool]
   )
 
+  const { setting, back } = calibration
   const stepBack = useCallback((): boolean => {
-    if (draft) setDraft(null)
+    if (setting) back()
+    else if (draft) setDraft(null)
     else if (tapeInHand(review)) clear()
     else if (tool !== 'select') setTool('select')
     else if (selectedId) select(null)
     else return false
     return true
-  }, [clear, draft, review, select, selectedId, setDraft, setTool, tool])
+  }, [back, clear, draft, review, select, selectedId, setDraft, setTool, setting, tool])
+
+  const measureKey = useCallback(
+    (key: string): boolean => {
+      if (tool !== 'measure') return false
+      if (key === 'Enter' && canFinish) finish()
+      else if ((key === 'Backspace' || key === 'Delete') && points.length > 0) undo()
+      else return false
+      return true
+    },
+    [canFinish, finish, points.length, tool, undo]
+  )
 
   const searchParams = useSearchParams()
   const link = readReviewParams(searchParams)
@@ -144,5 +161,5 @@ export function usePlanMarks({
     router.replace(hrefWithParams(pathname ?? '', next), { scroll: false })
   }, [enabled, linkKey, link.annotationId, selectedId, searchParams, documentId, pathname, router])
 
-  return { focus, bring, arm, inHand, stepBack, linkedLocus }
+  return { focus, bring, arm, inHand, stepBack, measureKey, linkedLocus }
 }
