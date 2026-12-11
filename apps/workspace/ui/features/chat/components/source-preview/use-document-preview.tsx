@@ -6,7 +6,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { openAtLocus, type CitationLocus, type CitationRef } from '../../lib/citations'
-import { showCitedInView } from '../../lib/viewer-actions'
+import { showCitedInView } from '../../cited-in-view'
 import {
   RENDITION_PENDING_NOTICE_MS,
   asDownloadTarget,

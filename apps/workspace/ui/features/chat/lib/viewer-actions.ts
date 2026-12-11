@@ -291,9 +291,6 @@ export const citationViewerAction = (cited: {
   return { tool_call_id: id, tool_call_name: 'open_document', args: base }
 }
 
-export const showCitedInView = (cited: Parameters<typeof citationViewerAction>[0]): Promise<ViewerActionOutcome> =>
-  runViewerActionNow(citationViewerAction(cited))
-
 export const showViewerAction = (id: string): Promise<void> => {
   if (useViewerActionStore.getState().entries[id]?.status === 'held') patch(id, { status: 'pending' })
   return execute(id)

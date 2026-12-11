@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { showCitedInView } from '@/features/chat/lib/viewer-actions'
+import { showCitedInView } from '@/features/chat/cited-in-view'
 import { citedPlaceOf, type PagePlace } from '../lib/page-place'
 
 export function useOpenPlace(
