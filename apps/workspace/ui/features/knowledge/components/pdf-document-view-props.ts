@@ -37,7 +37,7 @@ export interface PdfDocumentViewProps {
   toolbarTrail?: ReactNode
   stageHead?: ReactNode
   stageCorner?: ReactNode
-  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number } | null
+  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number; box?: PageRegion['box'] } | null
   onViewport?: (viewport: { page: number; y: number }) => void
   onPainted?: (paint: PagePaint) => void
   className?: string

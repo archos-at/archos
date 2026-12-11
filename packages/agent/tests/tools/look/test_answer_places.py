@@ -96,3 +96,16 @@ def test_an_answer_that_names_its_places_keeps_only_those(registry):
 def test_the_framed_place_lands_only_on_the_document_it_was_framed_on(registry):
     assert place_answer_places("Das ist die Küche.", _held(SECTION), "Grundriss_EG.pdf", FRAMED) == 0
     assert _cards(registry) == []
+
+
+def test_a_place_keeps_the_revision_its_document_was_looked_at_on(registry):
+    held = [
+        {
+            "document": PLAN,
+            "item": {"origin": "look", "page": 2, "frame": "page", "scope": "overview", "revision_id": "v2"},
+        }
+    ]
+
+    assert place_answer_places(NAMED, held, focus="Grundriss_EG.pdf") == 2
+    [card] = _cards(registry)
+    assert [item["revision_id"] for item in card["items"]] == ["v2", "v2"]

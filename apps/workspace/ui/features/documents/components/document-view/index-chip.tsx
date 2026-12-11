@@ -27,7 +27,7 @@ export function IndexChip({
 }: {
   file: Pick<FileItem, 'id' | 'revisionFacts' | 'revision'>
   review: Pick<DocumentReview, 'revisions' | 'revisionChanges'>
-  changes: Pick<PlanChanges, 'pages' | 'summary' | 'newest' | 'open' | 'openList' | 'dismiss'>
+  changes: Pick<PlanChanges, 'pages' | 'summary' | 'newest' | 'open' | 'openList' | 'close'>
   onOpenDocument?: (documentId: string) => void
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
@@ -78,9 +78,9 @@ export function IndexChip({
       lead={lead}
       tail={tail}
       state={summary.state}
-      label={t('chip.openList')}
+      label={changes.open ? t('list.close') : t('chip.openList')}
       expanded={changes.open}
-      onPress={summary.state === 'none' ? null : () => (changes.open ? changes.dismiss() : changes.openList('chip'))}
+      onPress={summary.state === 'none' ? null : () => (changes.open ? changes.close() : changes.openList('chip'))}
       attr="document-index-chip-changes"
     />
   )

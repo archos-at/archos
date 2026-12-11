@@ -40,6 +40,7 @@ const revision = (number: number, day: string, overrides: Partial<RevisionRow> =
   state: number === 4 ? 'published' : 'superseded',
   createdBy: 'user_anna',
   createdAt: at(day),
+  publishedAt: null,
   changeNote: null,
   contentHash: `h${number}`,
   titleBlockCode: String.fromCharCode(64 + number),
@@ -95,6 +96,14 @@ describe('listSheetRevisions: the list’s facts', () => {
     expect(fourth).toMatchObject({ uploadedByName: 'Anna Berger', uploadedAt: '2026-12-15T10:00:00.000Z', review: { dueOn: '2026-12-22', closedAt: null }, brought: { changes: 1, correctionsDone: 0 } })
     expect(third).toMatchObject({ note: 'Stair door, room areas and bath shafts added', review: { closedAt: '2026-12-11T10:00:00.000Z' }, brought: { changes: 0, correctionsDone: 1 } })
     expect(second.titleBlock).toEqual({ code: null, issuedOn: null })
+  })
+
+  it('says when each became current: published, else uploaded', async () => {
+    const published = at('2026-12-18')
+    mocks.listIssuedRevisions.mockResolvedValue(ROWS.map((row) => (row.id === 'v4' ? { ...row, publishedAt: published } : row)))
+    const { revisions } = await listSheetRevisions(session, 'doc_1')
+    expect(revisions[0]).toMatchObject({ uploadedAt: '2026-12-15T10:00:00.000Z', currentFrom: published.toISOString() })
+    expect(revisions[1]?.currentFrom).toBe(revisions[1]?.uploadedAt)
   })
 
   it('pages the list for the agent', async () => {

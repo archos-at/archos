@@ -976,8 +976,16 @@
     "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
   },
   {
+    "en": "A plan opened after another one no longer reads the rooms of the page the other one showed, and a link to a page reads that page's rooms first.",
+    "de": "Wird ein Plan nach einem anderen geöffnet, lädt er nicht mehr die Räume der Seite, die der vorherige Plan angezeigt hat; ein Link zu einer Seite lädt zuerst die Räume dieser Seite."
+  },
+  {
     "en": "A plan page too dense to read whole, such as a 500,000-line school plan, is refused within seconds with the advice to click into one room, instead of reading for many minutes.",
     "de": "Eine zu dichte Planseite, die sich nicht vollständig lesen lässt, etwa ein Schulplan mit 500.000 Zeilen, wird innerhalb von Sekunden zurückgewiesen – mit dem Hinweis, in einen Raum zu klicken, statt sie mehrere Minuten lang zu lesen."
+  },
+  {
+    "en": "A plan page whose rooms could not be read is read again a few minutes later while you look at it, and „Erneut lesen“ in Details reads it at once.",
+    "de": "Eine Planseite, deren Räume nicht ausgelesen werden konnten, wird einige Minuten später erneut ausgelesen, während Sie sie ansehen; „Erneut lesen“ in den Details liest sie sofort aus."
   },
   {
     "en": "A plan set that contains an extremely large scanned image no longer fails partway through: the oversized image is left out so the rest of the set still uploads and becomes searchable.",
@@ -3942,6 +3950,10 @@
   {
     "en": "On a PDF floor plan, \"Detect rooms\" outlines the rooms it finds from the walls and lists each with its area, the printed area and whether they agree, the total, a click to go there, keeping all as measurements and an export. Where a stamp prints no area and lies inside a detected room, the room schedule check shows the measured one.",
     "de": "Auf einem PDF-Grundriss umreißt „Räume erkennen“ die anhand der Wände erkannten Räume und führt für jeden die Fläche, die aufgedruckte Fläche und die Übereinstimmung beider Werte sowie die Gesamtfläche auf. Sie können zum jeweiligen Raum klicken, alle Einträge als Messungen beibehalten und sie exportieren. Wenn ein Stempel keine Fläche ausweist und innerhalb eines erkannten Raums liegt, zeigt die Prüfung der Raumliste die gemessene Fläche an."
+  },
+  {
+    "en": "On a change's card, „Anmerkung“ no longer disappears while another Anmerkung is open: it stays greyed out and says to place or discard the open one first. Pressing the change chip again closes the list and keeps the focus on the chip, and its hint now says it closes the changes.",
+    "de": "Auf der Karte einer Änderung verschwindet „Anmerkung“ nicht mehr, solange eine andere Anmerkung geöffnet ist: Sie bleibt ausgegraut und weist darauf hin, dass Sie die geöffnete Anmerkung zuerst platzieren oder verwerfen müssen. Wenn Sie erneut auf den Änderungs-Chip drücken, wird die Liste geschlossen und der Fokus bleibt auf dem Chip. Der Hinweis besagt jetzt, dass dadurch die Änderungen geschlossen werden."
   },
   {
     "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",

@@ -20,6 +20,7 @@ export interface RevisionRow {
   state: DocumentVersionState
   createdBy: string
   createdAt: Date
+  publishedAt: Date | null
   changeNote: string | null
   contentHash: string | null
   titleBlockCode: string | null
@@ -46,6 +47,7 @@ export function listIssuedRevisions(organizationId: string, documentId: string):
         state: documentVersions.state,
         createdBy: documentVersions.createdBy,
         createdAt: documentVersions.createdAt,
+        publishedAt: documentVersions.publishedAt,
         changeNote: documentVersions.changeNote,
         contentHash: documentVersions.contentHash,
         titleBlockCode: documentVersions.titleBlockCode,

@@ -58,6 +58,7 @@ export const documentChanges = {
     ask: 'Ask',
     askText: 'About the change “{words}” on page {page}: ',
     annotate: 'Annotation',
+    annotateWaits: 'Place or discard the open annotation first',
   },
   place: {
     row: 'No. {number} · {place}',

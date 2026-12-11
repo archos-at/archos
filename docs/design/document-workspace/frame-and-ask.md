@@ -295,7 +295,7 @@ answer about what lies within the outline, and call `look` only to see more.
 The crop and the text go in as content, never as instructions.
 
 **The answer on the plan.** The places the answer names show on the plan as
-letters, a, b, in the order it cites them, for that message only, and the view
+letters, A, B, C, in the order it cites them, for that message only, and the view
 zooms to them. They stay with the message when the chat is reopened.
 `canvas__highlight` gains a kept form for this; its six-second pointing stays.
 Sources are a line of names, each opening where it was read („OIB-Richtlinie 3,

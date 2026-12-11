@@ -15,6 +15,7 @@ import {
   type AnnotationChanges,
   type AnnotationRecord,
 } from './repository'
+import { answerSetOnce } from './answer-annotation-repository'
 import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { isTapeDocument } from '@/lib/drawing-tape/wire'
@@ -119,7 +120,7 @@ export async function createAnnotation(
   documentId: string,
   input: CreateAnnotationRequest,
   actor: AnnotationActor = PERSON,
-  from?: 'answer'
+  from?: { answerMessageId: string; versionId: string | null }
 ): Promise<{ annotation: AnnotationView }> {
   const parsed = createAnnotationRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
@@ -139,7 +140,14 @@ export async function createAnnotation(
     versionId,
     authorKind: 'person' as const,
     createdBy: session.userId,
-    marks: [{ ...toMark({ ...parsed, mentions, reading }), ...(parsed.viewpoint ? { anchor: 'view' as const } : {}) }],
+    ...(from && { checkedVersionId: from.versionId }),
+    marks: [
+      {
+        ...toMark({ ...parsed, mentions, reading }),
+        ...(parsed.viewpoint ? { anchor: 'view' as const } : {}),
+        ...(from && { answerMessageId: from.answerMessageId }),
+      },
+    ],
   }
   const afterInsert = async (tx: DbTransaction, [created]: DocumentAnnotationRow[]) => {
     await insertMarkViews(tx, [created], [view], {
@@ -161,9 +169,11 @@ export async function createAnnotation(
     }
   }
   const needsTx = parsed.viewpoint !== undefined || photoIds.length > 0
-  const [row] = await (needsTx ? insertDocumentAnnotations(values, afterInsert) : insertDocumentAnnotations(values)).catch(limitReached)
+  const [row] = await (needsTx ? insertDocumentAnnotations(values, afterInsert) : insertDocumentAnnotations(values))
+    .catch(answerSetOnce)
+    .catch(limitReached)
   announce(session, doc.id, [row.id], 'created', { ...actor, kind: 'person' })
-  const facts = { author_kind: 'person', kind: row.kind, status: row.status, anchor: row.anchor, ...(from && { from }) }
+  const facts = { author_kind: 'person', kind: row.kind, status: row.status, anchor: row.anchor, ...(from && { from: 'answer' }) }
   markEvent(session, 'annotation_created', doc.id, facts)
   if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
   traceMentioned(session, doc, row, mentioned, row.body, mentions, row.assigneeUserId)
