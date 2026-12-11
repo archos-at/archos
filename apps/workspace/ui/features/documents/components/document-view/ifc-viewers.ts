@@ -1,8 +1,7 @@
 import dynamic from 'next/dynamic'
 
-export const IfcFilePreview = dynamic(
-  () =>
-    import('@/features/bim/components/ifc-file-preview').then((module) => module.IfcFilePreview),
+export const ModelView = dynamic(
+  () => import('@/features/bim/model-view').then((module) => module.ModelView),
   { ssr: false }
 )
 

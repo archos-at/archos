@@ -36,11 +36,6 @@ export function model(overrides: Partial<BimModelHeaderView> = {}): BimModelHead
   }
 }
 
-export function lastQuery(): URLSearchParams {
-  const href = routerReplace.mock.calls.at(-1)?.[0] as string | undefined
-  return new URLSearchParams(href?.split('?')[1] ?? '')
-}
-
 export function setWebGpu(available: boolean): void {
   if (available) Object.defineProperty(navigator, 'gpu', { value: {}, configurable: true })
   else if ('gpu' in navigator) Reflect.deleteProperty(navigator as unknown as Record<string, unknown>, 'gpu')

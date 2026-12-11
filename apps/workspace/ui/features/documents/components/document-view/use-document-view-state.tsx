@@ -27,6 +27,7 @@ import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
+import { useModelViewController, type ModelTool } from '@/features/bim/model-view'
 
 const PREVIEW_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -187,12 +188,29 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  const model = useModelViewController({
+    enabled: isModel,
+    documentId: file.id,
+    filename: file.filename,
+    projectId: scope === 'officeShelf' ? null : (projectId ?? null),
+    canCollaborate,
+    touch: layout.device !== 'pointer',
+    measures: measuresOn(layout.device),
+  })
   const { bring, stepBack: planStepBack } = plan
+  const { stepBack: modelStepBack, openTool } = model
   const stepBack = useCallback((): boolean => {
-    if (!focusInDetails()) return planStepBack()
+    if (!focusInDetails()) return isModel ? modelStepBack() : planStepBack()
     closeDetails()
     return true
-  }, [closeDetails, focusInDetails, planStepBack])
+  }, [closeDetails, focusInDetails, isModel, modelStepBack, planStepBack])
+  const openModelTool = useCallback(
+    (tool: ModelTool) => {
+      if (narrow) setDetailsOpen(false)
+      openTool(tool)
+    },
+    [narrow, setDetailsOpen, openTool]
+  )
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -328,6 +346,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     kind,
     layout,
     linkedLocus: plan.linkedLocus,
+    model,
+    openModelTool,
     loadPreview,
     onAssigneesChanged,
     onClose,

@@ -339,3 +339,20 @@ viewport now renders the same shape of fallback as the unsupported-browser case
 support report does not need a browser console. This was found by capturing the
 screenshot for the new preview: the harness's Chromium is exactly such a
 browser.
+
+### The model is the view (2026-12)
+
+*A model previews as a file* kept the analytical surfaces on a stage of their
+own, a full-screen dialog behind **Im Modellbereich öffnen**. Under ADR-0218 a
+model opens in the one document view like a plan, on the page and beside the
+chat, and the stage is gone: `ifc-file-preview.tsx` and `model-stage.tsx` are
+deleted. The view is `features/bim/components/model-view.tsx`, its state
+`use-model-view-controller.tsx`, held in the document view's state like a
+plan's marks. Its bar carries Messen, Schnitt and Anmerkung; the rarer tools
+(Struktur, Tabellen, Modell prüfen, Anmerkungen, BCF) are rows in Details
+(`model-details-rows.tsx`) that open the same tabbed panel over the building.
+A `?model=` link still addresses a model by file name: `useModelLink`
+(`features/documents/hooks/use-model-link.ts`) resolves it to its document,
+hands the rest of the view over (`lib/model-view-handoff.ts`) and opens that
+document. The view itself no longer lives in the address bar; **Ansicht
+kopieren** writes it into the link it copies.

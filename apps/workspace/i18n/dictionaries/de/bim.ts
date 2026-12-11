@@ -332,22 +332,15 @@ export const bim: typeof en.bim = {
     failed: 'Der Link konnte nicht kopiert werden',
   },
   stage: {
-    dialogLabel: 'Modell {name}',
-    fileActions: 'Dateiaktionen',
-    close: 'Schließen',
     home: 'Ganzes Modell einpassen',
     back: 'Letzte Änderung rückgängig machen',
     views: 'Ansicht',
     advanced: 'Details und Prüfung',
-    models: 'Modelle',
-    levels: 'Geschoße',
-    allLevels: 'Alle Geschoße',
     highlightCapped:
       'Ein Link kann {shown} der {total} hervorgehobenen Bauteile mitführen. Die übrigen sind im Modell, hier aber nicht markiert.',
     otherModel:
       'Dieser Link nennt „{wanted}“ — dieses Modell gibt es in diesem Projekt nicht. Angezeigt wird „{opened}“.',
     showEverything: 'Alle Bauteile wieder einblenden',
-    elevation: '{value} m',
     notReady: 'Das Modell wird noch gelesen. Das dauert meist nur einen Moment.',
     elementsFailed:
       'Die Bauteilliste konnte nicht geladen werden — im Modell lässt sich daher nichts auswählen oder filtern. Am Gebäude selbst liegt es nicht.',
@@ -356,11 +349,6 @@ export const bim: typeof en.bim = {
     loading: 'Modell wird geladen…',
     building: 'Gebäude wird aufgebaut…',
     ready: 'Modell geladen',
-    tool: {
-      fit: 'Einpassen',
-      more: 'Mehr',
-    },
-    more: 'Weitere Werkzeuge',
     sheet: {
       expand: 'Details einblenden',
       collapse: 'Details ausblenden',
@@ -374,10 +362,6 @@ export const bim: typeof en.bim = {
         description:
           'Das Modell wurde nicht vollständig geladen und nicht auf dem Gerät gespeichert. Sie können es jederzeit erneut laden, am besten mit besserem Empfang.',
       },
-    },
-    rail: {
-      show: 'Leiste einblenden',
-      hide: 'Leiste ausblenden',
     },
     selection: {
       close: 'Schließen',
@@ -490,6 +474,19 @@ export const bim: typeof en.bim = {
   modelPicker: {
     failed: 'Die Modelle dieses Projekts konnten nicht geladen werden.',
     openAria: '{name} im Modellbereich öffnen',
+  },
+  view: {
+    tools: 'Messen, schneiden und anmerken',
+    measure: 'Messen',
+    section: 'Schnitt',
+    annotate: 'Anmerkung',
+    properties: 'Eigenschaften',
+  },
+  details: {
+    structure: 'Struktur',
+    tables: 'Tabellen',
+    check: 'Modell prüfen',
+    bcf: 'BCF',
   },
   marks: {
     title: 'Anmerkungen',

@@ -1,0 +1,416 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { useLocale, useTranslations } from '@/i18n'
+import { bimCopy } from '@/i18n/namespaces/bim'
+
+import { supportsWebGpu, type BimViewerElement } from '../lib/model-index'
+import {
+  buildModelHref,
+  buildModelQuery,
+  buildOfficeShelfModelHref,
+  withModelView,
+  type BimModelTab,
+  type BimModelView,
+} from '../lib/model-link'
+import { levelElevation, pickStageModel, stageModelMatched } from '../lib/stage-model'
+import { dropModelView, readModelView } from '../lib/model-view-handoff'
+import type { ViewerHover } from './ifc-viewer-canvas-contract'
+
+import {
+  useBimElementDetail,
+  useBimElements,
+  useBimModelSource,
+  useDocumentBimModel,
+  useProjectBimModels,
+} from '../hooks/use-bim-model'
+import { useCopyLink } from '../hooks/use-copy-link'
+import { useModelViewport } from '../hooks/use-model-viewport'
+import { useStageCapture } from '../hooks/use-stage-capture'
+import { useStageHistory } from '../hooks/use-stage-history'
+import { useModelMarks } from '../hooks/use-model-marks'
+
+import { NO_ELEMENTS } from './model-stage-helpers'
+
+export type ModelTool = 'structure' | 'tables' | 'check' | 'marks'
+
+export const TOOL_TAB: Record<Exclude<ModelTool, 'marks'>, BimModelTab> = {
+  structure: 'structure',
+  tables: 'quantities',
+  check: 'compliance',
+}
+
+export interface ModelViewOptions {
+  enabled: boolean
+  documentId: string
+  filename: string
+  projectId: string | null
+  canCollaborate: boolean
+  touch: boolean
+  measures: boolean
+}
+
+export function useModelViewController(options: ModelViewOptions) {
+  const { enabled, documentId, filename, projectId, canCollaborate, touch, measures } = options
+  const t = useTranslations(bimCopy)
+  const { locale } = useLocale()
+  const own = enabled ? documentId : null
+
+  const [view, setViewState] = useState<BimModelView>(() => readModelView(own))
+  const viewRef = useRef(view)
+  const { history, setHistory, pushStep, asOneStep } = useStageHistory()
+
+  const shownFor = useRef(own)
+  useEffect(() => {
+    if (shownFor.current !== own) {
+      shownFor.current = own
+      viewRef.current = readModelView(own)
+      setViewState(viewRef.current)
+      setHistory([])
+    }
+    dropModelView(own)
+  }, [own, setHistory])
+
+  const showView = useCallback((next: BimModelView) => {
+    viewRef.current = next
+    setViewState(next)
+  }, [])
+
+  const setView = useCallback(
+    (patch: Partial<BimModelView>) => {
+      const current = viewRef.current
+      const next = withModelView(current, patch)
+      if (buildModelQuery(next) === buildModelQuery(current)) return
+      pushStep({ view: current, visibility: null })
+      showView(next)
+    },
+    [pushStep, showView]
+  )
+
+  const projectModels = useProjectBimModels(enabled ? projectId : null)
+  const shelfModel = useDocumentBimModel(enabled && !projectId ? documentId : null)
+  const lookup = projectId ? projectModels : shelfModel
+  const models = useMemo(() => {
+    if (!enabled) return null
+    if (projectId) return projectModels.data
+    if (shelfModel.data === null) return shelfModel.isLoading ? null : []
+    return [shelfModel.data]
+  }, [enabled, projectId, projectModels.data, shelfModel.data, shelfModel.isLoading])
+  const model = useMemo(() => {
+    if (!models) return null
+    if (view.model) return pickStageModel(models, view.model)
+    return models.find((candidate) => candidate.documentId === documentId) ?? null
+  }, [models, view.model, documentId])
+  const openedAnother = models !== null && view.model !== undefined && !stageModelMatched(model, view.model)
+  const modelId = model?.status === 'ready' ? model.id : null
+
+  useEffect(() => {
+    setHistory((stack) =>
+      stack.some((step) => step.visibility)
+        ? stack.map((step) => ({ view: step.view, visibility: null })).filter((step) => step.view)
+        : stack
+    )
+  }, [modelId, setHistory])
+
+  const storey = view.storey ?? null
+  const selectedGlobalId = view.element ?? null
+
+  const {
+    data: elements,
+    isLoading: elementsLoading,
+    error: elementsError,
+    reload: reloadElements,
+  } = useBimElements(modelId)
+  const elementList = elements ?? NO_ELEMENTS
+  const detail = useBimElementDetail(modelId, selectedGlobalId)
+  const webGpu = useMemo(() => supportsWebGpu(), [])
+  const source = useBimModelSource(modelId, webGpu)
+
+  const { captureFailed, handleCapture } = useStageCapture(model?.filename ?? null)
+
+  const stageRef = useRef<HTMLDivElement>(null)
+  const focusViewport = useCallback(() => {
+    const root = stageRef.current
+    if (!root) return
+    const canvas = root.querySelector('canvas')
+    if (canvas) canvas.focus()
+    else root.focus()
+  }, [])
+
+  const highlights = useMemo(
+    () =>
+      (view.highlights ?? []).map((group) => ({
+        globalIds: group.globalIds,
+        label:
+          group.label ??
+          t(`health.severity.${group.status === 'fail' ? 'error' : group.status === 'warning' ? 'warning' : 'info'}`),
+        status: group.status,
+      })),
+    [view.highlights, t]
+  )
+
+  const [propertiesOpen, setPropertiesOpen] = useState(false)
+  const handleSelect = useCallback(
+    (element: BimViewerElement | null) => {
+      setPropertiesOpen(false)
+      if (!element) {
+        setView({ element: undefined })
+        return
+      }
+      const elementStorey = element.storeyName ?? null
+      setView({
+        element: element.globalId,
+        ...(elementStorey !== null && storey !== null && elementStorey !== storey ? { storey: elementStorey } : {}),
+      })
+    },
+    [setView, storey]
+  )
+
+  const viewport = useModelViewport({
+    sourceUrl: source.data,
+    onReload: source.reload,
+    elements: elementList,
+    highlights,
+    isolatedStorey: storey,
+    selectedGlobalId,
+    onSelect: handleSelect,
+    xray: view.xray ?? false,
+    camera: view.camera,
+    onCameraChange: (camera) => setView({ camera }),
+    compact: touch,
+    onCapture: handleCapture,
+    onVisibilityEdit: (previous) => pushStep({ view: null, visibility: previous }),
+  })
+
+  const hrefOf = useCallback(
+    (next: BimModelView): string =>
+      projectId ? buildModelHref(projectId, next) : buildOfficeShelfModelHref(next),
+    [projectId]
+  )
+
+  const marks = useModelMarks({
+    model,
+    modelId,
+    elementList,
+    elementsLoading,
+    view: { ...view, model: view.model ?? model?.filename ?? filename },
+    setView,
+    canCollaborate,
+    viewport,
+    hrefOf,
+  })
+
+  const goBack = useCallback(() => {
+    const previous = history.at(-1)
+    if (!previous) return
+    setHistory((stack) => stack.slice(0, -1))
+    if (previous.visibility) viewport.visibility.restore(previous.visibility)
+    if (previous.view) showView(previous.view)
+  }, [history, setHistory, viewport.visibility, showView])
+
+  const [hover, setHover] = useState<ViewerHover | null>(null)
+
+  const toolTab = view.tab ?? null
+  const { setOpen: setMarksOpen, close: closeMarks } = marks
+  const openTool = useCallback(
+    (tool: ModelTool) => {
+      setPropertiesOpen(false)
+      if (tool === 'marks') {
+        setView({ tab: undefined })
+        setMarksOpen(true)
+        return
+      }
+      closeMarks()
+      setView({ tab: TOOL_TAB[tool] })
+    },
+    [setView, setMarksOpen, closeMarks]
+  )
+  const closeTool = useCallback(() => {
+    setView({ tab: undefined })
+    focusViewport()
+  }, [setView, focusViewport])
+
+  const openProperties = useCallback(() => {
+    closeMarks()
+    setView({ tab: undefined })
+    setPropertiesOpen(true)
+  }, [closeMarks, setView])
+  const closeProperties = useCallback(() => {
+    setPropertiesOpen(false)
+    focusViewport()
+  }, [focusViewport])
+
+  const toggleMeasure = useCallback(() => {
+    if (!measures) return
+    viewport.measure.setActive(!viewport.measure.active)
+  }, [measures, viewport.measure])
+
+  const ready = viewport.status.phase === 'ready'
+  const measureKey = useCallback(
+    (key: string): boolean => {
+      if (key.toLowerCase() !== 'm' || !measures || !ready) return false
+      viewport.measure.setActive(!viewport.measure.active)
+      return true
+    },
+    [measures, ready, viewport.measure]
+  )
+
+  const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
+  const section = viewport.section
+  const toggleSection = useCallback(
+    () => viewport.setSection(section ? null : { atMetres: cutDefault, flipped: false }),
+    [viewport, section, cutDefault]
+  )
+
+  const { copied, copyFailed, copyLink } = useCopyLink()
+  const copyViewLink = useCallback(() => {
+    copyLink(`${typeof window === 'undefined' ? '' : window.location.origin}${hrefOf({ ...view, model: view.model ?? model?.filename ?? filename })}`)
+  }, [copyLink, hrefOf, view, model?.filename, filename])
+
+  const measureLabels = useMemo(
+    () => ({ horizontal: t('viewer.measure.horizontal'), vertical: t('viewer.measure.vertical'), locale }),
+    [t, locale]
+  )
+
+  const unresolvedHighlights =
+    elementsLoading || elementsError !== null
+      ? 0
+      : viewport.highlights.reduce((sum, group) => sum + group.unresolved.length, 0)
+  const cappedHighlights = (view.highlights ?? []).reduce(
+    (sum, group) => sum + Math.max(0, (group.total ?? 0) - group.globalIds.length),
+    0
+  )
+
+  const stageWarning = useMemo((): { text: string; retry: boolean } | null => {
+    if (captureFailed) return { text: t('viewer.capture.failed'), retry: false }
+    if (copyFailed) return { text: t('link.failed'), retry: false }
+    if (elementsError !== null) return { text: t('stage.elementsFailed'), retry: true }
+    if (openedAnother) {
+      return { text: t('stage.otherModel', { wanted: view.model ?? '', opened: model?.filename ?? '' }), retry: false }
+    }
+    if (unresolvedHighlights > 0) {
+      return {
+        text: unresolvedHighlights === 1 ? t('card.unresolvedOne') : t('card.unresolved', { count: unresolvedHighlights }),
+        retry: false,
+      }
+    }
+    if (cappedHighlights > 0) {
+      const groups = view.highlights ?? []
+      return {
+        text: t('stage.highlightCapped', {
+          shown: groups.reduce((sum, group) => sum + group.globalIds.length, 0),
+          total: groups.reduce((sum, group) => sum + (group.total ?? group.globalIds.length), 0),
+        }),
+        retry: false,
+      }
+    }
+    return null
+  }, [captureFailed, copyFailed, elementsError, openedAnother, unresolvedHighlights, cappedHighlights, view.model, view.highlights, model?.filename, t])
+
+  const stageAnnouncement = useMemo(() => {
+    if (lookup.error) return t('loadFailed.title')
+    if (source.error) return t('viewer.unavailable.title')
+    if (viewport.status.phase === 'error') return t('viewer.unavailable.title')
+    if (copied) return t('link.copied')
+    if (viewport.status.phase === 'parsing') return t('stage.building')
+    if (viewport.status.phase === 'downloading') return t('stage.loading')
+    if (stageWarning) return stageWarning.text
+    if (viewport.status.phase === 'ready') return t('stage.ready')
+    return ''
+  }, [lookup.error, source.error, viewport.status.phase, copied, stageWarning, t])
+
+  const legendEntries =
+    elementsLoading || elementsError !== null
+      ? []
+      : viewport.highlights.map((highlight) => ({
+          status: highlight.status,
+          label: highlight.label,
+          count: highlight.expressIds.length,
+        }))
+
+  const xrayNeedsTarget = viewport.highlights.length === 0 && viewport.selectedExpressId === null
+
+  const selected = useMemo(
+    () => (selectedGlobalId ? (elementList.find((element) => element.globalId === selectedGlobalId) ?? null) : null),
+    [elementList, selectedGlobalId]
+  )
+
+  const stepBack = useCallback((): boolean => {
+    if (viewport.measure.active) {
+      viewport.measure.setActive(false)
+      return true
+    }
+    if (toolTab) {
+      closeTool()
+      return true
+    }
+    if (propertiesOpen) {
+      closeProperties()
+      return true
+    }
+    if (marks.open) {
+      if (marks.draft || marks.capturing) marks.dropDraft()
+      else if (marks.review.selectedId) marks.openMark(null)
+      else marks.close()
+      return true
+    }
+    if (selectedGlobalId) {
+      setView({ element: undefined })
+      return true
+    }
+    return false
+  }, [viewport.measure, toolTab, closeTool, propertiesOpen, closeProperties, marks, selectedGlobalId, setView])
+
+  return {
+    asOneStep,
+    captureFailed,
+    closeProperties,
+    closeTool,
+    copied,
+    copyFailed,
+    copyViewLink,
+    detail,
+    elementList,
+    elementsError,
+    elementsLoading,
+    focusViewport,
+    goBack,
+    handleSelect,
+    history,
+    hover,
+    legendEntries,
+    locale,
+    lookup,
+    marks,
+    measureKey,
+    measureLabels,
+    measures,
+    model,
+    modelId,
+    models,
+    openProperties,
+    openTool,
+    projectId,
+    propertiesOpen,
+    reloadElements,
+    section,
+    selected,
+    selectedGlobalId,
+    setHover,
+    setView,
+    source,
+    stageAnnouncement,
+    stageRef,
+    stageWarning,
+    stepBack,
+    storey,
+    t,
+    toggleMeasure,
+    toggleSection,
+    toolTab,
+    view,
+    viewport,
+    xrayNeedsTarget,
+  }
+}
+
+export type ModelViewController = ReturnType<typeof useModelViewController>

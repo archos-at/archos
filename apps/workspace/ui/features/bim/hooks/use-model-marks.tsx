@@ -6,7 +6,7 @@ import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import type { ViewpointInput, ViewpointView } from '@/lib/annotations/viewpoint-wire'
 import { ModelPins } from '../components/model-pins'
 import type { BimViewerElement, ViewerVisibility } from '../lib/model-index'
-import { buildModelQuery, type BimModelView } from '../lib/model-link'
+import type { BimModelView } from '../lib/model-link'
 import type { BimViewerCameraState } from '../lib/viewer-camera'
 import { addSnapshot } from '../lib/viewpoint-client'
 import {
@@ -51,6 +51,7 @@ export interface ModelMarksStage {
   view: Pick<BimModelView, 'mark' | 'element' | 'model'>
   setView: (patch: Partial<BimModelView>) => void
   canCollaborate: boolean
+  hrefOf: (view: BimModelView) => string
   viewport: {
     camera: BimViewerCameraState
     visibility: { restore: (edits: ViewerVisibility) => void }
@@ -321,15 +322,10 @@ export function useModelMarks(stage: ModelMarksStage) {
 
   const copyLink = useCallback(
     (annotation: AnnotationView) => {
-      const query = buildModelQuery({
-        ...(view.model ? { model: view.model } : {}),
-        mark: annotation.id,
-      })
-      void navigator.clipboard
-        ?.writeText(`${window.location.origin}${window.location.pathname}${query}`)
-        .catch(() => undefined)
+      const href = stage.hrefOf({ ...(view.model ? { model: view.model } : {}), mark: annotation.id })
+      void navigator.clipboard?.writeText(`${window.location.origin}${href}`).catch(() => undefined)
     },
-    [view.model]
+    [view.model, stage.hrefOf]
   )
 
   const pictureOf = useCallback(

@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { IfcModelViewer } from '@/features/bim/components/ifc-model-viewer'
 import { resolveHighlights, storeyKey, supportsWebGpu } from '@/features/bim/lib/model-index'
-import { buildModelHref } from '@/features/bim/lib/model-link'
+import { buildModelHref, type BimModelView } from '@/features/bim/lib/model-link'
+import { openModel } from '@/features/documents/open-model'
 import { CARD_SHELL } from './card-chrome'
 import {
   loadsOnSight,
@@ -83,15 +84,16 @@ export function IfcViewerCard({
     [resolved, elements, elementsReady]
   )
 
+  const shownView = useMemo<BimModelView>(
+    () => ({
+      ...(storey ? { storey } : {}),
+      ...(resolved.length > 0 ? { highlights: resolved, xray: true } : {}),
+    }),
+    [storey, resolved]
+  )
   const openHref = useMemo(
-    () =>
-      buildModelHref(projectId ?? '', {
-        ...(model ? { model: model.filename } : {}),
-        ...(storey ? { storey } : {}),
-        ...(resolved.length > 0 ? { highlights: resolved } : {}),
-        ...(resolved.length > 0 ? { xray: true } : {}),
-      }),
-    [projectId, model, storey, resolved]
+    () => buildModelHref(projectId ?? '', { ...(model ? { model: model.filename } : {}), ...shownView }),
+    [projectId, model, shownView]
   )
 
   return (
@@ -103,7 +105,15 @@ export function IfcViewerCard({
         </div>
         {model && projectId && (
           <Button asChild size="sm" variant="ghost">
-            <Link href={openHref}>
+            <Link
+              href={openHref}
+              data-attr="model-card-open"
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+                event.preventDefault()
+                openModel(model, shownView, projectId)
+              }}
+            >
               {t('card.openModel')}
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </Link>

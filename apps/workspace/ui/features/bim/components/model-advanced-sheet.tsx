@@ -155,7 +155,7 @@ export function ModelAdvancedSheet({
       role="complementary"
       aria-label={t('stage.advanced')}
       className={cn(
-        'absolute top-16 right-3 bottom-3 z-30 flex w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden sm:top-[4.5rem] sm:right-4 sm:bottom-4',
+        'absolute top-3 right-3 bottom-3 z-30 flex w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden',
         'animate-in fade-in-0 slide-in-from-right-2 duration-base ease-entrance motion-reduce:animate-none'
       )}
     >
