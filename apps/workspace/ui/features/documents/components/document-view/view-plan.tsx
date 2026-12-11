@@ -112,6 +112,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     canPickAssignee: state.canCollaborate,
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
+    covered: state.detailsOpen,
     meetingBlock: meeting.cardBlock,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'

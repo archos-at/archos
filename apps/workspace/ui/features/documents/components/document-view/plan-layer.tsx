@@ -24,6 +24,7 @@ export interface PlanLayerProps {
   canPickAssignee: boolean
   linkBase: string | null
   cardsBeside: boolean
+  covered?: boolean
   meetingBlock?: (annotation: AnnotationView) => ReactNode
 }
 
@@ -81,6 +82,7 @@ export function PlanPageLayer({
 }
 
 const WELL_SELECTOR = '[data-testid="file-preview-well"]'
+const VIEW_SELECTOR = '[data-testid="document-view"]'
 
 const pinOf = (well: HTMLElement | null, mark: string | null): HTMLElement | null =>
   (mark &&
@@ -93,8 +95,8 @@ function useSheetFocus(sheet: RefObject<HTMLElement | null>, open: boolean, mark
   const viaKeys = useRef(false)
   const shown = useRef<{ mark: string | null; well: HTMLElement | null } | null>(null)
   useEffect(() => {
-    const keys = () => {
-      viaKeys.current = true
+    const keys = (event: KeyboardEvent) => {
+      viaKeys.current = event.target instanceof Element && event.target.closest(VIEW_SELECTOR) !== null
     }
     const pointer = () => {
       viaKeys.current = false
@@ -123,10 +125,10 @@ function useSheetFocus(sheet: RefObject<HTMLElement | null>, open: boolean, mark
 
 export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
-  const { review, documentName, cardsBeside } = props
+  const { review, documentName, cardsBeside, covered } = props
   const card = usePlanCard(props)
   const { draft, select, selectedId, setDraft } = review
-  const open = !cardsBeside && Boolean(draft || selectedId)
+  const open = !cardsBeside && !covered && Boolean(draft || selectedId)
   const sheet = useRef<HTMLElement | null>(null)
   useSheetFocus(sheet, open, selectedId, Boolean(draft))
   useEffect(() => {

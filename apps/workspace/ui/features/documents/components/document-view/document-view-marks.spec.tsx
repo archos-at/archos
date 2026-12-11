@@ -110,6 +110,14 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByTestId('document-details-take-room')).toBeNull()
   })
 
+  it('offers „Measure a room" on a plan whose pages are not read yet, by its name', async () => {
+    serve([], { canMeasure: true })
+    render(view({ file: { ...mockFile, filename: 'Grundriss EG.pdf', contentTypes: null } }))
+    await screen.findByTestId('plan-tool-measure')
+    openDetails()
+    expect(await screen.findByTestId('document-details-take-room')).toBeInTheDocument()
+  })
+
   it('keeps Messen in the bar on a DXF, and says why it cannot measure there', async () => {
     serve([], { measureNeedsPdf: true })
     nav.params = new URLSearchParams('doc=dxf-3')
@@ -428,6 +436,21 @@ describe('beside the conversation', () => {
 
     fireEvent.click(pin)
     await waitFor(() => expect(screen.queryByTestId('document-details')).toBeNull())
+    expect(within(await screen.findByTestId('review-card-sheet')).getByTestId('review-thread')).toBeInTheDocument()
+  })
+
+  it('hides the thread while the Details sheet covers it, and shows it again when Details close', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    fireEvent.click(await screen.findByTestId('review-pin'))
+    await screen.findByTestId('review-card-sheet')
+
+    openDetails()
+    expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'sheet')
+    expect(screen.queryByTestId('review-card-sheet')).toBeNull()
+
+    openDetails()
+    expect(screen.queryByTestId('document-details')).toBeNull()
     expect(within(await screen.findByTestId('review-card-sheet')).getByTestId('review-thread')).toBeInTheDocument()
   })
 

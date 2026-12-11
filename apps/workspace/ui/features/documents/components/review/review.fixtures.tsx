@@ -64,14 +64,14 @@ export const pickerOption = (scope: HTMLElement, targetId: string): HTMLElement 
   return row
 }
 
-export function scriptedRoom() {
+export function scriptedRoom(self = { userId: 'user_me', name: 'Miriam Hofer' }) {
   let deliver: ((frame: RoomFrame) => void) | null = null
   const posts: RoomPost[] = []
   const transport: RoomTransport = {
     connect({ onFrame, onOpen }) {
       deliver = onFrame
       onOpen()
-      onFrame({ kind: 'welcome', self: { userId: 'user_me', name: 'Miriam Hofer', kind: 'person' } })
+      onFrame({ kind: 'welcome', self: { ...self, kind: 'person' } })
       return () => {
         deliver = null
       }

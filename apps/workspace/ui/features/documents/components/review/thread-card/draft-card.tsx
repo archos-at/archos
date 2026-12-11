@@ -45,7 +45,8 @@ export function DraftCard({
     setWritten(body.trim().length > 0)
     setHolder(holderNamed(mentions))
   }, [])
-  const self = review.me ? { userId: review.me, name: review.room.self?.name ?? '' } : null
+  const raiser = review.me && !isGuestId(review.me) ? review.me : null
+  const self = raiser ? { userId: raiser, name: review.room.self?.name ?? '' } : null
   return (
     <ReviewCard placement={placement} testId="review-draft" label={t('review.draftCard')}>
       <div className="px-4 pt-4 pb-3">
@@ -68,7 +69,7 @@ export function DraftCard({
               kind: 'defect',
               body,
               mentions,
-              assigneeUserId: holder?.userId ?? review.me ?? null,
+              assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
               dueOn: null,
               ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
             })

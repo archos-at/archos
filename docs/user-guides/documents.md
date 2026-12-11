@@ -793,7 +793,8 @@ so („Sie → Anna Berger · einarbeiten“; with no @, you keep it), and **Set
 it. Where your office measures, **Messen** stands beside it on a computer and a
 tablet, for everyone who may open the document, since it keeps nothing; on a
 DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and a photo or an
-office file carries Anmerkung alone. On a drawing, rooms are measured from
+office file carries Anmerkung alone. On a drawing, and on a file named as a
+plan while its pages are still being read, rooms are measured from
 **Details**: „Raum messen“ takes Messen in its room mode, and a click inside a
 room gives its outline, area and perimeter. Escape puts back one thing at a
 time: the step of a scale you are setting and then its panel, Details while

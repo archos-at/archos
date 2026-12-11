@@ -619,7 +619,8 @@ organization holds `drawing-measure` but the file is a DXF drawing
 stays, refused, saying why; a photo or an office file carries no Messen at all.
 Rooms are no third word: Details offer „Raum messen" (the tape in its room
 mode, Messen pressed) only where the file's `contentTypes` include `drawing`,
-until the rooms of the Flächen work take its place. Two clicks make a length:
+or, before its pages are read, where its name or tags make it a plan
+(`isDrawingKind`), until the rooms of the Flächen work take its place. Two clicks make a length:
 the resting pointer draws only a guide from the last point and never counts
 toward the shape; before the second click the live length runs along that
 guide (`live` in `use-sheet-tape.ts`). A measurement is no mark: its
