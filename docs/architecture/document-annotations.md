@@ -636,7 +636,8 @@ opens its thread card beside it when the view is wide, and in a sheet that
 rises inside the view's own box when it is narrow (`PlanCardSheet`, never over
 the conversation beside it). The draft is one text field
 (`thread-card/draft-card.tsx`): the first @ names the holder and the line under
-it says so, with no @ the raiser holds it, the kind is stored as `defect`, and
+it says so, with no @ the raiser holds it (a guest's draft names no holder and
+shows no line: the office reviewer takes it), the kind is stored as `defect`, and
 „Setzen" sets it; Titel, Art, Frist, „Bei", the visibility and the photo are
 not in it. The viewer's pill (`document-view/plan-tools.tsx`) carries two words.
 „Anmerkung" takes the pin in hand, and the next click on the page sets it and
@@ -647,8 +648,9 @@ organization holds `drawing-measure` but the file is a DXF drawing
 stays, refused, saying why; a photo or an office file carries no Messen at all.
 Rooms are no third word: Details offer „Raum messen" (the tape in its room
 mode, Messen pressed) only where the file's `contentTypes` include `drawing`,
-or, before its pages are read, where its name or tags make it a plan
-(`isDrawingKind`), until the rooms of the Flächen work take its place. Two clicks make a length:
+or, where no reading says what its pages hold, where its tags or a drawing word
+in its name make it one (`namedAsDrawing`: Grundriss, Schnitt, Lageplan, never a
+bare „plan“), until the rooms of the Flächen work take its place. Two clicks make a length:
 the resting pointer draws only a guide from the last point and never counts
 toward the shape; before the second click the live length runs along that
 guide (`live` in `use-sheet-tape.ts`). A measurement is no mark: its
@@ -664,9 +666,11 @@ the open card, and Details standing beside the plan last. In `FilePreviewDialog`
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. On a
-narrow view one sheet shows at a time: a draft or an open card closes Details.
-The card's sheet (`useSheetFocus` in `plan-layer.tsx`) takes the focus into
-the card when it was opened from the keyboard, and on closing gives it back to
+narrow view one sheet shows at a time: a draft or an open card closes Details,
+and Details opened over a card hide it, kept with what is being written, until
+they close or its pin is pressed again (`covered` in `plan-layer.tsx`).
+The card's sheet (`useSheetFocus`) takes the focus into the card when a key
+pressed inside the view opened it, and on closing gives it back to
 the pin, or to the page's well when the pin is gone. A
 pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
 mark's words; the click on the pin opens its card. The header shows who is in

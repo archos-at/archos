@@ -19,12 +19,10 @@ fixes:
     to an Anmerkung opens it again when it comes a second time.
   - >
     Beside a conversation only one sheet shows at a time: a draft or a thread
-    closes Details, and opening Details hides the thread until they close. A
-    thread opened from the keyboard takes the focus, and on closing the focus
+    closes Details, and opening Details hides the thread, with what you were
+    writing, until they close or its pin is pressed. A thread opened from the
+    keyboard takes the focus, and on closing the focus
     returns to its pin.
-  - >
-    A guest's Anmerkung goes to the office without naming a holder, and
-    „Raum messen“ is there on a plan whose pages are still being read.
   - >
     The live length follows the pointer from the first click; the pointer
     stays a guide, never a corner.
@@ -42,6 +40,7 @@ features:
     date, visibility and photo are no longer in the draft.
   - >
     The bar under a drawing carries two words, Messen and Anmerkung, and rooms
-    are measured from Details („Raum messen“). On a DXF drawing Messen stays
-    and says it needs the PDF, and on a photo or an office file the bar carries
+    are measured from Details („Raum messen“), also on a file named as a
+    drawing whose pages have not been read. On a DXF drawing Messen stays and
+    says it needs the PDF, and on a photo or an office file the bar carries
     Anmerkung alone.

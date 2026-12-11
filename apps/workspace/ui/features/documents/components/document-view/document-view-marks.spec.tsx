@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
@@ -116,6 +116,15 @@ describe('the drawing layer is the view', () => {
     await screen.findByTestId('plan-tool-measure')
     openDetails()
     expect(await screen.findByTestId('document-details-take-room')).toBeInTheDocument()
+  })
+
+  it('offers no „Measure a room" on an unread PDF whose name only ends in -plan, a schedule say', async () => {
+    serve([], { canMeasure: true })
+    render(view({ file: { ...mockFile, filename: 'Terminplan.pdf', contentTypes: null } }))
+    await screen.findByTestId('plan-tool-measure')
+    openDetails()
+    await screen.findByTestId('annotations-summary-empty')
+    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
   })
 
   it('keeps Messen in the bar on a DXF, and says why it cannot measure there', async () => {
@@ -439,19 +448,54 @@ describe('beside the conversation', () => {
     expect(within(await screen.findByTestId('review-card-sheet')).getByTestId('review-thread')).toBeInTheDocument()
   })
 
-  it('hides the thread while the Details sheet covers it, and shows it again when Details close', async () => {
+  it('hides the thread while the Details sheet covers it, and shows it again with the words being written when Details close', async () => {
     serve([mark()])
     render(view({ placement: 'beside' }))
     fireEvent.click(await screen.findByTestId('review-pin'))
-    await screen.findByTestId('review-card-sheet')
+    const sheet = await screen.findByTestId('review-card-sheet')
+    const user = userEvent.setup()
+    await user.type(within(sheet).getAllByRole('textbox')[0], 'Brüstung prüfen')
 
     openDetails()
     expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'sheet')
-    expect(screen.queryByTestId('review-card-sheet')).toBeNull()
+    expect(screen.getByTestId('review-card-sheet')).not.toBeVisible()
 
-    openDetails()
+    fireEvent.click(screen.getByTestId('document-details-close'))
     expect(screen.queryByTestId('document-details')).toBeNull()
-    expect(within(await screen.findByTestId('review-card-sheet')).getByTestId('review-thread')).toBeInTheDocument()
+    expect(screen.getByTestId('review-card-sheet')).toBeVisible()
+    expect(within(screen.getByTestId('review-card-sheet')).getAllByRole('textbox')[0]).toHaveTextContent('Brüstung prüfen')
+  })
+
+  it('shows the hidden thread again when its pin is pressed under Details, rather than closing it', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    fireEvent.click(pin)
+    await screen.findByTestId('review-card-sheet')
+    openDetails()
+
+    fireEvent.click(pin)
+    expect(screen.queryByTestId('document-details')).toBeNull()
+    expect(within(screen.getByTestId('review-card-sheet')).getByTestId('review-thread')).toBeVisible()
+  })
+
+  it('leaves the focus where it was when a key pressed outside the view came before the mark opened', async () => {
+    serve([mark()])
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        {view({ placement: 'beside' })}
+      </>
+    )
+    const pin = await screen.findByTestId('review-pin')
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+    elsewhere.focus()
+    fireEvent.keyDown(elsewhere, { key: 'Tab' })
+    fireEvent.click(pin)
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(within(sheet).getByTestId('review-thread')).not.toHaveFocus()
   })
 
   it('takes the focus into the card when a key opened it, and hands it back to the pin when it closes', async () => {

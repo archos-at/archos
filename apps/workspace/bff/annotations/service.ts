@@ -29,7 +29,6 @@ import { latestWakesFor } from './agent-work'
 import { wakeSpansFor } from './wake-attribution'
 import { auditDeletedWithMark, readTakeBack, settleTakenBack, type TakeBack } from './take-back'
 import {
-  annotationBox,
   annotationProposalSchema,
   compareAnnotations,
   createAnnotationRequestSchema,
@@ -47,6 +46,7 @@ import {
   type UpdateAnnotationRequest,
   type WakeOutcome,
 } from './types'
+import { annotationBox } from './region'
 import { createAnnotationBatchRequestSchema, type CreateAnnotationBatchRequest } from './batch-wire'
 import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 import {

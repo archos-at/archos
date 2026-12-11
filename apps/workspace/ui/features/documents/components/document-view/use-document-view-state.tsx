@@ -10,7 +10,7 @@ import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 import { isTextPageType } from '../file-text-page'
-import { inferDocumentKind, isDrawingKind } from '../../document-kind'
+import { inferDocumentKind, namedAsDrawing } from '../../document-kind'
 import type { OpenMarksAtApproval } from '../document-review-controls'
 import { useDocumentActions } from '../document-actions'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
@@ -259,7 +259,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, layout.device])
   const toolInHand = inHand
   const readTypes = file.contentTypes
-  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : isDrawingKind(kind)
+  const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
   const takesRooms = planTools.has('measure') && review.tape.available && holdsDrawing
   const takeRoom = useCallback(() => {
     if (narrow) setDetailsOpen(false)

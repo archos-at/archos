@@ -82,6 +82,12 @@ function scannedKindFromName(name: string): DocumentKind | null {
   return null
 }
 
+export function namedAsDrawing({ filename, tags }: Pick<DocumentKindInput, 'filename' | 'tags'>): boolean {
+  const tagged = (tags ?? []).map((tag) => TAG_KIND[tag.toLowerCase()]).find(Boolean)
+  const kind = tagged ?? scannedKindFromName(filename.toLowerCase())
+  return kind !== null && kind !== undefined && isDrawingKind(kind)
+}
+
 export function fileExtensionLabel(filename: string): string {
   const match = /\.([a-z0-9]{1,5})$/i.exec(filename.trim())
   return match ? match[1].toUpperCase() : ''

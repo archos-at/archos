@@ -25,6 +25,7 @@ export interface PlanLayerProps {
   linkBase: string | null
   cardsBeside: boolean
   covered?: boolean
+  uncover?: () => void
   meetingBlock?: (annotation: AnnotationView) => ReactNode
 }
 
@@ -62,7 +63,7 @@ export function PlanPageLayer({
   calibration,
   ...props
 }: PlanLayerProps & { page: number; calibration: ReviewCalibration }): JSX.Element {
-  const { review, cardsBeside } = props
+  const { review, cardsBeside, covered, uncover } = props
   const card = usePlanCard(props)
   return (
     <>
@@ -72,6 +73,7 @@ export function PlanPageLayer({
         review={review}
         focused
         blocked={calibration.setting}
+        onPinCovered={covered ? uncover : undefined}
         renderThread={
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined
         }
@@ -128,7 +130,8 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   const { review, documentName, cardsBeside, covered } = props
   const card = usePlanCard(props)
   const { draft, select, selectedId, setDraft } = review
-  const open = !cardsBeside && !covered && Boolean(draft || selectedId)
+  const shown = !cardsBeside && Boolean(draft || selectedId)
+  const open = shown && !covered
   const sheet = useRef<HTMLElement | null>(null)
   useSheetFocus(sheet, open, selectedId, Boolean(draft))
   useEffect(() => {
@@ -143,10 +146,11 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
       restore()
     }
   }, [open, selectedId])
-  if (!open) return null
+  if (!shown) return null
   return (
     <section
       ref={sheet}
+      hidden={covered}
       aria-label={documentName}
       data-testid="review-card-sheet"
       className="bg-card border-base animate-in slide-in-from-bottom-4 fade-in-0 duration-base ease-entrance absolute inset-x-0 bottom-0 z-30 flex max-h-[min(75%,36rem)] flex-col rounded-t-overlay border-t pb-[env(safe-area-inset-bottom)] shadow-lg motion-reduce:animate-none"

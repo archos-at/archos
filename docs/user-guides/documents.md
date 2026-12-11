@@ -784,7 +784,9 @@ has stepped back.
 **Anmerkungen and measuring happen on the document itself.** There is no second
 screen for them. The pins of a document's Anmerkungen stand on its pages; press
 one and its thread opens beside it (on a narrow view, from the bottom of the
-document, never over the conversation, and Details close for it). Opened from
+document, never over the conversation, and Details close for it; Details
+opened over it hide it, with what you were writing, until they close or you
+press its pin again). Opened from
 the keyboard, the thread takes the focus; closed, the focus goes back to the
 pin. The bar under the document carries two
 words. **Anmerkung** takes a pin in hand: press where it goes and write. The
@@ -793,8 +795,8 @@ so („Sie → Anna Berger · einarbeiten“; with no @, you keep it), and **Set
 it. Where your office measures, **Messen** stands beside it on a computer and a
 tablet, for everyone who may open the document, since it keeps nothing; on a
 DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and a photo or an
-office file carries Anmerkung alone. On a drawing, and on a file named as a
-plan while its pages are still being read, rooms are measured from
+office file carries Anmerkung alone. On a drawing, and on a file named as one
+(Grundriss, Schnitt, Lageplan) whose pages have not been read, rooms are measured from
 **Details**: „Raum messen“ takes Messen in its room mode, and a click inside a
 room gives its outline, area and perimeter. Escape puts back one thing at a
 time: the step of a scale you are setting and then its panel, Details while
