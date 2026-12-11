@@ -9,7 +9,7 @@ import { readDocumentLocus } from '../../lib/document-locus'
 import { hrefWithParams, readReviewParams, setReviewParams, type ReviewParams } from '../../lib/open-review'
 import { tapeInHand } from '../review/measure/measure-keys'
 
-export type PlanTool = 'point' | 'measure' | 'room'
+export type PlanTool = 'point' | 'measure' | 'room' | 'ask'
 
 const keyOf = (link: Pick<ReviewParams, 'annotationId' | 'tool' | 'spot'>): string =>
   [link.annotationId, link.tool, link.spot && `${link.spot.page}:${link.spot.x}:${link.spot.y}`].join('|')
@@ -68,7 +68,8 @@ export function usePlanMarks({
   )
 
   const { setMode, clear, canFinish, finish, points, undo } = tape
-  const inHand: PlanTool | null = tool === 'measure' ? (tape.mode === 'room' ? 'room' : 'measure') : tool === 'point' ? 'point' : null
+  const inHand: PlanTool | null =
+    tool === 'measure' ? (tape.mode === 'room' ? 'room' : 'measure') : tool === 'point' || tool === 'ask' ? tool : null
   const arm = useCallback(
     (next: PlanTool) => {
       setDraft(null)
@@ -77,8 +78,8 @@ export function usePlanMarks({
         setTool('select')
         return
       }
-      if (next === 'point') {
-        setTool('point')
+      if (next === 'point' || next === 'ask') {
+        setTool(next)
         return
       }
       setMode(next === 'room' ? 'room' : 'drawn')

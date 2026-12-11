@@ -838,8 +838,23 @@ scale is in doubt; „Maßstab prüfen“ above the plan then also says what the
 stamps fit, such as „Plankopf 1:100 · Raumstempel passen zu 1:101,3“; while it
 names that scale, a card leaves out „weicht ab“ where that scale explains the
 stamp, and keeps it where the stamp is off for another reason. „Maßstab festlegen“ there takes
-Messen in hand, since setting the scale still takes a length you know. Escape
-closes the room's card and gives the focus back to the row that opened it.
+Messen in hand, since setting the scale still takes a length you know. Opening a
+room's card lays down a frame on offer. Escape lays the frame down first, then
+the tool, then closes the room's card and gives the focus back to the row that
+opened it.
+
+**Ask about a place by framing it.** Drag a rectangle across the paper with
+the mouse: „Fragen · Anmerkung“ appears at its edge, and Enter means Fragen.
+**Anmerkung** drafts an Anmerkung at the frame. **Fragen** asks in a chat: beside
+a conversation, in that conversation, where a chip above the field says
+„Ausschnitt · Seite 1“ and the next question you type carries the place; on the
+page, in your own conversation about this document, which opens beside the view
+and is listed in the chat history under the document's name. **ARCHOS fragen**
+in the head opens that conversation without a frame, so the question is about
+the whole document. A question carries its frame once: the next one is about
+the document again, and × on the chip asks without it. Escape lays a frame
+down. On a touch screen a finger drag moves the plan, so the bar also carries
+**Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

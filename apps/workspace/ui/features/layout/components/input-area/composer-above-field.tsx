@@ -4,6 +4,7 @@ import { HeightArrival } from '@/components/motion/height-arrival'
 import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
+import { ComposerFrameChip } from '@/features/documents/composer-frame-chip'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
 import { toast } from 'sonner'
 import { openSubjectFile } from '@/features/documents/chat-card-parts'
@@ -37,6 +38,8 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         }
         onResolved={controller.handleSubjectResolved}
       />
+
+      <ComposerFrameChip />
 
       <ComposerExcerptBar excerpt={controller.composerExcerpt} onClear={controller.clearComposerExcerpt} />
 

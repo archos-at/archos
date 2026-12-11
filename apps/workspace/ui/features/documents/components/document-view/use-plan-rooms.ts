@@ -77,6 +77,7 @@ export function usePlanRooms({
   narrow,
   details,
   planFocus,
+  dropFrame = () => {},
 }: {
   documentId: string
   enabled: boolean
@@ -86,6 +87,7 @@ export function usePlanRooms({
   narrow: boolean
   details: (open: boolean) => void
   planFocus: PlanFocus | null
+  dropFrame?: () => void
 }): PlanRooms {
   const t = useTranslations(documentRoomsCopy)
   const [pages, setPages] = useState<ReadonlyMap<number, RoomPageView>>(new Map())
@@ -247,11 +249,12 @@ export function usePlanRooms({
     (room: RoomView, from: RoomOpenedFrom) => {
       setDraft(null)
       selectMark(null)
+      dropFrame()
       setSelectedId(room.id)
       if (narrow) details(false)
       capturePosthog('document_room_opened', { from, document_id: documentId, page: room.page })
     },
-    [details, documentId, narrow, selectMark, setDraft]
+    [details, documentId, dropFrame, narrow, selectMark, setDraft]
   )
   const select = useCallback(
     (room: RoomView | null) => {

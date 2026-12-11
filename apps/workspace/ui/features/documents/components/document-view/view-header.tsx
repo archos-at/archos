@@ -1,7 +1,6 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
 import { ArrowLeft, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
@@ -10,7 +9,6 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { cn } from '@/lib/utils'
-import { askAboutFile } from '../../lib/ask-about-file'
 import { DocumentActionsMenu } from '../document-actions'
 import { exportMenuFor } from '../review/review-export-menu'
 import { ProjectClosedChip } from '@/components/projects/project-status'
@@ -30,10 +28,9 @@ export interface ViewHeaderProps {
 
 export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting = null }: ViewHeaderProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const router = useRouter()
-  const { actions, file, layout, onClose, projectId } = state
+  const { actions, file, layout, onClose } = state
   const onPage = layout.placement === 'page'
-  const asks = onPage && Boolean(projectId) && !state.chatHosted
+  const asks = onPage && state.canAskDocument && !state.chatHosted
   const protocol = state.reviewEnabled
     ? exportMenuFor(state.review.annotations, file.id, state.protocolFiling, { inMenu: true })
     : null
@@ -97,7 +94,7 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
           <TooltipContent>{state.presenceSentence}</TooltipContent>
         </Tooltip>
       )}
-      {asks && projectId && (
+      {asks && (
         <Button
           type="button"
           variant="secondary"
@@ -105,7 +102,8 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
           className={cn(HEADER_PRESS, '@max-xs:hidden @max-sm:w-8 @max-sm:px-0 pointer-coarse:@max-sm:w-11')}
           title={state.discussHint}
           data-testid="document-view-ask"
-          onClick={() => askAboutFile({ projectId, file, navigate: (href) => router.push(href) })}
+          data-attr="document-view-ask"
+          onClick={() => state.askAbout(null)}
         >
           <MessageSquareText aria-hidden className="hidden @max-sm:block" />
           <span className="@max-sm:sr-only">{t('preview.view.ask', { productName: PRODUCT_NAME })}</span>

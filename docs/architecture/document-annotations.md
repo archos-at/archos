@@ -639,7 +639,8 @@ the conversation beside it). The draft is one text field
 it says so, with no @ the raiser holds it (a guest's draft names no holder and
 shows no line: the office reviewer takes it), the kind is stored as `defect`, and
 „Setzen" sets it; Titel, Art, Frist, „Bei", the visibility and the photo are
-not in it. The viewer's pill (`document-view/plan-tools.tsx`) carries two words.
+not in it. The viewer's pill (`document-view/plan-tools.tsx`) carries two words,
+and on touch a third, „Fragen“.
 „Anmerkung" takes the pin in hand, and the next click on the page sets it and
 opens the draft card there. „Messen" takes the tape everywhere but a phone,
 for anyone who may read the document, since it keeps nothing; where the
@@ -658,11 +659,39 @@ line and value stand until the next one starts, the value beside the line, and
 „Als Anmerkung" writes it as the words of an ordinary point draft
 (`ReviewDraft.body`). Enter ends the tape's shape and Backspace takes a point
 back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG or WebP drawn as its one
-page carries the same. Escape steps back one thing at a time (`stepBack` of the
-view state), wherever the focus is in the view: a scale being set first, then
-Details when they cover the plan (a narrow view) or hold the focus (the focus
-goes back to the Details word), then the draft, the tape's points, the tool,
-the open card, and Details standing beside the plan last. In `FilePreviewDialog` the dialog asks the view first
+page carries the same. With „Anmerkung" in hand a press that travels sets a
+region draft instead of a point, which is how a touch screen frames one.
+
+**The frame.** With no tool in hand, a mouse drag on the paper draws a frame
+(`document-view/plan-frame.tsx`: `usePlanFrame` holds the offered frame,
+`PlanFrameLayer` listens on each page), and „Fragen · Anmerkung" stands at its
+edge in paper ink. On a drawing the drag frames from anywhere on the paper; on
+another PDF a drag that starts on text still selects it. „Anmerkung" sets a
+region draft there. „Fragen" hands the frame to the chat
+(`features/chat/ask-frame.ts`): beside the chat it is held for the next
+question, which the review's focus provider (`reviewFocusOf`, frame before draft
+before selected pin) puts on the wire as `focus_region`, and the send lets it go
+(`openAgentTurn`); on the page `askInDocumentConversation`
+(`lib/ask-in-document.ts`) opens the person's document conversation
+(`POST /api/documents/{id}/thread`), holds the frame once it has one, and moves
+the view beside it; a refusal (403, no `project:chat`) is told and holds
+nothing. „Fragen" is offered where the person may chat (`project:chat` among
+the view's permissions), on a PDF beside a chat or in a project, never on an
+image or a site photo. A peek put away drops the frame it held. The composer
+shows a held frame as a chip (`composer-frame-chip.tsx`). On touch the pill
+carries „Fragen", which puts the review's `ask` tool in hand; its frame goes the
+same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
+`document_frame_drawn`, with `started` saying whether it began as a drag or a
+word. Enter on the offer, or on any other button in the view, presses that
+button; Enter elsewhere asks. The offer stays inside its page however narrow,
+above or inside the frame when it cannot go below, and when it closes the focus
+goes back to the plan.
+Escape steps back one thing at a time (`stepBack` of the view state), wherever
+the focus is in the view: Details when they cover the plan (a narrow view) or
+hold the focus (the focus goes back to the Details word), unless a scale is
+being set; then an offered frame, the scale being set, the draft, the tape's
+points, the tool, the open card, a frame held for the chat, and Details
+standing beside the plan last. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. On a

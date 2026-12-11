@@ -81,6 +81,26 @@ describe('the rooms of a plan', () => {
     ).toEqual(['GET /api/documents/doc-1/rooms?page=3', 'POST /api/documents/doc-1/rooms/read'])
   })
 
+  it('lays an offered frame down when a room’s card opens', () => {
+    serve([KITCHEN])
+    const dropFrame = vi.fn()
+    const { result } = renderHook(() =>
+      usePlanRooms({
+        documentId: 'doc-1',
+        enabled: true,
+        review: { tool: 'select', draft: null, selectedId: null, select: () => {}, setDraft: () => {} },
+        calibrations: [],
+        me: 'user_me',
+        narrow: false,
+        details: () => {},
+        planFocus: null,
+        dropFrame,
+      })
+    )
+    act(() => result.current.select(KITCHEN))
+    expect(dropFrame).toHaveBeenCalledTimes(1)
+  })
+
   it('shows a room’s name and area while the pointer rests on it, the smallest room under the pointer, and not while a button is held', async () => {
     serve([KITCHEN, LIVING, BATH])
     const sheet = await planWithRooms()
