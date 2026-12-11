@@ -483,7 +483,20 @@ export const collaboration: typeof en.collaboration = {
           marks: { body: '{marks} offene Anmerkungen aus Fassung {revision} prüfen' },
           mark_earlier: { body: '1 offene Anmerkung aus der vorigen Fassung prüfen' },
           marks_earlier: { body: '{marks} offene Anmerkungen aus der vorigen Fassung prüfen' },
+          compared: { body: '{changes, plural, one {1 Änderung} other {# Änderungen}}' },
+          compared_guarded: { body: '{changes, plural, one {1 Änderung} other {# Änderungen}}, {guarded} Brandschutz' },
+          compared_none: { body: 'Verglichen: nichts geändert' },
+          not_compared: { body: 'Noch nicht verglichen: Öffnen Sie die Fassung, um die Änderungen zu sehen.' },
         },
+      },
+      documentFireRatingChanged: {
+        title: '„{subject}“: {guarded, plural, one {1 Änderung an einer Brandschutzklasse} other {# Änderungen an Brandschutzklassen}}',
+        titleNoActor: '„{subject}“: {guarded, plural, one {1 Änderung an einer Brandschutzklasse} other {# Änderungen an Brandschutzklassen}}',
+        body: 'Öffnen Sie die Fassung, um die Änderung zu sehen.',
+      },
+      annotationLooksDone: {
+        title: 'Ihre Anmerkung {related} „{excerpt}“ sieht in „{subject}“ erledigt aus',
+        body: 'Öffnen Sie sie zum Prüfen und setzen Sie sie auf erledigt, wenn es stimmt.',
       },
       agentRevisionChecked: {
         title: '{productName} hat die neue Fassung „{subject}“ verglichen',

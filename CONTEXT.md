@@ -207,8 +207,8 @@ How one change between two revisions shows on the newer plan: a soft patch
 over the change's box with a small label in words („△ Tür 80 → 90 cm“), and
 after a click the older revision's ink inside the box, drawn dashed and faint
 in place. Neutral ink; red only for a fire-rating change. Marks show on the
-newest revision only, until the next index, and none on a page more than 35 %
-changed (ADR-0218).
+newest revision only, until the next index, and none on a page more than 15 %
+changed (`REDRAWN_SHARE`, ADR-0218).
 _From_: the revision cloud and delta triangle drafters draw around a change,
 reworked to say what changed; a drafter's cloud reads as the office's own CAD
 markup and says only where.

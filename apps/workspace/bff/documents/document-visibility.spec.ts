@@ -102,6 +102,10 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
   'lib/annotations/view-backfill.ts#cameraLessPage|bimModels':
     'Sweep: the model of each stored view without a camera, so the backfill frames it. Ids to a job, nothing to a person.',
+  'lib/annotations/narrowing-backfill.ts#writeFloors|documentAnnotations':
+    "Sweep: each document's highest Anmerkung number, kept as its floor before the narrowing removes any row, held documents too. Numbers to a table, nothing to a person.",
+  'lib/annotations/narrowing-backfill.ts#candidatePage|documentAnnotations':
+    'Sweep: every change item and kept measurement the narrowing still moves, on held documents too, since each row moves where it already stands. Rows to a job, nothing to a person.',
   'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
     'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':

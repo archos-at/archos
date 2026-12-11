@@ -68,6 +68,8 @@ export function toItemView(
     via: access ? coerceText(payload.via, SUBJECT_MAX_LENGTH) : null,
     openMarks: access ? coerceCount(payload.openMarks) : null,
     marksRevision: access ? coerceCount(payload.marksRevision ?? payload.marksFassung) : null,
+    changes: access ? coerceCount(payload.changes) : null,
+    guarded: access ? coerceCount(payload.guarded) : null,
     uploadReport: access ? parseUploadReport(payload.report) : null,
     answerIn,
     pilotiWakes: answerIn === 'row' && answers.wakesOn,

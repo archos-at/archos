@@ -20,6 +20,7 @@ import { annotationPhotoViewSchema, photoIdsSchema } from '@/lib/annotation-phot
 import { AGENT_WAKE_TRIGGERS, WAKE_OUTCOMES } from './wake-states'
 import { ANNOTATION_ANCHORS, checkViewpointAnchor, viewpointInputSchema, viewpointSummarySchema } from './viewpoint-wire'
 import { importedTopicSchema } from './bcf-import-wire'
+import { carryViewFields } from './carry-wire'
 
 export * from './item-facts'
 export * from './wake-states'
@@ -40,9 +41,7 @@ export const MAX_ANNOTATIONS_PER_DOCUMENT = 500
 export const MAX_REPLIES_PER_ANNOTATION = 200
 export const MAX_PROPOSALS_PER_CALL = 20
 
-const calendarDay = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'not a calendar day')
 
 export const unit = z.number().finite().min(0).max(1)
@@ -104,7 +103,7 @@ export const MAX_ANNOTATION_TITLE = 120
 const sharedWithSchema = z.array(z.string().trim().min(1).max(128)).max(50)
 
 export const content = {
-  kind: z.enum(PERSON_KINDS),
+  kind: z.enum(PERSON_KINDS).default('defect'),
   title: text(MAX_ANNOTATION_TITLE).nullable().optional(),
   sharedWith: sharedWithSchema.optional(),
   body: text(MAX_ANNOTATION_BODY),
@@ -121,6 +120,7 @@ export const createAnnotationRequestSchema = z
     mentions: markMentionsSchema.optional(),
     photoIds: photoIdsSchema.optional(),
     viewpoint: viewpointInputSchema.optional(),
+    versionId: z.guid().optional(),
   })
   .strict()
   .superRefine(checkPlace)
@@ -129,7 +129,7 @@ export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSche
 
 export const updateAnnotationRequestSchema = z
   .object({
-    kind: content.kind.optional(),
+    kind: z.enum(PERSON_KINDS).optional(),
     title: content.title,
     sharedWith: content.sharedWith,
     body: content.body.optional(),
@@ -149,13 +149,14 @@ export const updateAnnotationRequestSchema = z
     expectedStatus: z.enum(ANNOTATION_STATUSES).optional(),
     delegateToPiloti: z.boolean().optional(),
     carryToCurrent: z.literal(true).optional(),
+    undoCarry: z.literal(true).optional(),
   })
   .strict()
   .refine(({ expectedStatus: _, ...changes }) => Object.keys(changes).length > 0, 'nothing to change')
   .refine(({ mentions, body }) => mentions === undefined || body !== undefined, 'mentions go with a body')
   .refine(
-    ({ carryToCurrent, expectedStatus: _, ...changes }) => !carryToCurrent || Object.keys(changes).length === 0,
-    'carrying a mark to the current Fassung changes nothing else'
+    ({ expectedStatus: _, ...changes }) => !(changes.carryToCurrent || changes.undoCarry) || Object.keys(changes).length === 1,
+    'carrying a mark, or taking its carry back, changes nothing else'
   )
 export type UpdateAnnotationRequest = z.input<typeof updateAnnotationRequestSchema>
 
@@ -241,6 +242,7 @@ export const annotationViewSchema = z.object({
   mentions: z.array(markMentionSchema).optional(),
   basis: z.string().nullable(),
   ...itemFactsViewFields,
+  ...carryViewFields,
   finding: z.enum(FINDING_STATES).nullable().optional(),
   findingGroupId: z.string().nullable().optional(),
   subject: z.string().nullable().optional(),
@@ -461,7 +463,7 @@ export const internalAnnotationRequestSchema = z.discriminatedUnion('op', [
       status: z.enum(['open', 'resolved', 'dismissed']).optional(),
       assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_QUERY).nullable().optional(),
       dueOn: content.dueOn,
-      kind: content.kind.optional(),
+      kind: z.enum(PERSON_KINDS).optional(),
       body: content.body.optional(),
       expectedStatus: z.enum(ANNOTATION_STATUSES).optional(),
       note: content.body,

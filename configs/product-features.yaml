@@ -172,6 +172,7 @@ features:
       - event: annotation_closed
       - event: annotation_reopened
       - event: annotation_carried
+      - event: annotation_carry_undone
       - event: report_exported
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
@@ -470,6 +471,7 @@ not_a_use:
     - {event: push_notification_sent, reason: the system sending}
     - {event: annotation_due_reminders_sent, reason: the system sending}
     - {event: job_run_started, reason: the system starting a scheduled run; its finish is counted}
+    - {event: annotations_migrated, reason: the one-time backfill of ADR-0218 reporting its counts}
     - {event: document_revision_likely, reason: the system guessing a predecessor; the link a person makes is counted}
     - {event: inbound_mail_refused, reason: delivery failure}
     - {event: inbound_mail_dropped, reason: delivery failure}

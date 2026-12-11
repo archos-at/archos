@@ -5800,6 +5800,10 @@
     "de": "Der Posteingang ist übersichtlicher: Jeder Eintrag zeigt, was passiert ist, zu welchem Projekt er gehört und wann; überfällige und bald fällige Einträge sind gekennzeichnet, und die Aktionen erscheinen, wenn Sie mit der Maus darauf zeigen."
   },
   {
+    "en": "The inbox message about a new revision now arrives once the revision has been compared and says how many changes it found, and a change to a fire rating gets a message of its own.",
+    "de": "Die Inbox-Nachricht zu einer neuen Revision wird jetzt erst nach dem Vergleich versendet und gibt an, wie viele Änderungen gefunden wurden. Eine Änderung der Feuerwiderstandsklasse erhält eine eigene Nachricht."
+  },
+  {
     "en": "The inbox moves: it slides in when you open it, an archived entry folds away instead of vanishing, and the bell's count settles in when something new arrives.",
     "de": "Der Posteingang bewegt sich: Wenn Sie ihn öffnen, gleitet er herein, archivierte Einträge klappen weg, statt zu verschwinden, und die Zahl an der Glocke wird eingeblendet, sobald etwas Neues eintrifft."
   },
@@ -6754,6 +6758,14 @@
   {
     "en": "When a new revision moves the door or wall a note was about, checking the old notes again now points at where it was moved to, and carrying the note over places it there.",
     "de": "Wenn eine neue Revision die Tür oder Wand verschiebt, auf die sich eine Notiz bezieht, verweist das erneute Prüfen der alten Notiz nun auf deren neuen Standort, und beim Übertragen wird die Notiz dort platziert."
+  },
+  {
+    "en": "When a new revision of a drawing arrives, every sheet is now compared with the sheet of the same drawing number, and each change is listed once, at the place it was made. A new revision letter in the title block no longer counts as a change, and an ink note added in the PDF does.",
+    "de": "Wenn eine neue Revision eines Plans eintrifft, wird nun jedes Blatt mit dem Blatt derselben Plannummer verglichen. Jede Änderung wird einmal an der Stelle aufgeführt, an der sie vorgenommen wurde. Ein neuer Revisionsbuchstabe im Plankopf gilt nicht mehr als Änderung, eine handschriftliche Notiz im PDF hingegen schon."
+  },
+  {
+    "en": "When a new revision of a drawing has been compared, the open annotations of the earlier one move to it by themselves: to the place the comparison found, or to the same spot on the page where it could not be sure.",
+    "de": "Wenn eine neue Revision einer Zeichnung verglichen wird, werden die offenen Anmerkungen der früheren automatisch auf die neue Revision übertragen: an die beim Vergleich ermittelte Stelle oder, wenn keine eindeutige Zuordnung möglich ist, an dieselbe Stelle auf der Seite."
   },
   {
     "en": "When a new version of a file cannot be read, the file preview beside the chat now says that Piloti is still citing the previous version, instead of saying the file cannot be cited at all.",

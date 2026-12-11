@@ -328,7 +328,8 @@ export async function onMarkReplied(
   })
 }
 
-export type MarksSetBy = 'created' | 'created_piloti'
+export const MARKS_SET_BY = ['created', 'created_piloti'] as const
+export type MarksSetBy = (typeof MARKS_SET_BY)[number]
 
 export interface SetMark {
   id: string
