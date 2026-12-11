@@ -44,7 +44,7 @@ class TestTheDrawnBoxOnTheTurn:
         assert inputs.query_text == "Was ist das hier? War das in Index A schon so?"
         assert inputs.focus_file_name == "EP-01_Grundrisse_Index-B.pdf"
         assert inputs.focus_region.page == 1
-        assert inputs.surface == "review_canvas"
+        assert inputs.surface == "document_question"
 
     def test_a_turn_that_is_already_a_message_is_left_alone(self):
         sent = turn_input.user_message("q", turn_input.message_fields(ROW))
@@ -89,7 +89,7 @@ class TestTheDrawnBoxOnTheTurn:
         done = subprocess.run(
             [sys.executable, "-P", "-c", code], env=env, capture_output=True, text=True, timeout=170, check=False
         )
-        assert done.stdout.strip() == "review_canvas EP-01_Grundrisse_Index-B.pdf", done.stderr[-500:]
+        assert done.stdout.strip() == "document_question EP-01_Grundrisse_Index-B.pdf", done.stderr[-500:]
 
     def test_a_given_box_row_without_a_gold_is_refused(self):
         with pytest.raises(ValueError, match="gold"):

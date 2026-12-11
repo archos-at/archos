@@ -3,6 +3,7 @@ import { CONNECTION_WAIT_NOTE_AFTER_MS } from '@/adapters/api/connection-wait'
 import type { TurnSocket, TurnSocketOptions } from '@/adapters/api/turn-socket'
 import type { ClientMessage } from '@/adapters/api/wire-v2'
 import type { TurnView } from '@/lib/turns/turn-fold'
+import { focusRegionOf } from '@/features/chat/lib/canvas-bridge'
 import { eventOf, frameOf } from '@/test-utils/wire-v2-fixtures'
 import { CANVAS_ACK_TIMEOUT_MS, CanvasTurnError, canvasDegradations, createCanvasTurnClient } from './canvas-turn-client'
 
@@ -118,7 +119,7 @@ describe('the canvas turn client', () => {
         focus_document_id: 'doc_1',
         focus_version_id: null,
         focus_version_state: 'in_review',
-        focus_region: { ...REGION, annotation_id: 'ann_7' },
+        focus_region: focusRegionOf({ ...REGION, annotation_id: 'ann_7' }),
         reply_in_thread: true,
         reasoning_effort: 'low',
       },
@@ -245,7 +246,7 @@ describe('a note for the turn the agent is working on', () => {
 
     expect(client.steer('nicht die Tür, die Treppe', { region: REGION, onLeftover: leftover })).toBe(true)
     const note = socket.sent.find((message) => message.type === 'steer') as Record<string, unknown>
-    expect(note).toMatchObject({ turn_id: 'turn-1', text: 'nicht die Tür, die Treppe', focus_region: REGION })
+    expect(note).toMatchObject({ turn_id: 'turn-1', text: 'nicht die Tür, die Treppe', focus_region: focusRegionOf(REGION) })
 
     socket.deliver(2, { type: 'CUSTOM', name: 'steer_received', value: { steer_id: note.steer_id, text: 'nicht die Tür, die Treppe' } })
     socket.deliver(3, { type: 'CUSTOM', name: 'steer_applied', value: { steer_id: note.steer_id, round: 2 } })
@@ -291,7 +292,7 @@ describe('a question its server cannot read whole', () => {
       conversation_id: 'c',
       message_id: 't',
       text: 'x',
-      focus_region: { ...REGION },
+      focus_region: focusRegionOf(REGION),
       reply_in_thread: true,
     }
     expect(canvasDegradations(message, () => false)).toEqual(['region', 'thread'])

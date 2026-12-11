@@ -9,7 +9,7 @@ import { useSheetScreen } from './use-sheet-screen'
 function reviewWithMeasuring() {
   const tape = {
     available: true,
-    mode: 'distance',
+    mode: 'drawn',
     page: 1,
     phase: 'measured',
     reading: null,
@@ -28,7 +28,7 @@ function reviewWithMeasuring() {
     rooms,
     tool: 'select',
     setTool: vi.fn(),
-    draft: { page: 1, shape: 'line', x: 0.1, y: 0.1, w: null, h: null, points: [[0.1, 0.1], [0.3, 0.1]] },
+    draft: { page: 1, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: '3,00 m' },
     setDraft: vi.fn(),
     select: vi.fn(),
     canAnnotate: true,
@@ -72,7 +72,7 @@ describe('starting a count from the dock', () => {
     expect(review.tape.readKinds).toHaveBeenCalledTimes(2)
   })
 
-  it('drops the measurement in hand, its draft and the tape, so the count starts clean', () => {
+  it('drops the draft and the measurement in hand, so the count starts clean', () => {
     const review = reviewWithMeasuring()
     const { result } = screenOf(review)
     act(() => result.current.startCount())

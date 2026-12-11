@@ -69,6 +69,14 @@ function expectedSchema(recordKey: z.ZodType<string>) {
   })
 }
 
+const share = z.number().min(0).max(1)
+
+export const goldenFocusSchema = z
+  .object({ file: z.string().trim().min(1).max(300), page: z.number().int().min(1), box: z.array(share).length(4) })
+  .strict()
+  .refine(({ box: [x = 0, y = 0, w = 0, h = 0] }) => w > 0 && h > 0 && x + w <= 1 && y + h <= 1, 'The box has no area or lies past the page.')
+export type GoldenFocus = z.infer<typeof goldenFocusSchema>
+
 const question = z.string().trim().min(1).max(1000)
 const mustNots = z.array(mustNot).max(12).default([])
 
@@ -96,6 +104,9 @@ export function goldenCaseFields(territoryId: z.ZodType<string>, recordKey: z.Zo
           .default(null)
           .describe('Asked in the project of this name in the run’s organization, which gives the site and facts.'),
         note: z.string().trim().min(1).max(500).nullable().default(null).describe('What else the scenario needs that a run cannot state, e.g. an office document.'),
+        focus: goldenFocusSchema
+          .optional()
+          .describe('A place framed on a plan of the project, asked about in the first turn: its file, page and box [x, y, w, h] in shares of the page.'),
       })
       .default({ territoryId: null, facts: {}, referenceDate: null, projectName: null, note: null }),
     expected,

@@ -18,7 +18,6 @@ import { GuestAccessBadge } from '../guests/guest-access'
 export function ReviewHeader({
   review,
   documentName,
-  revisionLabel,
   close,
   following,
   setFollowing,
@@ -38,7 +37,6 @@ export function ReviewHeader({
 }: {
   review: ReviewState
   documentName: string
-  revisionLabel?: string | null
   close: () => void
   following: string | null
   setFollowing: Dispatch<SetStateAction<string | null>>
@@ -117,12 +115,11 @@ export function ReviewHeader({
         <DialogTitle className="text-foreground flex min-w-0 text-lg leading-7 font-semibold">
           <MiddleTruncate text={documentName} tail={12} />
         </DialogTitle>
-        {revisionMenu ?? (revisionLabel && <span className="text-foreground shrink-0 text-base">{revisionLabel}</span>)}
+        {revisionMenu}
         {changesControl}
         {meeting?.status}
         <DialogDescription className="sr-only">
           {[
-            revisionLabel,
             review.revision?.replacedBy
               ? t('review.replacedBy', { name: review.revision.replacedBy.filename })
               : review.revision?.replaces[0]

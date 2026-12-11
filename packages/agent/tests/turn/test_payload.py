@@ -129,14 +129,14 @@ class TestTheReviewCanvas:
 
         assert inputs.focus_region is not None and inputs.focus_region.page == 2
         assert inputs.reply_in_thread is False
-        assert inputs.surface == "review_canvas"
+        assert inputs.surface == "document_question"
 
     def test_a_thread_reply_needs_the_mark_the_box_belongs_to(self):
         region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
         without_mark = extract_turn_inputs(_message(focus_region=region, reply_in_thread=True))
         with_mark = extract_turn_inputs(_message(focus_region={**region, "annotation_id": "a-1"}, reply_in_thread=True))
 
-        assert without_mark.reply_in_thread is False and without_mark.surface == "review_canvas"
+        assert without_mark.reply_in_thread is False and without_mark.surface == "document_question"
         assert with_mark.reply_in_thread is True and with_mark.surface == "annotation_thread"
 
     def test_a_plain_question_is_a_chat_turn(self):
