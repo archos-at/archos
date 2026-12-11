@@ -164,6 +164,13 @@ features:
       - event: document_downloaded
         where: {access: [open]}
     clicks: [document-view-back, document-view-ask, document-view-details-toggle, document-view-expand, document-view-status-details, document-download, document-read-again]
+  - id: docs.ask_on_plan
+    capability: Documents and the Ablage
+    label: Auf dem Plan fragen
+    uses:
+      - event: document_frame_drawn
+        where: {outcome: [asked]}
+    clicks: [plan-frame-ask, plan-tool-ask, composer-frame-clear]
   - id: docs.annotations
     capability: Documents and the Ablage
     label: Anmerkungen und offene Punkte
@@ -177,7 +184,7 @@ features:
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
-    clicks: [inline-annotate, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
+    clicks: [inline-annotate, plan-frame-annotate, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
   - id: docs.review_meetings
     capability: Documents and the Ablage
     label: Review meetings and minutes

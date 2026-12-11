@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState, type JSX } from 'react'
-import { MessageSquarePlus, Ruler, type LucideIcon } from 'lucide-react'
+import { MessageSquarePlus, MessageSquareText, Ruler, type LucideIcon } from 'lucide-react'
 import { ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
@@ -11,9 +11,10 @@ import type { PlanTool } from './use-plan-marks'
 
 type BarTool = Exclude<PlanTool, 'room'>
 
-const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate'; icon: LucideIcon; testId: string; attr: string }> = [
+const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'; icon: LucideIcon; testId: string; attr: string }> = [
   { tool: 'measure', copy: 'measure', icon: Ruler, testId: 'plan-tool-measure', attr: 'drawing-measure-open' },
   { tool: 'point', copy: 'annotate', icon: MessageSquarePlus, testId: 'inline-annotate', attr: 'inline-annotate' },
+  { tool: 'ask', copy: 'ask', icon: MessageSquareText, testId: 'plan-tool-ask', attr: 'plan-tool-ask' },
 ]
 
 const pressedBy = (tool: BarTool, inHand: PlanTool | null): boolean =>

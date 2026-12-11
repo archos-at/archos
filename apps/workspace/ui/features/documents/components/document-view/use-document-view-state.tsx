@@ -10,7 +10,7 @@ import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 import { isTextPageType } from '../file-text-page'
-import { inferDocumentKind, namedAsDrawing } from '../../document-kind'
+import { inferDocumentKind, isDrawingKind, namedAsDrawing } from '../../document-kind'
 import type { OpenMarksAtApproval } from '../document-review-controls'
 import { useDocumentActions } from '../document-actions'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
@@ -28,6 +28,11 @@ import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
+import { usePlanFrame } from './plan-frame'
+import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { toast } from 'sonner'
+import { useRouter } from 'next/navigation'
+import { askInDocumentConversation } from '../../lib/ask-in-document'
 import { useModelViewController, type ModelLinkRoute, type ModelTool } from '@/features/bim/model-view'
 import { handModelView, type BimModelHeaderView, type BimModelView } from '@/features/bim/model-handoff'
 import { openModel as openModelBeside } from '../../open-model'
@@ -191,6 +196,38 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  const router = useRouter()
+  const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
+  const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
+  const canAskDocument = !isHeld && mayChat && Boolean(projectId)
+  const askAbout = useCallback(
+    (region: FramedRegion | null) => {
+      if (chatHosted) {
+        if (region) holdAskFrame(file.id, region)
+        return
+      }
+      if (!projectId) return
+      void askInDocumentConversation({ projectId, file, scope, frame: region, navigate: (href) => router.push(href) }).then(
+        (outcome) => {
+          if (outcome === 'refused') toast.error(t('preview.view.askRefused'))
+          else if (outcome === 'failed') toast.error(t('preview.view.askFailed'))
+        }
+      )
+    },
+    [chatHosted, file, projectId, router, scope, t]
+  )
+  const parked = useFilePreviewStore((state) => state.file?.id === file.id && state.hidden)
+  useEffect(() => {
+    if (parked) dropAskFrame(file.id)
+  }, [parked, file.id])
+  const frame = usePlanFrame({
+    documentId: file.id,
+    review,
+    interactive: reviewEnabled && review.load === 'ready',
+    canAsk,
+    layout,
+    onAsk: askAbout,
+  })
   const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
   const modelLinkRoute = useMemo<ModelLinkRoute>(
     () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),
@@ -219,6 +256,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     measures: measuresOn(layout.device),
   })
   const { arm, bring, inHand, stepBack: planStepBack } = plan
+  const { stepBack: frameStepBack, dropHeld } = frame
   const { stepBack: modelStepBack, openTool } = model
   const stepBack = useCallback((): boolean => {
     const inDetails = focusInDetails()
@@ -227,11 +265,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       else setDetailsOpen(false)
       return true
     }
-    if (isModel ? modelStepBack() : planStepBack()) return true
+    if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || dropHeld()) return true
     if (!detailsOpen) return false
     setDetailsOpen(false)
     return true
-  }, [calibration.setting, closeDetails, detailsOpen, focusInDetails, isModel, modelStepBack, narrow, planStepBack, setDetailsOpen])
+  }, [calibration.setting, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, setDetailsOpen])
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -255,8 +293,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (!reviewEnabled || review.load !== 'ready') return offered
     if (measuresOn(layout.device) && (review.tape.available || review.tape.needsPdf)) offered.add('measure')
     if (review.canAnnotate) offered.add('point')
+    if (canAsk && layout.device !== 'pointer') offered.add('ask')
     return offered
-  }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, layout.device])
+  }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, canAsk, layout.device])
   const toolInHand = inHand
   const readTypes = file.contentTypes
   const holdsDrawing = readTypes && readTypes.length > 0 ? readTypes.includes('drawing') : namedAsDrawing(file)
@@ -417,6 +456,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     calibration,
     plan,
+    frame,
+    askAbout,
+    canAsk,
+    canAskDocument,
+    drawing: isDrawingKind(kind),
     planTools,
     takeRoom,
     takesRooms,
