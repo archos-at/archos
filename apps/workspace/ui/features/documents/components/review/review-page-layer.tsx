@@ -24,7 +24,7 @@ import type { ShownHighlight } from '../../hooks/use-document-room'
 import { usePeerSelections } from '../../hooks/use-peer-selections'
 import { at, box, onPage, placeCard, pointIn, tagFitsAbove, type CardAnchor } from '../../lib/review-overlay-geometry'
 import { PageCompany } from './review-page-layer/page-company'
-import { isKeptMeasure, MeasureLayer } from './measure/measure-layer'
+import { MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { PageMarks } from './review-page-layer/page-marks'
 import { SheetMenu, useMenuSpot, type SheetMenuHost } from './review-page-layer/sheet-menu'
@@ -244,7 +244,7 @@ export function ReviewPageLayer({
 
   const older = !review.revisions.isCurrent
   const { documentId } = review
-  const { marks, ghosts } = useMemo(
+  const { marks, pins, ghosts } = useMemo(
     () => drawnPins(annotations, { page, documentId, selectedId, focus, findingFilter, older, focused }),
     [annotations, page, documentId, selectedId, focus, findingFilter, older, focused]
   )
@@ -352,7 +352,6 @@ export function ReviewPageLayer({
   }
 
   const selected = marks.find((annotation) => annotation.id === selectedId) ?? null
-  const pins = marks.filter((annotation) => !isKeptMeasure(annotation))
   const draftHere = draft?.page === page ? draft : null
   const asksHere = agent.asks.filter(
     (ask): ask is CanvasAsk & { region: NonNullable<CanvasAsk['region']> } =>

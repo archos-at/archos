@@ -55,6 +55,7 @@ ROOM_NUMBER = re.compile(r"^[A-Z]{0,2}\d+(?:[.\-/]\d+)*[a-z]?\s+(?=\S)")
 MEASURE_LINE = re.compile(
     r"^(?:FBOK|BRH|RDOK|FFB|RFB|RH|LH|DH|FB|OK|UK|H|U)(?:\s*[:=]|\b.*\d)"
     r"|\d\s*(?:m²|m2|qm|cm|mm|m)(?![A-Za-zÄÖÜäöüß0-9])"
+    r"|\d,\d"
 )
 
 

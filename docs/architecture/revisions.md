@@ -803,8 +803,9 @@ before: a label keeps its place while that place is free and of the kind the
 zoom asks for (words come back on zooming in), and a folded change takes its own
 label again only with 8 px to spare (`lib/change-mark-layout.ts`,
 `layOutChangeLabels`). The pins it keeps clear of are the ones the plan draws,
-an earlier Fassung's open ones included, picked by the one function that draws
-them (`lib/drawn-pins.ts`, `drawnPins`). A page that
+an earlier Fassung's open ones included and a kept measure, drawn as its line,
+left out, picked by the one function that draws them (`lib/drawn-pins.ts`,
+`drawnPins`). A page that
 failed `too_different` shows no marks and says its share. The marks, the chip's
 count and the change list show on the newest Fassung only: a sheet revision
 opened from the list, or a document another replaced, shows none

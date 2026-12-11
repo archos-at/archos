@@ -84,10 +84,11 @@ describe('the pins a change label keeps clear of', () => {
     mark({ id: 'ghost', onCurrentRevision: false, x: 0.3, y: 0.4 }),
     mark({ id: 'settled-ghost', onCurrentRevision: false, status: 'resolved', x: 0.5, y: 0.6 }),
     mark({ id: 'elsewhere', documentId: 'doc-other', onCurrentRevision: false, x: 0.7, y: 0.8 }),
+    mark({ id: 'measure-here', shape: 'line', points: [[0.4, 0.5], [0.6, 0.5]], x: 0.4, y: 0.5 }),
   ]
   const view: Omit<PinView, 'page'> = { documentId: 'doc-1', selectedId: null, focus: null, findingFilter: 'all', older: false, focused: true }
 
-  it('are only the pins the plan draws: the open ones of this Fassung and an earlier one\'s, not one resolved here, settled or on another document', () => {
+  it('are only the pins the plan draws: the open ones of this Fassung and an earlier one\'s, not one resolved here, settled, on another document or a kept measure, which is drawn as its line', () => {
     expect(markPins(annotations, view)).toEqual([
       { page: 1, x: 0.1, y: 0.2 },
       { page: 1, x: 0.3, y: 0.4 },

@@ -21,8 +21,8 @@ type Size = { width: number; height: number }
 type MarkPin = { page: number; x: number; y: number }
 
 export const markPins = (annotations: readonly AnnotationView[], view: Omit<PinView, 'page'>): MarkPin[] => {
-  const { marks, ghosts } = drawnPins(annotations, { ...view, page: null })
-  return [...marks, ...ghosts].map(({ page, x, y }) => ({ page, x, y }))
+  const { pins, ghosts } = drawnPins(annotations, { ...view, page: null })
+  return [...pins, ...ghosts].map(({ page, x, y }) => ({ page, x, y }))
 }
 
 function useLayerSize(): [RefObject<HTMLDivElement | null>, Size] {
