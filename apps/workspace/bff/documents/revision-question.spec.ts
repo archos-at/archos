@@ -13,13 +13,15 @@ vi.mock('@/lib/upload-batches/repository', () => ({ listBatchDocuments: vi.fn() 
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn() }))
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn() }))
 vi.mock('./revision-service', () => ({ setRevisionLink: vi.fn() }))
+vi.mock('./repository/person-facts', () => ({ forgetChosenRevision: vi.fn().mockResolvedValue(undefined) }))
 
 import { listBatchDocuments } from '@/lib/upload-batches/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
 import { loadRevisionLinks } from './revision-links-loader'
-import { answerRevisionQuestion, revisionQuestionOf } from './revision-question'
+import { forgetChosenRevision } from './repository/person-facts'
+import { answerRevisionQuestion, CHOICE_OUTLIVES_ITS_JOB_MS, revisionQuestionOf } from './revision-question'
 import { setRevisionLink } from './revision-service'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession
@@ -110,7 +112,7 @@ describe('the link question', () => {
       await expect(revisionQuestionOf(session, 'new-1')).resolves.toEqual({
         older: { id: CHOSEN, filename: 'EG_Index_B.pdf' },
         basis: 'upload',
-        reason: 'chosen at the upload; the link did not go through',
+        reason: 'Beim Hochladen als neue Fassung gewählt, aber noch nicht verknüpft.',
         sheets: [{ newerId: 'new-1', olderId: CHOSEN }],
       })
     })
@@ -122,6 +124,33 @@ describe('the link question', () => {
       shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN)], {})
       vi.mocked(canWriteDocument).mockImplementation(async (_session, id) => id !== CHOSEN)
       await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+    })
+
+    it('asks for a choice still waiting once the upload is older than its job and the retries take', async () => {
+      const stale = new Date(Date.now() - CHOICE_OUTLIVES_ITS_JOB_MS - 60_000)
+      shelf([doc('new-1', { ...choosing(), createdAt: stale }), doc(CHOSEN)], {})
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toMatchObject({ older: { id: CHOSEN }, basis: 'upload' })
+
+      shelf([doc('new-1', { ...choosing(), createdAt: new Date() }), doc(CHOSEN)], {})
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+    })
+
+    it('falls back to the suggestion when the chosen document can no longer be asked about', async () => {
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN, { lifecycle: 'archived' }), doc('old-1')], {
+        'new-1': suggesting('old-1'),
+      })
+
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toMatchObject({ older: { id: 'old-1' }, basis: 'name' })
+    })
+
+    it('forgets the choice and asks nothing once the chosen pair is linked', async () => {
+      vi.mocked(forgetChosenRevision).mockClear()
+      shelf([choosing('2026-12-11T07:00:00.000Z'), doc(CHOSEN)], {
+        'new-1': suggesting('old-1', { supersedes: [{ id: CHOSEN, filename: `${CHOSEN}.pdf` }] }),
+      })
+
+      await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
+      expect(forgetChosenRevision).toHaveBeenCalledWith('org-1', 'new-1')
     })
 
     it('links the chosen pair by hand on yes, from the plan', async () => {

@@ -21,15 +21,18 @@ vi.mock('./declare-changed', () => ({ declareOrLeaveToReconcile: vi.fn().mockRes
 vi.mock('./repository/lookup', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('./revision-link-names', () => ({
   readRevisionLinkNames: vi.fn().mockResolvedValue(null),
+  refreshRevisionLinkNames: vi.fn().mockResolvedValue(undefined),
   markRevisionLinked: vi.fn(),
   markLikelyPredecessor: vi.fn(),
 }))
+vi.mock('@/lib/annotations/repository', () => ({ keepNumbersAboveReplaced: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./repository/person-facts', () => ({
   setSupersededBy: vi.fn().mockResolvedValue(undefined),
   forgetChosenRevision: vi.fn().mockResolvedValue(undefined),
   markChosenRevisionUnlinked: vi.fn().mockResolvedValue(undefined),
 }))
 
+import { keepNumbersAboveReplaced } from '@/lib/annotations/repository'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
@@ -370,6 +373,7 @@ describe('the older Fassung in the index', () => {
     vi.mocked(shelfReaderFor).mockResolvedValue({ kind: 'member', userId: 'user-1' })
     vi.mocked(setSupersededBy).mockClear()
     vi.mocked(declareOrLeaveToReconcile).mockClear()
+    vi.mocked(keepNumbersAboveReplaced).mockClear()
   })
 
   afterEach(() => {
@@ -386,6 +390,14 @@ describe('the older Fassung in the index', () => {
     expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['doc-a'], 'Fassung link')
   })
 
+  it('hands its highest Anmerkung number to the newer one as a floor, so a carried number stays free there', async () => {
+    documentsById(NEWER, OLDER)
+
+    await setRevisionLink(session, 'doc-b', 'doc-a', true, request)
+
+    expect(keepNumbersAboveReplaced).toHaveBeenCalledWith('org-1', 'doc-a', 'doc-b')
+  })
+
   it('answers again once a person lifts the link it was replaced by', async () => {
     documentsById(NEWER, doc({ id: 'doc-a', filename: 'Grundriss_A.pdf', metadata: { supersededBy: 'doc-b' } }))
 
@@ -393,6 +405,7 @@ describe('the older Fassung in the index', () => {
 
     expect(setSupersededBy).toHaveBeenCalledWith('org-1', 'doc-a', null)
     expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['doc-a'], 'Fassung link')
+    expect(keepNumbersAboveReplaced).not.toHaveBeenCalled()
   })
 
   it('stays replaced by another document when a person refuses a link to this one', async () => {
@@ -411,6 +424,8 @@ describe('the Fassung chosen at the upload', () => {
   const attempt = { last: false }
   const lastAttempt = { last: true }
   const notKnown = () => new Response(JSON.stringify({ detail: 'No document' }), { status: 404 })
+  const timedOut = () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))
+  const rows = (newer: Document) => async (id: string) => (id === OLDER_ID ? doc({ id: OLDER_ID, filename: 'Grundriss_A.pdf' }) : newer)
 
   beforeEach(() => {
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
@@ -421,7 +436,7 @@ describe('the Fassung chosen at the upload', () => {
     vi.mocked(forgetChosenRevision).mockClear()
     vi.mocked(markChosenRevisionUnlinked).mockClear()
     vi.mocked(announceChosenRevision).mockClear()
-    vi.mocked(findDocumentInOrg).mockResolvedValue(doc({ id: OLDER_ID, filename: 'Grundriss_A.pdf' }))
+    vi.mocked(findDocumentInOrg).mockImplementation(rows(chosen(OLDER_ID)))
   })
 
   afterEach(() => {
@@ -486,14 +501,72 @@ describe('the Fassung chosen at the upload', () => {
     expect(announceChosenRevision).not.toHaveBeenCalled()
   })
 
-  it('marks the choice unlinked at once when the backend refuses the pair, since trying again changes nothing', async () => {
-    mockFetch.mockResolvedValue(new Response(JSON.stringify({ detail: 'loop' }), { status: 409 }))
+  it('forgets the choice at once when the backend refuses the pair, so the file stays uploaded and its suggestion asks', async () => {
+    for (const status of [400, 409, 422]) {
+      mockFetch.mockClear()
+      vi.mocked(forgetChosenRevision).mockClear()
+      mockFetch.mockResolvedValue(new Response(JSON.stringify({ detail: 'loop' }), { status }))
 
-    await expect(linkChosenRevision('org-1', chosen(OLDER_ID), attempt)).resolves.toBe(false)
+      await expect(linkChosenRevision('org-1', chosen(OLDER_ID), attempt)).resolves.toBe(false)
+
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(forgetChosenRevision).toHaveBeenCalledWith('org-1', 'doc-b')
+    }
+    expect(markChosenRevisionUnlinked).not.toHaveBeenCalled()
+    expect(setSupersededBy).not.toHaveBeenCalled()
+  })
+
+  it('marks the choice unlinked when the last attempt meets a backend error or a timeout', async () => {
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 503 }))
+    await expect(linkChosenRevision('org-1', chosen(OLDER_ID), lastAttempt)).resolves.toBe(false)
+
+    mockFetch.mockImplementationOnce(timedOut)
+    await expect(linkChosenRevision('org-1', chosen(OLDER_ID), lastAttempt)).resolves.toBe(false)
+
+    expect(vi.mocked(markChosenRevisionUnlinked).mock.calls).toEqual([['org-1', 'doc-b'], ['org-1', 'doc-b']])
+    expect(forgetChosenRevision).not.toHaveBeenCalled()
+  })
+
+  it('fails an earlier attempt that meets a backend error, so the job tries again', async () => {
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 502 }))
+
+    await expect(linkChosenRevision('org-1', chosen(OLDER_ID), attempt)).rejects.toThrow()
+
+    expect(markChosenRevisionUnlinked).not.toHaveBeenCalled()
+    expect(forgetChosenRevision).not.toHaveBeenCalled()
+  })
+
+  it('finishes as linked when the request timed out but the backend holds the link', async () => {
+    mockFetch.mockImplementationOnce(timedOut)
+    vi.mocked(readRevisionLinkNames).mockResolvedValueOnce(null).mockResolvedValueOnce({
+      supersededBy: null,
+      supersedes: [OLDER_ID],
+      suggestion: null,
+      change: null,
+    })
+
+    await expect(linkChosenRevision('org-1', chosen(OLDER_ID), lastAttempt)).resolves.toBe(true)
 
     expect(mockFetch).toHaveBeenCalledTimes(1)
-    expect(markChosenRevisionUnlinked).toHaveBeenCalledWith('org-1', 'doc-b')
-    expect(forgetChosenRevision).not.toHaveBeenCalled()
+    expect(setSupersededBy).toHaveBeenCalledWith('org-1', OLDER_ID, 'doc-b')
+    expect(forgetChosenRevision).toHaveBeenCalledWith('org-1', 'doc-b')
+    expect(markChosenRevisionUnlinked).not.toHaveBeenCalled()
+    expect(announceChosenRevision).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops before a retry once a person linked the newer document by hand meanwhile, and links nothing twice', async () => {
+    vi.useFakeTimers()
+    mockFetch.mockResolvedValueOnce(notKnown())
+    vi.mocked(findDocumentInOrg).mockImplementation(rows(doc({ id: 'doc-b', metadata: { supersededBy: null } })))
+
+    const linked = linkChosenRevision('org-1', chosen(OLDER_ID), attempt)
+    await vi.runAllTimersAsync()
+
+    await expect(linked).resolves.toBe(false)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(setSupersededBy).not.toHaveBeenCalled()
+    expect(markChosenRevisionUnlinked).not.toHaveBeenCalled()
+    expect(announceChosenRevision).not.toHaveBeenCalled()
   })
 
   it('counts the upload as one with a likely predecessor when its suggestion named the chosen one', async () => {

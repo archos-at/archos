@@ -441,6 +441,31 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     expect(orphan).toMatchObject({ carriedFromId: null, carriedFrom: null, status: 'open' })
   })
 
+  it('keeps each carried number but one the replacing document gave before the link, which takes the next above both', async () => {
+    const replaced = await document(ids.project, `Index_B_Nummern_${STAMP}.pdf`)
+    const replacing = await document(ids.project, `Index_C_Nummern_${STAMP}.pdf`)
+    const [own] = await insert(replacing, [mark({ body: 'Auf C vor der Verknüpfung' })])
+    const [one, two] = await insert(replaced, [mark({ body: 'Eins' }), mark({ body: 'Zwei' })])
+    await inOrg(ORG, () => repo.keepNumbersAboveReplaced(ORG, replaced, replacing))
+    const carry = (source: Awaited<ReturnType<typeof insert>>[number]) =>
+      inOrg(ORG, () =>
+        repo.carryAnnotationToDocument({
+          organizationId: ORG,
+          source,
+          target: { documentId: replacing, versionId: null },
+          values: { mentions: [], assigneeUserId: null },
+          closedBy: USER,
+        })
+      )
+
+    const carriedOne = await carry(one)
+    const carriedTwo = await carry(two)
+    const [setAfter] = await insert(replacing, [mark({ body: 'Auf C nach den Übernahmen' })])
+
+    expect([own?.number, one?.number, two?.number]).toEqual([1, 1, 2])
+    expect([carriedOne?.number, carriedTwo?.number, setAfter?.number]).toEqual([3, 2, 4])
+  })
+
   it('takes a carried copy back without deleting it: dismissed in the presser’s name with its thread, the original open and free to carry again', async () => {
     const { undoAcross } = await import('./carry-repository')
     const replacing = await document(ids.project, `Index_E_${STAMP}.pdf`)

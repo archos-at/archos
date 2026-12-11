@@ -1,4 +1,5 @@
 import 'server-only'
+import { keepNumbersAboveReplaced } from '@/lib/annotations/repository'
 import { BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -12,7 +13,13 @@ import { collectionFileRef } from './collection-file-ref'
 import { hasPassedScreening, internalRead } from './document-reader'
 import { changeSummaryAgainst, type RevisionBasis, type RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
-import { markLikelyPredecessor, markRevisionLinked, readRevisionLinkNames, type RevisionLinkFrom } from './revision-link-names'
+import {
+  markLikelyPredecessor,
+  markRevisionLinked,
+  readRevisionLinkNames,
+  refreshRevisionLinkNames,
+  type RevisionLinkFrom,
+} from './revision-link-names'
 import { announceChosenRevision, announceNewRevision } from './revision-notify'
 import { declareOrLeaveToReconcile } from './declare-changed'
 import { storedFilingChoice } from './filing-choice'
@@ -137,6 +144,7 @@ async function suggestedBasis(newer: Document, older: Document): Promise<Revisio
 async function markSuperseded(organizationId: string, newer: Document, older: Document, linked: boolean): Promise<void> {
   if (!linked && personFactsOf(older).supersededBy !== newer.id) return
   await setSupersededBy(organizationId, older.id, linked ? newer.id : null)
+  if (linked) await keepNumbersAboveReplaced(organizationId, older.id, newer.id)
   await declareOrLeaveToReconcile(organizationId, [older.id], 'Fassung link')
 }
 
@@ -150,16 +158,53 @@ const linkable = (newer: Document, older: Document): boolean =>
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function putLinkOnceKnown(actor: LinkActor, newer: Document, older: Document): Promise<void> {
+type ChosenLink = 'linked' | 'spent' | 'refused' | 'failed'
+
+async function stillChosen(organizationId: string, newer: Document, olderId: string): Promise<boolean> {
+  const fresh = await findDocumentInOrg(newer.id, organizationId, internalRead('ingest'))
+  return fresh ? storedFilingChoice(fresh)?.revisionOfId === olderId : false
+}
+
+async function linkedAlready(newer: Document, older: Document): Promise<boolean> {
+  const ref = collectionFileRef(newer)
+  if (!ref) return false
+  await refreshRevisionLinkNames(newer.collectionName)
+  const supersedes = (await readRevisionLinkNames(ref))?.supersedes ?? []
+  return supersedes.includes(older.id) || supersedes.includes(older.filename)
+}
+
+async function putLinkOnceKnown(actor: LinkActor, newer: Document, older: Document): Promise<ChosenLink> {
   for (const wait of UNKNOWN_DOCUMENT_WAITS_MS) {
     try {
-      return await putLink(actor, newer, older, true)
+      await putLink(actor, newer, older, true)
+      return 'linked'
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error
     }
     await pause(wait)
+    if (!(await stillChosen(actor.organizationId, newer, older.id))) return 'spent'
   }
   await putLink(actor, newer, older, true)
+  return 'linked'
+}
+
+async function putChosenLink(actor: LinkActor, newer: Document, older: Document, attempt: { last: boolean }): Promise<ChosenLink> {
+  try {
+    return await putLinkOnceKnown(actor, newer, older)
+  } catch (error) {
+    if (error instanceof BadRequestError) {
+      await forgetChosenRevision(actor.organizationId, newer.id)
+      return 'refused'
+    }
+    if (error instanceof UpstreamError) {
+      if (!(await stillChosen(actor.organizationId, newer, older.id))) return 'spent'
+      if (await linkedAlready(newer, older)) return 'linked'
+    }
+    if (!attempt.last || !(error instanceof NotFoundError || error instanceof UpstreamError)) throw error
+    console.warn(`[revisions] the Fassung chosen at the upload of ${newer.id} did not link; its plan asks instead:`, error)
+    await markChosenRevisionUnlinked(actor.organizationId, newer.id)
+    return 'failed'
+  }
 }
 
 export async function linkChosenRevision(organizationId: string, newer: Document, attempt: { last: boolean }): Promise<boolean> {
@@ -172,14 +217,7 @@ export async function linkChosenRevision(organizationId: string, newer: Document
   }
   const actor = { organizationId, userId: newer.createdBy }
   const basis = await suggestedBasis(newer, older)
-  try {
-    await putLinkOnceKnown(actor, newer, older)
-  } catch (error) {
-    if (!attempt.last && !(error instanceof BadRequestError)) throw error
-    console.warn(`[revisions] the Fassung chosen at the upload of ${newer.id} did not link; its plan asks instead:`, error)
-    await markChosenRevisionUnlinked(organizationId, newer.id)
-    return false
-  }
+  if ((await putChosenLink(actor, newer, older, attempt)) !== 'linked') return false
   await markSuperseded(organizationId, newer, older, true)
   await forgetChosenRevision(organizationId, newer.id)
   if (basis) markLikelyPredecessor(actor, newer.id, basis)

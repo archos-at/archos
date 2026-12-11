@@ -8,12 +8,15 @@ import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
 import type { RevisionQuestion, RevisionQuestionAnswer, RevisionQuestionAnswerInput, RevisionQuestionPair } from './document-wire'
 import { hasPassedScreening, type DocumentReader } from './document-reader'
-import { storedFilingChoice } from './filing-choice'
+import { storedFilingChoice, type FilingChoice } from './filing-choice'
+import { forgetChosenRevision } from './repository/person-facts'
 import type { RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
 import { setRevisionLink, type RevisionLinkResult } from './revision-service'
 
 export const REVISION_QUESTION_MAX_SHEETS = 40
+
+export const CHOICE_OUTLIVES_ITS_JOB_MS = 60 * 60_000
 
 export type { RevisionQuestion, RevisionQuestionAnswer, RevisionQuestionPair }
 
@@ -77,13 +80,26 @@ async function askableOlder(session: AuthorizedSession, doc: Document, olderId: 
   return writesNewer && writesOlder ? older : null
 }
 
-async function chosenAtUpload(session: AuthorizedSession, doc: Document, olderId: string): Promise<RevisionQuestion | null> {
+const choiceFailed = (doc: Document, choice: FilingChoice): boolean =>
+  choice.revisionLinkFailed === true || Date.now() - new Date(doc.createdAt).getTime() > CHOICE_OUTLIVES_ITS_JOB_MS
+
+async function chosenAtUpload(
+  session: AuthorizedSession,
+  doc: Document,
+  olderId: string,
+  reader: DocumentReader,
+): Promise<RevisionQuestion | null> {
   const older = await askableOlder(session, doc, olderId)
   if (!older) return null
+  const own = (await loadRevisionLinks(session, [doc], reader)).get(doc.id)
+  if (own?.supersedes.some((ref) => ref.id === older.id)) {
+    await forgetChosenRevision(session.organizationId, doc.id)
+    return null
+  }
   return {
     older: { id: older.id, filename: older.filename },
     basis: 'upload',
-    reason: 'chosen at the upload; the link did not go through',
+    reason: 'Beim Hochladen als neue Fassung gewählt, aber noch nicht verknüpft.',
     sheets: [{ newerId: doc.id, olderId: older.id }],
   }
 }
@@ -91,9 +107,13 @@ async function chosenAtUpload(session: AuthorizedSession, doc: Document, olderId
 export async function revisionQuestionOf(session: AuthorizedSession, documentId: string): Promise<RevisionQuestion | null> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
   if (!askable(doc)) return null
-  const choice = storedFilingChoice(doc)
-  if (choice?.revisionOfId) return choice.revisionLinkFailed ? chosenAtUpload(session, doc, choice.revisionOfId) : null
   const reader = await shelfReaderFor(session, doc)
+  const choice = storedFilingChoice(doc)
+  if (choice?.revisionOfId) {
+    if (!choiceFailed(doc, choice)) return null
+    const chosen = await chosenAtUpload(session, doc, choice.revisionOfId, reader)
+    if (chosen) return chosen
+  }
   const suggestion = (await openSuggestions(session, [doc], reader)).get(doc.id)
   if (!suggestion) return null
   const older = await askableOlder(session, doc, suggestion.of.id)

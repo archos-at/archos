@@ -146,12 +146,25 @@ run by the `reading_settled` job). The choice stays on the upload
 (`metadata.filingChoice.revisionOfId`) until the link holds: while the backend
 does not know the newer document yet (a 404 from `PUT
 /v1/collections/{collection}/revision`) the link waits 1 s and 4 s and tries
-again, and the job's own retries try twice more. A link that still fails, or that
-the backend refuses, is marked (`revisionLinkFailedAt`) and the plan's one line
+again, and the job's own retries try twice more. Before each retry the job reads
+the newer row again, and stops once its choice is spent, so a link a person made
+meanwhile is not joined by a second one. A request that timed out or met a 5xx
+reads the newer document's links back, and finishes as linked when the backend
+holds the pair after all. A pair the backend refuses (400, 409, 422) forgets the
+choice: the file stays uploaded and its suggestion asks, as without a choice. A
+404, 5xx or timeout on the last attempt is marked (`revisionLinkFailedAt`), and a
+choice still waiting an hour after the upload (`CHOICE_OUTLIVES_ITS_JOB_MS`,
+longer than the job and its retries take) counts the same: the plan's one line
 asks for it instead of a suggestion: „Als neue Fassung von „EG“ abgelegt, aber
 noch nicht verknüpft. Verknüpfen?“ (`basis: 'upload'`, `revisionQuestionOf`,
-`bff/documents/revision-question.ts`); „Ja“ links it as any answer does, and a
-link by hand spends the choice. A link the upload made tells people as a link by
+`bff/documents/revision-question.ts`). When the chosen document can no longer be
+asked about (archived, or the person cannot write both), the line falls back to
+the suggestion, and when the pair is already linked, the question forgets the
+choice and asks nothing. „Ja“ links it as any answer does, and a link by hand
+spends the choice. Every link, by hand or chosen at upload, hands the older
+document's highest Anmerkung number to the newer one as its floor
+(`keepNumbersAboveReplaced` from `markSuperseded`), so a carried Anmerkung keeps its
+number there ([numbers](../design/document-workspace/anmerkungen.md#the-draft)). A link the upload made tells people as a link by
 hand does (`announceChosenRevision`, `bff/documents/revision-notify.ts`): the
 comparison runs and the inbox row follows it.
 
@@ -771,7 +784,7 @@ no switch and no model: the comparison is geometry only, from the two files.
    comparison row first, so neither writes over a link the other just set.
    Until the review panel reads these rows, each change is also written as an
    item, shared with every guest of the round, numbered from 1,000,001
-   (`CHANGE_NUMBERS_FROM`, `bff/annotations/anmerkung-rows.ts`) so it takes no
+   (`CHANGE_NUMBERS_FROM`, `bff/annotations/anmerkung-numbers.ts`) so it takes no
    number of the sheet's Anmerkungen, and written once (`found_in`,
    `found_at`, or a place an Anmerkung's change holds in `revision_changes`,
    `writtenFindings`), whatever reruns.

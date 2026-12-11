@@ -176,12 +176,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The Fassung number it was set on, of that same document.',
   'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
     "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
-  'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':
-    "Carrying a mark (migration 0151): the next number and the count of the replacing document, the close of the replaced one's mark and the linked copy. The service read both documents for writing first (`getAccessibleDocument`, the replacing one found through `loadRevisionFacts` for the reader).",
-  'lib/annotations/anmerkung-rows.ts#nextNumbers|documentAnnotations':
-    "The next numbers and the counts, under the insert's lock, for a document the service read for writing.",
-  'lib/annotations/anmerkung-rows.ts#keepNumbersAbove|documentAnnotations':
-    "Inside the carry's transaction: the highest Anmerkung number of the replaced document, which the service read for writing, kept as the replacing one's floor. A number, no fact.",
+  'lib/annotations/repository.ts#numbersTakenIn|documentAnnotations':
+    "The numbers and counts a document has taken, under its lock: for an insert or a carry (migration 0151) into a document the service read for writing first (`getAccessibleDocument`, a carry's replacing one found through `loadRevisionFacts` for the reader), and for the replaced document of a carry or a Fassung link, read for writing too, whose highest number becomes the replacing one's floor. Numbers, no fact.",
   'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
     "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
   'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
@@ -312,6 +308,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/revision-service.ts#linkChosenRevision': {
     makes: ['internal:ingest'],
     why: 'After the file service told the newer document read, the reading_settled job links the Fassung its uploader chose; the older row is checked as passed screening before the link is made (no person).',
+  },
+  'lib/documents/revision-service.ts#stillChosen': {
+    makes: ['internal:ingest'],
+    why: "Before each retry of that link, the job reads the newer row again for its uploader's choice, so a link a person made meanwhile is not joined by a second one. The choice only, to the job (no person).",
   },
   'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
     makes: ['internal:ingest'],

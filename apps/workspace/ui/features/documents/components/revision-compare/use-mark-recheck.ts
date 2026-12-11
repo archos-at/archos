@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { listAnnotations, recheckMarks, updateAnnotation } from '@/lib/annotations/client'
-import { isMeasureShape } from '@/lib/annotations/measure-shapes'
 import type { AnnotationRecheckResponse, RecheckedMark } from '@/lib/annotations/recheck-wire'
+import { isOpenItem } from '@/lib/annotations/types'
 
 export type RecheckState =
   | { status: 'loading' }
@@ -71,7 +71,7 @@ export function useMarkRecheck(newerId: string, olderId: string): MarkRecheck {
 async function hasOpenMarks(documentId: string): Promise<boolean> {
   try {
     const { annotations } = await listAnnotations(documentId)
-    return annotations.some((annotation) => annotation.status === 'open' && !isMeasureShape(annotation.shape))
+    return annotations.some(isOpenItem)
   } catch {
     return true
   }

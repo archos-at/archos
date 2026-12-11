@@ -389,12 +389,13 @@ document of its own, and a link can be undone later („Verknüpfung lösen“).
 The tick travels with the upload: ARCHOS files the link as soon as the new file
 has been read, compares the two and tells the people who follow the document, as
 a link set by hand does. If the link cannot be filed yet, ARCHOS waits and tries
-again; if it still does not go through, the plan asks on its top line, „Als neue
-Fassung von „…“ abgelegt, aber noch nicht verknüpft. Verknüpfen?“, and „Ja“
-links it. The tick is never dropped without a word. If the older document was
-deleted in the meantime, or the link would loop, the file is simply uploaded and
-ARCHOS suggests the link after reading, as before. You need write access to the older
-document (a folder you can only read is not offered as a target).
+again; if it still does not go through, or nothing is filed an hour after the
+upload, the plan asks on its top line, „Als neue Fassung von „…“ abgelegt, aber
+noch nicht verknüpft. Verknüpfen?“, and „Ja“ links it. If the older document was
+deleted or archived in the meantime, or the document service refuses the pair
+(the link would loop, say), the file is simply uploaded and ARCHOS suggests the
+link after reading, as before. You need write access to the older document (a
+folder you can only read is not offered as a target).
 
 ## Uploading a ZIP
 

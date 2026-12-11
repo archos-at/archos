@@ -15,7 +15,7 @@ import {
 import { findDocumentVersion } from '@/lib/documents/version-repository'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { keepMentions } from './mentions'
-import type { AnnotationView } from './types'
+import { isChangeItem, isOpenItem, type AnnotationView } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { type AnnotationActor, isAssignable, requireWritableDocument } from './annotation-access'
 import { announce, markEvent } from './annotation-events'
@@ -38,7 +38,7 @@ export async function carryWhenSuperseded(
   created: DocumentAnnotationRow,
   actor: AnnotationActor
 ): Promise<{ annotation: AnnotationView } | null> {
-  if (created.status !== 'open' || isMeasureShape(created.shape)) return null
+  if (!isOpenItem(created)) return null
   if ((created.versionId ?? null) === (doc.publishedVersionId ?? null)) return null
   const existing = await findDocumentAnnotation(session.organizationId, doc.id, created.id)
   return existing ? carryToCurrent(session, doc, existing, actor) : null
@@ -60,6 +60,12 @@ export async function carryToCurrent(
     throw new UnprocessableError('A measurement belongs to the Fassung it was measured on. Measure again on the current one.', {
       field: 'carryToCurrent',
       reason: 'measurement',
+    })
+  }
+  if (isChangeItem(existing)) {
+    throw new UnprocessableError('A change belongs to the comparison that found it, not to the Anmerkungen.', {
+      field: 'carryToCurrent',
+      reason: 'change',
     })
   }
   const replacing = await replacingDocumentOf(session, doc)

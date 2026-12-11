@@ -4,7 +4,15 @@ import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { isUniqueViolation } from '@/lib/db/errors'
 import type { DbTransaction } from '@/lib/db/executor'
-import { documentAnnotationReplies, documentAnnotations, type DocumentAnnotationReplyRow, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
+import {
+  anmerkungRows,
+  documentAnnotationReplies,
+  documentAnnotations,
+  numbersTakenOf,
+  type DocumentAnnotationReplyRow,
+  type DocumentAnnotationRow,
+} from '@/lib/db/schema/document-annotations'
+import { annotationNumberFloors } from '@/lib/db/schema/annotation-number-floors'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
 import { listMessagePhotos } from '@/lib/annotation-photos/repository'
@@ -32,7 +40,7 @@ import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoin
 import type { AnnotationAnchor } from './viewpoint-wire'
 import type { BcfSourceWord } from './bcf-import-wire'
 import { latestViewpoints } from './viewpoint-repository'
-import { anmerkungRows, highestAnmerkungNumber, keepNumbersAbove, nextNumbers } from './anmerkung-rows'
+import { numbersAfter } from './anmerkung-numbers'
 import { listNotes, listReplies } from './thread-reads'
 import { requireStillCurrent } from './version-guard'
 
@@ -293,9 +301,7 @@ export async function insertDocumentAnnotations(
   const acceptance = acceptedBy ? { acceptedBy, acceptedAt: new Date() } : {}
   return withTenant({ organizationId: input.organizationId }, () =>
     db.transaction(async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`document_annotations:${input.documentId}`}, 0))`
-      )
+      await lockNumbersOf(tx, input.documentId)
       if (input.checkedVersionId !== undefined) {
         const [doc] = await tx
           .select({ current: documents.publishedVersionId })
@@ -304,7 +310,8 @@ export async function insertDocumentAnnotations(
           .for('share')
         requireStillCurrent(doc?.current ?? null, input.checkedVersionId)
       }
-      const numberOf = await nextNumbers(tx, input.organizationId, input.documentId, input.marks)
+      const taken = await numbersTakenIn(tx, input.organizationId, input.documentId)
+      const numberOf = numbersAfter(taken, input.marks, MAX_ANNOTATIONS_PER_DOCUMENT)
       if (numberOf === 'limit') throw new AnnotationLimitReachedError()
       const rows = await tx
         .insert(documentAnnotations)
@@ -327,6 +334,37 @@ export async function insertDocumentAnnotations(
   )
 }
 
+const lockNumbersOf = (tx: DbTransaction, documentId: string) =>
+  tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`document_annotations:${documentId}`}, 0))`)
+
+async function numbersTakenIn(tx: DbTransaction, organizationId: string, documentId: string, carried = 0) {
+  const [taken] = await tx
+    .select({ ...numbersTakenOf(documentId), carriedTaken: sql<boolean | null>`bool_or(${documentAnnotations.number} = ${carried})` })
+    .from(documentAnnotations)
+    .where(and(eq(documentAnnotations.organizationId, organizationId), eq(documentAnnotations.documentId, documentId)))
+  return taken
+}
+
+export async function raiseNumberFloor(tx: DbTransaction, organizationId: string, documentId: string, floor: number): Promise<void> {
+  if (floor <= 0) return
+  const set = { floor: sql`greatest(${annotationNumberFloors.floor}, excluded.floor)`, updatedAt: new Date() }
+  await tx.insert(annotationNumberFloors).values({ documentId, organizationId, floor }).onConflictDoUpdate({ target: annotationNumberFloors.documentId, set })
+}
+
+async function keepNumbersAbove(tx: DbTransaction, organizationId: string, replaced: string, replacing: string): Promise<void> {
+  const taken = await numbersTakenIn(tx, organizationId, replaced)
+  await raiseNumberFloor(tx, organizationId, replacing, Number(taken?.anmerkung ?? 0))
+}
+
+export async function keepNumbersAboveReplaced(organizationId: string, replaced: string, replacing: string): Promise<void> {
+  await withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      await lockNumbersOf(tx, replacing)
+      await keepNumbersAbove(tx, organizationId, replaced, replacing)
+    })
+  )
+}
+
 export class AlreadyCarriedError extends Error {}
 
 export async function carryAnnotationToDocument(input: {
@@ -343,23 +381,11 @@ export async function carryAnnotationToDocument(input: {
   return withTenant({ organizationId }, () =>
     db
       .transaction(async (tx) => {
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`document_annotations:${target.documentId}`}, 0))`
-        )
-        const [current] = await tx
-          .select({
-            highest: highestAnmerkungNumber(target.documentId),
-            count: sql<number | string>`count(*) filter (where ${documentAnnotations.kind} <> 'change')`,
-            numberTaken: sql<boolean | null>`bool_or(${documentAnnotations.number} = ${source.number})`,
-          })
-          .from(documentAnnotations)
-          .where(
-            and(
-              eq(documentAnnotations.organizationId, organizationId),
-              eq(documentAnnotations.documentId, target.documentId)
-            )
-          )
-        if (Number(current?.count ?? 0) + 1 > MAX_ANNOTATIONS_PER_DOCUMENT) throw new AnnotationLimitReachedError()
+        await lockNumbersOf(tx, target.documentId)
+        await keepNumbersAbove(tx, organizationId, source.documentId, target.documentId)
+        const taken = await numbersTakenIn(tx, organizationId, target.documentId, source.number)
+        const numberOf = numbersAfter(taken, [source], MAX_ANNOTATIONS_PER_DOCUMENT)
+        if (numberOf === 'limit') throw new AnnotationLimitReachedError()
         const now = new Date()
         const [closed] = await tx
           .update(documentAnnotations)
@@ -382,7 +408,7 @@ export async function carryAnnotationToDocument(input: {
             organizationId,
             documentId: target.documentId,
             versionId: target.versionId,
-            number: current?.numberTaken ? Number(current?.highest ?? 0) + 1 : source.number,
+            number: taken?.carriedTaken ? numberOf(source) : source.number,
             ...(input.place ?? { page: source.page, x: source.x, y: source.y, w: source.w, h: source.h }),
             shape: source.shape,
             anchor: source.anchor,
@@ -407,7 +433,6 @@ export async function carryAnnotationToDocument(input: {
             ...topic,
           })
           .returning()
-        if (row) await keepNumbersAbove(tx, organizationId, source.documentId, target.documentId)
         if (row && input.afterInsert) await input.afterInsert(tx, row)
         return row
       })

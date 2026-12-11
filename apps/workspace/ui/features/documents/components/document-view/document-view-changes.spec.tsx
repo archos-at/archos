@@ -273,7 +273,7 @@ describe('the inbox row about a new Fassung', () => {
   it('opens the view with the change list, once, and counts where it came from', async () => {
     nav.params = new URLSearchParams('doc=doc-1&review=1&changes=1')
     serve()
-    render(view())
+    const { rerender } = render(view())
 
     const panel = await screen.findByTestId('document-changes')
     expect(within(panel).getByText('New in Index B')).toBeInTheDocument()
@@ -284,6 +284,9 @@ describe('the inbox row about a new Fassung', () => {
     escape()
     escape()
     await waitFor(() => expect(screen.queryByTestId('document-changes')).not.toBeInTheDocument())
+    rerender(view())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByTestId('document-changes')).not.toBeInTheDocument()
   })
 
   it('reads the person’s inbox rows about this Fassung once it is opened', async () => {

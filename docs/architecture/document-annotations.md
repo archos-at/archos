@@ -191,19 +191,26 @@ Anmerkung number and its floor in `annotation_number_floors` (migration
 `apps/workspace/migrations/0318_annotation_number_floors.sql`), which the
 narrowing backfill writes before any row is removed, so a number named in old
 minutes is never given again (`highestAnmerkungNumber`,
-`apps/workspace/bff/annotations/anmerkung-rows.ts`). A `change` row the
+`apps/workspace/bff/db/schema/document-annotations.ts`). A `change` row the
 comparison writes until the contract is numbered apart, from 1,000,001
-(`CHANGE_NUMBERS_FROM`): it takes none of the sheet's Anmerkung numbers, and
+(`CHANGE_NUMBERS_FROM`, `numbersAfter` in
+`apps/workspace/bff/annotations/anmerkung-numbers.ts`): it takes none of the sheet's Anmerkung numbers, and
 neither the live maximum nor a floor counts it. The document's limit
 (`MAX_ANNOTATIONS_PER_DOCUMENT`) counts Anmerkungen and change rows each on its
-own. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL) or
-`isAnmerkung` (`types.ts`): no measurement, no `change` row.
+own. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL, beside
+`highestAnmerkungNumber`) or `isAnmerkung` (`types.ts`): no measurement, no
+`change` row. The agent's `canvas__marks` leaves `change` rows out of its list
+and its open count too (`packages/agent/src/agent/tools/canvas/marks.py`), and
+`annotation-list` says what such a row is.
 
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
 (below, „A mark goes on with a new Fassung“): a closed or proposed mark is 422
-`not-open`, a mark the agent works on another document's behalf 422 `delegated`,
-and a colleague's move first, or a second carry, 409. It answers the mark as it
+`not-open`, a measurement 422 `measurement`, a `change` row 422 `change` (it
+belongs to the change list, so neither the carry nor the Vergleichen recheck
+takes one), a mark the agent works on another document's behalf 422 `delegated`,
+and a colleague's move first, or a second carry, 409. A PATCH of `kind` on a
+`change` row is 422 `change` as well. It answers the mark as it
 now stands, which for a mark of a replaced document is the linked mark on the
 replacing one (its `documentId` says which). Every view carries `carriedFrom`
 and `carriedTo`: the other end of a carry, `{annotationId, documentId, number,
@@ -969,8 +976,11 @@ longer fits is resolved and set again instead.
   of those rows rewritten. So C receives a **linked mark** instead: set on C's
   current Fassung with B's place, text, kind, Grundlage, author, Zuständige (while
   they may still answer on C) and date, under B's number unless C already gave
-  it (then C's next), `carried_from_id` pointing back, and C's floor raised to
-  B's highest number so C's own next numbers stay above B's (`keepNumbersAbove`); and B's mark is closed (`resolved`, by the carrier) in the same
+  it (then the next above both), `carried_from_id` pointing back. C's floor
+  is B's highest number from the moment the link is made (`keepNumbersAboveReplaced`,
+  from `markSuperseded` in `revision-service.ts`, for a link by hand and one
+  chosen at upload), and the carry raises it again before it picks the number,
+  so C's own numbers stay above B's; and B's mark is closed (`resolved`, by the carrier) in the same
   transaction (`carryAnnotationToDocument`), compared and swapped on `open` and
   on `delegated_by` being null, so a delegation that lands between the
   service's read and the close makes the carry a conflict (409), like a

@@ -1,14 +1,13 @@
 import 'server-only'
 import { and, asc, eq, gte, inArray, lt, lte, not, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { anmerkungRows, documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { projectShelf, shelfDocumentWhere } from '@/lib/documents/shelf'
 import { documentVisibleTo, SCREENED_ONLY, type DocumentReader } from '@/lib/documents/visibility'
-import { anmerkungRows } from './anmerkung-rows'
 import { MAX_PROJECT_MARKS_PAGE, type ProjectMarkOrder } from './project-types'
 import {
   carriedCopy,

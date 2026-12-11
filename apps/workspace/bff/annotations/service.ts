@@ -349,6 +349,9 @@ export async function updateAnnotation(
   if (parsed.done !== undefined && (existing.kind === 'change' || existing.status !== 'open')) {
     throw new ConflictError('Only open work is marked done.')
   }
+  if (parsed.kind !== undefined && existing.kind === 'change') {
+    throw new UnprocessableError('A change belongs to the comparison that found it, not to the Anmerkungen.', { field: 'kind', reason: 'change' })
+  }
   if (parsed.sharedWith !== undefined) await requireShareable(session, doc, parsed.sharedWith)
   const changes: AnnotationChanges = {
     ...(parsed.kind !== undefined && { kind: parsed.kind }),
