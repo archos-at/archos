@@ -1,5 +1,5 @@
 import { answersShownOn, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
-import { readSheetRevisions } from '@/bff/documents/sheet-revisions-client'
+import { readSheetRevisions } from '@/lib/documents/sheet-revisions-client'
 import type { AnswerLetter } from '@/shared/cards/answer-places'
 import { openDocumentPeek } from './lib/open-filed-document'
 import { isDocumentShown } from './lib/open-subject-file'
