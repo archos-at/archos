@@ -49,33 +49,22 @@ describe('closing a linked preview', () => {
 })
 
 describe('a link to a document the preview holds hidden', () => {
-  it('shows it, so the page does not stay on the shelf with the document folded away', () => {
+  it('shows the held document, never the listing’s older row, so the page does not stay on the shelf', () => {
     currentSearch = 'doc=d1'
     const onUrlOpen = vi.fn()
-    renderHook(() => useDocParamSync({ openId: 'd1', hidden: true, files: [FILE], onUrlOpen, onUrlClose: vi.fn() }))
+    const onUrlShow = vi.fn()
+    renderHook(() => useDocParamSync({ openId: 'd1', hidden: true, files: [], onUrlOpen, onUrlShow, onUrlClose: vi.fn() }))
 
-    expect(onUrlOpen).toHaveBeenCalledWith('d1')
-    expect(push).not.toHaveBeenCalled()
-  })
-
-  it('waits for the listing to hold it before showing it', () => {
-    currentSearch = 'doc=d1'
-    const onUrlOpen = vi.fn()
-    const { rerender } = renderHook(
-      ({ files }: { files: FileItem[] }) => useDocParamSync({ openId: 'd1', hidden: true, files, onUrlOpen, onUrlClose: vi.fn() }),
-      { initialProps: { files: [] as FileItem[] } }
-    )
+    expect(onUrlShow).toHaveBeenCalledTimes(1)
     expect(onUrlOpen).not.toHaveBeenCalled()
-
-    rerender({ files: [FILE] })
-    expect(onUrlOpen).toHaveBeenCalledWith('d1')
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('leaves a document already shown alone', () => {
     currentSearch = 'doc=d1'
-    const onUrlOpen = vi.fn()
-    renderHook(() => useDocParamSync({ openId: 'd1', files: [FILE], onUrlOpen, onUrlClose: vi.fn() }))
+    const onUrlShow = vi.fn()
+    renderHook(() => useDocParamSync({ openId: 'd1', files: [FILE], onUrlOpen: vi.fn(), onUrlShow, onUrlClose: vi.fn() }))
 
-    expect(onUrlOpen).not.toHaveBeenCalled()
+    expect(onUrlShow).not.toHaveBeenCalled()
   })
 })

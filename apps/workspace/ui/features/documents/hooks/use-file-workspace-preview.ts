@@ -82,6 +82,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
     hidden: channel.hidden,
     files: openable,
     onUrlOpen: handleSelectFile,
+    onUrlShow: channel.show,
     onUrlClose: channel.close,
   })
   return {
