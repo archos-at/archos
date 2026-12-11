@@ -220,6 +220,15 @@ export const detectedRoomSchema = z.object({
     .object({ use: z.enum(ROOM_USES), sure: z.number().min(0).max(1), room: z.number().min(0).max(1), several: z.number().min(0).max(1) })
     .nullish()
     .catch(null),
+  method: z
+    .enum(['walls', 'weights'])
+    .optional()
+    .describe('Which reading the measured outline is: the walls as objects, or the line weights where no walls close.'),
+  alternative: z
+    .array(place)
+    .max(MAX_MEASURE_POINTS)
+    .optional()
+    .describe('The outline the other reading gives, while nobody settled which is right; none when settled.'),
   measurement: tapeMeasurementSchema.optional(),
   noNumber: tapeNoNumberSchema.optional(),
 })

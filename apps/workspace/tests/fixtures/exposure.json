@@ -1866,6 +1866,26 @@
    "withheld": null,
    "reason": null
   },
+  "document-revision-question-answer": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-revision-question-get": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "document-revision-upload": {
    "kind": "catalog",
    "domain": "review",
@@ -1876,7 +1896,57 @@
    "withheld": null,
    "reason": null
   },
+  "document-room-correction-revert": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person undoes their own correction of a room outline; the agent never redraws or restores one for them"
+  },
+  "document-room-update": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them"
+  },
+  "document-rooms-export": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "document-rooms-keep": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-rooms-list": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-rooms-read": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,

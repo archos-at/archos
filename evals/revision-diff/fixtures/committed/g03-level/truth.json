@@ -1,0 +1,61 @@
+{
+ "name": "g03-level",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "A level changed, +2,80 to +2,95",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": "level",
+   "what": "Kote +2,80 → +2,95",
+   "before": [
+    0.53593,
+    0.60695,
+    0.01442,
+    0.00706
+   ],
+   "after": [
+    0.53593,
+    0.60695,
+    0.0144,
+    0.00706
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.53193,
+    0.60295,
+    0.02242,
+    0.01506
+   ],
+   "text": "Kote auf +2,95 anheben",
+   "verdict": "done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.2476,
+    0.6061,
+    0.0191,
+    0.0117
+   ],
+   "text": "Gefälle im Bad prüfen",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

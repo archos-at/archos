@@ -232,6 +232,10 @@
     "de": "Eine Korrektur der Dokument-Tags bleibt erhalten, wenn Piloti die Datei erneut einliest. Bisher wurde die Korrektur beim erneuten Einlesen überschrieben."
   },
   {
+    "en": "A corridor with doors facing each other across it is measured whole, a floor hatch no longer turns a hatched corridor into a wall, and a room outlined by its line weights leaves its piers out of its area, as a room read from its walls already did.",
+    "de": "Ein Korridor mit einander gegenüberliegenden Türen wird als Ganzes gemessen, eine Bodenluke lässt einen schraffierten Korridor nicht mehr als Wand gelten, und bei einem anhand seiner Linienstärken abgegrenzten Raum werden die Pfeiler nicht zur Fläche gerechnet – wie bereits bei einem anhand seiner Wände erkannten Raum."
+  },
+  {
     "en": "A count decides every symbol it looked at by itself and no longer hands doubtful ones over to check: only places it could not look at in time are left to check, and a door count leaves toilets and washbasins out.",
     "de": "Eine Zählung entscheidet jedes Symbol, das sie selbst betrachtet hat, eigenständig und leitet zweifelhafte Symbole nicht mehr zur Prüfung weiter: Nur Stellen, die sie nicht rechtzeitig prüfen konnte, müssen noch geprüft werden, und bei einer Türzählung werden Toiletten und Waschbecken nicht mitgezählt."
   },
@@ -952,6 +956,10 @@
     "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
   },
   {
+    "en": "A plan page too dense to read whole, such as a 500,000-line school plan, is refused within seconds with the advice to click into one room, instead of reading for many minutes.",
+    "de": "Eine zu dichte Planseite, die sich nicht vollständig lesen lässt, etwa ein Schulplan mit 500.000 Zeilen, wird innerhalb von Sekunden zurückgewiesen – mit dem Hinweis, in einen Raum zu klicken, statt sie mehrere Minuten lang zu lesen."
+  },
+  {
     "en": "A plan set that contains an extremely large scanned image no longer fails partway through: the oversized image is left out so the rest of the set still uploads and becomes searchable.",
     "de": "Ein Plansatz mit einem extrem großen gescannten Bild bricht nicht mehr mitten im Upload ab: Das übergroße Bild wird ausgelassen, sodass der restliche Plansatz weiterhin hochgeladen und durchsuchbar wird."
   },
@@ -1226,6 +1234,10 @@
   {
     "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
     "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
+  },
+  {
+    "en": "A room outline you correct is kept beside the reading, measured again, and can be undone. Two people correcting the same room cannot overwrite each other unseen, and when the page is read again your correction is applied to the same room.",
+    "de": "Ein von Ihnen korrigierter Raumumriss bleibt neben dem Messwert erhalten, wird erneut vermessen und kann rückgängig gemacht werden. Wenn zwei Personen denselben Raum korrigieren, können sie sich nicht unbemerkt gegenseitig überschreiben. Beim erneuten Einlesen der Seite wird Ihre Korrektur auf denselben Raum angewendet."
   },
   {
     "en": "A scanned PDF is now read word for word, up to 500 pages, tables included, and the file says how many pages were not read. Before, only its first 20 pages were looked at and those were described rather than read, so the conditions in a scanned permit could not be found.",
@@ -1618,6 +1630,10 @@
   {
     "en": "An address typed when creating a project, rather than chosen from the search, now waits for your confirmation instead of counting as confirmed.",
     "de": "Eine bei der Projekterstellung eingegebene statt aus den Suchergebnissen ausgewählte Adresse gilt nun erst nach Ihrer Bestätigung als bestätigt."
+  },
+  {
+    "en": "An agent can ask whether an upload is the next revision of an earlier plan, once for a whole set of sheets. Yes links them; no is not asked again.",
+    "de": "Ein Agent kann einmal für einen ganzen Plansatz nachfragen, ob ein Upload die nächste Revision eines früheren Plans ist. Mit Ja werden die Pläne verknüpft; mit Nein wird nicht erneut gefragt."
   },
   {
     "en": "An agent connected to Piloti, such as Claude or Cursor, now learns when a project it has open changes: a new name, status, profile or document. It hears only about projects the signed-in person may open.",
@@ -2964,6 +2980,10 @@
     "de": "Jeder Raum eines Plans wird erkannt, wenn Name und Fläche auf zwei Zeilen gedruckt sind: Die Flächenzeile wird nicht mehr als zweiter Raum gezählt, und Maßzahlen, die Bemaßungskette rund um das Gebäude und das Schriftfeld werden nie als Räume aufgeführt."
   },
   {
+    "en": "Every room of a plan page is read from its walls, as a click into one room already was: light partitions inside heavy outer walls part the rooms, a WC's cabins belong to the WC, and wall fills and door pockets no longer count as rooms. On real office plans, 61 of 69 room outlines now follow the room as drawn (48 before), 59 areas lie within 1 % (45 before), and names arrive within 20 seconds.",
+    "de": "Jeder Raum auf einer Planseite wird anhand seiner Wände erkannt, wie es beim Klick in einen Raum bereits der Fall war: Leichte Trennwände innerhalb massiver Außenwände teilen die Räume, WC-Kabinen gehören zum WC, und Wandfüllungen sowie Türnischen zählen nicht mehr als Räume. Auf realen Büroplänen folgen nun 61 von 69 Raumkonturen der eingezeichneten Raumform (zuvor 48), 59 Flächen liegen innerhalb einer Abweichung von 1 % (zuvor 45), und Raumnamen stehen innerhalb von 20 Sekunden zur Verfügung."
+  },
+  {
     "en": "Every step behind that figure is published with it: which numbers are our assumptions, which are yours, what a planner's week is assumed to look like, and what the calculation deliberately leaves out.",
     "de": "Jeder Schritt hinter dieser Zahl wird mitveröffentlicht: welche Zahlen auf unseren Annahmen beruhen und welche auf Ihren, wie die Arbeitswoche eines Planers angenommen wird und was die Berechnung bewusst nicht berücksichtigt."
   },
@@ -3758,6 +3778,10 @@
   {
     "en": "Menus and selection lists now have the same corners as the cards around them, so they no longer look rounder than the rest of the page.",
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
+  },
+  {
+    "en": "Messen works the moment a drawing opens: two clicks make a length, three or more points an area, and Enter or a double click ends it. The value stands at the line, „Als Anmerkung“ beside it writes it into an annotation, and „≈“ with „Maßstab prüfen“ shows only when the scale is in doubt.",
+    "de": "Messen geht, sobald ein Plan offen ist: Zwei Klicks ergeben eine Strecke, drei oder mehr Punkte eine Fläche, Enter oder ein Doppelklick beendet. Der Wert steht an der Linie, „Als Anmerkung“ daneben schreibt ihn in eine Anmerkung, und „≈“ mit „Maßstab prüfen“ erscheint nur, wenn der Maßstab unsicher ist."
   },
   {
     "en": "Mind maps show their topics without quotation marks, and on a phone only the outline appears instead of an unreadably small tree.",
@@ -6084,6 +6108,14 @@
     "de": "Die Prüfung der Raumliste heißt auf Englisch jetzt „Compare with room list“, und in den Ergebnissen steht „list“ statt „schedule“."
   },
   {
+    "en": "The rooms of a plan page are read once per version and kept, so opening the page again shows them at once instead of reading the plan anew. A page is read again on its own when its scale was calibrated differently or the last reading failed.",
+    "de": "Die Räume einer Planseite werden pro Version einmal eingelesen und gespeichert. Beim erneuten Öffnen der Seite werden sie daher sofort angezeigt, statt den Plan erneut einzulesen. Eine Seite wird automatisch erneut eingelesen, wenn ihr Maßstab anders kalibriert wurde oder das letzte Einlesen fehlgeschlagen ist."
+  },
+  {
+    "en": "The rooms read on a plan export as an Excel room list: storey, number, name, area and its range, the printed stamp and whether the area agrees with it, scale and plan version. Balconies, loggias and terraces get a total of their own, and rooms on a page whose scale changed since the reading are marked and left out of the totals.",
+    "de": "Die aus einem Plan ausgelesenen Räume werden als Excel-Raumliste exportiert: Geschoss, Nummer, Name, Fläche und Flächenbereich, der aufgedruckte Stempel und ob die Fläche damit übereinstimmt, Maßstab und Planversion. Balkone, Loggien und Terrassen erhalten eine eigene Summe. Räume auf einem Planblatt, dessen Maßstab sich seit dem Auslesen geändert hat, werden markiert und nicht in die Summen einbezogen."
+  },
+  {
     "en": "The rows in the @-mention and /-command lists now round their corners to match the list around them.",
     "de": "Die Zeilen in den @-Mention- und /-Command-Listen haben jetzt passend zu den Listen abgerundete Ecken."
   },
@@ -7168,6 +7200,10 @@
     "de": "Kann das am Projektstandort geltende Baurecht nicht bestimmt werden (weil das Büro für das betreffende Bundesland nicht berechtigt ist oder die Bauordnung nicht ausgelesen werden kann), wird auch keine Gebäudeklasse angegeben – weder in der Auswertung noch in der Konfiguration oder im Projektprofil."
   },
   {
+    "en": "Where the walls and the line weights outline a room differently and the model cannot tell which is right, the room says its outline is in doubt and keeps the other outline beside it.",
+    "de": "Wenn Wände und Linienstärken einen Raum unterschiedlich abgrenzen und das Modell nicht erkennen kann, welche Abgrenzung stimmt, kennzeichnet der Raum seinen Umriss als unsicher und behält den anderen Umriss daneben bei."
+  },
+  {
     "en": "Where your office has switched it on, Piloti now checks a newly uploaded document against the project's other documents. If a key figure disagrees, for example the number of dwellings, it marks the place as a proposal with both sources; when everything agrees it says nothing.",
     "de": "Wenn Ihr Büro die Funktion aktiviert hat, gleicht Piloti ein neu hochgeladenes Dokument jetzt mit den übrigen Projektdokumenten ab. Weicht eine Kennzahl ab, etwa die Anzahl der Wohneinheiten, markiert Piloti die betreffende Stelle als Vorschlag und nennt beide Quellen; stimmen alle Angaben überein, gibt es keinen Hinweis."
   },
@@ -7548,6 +7584,10 @@
     "de": "„Erstelle ein Dokument über …“ startet jetzt eine Tiefenrecherche, deren fertiger Bericht im Projekt unter „Berichte“ abgelegt wird. Wer nur eine gründliche Antwort will, bekommt sie weiterhin im Chat."
   },
   {
+    "en": "„Jour fixe starten“ and „Protokoll erstellen“ are in ⋯ of a drawing while its review round runs, and a running Jour fixe walks the items on the document itself.",
+    "de": "„Jour fixe starten“ und „Protokoll erstellen“ stehen im ⋯ eines Plans, solange sein Planlauf läuft, und ein laufender Jour fixe geht die Punkte direkt im Dokument durch."
+  },
+  {
     "en": "„Kopieren nach …“ now copies files and folders to another place you may file in: another of your projects, the Bürobibliothek or Meine Ablage, for example a standard detail from the Bürobibliothek into a project or the plans of a previous project into a new one. Pick the place at the top of the folder list; the message afterwards names where the copies went, opens that folder, and undoes the copy.",
     "de": "„Kopieren nach …“ kopiert Dateien und Ordner jetzt an einen anderen Ort, an dem Sie sie ablegen können, etwa in ein anderes Ihrer Projekte, die Bürobibliothek oder Meine Ablage – zum Beispiel ein Standarddetail aus der Bürobibliothek in ein Projekt oder die Pläne eines früheren Projekts in ein neues. Wählen Sie den Ort oben in der Ordnerliste aus; die anschließende Meldung nennt den Zielort, öffnet den Ordner und bietet die Möglichkeit, den Kopiervorgang rückgängig zu machen."
   },
@@ -7586,6 +7626,10 @@
   {
     "en": "„Piloti hat sich gemerkt“ now belongs to the answer it appeared under. It used to list everything noted anywhere in the conversation, so an early answer could claim notes taken much later; now each answer shows only what it produced, and an answer that produced nothing shows nothing.",
     "de": "„Piloti hat sich gemerkt“ gehört jetzt zu der Antwort, unter der es erscheint. Bisher listete es alles auf, was irgendwo im Gespräch vermerkt war, sodass eine frühe Antwort Notizen für sich beanspruchen konnte, die viel später entstanden. Jetzt zeigt jede Antwort nur, was sie selbst hervorgebracht hat, und eine Antwort ohne Ergebnis zeigt nichts."
+  },
+  {
+    "en": "„Planlauf starten“ and „Einladen“ are in ⋯ of every drawing, so a review round starts from the document itself, without a second screen.",
+    "de": "„Planlauf starten“ und „Einladen“ stehen im ⋯ jedes Plans: Ein Planlauf beginnt im Dokument selbst, ohne zweite Ansicht."
   },
   {
     "en": "„Projekt abschließen“ no longer fails for a project whose brief was never filled in.",

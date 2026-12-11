@@ -3,12 +3,15 @@
 import { useImperativeHandle, useRef, type JSX, type KeyboardEvent, type Ref } from 'react'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
+import { typing } from '../../lib/typing-target'
+import type { PlanMarks } from './use-plan-marks'
 import type { DocumentViewProps } from './document-view-props'
 import { useDocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
 import { ViewDetails } from './view-details'
 import { ViewHeader } from './view-header'
 import { ViewPlan } from './view-plan'
+import { useViewRound } from './view-round'
 import { ViewDownloadFailure, ViewStatus } from './view-status'
 
 export type { DocumentViewProps } from './document-view-props'
@@ -26,23 +29,30 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
   const root = useRef<HTMLDivElement | null>(null)
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
-  const { stepBack } = state
+  const round = useViewRound(state)
+  const { plan, stepBack } = state
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div
       ref={root}
       data-testid="document-view"
-      onKeyDown={(event) => stepBackOnEscape(event, stepBack)}
+      onKeyDown={(event) => planKey(event, { stepBack, measureKey: plan.measureKey }, round.walkKey)}
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}
       className="@container bg-card relative flex h-full min-h-0 min-w-0 flex-col"
     >
-      <ViewHeader state={state} placeLabel={placeLabel} onExpand={props.onExpand} />
+      <ViewHeader
+        state={state}
+        placeLabel={placeLabel}
+        onExpand={props.onExpand}
+        menuEntries={round.menuEntries}
+        meeting={round.meeting.header}
+      />
       <ViewStatus state={state} />
       <ViewDownloadFailure state={state} />
       <div className="flex min-h-0 flex-1">
-        <ViewPlan state={state} />
+        <ViewPlan state={state} meeting={round.meeting} />
         {layout.width === 'wide' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
       </div>
       {layout.width === 'narrow' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
@@ -51,14 +61,21 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
         source={{ src: documentFileUrl(state.file.id), fileName: state.actions.name, title: state.actions.name }}
         onClose={() => state.setSimilarAsk(null)}
       />
+      {round.dialog}
     </div>
   )
 }
 
-function stepBackOnEscape(event: KeyboardEvent<HTMLElement>, stepBack: () => boolean): void {
-  if (event.key !== 'Escape' || event.defaultPrevented) return
+function planKey(
+  event: KeyboardEvent<HTMLElement>,
+  plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>,
+  walkKey: (key: string) => boolean
+): void {
+  if (event.defaultPrevented) return
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
-  if (!stepBack()) return
+  const plain = !typing(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey
+  const taken = event.key === 'Escape' ? plan.stepBack() : plain && (plan.measureKey(event.key) || walkKey(event.key))
+  if (!taken) return
   event.preventDefault()
   event.stopPropagation()
 }

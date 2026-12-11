@@ -32,6 +32,7 @@ import { diagrams } from './diagrams'
 import { feedback } from './feedback'
 import { feedbackExport } from './feedback-export'
 import { searchExport } from './search-export'
+import { roomListExport } from './room-list-export'
 import { uploadBatches } from './upload-batches'
 import { references } from './references'
 import { projectIntake } from './project-intake'
@@ -88,6 +89,7 @@ export const de: Dictionary = {
   feedback,
   feedbackExport,
   searchExport,
+  roomListExport,
   uploadBatches,
   references,
   projectIntake,
