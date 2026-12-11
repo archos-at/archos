@@ -72,8 +72,10 @@ is wide and from the bottom when narrow. A link from the bell, push or the inbox
 opens the view at the pin with its thread open. Replies, photos in
 replies (ADR-0213), @mentions and @{productName} (ADR-0106) stay as built.
 People can be mentioned only behind `collaboration`: without it the draft reads
-„Worum es geht“ with no „@ für Personen“, and „@“ offers no one (the list of
-Anmerkungen says so as `canMention`). The handshake stays as ADR-0210 built it: the holder marks it „Eingearbeitet“, the
+„Worum es geht“ with no „@ für Personen“ (the list of Anmerkungen says so as
+`canMention`). „@“ then offers the open Prüfrunde's people as the holder of a
+new mark, and no one else; with neither `collaboration` nor an open round it
+offers no one. The handshake stays as ADR-0210 built it: the holder marks it „Eingearbeitet“, the
 drafter's word, and the raiser presses „Bestätigen“ or „Zurückgeben“.
 „Erledigt“ is a person's resolve and nothing else.
 

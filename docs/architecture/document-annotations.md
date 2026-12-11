@@ -1093,9 +1093,13 @@ on the best match, so Enter after „@Le“ mentions Lena, not Anna whose addres
 reads `…@lehner-architekten.at`. The chat's composer ranks alike: it is the
 same picker. People are offered only where the list answers `canMention`
 (`isCollaborationEnabled`, the gate of the candidates route and of
-`standingMentions`): without it the composer asks for no people and no round,
-the draft's placeholder drops „@ für Personen“, and only the agent stays where a
-reply may ask it. A list without the field, from an older server, means yes.
+`standingMentions`): without it the composer asks for no directory, the draft's
+placeholder drops „@ für Personen“, and only the agent stays where a reply may
+ask it. A new mark in an open Prüfrunde still names its holder through „@“: the
+picker offers the round's office people and nobody else (`reviewMentions` with
+no directory), and the server keeps the assignee but tells no one of the
+mention. „@“ offers nobody only in an office with neither `collaboration` nor an
+open round. A list without the field, from an older server, means yes.
 
 **In a review (v2)** the picker groups by who takes part
 (`ui/features/documents/lib/review-mentions.ts`): „Office“ lists the office,

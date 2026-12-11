@@ -172,6 +172,53 @@ describe('mentioning a colleague on a mark', () => {
     expect(asked).toEqual([])
   })
 
+  it('without mentions for people but with an open Prüfrunde, „@" offers its people as holders and nobody from the directory', async () => {
+    let roundRead = false
+    const person = { label: null, response: null, responseNote: null, respondedAt: null }
+    server.use(
+      http.get('/api/documents/:id/annotations', () => HttpResponse.json(listBody({ annotations: [view({ id: 'ann_1' })], canMention: false }))),
+      http.post('/api/documents/:id/review/visit', () => HttpResponse.json({ previousVisitAt: null })),
+      http.get('/api/documents/:id/review', () => {
+        roundRead = true
+        return HttpResponse.json({
+          review: {
+            id: 'rev_1',
+            documentId: 'doc_1',
+            revisionNumber: null,
+            dueOn: null,
+            note: null,
+            startedBy: 'user_me',
+            startedAt: '2026-12-01T09:00:00.000Z',
+            closedAt: null,
+            people: [
+              { ...person, personId: 'user_anna', name: 'Anna Berger', role: 'responds', external: false },
+              { ...person, personId: 'guest_lena', name: 'Lena Gruber', role: 'responds', label: 'MEP', external: true },
+            ],
+          },
+          previousVisitAt: null,
+        })
+      })
+    )
+    const asked = serveCandidates()
+    render(<Harness transport={scriptedRoom().transport} />)
+    await screen.findByTestId('review-row')
+    await waitFor(() => expect(roundRead).toBe(true))
+    await userEvent.click(screen.getByRole('button', { name: 'region tool' }))
+    const capture = captureSurface()
+    fireEvent.pointerDown(capture, { button: 0, clientX: 80, clientY: 120, pointerId: 1 })
+    fireEvent.pointerMove(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+    fireEvent.pointerUp(capture, { clientX: 320, clientY: 300, pointerId: 1 })
+
+    const draft = await screen.findByTestId('review-draft')
+    const box = within(draft).getByTestId('review-draft-body')
+    await userEvent.type(box, '@')
+    await waitFor(() => pickerOption(draft, 'user_anna'))
+    expect(within(draft).getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual(['user_anna'])
+    await userEvent.click(pickerOption(draft, 'user_anna'))
+    expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*Anna Berger · fix/)
+    expect(asked).toEqual([])
+  })
+
   const serveReplies = (respond?: (sent: { body: string; mentions?: AnnotationView['mentions'] }) => Response) => {
     const sent: Array<{ body: string; mentions?: AnnotationView['mentions'] }> = []
     server.use(

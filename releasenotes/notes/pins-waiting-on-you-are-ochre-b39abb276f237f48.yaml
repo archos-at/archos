@@ -10,7 +10,7 @@ improvements:
     The Postfach now offers „Im Dokument öffnen“ and „Im Dokument beantworten“, as an Anmerkung opens in the document itself.
 fixes:
   - >
-    Where colleagues cannot be mentioned in your office, a new Anmerkung no longer suggests „@ für Personen“, and „@“ no longer opens an empty list.
+    Where colleagues cannot be mentioned in your office, a new Anmerkung no longer suggests „@ für Personen“, and „@“ offers only the people of the open Prüfrunde as its holder.
   - >
     After „Setzen“ on a narrow document, the keyboard focus lands on the new pin instead of the page.
   - >
