@@ -15,7 +15,7 @@ import { useCopyLink } from '../review/document-review/copy-link'
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
-import type { AnswerOnPlan } from '../../answer-places'
+import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { AnswerPlacesLayer } from './plan-answer'
 import { PlanFrameLayer, type PlanFrame } from './plan-frame'
 
@@ -46,7 +46,7 @@ function usePlanCard({ review, canPickAssignee, linkBase, meetingBlock }: PlanLa
   return (placement: CardPlacement): JSX.Element | null => {
     if (review.draft) {
       return (
-        <DraftCard review={review} draft={review.draft} placement={placement} canPickAssignee={canPickAssignee} />
+        <DraftCard key={review.draft.answer?.messageId ?? 'draft'} review={review} draft={review.draft} placement={placement} canPickAssignee={canPickAssignee} />
       )
     }
     if (!selected) return null

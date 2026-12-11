@@ -2678,6 +2678,12 @@ export const files = {
     saveFailed: 'Could not be saved. Your text is still here.',
     actionFailed: 'That did not work. Please try again.',
     conflict: 'Someone just changed this annotation. You are seeing the current state now.',
+    answerDraft: {
+      noPlace: 'The answer names no place here. Click the spot first.',
+      noText: 'The answer has no text to set. Write what the annotation should say.',
+      versionChanged: 'This document has a newer revision since. Open it and set the annotation there.',
+      alreadySet: 'This answer is already an annotation on this document.',
+    },
     someone: 'Unknown',
     assign: 'Responsible',
     unassign: 'Remove responsible person',

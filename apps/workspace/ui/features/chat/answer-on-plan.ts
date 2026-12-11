@@ -4,6 +4,7 @@ export interface AnswerPointer {
   messageId: string
   letter: string
   from: 'text' | 'plan'
+  documentId: string | null
   key: number
 }
 
@@ -16,10 +17,17 @@ export const useAnswerOnPlan = create<AnswerOnPlanState>(() => ({ picked: null, 
 
 let issued = 0
 
-export function pointAnswerPlace(messageId: string, letter: string, from: AnswerPointer['from']): void {
+export function pointAnswerPlace(
+  messageId: string,
+  letter: string,
+  from: AnswerPointer['from'],
+  documentId: string | null = null
+): void {
   issued += 1
   useAnswerOnPlan.setState({
-    pointed: { messageId, letter, from, key: issued },
+    pointed: { messageId, letter, from, documentId, key: issued },
     ...(from === 'text' ? { picked: messageId } : {}),
   })
 }
+
+export const forgetAnswerPick = (): void => useAnswerOnPlan.setState({ picked: null, pointed: null })

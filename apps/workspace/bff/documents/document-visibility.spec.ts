@@ -160,6 +160,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The Anmerkungen of a document the service read through `getAccessibleDocument` first. The two ends of a carry it joins name another document's mark by id and number only, and the service shows them to a reader who may open that document (`linkedDocuments`).",
   'lib/annotations/repository.ts#listDocumentAnnotations|documentVersions':
     'The Fassung number each Anmerkung was set on, of that same document.',
+  'lib/annotations/answer-annotation-repository.ts#findAnswerAnnotation|documentAnnotations':
+    'The Anmerkung an answer was set as, on a document `answerAnnotationDraft` read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentAnnotations':
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':

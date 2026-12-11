@@ -2698,6 +2698,12 @@ export const files: typeof en.files = {
     saveFailed: 'Konnte nicht gespeichert werden. Der Text ist noch da.',
     actionFailed: 'Das hat nicht geklappt. Bitte noch einmal.',
     conflict: 'Jemand hat diese Anmerkung gerade geändert. Sie sehen jetzt den aktuellen Stand.',
+    answerDraft: {
+      noPlace: 'Die Antwort nennt hier keine Stelle. Klicken Sie zuerst auf die Stelle.',
+      noText: 'Die Antwort hat keinen Text zum Setzen. Schreiben Sie, was die Anmerkung sagen soll.',
+      versionChanged: 'Dieses Dokument hat inzwischen eine neuere Fassung. Öffnen Sie sie und setzen Sie die Anmerkung dort.',
+      alreadySet: 'Diese Antwort ist auf diesem Dokument schon eine Anmerkung.',
+    },
     someone: 'Unbekannt',
     assign: 'Zuständig',
     unassign: 'Zuständigkeit entfernen',

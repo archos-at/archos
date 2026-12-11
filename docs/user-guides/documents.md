@@ -812,12 +812,17 @@ down. On a touch screen a finger drag moves the plan, so the bar also carries
 **The answer shows on the plan.** Beside the chat, the places an answer names
 stand on the plan as letters A, B, C, in the plan's own ink, never a person's
 colour. A letter in the answer and its letter on the plan point to each other:
-click one and the other lights up, and the plan moves to the place. A new answer
-brings the plan to its first place. When the answer counts something („14
-Türen“), each place it found is ringed, dashed where it is to check. Beside the
-answer, **Als Anmerkung** sets it on the plan as an ordinary Anmerkung of kind
-Hinweis, at the first place it names or else at the frame you asked about, for
-everyone who may open the document.
+click one and the other lights up, and the plan moves to the place; a letter
+on another plan opens that plan. A new answer brings the plan to the places it
+names, zoomed to fit them, unless you opened the plan at a place of your own.
+Only what the answer read on the Fassung on screen is drawn. When the answer
+counts something („14 Türen“), each place it found is ringed, dashed where it
+is to check. Beside the answer, **Als Anmerkung** opens a draft on the plan at
+the first place the answer names, or else at the frame you asked about, its
+text the answer's point and sources: edit it, then **Setzen**. When the answer
+names no place, click the spot on the plan. Everyone who may open the document
+sees it; an answer is set once per plan, after which the word names its
+Anmerkung.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

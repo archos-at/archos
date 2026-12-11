@@ -6,45 +6,82 @@ import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
-import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox } from '../../answer-places'
+import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanFassung } from '@/shared/cards/answer-places'
+import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { at, box } from '../../lib/review-overlay-geometry'
 import type { PlanFocus } from './use-plan-marks'
 
 const RING_PAD = 0.35
 const RING_MIN = 0.012
 
-const centre = ([x, y, w, h]: PlanBox) => ({ x: x + w / 2, y: y + h / 2 })
+const jumped = new Set<string>()
 
-const focusOn = (page: number, spot: PlanBox, key: string): PlanFocus => ({ page, ...centre(spot), key })
+type Corners = NonNullable<PlanFocus['box']>
 
-export function usePlanAnswer(
-  documentId: string,
-  enabled: boolean,
+const cornersOf = (boxes: readonly PlanBox[]): Corners => [
+  Math.min(...boxes.map(([x]) => x)),
+  Math.min(...boxes.map(([, y]) => y)),
+  Math.max(...boxes.map(([x, , w]) => x + w)),
+  Math.max(...boxes.map(([, y, , h]) => y + h)),
+]
+
+const fitOn = (page: number, boxes: readonly PlanBox[], key: string): PlanFocus => {
+  const corners = cornersOf(boxes)
+  return { page, x: (corners[0] + corners[2]) / 2, y: (corners[1] + corners[3]) / 2, key, box: corners }
+}
+
+export function answerFocus(answer: AnswerOnPlan, key: string): PlanFocus | null {
+  const spot = firstSpot(answer)
+  if (!spot) return null
+  const onPage = [...answer.places, ...answer.rings].filter((entry) => entry.page === spot.page)
+  return fitOn(spot.page, onPage.map((entry) => entry.box), key)
+}
+
+export function planFassungOf(revisions: readonly SheetRevision[] | null, shown: SheetRevision | null): PlanFassung | null {
+  if (!revisions || !shown) return null
+  const next = revisions.filter((revision) => revision.number > shown.number).sort((a, b) => a.number - b.number)[0]
+  return { versionId: shown.versionId, from: new Date(shown.uploadedAt), until: next ? new Date(next.uploadedAt) : null }
+}
+
+export interface PlanAnswerOptions {
+  enabled: boolean
   look: (focus: PlanFocus) => void
-): AnswerOnPlan | null {
+  fassung: PlanFassung | null
+  targeted: boolean
+}
+
+export function usePlanAnswer(documentId: string, { enabled, look, fassung, targeted }: PlanAnswerOptions): AnswerOnPlan | null {
   const picked = useAnswerOnPlan((state) => state.picked)
   const pointed = useAnswerOnPlan((state) => state.pointed)
   const messages = useChatStore((state) => (enabled ? state.currentConversation?.messages : undefined))
   const answer = useMemo(
-    () => (messages ? shownAnswer(messages, documentId, picked) : null),
-    [messages, documentId, picked]
+    () => (messages ? shownAnswer(messages, documentId, picked, fassung) : null),
+    [messages, documentId, picked, fassung]
   )
-  const latest = useRef(answer)
+  const latest = useRef({ answer, targeted })
   useEffect(() => {
-    latest.current = answer
+    latest.current = { answer, targeted }
   })
   const shownId = answer?.messageId ?? null
   useEffect(() => {
-    const current = latest.current
-    const spot = current ? firstSpot(current) : null
-    if (current && spot) look(focusOn(spot.page, spot.box, `answer:${current.messageId}`))
-  }, [shownId, look])
+    const { answer: current, targeted: held } = latest.current
+    if (!current) return
+    const key = `${documentId}:${current.messageId}`
+    if (jumped.has(key)) return
+    jumped.add(key)
+    const lettered = useAnswerOnPlan.getState().pointed
+    const byLetter = lettered?.from === 'text' && lettered.messageId === current.messageId
+    if (held || byLetter) return
+    const focus = answerFocus(current, `answer:${key}`)
+    if (focus) look(focus)
+  }, [shownId, documentId, look])
   useEffect(() => {
-    const current = latest.current
+    const { answer: current } = latest.current
     if (!pointed || pointed.from !== 'text' || current?.messageId !== pointed.messageId) return
+    if (pointed.documentId !== null && pointed.documentId !== documentId) return
     const place = current.places.find((entry) => entry.letter === pointed.letter)
-    if (place) look(focusOn(place.page, place.box, `letter:${pointed.key}`))
-  }, [pointed, shownId, look])
+    if (place) look(fitOn(place.page, [place.box], `letter:${pointed.key}`))
+  }, [pointed, shownId, documentId, look])
   return answer
 }
 
@@ -98,7 +135,7 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
                 'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-bold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
                 lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-paper-ink-foreground'
               )}
-              style={place.point ? at(x + w / 2, y + h / 2) : at(x, y)}
+              style={place.point ? at(place.point[0], place.point[1]) : at(x, y)}
             >
               {place.letter}
             </button>

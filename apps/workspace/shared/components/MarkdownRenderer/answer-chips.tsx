@@ -74,7 +74,10 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
       data-testid="answer-place"
       data-letter={letter}
       data-attr="answer-place-letter"
-      onClick={() => places.open(letter)}
+      onClick={(event) => {
+        event.stopPropagation()
+        places.open(letter)
+      }}
       className={cn(
         LETTER_CHIP,
         'cursor-pointer transition-colors duration-quick ease-out motion-reduce:transition-none',

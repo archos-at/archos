@@ -651,7 +651,7 @@ same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
 word. Enter on the offer, or on any other button in the view, presses that
 button; Enter elsewhere asks. The offer stays inside its page however narrow,
 above or inside the frame when it cannot go below, and when it closes the focus
-goes back to the plan. The answer comes back onto the plan beside the chat (`document-view/plan-answer.tsx`): `usePlanAnswer` reads the shown conversation's look cards for this document (`shared/cards/answer-places.ts`: lettered `answer` places, and `counts[].rings`), the newest answer or the one a letter was picked in, and `AnswerPlacesLayer` draws letters and rings in paper ink, a ring dashed when `unsure`. The letters point both ways through `features/chat/answer-on-plan.ts`: a letter in the text (`PlaceLetterChip`, given `AnswerData.places` by `use-answer-place-links.ts`) brings its place into view and opens the document beside the chat when it is not shown (`documents/open-answer-place.ts`); a letter on the plan lights the one in the text. „Als Anmerkung" in the answer's actions posts `answer-annotation-create` with the document only, so the draft's text, place and kind Hinweis are the service's. Escape steps back one thing at
+goes back to the plan. Escape steps back one thing at
 a time (`stepBack` of the view state): Details when the focus is in them (the
 focus goes back to the Details word), an offered frame, the scale being set,
 the draft, the tape's points, the tool, the open card, and only then a frame
@@ -672,6 +672,35 @@ meeting's bar, record, header and J/K keys come from the review's own
 flag). The full
 review screen (`DocumentReviewMode`) is the guest's page alone
 (`review/guests/guest-review-page.tsx`).
+
+**The answer on the plan** (`document-view/plan-answer.tsx`). `usePlanAnswer`
+reads the shown conversation's look cards for this document through
+`shared/cards/answer-places.ts`, the parser the BFF's draft reads too: lettered
+`answer` places on the page (never an image the answer looked at) and
+`counts[].rings`, only those read on the Fassung on screen (`planFassungOf`:
+an item's `revision_id`, else the Fassung current when the answer was given).
+It shows the newest answer or the one a letter was picked in; a new turn lets
+go of the pick (`forgetAnswerPick` in `beginTurn`). `AnswerPlacesLayer` draws
+letters and rings in paper ink, a ring dashed when `unsure`. The plan moves to
+an answer once per document and answer (`${documentId}:${messageId}`), zoomed
+to fit its places on their first page (a focus with a `box`, framed by the PDF
+view's bounded `regionZoom`), and never when the view was opened at a place of
+its own (a viewer target, a linked locus or a selected mark). The letters point
+both ways through `features/chat/answer-on-plan.ts`: a letter in the text
+(`PlaceLetterChip`, given `AnswerData.places` by `use-answer-place-links.ts`)
+opens its own document beside the chat when it is not shown
+(`documents/open-answer-place.ts`; a toast when it cannot) and brings its place
+into view; a letter on the plan lights the one in the text. „Als Anmerkung“ in
+the answer's actions reads `answer-annotation-draft`, is shown only with
+`canSet`, and names the Anmerkung once `alreadySet`. Pressing it holds the
+draft (`documents/answer-draft.ts`) and opens the document; the view
+(`answer-draft-hold.ts`) opens the DraftCard at the draft's place with its
+text, or, with no place, arms the point tool and gives the held text to the
+draft the next click places. The draft remembers its answer, so Setzen sends
+it to `answer-annotation-create` with the edited text, place and the Fassung on
+screen (`createDraftedAnnotation`), and the card says each refusal in its own
+words (`review.answerDraft.*`); it offers no visibility choice, since there are
+no private Anmerkungen.
 
 ### A reply its author takes back or rewords
 

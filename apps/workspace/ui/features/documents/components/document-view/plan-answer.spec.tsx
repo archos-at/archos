@@ -1,0 +1,120 @@
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { useChatStore } from '@/features/chat/store'
+import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
+import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
+import { planFassungOf, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
+
+const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:00:00Z') =>
+  answerMessage(
+    id,
+    [
+      lookCard(documentId, [
+        lookItem({ origin: 'answer', letter: 'A', region: [0.2, 0.2, 0.1, 0.1] }),
+        lookItem({ origin: 'answer', letter: 'B', point: [0.6, 0.5] }),
+        lookItem({ origin: 'answer', letter: 'C', page: 2, point: [0.5, 0.5] }),
+      ]),
+    ],
+    'assistant',
+    new Date(at)
+  )
+
+const converse = (...messages: ReturnType<typeof named>[]) =>
+  act(() => useChatStore.setState({ currentConversation: { id: 'conv-1', messages } as never }))
+
+function mount(documentId: string, over: Partial<PlanAnswerOptions> = {}) {
+  const look = vi.fn()
+  const view = renderHook((options: PlanAnswerOptions) => usePlanAnswer(documentId, options), {
+    initialProps: { enabled: true, look, fassung: null, targeted: false, ...over },
+  })
+  return { look, view }
+}
+
+let documents = 0
+const freshDocument = () => `doc-plan-answer-${++documents}`
+
+beforeEach(() => {
+  forgetAnswerPick()
+  useChatStore.setState({ currentConversation: null })
+})
+
+describe('the plan brings a new answer into view', () => {
+  it('fits the named places on its first page, once per answer and document', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    const { look, view } = mount(doc)
+
+    expect(look).toHaveBeenCalledTimes(1)
+    const [[focus]] = look.mock.calls
+    expect(focus).toMatchObject({ page: 1, key: `answer:${doc}:m1` })
+    expect(focus.box[0]).toBeCloseTo(0.2)
+    expect(focus.box[2]).toBeCloseTo(0.61)
+
+    view.rerender({ enabled: true, look, fassung: null, targeted: false })
+    view.unmount()
+    mount(doc)
+    expect(look).toHaveBeenCalledTimes(1)
+  })
+
+  it('jumps again for the next answer', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    const { look } = mount(doc)
+    converse(named('m1', doc), named('m2', doc))
+    expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([`answer:${doc}:m1`, `answer:${doc}:m2`])
+  })
+
+  it('never over a place the person was sent to', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    const { look } = mount(doc, { targeted: true })
+    expect(look).not.toHaveBeenCalled()
+  })
+
+  it('goes to the letter the text points at instead, on its own document only', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    act(() => pointAnswerPlace('m1', 'B', 'text', doc))
+    const { look } = mount(doc)
+    expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([expect.stringMatching(/^letter:/)])
+
+    act(() => pointAnswerPlace('m1', 'A', 'text', 'another-document'))
+    expect(look).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a new turn', () => {
+  it('lets go of the answer a letter was picked in', () => {
+    act(() => pointAnswerPlace('m1', 'A', 'text', 'doc'))
+    expect(useAnswerOnPlan.getState().picked).toBe('m1')
+
+    act(() => useChatStore.getState().beginTurn('conv-1', 'turn-2'))
+
+    expect(useAnswerOnPlan.getState()).toMatchObject({ picked: null, pointed: null })
+  })
+})
+
+describe('the Fassung on screen', () => {
+  const revision = (number: number, uploadedAt: string): SheetRevision =>
+    ({ versionId: `v${number}`, number, current: false, uploadedAt }) as SheetRevision
+
+  it('runs from its upload to the next one, and is open for the newest', () => {
+    const revisions = [revision(1, '2026-11-01T00:00:00Z'), revision(2, '2026-12-01T00:00:00Z'), revision(3, '2026-12-10T00:00:00Z')]
+    expect(planFassungOf(revisions, revisions[1]!)).toEqual({
+      versionId: 'v2',
+      from: new Date('2026-12-01T00:00:00Z'),
+      until: new Date('2026-12-10T00:00:00Z'),
+    })
+    expect(planFassungOf(revisions, revisions[2]!)?.until).toBeNull()
+    expect(planFassungOf(null, null)).toBeNull()
+  })
+
+  it('draws only the places read on it', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc, '2026-11-20T00:00:00Z'))
+    const fassung = { versionId: 'v2', from: new Date('2026-12-01T00:00:00Z'), until: null }
+    const { view } = mount(doc, { fassung })
+    expect(view.result.current).toBeNull()
+  })
+})

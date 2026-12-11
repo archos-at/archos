@@ -30,10 +30,10 @@ export function unionBox(regions: readonly PageRegion[]): PageRegion['box'] {
   ]
 }
 
-const SETTLE_FRAMES = 3
-const MAX_FRAMES = 60
+export const SETTLE_FRAMES = 3
+export const MAX_FRAMES = 60
 
-function centreOn(frameNode: HTMLElement, pageNode: HTMLElement, box: PageRegion['box']): void {
+export function centreOn(frameNode: HTMLElement, pageNode: HTMLElement, box: PageRegion['box']): void {
   const frame = frameNode.getBoundingClientRect()
   const sheet = pageNode.getBoundingClientRect()
   const x = sheet.left - frame.left + frameNode.scrollLeft + ((box[0] + box[2]) / 2) * sheet.width

@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { MAX_ANNOTATION_TITLE, type PersonKind } from '@/lib/annotations/types'
+import { AnnotationRequestError } from '@/lib/annotations/client'
+import { ANSWER_REFUSAL } from '@/lib/annotations/answer-annotation-wire'
 import { isGuestId } from '@/lib/drawing-reviews/wire'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { isAgentMentionId } from '@/lib/mentions/types'
@@ -21,6 +23,20 @@ import { useShareMentioned } from './share-mentioned'
 import { VisibilityPicker } from './visibility-chip'
 import { ResponsibilityRow } from './responsibility-row'
 import { ReviewCard, type CardPlacement } from './review-card'
+import { noteAnswerSet } from '../../../answer-draft'
+
+const ANSWER_REFUSAL_COPY = {
+  [ANSWER_REFUSAL.noPlace]: 'review.answerDraft.noPlace',
+  [ANSWER_REFUSAL.noText]: 'review.answerDraft.noText',
+  [ANSWER_REFUSAL.versionChanged]: 'review.answerDraft.versionChanged',
+  [ANSWER_REFUSAL.alreadySet]: 'review.answerDraft.alreadySet',
+} as const
+
+const isAnswerRefusal = (reason: string | null): reason is keyof typeof ANSWER_REFUSAL_COPY =>
+  reason !== null && reason in ANSWER_REFUSAL_COPY
+
+const answerRefusalOf = (error: unknown) =>
+  error instanceof AnnotationRequestError && isAnswerRefusal(error.reason) ? ANSWER_REFUSAL_COPY[error.reason] : null
 
 export function DraftCard({
   review,
@@ -96,6 +112,10 @@ export function DraftCard({
             placeholder={t('review.composer.body')}
             submitLabel={t('review.composer.add')}
             onEscape={() => review.setDraft(null)}
+            describeFailure={(error) => {
+              const refusal = draft.answer ? answerRefusalOf(error) : null
+              return refusal ? t(refusal) : null
+            }}
             onAskAgent={askAgent}
             documentId={review.documentId}
             photos={photos}
@@ -112,6 +132,7 @@ export function DraftCard({
                 ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
                 ...(photoIds ? { photoIds } : {}),
               })
+              if (created && draft.answer) noteAnswerSet(draft.answer.messageId, review.documentId, created.number)
               return created?.mentions
             }}
           />
@@ -133,7 +154,9 @@ export function DraftCard({
             }}
             onDueOn={setDueOn}
           />
-          <VisibilityPicker people={review.round.review?.people ?? []} sharedWith={sharedWith} editable onChange={setSharedWith} />
+          {!draft.answer && (
+            <VisibilityPicker people={review.round.review?.people ?? []} sharedWith={sharedWith} editable onChange={setSharedWith} />
+          )}
           <PhotoButton photos={photos} testId="review-draft-photo" />
           {share.dialog}
           <Button

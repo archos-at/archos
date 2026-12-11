@@ -318,11 +318,26 @@ describe(':place in an answer about a plan', () => {
       </AnswerDataProvider>
     )
     const { rerender } = render(letters(null))
-    screen.getByRole('button', { name: 'Show place B on the plan' }).click()
+    screen.getByRole('button', { name: 'Show place B in the document' }).click()
     expect(open).toHaveBeenCalledWith('B')
-    expect(screen.getByRole('button', { name: 'Show place A on the plan' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Show place A in the document' })).toHaveAttribute('aria-pressed', 'false')
 
     rerender(letters({ letter: 'A', key: 1 }))
-    expect(screen.getByRole('button', { name: 'Show place A on the plan' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Show place A in the document' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('opens its place, not the table row it stands in', () => {
+    const open = vi.fn()
+    const row = vi.fn()
+    render(
+      <div onClick={row}>
+        <AnswerDataProvider value={{ places: { lit: null, open } }}>
+          <MarkdownRenderer content={'| Stelle | Befund |\n|---|---|\n| :place[A]{page=1 x=0.1 y=0.2} | zu schmal |'} />
+        </AnswerDataProvider>
+      </div>
+    )
+    screen.getByRole('button', { name: 'Show place A in the document' }).click()
+    expect(open).toHaveBeenCalledWith('A')
+    expect(row).not.toHaveBeenCalled()
   })
 })

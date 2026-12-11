@@ -17,7 +17,7 @@ import { annotatable, type AnnotationActor } from './annotation-access'
 import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
 import { createAnnotation } from './service'
-import type { AnswerAnnotationRequest, AnswerPlace } from './answer-annotation-wire'
+import { ANSWER_REFUSAL, type AnswerAnnotationRequest, type AnswerPlace } from './answer-annotation-wire'
 
 export interface AnswerAnnotationSet {
   id: string
@@ -90,7 +90,7 @@ export function firstAnswerPlace(cards: unknown, scope: AnswerScope): AnswerPlac
 
 async function currentFassung(organizationId: string, documentId: string, versionId: string | null): Promise<PlanFassung | null> {
   const version = versionId ? await findDocumentVersion(versionId, documentId, organizationId) : null
-  return version ? { versionId: version.id, from: version.publishedAt ?? version.createdAt, until: null } : null
+  return version ? { versionId: version.id, from: version.createdAt, until: null } : null
 }
 
 async function readableDocument(session: AuthorizedSession, documentId: string) {
@@ -145,7 +145,7 @@ export async function answerAnnotationDraft(
 
 const alreadySet = (set: AnswerAnnotationSet): ConflictError =>
   new ConflictError(`This answer is already annotation ${set.number} on this document.`, {
-    reason: 'already_set',
+    reason: ANSWER_REFUSAL.alreadySet,
     annotationId: set.id,
     number: set.number,
   })
@@ -161,7 +161,7 @@ export async function setAnswerAsAnnotation(
   if (draft.alreadySet) throw alreadySet(draft.alreadySet)
   if (input.versionId && input.versionId !== draft.versionId) {
     throw new ConflictError('The document has a newer version than the one on screen: open it again and set the annotation there.', {
-      reason: 'version_changed',
+      reason: ANSWER_REFUSAL.versionChanged,
       versionId: draft.versionId,
     })
   }
@@ -170,16 +170,17 @@ export async function setAnswerAsAnnotation(
     throw readElsewhere
       ? new ConflictError(
           'The answer named its places on another version of this document: send place, the spot on the current version.',
-          { reason: 'version_changed', versionId: draft.versionId }
+          { reason: ANSWER_REFUSAL.versionChanged, versionId: draft.versionId }
         )
       : new UnprocessableError(
           'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at.',
-          { reason: 'no_place' }
+          { reason: ANSWER_REFUSAL.noPlace }
         )
   }
   const body = input.body ?? draft.body
-  if (!body) throw new UnprocessableError('The answer has no text to set: send body.', { reason: 'no_text' })
-  const mark = { ...place, kind: input.kind ?? ANSWER_KIND, body, ...(input.mentions && { mentions: input.mentions }) }
+  if (!body) throw new UnprocessableError('The answer has no text to set: send body.', { reason: ANSWER_REFUSAL.noText })
+  const { kind, mentions, title, assigneeUserId, dueOn, photoIds } = input
+  const mark = { ...place, kind: kind ?? ANSWER_KIND, body, ...(mentions && { mentions }), title, assigneeUserId, dueOn, photoIds }
   try {
     return await createAnnotation(session, draft.documentId, mark, actor, { answerMessageId: messageId })
   } catch (error) {

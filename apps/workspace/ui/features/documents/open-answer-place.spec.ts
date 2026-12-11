@@ -18,9 +18,9 @@ describe('a letter in the answer text', () => {
 
   it('points at its place and opens the document beside the chat when it is not shown', async () => {
     const open = vi.fn(async () => true)
-    await openAnswerPlace({ messageId: 'm1', documentId: 'doc-1', letter: 'B', projectId: 'proj-1' }, open)
+    expect(await openAnswerPlace({ messageId: 'm1', documentId: 'doc-1', letter: 'B', projectId: 'proj-1' }, open)).toBe(true)
 
-    expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'B', from: 'text' })
+    expect(useAnswerOnPlan.getState().pointed).toMatchObject({ messageId: 'm1', letter: 'B', from: 'text', documentId: 'doc-1' })
     expect(useAnswerOnPlan.getState().picked).toBe('m1')
     expect(open).toHaveBeenCalledWith({ documentId: 'doc-1', projectId: 'proj-1', source: 'project' })
   })
@@ -32,5 +32,11 @@ describe('a letter in the answer text', () => {
 
     expect(useAnswerOnPlan.getState().pointed?.letter).toBe('A')
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it('says when the document did not open, for the chat to tell the person', async () => {
+    const open = vi.fn(async () => false)
+    expect(await openAnswerPlace({ messageId: 'm1', documentId: 'gone', letter: 'A' }, open)).toBe(false)
+    expect(open).toHaveBeenCalledWith({ documentId: 'gone', projectId: undefined, source: 'session' })
   })
 })

@@ -28,7 +28,8 @@ import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { usePlanFrame } from './plan-frame'
-import { usePlanAnswer } from './plan-answer'
+import { planFassungOf, usePlanAnswer } from './plan-answer'
+import { useAnswerDraftHold } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -157,7 +158,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const replacedBy = file.revision?.supersededBy ?? null
   const replaces = file.revision?.supersedes
   const reviewRevision = useMemo(() => ({ replacedBy, replaces: replaces ?? [] }), [replacedBy, replaces])
-  const review = useDocumentReview(file.id, {
+  const review = useAnswerDraftHold(useDocumentReview(file.id, {
     enabled: reviewEnabled,
     viewerUserId,
     revision: reviewRevision,
@@ -168,7 +169,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       shelf,
       chatHosted,
     },
-  })
+  }), file.id)
   const shownMarks = file.marks ?? null
   useEffect(() => {
     if (!reviewEnabled || review.load !== 'ready' || !onMarksChanged) return
@@ -193,7 +194,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
-  const answer = usePlanAnswer(file.id, chatHosted, plan.look)
   const router = useRouter()
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
@@ -311,6 +311,14 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
   }, [viewerTargetKey, viewerTargetPage, showPage])
+  const { revisions: sheetRevisions, shown: shownRevision } = review.revisions
+  const answerFassung = useMemo(() => planFassungOf(sheetRevisions, shownRevision), [sheetRevisions, shownRevision])
+  const answer = usePlanAnswer(file.id, {
+    enabled: chatHosted,
+    look: plan.look,
+    fassung: answerFassung,
+    targeted: viewerTarget !== null || plan.linkedLocus.page !== null || review.selectedId !== null,
+  })
 
   const handleDeleted = useCallback(
     (fileId: string) => {

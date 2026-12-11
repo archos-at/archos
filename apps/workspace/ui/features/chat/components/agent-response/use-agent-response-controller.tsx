@@ -355,6 +355,7 @@ export function useAgentResponseController({
           cards={cards}
           conversationId={conversationId}
           messageId={messageId}
+          projectId={projectId}
           pending={inert}
         />
       ) : null,
@@ -366,6 +367,7 @@ export function useAgentResponseController({
       cards,
       conversationId,
       messageId,
+      projectId,
       inert,
     ]
   )

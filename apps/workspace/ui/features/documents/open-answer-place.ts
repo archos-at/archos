@@ -12,8 +12,8 @@ export interface AnswerPlaceTarget {
 export async function openAnswerPlace(
   { messageId, documentId, letter, projectId }: AnswerPlaceTarget,
   open: typeof openDocumentPeek = openDocumentPeek
-): Promise<void> {
-  pointAnswerPlace(messageId, letter, 'text')
-  if (isDocumentShown(documentId)) return
-  await open({ documentId, projectId, source: projectId ? 'project' : 'session' })
+): Promise<boolean> {
+  pointAnswerPlace(messageId, letter, 'text', documentId)
+  if (isDocumentShown(documentId)) return true
+  return open({ documentId, projectId, source: projectId ? 'project' : 'session' })
 }
