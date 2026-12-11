@@ -290,12 +290,13 @@ def _looked_before(earlier: Sequence[dict[str, Any]], page: int) -> Looked:
 
 
 def _place_document(
-    place: AnswerPlace, now: Looked, before: Looked, focus: str | None
+    place: AnswerPlace, here: Looked, before: Looked, now: Looked, focus: str | None
 ) -> tuple[dict[str, Any], str | None] | None:
     named = place.document or focus
-    if named and (found := now.get(key := _key(named.rsplit("/", 1)[-1])) or before.get(key)):
+    key = _key(named.rsplit("/", 1)[-1]) if named else None
+    if key and (found := here.get(key) or before.get(key) or now.get(key)):
         return found
-    sole = now or before
+    sole = now or (before if focus is None else {})
     return next(iter(sole.values())) if place.document is None and len(sole) == 1 else None
 
 
@@ -310,7 +311,9 @@ def _land_place(
     item = _answer_item(place)
     if item is None:
         return False
-    found = _place_document(place, _looked_now(held, place.page, read), _looked_before(earlier, place.page), focus)
+    page = place.page
+    here = _looked_now([entry for entry in held if entry["item"].get("page") == page], page, read)
+    found = _place_document(place, here, _looked_before(earlier, page), _looked_now(held, page, read), focus)
     return found is not None and _land(registry, found[0], _with_revision(item, found[1]))
 
 

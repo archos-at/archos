@@ -5,6 +5,8 @@ fixes:
   - >
     „ARCHOS fragen“ from a document stays in the new conversation it opens, instead of jumping back to the conversation that was open before.
   - >
-    „Als Anmerkung“ on an answer about a plan names the plan among its sources again, and drops a source number whose source it leaves out.
+    „Als Anmerkung“ on an answer about a plan names the plan among its sources again, also on an answer given before this release, and drops a source number whose source it leaves out.
+  - >
+    A source of an answer opens at the places it cites on the plan and marks each of them also after the conversation is reopened, for answers given from this release on.
   - >
     A follow-up question about a plan letters the places it names on the pages ARCHOS looked at earlier in the conversation. A letter that stands on no page reads as plain text, no longer as a place drawn on the plan.

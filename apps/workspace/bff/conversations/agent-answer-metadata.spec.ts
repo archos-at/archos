@@ -83,6 +83,28 @@ describe('encodeBackendSources', () => {
     expect(citation?.storedDocumentId).toBe(plan)
   })
 
+  it('keeps the regions a look cited, so a reopened answer still marks each place it names (QA: a reloaded chip opened the bare page)', () => {
+    const plan = '77777777-7777-4777-8777-777777777777'
+    const door = { box: [0.1, 0.2, 0.15, 0.3], label: 'Tür T30' }
+    const stair = { box: [0.5, 0.5, 0.6, 0.7] }
+    const encoded = encodeBackendSources([
+      kbSource({
+        tool: 'look',
+        document_id: `doc:id:${plan}`,
+        stored_document_id: plan,
+        file_name: 'Grundriss_EG.pdf',
+        page: 2,
+        regions: [door, stair, { box: [0.6, 0.1, 0.4, 0.2] }],
+      }),
+      kbSource({ file_name: 'B.pdf', regions: [{ box: [0.1, 0.1, 0.2, 0.2], label: 'x'.repeat(900) }] }),
+    ])
+
+    expect(encoded?.sources[0].regions).toEqual([door, stair])
+    expect(encoded?.sources[1].regions?.[0].label).toHaveLength(500)
+    const [citation] = decodeCitations(encoded, new Date('2026-12-11T09:00:00.000Z')) ?? []
+    expect(citation?.regions).toEqual([door, stair])
+  })
+
   it('stores the versioned envelope the reader decodes', () => {
     const encoded = encodeBackendSources([kbSource()])
     expect(encoded?.v).toBe(CITATIONS_PAYLOAD_VERSION)

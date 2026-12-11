@@ -31,6 +31,15 @@ export const projectFromWire = (value: unknown): CitationProject | undefined => 
   }
 }
 
+const STORED_DOCUMENT_KEY = 'doc:id:'
+
+const storedDocumentIdOf = (wire: WireCitationSource): string | undefined => {
+  if (isUuidString(wire.stored_document_id)) return wire.stored_document_id
+  const key = wire.document_id?.trim()
+  const id = key?.startsWith(STORED_DOCUMENT_KEY) ? key.slice(STORED_DOCUMENT_KEY.length) : undefined
+  return isUuidString(id) ? id : undefined
+}
+
 const wireIdentity = (wire: WireCitationSource): string => {
   if (wire.citation_key?.trim()) return `key:${wire.citation_key.trim().toLowerCase()}`
   if (wire.url?.trim()) return `url:${wire.url.trim().toLowerCase()}`
@@ -63,7 +72,7 @@ export const citationFromWire = (
     title: wire.title?.trim() || undefined,
     citationKey: wire.citation_key?.trim() || undefined,
     documentId: wire.document_id?.trim() || undefined,
-    storedDocumentId: isUuidString(wire.stored_document_id) ? wire.stored_document_id : undefined,
+    storedDocumentId: storedDocumentIdOf(wire),
     collection: wire.collection?.trim() || undefined,
     sourceType: wire.source_type?.trim() || undefined,
     tool: wire.tool?.trim() || undefined,

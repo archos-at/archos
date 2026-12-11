@@ -160,11 +160,20 @@ def test_this_turns_look_of_the_page_outranks_an_earlier_one(registry):
     assert [item["revision_id"] for item in card["items"]] == ["v3"]
 
 
+def test_an_earlier_look_of_the_page_outranks_this_turns_look_of_another_page(registry):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "B")]))
+
+    assert place_answer_places(FOLLOW_UP, [_look(PLAN, 5, "C")], focus="Grundriss_EG.pdf", earlier=earlier) == 1
+    [card] = _cards(registry)
+    assert [item["revision_id"] for item in card["items"]] == ["B"]
+
+
 @pytest.mark.parametrize(
     ("text", "focus"),
     [
         (":place[A]{page=3 x=0.3 y=0.2}", "Grundriss_EG.pdf"),
         (':place[A]{page=2 x=0.3 y=0.2 doc="Ansicht Nord.pdf"}', "Grundriss_EG.pdf"),
+        (":place[A]{page=2 x=0.3 y=0.2}", "Grundriss_OG.pdf"),
     ],
 )
 def test_a_follow_up_place_on_a_page_no_turn_looked_at_lands_nowhere(registry, text, focus):

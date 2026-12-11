@@ -243,7 +243,9 @@ Anmerkung is read by everyone in the office who may open the document, and anoth
 office's documents the answer cited may be one some of them cannot open. A
 cited source is the document itself by its stored id (`stored_document_id`),
 which an answer the agent persisted keeps too (`encodeBackendSources`,
-`bff/conversations/agent-answer-metadata.ts`). The point keeps a citation mark
+`bff/conversations/agent-answer-metadata.ts`); an answer stored before has it
+only as its `doc:id:<uuid>` document id, which the reader takes it from
+(`citationFromWire`). The point keeps a citation mark
 („[2]“) only while its source is named in that line; the mark of a source left
 out is dropped with it. The
 draft also says `canSet` (the person may write the document) and `alreadySet`

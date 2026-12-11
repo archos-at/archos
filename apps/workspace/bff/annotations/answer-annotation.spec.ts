@@ -174,6 +174,23 @@ describe('the answer’s sources on the annotation', () => {
     expect(answerSources({ citations: CITATIONS }, answeredAt, PLAN).line).toContain('A-101 Grundriss EG')
   })
 
+  it('names the plan of an answer stored before the stored document was kept, from its doc:id: alone', () => {
+    const before = normalizeAgentAnswerMetadata({
+      sources: AGENT_SOURCES.map((source) => ({ ...source, stored_document_id: undefined })),
+    })?.citations
+    expect((before as { sources: Record<string, unknown>[] }).sources[0]).not.toHaveProperty('stored_document_id')
+
+    const { line, named } = answerSources({ citations: before }, answeredAt, PLAN)
+    expect(line).toContain('A-101 Grundriss EG')
+    expect(line).not.toContain('Brandschutzkonzept')
+    expect([...named].sort()).toEqual([1, 3])
+
+    const notAnId = normalizeAgentAnswerMetadata({
+      sources: [{ ...AGENT_SOURCES[0], stored_document_id: undefined, document_id: 'doc:id:A-101_Grundriss_EG.pdf' }],
+    })?.citations
+    expect(answerSources({ citations: notAnId }, answeredAt, PLAN).line).toBe('')
+  })
+
   it('is empty when the answer cites nothing', () => {
     expect(answerSources({}, answeredAt, PLAN)).toEqual({ line: '', named: new Set() })
   })

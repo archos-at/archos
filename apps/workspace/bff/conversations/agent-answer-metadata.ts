@@ -3,6 +3,7 @@ import { modernizeLane } from '@/lib/source-kinds'
 import { LEGACY_BINDING_STATUS } from '@/features/chat/lib/wire-citation'
 import type { WireCitationSource } from '@/features/chat/types'
 import { citationLineOf, type CitationLineWire } from '@/shared/citation-line'
+import { parsePageRegions, type PageRegion } from '@/features/knowledge/lib/page-region'
 import { sanitizeProvenance, type MessageProvenance } from './message-provenance'
 import { toProjectStatus, type ProjectStatus } from '@/lib/projects/project-status'
 import { isUuid } from '@/lib/ids'
@@ -60,6 +61,11 @@ const storedId = (value: unknown): string | undefined => (typeof value === 'stri
 const positiveInt = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
 
+const storedRegions = (value: unknown): PageRegion[] | undefined =>
+  parsePageRegions(value)?.map((region) =>
+    region.label ? { ...region, label: region.label.slice(0, MAX_TEXT) } : region
+  )
+
 export type StoredCitationSource = Partial<
   Pick<
     WireCitationSource,
@@ -90,6 +96,7 @@ export type StoredCitationSource = Partial<
   CitationLineWire & {
   is_cited?: boolean
   project?: { id: string; name: string; status: ProjectStatus }
+  regions?: PageRegion[]
 }
 
 export interface StoredCitations {
@@ -135,6 +142,7 @@ function normalizeSource(input: unknown): StoredCitationSource | null {
     score:
       typeof input.score === 'number' && Number.isFinite(input.score) ? input.score : undefined,
     snippet: text(input.snippet, MAX_SNIPPET),
+    regions: storedRegions(input.regions),
     number: positiveInt(input.number),
     project: storedProject(input.project),
     ...(typeof input.is_cited === 'boolean' ? { is_cited: input.is_cited } : {}),
