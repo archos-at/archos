@@ -51,7 +51,7 @@ export interface ModelMarksStage {
   view: Pick<BimModelView, 'mark' | 'element' | 'model'>
   setView: (patch: Partial<BimModelView>) => void
   canCollaborate: boolean
-  hrefOf: (view: BimModelView) => string
+  hrefOf: ((view: BimModelView) => string) | null
   viewport: {
     camera: BimViewerCameraState
     visibility: { restore: (edits: ViewerVisibility) => void }
@@ -320,13 +320,16 @@ export function useModelMarks(stage: ModelMarksStage) {
       ? { zoomToSelection: false as const }
       : null
 
-  const copyLink = useCallback(
+  const hrefOf = stage.hrefOf
+  const copyMarkLink = useCallback(
     (annotation: AnnotationView) => {
-      const href = stage.hrefOf({ ...(view.model ? { model: view.model } : {}), mark: annotation.id })
+      if (!hrefOf) return
+      const href = hrefOf({ ...(view.model ? { model: view.model } : {}), mark: annotation.id })
       void navigator.clipboard?.writeText(`${window.location.origin}${href}`).catch(() => undefined)
     },
-    [view.model, stage.hrefOf]
+    [view.model, hrefOf]
   )
+  const copyLink = hrefOf ? copyMarkLink : undefined
 
   const pictureOf = useCallback(
     (annotation: Pick<AnnotationView, 'id' | 'viewpoint'>) =>

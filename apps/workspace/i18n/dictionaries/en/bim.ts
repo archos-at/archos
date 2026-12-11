@@ -440,14 +440,10 @@ export const bim = {
       '{productName} is still reading this model. The building appears here as soon as that finishes.',
     extractionFailed:
       'This model could not be read. The file itself is unchanged and can still be downloaded.',
-    noModel: 'No model has been read from this file.',
     loadFailed:
       'The models for this project are temporarily unavailable. That does NOT mean this file has no model.',
     sourceFailed:
-      'The 3D preview could not be loaded. The model itself is read — structure, elements and quantities are available in the model workspace.',
-    noWebGpu:
-      'The 3D view needs WebGPU, which this browser does not provide. Everything read from the model — structure, elements, properties and quantities — is available in the model workspace.',
-    open: 'Open in model workspace',
+      'The 3D preview could not be loaded. The model itself is read — open it, and its structure, elements and quantities are in Details.',
   },
   card: {
     load: {
@@ -468,7 +464,7 @@ export const bim = {
   },
   modelPicker: {
     failed: 'The models for this project could not be loaded.',
-    openAria: 'Open {name} in the model workspace',
+    openAria: 'Open the model {name}',
   },
   view: {
     tools: 'Measure, section and annotate',

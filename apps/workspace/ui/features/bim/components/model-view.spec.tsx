@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type JSX } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { BimViewerElement } from '../lib/model-index'
-import { handModelView } from '../lib/model-view-handoff'
+import { dropModelView, handModelView } from '../lib/model-view-handoff'
 import type { ViewerHover } from './ifc-viewer-canvas-contract'
 import { ModelDetailsRows } from './model-details-rows'
 import { ModelView } from './model-view'
 import { model, modelsReload, setWebGpu, sourceReload, state } from './model-view.fixtures'
-import { useModelViewController, type ModelTool } from './use-model-view-controller'
+import { useModelViewController, type ModelLinkRoute, type ModelViewController } from './use-model-view-controller'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
@@ -34,7 +34,8 @@ vi.mock('./ifc-viewer-canvas', () => ({
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
-      onBounds?.({ minMetres: -3, maxMetres: 9 })
+      const reported = setTimeout(() => onBounds?.({ minMetres: -3, maxMetres: 9 }), 0)
+      return () => clearTimeout(reported)
     }, [onBounds])
     useEffect(() => {
       onStatus?.({ phase: 'ready', percent: 100, meshCount: 12 })
@@ -51,10 +52,21 @@ vi.mock('./ifc-viewer-canvas', () => ({
 }))
 
 vi.mock('./model-advanced-sheet', () => ({
-  ModelAdvancedSheet: ({ tab, onClose }: { tab: string; onClose: () => void }) => (
+  ModelAdvancedSheet: ({
+    tab,
+    onClose,
+    onOpenModel,
+  }: {
+    tab: string
+    onClose: () => void
+    onOpenModel: (filename: string) => void
+  }) => (
     <div data-testid="model-tool-panel" data-tab={tab}>
       <button type="button" onClick={onClose}>
         close tool
+      </button>
+      <button type="button" onClick={() => onOpenModel('Nebengebäude.ifc')}>
+        open the other revision
       </button>
     </div>
   ),
@@ -89,38 +101,48 @@ vi.mock('../hooks/use-bim-model', () => ({
 }))
 
 interface HarnessProps {
+  documentId?: string
   projectId?: string | null
+  linkRoute?: ModelLinkRoute
   narrow?: boolean
   measures?: boolean
-  onOpen?: (tool: ModelTool) => void
 }
 
-function Harness({ projectId = 'p1', narrow = false, measures = true, onOpen }: HarnessProps): JSX.Element {
-  const controller = useModelViewController({
+let controller: ModelViewController
+const openModel = vi.fn()
+
+function Harness({
+  documentId = 'doc-1',
+  projectId = 'p1',
+  linkRoute = { projectId: 'p1' },
+  narrow = false,
+  measures = true,
+}: HarnessProps): JSX.Element {
+  controller = useModelViewController({
     enabled: true,
-    documentId: 'doc-1',
+    documentId,
     filename: 'Haus-A.ifc',
     projectId,
+    linkRoute,
     canCollaborate: true,
     touch: false,
     measures,
+    openModel,
   })
   return (
-    <div
-      data-testid="well"
-      onKeyDown={(event) => {
-        const taken = event.key === 'Escape' ? controller.stepBack() : controller.measureKey(event.key)
-        if (taken) event.preventDefault()
-      }}
-    >
+    <>
       <ModelView model={controller} narrow={narrow} />
-      <ModelDetailsRows model={controller} onOpen={onOpen ?? controller.openTool} />
-    </div>
+      <ModelDetailsRows model={controller} onOpen={controller.openTool} />
+    </>
   )
 }
 
+const stepBack = () => act(() => void controller.stepBack())
+
 beforeEach(() => {
   vi.clearAllMocks()
+  dropModelView('doc-1')
+  dropModelView('doc-2')
   state.models = [model()]
   state.elements = [WALL]
   state.detail = {
@@ -162,7 +184,7 @@ describe('ModelView — the bar', () => {
     expect(screen.getByTestId('model-tool-section')).toBeInTheDocument()
   })
 
-  it('turns measuring on and off with the word and with M, and Escape lays it down', async () => {
+  it('turns measuring on with the word and on M, and a step back lays it down', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     await screen.findByTestId('ifc-canvas')
@@ -173,10 +195,10 @@ describe('ModelView — the bar', () => {
     expect(measure).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Click the first point')).toBeInTheDocument()
 
-    fireEvent.keyDown(screen.getByTestId('model-view'), { key: 'Escape' })
+    await stepBack()
     expect(measure).toHaveAttribute('aria-pressed', 'false')
 
-    fireEvent.keyDown(screen.getByTestId('model-view'), { key: 'm' })
+    act(() => void controller.measureKey('m'))
     expect(measure).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -188,7 +210,7 @@ describe('ModelView — the bar', () => {
 
     await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('slider')).toBeInTheDocument()
+    expect(await screen.findByRole('slider')).toBeInTheDocument()
 
     await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'false')
@@ -227,17 +249,17 @@ describe('ModelView — an element', () => {
     expect(screen.getByRole('complementary', { name: 'AW 38' })).toBeInTheDocument()
   })
 
-  it('steps back one layer at a time on Escape: Properties, then the selection', async () => {
+  it('steps back one layer at a time: Properties, then the selection', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     await user.click(await screen.findByTestId('click-wall'))
     await user.click(within(screen.getByTestId('model-element-offer')).getByRole('button', { name: 'Properties' }))
 
-    fireEvent.keyDown(screen.getByTestId('model-view'), { key: 'Escape' })
+    await stepBack()
     expect(screen.queryByRole('complementary', { name: 'AW 38' })).not.toBeInTheDocument()
     expect(screen.getByTestId('model-element-offer')).toBeInTheDocument()
 
-    fireEvent.keyDown(screen.getByTestId('model-view'), { key: 'Escape' })
+    await stepBack()
     expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
   })
 
@@ -264,7 +286,6 @@ describe('ModelView — the rare tools in Details', () => {
     expect(within(rows).getByTestId('model-details-structure')).toHaveTextContent('Structure')
     expect(within(rows).getByTestId('model-details-tables')).toHaveTextContent('Tables')
     expect(within(rows).getByTestId('model-details-check')).toHaveTextContent('Check model')
-    expect(within(rows).getByTestId('model-details-bcf')).toBeInTheDocument()
   })
 
   it('leaves Check model out on the office shelf, which has no project rules', async () => {
@@ -273,15 +294,86 @@ describe('ModelView — the rare tools in Details', () => {
     expect(within(rows).queryByTestId('model-details-check')).not.toBeInTheDocument()
   })
 
-  it('opens a tool over the model and closes it on Escape, in the same view', async () => {
+  it('opens a tool over the model and closes it on a step back, in the same view', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     await user.click(await screen.findByTestId('model-details-tables'))
     expect(screen.getByTestId('model-tool-panel')).toHaveAttribute('data-tab', 'quantities')
     expect(screen.getByTestId('model-view')).toBeInTheDocument()
 
-    fireEvent.keyDown(screen.getByTestId('model-view'), { key: 'Escape' })
+    await stepBack()
     expect(screen.queryByTestId('model-tool-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('ModelView — one document at a time', () => {
+  it('applies a view handed over while the model is already open', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+
+    act(() => handModelView('doc-1', { element: 'g-w1' }))
+    expect(screen.getByTestId('model-element-offer')).toHaveTextContent('AW 38')
+    await userEvent.click(screen.getByRole('button', { name: 'Undo the last change' }))
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+  })
+
+  it('leaves a hand-over for another document waiting until that document opens', async () => {
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    const { rerender } = render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    act(() => handModelView('doc-2', { element: 'g-w1' }))
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+
+    rerender(<Harness documentId="doc-2" />)
+    expect(await screen.findByTestId('model-element-offer')).toHaveTextContent('AW 38')
+  })
+
+  it('starts the next document with nothing open from the last', async () => {
+    const user = userEvent.setup()
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    const { rerender } = render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(within(screen.getByTestId('model-element-offer')).getByRole('button', { name: 'Properties' }))
+    await user.click(screen.getByTestId('rest-on-wall'))
+    expect(screen.getByRole('complementary', { name: 'AW 38' })).toBeInTheDocument()
+
+    rerender(<Harness documentId="doc-2" />)
+    expect(screen.queryByRole('complementary', { name: 'AW 38' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('model-element-name')).not.toBeInTheDocument()
+  })
+
+  it('opens another revision as its own document instead of swapping the model in this one', async () => {
+    const user = userEvent.setup()
+    state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('model-details-tables'))
+    await user.click(screen.getByRole('button', { name: 'open the other revision' }))
+    expect(openModel).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'doc-2' }), { tab: 'quantities' })
+    expect(controller.model?.documentId).toBe('doc-1')
+  })
+
+  it('says when a link named a model that is not this one', async () => {
+    handModelView('doc-1', { model: 'Gone.ifc' })
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.getAllByText(/This link names “Gone.ifc”/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('ModelView — a link to the view', () => {
+  it('copies a link into the project files', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    expect(controller.copyViewLink).not.toBeNull()
+  })
+
+  it('offers no link where no route opens the model again', async () => {
+    render(<Harness projectId={null} linkRoute={null} />)
+    await screen.findByTestId('ifc-canvas')
+    expect(controller.copyViewLink).toBeNull()
+    expect(controller.marks.copyLink).toBeUndefined()
   })
 })
 

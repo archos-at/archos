@@ -25,31 +25,32 @@ export function useModelLink({
   const pathname = usePathname() ?? ''
   const searchParams = useSearchParams()
   const wanted = enabled ? searchParams?.get('model')?.trim() || null : null
+  const link = wanted ? MODEL_PARAMS.map((key) => searchParams?.getAll(key).join(',') ?? '').join('|') : null
   const models = useProjectBimModels(wanted && projectId ? projectId : null)
   const handled = useRef<{ link: string; documentId: string } | null>(null)
 
   useEffect(() => {
-    if (!wanted) {
+    if (!wanted || !link) {
       handled.current = null
       return
     }
-    if (handled.current?.link === wanted) return
+    if (handled.current?.link === link) return
     const listed = files.find((file) => file.filename.toLowerCase() === wanted.toLowerCase()) ?? null
     const header = listed || !models.data ? null : pickStageModel(models.data, wanted)
     const file = listed ?? (header ? modelFile(header) : null)
     if (!file) return
-    handled.current = { link: wanted, documentId: file.id }
+    handled.current = { link, documentId: file.id }
     const view = parseModelView(searchParams?.toString() ?? '')
     handModelView(file.id, listed || header?.filename === wanted ? { ...view, model: undefined } : view)
     open(file)
-  }, [wanted, files, models.data, searchParams, open])
+  }, [wanted, link, files, models.data, searchParams, open])
 
   useEffect(() => {
-    const link = handled.current
-    if (!wanted || !link || link.link !== wanted || openId !== link.documentId) return
+    const done = handled.current
+    if (!link || !done || done.link !== link || openId !== done.documentId) return
     const params = new URLSearchParams(searchParams?.toString() ?? '')
     for (const key of MODEL_PARAMS) params.delete(key)
     const query = params.toString()
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [wanted, openId, searchParams, pathname, router])
+  }, [link, openId, searchParams, pathname, router])
 }

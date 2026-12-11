@@ -2,7 +2,6 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
 import { Boxes, ExternalLink, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -12,8 +11,8 @@ import { cn } from '@/lib/utils'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { IfcModelViewer } from '@/features/bim/components/ifc-model-viewer'
 import { resolveHighlights, storeyKey, supportsWebGpu } from '@/features/bim/lib/model-index'
-import { buildModelHref, type BimModelView } from '@/features/bim/lib/model-link'
-import { openModel } from '@/features/documents/open-model'
+import type { BimModelView } from '@/features/bim/lib/model-link'
+import { ModelOpenLink } from './model-open-link'
 import { CARD_SHELL } from './card-chrome'
 import {
   loadsOnSight,
@@ -91,10 +90,6 @@ export function IfcViewerCard({
     }),
     [storey, resolved]
   )
-  const openHref = useMemo(
-    () => buildModelHref(projectId ?? '', { ...(model ? { model: model.filename } : {}), ...shownView }),
-    [projectId, model, shownView]
-  )
 
   return (
     <Card className={cn(CARD_SHELL, 'gap-3 p-4 sm:p-5')} aria-label={title} role="region">
@@ -105,18 +100,10 @@ export function IfcViewerCard({
         </div>
         {model && projectId && (
           <Button asChild size="sm" variant="ghost">
-            <Link
-              href={openHref}
-              data-attr="model-card-open"
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-                event.preventDefault()
-                openModel(model, shownView, projectId)
-              }}
-            >
+            <ModelOpenLink model={model} projectId={projectId} view={shownView}>
               {t('card.openModel')}
               <ExternalLink className="size-3.5" aria-hidden="true" />
-            </Link>
+            </ModelOpenLink>
           </Button>
         )}
       </header>

@@ -27,7 +27,9 @@ import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
-import { useModelViewController, type ModelTool } from '@/features/bim/model-view'
+import { useModelViewController, type ModelLinkRoute, type ModelTool } from '@/features/bim/model-view'
+import { handModelView, type BimModelHeaderView, type BimModelView } from '@/features/bim/model-handoff'
+import { openModel as openModelBeside } from '../../open-model'
 
 const PREVIEW_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -188,11 +190,29 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
+  const modelLinkRoute = useMemo<ModelLinkRoute>(
+    () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),
+    [scope, projectId]
+  )
+  const openOtherModel = useCallback(
+    (header: BimModelHeaderView, view: BimModelView) => {
+      if (!onOpenDocument) {
+        openModelBeside(header, view, modelProjectId)
+        return
+      }
+      handModelView(header.documentId, view)
+      onOpenDocument(header.documentId)
+    },
+    [onOpenDocument, modelProjectId]
+  )
   const model = useModelViewController({
     enabled: isModel,
     documentId: file.id,
     filename: file.filename,
-    projectId: scope === 'officeShelf' ? null : (projectId ?? null),
+    projectId: modelProjectId,
+    linkRoute: modelLinkRoute,
+    openModel: openOtherModel,
     canCollaborate,
     touch: layout.device !== 'pointer',
     measures: measuresOn(layout.device),

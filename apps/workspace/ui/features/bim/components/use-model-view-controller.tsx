@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
@@ -13,8 +13,9 @@ import {
   type BimModelView,
 } from '../lib/model-link'
 import { levelElevation, pickStageModel, stageModelMatched } from '../lib/stage-model'
-import { dropModelView, readModelView } from '../lib/model-view-handoff'
-import type { ViewerHover } from './ifc-viewer-canvas-contract'
+import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
+import { createHoverStore } from '../lib/hover-store'
+import type { BimModelHeaderView } from '../lib/model-header'
 
 import {
   useBimElementDetail,
@@ -39,41 +40,63 @@ export const TOOL_TAB: Record<Exclude<ModelTool, 'marks'>, BimModelTab> = {
   check: 'compliance',
 }
 
+export type ModelLinkRoute = { projectId: string } | 'officeShelf' | null
+
 export interface ModelViewOptions {
   enabled: boolean
   documentId: string
   filename: string
   projectId: string | null
+  linkRoute: ModelLinkRoute
   canCollaborate: boolean
   touch: boolean
   measures: boolean
+  openModel: (header: BimModelHeaderView, view: BimModelView) => void
+}
+
+interface ShownView {
+  for: string | null
+  view: BimModelView
 }
 
 export function useModelViewController(options: ModelViewOptions) {
-  const { enabled, documentId, filename, projectId, canCollaborate, touch, measures } = options
+  const { enabled, documentId, filename, projectId, linkRoute, canCollaborate, touch, measures, openModel } = options
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
   const own = enabled ? documentId : null
 
-  const [view, setViewState] = useState<BimModelView>(() => readModelView(own))
+  const [shown, setShown] = useState<ShownView>(() => ({ for: own, view: readModelView(own) }))
+  const stale = shown.for !== own
+  if (stale) setShown({ for: own, view: readModelView(own) })
+  const view = stale ? readModelView(own) : shown.view
   const viewRef = useRef(view)
+  useLayoutEffect(() => {
+    viewRef.current = view
+  }, [view])
   const { history, setHistory, pushStep, asOneStep } = useStageHistory()
+  const hoverStore = useMemo(() => createHoverStore(), [])
 
-  const shownFor = useRef(own)
+  const showView = useCallback(
+    (next: BimModelView) => {
+      viewRef.current = next
+      setShown({ for: own, view: next })
+    },
+    [own]
+  )
+
   useEffect(() => {
-    if (shownFor.current !== own) {
-      shownFor.current = own
-      viewRef.current = readModelView(own)
-      setViewState(viewRef.current)
-      setHistory([])
-    }
+    setHistory([])
+    hoverStore.clear()
     dropModelView(own)
-  }, [own, setHistory])
-
-  const showView = useCallback((next: BimModelView) => {
-    viewRef.current = next
-    setViewState(next)
-  }, [])
+    if (!own) return
+    return onModelViewHanded((documentId) => {
+      if (documentId !== own) return
+      const handed = readModelView(own)
+      dropModelView(own)
+      pushStep({ view: viewRef.current, visibility: null })
+      showView(handed)
+    })
+  }, [own, setHistory, hoverStore, pushStep, showView])
 
   const setView = useCallback(
     (patch: Partial<BimModelView>) => {
@@ -95,11 +118,10 @@ export function useModelViewController(options: ModelViewOptions) {
     if (shelfModel.data === null) return shelfModel.isLoading ? null : []
     return [shelfModel.data]
   }, [enabled, projectId, projectModels.data, shelfModel.data, shelfModel.isLoading])
-  const model = useMemo(() => {
-    if (!models) return null
-    if (view.model) return pickStageModel(models, view.model)
-    return models.find((candidate) => candidate.documentId === documentId) ?? null
-  }, [models, view.model, documentId])
+  const model = useMemo(
+    () => models?.find((candidate) => candidate.documentId === documentId) ?? null,
+    [models, documentId]
+  )
   const openedAnother = models !== null && view.model !== undefined && !stageModelMatched(model, view.model)
   const modelId = model?.status === 'ready' ? model.id : null
 
@@ -148,7 +170,9 @@ export function useModelViewController(options: ModelViewOptions) {
     [view.highlights, t]
   )
 
-  const [propertiesOpen, setPropertiesOpen] = useState(false)
+  const [propertiesFor, setPropertiesFor] = useState<string | null>(null)
+  const propertiesOpen = own !== null && propertiesFor === own
+  const setPropertiesOpen = useCallback((open: boolean) => setPropertiesFor(open ? own : null), [own])
   const handleSelect = useCallback(
     (element: BimViewerElement | null) => {
       setPropertiesOpen(false)
@@ -162,7 +186,7 @@ export function useModelViewController(options: ModelViewOptions) {
         ...(elementStorey !== null && storey !== null && elementStorey !== storey ? { storey: elementStorey } : {}),
       })
     },
-    [setView, storey]
+    [setView, storey, setPropertiesOpen]
   )
 
   const viewport = useModelViewport({
@@ -181,18 +205,21 @@ export function useModelViewController(options: ModelViewOptions) {
     onVisibilityEdit: (previous) => pushStep({ view: null, visibility: previous }),
   })
 
-  const hrefOf = useCallback(
-    (next: BimModelView): string =>
-      projectId ? buildModelHref(projectId, next) : buildOfficeShelfModelHref(next),
-    [projectId]
-  )
+  const shownName = model?.filename ?? filename
+  const hrefOf = useMemo(() => {
+    if (linkRoute === null) return null
+    return (next: BimModelView): string => {
+      const named = { ...next, model: shownName }
+      return linkRoute === 'officeShelf' ? buildOfficeShelfModelHref(named) : buildModelHref(linkRoute.projectId, named)
+    }
+  }, [linkRoute, shownName])
 
   const marks = useModelMarks({
     model,
     modelId,
     elementList,
     elementsLoading,
-    view: { ...view, model: view.model ?? model?.filename ?? filename },
+    view: { ...view, model: shownName },
     setView,
     canCollaborate,
     viewport,
@@ -207,10 +234,11 @@ export function useModelViewController(options: ModelViewOptions) {
     if (previous.view) showView(previous.view)
   }, [history, setHistory, viewport.visibility, showView])
 
-  const [hover, setHover] = useState<ViewerHover | null>(null)
-
   const toolTab = view.tab ?? null
   const { setOpen: setMarksOpen, close: closeMarks } = marks
+  useEffect(() => {
+    closeMarks()
+  }, [own, closeMarks])
   const openTool = useCallback(
     (tool: ModelTool) => {
       setPropertiesOpen(false)
@@ -222,7 +250,7 @@ export function useModelViewController(options: ModelViewOptions) {
       closeMarks()
       setView({ tab: TOOL_TAB[tool] })
     },
-    [setView, setMarksOpen, closeMarks]
+    [setView, setMarksOpen, closeMarks, setPropertiesOpen]
   )
   const closeTool = useCallback(() => {
     setView({ tab: undefined })
@@ -233,11 +261,11 @@ export function useModelViewController(options: ModelViewOptions) {
     closeMarks()
     setView({ tab: undefined })
     setPropertiesOpen(true)
-  }, [closeMarks, setView])
+  }, [closeMarks, setView, setPropertiesOpen])
   const closeProperties = useCallback(() => {
     setPropertiesOpen(false)
     focusViewport()
-  }, [focusViewport])
+  }, [focusViewport, setPropertiesOpen])
 
   const toggleMeasure = useCallback(() => {
     if (!measures) return
@@ -262,9 +290,20 @@ export function useModelViewController(options: ModelViewOptions) {
   )
 
   const { copied, copyFailed, copyLink } = useCopyLink()
-  const copyViewLink = useCallback(() => {
-    copyLink(`${typeof window === 'undefined' ? '' : window.location.origin}${hrefOf({ ...view, model: view.model ?? model?.filename ?? filename })}`)
-  }, [copyLink, hrefOf, view, model?.filename, filename])
+  const copyViewLink = useMemo(() => {
+    if (!hrefOf) return null
+    return () => copyLink(`${typeof window === 'undefined' ? '' : window.location.origin}${hrefOf(view)}`)
+  }, [copyLink, hrefOf, view])
+
+  const openOtherModel = useCallback(
+    (wanted: string) => {
+      if (!models) return
+      const header = models.find((candidate) => candidate.filename === wanted) ?? pickStageModel(models, wanted)
+      if (!header || header.documentId === documentId) return
+      openModel(header, { ...(view.tab ? { tab: view.tab } : {}) })
+    },
+    [models, documentId, openModel, view.tab]
+  )
 
   const measureLabels = useMemo(
     () => ({ horizontal: t('viewer.measure.horizontal'), vertical: t('viewer.measure.vertical'), locale }),
@@ -376,7 +415,7 @@ export function useModelViewController(options: ModelViewOptions) {
     goBack,
     handleSelect,
     history,
-    hover,
+    hoverStore,
     legendEntries,
     locale,
     lookup,
@@ -387,6 +426,7 @@ export function useModelViewController(options: ModelViewOptions) {
     model,
     modelId,
     models,
+    openOtherModel,
     openProperties,
     openTool,
     projectId,
@@ -395,7 +435,6 @@ export function useModelViewController(options: ModelViewOptions) {
     section,
     selected,
     selectedGlobalId,
-    setHover,
     setView,
     source,
     stageAnnouncement,

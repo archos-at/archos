@@ -445,14 +445,10 @@ export const bim: typeof en.bim = {
       '{productName} liest dieses Modell gerade ein. Sobald das abgeschlossen ist, erscheint das Gebäude hier.',
     extractionFailed:
       'Dieses Modell konnte nicht eingelesen werden. Die Datei selbst ist unverändert und kann weiterhin heruntergeladen werden.',
-    noModel: 'Zu dieser Datei wurde kein Modell eingelesen.',
     loadFailed:
       'Die Modelle dieses Projekts sind gerade nicht abrufbar. Zu dieser Datei kann trotzdem ein Modell vorliegen.',
     sourceFailed:
-      'Die 3D-Vorschau konnte nicht geladen werden. Das Modell selbst ist eingelesen — Struktur, Bauteile und Mengen stehen im Modellbereich zur Verfügung.',
-    noWebGpu:
-      'Die 3D-Ansicht benötigt WebGPU, das dieser Browser nicht bereitstellt. Alles, was aus dem Modell gelesen wurde — Struktur, Bauteile, Eigenschaften und Mengen — steht im Modellbereich zur Verfügung.',
-    open: 'Im Modellbereich öffnen',
+      'Die 3D-Vorschau konnte nicht geladen werden. Das Modell selbst ist eingelesen — öffnen Sie es, Struktur, Bauteile und Mengen stehen in den Details.',
   },
   card: {
     load: {
@@ -473,7 +469,7 @@ export const bim: typeof en.bim = {
   },
   modelPicker: {
     failed: 'Die Modelle dieses Projekts konnten nicht geladen werden.',
-    openAria: '{name} im Modellbereich öffnen',
+    openAria: 'Modell {name} öffnen',
   },
   view: {
     tools: 'Messen, schneiden und anmerken',

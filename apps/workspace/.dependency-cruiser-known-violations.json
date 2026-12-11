@@ -482,23 +482,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-compliance-card.tsx",
-    "to": "ui/features/bim/lib/model-link.ts",
-    "unresolvedTo": "@/features/bim/lib/model-link",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
     "to": "ui/features/bim/hooks/use-bim-model.ts",
     "unresolvedTo": "@/features/bim/hooks/use-bim-model",
@@ -519,23 +502,6 @@
     "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
     "to": "ui/features/bim/lib/model-index.ts",
     "unresolvedTo": "@/features/bim/lib/model-index",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
-    "to": "ui/features/bim/lib/model-link.ts",
-    "unresolvedTo": "@/features/bim/lib/model-link",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -602,60 +568,9 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-element-card.tsx",
-    "to": "ui/features/bim/lib/model-link.ts",
-    "unresolvedTo": "@/features/bim/lib/model-link",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-schedule-card.tsx",
-    "to": "ui/features/bim/lib/model-link.ts",
-    "unresolvedTo": "@/features/bim/lib/model-link",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/IfcModelPickerCard.tsx",
     "to": "ui/features/bim/hooks/use-bim-model.ts",
     "unresolvedTo": "@/features/bim/hooks/use-bim-model",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/IfcModelPickerCard.tsx",
-    "to": "ui/features/bim/lib/model-link.ts",
-    "unresolvedTo": "@/features/bim/lib/model-link",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

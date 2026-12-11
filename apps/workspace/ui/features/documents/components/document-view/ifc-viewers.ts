@@ -1,7 +1,7 @@
 import dynamic from 'next/dynamic'
 
 export const ModelView = dynamic(
-  () => import('@/features/bim/model-view').then((module) => module.ModelView),
+  () => import('@/features/bim/model-view-well').then((module) => module.ModelView),
   { ssr: false }
 )
 

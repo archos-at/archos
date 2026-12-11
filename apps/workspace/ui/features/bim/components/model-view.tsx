@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import {
   Camera,
   Eye,
@@ -56,7 +56,7 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
 }
 
 function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Element {
-  const { lookup, marks, measureLabels, models, model: shown, setHover, source, stageAnnouncement, viewport } = model
+  const { hoverStore, lookup, marks, measureLabels, models, model: shown, source, stageAnnouncement, viewport } = model
   const newest = viewport.measure.measurements.at(-1)
   return (
     <>
@@ -75,26 +75,32 @@ function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Elemen
         source={source}
         viewport={viewport}
         bridge={marks.bridge}
-        canvasOverride={{ ...marks.canvasOverride, onHover: setHover }}
+        canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set }}
       />
     </>
   )
 }
 
 function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element | null {
-  const { hover, marks, propertiesOpen, selected, stageWarning, t, toolTab, viewport } = model
+  const { hoverStore, marks, propertiesOpen, selected, stageWarning, t, toolTab, viewport } = model
+  const hovered = useSyncExternalStore(hoverStore.subscribe, hoverStore.element, hoverStore.element)
   const [pillAt, setPillAt] = useState<{ x: number; y: number } | null>(null)
-  const lastHover = useRef(hover)
-  useEffect(() => {
-    if (hover) lastHover.current = hover
-  }, [hover])
   const selectedId = selected?.globalId ?? null
   useEffect(() => {
-    const at = lastHover.current
-    setPillAt(selectedId && at && at.element.globalId === selectedId ? { x: at.x, y: at.y } : null)
-  }, [selectedId])
+    const last = hoverStore.last()
+    setPillAt(selectedId && last && last.element.globalId === selectedId ? { x: last.x, y: last.y } : null)
+  }, [selectedId, hoverStore])
 
-  const resting = hover && hover.element.globalId !== selectedId && !viewport.measure.active ? hover : null
+  const resting = hovered && hovered.globalId !== selectedId && !viewport.measure.active ? hovered : null
+  const tooltip = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    if (!resting) return
+    const place = (at: { x: number; y: number } | null): void => {
+      if (at && tooltip.current) tooltip.current.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, 1rem)`
+    }
+    place(hoverStore.last())
+    return hoverStore.follow(place)
+  }, [resting, hoverStore])
   const offered = selected && !propertiesOpen && !marks.open && !toolTab ? selected : null
   return (
     <>
@@ -120,13 +126,13 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
       )}
       {resting && (
         <span
+          ref={tooltip}
           role="tooltip"
           data-testid="model-element-name"
-          className="bg-foreground text-background pointer-events-none absolute z-20 max-w-[16rem] -translate-x-1/2 translate-y-4 rounded-control px-2 py-1 text-xs whitespace-nowrap shadow-md"
-          style={{ left: resting.x, top: resting.y }}
+          className="bg-foreground text-background pointer-events-none absolute top-0 left-0 z-20 max-w-[16rem] rounded-control px-2 py-1 text-xs whitespace-nowrap shadow-md will-change-transform"
         >
-          {elementName(resting.element)}
-          {!narrow && resting.element.storeyName ? ` · ${resting.element.storeyName}` : ''}
+          {elementName(resting)}
+          {!narrow && resting.storeyName ? ` · ${resting.storeyName}` : ''}
         </span>
       )}
       {offered && (
@@ -360,10 +366,12 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
                 <Camera className="size-3.5" aria-hidden />
                 {captureFailed ? t('viewer.capture.failed') : t('viewer.capture.action')}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={model.copyViewLink} data-attr="model-copy-link">
-                <Link2 className="size-3.5" aria-hidden />
-                {copyFailed ? t('link.failed') : copied ? t('link.copied') : t('link.copy')}
-              </DropdownMenuItem>
+              {model.copyViewLink && (
+                <DropdownMenuItem onSelect={model.copyViewLink} data-attr="model-copy-link">
+                  <Link2 className="size-3.5" aria-hidden />
+                  {copyFailed ? t('link.failed') : copied ? t('link.copied') : t('link.copy')}
+                </DropdownMenuItem>
+              )}
             </>
           }
         />
@@ -399,9 +407,7 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
         onShowElements={(globalIds, status = 'fail') =>
           model.setView({ element: globalIds[0], highlights: [{ status, globalIds }], xray: true })
         }
-        onOpenModel={(filename) =>
-          model.setView({ model: filename, element: undefined, highlights: undefined, xray: undefined })
-        }
+        onOpenModel={model.openOtherModel}
       />
     )
   }

@@ -79,6 +79,12 @@ panel still carries the five tabs below, so no tool of the old model page is
 gone. Beside the chat a tool takes the pane and Details closes, so the panel
 has room; Esc or its own **✕** brings the building back.
 
+The view shows one model, the file you opened. The model page's list of a
+project's models is gone with the page: to switch models, open the other
+`.ifc` in the **Ablage**. A tool that names another model, such as a step in
+**Revisionen**, opens that model as its own file in the same view, so the
+header, the Details and a copied link always belong to the model on screen.
+
 While the model is still being read the view says so, and a file whose
 extraction failed says that instead: the two are never the same message.
 
@@ -315,11 +321,17 @@ a support message can quote it.
 
 Which model, which tab, which storey, which element, what is highlighted,
 whether x-ray is on — and the camera direction, the projection and the cut
-height — make up the view, and a copied link carries it. A model card in an
-answer opens the model beside the chat at the view the card shows. Measurements and anything you have
-hidden do not: those are working notes taken while reading, and a link that
-arrives with three components silently missing is a link whose recipient is
-looking at a different building from the one they think they are.
+height — make up the view, and a copied link carries it. Measurements and
+anything you have hidden do not: those are working notes taken while reading,
+and a link that arrives with three components silently missing is a link whose
+recipient is looking at a different building from the one they think they are.
+
+**Ansicht kopieren** is offered only where a link can open the model again: in
+a project's **Ablage** and in the Bürobibliothek, not for a file in a chat or on
+your own shelf. Every model card in an answer (the model, one element, a
+Raumbuch, a requirement check, a comparison, the list of models) opens the
+model beside the chat at the view the card shows; with Ctrl or ⌘ it opens the
+Ablage in a new tab instead.
 
 *"Schnitt bei +2,60 m, Blick nach Norden, diese drei Wände markiert"* is
 something you send, not something you talk someone through. **Ansicht kopieren**
