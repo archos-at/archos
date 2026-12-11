@@ -89,7 +89,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
         peek.engaged && (
           <CitationSheet
             peek={peek}
-            number={number}
+            title={ref.document.title}
             onReturnFocus={() => {
               returningFocus.current = true
               peek.anchorRef.current?.focus({ preventScroll: true })
@@ -155,10 +155,10 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
 
 const CitationSheet: FC<{
   peek: HoverPopover
-  number: number
+  title: string
   onReturnFocus: () => void
   children: ReactNode
-}> = ({ peek, number, onReturnFocus, children }) => {
+}> = ({ peek, title, onReturnFocus, children }) => {
   const t = useTranslations(chatCopy)
   const tCommon = useTranslations(commonCopy)
   return (
@@ -168,14 +168,14 @@ const CitationSheet: FC<{
         closeLabel={tCommon('actions.close')}
         onInteractOutside={peek.contentProps.onInteractOutside}
         data-citation-sheet=""
-        className="max-h-[82dvh] gap-3 rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5"
+        className="max-h-[82dvh] gap-3 overflow-hidden rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           onReturnFocus()
         }}
       >
         <SheetHeader className="pr-11">
-          <SheetTitle className="text-sm">{t('citationPeek.sheetTitle', { number })}</SheetTitle>
+          <SheetTitle className="break-words text-sm">{title}</SheetTitle>
           <SheetDescription className="sr-only">{t('citationPeek.sheetDescription')}</SheetDescription>
         </SheetHeader>
         {children}

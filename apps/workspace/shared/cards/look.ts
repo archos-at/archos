@@ -6,5 +6,15 @@ export const lookItemShown = (origin: LookItem['origin']): boolean => origin ===
 
 export const looksAtNothing = (card: AnswerCard | undefined): boolean => card?.type === 'look' && card.items.length === 0
 
-export const lookItemColor = (shelf: 'stored' | 'base' | undefined, origin: LookItem['origin']): string =>
-  lookItemShown(origin) ? 'var(--paper-ink)' : `var(--source-${shelf === 'base' ? 'law' : 'project'})`
+export const EVIDENCE_INK = 'var(--evidence-ink)'
+
+const PLACE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+/** An answer that wrote no place of its own keeps the spots it showed while it answered, lettered in order. */
+export function shownSpotLetters(items: readonly { origin?: unknown; frame?: unknown }[]): (string | null)[] {
+  if (items.some((item) => item.origin === 'answer')) return items.map(() => null)
+  let next = 0
+  return items.map((item) =>
+    item.origin === 'reference' && (item.frame ?? 'page') === 'page' ? (PLACE_LETTERS[next++] ?? null) : null
+  )
+}

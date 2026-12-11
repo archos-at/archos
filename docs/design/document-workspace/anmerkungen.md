@@ -37,7 +37,8 @@ answer, and „Anmerkung“ on a change card. The draft is one text field:
 > Sie → Anna Berger · einarbeiten · **[Setzen]**
 
 - The first @ names the holder, and the line under the field says so before
-  setting. With no @, the raiser holds it.
+  setting. With no @, the raiser holds it, and the line names them once,
+  „Sie · einarbeiten“, never „Sie → Sie“.
 - Later @mentions in the text are told, as mentions are today.
 - The draft sends the `versionId` of the Fassung on screen. The server stores
   the Anmerkung on that Fassung, and when a newer one is current, carries it at
@@ -112,7 +113,8 @@ composer says „geht an Tom Fischer“ before sending. This replaces the „Bei
 picker. Until that reply is built, an open card hands it on through one press,
 „Weitergeben“, and names the holder once, in the line under its number;
 „Weitergeben“ also lists the holder with an ✕ that takes it from them. The
-reply field asks the agent by its @ word, „@{productName}“. The card no longer
+reply field asks the agent by its @ word, „@{productName}“, read as a choice: a „+“
+before it while the agent is out of the reply, a tick on the picked grey while it is in. The card no longer
 sets a Frist: one already set, or set in a Jour fixe's record or the pin menu
 of the Prüfansicht, shows as its date and can be cleared. „Nur Büro“ shows only
 while the round has guests, as a press with its chevron for whoever can change

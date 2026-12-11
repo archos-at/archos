@@ -113,12 +113,27 @@ describe('a citation marker under a finger', () => {
 
     const sheet = await screen.findByRole('dialog')
     expect(sheet).toHaveAttribute('data-citation-sheet')
-    expect(within(sheet).getByText('Source 1')).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { name: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023' })).toBeInTheDocument()
+    expect(within(sheet).queryByText('Source 1')).toBeNull()
     expect(within(sheet).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Close' })).toBeInTheDocument()
     const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
     expect(open).toHaveAttribute('data-citation-open')
     expect(popoverMounts.total).toBe(0)
+  })
+
+  test('keeps its actions on screen under a body that scrolls, however tall the page and passage', async () => {
+    const user = userEvent.setup()
+    renderAnswer()
+
+    await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
+
+    const sheet = await screen.findByRole('dialog')
+    const body = sheet.querySelector('[data-citation-body]')
+    const actions = sheet.querySelector('[data-citation-actions]')
+    expect(body?.className).toContain('overflow-y-auto')
+    expect(actions?.className).toContain('shrink-0')
+    expect(body?.contains(actions ?? null)).toBe(false)
   })
 
   test('offers „open at this passage“ in the one form the desk peek uses, among the other actions', async () => {
@@ -130,7 +145,10 @@ describe('a citation marker under a finger', () => {
     const sheet = await screen.findByRole('dialog')
     const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
     const copyLink = within(sheet).getByRole('button', { name: /Copy a link to this passage/i })
-    expect(open.parentElement).toBe(copyLink.parentElement)
+    const copyQuote = within(sheet).getByRole('button', { name: /Copy citation/i })
+    expect(open.closest('[data-citation-actions]')).toBe(copyLink.closest('[data-citation-actions]'))
+    expect(copyLink.parentElement).toBe(copyQuote.parentElement)
+    expect(copyLink.className).toBe(copyQuote.className)
     expect(open.className).not.toMatch(/\bw-full\b/)
   })
 
@@ -172,7 +190,7 @@ describe('a citation marker under a finger', () => {
     const prose = screen.getByText(/Zwei Fluchtwege sind erforderlich/)
 
     fireEvent.click(prose, { clientX: 130, clientY: 60 })
-    expect(within(await screen.findByRole('dialog')).getByText('Source 1')).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
   })
 
   test('declares its reach on the frame, and with it the 20px pill is a 44px target', async () => {
@@ -185,7 +203,7 @@ describe('a citation marker under a finger', () => {
 
     first.getBoundingClientRect = () => ({ left: 100, right: 118, top: 50, bottom: 76 }) as DOMRect
     fireEvent.click(screen.getByText(/Zwei Fluchtwege sind erforderlich/), { clientX: 118 + reach, clientY: 63 })
-    expect(within(await screen.findByRole('dialog')).getByText('Source 1')).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
   })
 
   test('names itself a source in the prose, a pill and never a bare digit, with no overlay that reaches over its neighbour', () => {

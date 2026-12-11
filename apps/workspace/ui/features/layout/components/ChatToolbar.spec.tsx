@@ -11,6 +11,12 @@ import {
 } from '@/features/chat/lib/conversation-on-server'
 
 let mockSharingState: ResourceSharingState | null = null
+let mockBesidePlan = false
+
+vi.mock('@/features/documents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/documents')>()),
+  useFilePeekBesideChat: () => mockBesidePlan,
+}))
 const mockUseSharing = vi.fn()
 
 vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
@@ -253,6 +259,7 @@ describe('ChatToolbar — sharing surfaces', () => {
     mockIsAuthenticated = true
     mockCurrentSessionId = 'session-1'
     mockSharingState = null
+    mockBesidePlan = false
   })
 
   test('shows nothing collaboration-related when the feature is off (default-deny)', () => {
@@ -307,7 +314,7 @@ describe('ChatToolbar — sharing surfaces', () => {
     expect(sharedAudience()).toEqual([])
   })
 
-  test('a chat the whole project reads says so by its glyph alone in a narrow column, named on hover; a phone keeps the word', () => {
+  test('a chat the whole project reads says so in a word at every width, never a lone glyph', () => {
     mockSharingState = { ...SHARED_STATE, visibility: 'project', entries: [SHARED_STATE.entries[0]] }
     render(
       <ChatToolbar
@@ -319,13 +326,46 @@ describe('ChatToolbar — sharing surfaces', () => {
     )
 
     const presses = sharedAudience()
-    const desktop = presses.find((press) => press.closest('[data-status-surface="desktop"]'))
-    const phone = presses.find((press) => press.closest('[data-status-surface="phone"]'))
-    if (!desktop || !phone) throw new Error('the audience stands on both surfaces')
-    expect(within(desktop).getByTestId('chat-audience-name')).toHaveClass('@max-sm/chat:sr-only')
-    expect(desktop).toHaveAttribute('title', 'Project')
-    expect(within(phone).getByTestId('chat-audience-name')).not.toHaveClass('@max-sm/chat:sr-only')
-    expect(phone).not.toHaveAttribute('title')
+    expect(presses.length).toBe(2)
+    for (const press of presses) {
+      expect(within(press).getByTestId('chat-audience-name')).toHaveTextContent('Project')
+      expect(within(press).getByTestId('chat-audience-name').className).not.toMatch(/sr-only/)
+      expect(press.className).not.toMatch(/w-7/)
+    }
+  })
+
+  test('beside a plan on a touch screen „Teilen“ is in the menu at every width, the state still a word', async () => {
+    mockSharingState = { ...SHARED_STATE, entries: [SHARED_STATE.entries[0]] }
+    mockBesidePlan = true
+    const user = userEvent.setup()
+    render(
+      <ChatToolbar
+        sessionTitle="My Session"
+        isCollaborationEnabled
+        conversationId="session-1"
+        currentUserId="u-me"
+      />,
+    )
+
+    expect(screen.getByTestId('share-open').className).toContain('pointer-coarse:hidden')
+    expect(screen.getByTestId('share-open-divider').className).toContain('pointer-coarse:hidden')
+    expect(screen.getByTestId('chat-audience-name')).toHaveTextContent('Only you')
+    await openThreadMenu(user)
+    expect(screen.getByTestId('share-button')).toBeInTheDocument()
+  })
+
+  test('away from a plan „Teilen“ keeps its press in the header on every device', () => {
+    mockSharingState = { ...SHARED_STATE, entries: [SHARED_STATE.entries[0]] }
+    render(
+      <ChatToolbar
+        sessionTitle="My Session"
+        isCollaborationEnabled
+        conversationId="session-1"
+        currentUserId="u-me"
+      />,
+    )
+
+    expect(screen.getByTestId('share-open').className).not.toContain('pointer-coarse:hidden')
   })
 
   test('„Only you“ and „Project“ are one press of one shape, and each says who reads in a sentence on a click', async () => {

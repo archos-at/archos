@@ -55,7 +55,7 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
   return (
     <header
       data-testid="document-view-header"
-      className="flex min-h-12 shrink-0 items-center gap-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-sm:gap-1 @max-sm:pr-2 @max-sm:pl-3 @max-xs:gap-0.5 @max-xs:pr-1"
+      className="flex min-h-12 shrink-0 items-center gap-3 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-sm:pr-2 @max-sm:pl-3 @max-xs:pr-1 pointer-coarse:@max-sm:gap-1.5"
     >
       <div data-testid="document-view-title" className="flex min-w-20 flex-1 items-center gap-1.5 @max-sm:min-w-12">
         {onPage && placeLabel && onClose && (

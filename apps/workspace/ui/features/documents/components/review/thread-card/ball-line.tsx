@@ -73,11 +73,12 @@ export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | nul
       </span>
     )
   }
+  const keeps = to !== null && to.userId !== null && to.userId === from.userId
   return (
     <p className="text-foreground mt-2 flex min-w-0 items-center gap-1.5 text-xs font-medium" data-testid="thread-ball">
       {side(from)}
-      <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-label={t('review.ball.to')} />
-      {to ? side(to) : <span className="text-muted-foreground">{ask === 'decide' ? t('review.ball.office') : t('review.ball.nobody')}</span>}
+      {!keeps && <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-label={t('review.ball.to')} />}
+      {keeps ? null : to ? side(to) : <span className="text-muted-foreground">{ask === 'decide' ? t('review.ball.office') : t('review.ball.nobody')}</span>}
       <span className="text-muted-foreground font-normal">{` · ${t(`review.ball.ask.${ask}`)}`}</span>
     </p>
   )

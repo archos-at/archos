@@ -509,8 +509,8 @@ ends a line (`answer-footer.tsx`). Beside a plan at 301px the row ran past the
 seam (QA, 2026-12-11).
 
 **A list under a field is a popover, not a child.** The review's @ list is
-portaled (`composer.tsx`): it hangs from the draft card at the card's width,
-flips above when there is no room below, scrolls inside the room it has
+portaled (`composer.tsx`): it hangs from the draft card at the card's x and width,
+which it keeps at the screen's edge (no side collision padding), flips above when there is no room below, scrolls inside the room it has
 (`--radix-popover-content-available-height`), and keeps focus in the field. As
 a child of the card it covered „Setzen“, ran past the screen's bottom and
 scrolled the typed line away.

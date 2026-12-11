@@ -142,7 +142,8 @@ describe('mentioning a colleague on a mark', () => {
     expect(screen.getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual([
       'user_anna',
     ])
-    expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*You · fix/)
+    expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You · fix$/)
+    expect(within(within(draft).getByTestId('thread-ball')).getAllByText('You')).toHaveLength(1)
     await userEvent.click(pickerOption('user_anna'))
     expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*Anna Berger · fix/)
     await userEvent.type(box, 'Brüstung prüfen{Enter}')

@@ -1,0 +1,13 @@
+---
+# area: answers
+# date: 2026-12-11
+fixes:
+  - >
+    An answer that says a spot is marked on the plan now leaves it there as a lettered place, also when ARCHOS only pointed at it while answering. The places a source was read at, in the preview and in older crops, are drawn in the same ink as the plan's letters instead of green.
+  - >
+    The source sheet on a touch screen is titled with the source's name and keeps its actions on screen under a long passage. A picked thumb under an answer turns grey instead of a solid black square, and the answer has no grey boxes inside it.
+improvements:
+  - >
+    „Temporär“ stands beside the glasses in the composer whether the chat is temporary or not. Beside a plan on a tablet, „Teilen“ is always in the chat's „…“ menu, and who reads the chat is a word, never a lone icon.
+  - >
+    The share dialog has white fields on one even spacing and says „Gespeichert · für alle im Projekt sichtbar“ after a change. In an Anmerkung's draft, the @ list keeps the draft's edge, an empty draft reads „Sie · einarbeiten“, and „@ARCHOS“ shows a „+“ or a tick.
