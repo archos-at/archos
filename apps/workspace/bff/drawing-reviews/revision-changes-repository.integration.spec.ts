@@ -86,8 +86,8 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
     ids.comparison = first(
       await inOrg(() =>
         db.execute<{ id: string }>(sql`
-          insert into revision_comparisons (organization_id, document_id, older_document_id, page, state)
-          values (${ORG}, ${ids.document}::uuid, ${ids.document}::uuid, 1, 'aligned') returning id`)
+          insert into revision_comparisons (organization_id, document_id, older_document_id, page, state, aligned_by, matrix)
+          values (${ORG}, ${ids.document}::uuid, ${ids.document}::uuid, 1, 'aligned', 'texts', '[1, 0, 0, 1, 0, 0]'::jsonb) returning id`)
       )
     )
     const [asked] = await marks.insertDocumentAnnotations({
