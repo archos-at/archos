@@ -1,10 +1,12 @@
 import type { ChangedFigure, RevisionChangeKind, ShareBox } from '@/lib/db/schema/revision-changes'
+import { changeKindOf, itemBoxOf } from '@/lib/drawing-reviews/change-items'
 import type { ChangeFacts } from './item-facts'
 import type { KeptReading, PagePoint } from './measure-shapes'
 import { MAX_ANNOTATION_BODY } from './types'
 
 const MIN_SHARE = 0.01
 const MAX_WORDS = 400
+const SAME_PLACE = 1e-6
 
 export interface PlacedRow {
   shape: string
@@ -72,11 +74,26 @@ export function movedChange(row: ChangeRow): MovedChange | null {
   }
 }
 
+export interface EngineFound {
+  newerBox: ShareBox
+  move: object | null
+  figures: readonly unknown[]
+}
+
+/** The engine's change at an item's place is the item's own when the item was written from it: its kind and its box. */
+export function foundTheItem(found: EngineFound, row: ChangeRow): boolean {
+  if (!row.change?.kind || row.w === null || row.h === null) return false
+  if (changeKindOf({ move: found.move, change: { figures: found.figures } }) !== row.change.kind) return false
+  const box = itemBoxOf(found.newerBox)
+  return [box.x - row.x, box.y - row.y, box.w - row.w, box.h - row.h].every((gap) => Math.abs(gap) < SAME_PLACE)
+}
+
 export function measuredText(mark: { body: string; reading: KeptReading | null }, shapeWord: string, locale: string): string {
   if (!mark.reading) return mark.body
   const figure = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(mark.reading.value)
   if (mark.body.includes(figure)) return mark.body
   const value = `${mark.reading.scaleState === 'verified' ? '' : '≈ '}${figure} ${mark.reading.unit === 'm2' ? 'm²' : 'm'}`
   const joint = mark.body === shapeWord ? ' ' : ': '
-  return `${mark.body.slice(0, MAX_ANNOTATION_BODY - value.length - joint.length)}${joint}${value}`
+  const text = `${mark.body}${joint}${value}`
+  return text.length > MAX_ANNOTATION_BODY ? mark.body : text
 }
