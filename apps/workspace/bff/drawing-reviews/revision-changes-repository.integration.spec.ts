@@ -1,0 +1,152 @@
+/**
+ * @vitest-environment node
+ *
+ * The changes the one engine found per page pair (migration 0316, ADR-0218) against a real Postgres through the
+ * restricted runtime role:
+ * TEST_DATABASE_URL=postgres://app_rw@host:port/app npx vitest run bff/drawing-reviews/revision-changes-repository.integration.spec.ts
+ */
+
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { RevisionChangeKind } from '@/lib/db/schema/revision-changes'
+import type { ChangeValues } from './revision-changes-repository'
+
+const url = process.env.TEST_DATABASE_URL
+const STAMP = Date.now()
+const ORG = `org_revision_changes_${STAMP}`
+const MIRIAM = `user_miriam_${STAMP}`
+
+describe('the revision changes suite is not silently skipped in CI', () => {
+  it('has a database to run against', () => {
+    if (!process.env.RLS_SUITE_REQUIRED) return
+    expect(url, 'TEST_DATABASE_URL is unset while RLS_SUITE_REQUIRED is set').toBeTruthy()
+  })
+})
+
+describe.skipIf(!url)('revision changes against live Postgres', () => {
+  let db: ReturnType<typeof import('@/lib/db').getDb>
+  let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
+  let repo: typeof import('./revision-changes-repository')
+  let marks: typeof import('@/lib/annotations/repository')
+  const ids = { project: '', document: '', comparison: '', annotation: '' }
+
+  const inOrg = <T>(run: () => PromiseLike<T>) => withTenant({ organizationId: ORG, userId: MIRIAM }, run)
+  const first = (rows: Iterable<{ id: unknown }>) => String(Array.from(rows)[0]?.id)
+
+  const change = (foundAt: number, x: number, kind: RevisionChangeKind = 'changed'): ChangeValues => ({
+    foundAt,
+    kind,
+    newerBox: { x, y: 0.5, w: 0.02, h: 0.02 },
+    olderBox: null,
+    figures: [],
+    guard: null,
+    area: null,
+    words: `Änderung bei ${x}`,
+    wordsBy: 'rule',
+    move: null,
+    inkBefore: [],
+  })
+
+  const save = (...changes: ChangeValues[]) => repo.saveChanges(ORG, ids.comparison, changes)
+  const listed = async () =>
+    (await repo.listChanges(ORG, [ids.comparison])).map((row) => [row.foundAt, row.newerBox.x, row.annotationId])
+
+  const linkFirst = () =>
+    inOrg(() =>
+      db.execute(sql`
+        update revision_changes set annotation_id = ${ids.annotation}::uuid
+        where comparison_id = ${ids.comparison}::uuid and found_at = 0`)
+    )
+
+  beforeAll(async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    const context = await import('@/lib/db/tenant-context')
+    withTenant = context.withTenant
+    withPlatformAccess = context.withPlatformAccess
+    db = (await import('@/lib/db')).getDb()
+    repo = await import('./revision-changes-repository')
+    marks = await import('@/lib/annotations/repository')
+    ids.project = first(
+      await inOrg(() =>
+        db.execute<{ id: string }>(sql`
+          insert into projects (organization_id, name, created_by, collection_name)
+          values (${ORG}, 'Nordbahnstrasse', ${MIRIAM}, ${`proj_revision_changes_${STAMP}`}) returning id`)
+      )
+    )
+    ids.document = first(
+      await inOrg(() =>
+        db.execute<{ id: string }>(sql`
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
+                                 status, screening_outcome)
+          values (${ORG}, ${ids.project}::uuid, 'project', 'A-102.pdf', gen_random_uuid(),
+                  ${`proj_revision_changes_${STAMP}`}, ${MIRIAM}, 'completed', 'clean') returning id`)
+      )
+    )
+    ids.comparison = first(
+      await inOrg(() =>
+        db.execute<{ id: string }>(sql`
+          insert into revision_comparisons (organization_id, document_id, older_document_id, page, state)
+          values (${ORG}, ${ids.document}::uuid, ${ids.document}::uuid, 1, 'aligned') returning id`)
+      )
+    )
+    const [asked] = await marks.insertDocumentAnnotations({
+      organizationId: ORG,
+      documentId: ids.document,
+      versionId: null,
+      authorKind: 'person',
+      createdBy: MIRIAM,
+      marks: [
+        {
+          page: 1,
+          shape: 'point',
+          x: 0.1,
+          y: 0.5,
+          w: null,
+          h: null,
+          kind: 'defect',
+          body: 'Bad-Tür auf 90 cm verbreitern',
+          basis: null,
+          assigneeUserId: null,
+          dueOn: null,
+        },
+      ],
+    })
+    ids.annotation = asked.id
+  })
+
+  afterAll(async () => {
+    if (!db) return
+    await withPlatformAccess('test teardown', async () => {
+      await db.execute(sql`delete from revision_comparisons where organization_id = ${ORG}`)
+      await db.execute(sql`delete from projects where organization_id = ${ORG}`)
+    })
+    const { closeDb } = await import('@/lib/db')
+    await closeDb()
+  })
+
+  it('keeps nothing from a run before that found a change at a place this run left empty', async () => {
+    await save(change(0, 0.1), change(1, 0.2), change(2, 0.3))
+    await save(change(0, 0.1), change(2, 0.3))
+
+    expect(await listed()).toEqual([
+      [0, 0.1, null],
+      [2, 0.3, null],
+    ])
+  })
+
+  it('keeps a link on its change while the place holds that change, and drops it when another change took the place', async () => {
+    await save(change(0, 0.1))
+    await linkFirst()
+    await save(change(0, 0.1))
+    expect(await listed()).toEqual([[0, 0.1, ids.annotation]])
+
+    await save(change(0, 0.4))
+    expect(await listed()).toEqual([[0, 0.4, null]])
+
+    await save(change(0, 0.4, 'changed'))
+    await linkFirst()
+    await save(change(0, 0.4, 'moved'))
+    expect(await listed()).toEqual([[0, 0.4, null]])
+  })
+})

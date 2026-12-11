@@ -1,12 +1,9 @@
 import 'server-only'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { annotationNumberFloors } from '@/lib/db/schema/annotation-number-floors'
+import { floorOf } from '@/lib/db/schema/annotation-number-floors'
 import { documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { withTenant } from '@/lib/db/tenant-context'
-
-export const floorOf = (documentIds: readonly string[]) =>
-  sql`SELECT max(${annotationNumberFloors.floor}) FROM ${annotationNumberFloors} WHERE ${inArray(annotationNumberFloors.documentId, [...documentIds])}`
 
 /** The highest number any of these documents gave or kept as its floor, for a sheet whose revisions are separate files. */
 export async function sheetNumberFloor(organizationId: string, documentIds: readonly string[]): Promise<number> {

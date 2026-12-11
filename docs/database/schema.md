@@ -1789,9 +1789,11 @@ run, and a person can take the move back
 | `carry_place` | `text` | `placed`, `unchecked` or `sheet_gone` (`…_carry_place_known`) | where an arrival left the pin; null on a mark no arrival moved |
 | `carry_before` | `jsonb` | an object (`…_carry_before_shape`) | `{versionId, page, x, y, w, h}` before an in-place move, what „Rückgängig“ restores |
 | `carry_declined_to` | `uuid` | | the Fassung a person took the mark back from; the next arrival there leaves it |
+| `carry_undone` | `boolean` | not null, default false | a copy a person took back: dismissed, kept with its thread and its `carried_from_id`; `uniq_document_annotations_carried_from` now skips it, so its original may be carried again |
 
-The down drops the three columns and their checks; a carried mark stays where
-it went.
+The down unlinks the copies taken back (`carried_from_id` null), restores the
+unique index over every link, and drops the four columns and their checks; a
+carried mark stays where it went.
 
 ---
 

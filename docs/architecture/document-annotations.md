@@ -206,11 +206,14 @@ documentName}`, or null, named only to a reader who may open that document
 
 A PATCH with `undoCarry: true` (alone, like `carryToCurrent`) takes back the
 move a new Fassung made on arrival (below, „On arrival“): in place the mark
-returns to its Fassung and place; across, the linked mark is deleted and the
-original opened again. A mark no arrival moved is 422 `not-carried`, a linked
-mark someone answered or added a photo to 422 `answered`, and a colleague's
-move first 409. Every view carries `carryPlace` (`placed`, `unchecked`,
-`sheet_gone`, or null) and `canUndoCarry`.
+returns to its Fassung and place; across, the linked mark is set `dismissed`,
+closed by the person who pressed it, and the original opened again. Undo never
+deletes: the dismissed copy keeps its thread, its photos and its link back
+(`carry_undone`, so it no longer counts as the original's one carry, which may
+be carried again). A mark no arrival moved is 422 `not-carried`, and a
+colleague's move first 409. Every view carries `carryPlace` (`placed`,
+`unchecked`, `sheet_gone`, or null) and `canUndoCarry`, true on every open mark
+an arrival moved.
 
 The list answers `pilotiWakes`, whether the organization lets events wake
 the agent. A reply answers `{annotation, replyId, wake}` and a PATCH that
@@ -870,11 +873,12 @@ not write it carries nothing.
   pin: a mark of an earlier Fassung, or a carry that crosses a link made since,
   lands `unchecked`. A run for the points a person picked carries nothing; an
   unreadable or non-PDF pair carries everything `unchecked`.
-- **„Rückgängig“** (`undoCarry`, `carry-undo.ts`): in place the mark returns to
-  `carry_before`, its Fassung and place before the move; across the linked mark
-  goes and the original opens again, only while nobody answered on the newer
-  Fassung. Either way `carry_declined_to` names the Fassung it left, so the next
-  comparison does not take it again.
+- **„Rückgängig“** (`undoCarry`, `carry-undo.ts`): a carry can always be
+  undone, and undo never deletes. In place the mark returns to `carry_before`,
+  its Fassung and place before the move; across the linked mark is dismissed in
+  the name of the person who pressed it, with its thread and photos, and the
+  original opens again. Either way `carry_declined_to` names the Fassung it
+  left, so the next comparison does not take it again.
 - The comparison's verdict is counted, never shown: „sieht erledigt aus“ waits
   for its bar, and erledigt stays a person's press.
 
@@ -2145,7 +2149,9 @@ one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
    record, a carry, a holder, a date, a mention, a delegation, or a share with
    named guests) becomes an open `defect` with the change's words as its text,
    accepted by the person the comparison ran for; it keeps `found_in` and drops
-   `found_at`, which only a change item carries.
+   `found_at`, which only a change item carries. A discussed one it cannot copy
+   (its comparison is gone, or another item holds its place) stays a `change`
+   row untouched (`changes_left_discussed`) until the contract decides it.
 3. It turns an open or proposed measurement or kept room, and a closed one
    somebody discussed, into a region at its points' box, grown to at least 1 %
    of the page each way, with its value in the text („Strecke 3,52 m“,
@@ -2153,8 +2159,9 @@ one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
 4. It leaves any row the agent is working on (a queued or started wake) for a
    later run.
 
-It is idempotent: a second run finds nothing, and every run prints its counts
-and sends one `annotations_migrated` per organization. It exits 1 while a row
+It is idempotent: a second run moves nothing and counts again only the change
+items it could not place (`changes_unplaced`, `changes_left_discussed`). Every
+run prints its counts and sends one `annotations_migrated` per organization. It exits 1 while a row
 failed or waits on a wake. The contract (deleting what nobody discussed,
 dropping the change and measurement columns) is a later release the owner holds.
 

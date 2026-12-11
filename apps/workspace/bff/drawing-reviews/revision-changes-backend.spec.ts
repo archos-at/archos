@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend.test' }))
 vi.mock('@/lib/internal-auth', () => ({ internalServiceHeaders: () => ({ 'x-internal-service-token': 'token' }) }))
 
+import { MAX_CHANGES_PER_PAGE } from '@/lib/db/schema/revision-changes'
 import { askedMarkOf, enginePageSchema, revisionChangesOf, SLICE_PAGES, type PickedPage } from './revision-changes-backend'
 
 const change = {
@@ -58,11 +59,22 @@ const input = {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('enginePageSchema', () => {
-  it('drops a change it cannot read and keeps the page, its declared block and its answers', () => {
-    const parsed = enginePageSchema.parse(page(1))
+  it('keeps a page whose changes all parse, with its declared block and its answers', () => {
+    const parsed = enginePageSchema.parse({ ...page(1), changes: [change] })
+    expect(parsed.state).toBe('aligned')
     expect(parsed.changes).toHaveLength(1)
     expect(parsed.declared?.index).toEqual({ before: 'C', after: 'D' })
     expect(parsed.answers[0].state).toBe('no_change_here')
+  })
+
+  it('fails a page listing more changes than a page holds, rather than keeping some of them', () => {
+    const many = Array.from({ length: MAX_CHANGES_PER_PAGE + 1 }, (_, found_at) => ({ ...change, found_at }))
+    expect(enginePageSchema.parse({ ...page(1), changes: many })).toMatchObject({ state: 'failed', changes: [] })
+  })
+
+  it('fails a page with a change it cannot read as unreadable and lists nothing from it', () => {
+    const parsed = enginePageSchema.parse(page(1))
+    expect(parsed).toMatchObject({ state: 'failed', reasons: [{ reason: 'unreadable' }], changes: [], answers: [], declared: null })
   })
 })
 
