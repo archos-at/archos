@@ -62,7 +62,7 @@ describe('mentioning a colleague on a mark', () => {
     const thread = await screen.findByTestId('review-thread')
     const box = within(thread).getByTestId('thread-reply')
     await userEvent.type(box, '@an')
-    await userEvent.click(await waitFor(() => pickerOption(thread, 'user_anna')))
+    await userEvent.click(await waitFor(() => pickerOption('user_anna')))
     expect(box).toHaveValue('@Anna Berger ')
     await userEvent.type(box, 'bitte die Breite prüfen{Enter}')
 
@@ -98,7 +98,7 @@ describe('mentioning a colleague on a mark', () => {
     const box = within(thread).getByTestId('thread-reply')
 
     await userEvent.type(box, '@Max')
-    expect(await within(thread).findByTestId('mention-no-results-hint')).toHaveTextContent(
+    expect(await screen.findByTestId('mention-no-results-hint')).toHaveTextContent(
       'You can mention anyone who can open this document.'
     )
     await userEvent.type(box, ' schau mal{Enter}')
@@ -106,7 +106,7 @@ describe('mentioning a colleague on a mark', () => {
     expect(within(screen.getByTestId('review-thread')).queryByTestId('mention-chip')).toBeNull()
 
     await userEvent.type(box, '@an')
-    await userEvent.click(await waitFor(() => pickerOption(thread, 'user_anna')))
+    await userEvent.click(await waitFor(() => pickerOption('user_anna')))
     await userEvent.type(box, 'bitte{Enter}')
     await waitFor(() => expect(replies[1]).toEqual({ body: '@Anna Berger bitte', mentions: [ANNA_MENTION] }))
     expect(await within(screen.getByTestId('review-thread')).findByTestId('thread-reply-untold')).toHaveTextContent(
@@ -138,12 +138,12 @@ describe('mentioning a colleague on a mark', () => {
     const draft = await screen.findByTestId('review-draft')
     const box = within(draft).getByTestId('review-draft-body')
     await userEvent.type(box, '@')
-    await waitFor(() => pickerOption(draft, 'user_anna'))
-    expect(within(draft).getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual([
+    await waitFor(() => pickerOption('user_anna'))
+    expect(screen.getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual([
       'user_anna',
     ])
     expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*You · fix/)
-    await userEvent.click(pickerOption(draft, 'user_anna'))
+    await userEvent.click(pickerOption('user_anna'))
     expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*Anna Berger · fix/)
     await userEvent.type(box, 'Brüstung prüfen{Enter}')
 
@@ -168,7 +168,7 @@ describe('mentioning a colleague on a mark', () => {
     const box = within(draft).getByTestId('review-draft-body')
     expect(box).toHaveAttribute('placeholder', 'What it is about')
     await userEvent.type(box, '@Ann')
-    expect(within(draft).queryByTestId('mention-picker')).toBeNull()
+    expect(screen.queryByTestId('mention-picker')).toBeNull()
     expect(asked).toEqual([])
   })
 
@@ -213,9 +213,9 @@ describe('mentioning a colleague on a mark', () => {
     const draft = await screen.findByTestId('review-draft')
     const box = within(draft).getByTestId('review-draft-body')
     await userEvent.type(box, '@')
-    await waitFor(() => pickerOption(draft, 'user_anna'))
-    expect(within(draft).getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual(['user_anna'])
-    await userEvent.click(pickerOption(draft, 'user_anna'))
+    await waitFor(() => pickerOption('user_anna'))
+    expect(screen.getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual(['user_anna'])
+    await userEvent.click(pickerOption('user_anna'))
     expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*Anna Berger · fix/)
     expect(asked).toEqual([])
   })
@@ -252,13 +252,13 @@ describe('mentioning a colleague on a mark', () => {
     server.use(http.get('/api/assignments/:type/:id/candidates', () => HttpResponse.json({ candidates: [wien, graz] })))
     const sent = serveReplies()
     render(<Harness transport={scriptedRoom().transport} />)
-    const { thread, box } = await openThread()
+    const { box } = await openThread()
 
     await userEvent.type(box, '@an')
-    await userEvent.click(await waitFor(() => pickerOption(thread, 'user_wien')))
+    await userEvent.click(await waitFor(() => pickerOption('user_wien')))
     await userEvent.clear(box)
     await userEvent.type(box, '@an')
-    await userEvent.click(await waitFor(() => pickerOption(thread, 'user_graz')))
+    await userEvent.click(await waitFor(() => pickerOption('user_graz')))
     await userEvent.type(box, 'bitte{Enter}')
 
     await waitFor(() =>
@@ -276,11 +276,11 @@ describe('mentioning a colleague on a mark', () => {
     )
     const sent = serveReplies()
     render(<Harness transport={scriptedRoom().transport} />)
-    const { thread, box } = await openThread()
+    const { box } = await openThread()
 
     await userEvent.type(box, '@Le')
     await waitFor(() =>
-      expect(within(thread).getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual([
+      expect(screen.getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual([
         'user_lena',
         'user_anna',
         'user_jakob',
@@ -314,7 +314,7 @@ describe('mentioning a colleague on a mark', () => {
     const { thread, box } = await openThread()
 
     await userEvent.type(box, '@')
-    await userEvent.click(await waitFor(() => pickerOption(thread, 'user_0')))
+    await userEvent.click(await waitFor(() => pickerOption('user_0')))
     await userEvent.type(box, 'bitte{Enter}')
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(await within(thread).findByText('Too many mentions. Please wait a few minutes.')).toBeInTheDocument()
@@ -322,7 +322,7 @@ describe('mentioning a colleague on a mark', () => {
     await userEvent.clear(box)
     for (const person of many) {
       await userEvent.type(box, '@')
-      await userEvent.click(await waitFor(() => pickerOption(thread, person.userId)))
+      await userEvent.click(await waitFor(() => pickerOption(person.userId)))
     }
     await userEvent.type(box, '{Enter}')
     expect(await within(thread).findByText('Mention at most 10 people at once.')).toBeInTheDocument()
@@ -341,15 +341,15 @@ describe('mentioning a colleague on a mark', () => {
       })
     )
     render(<Harness transport={scriptedRoom().transport} />)
-    const { thread, box } = await openThread()
+    const { box } = await openThread()
 
     await userEvent.type(box, '@an')
-    expect(await within(thread).findByTestId('mention-picker-notice')).toHaveTextContent(
+    expect(await screen.findByTestId('mention-picker-notice')).toHaveTextContent(
       'Could not load the people. Type "@" again.'
     )
     await userEvent.type(box, ' @an')
-    await waitFor(() => pickerOption(thread, 'user_anna'))
-    expect(within(thread).queryByTestId('mention-picker-notice')).toBeNull()
+    await waitFor(() => pickerOption('user_anna'))
+    expect(screen.queryByTestId('mention-picker-notice')).toBeNull()
     expect(asked).toBe(2)
   })
 

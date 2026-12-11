@@ -992,7 +992,8 @@ item), each Anmerkung's card records what was decided, and the header says who
 is there.
 
 **Beside a conversation** the document starts at 320 px; a drawing starts at
-480 px, so there is room to measure. Drag the edge between 280 px and 960 px; the
+480 px, so there is room to measure, unless that would leave the conversation
+narrower than 360 px. Drag the edge between 280 px and 960 px; the
 width is kept for next time. ⤢ opens the document as a page, and closing that
 page brings it back beside the conversation. On a phone there is no measuring:
 everything else of a drawing stays.

@@ -21,6 +21,7 @@ import { STATUS_FIELDS } from '../lib/document-status-reads'
 import { peekHasRoom } from '../lib/peek-room'
 import {
   defaultPeekWidth,
+  FILE_PEEK_CHAT_MIN,
   FILE_PEEK_WIDTH_MAX,
   FILE_PEEK_WIDTH_MIN,
   useFilePreviewStore,
@@ -328,6 +329,7 @@ function FilePreviewSplit({
       width={peekWidth}
       minWidth={FILE_PEEK_WIDTH_MIN}
       maxWidth={FILE_PEEK_WIDTH_MAX}
+      pageFloor={FILE_PEEK_CHAT_MIN}
       defaultWidth={defaultPeekWidth}
       onWidthChange={setPeekWidth}
       onDismiss={hide}

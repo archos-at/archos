@@ -1,4 +1,4 @@
-import { act, render, screen } from '@/test-utils'
+import { act, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ResourceSharingState } from '@/lib/sharing/types'
@@ -302,6 +302,27 @@ describe('ChatToolbar — sharing surfaces', () => {
 
     expect(screen.getAllByTestId('participant-strip').length).toBeGreaterThan(0)
     expect(screen.queryByTestId('access-chip')).not.toBeInTheDocument()
+  })
+
+  test('a chat the whole project reads says so by its glyph alone in a narrow column, named on hover; a phone keeps the word', () => {
+    mockSharingState = { ...SHARED_STATE, visibility: 'project', entries: [SHARED_STATE.entries[0]] }
+    render(
+      <ChatToolbar
+        sessionTitle="My Session"
+        isCollaborationEnabled
+        conversationId="session-1"
+        currentUserId="u-me"
+      />,
+    )
+
+    const chips = screen.getAllByTestId('access-chip')
+    const desktop = chips.find((chip) => chip.closest('[data-status-surface="desktop"]'))
+    const phone = chips.find((chip) => chip.closest('[data-status-surface="phone"]'))
+    if (!desktop || !phone) throw new Error('the chip stands on both surfaces')
+    expect(within(desktop).getByTestId('access-chip-label')).toHaveClass('@max-sm/chat:hidden')
+    expect(desktop).toHaveAttribute('title', 'Project')
+    expect(within(phone).getByTestId('access-chip-label')).not.toHaveClass('@max-sm/chat:hidden')
+    expect(phone).not.toHaveAttribute('title')
   })
 
   test('a chat shared with the whole project shows faces too, three and a plus for the rest', () => {

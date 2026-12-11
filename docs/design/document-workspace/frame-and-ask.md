@@ -105,8 +105,10 @@ No other banner, and nothing appears while the person works.
 `reader` and `sideways` checks: what opens (Details, a thread, the room table)
 sits at the side when wide and comes up from the bottom when narrow. The
 sidebar starts at 320 px (`file-preview-store.ts`), goes down to 280 and up to
-960; a drawing opens it wider. Dragging the edge between chat and view gives the
-plan more or less room, and that is all.
+960; a drawing opens it wider, but only as far as the chat keeps 360 px
+(`FILE_PEEK_CHAT_MIN`): on a tablet the 480 px of a drawing left the chat
+270 px. Dragging the edge between chat and view gives the plan more or less
+room, and that is all.
 
 **Device.** One rule: a phone has no Messen. Everything else stays: reading,
 zoom, pins, Anmerkung and asking; the bar reads „Anmerkung · Fragen“. A tablet

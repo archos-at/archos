@@ -19,6 +19,7 @@ export const FILE_PEEK_WIDTH_MIN = 280
 export const FILE_PEEK_WIDTH_MAX = 960
 export const FILE_PEEK_WIDTH_DEFAULT = 320
 export const FILE_PEEK_WIDTH_DRAWING = 480
+export const FILE_PEEK_CHAT_MIN = 360
 
 const FILE_PEEK_LANDSCAPE_SHARE = 0.45
 

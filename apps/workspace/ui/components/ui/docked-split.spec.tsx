@@ -170,6 +170,28 @@ describe('DockedSplit with the real panel library', () => {
     expect(widthOf('file-ask-page')).toBe(1440)
   })
 
+  it('opens a drawing only as wide as leaves the page its floor: 392px beside a 360px chat on a tablet beside the rail', () => {
+    rootWidths.set('file-ask', 752)
+    const beside = (open: boolean): DockedSplitProps => ({ ...filePeek(open), width: 480, pageFloor: 360 })
+    const { rerender } = render(<DockedSplit {...beside(false)} />)
+    deliverResizes()
+
+    rerender(<DockedSplit {...beside(true)} />)
+    expect(widthOf('file-ask-panel')).toBe(392)
+    expect(widthOf('file-ask-page')).toBe(360)
+  })
+
+  it('opens at the reader’s width where the page keeps its floor anyway', () => {
+    rootWidths.set('file-ask', 1168)
+    const beside = (open: boolean): DockedSplitProps => ({ ...filePeek(open), width: 480, pageFloor: 360 })
+    const { rerender } = render(<DockedSplit {...beside(false)} />)
+    deliverResizes()
+
+    rerender(<DockedSplit {...beside(true)} />)
+    expect(widthOf('file-ask-panel')).toBe(480)
+    expect(widthOf('file-ask-page')).toBe(688)
+  })
+
   it('opens at the reader’s width when it mounts open', () => {
     rootWidths.set('start-dock', 1440)
     render(<Shell peekOpen />)

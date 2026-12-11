@@ -37,6 +37,7 @@ export function DraftCard({
   const [written, setWritten] = useState(Boolean(draft.body?.trim()))
   const [edited, setEdited] = useState(false)
   const composer = useRef<ComposerHandle | null>(null)
+  const card = useRef<HTMLDivElement | null>(null)
   const share = useShareMentioned()
   const { piloti } = review
   const answer = draft.answer ?? null
@@ -63,10 +64,11 @@ export function DraftCard({
   const self = raiser ? { userId: raiser, name: review.room.self?.name ?? '' } : null
   return (
     <ReviewCard placement={placement} testId="review-draft" label={t('review.draftCard')}>
-      <div className="px-4 pt-4 pb-3">
+      <div ref={card} className="px-4 pt-4 pb-3">
         <Composer
           bare
           autoFocus
+          pickerAnchor={card}
           initialBody={draft.body}
           handleRef={composer}
           onDraftChange={onDraftChange}

@@ -43,6 +43,8 @@ import { PhonePlaceOfShell } from '@/components/shell/phone-floating-bar'
 
 const MENU_FOCUS_GUARD_MS = 250
 
+const foldedAway = (element: HTMLElement | null): boolean => element !== null && getComputedStyle(element).display === 'none'
+
 const joins = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: motionQuick } as const
 
 interface ChatToolbarProps {
@@ -84,6 +86,8 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   )
   const sharing = useSharing('conversation', conversationId ?? null, isSharingReachable)
   const [isShareOpen, setIsShareOpen] = useState(false)
+  const shareOpenRef = useRef<HTMLButtonElement>(null)
+  const [shareInMenu, setShareInMenu] = useState(false)
   const sharingState = isSharingReachable ? sharing.state : null
   const canShare = Boolean(sharingState || (isSharingReachable && sharing.loadError))
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
@@ -177,7 +181,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
       {!isChatStarted && <PhonePlaceOfShell className="mx-auto self-center md:hidden" />}
       <div
         className={cn(
-          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)] sm:@max-sm/chat:max-w-[calc(100%-8rem)]',
+          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)] sm:@max-sm/chat:max-w-[calc(100%-6rem)] sm:@max-sm/chat:min-w-[8.5rem]',
           !isChatStarted && 'max-md:hidden sm:invisible'
         )}
         inert={!isChatStarted || undefined}
@@ -250,12 +254,20 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
               </nav>
 
               {(canRename || canShare || canDelete || isAuthenticated) && (
-                <DropdownMenu>
+                <DropdownMenu
+                  onOpenChange={(open) => {
+                    if (open) setShareInMenu(foldedAway(shareOpenRef.current))
+                  }}
+                >
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
                       size="sm"
-                      className={cn('size-11 shrink-0 rounded-[5px] px-0 sm:size-7', !(canRename || canDelete) && 'sm:hidden')}
+                      className={cn(
+                        'size-11 shrink-0 rounded-[5px] px-0 sm:size-7',
+                        !(canRename || canDelete) && 'sm:hidden',
+                        !(canRename || canDelete) && canShare && 'sm:@max-sm/chat:inline-flex'
+                      )}
                       aria-label={t('chatToolbar.moreActions')}
                       title={t('chatToolbar.moreActions')}
                       data-testid="thread-menu"
@@ -280,7 +292,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       </DropdownMenuItem>
                     )}
                     {canShare && (
-                      <DropdownMenuItem onSelect={() => setIsShareOpen(true)} className="sm:hidden" data-testid="share-button" data-attr="share-open">
+                      <DropdownMenuItem onSelect={() => setIsShareOpen(true)} className={shareInMenu ? undefined : 'sm:hidden'} data-testid="share-button" data-attr="share-open">
                         <Share2 className="size-4" aria-hidden="true" />
                         {tCollab('sharing.action')}
                       </DropdownMenuItem>
@@ -316,7 +328,10 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
           <motion.div
             key="people"
             {...joins}
-            className="pointer-events-auto flex min-h-12 shrink-0 items-center gap-0.5 rounded-surface border border-base bg-card/60 p-0.5 backdrop-blur supports-[backdrop-filter]:bg-card/50 max-sm:hidden sm:min-h-8"
+            className={cn(
+              'pointer-events-auto flex min-h-12 shrink-0 items-center gap-0.5 rounded-surface border border-base bg-card/60 p-0.5 backdrop-blur supports-[backdrop-filter]:bg-card/50 max-sm:hidden sm:min-h-8',
+              !(hasStatus || onlyReader) && '@max-sm/chat:hidden'
+            )}
             data-slot="chat-header-people"
           >
             <AnimatePresence initial={false}>
@@ -335,17 +350,17 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
             </AnimatePresence>
             {canShare && (
               <>
-                {(hasStatus || onlyReader) && <div aria-hidden="true" className="mr-1 h-4 w-px bg-border" />}
+                {(hasStatus || onlyReader) && <div aria-hidden="true" className="mr-1 h-4 w-px bg-border @max-sm/chat:hidden" data-testid="share-open-divider" />}
                 <Button
+                  ref={shareOpenRef}
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium @max-sm/chat:w-7 @max-sm/chat:px-0"
+                  className="h-7 gap-1.5 rounded-[5px] px-2 text-xs font-medium @max-sm/chat:hidden"
                   onClick={() => setIsShareOpen(true)}
-                  title={tCollab('sharing.action')}
                   data-testid="share-open"
                 >
                   <Share2 className="size-4" aria-hidden="true" />
-                  <span className="@max-sm/chat:sr-only" data-testid="share-open-name">{tCollab('sharing.action')}</span>
+                  {tCollab('sharing.action')}
                 </Button>
               </>
             )}
@@ -419,7 +434,7 @@ const ThreadStatus: FC<ThreadStatusProps> = ({
         />
       )}
       {showAccessChip && sharingState && (
-        <AccessChip visibility={sharingState.visibility} />
+        <AccessChip visibility={sharingState.visibility} labelClassName={surface === 'desktop' ? '@max-sm/chat:hidden' : undefined} />
       )}
     </div>
   )

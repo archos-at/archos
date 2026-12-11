@@ -74,6 +74,13 @@ describe('„As annotation" on an answer about a plan', () => {
     expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
   })
 
+  test('keeps its words on one line at a finger’s height, so a narrow chat wraps the row and never the press', async () => {
+    serve(200, { draft: draft() })
+    render(actions())
+
+    expect(await screen.findByRole('button', { name: 'As annotation' })).toHaveClass('whitespace-nowrap', 'pointer-coarse:h-11')
+  })
+
   test('asks for the spot when the answer names no place, the draft waiting for a click on the plan', async () => {
     serve(200, { draft: draft({ place: null }) })
     const user = userEvent.setup()

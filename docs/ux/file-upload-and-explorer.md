@@ -362,8 +362,9 @@ no measuring (`measuresOn`).
   (`view-status.tsx`): being read, failed, held. The last two carry „Details“.
 - **The dock opens a drawing wider.** 320 px by default, 280 to 960 px by hand,
   and a drawing (`isDrawingKind`: floor plan, section, site plan) at least
-  480 px (`peekWidthFor` in `stores/file-preview-store.ts`). The widening is
-  never stored as the reader's width.
+  480 px (`peekWidthFor` in `stores/file-preview-store.ts`), as far as the
+  chat keeps 360 px (`FILE_PEEK_CHAT_MIN`, `DockedSplit`'s `pageFloor`). The
+  widening is never stored as the reader's width.
 
 **Details are an inspector.** Inset grouped lists on the sunken rail, the shape
 of a macOS „Informationen" panel: a quiet label directly above each group, one
