@@ -142,11 +142,13 @@ describe('mentioning a colleague on a mark', () => {
     expect(within(draft).getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))).toEqual([
       'user_anna',
     ])
+    expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*You · fix/)
     await userEvent.click(pickerOption(draft, 'user_anna'))
+    expect(within(draft).getByTestId('thread-ball')).toHaveTextContent(/You.*Anna Berger · fix/)
     await userEvent.type(box, 'Brüstung prüfen{Enter}')
 
     await waitFor(() => expect(posted).toHaveLength(1))
-    expect(posted[0]).toMatchObject({ body: '@Anna Berger Brüstung prüfen', mentions: [ANNA_MENTION] })
+    expect(posted[0]).toMatchObject({ body: '@Anna Berger Brüstung prüfen', mentions: [ANNA_MENTION], assigneeUserId: 'user_anna' })
     const row = await screen.findByTestId('review-row')
     expect(within(row).getByTestId('mention-chip')).toHaveTextContent('@Anna Berger')
   })

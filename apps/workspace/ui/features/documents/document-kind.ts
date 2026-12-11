@@ -76,10 +76,16 @@ export function inferDocumentKind({ filename, contentType, tags }: DocumentKindI
 
 function scannedKindFromName(name: string): DocumentKind | null {
   if (/lageplan|bebauungsplan|fl(ä|ae)chenwidmung|site.?plan/.test(name)) return 'siteplan'
-  if (/schnitt|ansicht/.test(name)) return 'section'
+  if (/(?<!ab|durch)schnitt|ansicht/.test(name)) return 'section'
   if (/grundriss|grundriß|floor.?plan/.test(name)) return 'floorplan'
   if (/bescheid/.test(name)) return 'notice'
   return null
+}
+
+export function namedAsDrawing({ filename, tags }: Pick<DocumentKindInput, 'filename' | 'tags'>): boolean {
+  const tagged = (tags ?? []).map((tag) => TAG_KIND[tag.toLowerCase()]).find(Boolean)
+  const kind = tagged ?? scannedKindFromName(filename.toLowerCase())
+  return kind !== null && kind !== undefined && isDrawingKind(kind)
 }
 
 export function fileExtensionLabel(filename: string): string {

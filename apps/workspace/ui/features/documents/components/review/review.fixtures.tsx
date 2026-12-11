@@ -64,14 +64,14 @@ export const pickerOption = (scope: HTMLElement, targetId: string): HTMLElement 
   return row
 }
 
-export function scriptedRoom() {
+export function scriptedRoom(self = { userId: 'user_me', name: 'Miriam Hofer' }) {
   let deliver: ((frame: RoomFrame) => void) | null = null
   const posts: RoomPost[] = []
   const transport: RoomTransport = {
     connect({ onFrame, onOpen }) {
       deliver = onFrame
       onOpen()
-      onFrame({ kind: 'welcome', self: { userId: 'user_me', name: 'Miriam Hofer', kind: 'person' } })
+      onFrame({ kind: 'welcome', self: { ...self, kind: 'person' } })
       return () => {
         deliver = null
       }
@@ -152,7 +152,7 @@ export function Harness({
             renderAsk={(ask, { placement }) => <AgentAnswerCard review={review} ask={ask} placement={placement} />}
             renderThread={({ placement }) =>
               review.draft ? (
-                <DraftCard review={review} draft={review.draft} placement={placement} canPickAssignee={canPickAssignee} />
+                <DraftCard review={review} draft={review.draft} placement={placement} />
               ) : selected ? (
                 <ThreadCard review={review} annotation={selected} placement={placement} canPickAssignee={canPickAssignee} />
               ) : null

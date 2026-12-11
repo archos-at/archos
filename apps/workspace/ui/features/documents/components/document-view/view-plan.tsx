@@ -1,4 +1,4 @@
-import { useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -106,12 +106,16 @@ function PlanContent({
 function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
   const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
   const [viewPage, setViewPage] = useState(1)
+  const { setDetailsOpen } = state
+  const uncover = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
   const marks: PlanLayerProps = {
     review,
     documentName: actions.name,
     canPickAssignee: state.canCollaborate,
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
+    covered: state.detailsOpen && state.layout.width !== 'wide',
+    uncover,
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
     drawing: state.drawing,
@@ -145,7 +149,16 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
         pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
-        toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
+        toolbarLead={
+          meeting.bar ?? (
+            <PlanTools
+              offered={state.planTools}
+              inHand={state.toolInHand}
+              onArm={plan.arm}
+              refused={review.tape.needsPdf ? { measure: state.t('preview.drawingTools.needsPdf') } : undefined}
+            />
+          )
+        }
         stageHead={
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} />
