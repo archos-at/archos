@@ -77,7 +77,8 @@ DESCRIPTIONS = {
     ),
     "highlight": (
         "Shows everyone in the document a frame `page`, `x`, `y`, `w`, `h` with `label`, e.g. „Hier: Fluchtweg "
-        "1,10 m“. For what your answer refers to; disappears when it is finished. Look first with "
+        "1,10 m“, when the person asks you to show it to them; a spot your answer names goes in the answer as "
+        "`:place` instead. Disappears when your answer is finished. Look first with "
         f"`look`. {_FRAME} {_DOCUMENT}"
     ),
     "marks": (

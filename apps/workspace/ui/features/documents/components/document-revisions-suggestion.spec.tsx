@@ -71,15 +71,16 @@ describe('DocumentRevisions — the agent’s suggestion', () => {
     expect(onRevisionChanged).toHaveBeenCalledWith('doc_0', olderFacts)
   })
 
-  it('dismisses with linked=false and takes the section away when nothing else is left', async () => {
+  it('dismisses with linked=false and leaves the document’s own Fassung, without the suggestion', async () => {
     const user = userEvent.setup()
     vi.mocked(requestRevisionLink).mockResolvedValueOnce(answer(EMPTY_REVISION_LINKS))
-    const { container } = renderSection({ file: suggested('name'), canManage: true })
+    renderSection({ file: suggested('name'), canManage: true })
 
     await user.click(await screen.findByRole('button', { name: dismissLabel }))
 
     expect(requestRevisionLink).toHaveBeenCalledWith('doc_1', 'doc_0', false)
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    await waitFor(() => expect(screen.queryByTestId('revision-suggestion')).toBeNull())
+    expect(screen.getByTestId('document-revisions')).toBeInTheDocument()
   })
 
   it('disables both answers while the request is in flight', async () => {

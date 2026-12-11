@@ -2864,7 +2864,7 @@
       "type": "object"
     },
     "LookItem": {
-      "description": "One place on the document: a look the agent took, or a box or pointer it showed the room (`reference`).",
+      "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer names by its letter (`answer`).",
       "properties": {
         "frame": {
           "default": "page",
@@ -2905,12 +2905,27 @@
           "description": "A reference's label, as the room saw it",
           "title": "Label"
         },
+        "letter": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The letter the answer names an `answer` place by, A, B, \u2026 in this message only",
+          "title": "Letter"
+        },
         "origin": {
           "default": "look",
-          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here",
+          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`",
           "enum": [
             "look",
-            "reference"
+            "reference",
+            "answer"
           ],
           "title": "Origin",
           "type": "string"

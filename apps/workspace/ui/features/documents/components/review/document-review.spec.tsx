@@ -7,7 +7,7 @@ import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import type { RoomFrame } from '@/lib/annotations/room-types'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { useDocumentReview, type ReviewRevision, type ReviewTool } from '../../hooks/use-document-review'
+import { useDocumentReview, type ReviewRevision } from '../../hooks/use-document-review'
 import type { RoomTransport } from '../../hooks/use-document-room'
 import { DocumentReviewMode } from './document-review'
 import { REVIEW_TOASTER } from './review-toaster'
@@ -79,13 +79,11 @@ const room = (): RoomTransport => ({
 
 function Host({
   popoutHref,
-  initialTool,
   onOpenChange = () => {},
   revision = null,
   protocolFiling = null,
 }: {
   popoutHref?: string | null
-  initialTool?: ReviewTool
   onOpenChange?: (open: boolean) => void
   revision?: ReviewRevision | null
   protocolFiling?: { projectId: string; folderId: string | null } | null
@@ -100,7 +98,6 @@ function Host({
       documentName="Grundriss.pdf"
       canPickAssignee={false}
       popoutHref={popoutHref}
-      initialTool={initialTool}
       protocolFiling={protocolFiling}
     />
   )

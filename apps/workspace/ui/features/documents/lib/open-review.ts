@@ -140,7 +140,7 @@ export const isProjectChatPath = (pathname: string): boolean => /^\/app\/project
 
 export const isPersonalChatPath = (pathname: string): boolean => /^\/app\/personal\/chat\/?$/.test(pathname)
 
-const hostsDocumentBeside = (pathname: string): boolean =>
+export const hostsDocumentBeside = (pathname: string): boolean =>
   isProjectChatPath(pathname) || isPersonalChatPath(pathname)
 
 export interface DocumentBesideOptions {
