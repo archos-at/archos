@@ -18,8 +18,8 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
           end (ticket #38, R2). It was a column below `sm`, so a phone stacked the
           actions and the offer on lines of their own and the composer grew by a
           row for a hint. The offer folds to its `@` where the card is narrow
-          (`AddresseeIndicator`, against the card's `@container`); only a
-          statement about who receives the message takes a line of its own. */}
+          (`AddresseeIndicator`, against the card's `@container`); who receives the
+          message takes a line of its own, and actions wider than the column wrap. */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {/* The hold, said out loud. Without it the message simply
                       vanishes from the composer and nothing arrives — which reads
@@ -85,7 +85,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
 
           {/* Right Actions: manage-files, effort, attach, dictation, send —
                   pushed right. Dictation sits beside Send, where the thumb ends up. */}
-          <div className="order-3 ml-auto flex shrink-0 items-center gap-1">
+          <div data-testid="composer-actions" className="order-3 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
             {/* Manage files — opens a Dialog hosting the full FileSourcesTab
                     (browse, upload zone, per-file delete). Replaces the old
                     right-panel toggle. Shown only when files exist. */}
@@ -186,7 +186,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             <Button
               size="icon"
               className={cn(
-                'relative size-9 rounded-lg shadow-md active:scale-[0.96]'
+                'relative size-9 shrink-0 rounded-lg shadow-md active:scale-[0.96]'
               )}
               disabled={
                 controller.showStop
