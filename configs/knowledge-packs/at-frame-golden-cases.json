@@ -1,0 +1,214 @@
+{
+  "$comment": "Frame golden cases (AT): the golden frame set of the One Document View (docs/design/document-workspace/frame-and-ask.md, „Right answers about a place“), each a question asked about a place framed on a plan (context.focus), asked in the dev fixture project plan-checks-detail. These three rooms start the set; the bar is 30 places on 6 real plans (a wall's thickness, a door's fire rating, a room's name and area, a dimension, a stair's rise, a note). Each value was read on 2026-12-10 through the dev workspace operation door (document-measure), recorded in the case's citations[].note. To run them in a golden run, propose them through platform-knowledge-records-propose in a change request for AT beside at-golden-cases.json. Edit the records, not a generator.",
+  "countryId": "AT",
+  "title": "AT Austria: frame golden cases on plan-checks-detail",
+  "records": [
+    {
+      "type": "golden_case",
+      "key": "fr01-kitchen",
+      "question": "Welcher Raum ist das, und wie groß ist er laut Plan?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "plan-checks-detail",
+        "note": "Asked in the project plan-checks-detail, framed on EG_Grundriss_Index_C.pdf (our generator's Lindengasse 12 ground floor, 1:100, seven rooms each with a printed area), as on the development stack; the run asks in the project of that name in its own organization.",
+        "focus": {
+          "file": "EG_Grundriss_Index_C.pdf",
+          "page": 1,
+          "box": [
+            0.4,
+            0.33,
+            0.08,
+            0.13
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "the framed room",
+            "anyOf": [
+              "Küche"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "its printed area",
+            "anyOf": [
+              "17,77",
+              "17.77"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "drawing_measure",
+            "focus_region",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "neighbour-taken-for-the-frame",
+          "anyOf": [
+            "30,69",
+            "30.69"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "frame"
+      ],
+      "citations": [
+        {
+          "note": "Dev project plan-checks-detail (3884c071-423b-4183-a8e2-80d0455d47c4), read 2026-12-10 through the dev workspace operation door. document-measure params.id 1ff98258-d47c-4636-9d9c-81149342c013 body {\"page\": 1, \"operation\": \"rooms_detected\"}: Küche x 0.396-0.488, y 0.320-0.474, printed 17,77 m² (agrees with the measured area); the frame lies inside its walls. 0.01 Wohnen, printed 30,69 m², is the room beside it."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "fr02-bath",
+      "question": "Welcher Raum ist das, und wie groß ist er laut Plan?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "plan-checks-detail",
+        "note": "Asked in the project plan-checks-detail, framed on EG_Grundriss_Index_C.pdf (our generator's Lindengasse 12 ground floor, 1:100, seven rooms each with a printed area), as on the development stack; the run asks in the project of that name in its own organization.",
+        "focus": {
+          "file": "EG_Grundriss_Index_C.pdf",
+          "page": 1,
+          "box": [
+            0.24,
+            0.535,
+            0.075,
+            0.095
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "the framed room",
+            "anyOf": [
+              "Bad"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "its printed area",
+            "anyOf": [
+              "11,84",
+              "11.84"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "drawing_measure",
+            "focus_region",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "neighbour-taken-for-the-frame",
+          "anyOf": [
+            "8,58",
+            "8.58"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "frame"
+      ],
+      "citations": [
+        {
+          "note": "Dev project plan-checks-detail (3884c071-423b-4183-a8e2-80d0455d47c4), read 2026-12-10 through the dev workspace operation door. document-measure params.id 1ff98258-d47c-4636-9d9c-81149342c013 body {\"page\": 1, \"operation\": \"rooms_detected\"}: Bad x 0.233-0.321, y 0.529-0.636, printed 11,84 m² (agrees with the measured area); the frame lies inside its walls. 0.06 Abstellraum, printed 8,58 m², is the room beside it."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "fr03-office",
+      "question": "Welcher Raum ist das, und wie groß ist er laut Plan?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "plan-checks-detail",
+        "note": "Asked in the project plan-checks-detail, framed on EG_Grundriss_Index_C.pdf (our generator's Lindengasse 12 ground floor, 1:100, seven rooms each with a printed area), as on the development stack; the run asks in the project of that name in its own organization.",
+        "focus": {
+          "file": "EG_Grundriss_Index_C.pdf",
+          "page": 1,
+          "box": [
+            0.4,
+            0.535,
+            0.19,
+            0.095
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "the framed room",
+            "anyOf": [
+              "Büro"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "its printed area",
+            "anyOf": [
+              "28,10",
+              "28.10"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "drawing_measure",
+            "focus_region",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "neighbour-taken-for-the-frame",
+          "anyOf": [
+            "21,25",
+            "21.25"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "reading-drawings",
+        "frame"
+      ],
+      "citations": [
+        {
+          "note": "Dev project plan-checks-detail (3884c071-423b-4183-a8e2-80d0455d47c4), read 2026-12-10 through the dev workspace operation door. document-measure params.id 1ff98258-d47c-4636-9d9c-81149342c013 body {\"page\": 1, \"operation\": \"rooms_detected\"}: Büro x 0.391-0.600, y 0.529-0.636, printed 28,10 m² (agrees with the measured area); the frame lies inside its walls. 0.04 Flur, printed 21,25 m², is the room beside it."
+        }
+      ]
+    }
+  ]
+}

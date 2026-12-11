@@ -95,7 +95,7 @@ import type { FileItem } from '@/features/documents/components/project-file-work
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
 import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-restoring'
 import type { ChatMessage, Conversation } from '../types'
-import { registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
 
 const conversationOf = (id: string, messages: ChatMessage[] = []): Conversation => ({
   id,
@@ -237,7 +237,7 @@ describe('a question', () => {
     expect(sentOf('user_message')[0]).toMatchObject({
       focus_document_id: 'doc-1',
       focus_file_name: 'Grundriss.pdf',
-      focus_region: { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+      focus_region: focusRegionOf({ page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 }),
     })
     expect(sentOf('user_message')[0]).not.toHaveProperty('reply_in_thread')
 

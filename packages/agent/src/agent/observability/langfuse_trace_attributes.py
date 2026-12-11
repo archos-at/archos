@@ -92,13 +92,13 @@ def record_lessons(arm: str, lesson_ids: Sequence[str]) -> None:
 
 
 TURN_SURFACE_METADATA_KEY = "turn_surface"
-REVIEW_CANVAS_TAG = "surface:review-canvas"
+DOCUMENT_WORKSPACE_TAG = "surface:document-workspace"
 
 
 def record_turn_surface(surface: str) -> None:
     record_trace_metadata(**{TURN_SURFACE_METADATA_KEY: surface})
     if surface != "chat":
-        add_trace_tag(REVIEW_CANVAS_TAG)
+        add_trace_tag(DOCUMENT_WORKSPACE_TAG)
 
 
 TURN_TRIGGER_METADATA_KEY = "turn_trigger"

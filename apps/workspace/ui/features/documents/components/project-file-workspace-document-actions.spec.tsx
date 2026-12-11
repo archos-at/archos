@@ -135,6 +135,7 @@ describe('ProjectFileWorkspace — saved tags survive reselect', () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
 
     fireEvent.click(await findFileButton(/alpha\.txt/i))
+    await user.click(await screen.findByTestId('document-view-details-toggle'))
     await user.click(await screen.findByRole('button', { name: 'Correct' }))
     await user.type(await screen.findByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeDefined())
@@ -149,22 +150,24 @@ describe('ProjectFileWorkspace — saved tags survive reselect', () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
 
     fireEvent.click(await findFileButton(/alpha\.txt/i))
+    await user.click(await screen.findByTestId('document-view-details-toggle'))
     await user.click(await screen.findByRole('button', { name: 'Correct' }))
     await user.type(await screen.findByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeDefined()
     )
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(within(screen.getByRole('dialog')).getByTestId('document-view-close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     fireEvent.click(await findFileButton(/beta\.txt/i))
     await screen.findByRole('dialog')
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(within(screen.getByRole('dialog')).getByTestId('document-view-close'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     fireEvent.click(await findFileButton(/alpha\.txt/i))
     await screen.findByRole('dialog')
 
+    await user.click(await screen.findByTestId('document-view-details-toggle'))
     await user.click(await screen.findByRole('button', { name: 'Correct' }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeDefined()

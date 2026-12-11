@@ -344,6 +344,10 @@
     "de": "Ein Dokument wird jetzt als bereit angezeigt, sobald es gelesen wurde, statt erst, wenn jemand die Dateiliste erneut öffnet, und eine Datei, deren Upload durch eine vorübergehende Speicherstörung unterbrochen wurde, wird innerhalb von Sekunden erneut gelesen, statt fehlzuschlagen."
   },
   {
+    "en": "A document opens the same way everywhere, as a page beside the rail or beside the chat, with its name, „{productName} fragen“, „Details“ and ⋯ in one row; „Details“ stays closed until you open it, beside the document when there is room and from the bottom when there is not.",
+    "de": "Ein Dokument öffnet sich überall gleich, als Seite neben der Leiste oder neben dem Chat, mit seinem Namen, „{productName} fragen“, „Details“ und ⋯ in einer Zeile; „Details“ bleibt zu, bis Sie es öffnen, neben dem Dokument, wenn Platz ist, sonst von unten."
+  },
+  {
     "en": "A document says how many of its pages were fully read, and why the rest were not, instead of looking complete when a drawing or scan could not be read.",
     "de": "Ein Dokument weist aus, wie viele seiner Seiten vollständig gelesen wurden und warum die übrigen nicht gelesen wurden, statt vollständig zu erscheinen, wenn eine Zeichnung oder ein Scan nicht gelesen werden konnte."
   },
@@ -756,6 +760,10 @@
     "de": "Ein Link zu einem Projekt, das Sie nicht öffnen können, weil es gelöscht wurde oder nicht für Sie freigegeben ist, führt jetzt zur Seite „Seite nicht gefunden“ statt zu einer Fehlermeldung."
   },
   {
+    "en": "A link to an annotation, from Offene Punkte, the Postfach or a colleague, opens the document at that annotation; the Protokoll and the annotations of earlier Fassungen are under „Details“.",
+    "de": "Ein Link zu einer Anmerkung, aus den Offenen Punkten, dem Postfach oder von einer Kollegin, öffnet das Dokument an dieser Anmerkung; das Protokoll und die Anmerkungen früherer Fassungen stehen unter „Details“."
+  },
+  {
     "en": "A list you speak across a long dictation now comes back as one list.",
     "de": "Wenn Sie eine Liste über eine längere Diktierung hinweg sprechen, wird sie jetzt als eine einzige Liste ausgegeben."
   },
@@ -1054,6 +1062,10 @@
   {
     "en": "A question about a place outside the covered region is answered at once, saying that the place is not covered, without a web search.",
     "de": "Eine Frage zu einem Ort außerhalb der abgedeckten Region wird sofort beantwortet: Der Ort ist nicht abgedeckt – ohne Websuche."
+  },
+  {
+    "en": "A question about a place you framed on a drawing is answered sooner and at lower cost: {productName} sees that place, with its surroundings and where it sits on the page, before it starts to answer. It no longer spends a first step deciding to look at it.",
+    "de": "Eine Frage zu einem Bereich, den Sie in einer Zeichnung eingerahmt haben, wird schneller und kostengünstiger beantwortet: {productName} erkennt diesen Bereich samt Umgebung und seiner Position auf der Seite, bevor es antwortet. Es muss nicht mehr zuerst entscheiden, sich den Bereich anzusehen."
   },
   {
     "en": "A question about a whole OIB-Richtlinie now reads every part of it — OIB-Richtlinie 2 covers 2, 2.1, 2.2 and 2.3 — and says plainly when a part was not read, instead of quietly answering from the parts it happened to find.",
@@ -1632,6 +1644,10 @@
     "de": "Eine Annotation zu einem Modell wird samt Ansicht in die nächste Fassung übernommen; dabei bleiben nur die Elemente erhalten, die im neuen Modell noch vorhanden sind."
   },
   {
+    "en": "An answer about a drawing now names the spots it means as letters, A, B and so on, in the sentence that refers to them, and keeps them with the answer: the place card under it shows each lettered spot, and pressing one opens the page there.",
+    "de": "Eine Antwort zu einer Zeichnung benennt die gemeinten Stellen jetzt direkt im jeweiligen Satz mit Buchstaben (A, B usw.) und zeigt sie zusammen mit der Antwort an: Die Ortskarte darunter zeigt jede markierte Stelle; durch Antippen öffnet sich die entsprechende Seite."
+  },
+  {
     "en": "An answer being written no longer stalls while someone in the office loads the document list, deletes files or starts a research with a follow-up question.",
     "de": "Eine entstehende Antwort stockt nicht mehr, während im Büro jemand die Dokumentliste lädt, Dateien löscht oder eine Recherche mit Rückfrage beginnt."
   },
@@ -1890,6 +1906,10 @@
   {
     "en": "An uploaded folder is now matched against the project: Piloti recognises existing folders, even when spelled differently or coming from a Mac, creates only the missing ones and files every document where it stood in the folder tree.",
     "de": "Ein hochgeladener Ordner wird jetzt mit dem Projekt abgeglichen: Piloti erkennt vorhandene Ordner, auch anders geschrieben oder vom Mac, legt nur die fehlenden an und legt jede Datei dorthin, wo sie im Ordnerbaum stand."
+  },
+  {
+    "en": "Annotations and measuring happen on the document itself: press a pin to read its thread beside it, and „Anmerkung“ or „Messen“ under the page takes the tool in hand without a second screen.",
+    "de": "Anmerkungen und Messen geschehen im Dokument selbst: Ein Druck auf eine Nadel öffnet ihren Verlauf daneben, und „Anmerkung“ oder „Messen“ unter der Seite nimmt das Werkzeug in die Hand, ohne zweite Ansicht."
   },
   {
     "en": "Annotations on a model go out as a BCF file for Revit, ArchiCAD or Solibri and come back from one: a known topic gains only the comments it lacks and a later closing, a file never reopens an annotation, and new topics become annotations that show who wrote them in the other tool and when.",
@@ -2178,6 +2198,10 @@
   {
     "en": "Bereits abgerufen now marks only a passage that really was fetched again.",
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
+  },
+  {
+    "en": "Beside the chat a drawing opens wider, so there is room to measure, and ⤢ opens the document as a page.",
+    "de": "Neben dem Chat öffnet sich eine Zeichnung breiter, damit Platz zum Messen ist, und ⤢ öffnet das Dokument als Seite."
   },
   {
     "en": "Blog posts now use the ARCHOS name, and their links no longer lead to pages that do not exist; old post addresses forward to the new ones.",
@@ -3734,6 +3758,10 @@
   {
     "en": "Menus and selection lists now have the same corners as the cards around them, so they no longer look rounder than the rest of the page.",
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
+  },
+  {
+    "en": "Messen works the moment a drawing opens: two clicks make a length, three or more points an area, and Enter or a double click ends it. The value stands at the line, „Als Anmerkung“ beside it writes it into an annotation, and „≈“ with „Maßstab prüfen“ shows only when the scale is in doubt.",
+    "de": "Messen geht, sobald ein Plan offen ist: Zwei Klicks ergeben eine Strecke, drei oder mehr Punkte eine Fläche, Enter oder ein Doppelklick beendet. Der Wert steht an der Linie, „Als Anmerkung“ daneben schreibt ihn in eine Anmerkung, und „≈“ mit „Maßstab prüfen“ erscheint nur, wenn der Maßstab unsicher ist."
   },
   {
     "en": "Mind maps show their topics without quotation marks, and on a phone only the outline appears instead of an unreadably small tree.",
@@ -7108,6 +7136,10 @@
     "de": "Wenn Ihr eigener Assistent mit Piloti verbunden ist, erscheinen die Vorschläge von Piloti jetzt als Piloti-Karte in Claude, ChatGPT und VS Code – in den Farben und der Sprache Ihres Assistenten. Mit einem Klick übernehmen oder verwerfen Sie die Änderung dort, mit Ihren Berechtigungen. Die Schaltflächen auf der Karte stammen weiterhin vom eigenen Modell des Assistenten."
   },
   {
+    "en": "When {productName} is asked about an Anmerkung drawn as a free shape, it now receives the shape as you drew it, not only the rectangle around it. This is the groundwork for answers about exactly the place you outlined.",
+    "de": "Wenn {productName} zu einer als Freiform gezeichneten Anmerkung befragt wird, erhält es nun die Form so, wie Sie sie gezeichnet haben, und nicht nur das umgebende Rechteck. Das ist die Grundlage für Antworten zu genau dem Bereich, den Sie umrissen haben."
+  },
+  {
     "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
     "de": "Wenn {productName} das Gesetz über einen Link zu einem einzelnen Paragraphen in einem Gesetzblatt aufruft, liest und zitiert es diesen Paragraphen jetzt, statt zu melden, dass es das Gesetz gefunden, aber nicht lesen konnte. Ein Link zum Inhaltsverzeichnis eines Gesetzes wird nicht mehr so zitiert, als wären dessen Überschriften der Gesetzestext."
   },
@@ -7396,6 +7428,10 @@
     "de": "Die Wahl des KI-Modells Ihrer Organisation lässt sich wieder speichern. Das Speichern war fehlgeschlagen, solange noch eine Einstellung einer ausgemusterten Funktion gespeichert war."
   },
   {
+    "en": "Your own AI assistant can now ask {productName} about one plan, or one place on it: it names the document and outlines the place on a page, the way you frame a place yourself. {productName} looks at that place first and answers about it, in the plan's project.",
+    "de": "Ihr eigener KI-Assistent kann {productName} jetzt zu einem Plan oder einem Bereich darauf befragen: Er nennt das Dokument und umrandet den Bereich auf einer Seite, so wie Sie selbst einen Bereich markieren würden. {productName} betrachtet diesen Bereich zuerst und beantwortet Fragen dazu im Projekt des Plans."
+  },
+  {
     "en": "Your own AI assistant now sees English operation names and descriptions; tasks are named task and task-run, and a held upload is allowed, not released. Old names keep working for one release.",
     "de": "Ihr eigener KI-Assistent zeigt jetzt englische Operationsnamen und -beschreibungen; Aufgaben heißen task und task-run, und ein zurückgehaltener Upload ist zulässig, aber nicht freigegeben. Alte Namen funktionieren noch ein Release lang."
   },
@@ -7516,6 +7552,10 @@
     "de": "„Erstelle ein Dokument über …“ startet jetzt eine Tiefenrecherche, deren fertiger Bericht im Projekt unter „Berichte“ abgelegt wird. Wer nur eine gründliche Antwort will, bekommt sie weiterhin im Chat."
   },
   {
+    "en": "„Jour fixe starten“ and „Protokoll erstellen“ are in ⋯ of a drawing while its review round runs, and a running Jour fixe walks the items on the document itself.",
+    "de": "„Jour fixe starten“ und „Protokoll erstellen“ stehen im ⋯ eines Plans, solange sein Planlauf läuft, und ein laufender Jour fixe geht die Punkte direkt im Dokument durch."
+  },
+  {
     "en": "„Kopieren nach …“ now copies files and folders to another place you may file in: another of your projects, the Bürobibliothek or Meine Ablage, for example a standard detail from the Bürobibliothek into a project or the plans of a previous project into a new one. Pick the place at the top of the folder list; the message afterwards names where the copies went, opens that folder, and undoes the copy.",
     "de": "„Kopieren nach …“ kopiert Dateien und Ordner jetzt an einen anderen Ort, an dem Sie sie ablegen können, etwa in ein anderes Ihrer Projekte, die Bürobibliothek oder Meine Ablage – zum Beispiel ein Standarddetail aus der Bürobibliothek in ein Projekt oder die Pläne eines früheren Projekts in ein neues. Wählen Sie den Ort oben in der Ordnerliste aus; die anschließende Meldung nennt den Zielort, öffnet den Ordner und bietet die Möglichkeit, den Kopiervorgang rückgängig zu machen."
   },
@@ -7554,6 +7594,10 @@
   {
     "en": "„Piloti hat sich gemerkt“ now belongs to the answer it appeared under. It used to list everything noted anywhere in the conversation, so an early answer could claim notes taken much later; now each answer shows only what it produced, and an answer that produced nothing shows nothing.",
     "de": "„Piloti hat sich gemerkt“ gehört jetzt zu der Antwort, unter der es erscheint. Bisher listete es alles auf, was irgendwo im Gespräch vermerkt war, sodass eine frühe Antwort Notizen für sich beanspruchen konnte, die viel später entstanden. Jetzt zeigt jede Antwort nur, was sie selbst hervorgebracht hat, und eine Antwort ohne Ergebnis zeigt nichts."
+  },
+  {
+    "en": "„Planlauf starten“ and „Einladen“ are in ⋯ of every drawing, so a review round starts from the document itself, without a second screen.",
+    "de": "„Planlauf starten“ und „Einladen“ stehen im ⋯ jedes Plans: Ein Planlauf beginnt im Dokument selbst, ohne zweite Ansicht."
   },
   {
     "en": "„Projekt abschließen“ no longer fails for a project whose brief was never filled in.",

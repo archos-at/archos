@@ -1,17 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
-import { fireEvent, render as renderPlain, screen, waitFor } from '@/test-utils'
+import { fireEvent, render as renderPlain, screen, within } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
-import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
+import type { DocumentReview } from '../../../hooks/use-document-review'
 import { IDLE_TAPE, type SheetTape } from '../../../hooks/use-sheet-tape'
 import { view } from '../review.fixtures'
-import { DraftCard } from '../thread-card'
 import { measureKey, tapeInHand } from './measure-keys'
 import { MeasureLayer, type MeasureLayerReview } from './measure-layer'
 import { MeasureModeStrip } from './measure-mode-strip'
-import { MeasureDraftBody, MeasureReadingLines, type ShownReading } from './measure-reading'
+import { MeasureReadingLines, type ShownReading } from './measure-reading'
 import { MeasureStack } from './measure-stack'
 
 const SIZE = { width: 1000, height: 1000 }
@@ -50,6 +49,7 @@ const tapeWith = (overrides: Partial<SheetTape> = {}): SheetTape => ({
   add: vi.fn(),
   undo: vi.fn(),
   finish: vi.fn(),
+  clear: vi.fn(),
   ...overrides,
 })
 
@@ -108,17 +108,13 @@ describe('measureKey', () => {
     expect(back.setTool).toHaveBeenCalledWith('select')
   })
 
-  it('picks a mode with d, w and f, but only with the tool in hand', () => {
+  it('takes up the drawn measurement with d, only with the tool in hand, and has no key for a path', () => {
     const tape = tapeWith()
     expect(measureKey('d', review('select', tape))).toBe(false)
-    for (const [key, mode] of [
-      ['d', 'distance'],
-      ['w', 'path'],
-      ['f', 'area'],
-    ] as const) {
-      expect(measureKey(key, review('measure', tape))).toBe(true)
-      expect(tape.setMode).toHaveBeenLastCalledWith(mode)
-    }
+    expect(measureKey('d', review('measure', tape))).toBe(true)
+    expect(tape.setMode).toHaveBeenLastCalledWith('drawn')
+    expect(measureKey('w', review('measure', tape))).toBe(false)
+    expect(measureKey('f', review('measure', tape))).toBe(false)
   })
 
   it('finishes with Enter when it can, and takes back a point with Backspace only when there is one', () => {
@@ -154,8 +150,8 @@ describe('the mode strip', () => {
     expect(onDetectRooms).not.toHaveBeenCalled()
   })
 
-  it('offers undo while placing and Fertig for a path once it can finish', async () => {
-    const tape = tapeWith({ mode: 'path', points: [[0.1, 0.1]], canFinish: false })
+  it('offers undo while placing and Fertig once two points are down', async () => {
+    const tape = tapeWith({ points: [[0.1, 0.1]], canFinish: false })
     const { rerender } = render(
       <MeasureModeStrip tape={tape} onExit={() => undefined} scale={null} />
     )
@@ -168,16 +164,11 @@ describe('the mode strip', () => {
     expect(ready.finish).toHaveBeenCalled()
   })
 
-  it('has no Fertig for a distance, which finishes on its own', () => {
-    render(
-      <MeasureModeStrip
-        tape={tapeWith({ points: [[0.1, 0.1]] })}
-        onExit={() => undefined}
-        scale={null}
-      />
-    )
-    expect(screen.getByTestId('measure-undo-point')).toBeInTheDocument()
-    expect(screen.queryByTestId('measure-finish')).toBeNull()
+  it('offers the drawn measurement and the room, and no path', () => {
+    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} />)
+    expect(screen.getByTestId('measure-mode-drawn')).toHaveTextContent('Strecke · Fläche')
+    expect(screen.getByTestId('measure-mode-room')).toBeInTheDocument()
+    expect(screen.queryByTestId('measure-mode-path')).toBeNull()
   })
 })
 
@@ -193,8 +184,8 @@ describe('the measure stack', () => {
   })
 
   it('says the next step as points are placed, in touch words on a touch screen', () => {
-    const { rerender } = stack(tapeWith({ mode: 'area' }))
-    expect(hint()).toHaveTextContent('Klicken Sie auf eine Ecke der Fläche · Esc bricht ab')
+    const { rerender } = stack(tapeWith())
+    expect(hint()).toHaveTextContent('Klicken Sie auf den ersten Punkt · Esc bricht ab')
     expect(hint()).toHaveAttribute('role', 'status')
     const at = (count: number) =>
       Array.from({ length: count }, (_, i): [number, number] => [0.1 * (i + 1), 0.1])
@@ -204,38 +195,36 @@ describe('the measure stack', () => {
         review={{
           tool: 'measure',
           setTool: vi.fn(),
-          tape: tapeWith({ mode: 'area', page: 1, points: at(1) }),
+          tape: tapeWith({ page: 1, points: at(1) }),
         }}
         page={1}
         touch={false}
       />
     )
-    expect(hint()).toHaveTextContent('Die nächste Ecke anklicken, der Reihe nach')
+    expect(hint()).toHaveTextContent('Enter oder Doppelklick beendet die Strecke, weitere Punkte ergeben eine Fläche')
     rerender(
       <MeasureStack
         scale={<span />}
         review={{
           tool: 'measure',
           setTool: vi.fn(),
-          tape: tapeWith({ mode: 'area', page: 1, points: at(3) }),
+          tape: tapeWith({ page: 1, points: at(3) }),
         }}
         page={1}
         touch={false}
       />
     )
-    expect(hint()).toHaveTextContent(
-      'ein Klick auf die erste Ecke oder „Fertig“ schließt die Fläche'
-    )
+    expect(hint()).toHaveTextContent('Enter, Doppelklick oder die erste Ecke beendet die Fläche')
     rerender(
       <MeasureStack
         scale={<span />}
-        review={{ tool: 'measure', setTool: vi.fn(), tape: tapeWith({ mode: 'distance' }) }}
+        review={{ tool: 'measure', setTool: vi.fn(), tape: tapeWith() }}
         page={1}
         touch
       />
     )
     expect(hint()).toHaveTextContent(
-      'Tippen Sie auf den Anfang der Strecke · Zum genauen Messen mit zwei Fingern hineinzoomen'
+      'Tippen Sie auf den ersten Punkt · Zum genauen Messen mit zwei Fingern hineinzoomen'
     )
   })
 
@@ -277,9 +266,9 @@ describe('the measure stack', () => {
 describe('the measure layer', () => {
   const layer = (
     tape: SheetTape,
-    { focused = true, annotations = [KEPT], selectedId = null as string | null } = {}
+    { focused = true, annotations = [KEPT], selectedId = null as string | null, canAnnotate = true } = {}
   ) => {
-    const review: MeasureLayerReview = { annotations, selectedId, select: vi.fn(), tape }
+    const review: MeasureLayerReview = { annotations, selectedId, select: vi.fn(), tape, setDraft: vi.fn(), canAnnotate }
     return {
       review,
       ...render(<MeasureLayer review={review} page={1} focused={focused} size={SIZE} />),
@@ -336,7 +325,7 @@ describe('the measure layer', () => {
 
   it('says the area closes when the pointer is back on the first corner', () => {
     const points: [number, number][] = [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]]
-    layer(tapeWith({ active: true, mode: 'area', page: 1, points, hover: { page: 1, at: [0.1, 0.1], kind: 'vertex' } }))
+    layer(tapeWith({ active: true, page: 1, points, hover: { page: 1, at: [0.1, 0.1], kind: 'vertex' } }))
     expect(screen.getByTestId('measure-snap-tag')).toHaveTextContent('Fläche schließen')
   })
 
@@ -358,24 +347,17 @@ describe('the measure layer', () => {
     expect(container.querySelector('[data-testid^="measure-kept-"]')).toBeNull()
   })
 
-  it('shows the provisional length with ≈ while placing', () => {
-    const tape = tapeWith({
+  const placing = (overrides: Partial<SheetTape> = {}) =>
+    tapeWith({
       page: 1,
       points: [[0.1, 0.1]],
       kinds: ['vertex'],
       hover: { page: 1, at: [0.4, 0.1], kind: 'edge' },
       provisional: { value: 3, unit: 'm' },
+      ...overrides,
     })
-    layer(tape, { annotations: [] })
-    const label = screen.getByTestId('measure-provisional')
-    expect(label).toHaveTextContent('≈ 3,00 m')
-    expect(label).toHaveAccessibleName('Vorläufig 3,00 m, wird beim Abschluss gemessen')
-    expect(screen.getAllByTestId('measure-point')).toHaveLength(1)
-    expect(screen.getByTestId('measure-hover')).toBeInTheDocument()
-  })
-
-  it('shows the engine value once measured, without ≈ or hover', () => {
-    const tape = tapeWith({
+  const measured = (overrides: Partial<SheetTape> = {}) =>
+    tapeWith({
       page: 1,
       points: [
         [0.1, 0.1],
@@ -384,11 +366,59 @@ describe('the measure layer', () => {
       kinds: ['vertex', 'vertex'],
       phase: 'measured',
       reading: { ...READING, value: 3.004, low: 3.002, high: 3.006 },
+      ...overrides,
     })
+
+  it('shows the live length while placing, with no ≈ on a confirmed scale', () => {
+    layer(placing(), { annotations: [] })
+    const label = screen.getByTestId('measure-provisional')
+    expect(label).toHaveTextContent(/^3,00 m$/)
+    expect(label).toHaveAccessibleName('Vorläufig 3,00 m, wird beim Abschluss gemessen')
+    expect(screen.getAllByTestId('measure-point')).toHaveLength(1)
+    expect(screen.getByTestId('measure-hover')).toBeInTheDocument()
+    expect(screen.queryByTestId('measure-as-note')).toBeNull()
+  })
+
+  it('puts ≈ before the value only when the scale is in doubt', () => {
+    layer(placing({ doubtful: true }), { annotations: [] })
+    expect(screen.getByTestId('measure-provisional')).toHaveTextContent(/^≈ 3,00 m$/)
+  })
+
+  it('offers Fertig at the value on touch once the shape can end', () => {
+    const tape = placing({ points: [[0.1, 0.1], [0.4, 0.1]], canFinish: true })
     layer(tape, { annotations: [] })
+    fireEvent.click(screen.getByTestId('measure-finish-touch'))
+    expect(tape.finish).toHaveBeenCalled()
+    expect(tape.add).not.toHaveBeenCalled()
+  })
+
+  it('shows the engine value at the line once measured, with Als Anmerkung and nothing of the hover', () => {
+    layer(measured(), { annotations: [] })
     expect(screen.queryByTestId('measure-provisional')).toBeNull()
-    expect(screen.getByTestId('measure-value')).toHaveTextContent(/^3,004 m$/)
+    const chip = screen.getByTestId('measure-value')
+    expect(within(chip).getByText(/^3,004 m$/)).toBeInTheDocument()
+    expect(within(chip).getByRole('button', { name: 'Als Anmerkung' })).toBeInTheDocument()
+    expect(chip).toHaveAccessibleName('Gemessen: 3,004 m')
     expect(screen.queryByTestId('measure-hover')).toBeNull()
+  })
+
+  it('writes the value into an ordinary Anmerkung at the line, and lets the measurement go', () => {
+    const tape = measured({ doubtful: true })
+    const { review } = layer(tape, { annotations: [] })
+    fireEvent.click(screen.getByTestId('measure-as-note'))
+    expect(review.setDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, shape: 'point', w: null, h: null, body: '≈ 3,004 m' })
+    )
+    expect(tape.clear).toHaveBeenCalled()
+    expect(tape.add).not.toHaveBeenCalled()
+  })
+
+  it('discards the measurement with ✕, and offers no Anmerkung to someone who cannot write one', () => {
+    const tape = measured()
+    layer(tape, { annotations: [], canAnnotate: false })
+    expect(screen.queryByTestId('measure-as-note')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Messung verwerfen' }))
+    expect(tape.clear).toHaveBeenCalled()
   })
 
   it('draws nothing of the tape on a page it is not on', () => {
@@ -447,63 +477,6 @@ describe('the reading', () => {
   })
 })
 
-describe('the measurement draft', () => {
-  const body = (onKeep = vi.fn(async () => undefined), onDiscard = vi.fn()) => {
-    render(<MeasureDraftBody reading={READING} onKeep={onKeep} onDiscard={onDiscard} />)
-    return { onKeep, onDiscard, note: screen.getByPlaceholderText('Name auf dem Blatt (optional), z. B. Flurbreite') }
-  }
-
-  it('keeps on Enter and discards on Escape', async () => {
-    const { onKeep, onDiscard, note } = body()
-    await userEvent.type(note, 'Tür{Enter}')
-    expect(onKeep).toHaveBeenCalledWith('Tür')
-    await userEvent.type(note, '{Escape}')
-    expect(onDiscard).toHaveBeenCalled()
-  })
-
-  it('says so when keeping fails, and keeps the note', async () => {
-    const { note } = body(vi.fn(async () => Promise.reject(new Error('nope'))))
-    await userEvent.type(note, 'Flur')
-    await userEvent.click(screen.getByRole('button', { name: 'Behalten' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Das hat nicht geklappt. Bitte noch einmal versuchen.'
-    )
-    expect(note).toHaveValue('Flur')
-  })
-})
-
-describe('the draft card for a measurement', () => {
-  const draft: ReviewDraft = {
-    page: 1,
-    shape: 'path',
-    x: 0.1,
-    y: 0.1,
-    w: null,
-    h: null,
-    points: [
-      [0.1, 0.1],
-      [0.4, 0.1],
-    ],
-  }
-
-  it('holds the reading and keeps it as a hint, named by its shape when no note is given', async () => {
-    const create = vi.fn(async () => undefined)
-    const setDraft = vi.fn()
-    const review = {
-      tape: tapeWith({ reading: READING, phase: 'measured' }),
-      create,
-      setDraft,
-    } as unknown as DocumentReview
-    render(<DraftCard review={review} draft={draft} placement="docked" canPickAssignee={false} />)
-    expect(screen.getByTestId('review-draft')).toBeInTheDocument()
-    expect(screen.getByTestId('measure-reading-value')).toHaveTextContent('3,00 m ± 2 cm')
-    await userEvent.click(screen.getByRole('button', { name: 'Behalten' }))
-    await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: 'hint', body: 'Weglänge' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
-    expect(setDraft).toHaveBeenCalledWith(null)
-  })
-})
-
 describe('the room beside the tape, and no count there', () => {
   const render = (ui: ReactElement) =>
     renderPlain(
@@ -530,7 +503,7 @@ describe('the room beside the tape, and no count there', () => {
         scale={<span />}
       />
     )
-    expect(setMode).toHaveBeenCalledWith('distance')
+    expect(setMode).toHaveBeenCalledWith('drawn')
     expect(screen.queryByTestId('measure-mode-strip')).not.toBeInTheDocument()
   })
 })
