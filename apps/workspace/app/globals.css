@@ -1359,8 +1359,8 @@ body {
 }
 
 /* Everything the plan points at for the agent or the person (a count's rings,
-   an answer's places, the region a source was read at, the open change) is
-   one evidence ink: the paper's ink at 2 px, with a paper halo so it reads off
+   an answer's places, the region a source was read at) is one evidence ink:
+   the paper's ink at 2 px, with a paper halo so it reads off
    the drawing's own lines. The ink is neutral by the design's rule, „colour is
    a verdict“ (docs/design/document-workspace.md). */
 :root {

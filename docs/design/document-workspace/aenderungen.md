@@ -111,7 +111,8 @@ Each change is marked on the plan where it lies, in two steps:
    label, no pin and no other patch's middle; on a touch screen it keeps a
    finger's 44 px from each. Words that find no such place say „△“. Changes
    too close for even that share one „△“, drawn as a small stack with how
-   many it holds on its corner, which lists each in words („3 Änderungen
+   many it holds on its corner, written „3×“ as a stack of pins is (a bare
+   digit is an Anmerkung's), which lists each in words („3 Änderungen
    hier“); a press on one opens it. The open change is ringed, its patch and
    its label, or the stack that holds it. On a touch
    screen a „△“ that takes in a neighbour stays inside the finger's room kept
@@ -125,8 +126,9 @@ Each change is marked on the plan where it lies, in two steps:
    between the two. The place a label keeps is the one it had when the plan
    last came to rest, and new marks or pins lay the page out afresh, so a pane
    sliding in or the order the marks arrive in never moves a label: the same
-   plan draws its labels in the same places, light or dark. A label stands
-   over a card set beside it, never under it.
+   plan draws its labels in the same places, light or dark. A label stays
+   under the cards, the frame's offer and an answer's letters, so it never
+   takes their presses.
 2. **The change itself**, after a click on a patch or a row: the older
    Fassung's ink inside the box is drawn dashed and faint in place, over the
    newer one, so the door that was 80 cm shows where it was. The change card

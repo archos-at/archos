@@ -56,7 +56,7 @@ describe('change marks too close for a finger', () => {
     marks({ width: 400, height: 280, touch: true })
 
     const count = within(screen.getByTestId('change-mark-fold')).getByTestId('change-mark-fold-count')
-    expect(count).toHaveTextContent(/^3$/)
+    expect(count).toHaveTextContent(/^3×$/)
     expect(count).toHaveAttribute('aria-hidden', 'true')
     expect(count).toHaveClass('change-mark-fold-count')
   })

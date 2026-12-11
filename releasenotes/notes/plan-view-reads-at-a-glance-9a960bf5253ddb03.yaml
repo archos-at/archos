@@ -5,7 +5,7 @@ fixes:
   - >
     „Anmerkung“ and „Messen“ on the plan now fill dark while in hand, and one line over the bar says what they want next, such as „Klicken Sie auf die Stelle.“. The way back to a cited place now reads „Zur Fundstelle“, and it stands with the zoom over the words, in the same place on every device.
   - >
-    A „△“ on the plan that holds several changes now shows how many on its corner, and the open change is ringed. Change labels no longer move when a pane opens or between light and dark, and they stand over a card beside them instead of under it.
+    A „△“ on the plan that holds several changes now shows how many on its corner, as „3×“, and the open change is ringed. Change labels no longer move when a pane opens or between light and dark.
   - >
     Rings, the places an answer names, the region a source was read at and counted symbols are now drawn in one ink on the plan. A draft Anmerkung's pin is now the pin in your own colour, hollow, without the „+“.
   - >

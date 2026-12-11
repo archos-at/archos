@@ -198,9 +198,11 @@ The bars the screenshots cannot show:
   Brandschutz and errors. Selection, a room under the pointer, count rings, the
   change marks and a selected model element are neutral ink, never a person's
   colour. What the plan points at as evidence (a count's rings, an answer's
-  places, the region a source was read at, the open change) is one evidence
-  ink, `--evidence-ink` in `apps/workspace/app/globals.css`: the paper's ink at
-  2 px with a paper halo, so it reads off the drawing's own lines. Each person
+  places, the region a source was read at) is one evidence ink,
+  `--evidence-ink` in `apps/workspace/app/globals.css`: the paper's ink at
+  2 px, with a paper halo where it crosses the drawing's own lines (count rings
+  go without). The open change is ringed 2 px in its change ink, red only for
+  Brandschutz. Each person
   keeps one fixed ink everywhere (ADR-0211), and oneself stands first among the
   faces in the header; the reader's own other tab is not a second person.
 - *Cut:* inks near a verdict hue. `avatar-identity.spec.ts` raises its bar from

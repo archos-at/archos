@@ -233,7 +233,7 @@ function MarkPatch({
               aria-hidden
               data-testid="change-mark-label"
               className={cn(
-                'change-mark-label rounded-control absolute z-[45] text-[11px] leading-[18px] font-medium whitespace-nowrap',
+                'change-mark-label rounded-control absolute z-[25] text-[11px] leading-[18px] font-medium whitespace-nowrap',
                 wordy ? 'px-1 text-left' : 'text-center'
               )}
               style={{ left: label.box.x - patch.x, top: label.box.y - patch.y, width: label.box.w, height: label.box.h }}
@@ -276,7 +276,7 @@ function MarkFold({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <span
-        className={cn('absolute z-[45]', inert ? 'pointer-events-none' : 'pointer-events-auto')}
+        className={cn('absolute z-[25]', inert ? 'pointer-events-none' : 'pointer-events-auto')}
         style={{ left: spot.box.x, top: spot.box.y, width: spot.box.w, height: spot.box.h }}
       >
         <Tooltip>
@@ -299,7 +299,7 @@ function MarkFold({
                   data-testid="change-mark-fold-count"
                   className="change-mark-fold-count absolute -top-2 -right-2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 font-mono text-[9px] leading-none font-semibold tabular-nums"
                 >
-                  {changes.length}
+                  {`${changes.length}×`}
                 </span>
               </button>
             </PopoverTrigger>
