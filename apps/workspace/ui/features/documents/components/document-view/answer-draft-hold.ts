@@ -4,6 +4,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview, ReviewDraft } from '../../hooks/use-document-review'
 import { dropHeldAnswerDraft, forgetAnswerSet, useHeldAnswerDraft, type HeldAnswerDraft } from '../../answer-draft'
+import { draftInTheWay, useDraftWritten } from '../review/thread-card/draft-written'
 
 const draftAt = ({ place, body, answer }: HeldAnswerDraft & { place: NonNullable<HeldAnswerDraft['place']> }): ReviewDraft => ({
   ...place,
@@ -19,7 +20,7 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
   const armed = useRef<number | null>(null)
   const pointing = useRef(false)
   const waitsForClick = held !== null && held.place === null && armed.current === held.key
-  const ownDraftOpen = draft !== null && !draft.answer
+  const ownDraftOpen = draftInTheWay(draft, useDraftWritten(documentId))
 
   useEffect(() => {
     if (!held || load !== 'ready' || armed.current === held.key) return
@@ -59,12 +60,21 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
 export function useBroughtAnswerMark(review: DocumentReview, bring: (annotationId: string) => void, documentId: string): void {
   const t = useTranslations(filesCopy)
   const bringing = useHeldAnswerDraft((state) => (state.bringing?.documentId === documentId ? state.bringing : null))
-  const { load, annotations } = review
+  const { load, annotations, revisions, meeting, draft } = review
+  const { isCurrent, backToCurrent } = revisions
+  const inTheWay = draftInTheWay(draft, useDraftWritten(documentId))
+  const hiding = meeting.hiding
   useEffect(() => {
     if (!bringing || load !== 'ready') return
+    const { set, messageId } = bringing
+    if (!inTheWay && !isCurrent) return backToCurrent()
     useHeldAnswerDraft.setState({ bringing: null })
-    if (annotations.some((annotation) => annotation.id === bringing.set.id)) return bring(bringing.set.id)
-    forgetAnswerSet(bringing.messageId, documentId)
-    toast(t('review.answerDraft.setGone', { number: bringing.set.number }))
-  }, [bringing, load, annotations, bring, documentId, t])
+    if (inTheWay) toast(t('review.answerDraft.draftOpenToBring', { number: set.number }))
+    else if (annotations.some((annotation) => annotation.id === set.id)) bring(set.id)
+    else if (hiding) toast(t('review.answerDraft.setHidden', { number: set.number }))
+    else {
+      forgetAnswerSet(messageId, documentId)
+      toast(t('review.answerDraft.setGone', { number: set.number }))
+    }
+  }, [bringing, load, inTheWay, isCurrent, backToCurrent, annotations, hiding, bring, documentId, t])
 }

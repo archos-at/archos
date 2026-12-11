@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
@@ -158,12 +158,15 @@ describe('„As annotation" on an answer about a plan', () => {
 
   test('lets a press go that is still waiting out a 404 when its card goes away: no draft, no plan, no toast', async () => {
     serve(404, { error: 'Not found', code: 'NOT_FOUND' })
-    const user = userEvent.setup()
     const card = render(actions())
-
-    await user.click(screen.getByRole('button', { name: 'As annotation' }))
-    card.unmount()
-    await new Promise((resolve) => setTimeout(resolve, 3200))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'As annotation' }))
+      card.unmount()
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+    } finally {
+      vi.useRealTimers()
+    }
 
     expect(useHeldAnswerDraft.getState().held).toBeNull()
     expect(peek.open).not.toHaveBeenCalled()

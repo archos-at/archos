@@ -365,7 +365,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
   }, [viewerTargetKey, viewerTargetPage, showPage])
   const { revisions: sheetRevisions, shown: shownRevision, listLoading } = review.revisions
-  const revisionsKnown = review.load !== 'loading' && !listLoading
+  const revisionsKnown = review.load === 'ready' && !listLoading
   const answerRevision = useMemo(
     () => (revisionsKnown ? planRevisionOf(sheetRevisions, shownRevision) : REVISIONS_LOADING),
     [revisionsKnown, sheetRevisions, shownRevision]

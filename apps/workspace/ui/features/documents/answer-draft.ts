@@ -51,9 +51,12 @@ let issued = 0
 
 type Opening = { conversationId: string; messageId: string; projectId: string | null; stillWanted?: () => boolean }
 
-async function openFor(documentId: string, { projectId, stillWanted }: Opening, open: typeof openDocumentPeek): Promise<boolean> {
-  if (isDocumentShown(documentId)) return true
-  return open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted })
+const givenUp = (opening: Opening): boolean => opening.stillWanted !== undefined && !opening.stillWanted()
+
+async function openFor(documentId: string, opening: Opening, open: typeof openDocumentPeek): Promise<{ opened: boolean; keep: boolean }> {
+  const { projectId, stillWanted } = opening
+  const opened = isDocumentShown(documentId) || (await open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted }))
+  return { opened, keep: opened && !givenUp(opening) }
 }
 
 export async function draftAnswerAsAnnotation(
@@ -61,12 +64,12 @@ export async function draftAnswerAsAnnotation(
   { documentId, versionId, body, place }: AnswerAnnotationDraftView,
   open: typeof openDocumentPeek = openDocumentPeek
 ): Promise<boolean> {
-  if (opening.stillWanted && !opening.stillWanted()) return true
+  if (givenUp(opening)) return true
   issued += 1
   const held = { documentId, body, place, answer: { conversationId: opening.conversationId, messageId: opening.messageId, versionId }, key: issued }
   useHeldAnswerDraft.setState({ held })
-  const opened = await openFor(documentId, opening, open)
-  if (!opened && useHeldAnswerDraft.getState().held?.key === held.key) dropHeldAnswerDraft()
+  const { opened, keep } = await openFor(documentId, opening, open)
+  if (!keep && useHeldAnswerDraft.getState().held?.key === held.key) dropHeldAnswerDraft()
   return opened
 }
 
@@ -76,11 +79,11 @@ export async function openAnswerAnnotation(
   set: AnswerSetAs,
   open: typeof openDocumentPeek = openDocumentPeek
 ): Promise<boolean> {
-  if (opening.stillWanted && !opening.stillWanted()) return true
+  if (givenUp(opening)) return true
   issued += 1
   const bringing = { documentId, messageId: opening.messageId, set, key: issued }
   useHeldAnswerDraft.setState({ bringing })
-  const opened = await openFor(documentId, opening, open)
-  if (!opened && useHeldAnswerDraft.getState().bringing?.key === bringing.key) useHeldAnswerDraft.setState({ bringing: null })
+  const { opened, keep } = await openFor(documentId, opening, open)
+  if (!keep && useHeldAnswerDraft.getState().bringing?.key === bringing.key) useHeldAnswerDraft.setState({ bringing: null })
   return opened
 }

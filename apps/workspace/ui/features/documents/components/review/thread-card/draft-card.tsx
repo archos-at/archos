@@ -13,6 +13,7 @@ import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
 import { BallLineView, type Side } from './ball-line'
 import { answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
+import { useReportDraftWritten } from './draft-written'
 import { useShareMentioned } from './share-mentioned'
 import { ReviewCard, type CardPlacement } from './review-card'
 
@@ -34,6 +35,7 @@ export function DraftCard({
   const [holder, setHolder] = useState<Side | null>(null)
   const [written, setWritten] = useState(Boolean(draft.body?.trim()))
   const composer = useRef<ComposerHandle | null>(null)
+  useReportDraftWritten(review.documentId, written)
   const share = useShareMentioned()
   const { piloti } = review
   const answer = draft.answer ?? null

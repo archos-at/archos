@@ -21,12 +21,14 @@
 -- ## Locks
 --
 -- The runner applies this file in one transaction (0064), so every lock below
--- is held until it commits: the new column's, the key's on both
--- `document_annotations` and `messages`, and the unique index's build. The
--- key's check of existing rows scans `document_annotations` and finds only
--- nulls; the index build reads the table once. Writes to both tables wait for
--- those two scans, which is why the key is not split into NOT VALID and
--- VALIDATE: inside one transaction that split would hold the same locks.
+-- is held until it commits. Adding the column takes ACCESS EXCLUSIVE on
+-- `document_annotations`: until the commit, reads of it wait as well as
+-- writes. The key takes SHARE ROW EXCLUSIVE on `messages`, so writes there wait
+-- and reads do not. The key's check of existing rows finds only nulls, and the
+-- index build reads `document_annotations` once; both run under that ACCESS
+-- EXCLUSIVE lock, so the wait lasts as long as those two scans. That is why
+-- the key is not split into NOT VALID and VALIDATE: inside one transaction the
+-- split would hold the same locks.
 --
 -- ## RLS
 --

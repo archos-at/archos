@@ -1807,10 +1807,11 @@ mark stays where it went.
 |--------|------|-------------|-------|
 | `answer_message_id` | `uuid` | FK `messages` (`document_annotations_answer_message_fkey`), ON DELETE SET NULL; unique with `document_id` where set (`uniq_document_annotations_answer_message`) | the answer the Anmerkung was set from; null on every other Anmerkung. The index refuses a second set of the same answer on the same document (409 `already_set` with the number); the same answer may be set on another document it names |
 
-The migration runs in one transaction: the key's check of existing rows finds
-only nulls, and writes to `document_annotations` and `messages` wait for it and
-for the unique index's build until the commit. Deleting the conversation leaves
-the Anmerkung standing without its link.
+The migration runs in one transaction, and its locks last until the commit:
+the new column holds `document_annotations` exclusively, so its reads wait as
+well as its writes, while the key's check (it finds only nulls) and the unique
+index's build run. Writes to `messages` wait for the key; its reads do not.
+Deleting the conversation leaves the Anmerkung standing without its link.
 
 ---
 

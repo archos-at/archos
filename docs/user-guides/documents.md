@@ -844,8 +844,10 @@ text the answer's point and sources: edit it, then **Setzen**. When the answer
 names no place, click the spot on the plan. If an older Fassung is open, the
 draft opens on the current one. Everyone who may open the document sees it, so
 it names no guest; an answer is set once per plan, after which the word names
-its Anmerkung and opens it. If you are writing another Anmerkung on that plan,
-it stays: set or discard it first.
+its Anmerkung and opens it on the current Fassung. In a Jour fixe with guests
+that Anmerkung stays hidden, since it is for the office only, and you are told
+so. If you are writing another Anmerkung on that plan, it stays: set or discard
+it first.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

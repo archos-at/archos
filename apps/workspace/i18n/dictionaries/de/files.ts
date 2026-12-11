@@ -2705,6 +2705,8 @@ export const files: typeof en.files = {
       versionChanged: 'Dieses Dokument hat inzwischen eine neuere Fassung. Öffnen Sie sie und setzen Sie die Anmerkung dort.',
       alreadySet: 'Diese Antwort ist auf diesem Dokument schon eine Anmerkung.',
       draftOpen: 'Hier wird gerade eine andere Anmerkung geschrieben. Setzen oder verwerfen Sie sie, dann „Als Anmerkung“ noch einmal.',
+      draftOpenToBring: 'Hier wird gerade eine andere Anmerkung geschrieben. Setzen oder verwerfen Sie sie, dann „Anmerkung {number}“ noch einmal.',
+      setHidden: 'Anmerkung {number} ist nur fürs Büro und bleibt verborgen, solange Gäste im Jour fixe sind.',
       setGone: 'Anmerkung {number} gibt es auf diesem Dokument nicht mehr.',
     },
     someone: 'Unbekannt',

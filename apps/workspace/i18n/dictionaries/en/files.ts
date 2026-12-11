@@ -2685,6 +2685,8 @@ export const files = {
       versionChanged: 'This document has a newer revision since. Open it and set the annotation there.',
       alreadySet: 'This answer is already an annotation on this document.',
       draftOpen: 'Another annotation is being written here. Set or discard it, then press “As annotation” again.',
+      draftOpenToBring: 'Another annotation is being written here. Set or discard it, then press “Annotation {number}” again.',
+      setHidden: 'Annotation {number} is office only and stays hidden while guests are in the meeting.',
       setGone: 'Annotation {number} is no longer on this document.',
     },
     someone: 'Unknown',

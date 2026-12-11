@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocumentReview, ReviewTool } from '../../hooks/use-document-review'
 import { noteAnswerSet, useHeldAnswerDraft, type HeldAnswerDraft } from '../../answer-draft'
+import { useReportDraftWritten } from '../review/thread-card/draft-written'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }))
@@ -27,6 +28,7 @@ function reviewWith(tool: ReviewTool, over: Partial<DocumentReview> = {}) {
     canAnnotate: true,
     revisions: onCurrent,
     annotations: [],
+    meeting: { hiding: false },
     tool,
     draft: null,
     setDraft: vi.fn(),
@@ -40,6 +42,8 @@ function mount(review: DocumentReview) {
     initialProps: { review },
   })
 }
+
+const typing = () => renderHook(() => useReportDraftWritten('doc-1', true))
 
 beforeEach(() => {
   toast.mockClear()
@@ -113,14 +117,27 @@ describe('an answer held for the plan', () => {
   })
 
   it('keeps a draft the person is writing, lets the answer go, and says so', () => {
+    const writing = typing()
     useHeldAnswerDraft.setState({ held: held({ place: { page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null } }) })
     const own = { page: 2, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: '' }
     const review = reviewWith('select', { draft: own } as unknown as Partial<DocumentReview>)
     mount(review)
+    writing.unmount()
 
     expect(review.setDraft).not.toHaveBeenCalled()
     expect(useHeldAnswerDraft.getState().held).toBeNull()
     expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Set or discard it, then press “As annotation” again.')
+  })
+
+  it('replaces a draft nobody has written in yet', () => {
+    const place = { page: 1, shape: 'point' as const, x: 0.5, y: 0.5, w: null, h: null }
+    useHeldAnswerDraft.setState({ held: held({ place }) })
+    const untouched = { page: 2, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: '' }
+    const review = reviewWith('select', { draft: untouched } as unknown as Partial<DocumentReview>)
+    mount(review)
+
+    expect(review.setDraft).toHaveBeenCalledWith({ ...place, body: 'Die Tür bei (A) ist zu schmal.', answer: ANSWER })
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('leaves a held answer for another document alone', () => {
@@ -137,6 +154,49 @@ describe('an answer that already is an annotation, opened from the chat', () => 
     renderHook(() => useBroughtAnswerMark(review, bring, 'doc-1'))
     return bring
   }
+
+  const SET = { documentId: 'doc-1', messageId: 'msg-1', set: { id: 'a9', number: 7 }, key: 1 }
+
+  it('on an older revision, goes back to the current one before looking for it', () => {
+    noteAnswerSet('msg-1', 'doc-1', { id: 'a9', number: 7 })
+    useHeldAnswerDraft.setState({ bringing: SET })
+    const older = { isCurrent: false, backToCurrent: vi.fn() }
+    const bring = vi.fn()
+    const hook = renderHook(({ review }: { review: DocumentReview }) => useBroughtAnswerMark(review, bring, 'doc-1'), {
+      initialProps: { review: reviewWith('select', { revisions: older } as unknown as Partial<DocumentReview>) },
+    })
+
+    expect(older.backToCurrent).toHaveBeenCalled()
+    expect(toast).not.toHaveBeenCalled()
+    expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': { id: 'a9', number: 7 } })
+
+    hook.rerender({ review: reviewWith('select', { annotations: [{ id: 'a9' }] } as unknown as Partial<DocumentReview>) })
+    expect(bring).toHaveBeenCalledWith('a9')
+  })
+
+  it('says a meeting with guests hides it, and keeps it', () => {
+    noteAnswerSet('msg-1', 'doc-1', { id: 'a9', number: 7 })
+    useHeldAnswerDraft.setState({ bringing: SET })
+    const bring = bringOn(reviewWith('select', { meeting: { hiding: true } } as unknown as Partial<DocumentReview>))
+
+    expect(bring).not.toHaveBeenCalled()
+    expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': { id: 'a9', number: 7 } })
+    expect(toast).toHaveBeenCalledWith('Annotation 7 is office only and stays hidden while guests are in the meeting.')
+  })
+
+  it('keeps a draft the person is writing instead of selecting it, and says so', () => {
+    const writing = typing()
+    noteAnswerSet('msg-1', 'doc-1', { id: 'a9', number: 7 })
+    useHeldAnswerDraft.setState({ bringing: SET })
+    const own = { page: 2, shape: 'point', x: 0.1, y: 0.1, w: null, h: null, body: '' }
+    const bring = bringOn(reviewWith('select', { draft: own, annotations: [{ id: 'a9' }] } as unknown as Partial<DocumentReview>))
+    writing.unmount()
+
+    expect(bring).not.toHaveBeenCalled()
+    expect(useHeldAnswerDraft.getState().bringing).toBeNull()
+    expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': { id: 'a9', number: 7 } })
+    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Set or discard it, then press “Annotation 7” again.')
+  })
 
   it('selects that annotation once the review is ready', () => {
     useHeldAnswerDraft.setState({ bringing: { documentId: 'doc-1', messageId: 'msg-1', set: { id: 'a9', number: 7 }, key: 1 } })

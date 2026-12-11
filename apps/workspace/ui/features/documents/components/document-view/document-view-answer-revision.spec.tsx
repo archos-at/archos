@@ -35,6 +35,9 @@ vi.mock('./use-plan-marks', async (importOriginal) => {
   }
 })
 
+const fetchedAnnotations = (): boolean =>
+  vi.mocked(globalThis.fetch).mock.calls.some(([input]) => String(typeof input === 'string' || input instanceof URL ? input : input.url).endsWith('/annotations'))
+
 const json = (body: unknown, status = 200): Response => ({ ok: status < 400, status, json: async () => body }) as Response
 
 const revision = (number: number, current: boolean, uploadedAt: string): SheetRevision => ({
@@ -55,10 +58,12 @@ const ON_B = answerMessage('msg-b', [
 ])
 
 let release: () => void = () => {}
+const annotationsRead = vi.hoisted(() => ({ fails: false }))
 
 let restoreLayout = () => {}
 beforeEach(() => {
   looked.length = 0
+  annotationsRead.fails = false
   pdf.fail = false
   pdf.pages = [{ items: [] }]
   restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, frameHeight: 1000, intersecting: true })
@@ -69,6 +74,7 @@ beforeEach(() => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (url.endsWith('/annotations')) {
       await annotationsAnswer
+      if (annotationsRead.fails) return json({ code: 'unavailable' }, 503)
       return json({ annotations: [], canAnnotate: true, canMeasure: true })
     }
     if (url.split('?')[0]!.endsWith(`/documents/${mockFile.id}/revisions`)) {
@@ -98,10 +104,24 @@ describe('an answer read on an older revision, while the plan is still finding o
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     expect(looked).toEqual([])
+    expect(screen.queryByTestId('plan-answer-1')).toBeNull()
 
     release()
     await waitFor(() => expect(screen.getByTestId('inline-annotate')).toBeInTheDocument())
     await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(looked).toEqual([])
+    expect(screen.queryByTestId('plan-answer-1')).toBeNull()
+  })
+
+  it('draws no letters when the review could not be read, so its revision is never known', async () => {
+    annotationsRead.fails = true
+    useChatStore.setState({ currentConversation: { id: 'conv-1', messages: [{ ...ON_B, id: 'msg-c' }] } as never })
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
+    await screen.findByTestId('document-view')
+    release()
+    await waitFor(() => expect(fetchedAnnotations()).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 100))
 
     expect(looked).toEqual([])
     expect(screen.queryByTestId('plan-answer-1')).toBeNull()
