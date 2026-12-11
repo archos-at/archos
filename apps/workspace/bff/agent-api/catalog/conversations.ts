@@ -445,8 +445,9 @@ export const conversationsOperations = [
     description:
       'Given a passage (its document by id or legal-corpus file name, and its text), finds similar passages in ' +
       'every project and document the person may read, grouped by project and document: how the office handled it ' +
-      'before. `projectId` does not narrow it; it names the project worked in, whose group comes first as `current`' +
-      ' (a stored project document’s own project wins). `projectsSearched` counts the others.',
+      'before. `projectId` does not narrow the search; it names the project worked in, whose group comes first as ' +
+      '`current` (a stored project document’s own project wins). `projectsSearched` counts the projects besides ' +
+      'that one.',
     method: 'POST',
     path: '/api/passages/similar',
     body: similarPassagesRequestSchema,
