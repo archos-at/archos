@@ -244,11 +244,11 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Give a person access to a resource',
     description:
-      'Grants `subjectUserId` a `role` on the resource: `viewer`, `collaborator` (the default) or `owner`. User ids come from ' +
-      'sharing-candidate-list. Only the resource owner may grant. `{ escalate: true }` instead makes a project administrator ' +
-      'the owner of a resource they can already read and do not own, recorded as its own act, and its owners are told; ' +
-      'a resource the caller cannot read answers 404. Returns the sharing state. ' +
-      'Sensitive: the organization switches it on for agents, and the person confirms every call.',
+      'Grants `subjectUserId` (from sharing-candidate-list) a `role` on the resource: `viewer`, `collaborator` ' +
+      '(default) or `owner`. Only the owner may grant. `{ escalate: true }` instead makes a project administrator ' +
+      'owner of a resource they can read, as its own recorded act, and tells its owners; one they cannot read ' +
+      'answers 404. Returns the sharing state. Sensitive: the organization switches it on for agents, and the ' +
+      'person confirms every call.',
     method: 'POST',
     path: '/api/sharing/[resourceType]/[resourceId]/grants',
     params: resourceParams,
@@ -475,10 +475,10 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Add a personal memory note',
     description:
-      'Keeps one note about the person themself: `kind` and `content`, optional `pinned` and `topic`. A note about a project belongs in ' +
-      'project-memory-create, never here. A note that says what an existing one says is that note, returned again. Answers ' +
-      '`{ item, created }`: 201 with `created: true` for a new note, 200 with `created: false` for the note already held. ' +
-      '400 when the content holds a secret (a password, an API key, an account or identity number) or no letter or digit.',
+      'Keeps one note about the person themself: `kind` and `content`, optional `pinned` and `topic`; a note about ' +
+      'a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, ' +
+      'created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, ' +
+      'API key, account or identity number) or no letter or digit.',
     method: 'POST',
     path: '/api/user/memory',
     body: createPersonalMemorySchema,

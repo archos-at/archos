@@ -131,11 +131,10 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Update the organization’s settings',
     description:
-      'Merges the provided fields into the organization’s settings: displayName, defaultLocale, and keys of the settings bag. ' +
-      'Needs org:settings:manage. Keys that own a dedicated operation are refused: switch zero data retention with ' +
-      'organization-zdr-set, the upload policy with organization-upload-screening-set, download log retention with ' +
-      'organization-download-log-retention-set, web search with organization-web-search-set. Read the current ' +
-      'values first with organization-settings-get.',
+      'Merges the given fields into the organization’s settings: displayName, defaultLocale and keys of the ' +
+      'settings bag. Needs org:settings:manage. Keys with their own operation are refused: organization-zdr-set, ' +
+      'organization-upload-screening-set, organization-download-log-retention-set, organization-web-search-set. ' +
+      'Read first with organization-settings-get.',
     method: 'PUT',
     path: '/api/organization/settings',
     body: orgSettingsPutSchema,
@@ -363,10 +362,11 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Connect an LLM provider key',
     description:
-      'Checks `apiKey` against the provider, stores it encrypted and makes it the active key. `provider` is one of the presets; ' +
-      '`baseUrl` only where the provider takes one; `rotatedFrom` names the key it replaces. The key is write-only: no answer carries it ' +
-      'back. Returns `{ credential }` as organization-llm-credential-list shows it. Needs ' +
-      'org:models:manage and the byok-llm feature. Sensitive: the organization switches it on for agents, and the person confirms every call. Ask the person for the key; never invent or reuse one.',
+      'Checks `apiKey` with the provider, stores it encrypted and makes it the active key. `provider` is a preset; ' +
+      '`baseUrl` only where the provider takes one; `rotatedFrom` names the key it replaces. The key is never ' +
+      'answered back. Returns `{ credential }` as organization-llm-credential-list shows it. Needs ' +
+      'org:models:manage and the byok-llm feature. Sensitive: the organization switches it on for agents, and the ' +
+      'person confirms every call. Ask the person for the key; never invent or reuse one.',
     method: 'POST',
     path: '/api/organization/llm-credentials',
     body: createCredentialSchema,

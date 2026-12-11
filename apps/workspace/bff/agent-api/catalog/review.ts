@@ -428,11 +428,10 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Allow, delete or recheck several held documents at once',
     description:
-      'A reviewer decides about up to 50 held documents from quarantine-list in one call: `allow` reads each like any other ' +
-      'upload, `delete` removes each for good, `recheck` screens each again with the rules in force now (a match holds it ' +
-      'again). Every document is checked on its own; the answer is `results`, one `{ id, outcome }` per document, ' +
-      'the outcome one of allowed, rechecking, deleted, changed (someone decided first), not_found, forbidden or failed ' +
-      '(`changed` when someone decided first). The decision cannot be taken back.',
+      'A reviewer decides about up to 50 held documents from quarantine-list: `allow` reads each like any upload, ' +
+      '`delete` removes each for good, `recheck` screens each again with today’s rules (a match holds it again). ' +
+      'Each is checked on its own; `results` holds one `{ id, outcome }` each: allowed, rechecking, deleted, ' +
+      'changed (someone decided first), not_found, forbidden or failed. It cannot be taken back.',
     method: 'POST',
     path: '/api/quarantine/decisions',
     body: quarantineDecisionsSchema,
@@ -576,11 +575,10 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Set the scale of a region of a PDF drawing',
     description:
-      'Calibrates a region of a page of the document’s current version from two reference points and the true length between them, ' +
-      'superseding the calibration of the same region. Both points lie inside `region`, which is never the whole page by default. ' +
-      'Regions on one page lie apart or one wholly inside another (a 1:20 detail inside a 1:100 sheet; the smaller one holds there); ' +
-      'a region that partly overlaps an active one is refused (409, code `region-overlaps`, `overlapping` names it). ' +
-      'A file that is not a PDF is refused (422), a document with no version too (409). Returns the calibration.',
+      'Calibrates a region of a page of the current version from two points inside `region` and the true length ' +
+      'between them, superseding the same region’s calibration. Regions on a page lie apart or one inside another ' +
+      '(a 1:20 detail in a 1:100 sheet; the smaller holds there); a partial overlap is refused (409 ' +
+      '`region-overlaps`, naming it in `overlapping`). Not a PDF: 422; no version: 409. Returns the calibration.',
     method: 'POST',
     path: '/api/documents/[id]/calibrations',
     params: documentParams,

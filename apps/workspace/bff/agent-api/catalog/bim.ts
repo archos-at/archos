@@ -40,14 +40,12 @@ export const bimOperations = [
     domain: 'bim',
     summary: 'Ask a structured question of a BIM model',
     description:
-      'Run one deterministic query against one model, as numbers and rows rather than prose: the body is a ' +
-      'closed vocabulary selected by `op` (overview, health, schedule, compliance, compliance-diff, profile, takeoff, compare, types, elements, element, properties, aggregate). Use it for ' +
-      'every count, sum and filter ("how many external walls on the ground floor"); never estimate such answers. ' +
-      'Start with `overview` and copy storey names from it exactly; read `properties` before filtering on a property ' +
-      'you have not seen. A missing value is a fact about the export, not the building, and a compliance result reads ' +
-      'published values only: it is never a statement that the building complies. For a number the export does not ' +
-      'state (a clear height, a sill height, an area without a published quantity) use ifc-measure. ' +
-      'Changes nothing. Get the model id from bim-model-list.',
+      'One deterministic query on one model, as numbers and rows, by `op`: overview, health, schedule, compliance, ' +
+      'compliance-diff, profile, takeoff, compare, types, elements, element, properties, aggregate. Use it for ' +
+      'every count, sum and filter; never estimate. Start with `overview` and copy storey names exactly; read ' +
+      '`properties` before filtering on one. A missing value is about the export, not the building; compliance ' +
+      'reads published values only and never says the building complies. A number the export lacks (clear height, ' +
+      'sill height, an unpublished area): ifc-measure. Changes nothing. Model id: bim-model-list.',
     method: 'POST',
     path: '/api/bim/models/[modelId]/query',
     params: modelParams,
@@ -99,14 +97,12 @@ export const bimOperations = [
     domain: 'bim',
     summary: 'File a drawn diagram into a project',
     description:
-      'File a diagram as documents of the project: the `svg` and its `source` (mermaid or excalidraw), a `title`, ' +
-      'and `runId`, an id unique to this diagram: derive it from the answer it was drawn in and the diagram source, ' +
-      'so two diagrams in one answer get two ids. Filing again with the same `runId` files nothing twice and returns ' +
-      'the existing files. Optionally `answerId`, the answer the diagram came from, which links the filing to that ' +
-      'answer\'s trace, and `edited: true` when a person reworked ' +
-      'the drawing, so the files name both authors. Returns `{ svg, pdf }`, `pdf` null when only ' +
-      'the SVG landed. The chat it comes from is set by the server, so restricted-folder rules apply. ' +
-      'Needs project:documents:write and project:documents:generate.',
+      'Files a diagram as project documents: `svg`, its `source` (mermaid or excalidraw), `title`, and `runId`, ' +
+      'unique per diagram (derive it from the answer and the source). The same `runId` again files nothing and ' +
+      'returns the existing files. Optional `answerId` links the filing to that answer’s trace; `edited: true` when' +
+      ' a person reworked it, so both authors are named. Returns `{ svg, pdf }`, `pdf` null when only the SVG ' +
+      'landed. The server sets the chat, so restricted-folder rules apply. Needs project:documents:write and ' +
+      'project:documents:generate.',
     method: 'POST',
     path: '/api/projects/[id]/diagrams',
     params: projectParams,
@@ -131,10 +127,10 @@ export const bimOperations = [
     domain: 'bim',
     summary: 'Export the check register as a BCF archive',
     description:
-      'The project’s OIB rule check ledger for one model as a BCF 2.1 zip, one topic per finding. Name the model with `modelId` (a uuid) ' +
-      'or `model` (its file name), and state `buildingClass` (1 to 5) and `mainUse` so rules that need them do not stand down. ' +
-      'Returned as an attached resource up to 5 MiB; a larger archive is not sent (ask for the findings with bim-check-list). ' +
-      'The most expensive read in the product: it runs the whole catalogue and is rate limited. Needs the ifc-models feature.',
+      'The project’s OIB rule check ledger for one model as a BCF 2.1 zip, a topic per finding. Name the model by ' +
+      '`modelId` or `model` (file name) and state `buildingClass` (1 to 5) and `mainUse`, or rules needing them ' +
+      'stand down. Attached up to 5 MiB; beyond that use bim-check-list. The most expensive read: it runs the whole' +
+      ' catalogue and is rate limited. Needs the ifc-models feature.',
     method: 'GET',
     path: '/api/projects/[id]/bim/checks/export',
     params: projectParams,
