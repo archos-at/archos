@@ -22,7 +22,15 @@ import { PENDING_CITATION_ANCHOR_PREFIX } from '@/features/layout/lib/citation-m
 import { useAnswerLive } from './CardSlotArrival'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 
-export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href, fallback }) => {
+const MARKER_PILL =
+  'mx-0.5 inline-flex h-5 items-center whitespace-nowrap rounded-full px-2 align-[1px] text-xs leading-none tabular-nums'
+const BARE_NUMBER = 'min-w-5 justify-center px-1.5 pointer-coarse:h-11 pointer-coarse:min-w-11'
+
+export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: boolean }> = ({
+  href,
+  fallback,
+  worded = true,
+}) => {
   const scope = useCitationScope()
   const t = useTranslations(chatCopy)
   const [openDocument, setOpenDocument] = useState<CitationRef | null>(null)
@@ -33,7 +41,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
   const openFromMarker = useRef<(() => void) | null>(null)
 
   const pending = numberFromHref(href, PENDING_CITATION_ANCHOR_PREFIX)
-  if (pending != null) return live ? <PendingCitationMarker number={pending} /> : <>{`[${pending}]`}</>
+  if (pending != null) return live ? <PendingCitationMarker number={pending} worded={worded} /> : <>{`[${pending}]`}</>
   const number = scope ? numberFromHref(href, scope.anchorPrefix) : null
   const ref = number != null ? scope?.referenceFor(number) : undefined
   if (!scope || number == null || !ref) return <>{fallback}</>
@@ -61,9 +69,8 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
           label: ref.document.title,
         })}
         className={cn(
-          'inline-flex items-center rounded-control px-[3px]',
-          'relative -top-[0.15em] text-[0.68em] font-semibold leading-[1.45] tabular-nums',
-          'pointer-coarse:min-h-[26px] pointer-coarse:justify-center pointer-coarse:px-[7px] pointer-coarse:text-[0.78em]',
+          MARKER_PILL,
+          !worded && BARE_NUMBER,
           PRESSABLE,
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
           'hover:brightness-95 dark:hover:brightness-125'
@@ -73,7 +80,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
           color: `var(--source-${ref.document.tint}-text, var(--muted-foreground))`,
         }}
       >
-        {number}
+        <MarkerFace number={number} worded={worded} />
       </button>
       {/* Beside the marker, not around it, and mounted on first engagement:
           see `HoverPeekPanel`. A read answer holds dozens of these. On a touch
@@ -136,6 +143,7 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
             key={number}
             href={`#${scope.anchorPrefix}${number}`}
             fallback={<>{`[${number}]`}</>}
+            worded={false}
           />
         ) : (
           <span key={number}>{`[${number}]`}</span>
@@ -176,21 +184,25 @@ const CitationSheet: FC<{
   )
 }
 
-const PendingCitationMarker: FC<{ number: number }> = ({ number }) => {
+const MarkerFace: FC<{ number: number; worded: boolean }> = ({ number, worded }) => {
+  const t = useTranslations(chatCopy)
+  return worded ? (
+    <span className="font-medium">{t('citationPeek.marker', { number })}</span>
+  ) : (
+    <span className="font-semibold">{number}</span>
+  )
+}
+
+const PendingCitationMarker: FC<{ number: number; worded: boolean }> = ({ number, worded }) => {
   const t = useTranslations(chatCopy)
   return (
     <span
       data-citation-pending={number}
       role="img"
       aria-label={t('citationPeek.pendingAria', { number })}
-      className={cn(
-        'inline-flex items-center rounded-control px-[3px]',
-        'relative -top-[0.15em] text-[0.68em] font-semibold leading-[1.45] tabular-nums',
-        'pointer-coarse:min-h-[26px] pointer-coarse:justify-center pointer-coarse:px-[7px] pointer-coarse:text-[0.78em]',
-        'bg-muted text-muted-foreground'
-      )}
+      className={cn(MARKER_PILL, !worded && BARE_NUMBER, 'bg-muted text-muted-foreground')}
     >
-      {number}
+      <MarkerFace number={number} worded={worded} />
     </span>
   )
 }

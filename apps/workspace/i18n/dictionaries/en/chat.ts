@@ -94,6 +94,7 @@ export const chat = {
       '{productName} is unavailable in this project for you right now. If you have read-only access, a project admin can grant you the Contributor role.',
     placeholder: 'Ask {productName} about this project …',
     placeholderPersonal: 'Ask {productName} anything …',
+    placeholderSubject: 'Ask a question …',
     sources: 'Data basis',
     sourcesAria: 'Data basis — {enabled} of {total} sources enabled. Opens the data sources panel.',
     sourcesActiveMobile: '{count, plural, one {# source} other {# sources}} active',
@@ -300,6 +301,7 @@ export const chat = {
     openAtPage: 'Open at this passage',
     notOpenable: 'No file for this source is available in {productName}.',
     sheetTitle: 'Source {number}',
+    marker: 'Source {number}',
     sheetDescription: 'The cited passage and the way into the document.',
     noInlineViewer:
       'This file format cannot be shown inside {productName}. Download the document and open it in your own application.',

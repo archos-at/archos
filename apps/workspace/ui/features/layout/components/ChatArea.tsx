@@ -150,21 +150,17 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           </span>
         </div>
 
-        {/* Floating "scroll to latest" button — appears when the user has scrolled
-          up and newer content is below. Pinned to the wrapper (not the scroll
-          content) so it stays put while the thread scrolls behind it. Above the
-          status dock while it speaks. On a phone it sits at the trailing edge,
-          where a right thumb rests (centred, it covered the middle of the line
-          being read), 36px seen and 44px to a finger, 4px above the composer:
-          44px seen at 1rem up covered the ends of two lines. */}
+        {/* The jump-to-latest button stands in its own band: the thread fades out under it from the
+            composer's top (as under the toolbar), so the button never sits on a line of text. Above the
+            status dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
         <AnimatePresence>
           {controller.showScrollButton && (
             <motion.div
               className={cn(
-                'pointer-events-none absolute inset-x-0 z-10 flex justify-center max-sm:justify-end max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]',
+                'from-background pointer-events-none absolute inset-x-0 z-10 flex justify-center bg-gradient-to-t from-[length:calc(100%-0.75rem)] to-transparent pt-3 max-sm:justify-end max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]',
                 connectionNote || (controller.shared && controller.typists.length > 0)
-                  ? 'bottom-[calc(var(--composer-h,11rem)+2.25rem)]'
-                  : 'bottom-[calc(var(--composer-h,11rem)+1rem)] max-sm:bottom-[calc(var(--composer-h,11rem)+0.25rem)]'
+                  ? 'bottom-[calc(var(--composer-h,11rem)+1.75rem)] pb-2'
+                  : 'bottom-[var(--composer-h,11rem)] pb-4 max-sm:pb-1'
               )}
               data-testid="chat-scroll-to-latest-dock"
               initial={{ opacity: 0, y: 6 }}

@@ -50,7 +50,6 @@ import { useAppConfig } from '@/shared/context'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
 import {
   createDictationChannel,
@@ -84,7 +83,6 @@ export function useInputAreaController({
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
   const tCollab = useTranslations(collaborationCopy)
-  const tFiles = useTranslations(filesCopy)
   const { locale } = useLocale()
   const [message, setMessage] = useState('')
   const dictationCaretRef = useRef<ComposerCaret | null>(null)
@@ -305,11 +303,7 @@ export function useInputAreaController({
     if (steering) return t('inputArea.steer')
     if (typingAhead) return t('inputArea.typeAhead')
     if (isBusy) return t('inputArea.pleaseWait')
-    if (composerSubject) {
-      return tFiles('assignment.askingAbout', {
-        name: composerSubject.title?.trim() || tFiles('assignment.thisFile'),
-      })
-    }
+    if (composerSubject) return tChat('composer.placeholderSubject')
     return placeholder ?? tChat(chatHasProject ? 'composer.placeholder' : 'composer.placeholderPersonal')
   }
 

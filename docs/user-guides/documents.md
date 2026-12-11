@@ -897,7 +897,7 @@ else in a window. A law text of the base knowledge still opens in its reader.
 
 **The answer shows on the plan.** Beside the chat, the places an answer names
 stand on the plan as letters A, B, C, in the plan's own ink, never a person's
-colour. A letter in the answer and its letter on the plan point to each other:
+colour. The answer's text and its look card draw each as the same circled letter. A letter in the answer and its letter on the plan point to each other:
 click one and the other lights up, and the plan moves to the place; a letter
 on another plan opens that plan, and a letter ARCHOS read on another Fassung
 than the one on screen opens that Fassung in a window, at its place. An older

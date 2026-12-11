@@ -74,10 +74,8 @@ export function EngagementNotice({
           variant="ghost"
           size="sm"
           className={cn(
-            'h-6 px-1.5 text-xs font-medium',
-            'text-foreground/90 underline decoration-dotted decoration-from-font underline-offset-[3px]',
-            'transition-colors duration-snap ease-out hover:decoration-solid hover:text-foreground',
-            'motion-reduce:transition-none',
+            'text-foreground/90 h-6 rounded-control px-1.5 text-xs font-medium',
+            'transition-colors duration-snap ease-out hover:text-foreground motion-reduce:transition-none',
           )}
           disabled={saving}
           onClick={() => void change(offering)}
