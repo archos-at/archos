@@ -254,7 +254,7 @@ describe('the review', () => {
 
   it('keeps an outsider marked present though a read sent before the change answers after it', async () => {
     let meeting = ABSENT_OUTSIDER
-    let answerRead: (() => void) | null = null
+    const answers: Array<() => void> = []
     let reads = 0
     server.use(
       http.get('/api/documents/:id/annotations', () =>
@@ -266,7 +266,7 @@ describe('the review', () => {
       http.get('/api/documents/:id/review/meeting', async () => {
         reads += 1
         const served = meeting
-        if (reads === 2) await new Promise<void>((resolve) => (answerRead = resolve))
+        if (reads > 1) await new Promise<void>((resolve) => answers.push(resolve))
         return HttpResponse.json({ meeting: served, records: [], minutes: [], proposal: null })
       }),
       http.patch('/api/documents/:id/review/meeting', () => {
@@ -275,21 +275,30 @@ describe('the review', () => {
       })
     )
     const room = scriptedRoom()
-    const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
+    const drawn: string[][] = []
+    const { result } = renderHook(() => {
+      const review = useDocumentReview('doc_1', { enabled: true, transport: room.transport })
+      drawn.push(review.annotations.map((annotation) => annotation.id))
+      return review
+    })
     await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office']))
     room.send({
       kind: 'event',
       event: { kind: 'annotations.changed', annotationIds: ['office'], change: 'updated', actor: { ...ANNA } },
     })
-    await waitFor(() => expect(answerRead).not.toBeNull())
-
+    await waitFor(() => expect(answers).toHaveLength(1))
     await act(() => result.current.meeting.setPresent(['guest_lena']))
-    expect(result.current.annotations).toEqual([])
-    act(() => answerRead?.())
+    await waitFor(() => expect(answers).toHaveLength(2))
+    const afterWrite = drawn.length
+
+    act(() => answers[0]?.())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(drawn.slice(afterWrite).flat()).toEqual([])
+    act(() => answers[1]?.())
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
     expect(result.current.meeting.hiding).toBe(true)
-    expect(result.current.annotations).toEqual([])
+    expect(drawn.slice(afterWrite).flat()).toEqual([])
   })
 
   it("shows a colleague's record that came in just before my own change to the meeting", async () => {
@@ -344,6 +353,27 @@ describe('the review', () => {
     room.send({
       kind: 'event',
       event: { kind: 'annotations.changed', annotationIds: [], change: 'updated', actor: { ...ANNA } },
+    })
+
+    await waitFor(() => expect(result.current.meeting.hiding).toBe(true))
+    expect(result.current.annotations).toEqual([])
+  })
+
+  it('reads the meeting again when the tab comes back, so a guest marked present meanwhile hides office-only marks', async () => {
+    let meeting = ABSENT_OUTSIDER
+    server.use(
+      http.get('/api/documents/:id/annotations', () =>
+        HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
+      ),
+      http.get('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting, records: [], minutes: [], proposal: null }))
+    )
+    const room = scriptedRoom()
+    const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
+    await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office']))
+
+    meeting = OUTSIDER_PRESENT.meeting
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
     })
 
     await waitFor(() => expect(result.current.meeting.hiding).toBe(true))

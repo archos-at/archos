@@ -15,8 +15,9 @@ import type {
   WalkSheet,
 } from '@/lib/review-meetings/wire'
 import type { useDocumentRoom } from './use-document-room'
+import { useReadOnReturn } from './use-read-on-return'
 
-type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId'>
+type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId' | 'status'>
 
 interface Held {
   documentId: string
@@ -120,6 +121,7 @@ export function useReviewMeeting({
       if (timer) clearTimeout(timer)
     }
   }, [enabled, onAnnotationsChanged, peerId, read])
+  useReadOnReturn(enabled, room.status, read)
 
   const current = held?.documentId === documentId ? held.response : null
   const meeting = current?.meeting ?? null

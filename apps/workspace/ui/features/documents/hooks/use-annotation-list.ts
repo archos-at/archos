@@ -5,6 +5,7 @@ import { AnnotationRequestError, getAnnotation, listAnnotations } from '@/lib/an
 import { compareAnnotations, type AnnotationView } from '@/lib/annotations/types'
 import type { ReviewDraft } from '../lib/review-types'
 import type { DocumentRoom } from './use-document-room'
+import { useReadOnReturn } from './use-read-on-return'
 
 export const HINT_READ_ONE_BY_ONE = 8
 const NOTHING_LISTED: readonly AnnotationView[] = []
@@ -123,24 +124,7 @@ export function useAnnotationList({
     }
   }, [enabled, onAnnotationsChanged, peerId, fetchList, documentId, replace, drop, bumpMark])
 
-  const { status: roomStatus } = room
-  const wasLive = useRef(roomStatus === 'live')
-  const everLive = useRef(roomStatus === 'live')
-  useEffect(() => {
-    const live = roomStatus === 'live'
-    const back = live && !wasLive.current && everLive.current
-    wasLive.current = live
-    everLive.current ||= live
-    if (enabled && back) void fetchList().catch(() => {})
-  }, [enabled, roomStatus, fetchList])
-  useEffect(() => {
-    if (!enabled || typeof document === 'undefined') return
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void fetchList().catch(() => {})
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [enabled, fetchList])
+  useReadOnReturn(enabled, room.status, fetchList)
 
   const listed = listedFor === documentId
   return {

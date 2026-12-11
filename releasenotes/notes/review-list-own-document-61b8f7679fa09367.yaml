@@ -14,5 +14,6 @@ fixes:
     document instead of appearing, selected, on the next one.
   - >
     When someone starts a meeting, ends it or marks who is present, every other
-    screen on the sheet now follows at once, so a guest marked present hides the
-    office-only Anmerkungen there too.
+    screen on the meeting's sheets now follows at once, and so does a screen
+    that comes back from sleep. A guest marked present hides the office-only
+    Anmerkungen there too.
