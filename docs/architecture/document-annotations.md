@@ -188,7 +188,7 @@ asked or shown); `hint` and `question` rows keep theirs.
 
 A mark's number is one higher than the larger of the document's highest live
 number and its floor in `annotation_number_floors` (migration
-`apps/workspace/migrations/0317_annotation_number_floors.sql`), which the
+`apps/workspace/migrations/0318_annotation_number_floors.sql`), which the
 narrowing backfill writes before any row is removed, so a number named in old
 minutes is never given again. A sheet whose revisions are separate files counts
 its earlier files' numbers and floors too (`sheet-number-floor.ts`).

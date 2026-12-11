@@ -1719,7 +1719,7 @@ a `label` (1 to 60 characters) exactly when not `all`; `noted` ≥ 1 and `skippe
 CASCADE; behind `secure_table`. **`annotation_notes.bulk_note_id`** points each
 note at its bulk note (ON DELETE SET NULL).
 
-## revision_changes, and two columns of revision_comparisons (migration 0316, ADR-0218)
+## revision_changes, and two columns of revision_comparisons (migration 0317, ADR-0218)
 
 What a newer Fassung changed, found once by the one engine
 ([`revisions.md`](../architecture/revisions.md#a-new-revisions-unasked-changes-are-items)).
@@ -1758,7 +1758,7 @@ without their trace to a comparison.
 
 ---
 
-## annotation_number_floors (migration 0317, ADR-0218)
+## annotation_number_floors (migration 0318, ADR-0218)
 
 The highest number a document's Anmerkungen ever reached, written by the
 narrowing backfill before any row is removed, so old minutes that name „Nr. 12“
@@ -1778,7 +1778,7 @@ The down drops the table; numbering then reads the live maximum alone.
 
 ---
 
-## document_annotations: the carry on arrival (migration 0318, ADR-0218)
+## document_annotations: the carry on arrival (migration 0319, ADR-0218)
 
 Open Anmerkungen move to a newer Fassung by themselves when its comparison has
 run, and a person can take the move back
