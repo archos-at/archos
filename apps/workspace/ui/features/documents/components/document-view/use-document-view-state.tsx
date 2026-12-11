@@ -37,11 +37,11 @@ import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { useAskedAreaShown, usePlanFrame } from './plan-frame'
-import { citedFocus, usePlanAnswer, usePlanRevision } from './plan-answer'
+import { usePlanAnswer, usePlanRevision } from './plan-answer'
+import { useCanvasBeside, useViewerTargetShown } from './use-view-links'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { dropAskedArea } from '@/features/chat/asked-area'
-import { registerCanvasBeside } from '@/shared/canvas-beside'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
@@ -372,18 +372,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     setDetailsOpen(false)
     return true
   }, [calibration.setting, changesStepBack, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
-  const stepBackNow = useRef(stepBack)
-  useEffect(() => {
-    stepBackNow.current = stepBack
-  })
-  const besideTheComposer = chatHosted && visible && !parked
-  useEffect(
-    () =>
-      besideTheComposer
-        ? registerCanvasBeside({ documentId: file.id, fileName: file.filename, stepBack: () => stepBackNow.current() })
-        : undefined,
-    [besideTheComposer, file.id, file.filename]
-  )
+  useCanvasBeside(chatHosted && visible && !parked, file, stepBack)
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -485,20 +474,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [narrow, setDetailsOpen]
   )
-  const viewerTargetKey = viewerTarget?.key ?? null
-  const viewerTargetPage = viewerTarget?.page ?? null
-  useEffect(() => {
-    if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
-  }, [viewerTargetKey, viewerTargetPage, showPage])
-  const viewerTargetRegions = useRef(viewerTarget?.regions ?? null)
-  viewerTargetRegions.current = viewerTarget?.regions ?? null
-  const { look } = plan
-  useEffect(() => {
-    const regions = viewerTargetRegions.current
-    if (viewerTargetKey === null || viewerTargetPage === null || !regions) return
-    const focus = citedFocus(viewerTargetPage, regions, `cited:${viewerTargetKey}`)
-    if (focus) look(focus, focus.key)
-  }, [viewerTargetKey, viewerTargetPage, look])
+  useViewerTargetShown(viewerTarget, showPage, plan.look)
 
   const handleDeleted = useCallback(
     (fileId: string) => {
