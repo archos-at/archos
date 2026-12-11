@@ -7,7 +7,8 @@ fixes:
     while its own loads, or for good when that load fails.
   - >
     In a meeting with someone from outside, a sheet change no longer shows the
-    office-only Anmerkungen of the next sheet for a moment.
+    office-only Anmerkungen of the next sheet for a moment: a sheet's
+    Anmerkungen appear once its meeting is known.
   - >
     An Anmerkung saved just as you move to another document stays on its own
     document instead of appearing, selected, on the next one.

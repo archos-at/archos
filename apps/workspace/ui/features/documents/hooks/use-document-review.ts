@@ -59,6 +59,7 @@ export { readMarkNews } from '../lib/mark-news'
 export const DECISION_UNDO_MS = ARCHIVE_UNDO_MS
 
 export const CARRY_AT_ONCE = 4
+const NO_MARKS: readonly AnnotationView[] = []
 
 export function useDocumentReview(
   documentId: string,
@@ -288,19 +289,22 @@ export function useDocumentReview(
     [documentId, guard, replace, write, holdOn, undoDecision]
   )
 
+  const shownLoad = meeting.settling && load === 'ready' ? 'loading' : load
   const everyAnnotation = useMemo(
     () =>
-      held.size === 0
-        ? stored
-        : stored.map((annotation) => {
-            const decision = held.get(annotation.id)
-            return decision ? { ...annotation, status: decision.status } : annotation
-          }),
-    [stored, held]
+      meeting.settling
+        ? NO_MARKS
+        : held.size === 0
+          ? stored
+          : stored.map((annotation) => {
+              const decision = held.get(annotation.id)
+              return decision ? { ...annotation, status: decision.status } : annotation
+            }),
+    [meeting.settling, stored, held]
   )
   const annotations = useMemo(
-    () => revisions.items(meeting.withholding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
-    [everyAnnotation, meeting.withholding, meeting.shows, revisions]
+    () => revisions.items(meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
+    [everyAnnotation, meeting.hiding, meeting.shows, revisions]
   )
   const meetingWalk = useMemo(() => meeting.walk(everyAnnotation, selectedId), [meeting, everyAnnotation, selectedId])
 
@@ -504,7 +508,7 @@ export function useDocumentReview(
       documentId,
       room,
       piloti,
-      load,
+      load: shownLoad,
       retry,
       annotations,
       listed,
@@ -561,7 +565,7 @@ export function useDocumentReview(
       documentId,
       room,
       piloti,
-      load,
+      shownLoad,
       retry,
       annotations,
       listed,

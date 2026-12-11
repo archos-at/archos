@@ -75,15 +75,16 @@ describe('the review', () => {
     expect(result.current.canAnnotate).toBe(false)
   })
 
-  it('keeps office-only marks back until the meeting state of the sheet is known, and shows them once no meeting runs', async () => {
+  it('lists the marks of a sheet only once its meeting state is known, all at once, so none flashes on a shared screen', async () => {
     let answerMeeting: () => void = () => {}
     server.use(
       http.get('/api/documents/:id/annotations', () =>
-        HttpResponse.json({
-          annotations: [view({ id: 'office', documentId: 'doc_1' }), view({ id: 'shared', documentId: 'doc_1', sharedWith: ['guest_lena'] })],
-          canAnnotate: true,
-          canMeet: true,
-        })
+        HttpResponse.json(
+          listBody({
+            annotations: [view({ id: 'office', documentId: 'doc_1' }), view({ id: 'shared', documentId: 'doc_1', sharedWith: ['guest_lena'] })],
+            canMeet: true,
+          })
+        )
       ),
       http.get('/api/documents/:id/review/meeting', async () => {
         await new Promise<void>((resolve) => (answerMeeting = resolve))
@@ -92,17 +93,50 @@ describe('the review', () => {
     )
     const room = scriptedRoom()
     const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
-    await waitFor(() => expect(result.current.load).toBe('ready'))
-    expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['shared'])
+    await waitFor(() => expect(result.current.canMeet).toBe(true))
+    expect(result.current.load).toBe('loading')
+    expect(result.current.annotations).toEqual([])
 
     answerMeeting()
-    await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id).sort()).toEqual(['office', 'shared']))
+    await waitFor(() => expect(result.current.load).toBe('ready'))
+    expect(result.current.annotations.map((annotation) => annotation.id).sort()).toEqual(['office', 'shared'])
+  })
+
+  it('lists the marks when the latest read of the meeting state fails, though an earlier one was still on its way', async () => {
+    let answerFirst: () => void = () => {}
+    let reads = 0
+    server.use(
+      http.get('/api/documents/:id/annotations', () =>
+        HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
+      ),
+      http.get('/api/documents/:id/annotations/:annotationId', () =>
+        HttpResponse.json({ annotation: view({ id: 'office', documentId: 'doc_1' }) })
+      ),
+      http.get('/api/documents/:id/review/meeting', async () => {
+        reads += 1
+        if (reads > 1) return HttpResponse.json({}, { status: 500 })
+        await new Promise<void>((resolve) => (answerFirst = resolve))
+        return HttpResponse.json({ meeting: null, records: [], minutes: [] })
+      })
+    )
+    const room = scriptedRoom()
+    const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
+    await waitFor(() => expect(result.current.canMeet).toBe(true))
+    room.send({
+      kind: 'event',
+      event: { kind: 'annotations.changed', annotationIds: ['office'], change: 'updated', actor: { ...ANNA } },
+    })
+    await waitFor(() => expect(reads).toBe(2))
+    answerFirst()
+
+    await waitFor(() => expect(result.current.load).toBe('ready'))
+    expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office'])
   })
 
   it('shows office-only marks when the meeting state cannot be read', async () => {
     server.use(
       http.get('/api/documents/:id/annotations', () =>
-        HttpResponse.json({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canAnnotate: true, canMeet: true })
+        HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
       ),
       http.get('/api/documents/:id/review/meeting', () => HttpResponse.json({}, { status: 500 }))
     )

@@ -69,16 +69,21 @@ export function useReviewMeeting({
 
   const read = useCallback(async () => {
     const mine = ++ticket.current
-    const response = await readMeeting(documentId)
-    if (mine === ticket.current) setHeld({ documentId, response })
+    try {
+      const response = await readMeeting(documentId)
+      if (mine === ticket.current) setHeld({ documentId, response })
+    } catch (error) {
+      if (mine === ticket.current) setUnreadFor(documentId)
+      throw error
+    }
   }, [documentId])
 
   useEffect(() => {
     if (!enabled) return
     setHeld(null)
     setUnreadFor(null)
-    void read().catch(() => setUnreadFor(documentId))
-  }, [enabled, read, documentId])
+    void read().catch(() => {})
+  }, [enabled, read])
 
   const { onAnnotationsChanged, peerId } = room
   useEffect(() => {
@@ -101,7 +106,6 @@ export function useReviewMeeting({
   const minutes = current?.minutes
   const hiding = meeting !== null && hidesOfficeOnly(meeting.people)
   const settling = enabled && current === null && unreadFor !== documentId
-  const withholding = hiding || settling
   const keepMeeting = useCallback(
     (next: DocumentMeetingResponse['meeting']) =>
       setHeld((was) => (was?.documentId === documentId ? { documentId, response: { ...was.response, meeting: next } } : was)),
@@ -144,8 +148,8 @@ export function useReviewMeeting({
 
   const byItem = useMemo(() => new Map((records ?? []).map((row) => [row.annotationId, row])), [records])
   const shows = useCallback(
-    (annotation: Pick<AnnotationView, 'sharedWith' | 'createdBy' | 'assigneeUserId'>) => !withholding || !isOfficeOnly(annotation),
-    [withholding]
+    (annotation: Pick<AnnotationView, 'sharedWith' | 'createdBy' | 'assigneeUserId'>) => !hiding || !isOfficeOnly(annotation),
+    [hiding]
   )
   const walk = useCallback(
     (annotations: readonly AnnotationView[], selectedId: string | null): Walk | null =>
@@ -164,7 +168,7 @@ export function useReviewMeeting({
       loaded: current !== null,
       meeting,
       hiding,
-      withholding,
+      settling,
       lastMinutes: minutes?.[0] ?? null,
       minutes: minutes ?? [],
       reload: read,
@@ -179,7 +183,7 @@ export function useReviewMeeting({
       lineOf,
       minutesOfReview,
     }),
-    [current, meeting, hiding, withholding, minutes, read, proposal, start, setPresent, end, record, shows, walk, recordOf, lineOf, minutesOfReview]
+    [current, meeting, hiding, settling, minutes, read, proposal, start, setPresent, end, record, shows, walk, recordOf, lineOf, minutesOfReview]
   )
 }
 

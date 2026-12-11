@@ -1724,9 +1724,10 @@ counts as ended.
 item shared with no guest and neither raised nor held by one. While anyone
 external is marked present (`hidesOfficeOnly`), `useReviewMeeting().shows`
 leaves those items out of the sheet, the list and every count, and the server
-refuses to record one. Until the meeting state of the sheet on screen is read
-(`withholding`), they stay out as well, so a sheet change in a meeting never
-shows them for a moment; a read that fails shows them, as no meeting is known.
+refuses to record one. For a reader who may hold meetings, a sheet's marks are
+listed only once its meeting state is read (`settling` in `useReviewMeeting`:
+the review reads as loading until then), so none flashes on a shared screen;
+when the latest read fails, they are listed, as no meeting is known.
 The bar counts them instead: `walkOf` gives the position
 in the whole set ("2 of 7 in the set"), how many office-only items it passed
 over ("2 skipped so far") and how many this sheet holds ("8 on this sheet"), and
