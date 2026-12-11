@@ -235,7 +235,7 @@ describe('the change card\'s next steps', () => {
     expect(nav.push).not.toHaveBeenCalled()
   })
 
-  it('offers „Annotation" on a change only while no draft is open, so a draft being written stays where it is', async () => {
+  it('holds „Annotation" on a change while a draft is open and says why, so a draft being written stays where it is', async () => {
     serve()
     render(view())
     fireEvent.click((await screen.findAllByTestId('change-mark'))[0]!)
@@ -244,8 +244,11 @@ describe('the change card\'s next steps', () => {
 
     fireEvent.click(await chip())
     fireEvent.click(within(await screen.findByTestId('document-changes')).getAllByTestId('change-list-row')[2]!)
+    const annotate = within(await screen.findByTestId('change-card')).getByTestId('change-annotate')
 
-    expect(within(await screen.findByTestId('change-card')).queryByTestId('change-annotate')).toBeNull()
+    expect(annotate).toBeDisabled()
+    expect(annotate).toHaveAccessibleDescription('Place or discard the open annotation first')
+    fireEvent.click(annotate)
     expect(screen.getByTestId('review-draft-region')).toBeInTheDocument()
   })
 
@@ -298,10 +301,29 @@ describe('the change list', () => {
     await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
     fireEvent.click(await chip())
     await screen.findByTestId('document-changes')
+    expect(await chip()).toHaveAttribute('title', 'Close the changes')
 
     fireEvent.click(await chip())
 
     await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
+    expect(await chip()).toHaveAttribute('title', 'Show what changed')
+  })
+
+  it('keeps focus on the chip that closed it, never on the mark that opened it', async () => {
+    serve()
+    render(view())
+    const door = (await screen.findAllByTestId('change-mark'))[0]!
+    door.focus()
+    fireEvent.click(door, { detail: 1 })
+    await screen.findByTestId('change-card')
+    const button = await chip()
+    button.focus()
+
+    fireEvent.click(button)
+    await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
+    await act(() => new Promise((frame) => requestAnimationFrame(frame)))
+
+    expect(document.activeElement).toBe(button)
   })
 
   it('closes once a newer document replaces this one, rather than standing empty', async () => {
@@ -344,6 +366,29 @@ describe('a link answered just before the view turns to another plan', () => {
     expect(screen.getByTestId('revision-link-question')).toHaveTextContent('OG_Index_A.pdf')
     expect(screen.getAllByTestId('change-mark')).toHaveLength(3)
     expect(readsOfA).toHaveLength(readsBefore)
+  })
+
+  it('leaves the next plan\'s question free to answer, and a failed answer of the plan before never shows under it', async () => {
+    let answerA: (response: Response) => void = () => {}
+    serve({
+      question: QUESTION,
+      route: (url, method) =>
+        url.includes('/documents/doc-1/revision-question') && method === 'POST'
+          ? new Promise<Response>((resolve) => (answerA = resolve))
+          : planB(url),
+    })
+    const { rerender } = render(view())
+    fireEvent.click(within(await screen.findByTestId('revision-link-question')).getByRole('button', { name: 'Yes' }))
+    rerender(view({ file: PLAN_B }))
+    await waitFor(() => expect(screen.getByTestId('revision-link-question')).toHaveTextContent('OG_Index_A.pdf'))
+    const lineB = screen.getByTestId('revision-link-question')
+
+    expect(within(lineB).getByRole('button', { name: 'Yes' })).toBeEnabled()
+    expect(within(lineB).getByRole('button', { name: 'No' })).toBeEnabled()
+
+    await act(async () => answerA(json({ title: 'Server error' }, 500)))
+
+    expect(within(lineB).queryByRole('alert')).toBeNull()
   })
 
   it('lets a late question read of the plan before never take the next plan\'s question', async () => {

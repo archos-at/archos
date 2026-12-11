@@ -875,7 +875,7 @@ newest Fassung of a compared plan it adds how many changes it brought,
 the earlier one, or the comparison has not come after a few minutes, it says
 „nicht verglichen“; the list then says why, page by page, and says „Keine
 Änderung“ only when every page was compared. Pressing the chip opens the change
-list, and pressing it again closes it. On an older Fassung it says the newer one
+list, and pressing it again closes it and leaves the keyboard focus on the chip. On an older Fassung it says the newer one
 exists, „Index A · Index B ist neuer“, and opens that one.
 
 Each change stands on the plan as a soft patch over its place, with a small dark
@@ -898,7 +898,7 @@ erledigt“; ARCHOS never marks one done itself. „Fragen“, for whoever may c
 the project, asks ARCHOS about the change: beside a chat it hands that chat the
 change's place, as a frame would. „Anmerkung“, for whoever may annotate the
 plan, starts one over the change; while another Anmerkung is being written it
-waits until that one is saved or discarded. On a narrow view the list takes the one sheet
+stays greyed out and says „Erst die offene Anmerkung setzen oder verwerfen“. On a narrow view the list takes the one sheet
 at the bottom: an open card lays down, a draft waits under the list, and Escape
 closes the list first. A link to one of the change items earlier Fassungen
 listed opens that change. A page that could
@@ -913,8 +913,10 @@ Ort nicht nachgeprüft“ when its sheet is gone.
 **A plan that looks like a new Fassung of another asks once**, over the plan:
 „Neue Fassung von „Grundriss EG Index A.pdf“?“ with „Ja“ and „Nein“. „Ja“
 links them, and the chip says „wird verglichen …“ until the comparison is there;
-„Nein“ is kept, and the pair is not asked again. On a narrow view the question
-stands in the chip's place until it is answered.
+„Nein“ is kept, and the pair is not asked again. An answer still being saved,
+or one that could not be saved, stays with its own plan: the next plan you open
+asks its own question. On a narrow view the question stands in the chip's place
+until it is answered.
 
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:

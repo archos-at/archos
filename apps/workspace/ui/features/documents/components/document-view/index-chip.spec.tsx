@@ -18,7 +18,7 @@ const sheet = (number: number, code: string | null): SheetRevision => ({
   brought: { changes: 0, correctionsDone: 0 },
 })
 
-const NO_CHANGES = { pages: [], summary: comparedSummary([]), newest: false, open: false, openList: vi.fn(), dismiss: vi.fn() }
+const NO_CHANGES = { pages: [], summary: comparedSummary([]), newest: false, open: false, openList: vi.fn(), close: vi.fn() }
 const FACTS = { title: 'EG', scale: '1:100' }
 
 describe('the index chip on a Fassung that is not the newest', () => {
@@ -82,7 +82,7 @@ describe('the index chip on the newest Fassung', () => {
       revision: { number: 3, olderNumber: 2, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner', uploadedAt: '2026-12-11T07:00:00.000Z' },
     })
     const pages = changePages(response)
-    const changes = { pages, summary: comparedSummary(pages), newest: true, open: false, openList: vi.fn(), dismiss: vi.fn() }
+    const changes = { pages, summary: comparedSummary(pages), newest: true, open: false, openList: vi.fn(), close: vi.fn() }
     render(
       <IndexChip
         file={{ id: 'doc-1', revisionFacts: null, revision: null }}
