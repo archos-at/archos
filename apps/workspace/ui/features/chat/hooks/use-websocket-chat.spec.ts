@@ -95,7 +95,8 @@ import type { FileItem } from '@/features/documents/components/project-file-work
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
 import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-restoring'
 import type { ChatMessage, Conversation } from '../types'
-import { focusRegionOf, registerCanvasBeside, registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { registerCanvasBeside } from '@/shared/canvas-beside'
 import { askFrameOn, dropAskFrame, holdAskFrame } from '../ask-frame'
 import { useAskedArea } from '../asked-area'
 

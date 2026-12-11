@@ -54,25 +54,6 @@ export const registerCanvasFocusProvider = (next: CanvasFocusProvider): (() => v
 
 export const openCanvasFocus = (): CanvasFocus | null => focusProvider?.() ?? null
 
-export interface CanvasBeside {
-  documentId: string
-  fileName: string
-  stepBack: () => boolean
-}
-
-let beside: CanvasBeside | null = null
-
-export const registerCanvasBeside = (next: CanvasBeside): (() => void) => {
-  beside = next
-  return () => {
-    if (beside === next) beside = null
-  }
-}
-
-export const canvasBeside = (): CanvasBeside | null => beside
-
-export const canvasStepBack = (): boolean => beside?.stepBack() ?? false
-
 export interface CanvasChatSteer {
   text: string
   focusRegion?: CanvasFocusRegion | null

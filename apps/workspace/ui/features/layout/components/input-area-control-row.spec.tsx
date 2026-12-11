@@ -7,7 +7,7 @@ import { resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useFileUpload, useFileDragDrop } from '@/features/documents'
 import { AGENT_CANDIDATE, ANNA_CANDIDATE, MARKUS_CANDIDATE } from './input-area.fixtures'
-import { registerCanvasBeside } from '@/features/chat/lib/canvas-bridge'
+import { registerCanvasBeside } from '@/shared/canvas-beside'
 
 const mockSendMessage = vi.fn()
 const mockRespondToInteraction = vi.fn()

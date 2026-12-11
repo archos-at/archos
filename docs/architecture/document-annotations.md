@@ -736,7 +736,7 @@ at the frame and in the bar but asks nothing and says why (`askRefusal` of
 `usePlanFrame`, the bar's refused word): the agent looks at and renders the
 current Fassung, so its letters would stand apart from a frame drawn on an older
 one. A question sent with no document in the chat's subject names the plan open
-beside the chat (`canvasBeside` of `features/chat/lib/canvas-bridge.ts`,
+beside the chat (`canvasBeside` of `apps/workspace/shared/canvas-beside.ts`,
 `beside_document_id` on the wire); settling the answer lands a place that names
 no document on that plan (`_beside` in `tools/look/cards.py`), after a named
 document and the focus, before the only plan a page was looked at on, and it

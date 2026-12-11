@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { useChatStore } from '@/features/chat/store'
-import { canvasStepBack } from '@/features/chat/lib/canvas-bridge'
+import { canvasStepBack } from '@/shared/canvas-beside'
 import { applyEdit, entersNewlineByDefault, newlineEdit } from '../lib/composer-newline'
 import type { MentionPickerHandle } from '@/features/collaboration/components/MentionPicker'
 import type { useDocumentReference } from '@/features/search'

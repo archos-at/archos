@@ -23,13 +23,13 @@ import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
 import {
   focusRegionOf,
-  canvasBeside,
   openCanvasFocus,
   registerCanvasChatSender,
   registerCanvasChatSteerer,
   type CanvasFocus,
   type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
+import { canvasBeside } from '@/shared/canvas-beside'
 import { takeAskFrame } from '../ask-frame'
 import { keepAskedArea } from '../asked-area'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
