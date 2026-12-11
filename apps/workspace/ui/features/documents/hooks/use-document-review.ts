@@ -498,8 +498,6 @@ export function useDocumentReview(
     documentId,
     available: canMeasure && canAnnotate,
     active: tool === 'measure',
-    draftOpen: Boolean(draft?.points),
-    placeDraft,
   })
 
   const rooms = useDetectedRooms({ documentId, available: canMeasure && canAnnotate, canKeep: canAnnotate, peerId: room.peerId, afterKeep: fetchList })

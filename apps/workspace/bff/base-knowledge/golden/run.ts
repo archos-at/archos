@@ -15,6 +15,7 @@ import { listProjectsInOrg } from '@/lib/projects/repository'
 import { knowledgeContextForStatedSite } from '../context/service'
 import { COVERAGE_LEVELS } from '../wire/vocab'
 import { readOrganizationCountries } from '../platform/entitlements'
+import { goldenFocus } from './focus'
 import { requirePlatform } from '../platform/service-gate'
 import { GOLDEN_MEASURES } from '../wire/golden-case'
 import type { GoldenAnswer, GoldenCase, GoldenCaseResult, GoldenRunCaseView, GoldenRunView, GoldenTurnResult, GoldenUnmeasured } from '../wire/golden-case'
@@ -166,13 +167,12 @@ async function ask(operator: AuthorizedSession, state: GoldenRunState, entry: Ru
   try {
     if (!turn) throw new Error(`the case has no turn ${index + 1}`)
     const projectName = entry.golden.context.projectName ?? null
-    const thread =
-      index > 0 && entry.conversationId
-        ? { conversationId: entry.conversationId }
-        : projectName
-          ? { projectId: await projectNamed(operator.organizationId, projectName) }
-          : {}
-    const view = await withTenant(scope, () => askAgent(operator, { question: turn.question, waitSeconds: 0, ...thread }, { beforeTurn }))
+    const continued = index > 0 && entry.conversationId ? { conversationId: entry.conversationId } : null
+    const projectId = !continued && projectName ? await projectNamed(operator.organizationId, projectName) : null
+    const thread = continued ?? (projectId ? { projectId } : {})
+    const focus = continued ? undefined : await withTenant(scope, () => goldenFocus(operator, projectId, entry.golden.context.focus))
+    const asked = { question: turn.question, waitSeconds: 0, ...thread, ...(focus && { focus }) }
+    const view = await withTenant(scope, () => askAgent(operator, asked, { beforeTurn }))
     if (!lost && view.state !== 'completed' && isTerminalAskState(view.state)) {
       await settleCase(state.run.id, entry.recordId, { failure: `${label}${view.state}: ${view.reason ?? 'no reason given'}` })
     }

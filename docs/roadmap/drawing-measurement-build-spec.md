@@ -988,7 +988,8 @@ built to save. One operation answers every room of a page: `rooms_detected`, the
 for the person's review view (`document-measure`, no points), the agent
 (`drawing_measure`) and an outside agent.
 
-* **As built:**
+* **As built** (the engine below was replaced on 2026-12-10, see "Every room of a page
+  read from its walls"):
   * *Engine* (`drawings/sheet_rooms.py`, `detect_rooms`). The page's walls are found as
     the room engine finds them around a point, once for the whole page: the barriers
     are polygonized by line weight, heaviest first, door openings up to 1.2 m closed
@@ -1054,14 +1055,14 @@ exactly.
     alone, a decimal figure on a dimension line, a level, an opening size or a scale
     note) is never offered as a label. Each label takes, from the heaviest weight to
     the lightest, the face holding that one label, the lines of one room stamp
-    counting once (`room_reading.read_rooms`). A label no face holds at openings up to
-    1.2 m is tried again with openings up to 2.5 m closed (`Levels.wider`,
-    `MAX_UNGLAZED_OPENING_M`): a structural plan draws windows as bare gaps in the
-    wall, and the room behind them still has its outline. A text inside such a face is
-    offered to the model as a label too. A label whose walls do not close even then is
+    counting once. A label no face holds at openings up to
+    1.2 m was tried again with openings up to 2.5 m closed: a structural plan draws
+    windows as bare gaps in the wall, and the room behind them still has its outline.
+    A label whose walls do not close even then is
     listed as "seen on the sheet, area not measured", with empty `points`. An
-    unlabelled space is offered only where walls close it, not dimension lines alone
-    (`room_reading._walled`). Faces nobody claims are dropped. Without the decision model the closed outlines are listed as before. The
+    unlabelled space is offered only where walls close it, not dimension lines alone.
+    Faces nobody claims are dropped. Since 2026-12-10 the labels take the cells the
+    walls leave instead of the faces of a weight (next sections but one). Without the decision model the closed outlines are listed as before. The
     wire adds `label`, `name` and `use` to a room and `read` to the list.
   * *Count, one kind in an area* (`sheet_count.count`, `symbol_candidates.py`,
     `symbol_groups.py`, `sheet_kinds.py`). The area is two corners, or none for the
@@ -1121,9 +1122,15 @@ and falls back to the line-weight search only where no walls close around the cl
     strokes are no face (`extension_lines.py`, `exploded_dashes.py`). In a drawing that
     hatches at least 70 % of its long walls, an unhatched boxy band is equipment, unless
     both its faces run from one cut wall to the opposite one with one door gap at most
-    (`wall_style.py`). Along a wall's line, an opening up to 3.5 m is closed; one with a
-    leaf drawn open in it is a door, one with two or more lines along it a window
-    (`wall_openings.py`, `wall_doors.py`; roles in `wall_types.py`). Two pieces lie on
+    (`wall_style.py`). A hatch line counts for a band only where it stops at the band's
+    faces: a floor hatch running on through both is no cut wall's, so a hatched corridor
+    stays a room (`wall_bands.hatch_count`). Along a wall's line, an opening up to 3.5 m
+    is closed; one with a leaf drawn open in it is a door, one with two or more lines
+    along it a window (`wall_openings.py`, `wall_doors.py`; roles in `wall_types.py`).
+    A line whose every piece is shorter than it is thick (a doorway between two end caps,
+    the end of a wall seen across) is no wall's, so two doors facing each other across a
+    corridor leave it whole; on a wall's line, short jambs between a door and two
+    T-junctions still close the door. Two pieces lie on
     one line when they point the same way within 0.25° and their centre lines and
     thicknesses differ by 1.5 cm at most (`lines_of`), so drawing noise and a thickness
     such as 17.5 cm, which rounds either way, keep a doorway closed. Round a circle the
@@ -1155,7 +1162,145 @@ and falls back to the line-weight search only where no walls close around the cl
   in `agent_testing/curved_plans.py`.
 * **Not built:** a stair hall with no line between it and a corridor is one room; a
   partition shorter than it is thick reads as a pier; `wall_at` is not exposed to the
-  person or the agent yet; every room of a page (`rooms_detected`) still uses the line weights.
+  person or the agent yet. Every room of a page reads its walls since 2026-12-10 (next section).
+
+### Every room of a page read from its walls (2026-12-10)
+
+Every room of a page still came from the line weights: the first weight that closed
+faces won, so a flat with heavy outer walls and light partitions was one room, a WC's
+cabins were rooms of their own, and wall fills and door pockets passed as rooms. On the
+rooms eval (69 rooms on four dev plans, `task be:eval:rooms`, see
+[the rooms eval](../contributing/testing-and-verification.md#the-rooms-eval)) 47 were
+right without a correction, 24 non-rooms entered a sum, and the two Schulbau sheets of
+500,000 lines did not finish in 13 minutes. The page is now read from its walls, as the
+room at a click is, with the line weights as a second opinion and the decision model as
+referee where the two disagree.
+
+* **As built:**
+  * *Cells* (`drawings/page_cells.py`, `page_cells`). The walls are read once for the
+    page (`read_walls`) when it holds at most 40,000 lines. A part of the page 60 m
+    across holding more than 40,000 lines refuses the page within about a second as too
+    dense (`cause: too_dense`, "click inside one room with 'room' instead") rather than
+    reading for minutes. Any other page of more lines is read by its line weights, as
+    before 2026-12-10: walls read in tiles took 150 s on sixteen flats drawn with 40,000
+    strokes of furniture, and the strokes paired into walls that split a corridor; the
+    line weights find all 112 rooms of that sheet in 2 s. The cells are the
+    holes the walls leave (`wall_rooms.cells`).
+    A heavy line that stands alone between wall bands, drawn with the walls' pen or a
+    heavier one than most of the page, meeting the walls at least twice and 0.5 m long
+    or more, parts cells as a wall does (`wall_partitions.lone_partitions`): some plans
+    draw a partition as one heavy stroke. Where the walls close no room at all (a plan
+    drawn in single lines), the cells are the faces of the heaviest line weight that
+    closes rooms, as before, and the answer says its outlines come from the lines.
+  * *Rooms* (`drawings/page_rooms.py`, `read_rooms`). A cell without a label of its own
+    that opens only into a room through a door with a leaf is that room's annex, as for
+    a click (`wall_rooms.annexes`, `door_links`). The page reading (ADR-0064 use 14)
+    says which texts label rooms. A label that stands alone in its cell takes the cell
+    with its annexes, measured as the room at a click is (`walled_room.walled_of`, with
+    its judgements). Where a cell holds several labels and exactly one stands in an
+    area stamp, that one names the room and the others are what it holds. On a page of
+    numbered rooms (three or more labels with a digit, more than half of all) a word
+    label is a part of a room, never a room. An area ("ZF: 49.7m2") never labels a
+    room; where the reading names a room by its stamp's area, the name is the stamp's
+    other lines. An unlabelled cell the reading calls a room is listed with its use.
+    Without the decision model every room-sized cell that holds a stamp or is wide
+    enough is listed, as before.
+  * *Second opinion and referee* (`drawings/room_referee.py`, slot `rooms:referee`,
+    ADR-0064 use 18). The line weights outline each labelled room too, on pages of at
+    most 40,000 lines: the face of the heaviest weight holding that label alone, doors
+    closed, its piers left out as the walls leave theirs (with the `piers` judgement). Where the two outlines overlap less than 0.9 (intersection over union), the
+    decision model sees both side by side on a crop of the page and picks the one that
+    follows the room's walls, at most 12 rooms a page in one call of 20 seconds at
+    most. A pick at 0.7 or more decides; it never supplies a number. Otherwise the
+    walls' outline is measured, the other travels as `alternative`, and the room says
+    its outline is in doubt. The picks are kept on the sheet per pair of outlines, so a
+    page read again asks only about what was not asked yet, or not answered.
+  * *Wire.* A room gains `method` (`walls` or `weights`, which reading was measured)
+    and `alternative` (the other outline, empty when settled). `drawings/rooms_found.py`
+    holds the values and the scale passes; `sheet_rooms.detect_rooms` hands the page to
+    `read_rooms` and keeps the rendering.
+* **Accuracy** (the rooms eval with `liquid/d1.3-ultra`, before → after, scored by its
+  rules of 2026-12-10 evening, after measured on 2026-12-11): right without a correction
+  0 → 23 of 69 (0 → 33 %); outline IoU ≥ 0.95 48 → 59; area within 1 % with an interval
+  at most 2 % wide 0 → 23; area within 1 % 45 → 56; median area error 0.02 % → 0.02 %;
+  number and name 64 → 68; missed 4 → 1; invented 24 → 3. Without a calibration the
+  scale is found on 1 page of 5 (the reader before was not scored on it). Slowest page
+  to outlines 3.4 → 4.1 s, to names 76.6 → 17.6 s; the eval ran in 128 s. The Schulbau
+  sheets are refused as too dense in 1.3 s. The ground-truth set keeps 42 of 42 rooms,
+  and the numbered plan of the drawing tests reads all 15 rooms whole, its 55.68 m²
+  corridor among them.
+* **Not built:** the spec's 95 % right is not reached, and without a calibration the
+  scale is found on one page of five. A partition whose foot a dashed
+  line crosses joins a gym and its wardrobe; a shower opening only into a WC vestibule,
+  and a vestibule opening into both a corridor and a WC, stay apart; a corridor's
+  recess counts into its area. The referee is mostly unsure and seldom changes a pick.
+  A page of more than 40,000 lines gets no second opinion. The rooms are read again
+  each time; storing them per version and a person's corrections come next.
+
+### The rooms of a page kept per version (2026-12-10)
+
+The rooms of a page were read again each time the page opened, and a room a person
+redrew lived only as a measurement on the sheet. They are now read once per page and
+version and kept, and a person's correction is kept beside the reading.
+
+* **As built:**
+  * *Tables* (migration 0316, `bff/db/schema/document-rooms.ts`). `document_room_pages`
+    holds one row per page of a version: its `state` (`reading`, `read`, `failed`,
+    `scan`, `too_dense`), the scales the reading found, whether the decision model read
+    the sheet, and `generation`, which counts the readings. The page shows the rooms of
+    `rooms_generation`, the last reading that answered, so a reading again that runs,
+    fails or is taken over leaves them in view. `document_rooms` holds the
+    rooms of each reading in order, as the tape answered them, with a `revision` that
+    every correction and undo raises. `document_room_corrections` holds a person's
+    outline over the read one, measured on the page, with what it was drawn against
+    (the room's label and where it is printed); undoing one stamps who and when and
+    keeps the row. All three are tenant-pinned and read only behind
+    `documentVisibleTo`.
+  * *Reading once* (`bff/document-rooms/service.ts`, `readRooms`). The first reader
+    of a page claims it under an advisory lock and reads with the tape's
+    `rooms_detected`; a second one at the same time is told the page is being read.
+    A page is read again when the active calibrations of the page are no longer those
+    its rooms were measured with (the list says `stale` until then), or when a reading
+    has not answered for three minutes. A failed reading is tried again only when the
+    engine was away (upstream or unavailable), after 1, 5 and 30 minutes, and then not
+    until the scale changes; `attempts` and `retry_at` on the row keep count. A late
+    answer of a reading taken over writes nothing.
+  * *Corrections* (`updateRoom`, `revertCorrection`). A correction names the
+    `revision` it was drawn on; a room changed since, or one a reading again replaced,
+    is refused (409, `room-changed`).
+    Only the newest correction can be undone (409, `not-latest`), which shows the one
+    before it or the reading. A correction replaces the outline, the measurement and
+    clears the other outline in doubt.
+  * *Carried to a reading again.* After a page is read again, each correction of the
+    readings before that was not undone is applied to the room of the same label
+    printed in the same place, or whose outline holds where the label was, measured
+    again on the page (`carried`, `carry_outcome: applied`). The transaction that
+    stores the new rooms also sets `carry_from`; a carry that stops halfway is taken
+    up at the next open of the page and clears it when done, and a correction is
+    carried onto a room once (unique on `carried_from`).
+  * *Operations* (`bff/agent-api/catalog/document-rooms.ts`). `document-rooms-list`
+    and `document-rooms-read` are offered to both agents; `document-room-update` and
+    `document-room-correction-revert` only to an outside agent, as a person's own
+    correction. `document-rooms-keep` stays until the review view reads from these.
+  * *Room list* (`bff/document-rooms/export.ts`, `document-rooms-export`). The rooms
+    read on the version, or on one page, as an xlsx: storey (from the page map),
+    page, number, name, area with its interval, the stamp as a number (dot-grouped
+    thousands too: „1.234,56 m²“ is 1234.56) and whether the
+    area shown agrees with it within the stamp's own rounding, the scale, where the
+    outline came from (walls, line weights, in doubt, corrected), the version and a
+    status. The total sums the areas as shown; balconies, loggias and terraces are
+    totalled apart, and a row counts the rooms without an area. The rooms of a page
+    whose scale changed since its reading are marked „veraltet: Maßstab geändert“,
+    their areas left empty and out of the total. Refused while no page is read
+    (409, `not-read`).
+  * *Analytics.* `document_rooms_read` once per reading, `document_room_corrected`
+    per correction and undo, `report_exported` with `kind: room_list` per export
+    ([the events](../observability/posthog-events.md)). The audit log records each
+    export as `document.rooms.exported`, with the pages and rooms it held.
+* **Not built:** the review view still reads the tape directly; it moves to these
+  operations with the rooms panel, and `document-rooms-keep` retires then. The agent's
+  `rooms_detected` does not read the stored rooms yet. A correction is not carried to
+  a newer version, and the scale suggestion comes with a later slice.
 
 ### Not in this build
 

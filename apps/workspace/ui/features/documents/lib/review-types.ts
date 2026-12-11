@@ -24,6 +24,8 @@ export interface ReviewDraft {
   w: number | null
   h: number | null
   points?: PagePoint[] | null
+  /** The words the Anmerkung starts with, as „Als Anmerkung“ writes a measured value. */
+  body?: string
   /** A mark on a model: the view it is set on; the point is where its pin sits on the view's snapshot. */
   viewpoint?: ViewpointInput
 }

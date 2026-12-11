@@ -2,6 +2,7 @@ import { useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
@@ -10,14 +11,15 @@ import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
 import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
-import { PlanCardSheet, PlanMeasure, PlanPageLayer, usePlanCalibration, type PlanLayerProps } from './plan-layer'
+import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools } from './plan-tools'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { IfcFilePreview } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
+import type { ViewMeeting } from './view-round'
 
-export function ViewPlan({ state }: { state: DocumentViewState }): JSX.Element {
+export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
   const { canPreview, file, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
   const fillsWell = isModel || pagesInWell
   return (
@@ -41,13 +43,28 @@ export function ViewPlan({ state }: { state: DocumentViewState }): JSX.Element {
           className="size-full"
         />
       ) : (
-        <PlanContent state={state} loading={(isTextual || canPreview) && isLoading} shown={canPreview && Boolean(previewUrl)} />
+        <PlanContent
+          state={state}
+          meeting={meeting}
+          loading={(isTextual || canPreview) && isLoading}
+          shown={canPreview && Boolean(previewUrl)}
+        />
       )}
     </div>
   )
 }
 
-function PlanContent({ state, loading, shown }: { state: DocumentViewState; loading: boolean; shown: boolean }): JSX.Element {
+function PlanContent({
+  state,
+  meeting,
+  loading,
+  shown,
+}: {
+  state: DocumentViewState
+  meeting: ViewMeeting
+  loading: boolean
+  shown: boolean
+}): JSX.Element {
   const { actions, file, isHtmlView, isOfficeRendition, isTextual, previewText, t } = state
   const bcfProject = isBcfFilename(file.filename) && state.showModels && state.scope !== 'officeShelf' ? state.projectId : null
   if (bcfProject) {
@@ -88,20 +105,20 @@ function PlanContent({ state, loading, shown }: { state: DocumentViewState; load
       />
     )
   }
-  if (shown) return state.pagesInWell ? <PlanPages state={state} /> : <PlanPicture state={state} />
+  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} /> : <PlanPicture state={state} />
   return <PlanUnavailable state={state} />
 }
 
-function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
-  const { actions, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
+function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
+  const { actions, calibration, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
   const [viewPage, setViewPage] = useState(1)
-  const calibration = usePlanCalibration(review)
   const marks: PlanLayerProps = {
     review,
     documentName: actions.name,
     canPickAssignee: state.canCollaborate,
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
+    meetingBlock: meeting.cardBlock,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
   if (!state.wellSeen) return <PageMock skeleton />
@@ -119,19 +136,28 @@ function PlanPages({ state }: { state: DocumentViewState }): JSX.Element {
         regions={viewerTarget?.regions ?? null}
         focus={plan.focus}
         onViewport={(viewport) => setViewPage(viewport.page)}
+        onPainted={(paint) =>
+          capturePosthog('document_page_painted', {
+            ...paint,
+            document_id: file.id,
+            kind: state.pagePicture ? 'image' : 'pdf',
+            placement: state.layout.placement,
+            device: state.layout.device,
+          })
+        }
         onFindSimilar={state.findSimilar}
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
         pageOverlay={interactive ? (page) => <PlanPageLayer page={page} calibration={calibration} {...marks} /> : undefined}
-        toolbarLead={<PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
+        toolbarLead={meeting.bar ?? <PlanTools offered={state.planTools} inHand={state.toolInHand} onArm={plan.arm} />}
         stageHead={
           state.toolInHand === 'measure' || state.toolInHand === 'room' ? (
-            <PlanMeasure review={review} page={viewPage} touch={state.layout.device !== 'pointer'} calibration={calibration} />
+            <PlanMeasure review={review} page={viewPage} calibration={calibration} />
           ) : undefined
         }
         className="size-full"
       />
-      {interactive && <PlanCardSheet calibration={calibration} {...marks} />}
+      {interactive && <PlanCardSheet {...marks} />}
     </>
   )
 }

@@ -197,11 +197,28 @@ held it).
 
 The UI and the agent are equal clients of one service (ADR-0055).
 
+**An answer as an Anmerkung** („Als Anmerkung“, `bff/annotations/answer-annotation.ts`).
+`answer-annotation-draft` reads one answer for a reader of its conversation and
+a reader of the document, and answers what would be set: the answer's point
+(its first paragraph of prose, at most 600 characters, ending at a sentence),
+then its sources, and the first place the answer names on that document (its
+letter A, from the answer's look card), or else the place its question framed
+there, or none. A place question's answer often names no place, since the
+selected place needs no mark; the agent then keeps the frame on the look card as
+an `answer` place without a letter (`place_answer_places`). The sources name
+only the document itself, building law and the web: an Anmerkung is read by
+everyone who may open the document, and another of the office's documents the
+answer cited may be one some of them cannot open. `answer-annotation-create`
+sets it through `createAnnotation`, as the person, with the text and place the
+person edited or the draft's, kind `hint` unless the person picks `question` or
+`defect`, and refuses (422) when no place is sent and the answer has none on
+that document.
+
 **What PostHog counts.** Because every client passes the service, the product
 events about marks are sent there and nowhere else: `annotation_created`
-(who set it, person or the agent, its kind, open or proposed), `annotation_closed`
-(resolved or dismissed, by whom, whose mark, from which status) and
-`annotation_carried` (in place or across). Kinds and statuses only, never a
+(who set it, person or the agent, its kind, open or proposed, and `from: answer`
+for an answer set as one), `annotation_closed` (resolved or dismissed, by whom,
+whose mark, from which status) and `annotation_carried` (in place or across). Kinds and statuses only, never a
 word of a mark or a name ([`posthog-events.md`](../observability/posthog-events.md)).
 
 **Who may do what.** Every right is a permission on the document, asked through
@@ -593,16 +610,28 @@ bottom when it is narrow (`ReviewCardSheet`). „Anmerkung" in the viewer's pill
 the page sets it and opens the draft card there; „Messen" beside it takes the
 tape where measuring is offered (a drawing, a reader who may set marks, not a
 phone), and „Räume" the tape in its room mode, until the rooms of the Flächen
-work take its place. A JPG, PNG or WebP drawn as its one page carries the same.
-Escape steps back one thing at a time (`stepBack` of the view state): Details
-when the focus is in them (the focus goes back to the Details word), the draft,
-the tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
+work take its place. A measurement is no mark: the engine's value stands at the
+line until the next one starts, and „Als Anmerkung" writes it as the words of
+an ordinary point draft (`ReviewDraft.body`). Enter ends the tape's shape and
+Backspace takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG
+or WebP drawn as its one page carries the same. Escape steps back one thing at
+a time (`stepBack` of the view state): Details when the focus is in them (the
+focus goes back to the Details word), the scale being set, the draft, the
+tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. A
 pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
 mark's words; the click on the pin opens its card. The header shows who is in
-the document with the review's own `Presence`, without following. The full
+the document with the review's own `Presence`, without following. The round
+starts from ⋯: „Planlauf starten" (or „Einladen" while one runs) opens the
+round's own dialog with its guest links (`document-view/view-round.tsx`, the
+`useRoundControls` the guest page uses), on the current Fassung and only where
+the annotations read says `canInvite` (the `review-invites` flag). Inside a
+running round, ⋯ also starts a meeting and writes its minutes, and a running
+meeting's bar, record, header and J/K keys come from the review's own
+`useMeetingInReview`, where the read says `canMeet` (the `review-meetings`
+flag). The full
 review screen (`DocumentReviewMode`) is the guest's page alone
 (`review/guests/guest-review-page.tsx`).
 
