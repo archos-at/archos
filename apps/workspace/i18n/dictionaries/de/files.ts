@@ -180,10 +180,12 @@ export const files: typeof en.files = {
       measure: 'Messen',
       room: 'Räume',
       annotate: 'Anmerkung',
+      ask: 'Fragen',
       hint: {
         measure: 'Strecken und Flächen im Maßstab der Zeichnung',
         room: 'Ein Klick in einen Raum ergibt Umriss, Fläche und Umfang',
         annotate: 'Eine Anmerkung auf die Seite setzen',
+        ask: 'Einen Ausschnitt aufziehen und im Chat dazu fragen',
       },
     },
     revision: {
@@ -378,6 +380,12 @@ export const files: typeof en.files = {
       closeDetails: 'Details schließen',
       openPage: 'Als Seite öffnen',
       back: 'Zurück zu {place}',
+    },
+    frame: {
+      label: 'Ausschnitt auf Seite {page}',
+      ask: 'Fragen',
+      annotate: 'Anmerkung',
+      asked: 'Ausschnitt für die nächste Frage',
     },
     peekViews: {
       details: 'Details',
@@ -1694,6 +1702,8 @@ export const files: typeof en.files = {
     starterOibNamed: 'Welche OIB-Stellen gelten für „{name}“?',
     askingAbout: 'Frage zu {name}',
     askingAboutPrefix: 'Frage zu',
+    askingAboutFrame: 'Ausschnitt · Seite {page}',
+    frameClear: 'Ohne Ausschnitt fragen',
     thisFile: 'dieser Datei',
     showFile: 'Datei anzeigen',
     expandFile: 'Größer öffnen',

@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { MessageSquarePlus, Ruler, SquareDashed, type LucideIcon } from 'lucide-react'
+import { MessageSquarePlus, MessageSquareText, Ruler, SquareDashed, type LucideIcon } from 'lucide-react'
 import { ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
@@ -9,10 +9,11 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import type { PlanTool } from './use-plan-marks'
 
-const WORDS: ReadonlyArray<{ tool: PlanTool; copy: 'measure' | 'room' | 'annotate'; icon: LucideIcon; testId: string; attr: string }> = [
+const WORDS: ReadonlyArray<{ tool: PlanTool; copy: 'measure' | 'room' | 'annotate' | 'ask'; icon: LucideIcon; testId: string; attr: string }> = [
   { tool: 'measure', copy: 'measure', icon: Ruler, testId: 'plan-tool-measure', attr: 'drawing-measure-open' },
   { tool: 'room', copy: 'room', icon: SquareDashed, testId: 'plan-tool-room', attr: 'drawing-room-open' },
   { tool: 'point', copy: 'annotate', icon: MessageSquarePlus, testId: 'inline-annotate', attr: 'inline-annotate' },
+  { tool: 'ask', copy: 'ask', icon: MessageSquareText, testId: 'plan-tool-ask', attr: 'plan-tool-ask' },
 ]
 
 export function PlanTools({

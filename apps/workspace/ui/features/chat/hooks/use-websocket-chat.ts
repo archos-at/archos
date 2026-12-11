@@ -29,6 +29,7 @@ import {
   type CanvasFocus,
   type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
+import { dropAskFrame } from '../lib/ask-frame'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
 import { createTurnDriver, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
@@ -395,6 +396,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       answerExcerpt?: AnswerExcerpt
     ): boolean => {
       const canvas = asked ?? openCanvasFocus() ?? undefined
+      if (!asked && canvas) dropAskFrame(canvas.documentId)
       if (!conversationId) {
         addErrorCard('system.unknown', 'No active conversation')
         return false

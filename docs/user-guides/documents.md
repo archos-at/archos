@@ -796,6 +796,19 @@ Nothing else keeps a measurement. A „≈“ before the value, and the one line
 „Maßstab prüfen“ above the plan, say the scale is in doubt; the line shows the
 page's scale and sets it from a length you know.
 
+**Ask about a place by framing it.** Drag a rectangle across the paper with
+the mouse: „Fragen · Anmerkung“ appears at its edge, and Enter means Fragen.
+**Anmerkung** drafts an Anmerkung at the frame. **Fragen** asks in a chat: beside
+a conversation, in that conversation, where a chip above the field says
+„Ausschnitt · Seite 1“ and the next question you type carries the place; on the
+page, in your own conversation about this document, which opens beside the view
+and is listed in the chat history under the document's name. **ARCHOS fragen**
+in the head opens that conversation without a frame, so the question is about
+the whole document. A question carries its frame once: the next one is about
+the document again, and × on the chip asks without it. Escape lays a frame
+down. On a touch screen a finger drag moves the plan, so the bar also carries
+**Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger.
+
 **A review round starts in ⋯.** Where your office has review rounds, ⋯ on the
 current Fassung offers „Planlauf starten“, and „Einladen“ while a round runs:
 both open the round with its people, its due date and its guest links. Where

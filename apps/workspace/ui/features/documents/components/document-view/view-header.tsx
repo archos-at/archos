@@ -1,7 +1,6 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
 import { ArrowLeft, Maximize2, X } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
@@ -10,7 +9,6 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { cn } from '@/lib/utils'
-import { askAboutFile } from '../../lib/ask-about-file'
 import { DocumentActionsMenu } from '../document-actions'
 import { ProjectClosedChip } from '@/components/projects/project-status'
 import { Presence } from '../review/document-review'
@@ -29,7 +27,6 @@ export interface ViewHeaderProps {
 
 export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting = null }: ViewHeaderProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const router = useRouter()
   const { actions, file, layout, onClose, projectId } = state
   const onPage = layout.placement === 'page'
   const asks = onPage && Boolean(projectId) && !state.chatHosted
@@ -88,7 +85,7 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
           <TooltipContent>{state.presenceSentence}</TooltipContent>
         </Tooltip>
       )}
-      {asks && projectId && (
+      {asks && (
         <Button
           type="button"
           variant="secondary"
@@ -96,7 +93,8 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
           className={HEADER_PRESS}
           title={state.discussHint}
           data-testid="document-view-ask"
-          onClick={() => askAboutFile({ projectId, file, navigate: (href) => router.push(href) })}
+          data-attr="document-view-ask"
+          onClick={() => state.askAbout(null)}
         >
           {t('preview.view.ask', { productName: PRODUCT_NAME })}
         </Button>

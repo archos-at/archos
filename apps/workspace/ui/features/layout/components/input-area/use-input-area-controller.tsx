@@ -19,6 +19,7 @@ import {
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useChatStore } from '@/features/chat/store'
 import { excerptFor } from '@/features/chat/answer-excerpt'
+import { useAskFrame } from '@/features/chat/lib/ask-frame'
 import { useRestrictingOtherProjects } from '@/features/chat/hooks/use-restricting-other-projects'
 import { useChatScreening } from '@/features/chat/hooks/use-chat-screening'
 import { composerCapabilities } from '@/features/collaboration/lib/composer-capabilities'
@@ -135,6 +136,10 @@ export function useInputAreaController({
   useEffect(() => {
     if (composerExcerpt) textareaRef.current?.focus()
   }, [composerExcerpt])
+  const askFrameKey = useAskFrame((state) => state.frame?.key ?? null)
+  useEffect(() => {
+    if (askFrameKey !== null) textareaRef.current?.focus()
+  }, [askFrameKey])
   const previewFileId = useFilePreviewStore((state) => state.file?.id ?? null)
   const previewExpanded = useFilePreviewStore((state) => state.mode === 'expanded' && !state.hidden)
   const peekBesideChat = useFilePeekBesideChat()

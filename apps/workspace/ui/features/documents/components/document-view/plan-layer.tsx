@@ -15,6 +15,7 @@ import { useCopyLink } from '../review/document-review/copy-link'
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
+import { PlanFrameLayer, type PlanFrame } from './plan-frame'
 
 export interface PlanLayerProps {
   review: DocumentReview
@@ -23,6 +24,8 @@ export interface PlanLayerProps {
   linkBase: string | null
   cardsBeside: boolean
   meetingBlock?: (annotation: AnnotationView) => ReactNode
+  frame: PlanFrame
+  drawing: boolean
 }
 
 export function usePlanCalibration(review: DocumentReview): ReviewCalibration {
@@ -63,15 +66,17 @@ export function PlanPageLayer({
   calibration,
   ...props
 }: PlanLayerProps & { page: number; calibration: ReviewCalibration }): JSX.Element {
-  const { review, cardsBeside } = props
+  const { review, cardsBeside, frame } = props
   const card = usePlanCard(props)
   return (
     <>
       <CalibrationPageLayer page={page} calibration={calibration} />
+      <PlanFrameLayer page={page} frame={frame} documentId={review.documentId} drawing={props.drawing} />
       <ReviewPageLayer
         page={page}
         review={review}
         focused
+        onAsk={frame.ask}
         blocked={calibration.setting}
         renderThread={
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined

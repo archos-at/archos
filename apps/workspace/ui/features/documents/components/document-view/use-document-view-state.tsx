@@ -10,7 +10,7 @@ import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 import { isTextPageType } from '../file-text-page'
-import { inferDocumentKind } from '../../document-kind'
+import { inferDocumentKind, isDrawingKind } from '../../document-kind'
 import type { OpenMarksAtApproval } from '../document-review-controls'
 import { useDocumentActions } from '../document-actions'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
@@ -27,6 +27,10 @@ import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
+import { usePlanFrame } from './plan-frame'
+import { holdAskFrame, type FramedRegion } from '@/features/chat/lib/ask-frame'
+import { useRouter } from 'next/navigation'
+import { askInDocumentConversation } from '../../lib/ask-in-document'
 
 const PREVIEW_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -187,12 +191,36 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     addressedWithoutDocument: chatHosted,
     measures: measuresOn(layout.device),
   })
+  const router = useRouter()
+  const canAsk = reviewEnabled && Boolean(projectId) && !isHeld
+  const askAbout = useCallback(
+    (region: FramedRegion | null) => {
+      if (chatHosted) {
+        if (region) holdAskFrame(file.id, region)
+        return
+      }
+      if (!projectId) return
+      void askInDocumentConversation({ projectId, file, scope, frame: region, navigate: (href) => router.push(href) })
+    },
+    [chatHosted, file, projectId, router, scope]
+  )
+  const frame = usePlanFrame({
+    documentId: file.id,
+    review,
+    interactive: reviewEnabled && review.load === 'ready',
+    canAsk,
+    layout,
+    onAsk: askAbout,
+  })
   const { bring, stepBack: planStepBack } = plan
+  const { stepBack: frameStepBack } = frame
   const stepBack = useCallback((): boolean => {
-    if (!focusInDetails()) return planStepBack()
-    closeDetails()
-    return true
-  }, [closeDetails, focusInDetails, planStepBack])
+    if (focusInDetails()) {
+      closeDetails()
+      return true
+    }
+    return frameStepBack() || planStepBack()
+  }, [closeDetails, focusInDetails, frameStepBack, planStepBack])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -208,8 +236,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       offered.add('room')
     }
     if (review.canAnnotate) offered.add('point')
+    if (canAsk && layout.device !== 'pointer') offered.add('ask')
     return offered
-  }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, layout.device])
+  }, [reviewEnabled, review.load, review.tape.available, review.canAnnotate, canAsk, layout.device])
   const toolInHand = plan.inHand
 
   const mailRail = useMailThreadRail({ projectId, file, openDetails })
@@ -354,6 +383,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     calibration,
     plan,
+    frame,
+    askAbout,
+    canAsk,
+    drawing: isDrawingKind(kind),
     planTools,
     toolInHand,
     showMark,

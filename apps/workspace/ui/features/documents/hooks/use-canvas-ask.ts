@@ -20,6 +20,7 @@ import {
   type CanvasTurnClient,
   type CanvasTurnClientOptions,
 } from '../lib/canvas-turn-client'
+import { conversationHref as documentConversationHref } from '../lib/conversation-href'
 
 export interface CanvasAskRegion {
   page: number
@@ -93,10 +94,7 @@ export interface UseCanvasAskOptions {
   resolveThread?: (documentId: string, title: string) => Promise<string>
 }
 
-export const canvasConversationHref = (conversationId: string, projectId?: string | null): string =>
-  projectId
-    ? `/app/projects/${encodeURIComponent(projectId)}/chat?session=${encodeURIComponent(conversationId)}`
-    : `/app/chat?session=${encodeURIComponent(conversationId)}`
+export { conversationHref as canvasConversationHref } from '../lib/conversation-href'
 
 export const askRegionOf = (place: {
   page: number
@@ -410,7 +408,7 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
     [ask]
   )
 
-  const conversationHref = conversationId ? canvasConversationHref(conversationId, projectId) : null
+  const conversationHref = conversationId ? documentConversationHref(conversationId, projectId) : null
 
   return useMemo(
     () => ({

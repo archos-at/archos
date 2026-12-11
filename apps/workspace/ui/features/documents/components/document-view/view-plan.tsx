@@ -119,6 +119,8 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
     meetingBlock: meeting.cardBlock,
+    frame: state.frame,
+    drawing: state.drawing,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
   if (!state.wellSeen) return <PageMock skeleton />

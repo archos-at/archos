@@ -19,7 +19,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { showsUnderFindingFilter } from '@/lib/annotations/finding'
 import { isGhostMark, isLive } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
-import { askRegionOf, type CanvasAsk } from '../../hooks/use-canvas-ask'
+import { askRegionOf, type CanvasAsk, type CanvasAskRegion } from '../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft, ReviewTool } from '../../hooks/use-document-review'
 import { sameItems, useStoreSelector } from '@/features/realtime/use-channel'
 import type { ShownHighlight } from '../../hooks/use-document-room'
@@ -169,12 +169,15 @@ export function ReviewPageLayer({
   aim,
   renderThread,
   renderAsk,
+  onAsk,
   blocked = false,
   dimmed = false,
   menu = null,
 }: {
   page: number
   review: DocumentReview
+  /** Where a frame drawn with „Fragen“ in hand goes; without it, the review's own composer. */
+  onAsk?: (region: CanvasAskRegion) => void
   /** The right-click menus on the paper and on a pin (v13). */
   menu?: SheetMenuHost | null
   blocked?: boolean
@@ -299,7 +302,6 @@ export function ReviewPageLayer({
     press.start = { ...point, clientX: event.clientX, clientY: event.clientY }
     event.currentTarget.setPointerCapture(event.pointerId)
     review.select(null)
-    if (tool === 'point') return
     setDrag({ x0: point.x, y0: point.y, x1: point.x, y1: point.y })
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -315,8 +317,9 @@ export function ReviewPageLayer({
     })
   }
   const place = (next: ReviewDraft) => {
-    if (tool === 'ask') agent.compose(askRegionOf(next))
-    else review.setDraft(next)
+    if (tool !== 'ask') review.setDraft(next)
+    else if (onAsk) onAsk(askRegionOf(next))
+    else agent.compose(askRegionOf(next))
   }
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
     const press = pressRef.current
@@ -329,8 +332,9 @@ export function ReviewPageLayer({
       press.cancelled = false
       return
     }
-    if (tool === 'point') {
-      if (Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > POINT_SLOP) return
+    if (tool === 'point' && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= POINT_SLOP) {
+      setDrag(null)
+      sendDraft(null)
       review.setDraft({ page, shape: 'point', x: start.x, y: start.y, w: null, h: null })
       backToNavigate(event.pointerType)
       return

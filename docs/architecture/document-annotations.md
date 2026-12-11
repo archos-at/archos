@@ -597,9 +597,29 @@ work take its place. A measurement is no mark: the engine's value stands at the
 line until the next one starts, and „Als Anmerkung" writes it as the words of
 an ordinary point draft (`ReviewDraft.body`). Enter ends the tape's shape and
 Backspace takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG
-or WebP drawn as its one page carries the same. Escape steps back one thing at
+or WebP drawn as its one page carries the same. With „Anmerkung" in hand a press
+that travels sets a region draft instead of a point, which is how a touch
+screen frames one.
+
+**The frame.** With no tool in hand, a mouse drag on the paper draws a frame
+(`document-view/plan-frame.tsx`: `usePlanFrame` holds the offered frame,
+`PlanFrameLayer` listens on each page), and „Fragen · Anmerkung" stands at its
+edge in paper ink. On a drawing the drag frames from anywhere on the paper; on
+another PDF a drag that starts on text still selects it. „Anmerkung" sets a
+region draft there. „Fragen" hands the frame to the chat
+(`features/chat/lib/ask-frame.ts`): beside the chat it is held for the next
+question, which the review's focus provider (`reviewFocusOf`, frame before draft
+before selected pin) puts on the wire as `focus_region`, and the send lets it go
+(`openAgentTurn`); on the page `askInDocumentConversation`
+(`lib/ask-in-document.ts`) holds it, opens the person's document conversation
+(`POST /api/documents/{id}/thread`) and moves the view beside it. The composer
+shows a held frame as a chip (`composer-frame-chip.tsx`). On touch the pill
+carries „Fragen", which puts the review's `ask` tool in hand; its frame goes the
+same way (`ReviewPageLayer`'s `onAsk`). Each settled frame sends
+`document_frame_drawn`. Escape steps back one thing at
 a time (`stepBack` of the view state): Details when the focus is in them (the
-focus goes back to the Details word), the scale being set, the draft, the
+focus goes back to the Details word), an offered frame, a frame held for the
+chat, the scale being set, the draft, the
 tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
