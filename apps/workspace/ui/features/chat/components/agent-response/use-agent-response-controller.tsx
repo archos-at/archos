@@ -20,6 +20,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { remarkCitationMarkers } from '@/features/layout/lib/citation-markers'
 import { remarkFileReferences } from '@/features/layout/lib/file-reference-markers'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
+import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
   CALLOUT_SLOT_INDEX,
@@ -108,7 +109,14 @@ export function useAgentResponseController({
   const cardMessageId = readOnly ? undefined : messageId
   const projectFacts = useProjectFacts(storeProjectId, projectProfile)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
-  const places = useAnswerPlaceLinks({ messageId: cardMessageId, cards, projectId })
+  const answeredAt = useMemo(() => (timestamp === undefined ? undefined : new Date(timestamp)), [timestamp])
+  const { links: places, revisionPlace, revisionOpener, closeRevisionPlace } = useAnswerPlaceLinks({
+    messageId: cardMessageId,
+    answeredAt,
+    cards,
+    projectId,
+    settled: !isStreaming,
+  })
   const answerData = useMemo(
     (): AnswerData => ({
       project: projectFacts ?? undefined,
@@ -549,6 +557,14 @@ export function useAgentResponseController({
     ) : null
 
   const viewerActionRow = !readOnly && messageId ? <ViewerActionRow messageId={messageId} /> : null
+  const placeDialog = revisionPlace && (
+    <PagePlaceDialog
+      place={revisionPlace}
+      open
+      onOpenChange={(open) => (open ? undefined : closeRevisionPlace())}
+      returnFocusTo={revisionOpener}
+    />
+  )
 
   const retractionLine =
     retracted && retractionFaded ? (
@@ -631,6 +647,7 @@ export function useAgentResponseController({
     dimmed,
     stoppedMarker,
     viewerActionRow,
+    placeDialog,
     retractionLine,
     isNote,
     kindLabel,

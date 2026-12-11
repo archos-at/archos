@@ -1,9 +1,14 @@
 from types import SimpleNamespace
 
 import pytest
+from langchain_core.messages import AIMessage
+from langchain_core.messages import HumanMessage
 from pydantic import ValidationError
 
 from agent.cards.look_card import LookItem
+from agent.tools.look.cards import ANSWER_LOOKS
+from agent.tools.look.cards import earlier_looks
+from agent.tools.look.cards import kept_looks
 from agent.tools.look.cards import place_answer_places
 
 PLAN = {"id": "11111111-0000-4000-8000-000000000001", "name": "Grundriss_EG.pdf", "shelf": "stored"}
@@ -109,3 +114,99 @@ def test_a_place_keeps_the_revision_its_document_was_looked_at_on(registry):
     assert place_answer_places(NAMED, held, focus="Grundriss_EG.pdf") == 2
     [card] = _cards(registry)
     assert [item["revision_id"] for item in card["items"]] == ["v2", "v2"]
+
+
+FOLLOW_UP = "Die Tür daneben :place[A]{page=2 x=0.3 y=0.2 w=0.05 h=0.1} ist T30."
+
+
+def _look(document: dict, page: int, revision: str) -> dict:
+    item = {"origin": "look", "page": page, "frame": "page", "scope": "overview", "revision_id": revision}
+    return {"document": document, "item": item}
+
+
+def _answered(*turns: list[dict]) -> list:
+    return [
+        message
+        for held in turns
+        for message in (HumanMessage("?"), AIMessage("…", response_metadata={ANSWER_LOOKS: kept_looks(held)}))
+    ]
+
+
+def test_an_answer_keeps_the_newest_look_of_each_page_it_looked_at():
+    gesture = {"document": PLAN, "item": {"origin": "reference", "page": 2, "frame": "page", "scope": "point"}}
+    held = [_look(PLAN, 2, "v1"), gesture, _look(PLAN, 2, "v2"), _look(SECTION, 1, "s1")]
+
+    assert kept_looks(held) == [
+        {"document": PLAN, "page": 2, "revision_id": "v2"},
+        {"document": SECTION, "page": 1, "revision_id": "s1"},
+    ]
+
+
+def test_a_follow_up_lands_its_places_on_the_newest_look_an_earlier_turn_held_of_that_page(registry):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "v1")], [_look(SECTION, 1, "s1")], [_look(PLAN, 2, "v2")]))
+
+    assert place_answer_places(FOLLOW_UP, [], focus="Grundriss_EG.pdf", earlier=earlier) == 1
+    [card] = _cards(registry)
+    [door] = card["items"]
+    assert card["document"] == PLAN
+    assert (door["letter"], door["page"], door["revision_id"]) == ("A", 2, "v2")
+
+
+def test_this_turns_look_of_the_page_outranks_an_earlier_one(registry):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "v1")]))
+
+    assert place_answer_places(FOLLOW_UP, [_look(PLAN, 2, "v3")], focus="Grundriss_EG.pdf", earlier=earlier) == 1
+    [card] = _cards(registry)
+    assert [item["revision_id"] for item in card["items"]] == ["v3"]
+
+
+def test_an_earlier_look_of_the_page_outranks_this_turns_look_of_another_page(registry):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "B")]))
+
+    assert place_answer_places(FOLLOW_UP, [_look(PLAN, 5, "C")], focus="Grundriss_EG.pdf", earlier=earlier) == 1
+    [card] = _cards(registry)
+    assert [item["revision_id"] for item in card["items"]] == ["B"]
+
+
+OTHER_PLAN = {**PLAN, "id": "11111111-0000-4000-8000-0000000000a1"}
+
+
+def test_a_follow_up_place_lands_on_the_open_document_not_on_another_with_its_file_name(registry):
+    earlier = earlier_looks(_answered([_look(OTHER_PLAN, 2, "a1")]))
+
+    held = [_look(PLAN, 5, "b1")]
+    assert place_answer_places(FOLLOW_UP, held, focus="Grundriss_EG.pdf", earlier=earlier, focus_id=PLAN["id"]) == 1
+    [card] = _cards(registry)
+    assert card["document"] == PLAN
+    assert [item["revision_id"] for item in card["items"]] == ["b1"]
+
+
+def test_the_open_documents_own_earlier_look_of_the_page_still_outranks_its_look_of_another_page(registry):
+    earlier = earlier_looks(_answered([_look(OTHER_PLAN, 2, "a1"), _look(PLAN, 2, "b0")]))
+
+    held = [_look(PLAN, 5, "b1")]
+    assert place_answer_places(FOLLOW_UP, held, focus="Grundriss_EG.pdf", earlier=earlier, focus_id=PLAN["id"]) == 1
+    [card] = _cards(registry)
+    assert card["document"] == PLAN
+    assert [item["revision_id"] for item in card["items"]] == ["b0"]
+
+
+@pytest.mark.parametrize(
+    ("text", "focus"),
+    [
+        (":place[A]{page=3 x=0.3 y=0.2}", "Grundriss_EG.pdf"),
+        (':place[A]{page=2 x=0.3 y=0.2 doc="Ansicht Nord.pdf"}', "Grundriss_EG.pdf"),
+        (":place[A]{page=2 x=0.3 y=0.2}", "Grundriss_OG.pdf"),
+    ],
+)
+def test_a_follow_up_place_on_a_page_no_turn_looked_at_lands_nowhere(registry, text, focus):
+    earlier = earlier_looks(_answered([_look(PLAN, 2, "v1")]))
+
+    assert place_answer_places(text, [], focus=focus, earlier=earlier) == 0
+    assert _cards(registry) == []
+
+
+def test_looks_kept_in_a_shape_this_code_does_not_write_are_ignored():
+    odd = AIMessage("…", response_metadata={ANSWER_LOOKS: [{"page": "2"}, "Grundriss", {"document": PLAN}]})
+
+    assert earlier_looks([odd, AIMessage("…", response_metadata={ANSWER_LOOKS: "x"}), AIMessage("…")]) == []

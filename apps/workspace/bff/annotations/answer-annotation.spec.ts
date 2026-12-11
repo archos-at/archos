@@ -27,10 +27,11 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { normalizeAgentAnswerMetadata } from '@/lib/conversations/agent-answer-metadata'
 import {
   answerAnnotationDraft,
+  answerBody,
   answerPoint,
-  answerSources,
   firstAnswerPlace,
   setAnswerAsAnnotation,
 } from './answer-annotation'
@@ -64,16 +65,51 @@ const CARDS = [
   ]),
 ]
 
-const source = (over: Record<string, unknown>) => ({ number: 1, is_cited: true, page: 2, ...over })
+const fromAgent = (over: Record<string, unknown>) => ({ source_type: 'knowledge_layer', origin: 'kb', page: 2, ...over })
 
-const CITATIONS = {
-  v: 1,
-  sources: [
-    source({ file_name: 'A-101_Grundriss_EG.pdf', document_id: 'col_p:A-101_Grundriss_EG.pdf', collection: 'col_p', title: 'A-101 Grundriss EG', shelf: 'project', kind: 'project', stored_document_id: PLAN }),
-    source({ number: 2, file_name: 'Brandschutzkonzept_intern.pdf', document_id: 'col_p:Brandschutzkonzept_intern.pdf', collection: 'col_p', title: 'Brandschutzkonzept intern', shelf: 'project', kind: 'project', stored_document_id: OTHER }),
-    source({ number: 3, file_name: 'OIB-RL-3.pdf', document_id: 'base:OIB-RL-3.pdf', collection: 'base', title: 'OIB-Richtlinie 3', shelf: 'base', kind: 'building_law', page: 9 }),
-  ],
-}
+const project = { collection: 'col_p', shelf: 'project', kind: 'project', lane: 'project', lane_label: 'Projektwissen', binding_status: 'unknown' }
+
+const AGENT_SOURCES = [
+  fromAgent({
+    ...project,
+    number: 1,
+    tool: 'look',
+    document_id: `doc:id:${PLAN}`,
+    stored_document_id: PLAN,
+    content: '[KB] A-101_Grundriss_EG.pdf, p.2',
+    citation_key: 'A-101_Grundriss_EG.pdf, p.2',
+    file_name: 'A-101_Grundriss_EG.pdf',
+    title: 'A-101 Grundriss EG',
+    snippet: 'Gelesen: T 90 (label, high)',
+    regions: [{ box: [0.1, 0.1, 0.5, 0.5] }],
+  }),
+  fromAgent({
+    ...project,
+    number: 2,
+    tool: 'knowledge_search',
+    document_id: `doc:id:${OTHER}`,
+    stored_document_id: OTHER,
+    content: '[KB] Brandschutzkonzept_intern.pdf, p.2',
+    citation_key: 'Brandschutzkonzept_intern.pdf, p.2',
+    file_name: 'Brandschutzkonzept_intern.pdf',
+    title: 'Brandschutzkonzept intern',
+  }),
+  fromAgent({
+    number: 3,
+    tool: 'knowledge_search',
+    document_id: 'doc:base:oib-rl-3.pdf',
+    content: '[KB] OIB-RL-3.pdf, p.9',
+    citation_key: 'OIB-RL-3.pdf, p.9',
+    file_name: 'OIB-RL-3.pdf',
+    title: 'OIB-Richtlinie 3',
+    collection: 'base',
+    shelf: 'base',
+    kind: 'building_law',
+    page: 9,
+  }),
+]
+
+const CITATIONS = normalizeAgentAnswerMetadata({ sources: AGENT_SOURCES })?.citations
 
 const ANSWER_TEXT = [
   '## Kurz',
@@ -95,6 +131,8 @@ beforeEach(() => {
   vi.mocked(findDocumentVersion).mockResolvedValue({ id: V3, publishedAt: new Date('2026-12-01T00:00:00Z'), createdAt: new Date('2026-12-01T00:00:00Z') } as DocumentVersion)
 })
 
+const bodyOf = (metadata: Record<string, unknown>, content = '') => answerBody(content, metadata, answeredAt, PLAN).split('\n\n')
+
 const refusal = async (run: Promise<unknown>) => {
   const error = await run.catch((caught: unknown) => caught)
   expect(error).toBeInstanceOf(ApiError)
@@ -103,28 +141,75 @@ const refusal = async (run: Promise<unknown>) => {
 
 describe('the answer’s point', () => {
   it('is the first paragraph of prose, its marks and emphasis gone', () => {
-    expect(answerPoint(ANSWER_TEXT, CARDS)).toBe('Die Tür bei (A) ist mit 90 cm lichter Breite zu schmal für den Fluchtweg.')
+    expect(answerPoint(ANSWER_TEXT, CARDS, new Set())).toBe('Die Tür bei (A) ist mit 90 cm lichter Breite zu schmal für den Fluchtweg.')
   })
 
   it('ends at a sentence when the paragraph is long', () => {
     const long = `${'Ein Satz über die Tür. '.repeat(40)}Ende`
-    const point = answerPoint(long, [])
+    const point = answerPoint(long, [], new Set())
     expect(point.length).toBeLessThanOrEqual(600)
     expect(point.endsWith('.')).toBe(true)
+  })
+
+  it('keeps a citation mark only while its source is named on the annotation (QA: „…eingetragen. [1]“ with no source)', () => {
+    const marked = 'Im Grundriss sind 12 Steckdosen eingetragen [1], im internen Konzept sind es 14 [2]. Die Tür ist T 90 [3].'
+    const [point] = bodyOf({ citations: CITATIONS }, marked)
+
+    expect(point).toBe('Im Grundriss sind 12 Steckdosen eingetragen [1], im internen Konzept sind es 14. Die Tür ist T 90 [3].')
+    expect(answerPoint(marked, [], new Set())).toBe('Im Grundriss sind 12 Steckdosen eingetragen, im internen Konzept sind es 14. Die Tür ist T 90.')
+  })
+
+  it('keeps the marks of two passages on the same page of a named document', () => {
+    const samePage = { ...AGENT_SOURCES[0], number: 4, snippet: 'Gelesen: 90 cm (label, high)' }
+    const citations = normalizeAgentAnswerMetadata({ sources: [...AGENT_SOURCES, samePage] })?.citations
+    const [point] = bodyOf({ citations }, 'Die Tür ist T 90 [1] und 90 cm breit [4], laut Konzept zu schmal [2].')
+
+    expect(point).toBe('Die Tür ist T 90 [1] und 90 cm breit [4], laut Konzept zu schmal.')
+  })
+
+  it('reads a long run of blanks in one pass, never once per blank (100,000 took seconds)', () => {
+    const blanks = `Die Tür${' '.repeat(100_000)}ist zu schmal [1] [2].`
+    const started = performance.now()
+
+    expect(answerPoint(blanks, [], new Set([1]))).toBe('Die Tür ist zu schmal [1].')
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 })
 
 describe('the answer’s sources on the annotation', () => {
   it('names the document itself and building law, and leaves out another document a reader may not open', () => {
-    const line = answerSources({ citations: CITATIONS }, answeredAt, PLAN)
+    const [line] = bodyOf({ citations: CITATIONS })
     expect(line).toContain('A-101 Grundriss EG')
     expect(line).toContain('OIB-Richtlinie 3')
     expect(line).not.toContain('Brandschutzkonzept')
     expect(line.split(' · ')).toHaveLength(2)
   })
 
+  it('names the plan a look read, as the agent stores that citation: its id as doc:id: and the stored document beside it', () => {
+    const stored = (CITATIONS as { sources: Record<string, unknown>[] }).sources[0]
+    expect(stored).toMatchObject({ document_id: `doc:id:${PLAN}`, stored_document_id: PLAN, tool: 'look' })
+    expect(bodyOf({ citations: CITATIONS })[0]).toContain('A-101 Grundriss EG')
+  })
+
+  it('names the plan of an answer stored before the stored document was kept, from its doc:id: alone', () => {
+    const before = normalizeAgentAnswerMetadata({
+      sources: AGENT_SOURCES.map((source) => ({ ...source, stored_document_id: undefined })),
+    })?.citations
+    expect((before as { sources: Record<string, unknown>[] }).sources[0]).not.toHaveProperty('stored_document_id')
+
+    const [point, line] = bodyOf({ citations: before }, 'Steckdosen [1], Konzept [2], Tür [3].')
+    expect(line).toContain('A-101 Grundriss EG')
+    expect(line).not.toContain('Brandschutzkonzept')
+    expect(point).toBe('Steckdosen [1], Konzept, Tür [3].')
+
+    const notAnId = normalizeAgentAnswerMetadata({
+      sources: [{ ...AGENT_SOURCES[0], stored_document_id: undefined, document_id: 'doc:id:A-101_Grundriss_EG.pdf' }],
+    })?.citations
+    expect(answerBody('', { citations: notAnId }, answeredAt, PLAN)).toBe('')
+  })
+
   it('is empty when the answer cites nothing', () => {
-    expect(answerSources({}, answeredAt, PLAN)).toBe('')
+    expect(answerBody('', {}, answeredAt, PLAN)).toBe('')
   })
 })
 
@@ -181,6 +266,43 @@ describe('answerAnnotationDraft', () => {
     const [point, sources] = draft.body.split('\n\n')
     expect(point).toMatch(/^Die Tür bei \(A\) /)
     expect(sources).toMatch(/^A-101 Grundriss EG.* · OIB-Richtlinie 3/)
+  })
+
+  it('names only whole sources that fit 2,000 characters, and keeps no mark whose source it left out', async () => {
+    const laws = Array.from({ length: 40 }, (_, index) =>
+      fromAgent({
+        number: index + 1,
+        tool: 'knowledge_search',
+        document_id: `doc:base:richtlinie-${index + 1}.pdf`,
+        content: `[KB] richtlinie-${index + 1}.pdf, p.9`,
+        citation_key: `richtlinie-${index + 1}.pdf, p.9`,
+        file_name: `richtlinie-${index + 1}.pdf`,
+        title: `Richtlinie ${index + 1} ${'zum Brandschutz in Gebäuden und an Fluchtwegen '.repeat(3).trim()}`,
+        collection: 'base',
+        shelf: 'base',
+        kind: 'building_law',
+        page: 9,
+      })
+    )
+    const citations = normalizeAgentAnswerMetadata({ sources: laws })?.citations
+    const marks = laws.map((_, index) => `[${index + 1}]`).join(' ')
+    vi.mocked(findMessageInConversation).mockResolvedValue(message({ content: `Die Tür ist zu schmal ${marks}.`, metadata: { cards: CARDS, citations } }))
+
+    const draft = await answerAnnotationDraft(SESSION, THREAD, ANSWER, PLAN)
+    const [point = '', line = ''] = draft.body.split('\n\n')
+    const marked = [...point.matchAll(/\[(\d+)\]/g)].map(([, number]) => Number(number))
+
+    expect(draft.body.length).toBeLessThanOrEqual(2000)
+    expect(marked.length).toBeGreaterThan(0)
+    expect(marked.length).toBeLessThan(40)
+    for (const number of marked) expect(line).toContain(`Richtlinie ${number} zum`)
+    expect(line.split(' · ').every((label) => label.includes('Fluchtwegen'))).toBe(true)
+  })
+
+  it('leaves no bare citation mark when the answer rests on a source the draft leaves out', async () => {
+    vi.mocked(findMessageInConversation).mockResolvedValue(message({ content: 'Laut Konzept fehlen hier zwei Steckdosen [2].' }))
+    const draft = await answerAnnotationDraft(SESSION, THREAD, ANSWER, PLAN)
+    expect(draft.body.split('\n\n')[0]).toBe('Laut Konzept fehlen hier zwei Steckdosen.')
   })
 
   it.each([

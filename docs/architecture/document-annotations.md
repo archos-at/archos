@@ -257,7 +257,17 @@ place, since the selected place needs no mark; the agent then keeps the frame
 on the look card as an `answer` place without a letter (`place_answer_places`).
 The sources name only the document itself, building law and the web: an
 Anmerkung is read by everyone in the office who may open the document, and another of the
-office's documents the answer cited may be one some of them cannot open. The
+office's documents the answer cited may be one some of them cannot open. A
+cited source is the document itself by its stored id (`stored_document_id`),
+which an answer the agent persisted keeps too (`encodeBackendSources`,
+`bff/conversations/agent-answer-metadata.ts`); an answer stored before has it
+only as its `doc:id:<uuid>` document id, which the reader takes it from
+(`citationFromWire`). The text holds at most 2,000 characters: the line takes
+each whole label, in order, that still fits after the point, passing over one
+too long for the room left, and never cuts one. The point keeps a citation mark („[2]“) only while its source is named in
+that line; the mark of a source left out, or of one that did not fit, is
+dropped with it (`answerBody`). Two passages cited on the same page of one
+document are one label that keeps both marks (`locusNumbers`). The
 draft also says `canSet` (the person may write the document) and `alreadySet`
 (the Anmerkung the answer already is there). `answer-annotation-create` sets it
 through `createAnnotation`, as the person, with the text and place the person
@@ -788,7 +798,28 @@ opens its own document beside the chat when it is not shown
 (`documents/open-answer-place.ts`; a toast when it cannot, and the answer the
 plan showed comes back unless a later letter was pressed; a slower open gives
 way to a later letter's) and brings its place into view, at once under reduced
-motion; a letter no card item places is plain text. A letter pressed for one
+motion. The press decides with the plan's own rule whether the view draws the
+letter (`readsOn`): its `revision_id` against the Fassung the view reports
+through `showAnswersOn`, and a letter without one by its answer's time against
+that Fassung's window. A press while the view beside the chat has not reported
+its Fassung yet (its revision list still loading) waits on the `useAnswerOnPlan`
+store for the report, at most two seconds, and then decides the same way; when
+none comes, a letter with a `revision_id` opens in the dialog, since the view
+draws no answer before it reports, and one without stays pointed at for a late
+report to draw. Only the newest press acts: a later one ends an earlier wait or
+open, even when it gives back the answer the plan showed. For a closed document the press reads no revision list: the peek's
+`/status` read answers `currentRevisionId`, and `beforeOpen` keeps the view
+closed when the letter's `revision_id` is another (a letter without one opens
+the view). A letter with a `revision_id` the view would not draw opens that
+Fassung in the page-place dialog at its page and region instead (`PagePlaceDialog`,
+held by the answer), the way a place on an earlier Fassung keeps the dialog, and
+the plan keeps the answer it showed; the dialog says itself when that Fassung
+cannot be read, and gives focus back to the letter when it closes. A letter
+without one that the view would not draw names no Fassung to open, so it never
+opens the dialog on the current file: the plan keeps its answer and a toast says
+the place could not be opened. Once the answer is settled, a letter no card item places is plain
+text, with no mark that it is drawn; a letter placed where the answer cannot
+open a document (a read-only conversation) is a mark without a press. A letter pressed for one
 document keeps another from fitting its answer only on its own document. A
 letter on the plan lights the one in the text. „Als Anmerkung“ in
 the answer's actions stands wherever the answer letters a place on a document,

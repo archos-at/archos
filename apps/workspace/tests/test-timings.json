@@ -2254,7 +2254,7 @@
   "ui/features/knowledge/hooks/use-pdf-page-navigation.spec.ts": 485,
   "ui/features/knowledge/hooks/use-pdf-region-frame.spec.ts": 421,
   "ui/features/knowledge/lib/page-place.spec.ts": 571,
-  "ui/features/knowledge/lib/page-region.spec.ts": 17,
+  "shared/page-region.spec.ts": 17,
   "ui/features/knowledge/lib/passage-highlight.spec.ts": 564,
   "ui/features/knowledge/lib/pdf-raster.spec.ts": 446,
   "ui/features/knowledge/lib/pdf-text-chunks.spec.ts": 18,

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { answerDocumentOf, answerLetterDocuments, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer } from './answer-places'
+import { answerDocumentOf, answerLetters, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer } from './answer-places'
 import { answerMessage, lookCard, lookItem } from './answer-places.fixtures'
 
 const DOC = 'doc-1'
@@ -64,6 +64,14 @@ describe('the places an answer names on a plan', () => {
     expect(answerOnPlan(afterUpload, DOC, null)?.places.map((place) => place.letter)).toEqual(['A', 'B', 'C'])
   })
 
+  it('reads the time of an answer a chat restored from the browser keeps as text the same as a fresh one', () => {
+    const cards = [lookCard(DOC, [lookItem({ origin: 'answer', letter: 'C', region: [0.3, 0.3, 0.1, 0.1] })])]
+    const restored = (at: string) => ({ ...answerMessage('m1', cards), timestamp: at as unknown as Date })
+
+    expect(answerOnPlan(restored('2026-12-05T00:00:00.000Z'), DOC, CURRENT)?.places.map((place) => place.letter)).toEqual(['C'])
+    expect(answerOnPlan(restored('2026-11-20T00:00:00.000Z'), DOC, CURRENT)).toBeNull()
+  })
+
   it('rings a count on the Fassung it counted, whenever the answer was given', () => {
     const ring = (x: number) => ({ region: [x, 0.1, 0.02, 0.02], unsure: false })
     const cards = [
@@ -88,18 +96,28 @@ describe('the places an answer names on a plan', () => {
     expect(answerOnPlan(question, DOC)).toBeNull()
   })
 
-  it('opens each letter on its own document', () => {
+  it('opens each letter on its own document and Fassung, and leaves a letter with no place out', () => {
     const cards = [
-      lookCard(DOC, [lookItem({ origin: 'answer', letter: 'A', region: [0.1, 0.1, 0.1, 0.1] })]),
+      lookCard(DOC, [lookItem({ origin: 'answer', letter: 'A', revision_id: V2, region: [0.1, 0.1, 0.1, 0.1] })]),
       lookCard('doc-2', [
-        lookItem({ origin: 'answer', letter: 'B', region: [0.1, 0.1, 0.1, 0.1] }),
+        lookItem({ origin: 'answer', letter: 'B', page: 3, scope: 'point', point: [0.4, 0.5] }),
         lookItem({ origin: 'look', letter: 'C', region: [0.1, 0.1, 0.1, 0.1] }),
+        lookItem({ origin: 'answer', letter: 'D', frame: 'image', region: [0.1, 0.1, 0.1, 0.1] }),
       ]),
     ]
-    expect([...answerLetterDocuments(cards)]).toEqual([
-      ['A', DOC],
-      ['B', 'doc-2'],
-    ])
+    const letters = answerLetters(cards)
+
+    expect([...letters.keys()]).toEqual(['A', 'B'])
+    expect(letters.get('A')).toEqual({
+      documentId: DOC,
+      documentName: 'plan.pdf',
+      revisionId: V2,
+      letter: 'A',
+      page: 1,
+      box: [0.1, 0.1, 0.1, 0.1],
+      point: null,
+    })
+    expect(letters.get('B')).toMatchObject({ documentId: 'doc-2', revisionId: null, page: 3, point: [0.4, 0.5] })
   })
 
   it('knows the document an answer names a place on, for „As annotation"', () => {

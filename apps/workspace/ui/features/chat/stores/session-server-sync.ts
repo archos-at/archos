@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand'
 import type { ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
-import { serverSideKey } from './server-sides'
+import { linkVerdict, serverSideKey } from './server-sides'
 import {
   clearAwaitingServerMessages,
   isAwaitingServerMessages,
@@ -158,13 +158,11 @@ export const createSessionServerSyncSlice: StateCreator<
     }
   }
 
-  return {
-  loadServerConversations: (projectId?: string, place?: 'personal' | 'project', wantConversationId?: string) => {
-    if (!place) return loadSide(projectId, place).then(() => undefined)
+  const loadSideOnce = (projectId: string | undefined, place: 'personal' | 'project', wanted?: string): Promise<void> => {
     const key = serverSideKey(place, projectId)
     const known = sideLoads.get(key)
     if (known && !known.settled) return known.pending
-    const hasWanted = !wantConversationId || (get().serverSides[key]?.ids.includes(wantConversationId) ?? false)
+    const hasWanted = !wanted || (get().serverSides[key]?.ids.includes(wanted) ?? false)
     if (known && hasWanted && Date.now() - known.at < SIDE_FRESH_MS) return known.pending
     const load: SideLoad = { at: Date.now(), settled: false, pending: Promise.resolve() }
     const isLatest = () => sideLoads.get(key) === load
@@ -177,6 +175,32 @@ export const createSessionServerSyncSlice: StateCreator<
     })
     sideLoads.set(key, load)
     return load.pending
+  }
+
+  const verdictOn = (key: string, id: string) => linkVerdict(get().serverSides[key], get().linkAsks[id], id)
+
+  const askForLink = (projectId: string | undefined, place: 'personal' | 'project', id: string, retried = false): Promise<void> => {
+    const key = serverSideKey(place, projectId)
+    const earlier = get().linkAsks[id]
+    const ask = earlier === undefined || verdictOn(key, id) === 'gone' ? { at: Date.now() } : earlier
+    if (ask !== earlier) set({ linkAsks: { ...get().linkAsks, [id]: ask } }, false, 'linkAsked')
+    const inFlight = sideLoads.get(key)
+    const beganBeforeTheAsk = inFlight !== undefined && !inFlight.settled && inFlight.at < ask.at
+    const answer = beganBeforeTheAsk ? inFlight.pending : loadSideOnce(projectId, place, id)
+    return answer.then(() => {
+      if (verdictOn(key, id) !== 'asking') return
+      const newer = sideLoads.get(key)
+      if (newer && !newer.settled) return newer.pending.then(() => askForLink(projectId, place, id, retried))
+      if (beganBeforeTheAsk || !retried) return askForLink(projectId, place, id, !beganBeforeTheAsk)
+      set({ linkAsks: { ...get().linkAsks, [id]: { at: ask.at, unanswered: true } } }, false, 'linkUnanswered')
+    })
+  }
+
+  return {
+  loadServerConversations: (projectId?: string, place?: 'personal' | 'project', wantConversationId?: string) => {
+    if (!place) return loadSide(projectId, place).then(() => undefined)
+    if (wantConversationId) return askForLink(projectId, place, wantConversationId)
+    return loadSideOnce(projectId, place)
   },
 
   hydrateConversationMessages: async (conversationId: string) => {

@@ -4,7 +4,7 @@ import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
-import { citedLoci, isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
+import { citationNumbers, citedLoci, isHttpUrl, locusNumbers, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { answerDocuments, bibliographyRows } from '@/features/chat/lib/citations/views'
 
@@ -98,18 +98,33 @@ export interface CitedSourceFacts {
   kind: string
 }
 
-export const storedSourceLabels = (
+export interface KeptSource {
+  label: string
+  numbers: readonly number[]
+}
+
+export const storedSourcesKept = (
   citations: unknown,
   answeredAt: Date,
   options: SourceListOptions,
   keep: (source: CitedSourceFacts) => boolean
-): string[] => {
+): KeptSource[] => {
   const decoded = decodeCitations(citations, answeredAt)
   if (!decoded) return []
-  const labels = buildCitationModel({ citations: decoded })
-    .filter((document) => keep({ storedDocumentId: document.storedDocumentId, kind: document.kind }))
-    .flatMap((document) => citedLoci(document).map((locus) => sourceLabel({ document, locus }, { now: answeredAt, ...options })))
-  return [...new Set(labels)]
+  const kept = new Map<string, Set<number>>()
+  for (const document of buildCitationModel({ citations: decoded })) {
+    if (!keep({ storedDocumentId: document.storedDocumentId, kind: document.kind })) continue
+    const loci = citedLoci(document)
+    const unplaced = citationNumbers(document).filter((number) => !loci.some((locus) => locusNumbers(locus).includes(number)))
+    loci.forEach((locus, index) => {
+      const label = sourceLabel({ document, locus }, { now: answeredAt, ...options })
+      const numbers = kept.get(label) ?? new Set<number>()
+      for (const number of locusNumbers(locus)) numbers.add(number)
+      if (index === 0) for (const number of unplaced) numbers.add(number)
+      kept.set(label, numbers)
+    })
+  }
+  return [...kept].map(([label, numbers]) => ({ label, numbers: [...numbers].sort((a, b) => a - b) }))
 }
 
 export const sourceListLine = (entry: SourceListEntry): string => {

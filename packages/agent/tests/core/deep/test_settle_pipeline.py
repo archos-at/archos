@@ -213,3 +213,26 @@ async def test_the_judges_evidence_is_kept_for_the_stage_after_the_answer():
     assert PASSAGE_A in [passage["text"] for passage in evidence["passages"]]
     assert PASSAGE_A in evidence["quotes_found"] and evidence["quotes_not_found"] == []
     assert evidence["confidence_reason"] == ""
+
+
+async def test_a_follow_up_lands_its_place_on_the_page_an_earlier_turn_looked_at(card_registry):
+    plan = {"id": "11111111-0000-4000-8000-000000000001", "name": "Grundriss_EG.pdf", "shelf": "stored"}
+    follow_up = "Die Tür daneben :place[A]{page=2 x=0.3 y=0.2 w=0.05 h=0.1} ist T30."
+    model = ScriptedModel(messages=iter([AIMessage("Der Grundriss zeigt zwei Türen."), AIMessage(follow_up)]))
+    graph = create_agent(model, tools=[], middleware=[AnswerSettleMiddleware()], checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "follow-up"}}
+    look = {"origin": "look", "page": 2, "frame": "page", "scope": "overview", "revision_id": "v1"}
+    card_registry.hold("look", {"document": plan, "item": look})
+    await graph.ainvoke({"messages": [HumanMessage("Welche Türen hat der Plan?")]}, config=config)
+
+    later = CardRegistry()
+    token = set_card_registry(later)
+    try:
+        await graph.ainvoke({"messages": [HumanMessage("Und die daneben?")]}, config=config)
+    finally:
+        reset_card_registry(token)
+
+    [card] = [card for card in later.snapshot() if card["type"] == "look"]
+    [door] = card["items"]
+    assert card["document"] == plan
+    assert (door["letter"], door["page"], door["revision_id"]) == ("A", 2, "v1")

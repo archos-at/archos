@@ -1,5 +1,5 @@
 import type { Box } from './pdf-raster'
-import type { PageRegion } from './page-region'
+import type { PageRegion } from '@/shared/page-region'
 
 export interface PlaceDocument {
   id: string | null

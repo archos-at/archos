@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { answersShownOn, forgetAnswerPick, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
@@ -144,5 +144,18 @@ describe('the Fassung on screen', () => {
     view.rerender({ enabled: true, look, revision: null, targeted: false })
     expect(view.result.current?.messageId).toBe('m1')
     expect(look).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells a letter in the text which Fassung it shows, once known, and forgets it when it closes', () => {
+    const doc = freshDocument()
+    const shown = { versionId: 'v2', from: new Date('2026-12-01T00:00:00Z'), until: null }
+    const { look, view } = mount(doc, { revision: REVISIONS_LOADING })
+    expect(answersShownOn(doc)).toBeUndefined()
+
+    view.rerender({ enabled: true, look, revision: shown, targeted: false })
+    expect(answersShownOn(doc)).toBe(shown)
+
+    view.unmount()
+    expect(answersShownOn(doc)).toBeUndefined()
   })
 })

@@ -3,8 +3,10 @@ import { modernizeLane } from '@/lib/source-kinds'
 import { LEGACY_BINDING_STATUS } from '@/features/chat/lib/wire-citation'
 import type { WireCitationSource } from '@/features/chat/types'
 import { citationLineOf, type CitationLineWire } from '@/shared/citation-line'
+import { parsePageRegions, type PageRegion } from '@/shared/page-region'
 import { sanitizeProvenance, type MessageProvenance } from './message-provenance'
 import { toProjectStatus, type ProjectStatus } from '@/lib/projects/project-status'
+import { isUuid } from '@/lib/ids'
 import { sanitizeAnswerMeta } from './message-answer-meta'
 import { sanitizeFindings } from './message-findings'
 import { sanitizePromptDetail } from './message-prompt'
@@ -54,8 +56,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const text = (value: unknown, max: number): string | undefined =>
   typeof value === 'string' && value.trim() ? value.slice(0, max) : undefined
 
+const storedId = (value: unknown): string | undefined => (typeof value === 'string' && isUuid(value) ? value : undefined)
+
 const positiveInt = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
+
+const storedRegions = (value: unknown): PageRegion[] | undefined =>
+  parsePageRegions(value)?.map((region) =>
+    region.label ? { ...region, label: region.label.slice(0, MAX_TEXT) } : region
+  )
 
 export type StoredCitationSource = Partial<
   Pick<
@@ -65,6 +74,7 @@ export type StoredCitationSource = Partial<
     | 'title'
     | 'citation_key'
     | 'document_id'
+    | 'stored_document_id'
     | 'collection'
     | 'source_type'
     | 'tool'
@@ -86,6 +96,7 @@ export type StoredCitationSource = Partial<
   CitationLineWire & {
   is_cited?: boolean
   project?: { id: string; name: string; status: ProjectStatus }
+  regions?: PageRegion[]
 }
 
 export interface StoredCitations {
@@ -109,6 +120,7 @@ function normalizeSource(input: unknown): StoredCitationSource | null {
     title: text(input.title, MAX_TEXT),
     citation_key: text(input.citation_key, MAX_IDENTIFIER),
     document_id: text(input.document_id, MAX_IDENTIFIER),
+    stored_document_id: storedId(input.stored_document_id),
     file_name: text(input.file_name, MAX_TEXT),
     page: positiveInt(input.page),
     collection: text(input.collection, MAX_IDENTIFIER),
@@ -130,6 +142,7 @@ function normalizeSource(input: unknown): StoredCitationSource | null {
     score:
       typeof input.score === 'number' && Number.isFinite(input.score) ? input.score : undefined,
     snippet: text(input.snippet, MAX_SNIPPET),
+    regions: storedRegions(input.regions),
     number: positiveInt(input.number),
     project: storedProject(input.project),
     ...(typeof input.is_cited === 'boolean' ? { is_cited: input.is_cited } : {}),
@@ -155,6 +168,7 @@ function normalizeReadSource(input: unknown): StoredCitationSource | null {
 
   const source: StoredCitationSource = {
     document_id: text(input.document_id, MAX_IDENTIFIER),
+    stored_document_id: storedId(input.stored_document_id),
     citation_key: text(input.citation_key, MAX_IDENTIFIER),
     file_name: text(input.file_name, MAX_TEXT),
     page: positiveInt(input.page),

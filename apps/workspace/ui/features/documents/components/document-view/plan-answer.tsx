@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type JSX } from 'react'
-import { pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -80,6 +80,10 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
   useEffect(() => {
     latest.current = { answer, targeted }
   })
+  useEffect(
+    () => (enabled && revision !== REVISIONS_LOADING ? showAnswersOn(documentId, revision) : undefined),
+    [enabled, documentId, revision]
+  )
   const shownId = answer?.messageId ?? null
   useEffect(() => {
     const { answer: current, targeted: held } = latest.current

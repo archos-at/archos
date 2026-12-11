@@ -38,6 +38,15 @@ export interface RevisionItemRow {
   doneAt: Date | null
 }
 
+export type IssuedRevisionState = Pick<RevisionRow, 'id' | 'versionNumber' | 'state'>
+
+const issuedOf = (organizationId: string, documentId: string) =>
+  and(
+    eq(documentVersions.organizationId, organizationId),
+    eq(documentVersions.documentId, documentId),
+    inArray(documentVersions.state, [...ISSUED_STATES])
+  )
+
 export function listIssuedRevisions(organizationId: string, documentId: string): Promise<RevisionRow[]> {
   return withTenant({ organizationId }, () =>
     getDb()
@@ -54,13 +63,18 @@ export function listIssuedRevisions(organizationId: string, documentId: string):
         titleBlockIssuedOn: documentVersions.titleBlockIssuedOn,
       })
       .from(documentVersions)
-      .where(
-        and(
-          eq(documentVersions.organizationId, organizationId),
-          eq(documentVersions.documentId, documentId),
-          inArray(documentVersions.state, [...ISSUED_STATES])
-        )
-      )
+      .where(issuedOf(organizationId, documentId))
+      .orderBy(desc(documentVersions.versionNumber))
+      .limit(MAX_REVISIONS)
+  )
+}
+
+export function listIssuedRevisionStates(organizationId: string, documentId: string): Promise<IssuedRevisionState[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: documentVersions.id, versionNumber: documentVersions.versionNumber, state: documentVersions.state })
+      .from(documentVersions)
+      .where(issuedOf(organizationId, documentId))
       .orderBy(desc(documentVersions.versionNumber))
       .limit(MAX_REVISIONS)
   )

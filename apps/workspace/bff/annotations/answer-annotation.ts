@@ -12,7 +12,7 @@ import { isUuid } from '@/lib/ids'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { stripDirectives } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
-import { storedSourceLabels, type CitedSourceFacts } from '@/shared/citation-sources'
+import { storedSourcesKept, type CitedSourceFacts, type KeptSource } from '@/shared/citation-sources'
 import { annotatable, type AnnotationActor } from './annotation-access'
 import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
@@ -57,13 +57,18 @@ function clipAtSentence(text: string, max: number): string {
   return end > max / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, max - 1).trimEnd()}…`
 }
 
-export function answerPoint(content: string, cards: unknown): string {
+const CITATION_MARKER = /(?<![ \t])[ \t]*\[(\d+)\]/g
+
+const withNamedMarkers = (text: string, named: ReadonlySet<number>): string =>
+  text.replace(CITATION_MARKER, (marker, number: string) => (named.has(Number(number)) ? marker : ''))
+
+export function answerPoint(content: string, cards: unknown, named: ReadonlySet<number>): string {
   const prose = stripDirectives(stripCardMarkers(content, viewCardLabels(cards)))
   const lead = prose
     .split(/\n\s*\n/)
     .map((block) => block.trim())
     .find((block) => block && !block.startsWith('#') && !block.startsWith('|') && !block.startsWith('```'))
-  return lead ? clipAtSentence(plain(lead), POINT_CHARS) : ''
+  return lead ? clipAtSentence(plain(withNamedMarkers(lead, named)), POINT_CHARS) : ''
 }
 
 const sharedWithReaders =
@@ -71,14 +76,44 @@ const sharedWithReaders =
   (source: CitedSourceFacts): boolean =>
     source.storedDocumentId === documentId || PUBLIC_KINDS.has(source.kind)
 
-export function answerSources(
-  metadata: unknown,
+interface AnswerSources {
+  line: string
+  named: ReadonlySet<number>
+}
+
+const SOURCE_GAP = ' · '
+const PARAGRAPH = '\n\n'
+
+const namedIn = (sources: readonly KeptSource[]): ReadonlySet<number> => new Set(sources.flatMap((source) => source.numbers))
+
+function fitted(sources: readonly KeptSource[], room: number): AnswerSources {
+  const kept: KeptSource[] = []
+  let length = 0
+  for (const source of sources) {
+    const grown = length + (kept.length > 0 ? SOURCE_GAP.length : 0) + source.label.length
+    if (grown > room) continue
+    kept.push(source)
+    length = grown
+  }
+  return { line: kept.map((source) => source.label).join(SOURCE_GAP), named: namedIn(kept) }
+}
+
+function sharedSources(metadata: unknown, answeredAt: Date, documentId: string, styles?: CitationStylePayload): KeptSource[] {
+  const citations = isRecord(metadata) ? metadata.citations : undefined
+  return storedSourcesKept(citations, answeredAt, { untitled: UNTITLED, styles }, sharedWithReaders(documentId))
+}
+
+export function answerBody(
+  content: string,
+  metadata: Record<string, unknown>,
   answeredAt: Date,
   documentId: string,
   styles?: CitationStylePayload
 ): string {
-  const citations = isRecord(metadata) ? metadata.citations : undefined
-  return storedSourceLabels(citations, answeredAt, { untitled: UNTITLED, styles }, sharedWithReaders(documentId)).join(' · ')
+  const sources = sharedSources(metadata, answeredAt, documentId, styles)
+  const point = answerPoint(content, metadata.cards, namedIn(sources))
+  const { line, named } = fitted(sources, MAX_ANNOTATION_BODY - (point ? point.length + PARAGRAPH.length : 0))
+  return [withNamedMarkers(point, named), line].filter(Boolean).join(PARAGRAPH)
 }
 
 const toWire = ({ page, box: [x, y, w, h], point }: SharedPlace): AnswerPlace =>
@@ -127,9 +162,7 @@ async function readAnswerAnnotation(
     annotatable(doc) ? canWriteDocument(session, doc.id) : Promise.resolve(false),
     findAnswerAnnotation(session.organizationId, doc.id, message.id),
   ])
-  const point = answerPoint(message.content, metadata.cards)
-  const sources = answerSources(metadata, answeredAt, doc.id, styles ?? undefined)
-  const body = [point, sources].filter(Boolean).join('\n\n').slice(0, MAX_ANNOTATION_BODY)
+  const body = answerBody(message.content, metadata, answeredAt, doc.id, styles ?? undefined)
   const place = firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision })
   const readElsewhere = !place && firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision: null }) !== null
   return { draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }

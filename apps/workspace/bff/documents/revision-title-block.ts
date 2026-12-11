@@ -5,6 +5,7 @@ import { findTitleBlockPage } from '@/lib/sheets/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { documentReadFamily } from './document-status'
 import { reconcileDocumentStatuses } from './reconcile-status'
+import { currentRevisionOf } from './sheet-revision-facts'
 import { listIssuedRevisions, stampTitleBlock, type RevisionRow } from './sheet-revisions-repository'
 import type { OlderTitleBlock, TitleBlockReading } from './sheet-revisions-wire'
 import { readUploadedTitleBlock } from './title-block-pdf'
@@ -39,7 +40,7 @@ export async function currentTitleBlock(
   doc: Document,
   rows: readonly RevisionRow[]
 ): Promise<{ row: RevisionRow | null; reading: TitleBlockReading }> {
-  const row = rows.find((candidate) => candidate.id === doc.publishedVersionId) ?? rows.find((candidate) => candidate.state === 'published') ?? null
+  const row = currentRevisionOf(doc.publishedVersionId, rows)
   if (row && hasReading(stampedReading(row))) return { row, reading: stampedReading(row) }
   const live = await liveReading(session, doc).catch(() => null)
   if (!live) return { row, reading: { code: null, issuedOn: null } }

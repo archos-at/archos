@@ -1,39 +1,75 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import type { AnswerPlaceLinks } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { answerLetterDocuments } from '@/shared/cards/answer-places'
+import { answerLetters, type AnswerLetter } from '@/shared/cards/answer-places'
 import { openAnswerPlace } from '@/features/documents/open-answer-place'
+import type { PagePlace } from '@/features/knowledge/page-clip'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useAnswerOnPlan } from '../answer-on-plan'
 
+const pagePlaceOf = (letter: AnswerLetter): PagePlace => ({
+  document: { id: letter.documentId, name: letter.documentName, shelf: 'stored' },
+  page: letter.page,
+  frame: 'page',
+  region: letter.point ? null : [...letter.box],
+  point: letter.point ? [...letter.point] : null,
+  revisionId: letter.revisionId,
+  label: letter.letter,
+})
+
+export interface AnswerPlaceLinksState {
+  links: AnswerPlaceLinks | undefined
+  /** A pressed letter's place on a Fassung the view does not draw it on, for the dialog. */
+  revisionPlace: PagePlace | null
+  revisionOpener: HTMLElement | null
+  closeRevisionPlace: () => void
+}
+
+interface RevisionShown {
+  place: PagePlace
+  opener: HTMLElement | null
+}
+
+const focused = (): HTMLElement | null => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+
 export function useAnswerPlaceLinks({
   messageId,
+  answeredAt,
   cards,
   projectId,
+  settled,
 }: {
   messageId: string | undefined
+  answeredAt: Date | undefined
   cards: readonly (AnswerCard | undefined)[] | undefined
   projectId: string | null
-}): AnswerPlaceLinks | undefined {
+  settled: boolean
+}): AnswerPlaceLinksState {
   const t = useTranslations(chatCopy)
-  const documents = useMemo(() => answerLetterDocuments(cards), [cards])
+  const letters = useMemo(() => answerLetters(cards), [cards])
+  const [revision, setRevision] = useState<RevisionShown | null>(null)
+  const closeRevisionPlace = useCallback(() => setRevision(null), [])
   const pointed = useAnswerOnPlan((state) =>
     state.pointed?.from === 'plan' && state.pointed.messageId === messageId ? state.pointed : null
   )
-  return useMemo(() => {
-    if (!messageId || documents.size === 0) return undefined
+  const links = useMemo(() => {
+    if (!settled) return undefined
+    const open = (id: string, at: Date) => (letter: string) => {
+      const place = letters.get(letter)
+      if (!place) return
+      const opener = focused()
+      const onOtherRevision = (other: AnswerLetter) => setRevision({ place: pagePlaceOf(other), opener })
+      void openAnswerPlace({ messageId: id, answeredAt: at, place, projectId }, { onOtherRevision }).then((opened) => {
+        if (!opened) toast.error(t('answerActions.placeNotOpened'))
+      })
+    }
     return {
       lit: pointed ? { letter: pointed.letter, key: pointed.key } : null,
-      has: (letter: string) => documents.has(letter),
-      open: (letter: string) => {
-        const documentId = documents.get(letter)
-        if (!documentId) return
-        void openAnswerPlace({ messageId, documentId, letter, projectId }).then((opened) => {
-          if (!opened) toast.error(t('answerActions.placeNotOpened'))
-        })
-      },
+      has: (letter: string) => letters.has(letter),
+      open: messageId && answeredAt ? open(messageId, answeredAt) : undefined,
     }
-  }, [messageId, documents, pointed, projectId, t])
+  }, [settled, messageId, answeredAt, letters, pointed, projectId, t])
+  return { links, revisionPlace: revision?.place ?? null, revisionOpener: revision?.opener ?? null, closeRevisionPlace }
 }

@@ -1,7 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useEffect, useRef } from 'react'
 
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { clampZoom } from '../lib/pdf-zoom'
 
 const REGION_FILL = 0.3

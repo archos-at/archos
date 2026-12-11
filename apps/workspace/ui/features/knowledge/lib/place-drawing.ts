@@ -1,4 +1,4 @@
-import type { PageRegion } from './page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { maxCanvasPixels, rasterFor, type Box } from './pdf-raster'
 import { placeBox, placeClip, placeFileUrl, placePreviewUrl, type PagePlace } from './page-place'
 import { documentParameters, loadPdfjs } from './pdfjs-runtime'

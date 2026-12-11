@@ -90,6 +90,7 @@ vi.mock('@/lib/jobs-queue/repository', () => ({
 }))
 
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
+vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisionStates: vi.fn(async () => []) }))
 vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
 vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
@@ -142,6 +143,8 @@ import {
   type ProjectFolderAccess,
 } from '@/lib/authz/folder-access'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
+import { listIssuedRevisionStates, type IssuedRevisionState } from './sheet-revisions-repository'
+import { findOpenVersion } from './version-repository'
 import { deleteDocument, renameDocument } from './document-edits'
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
 import { reingestFailedOrgDocuments, runReingestFailedSlice, REINGEST_SLICE_DOCUMENTS } from './ingest-recovery'
@@ -908,6 +911,22 @@ describe('getDocumentStatus', () => {
 
     expect(status.coverage).toEqual({ ...vectorPlan, drawings: 1 })
     expect(countDrawingPages).toHaveBeenCalledWith(session.organizationId, projectDoc.id, expect.anything())
+  })
+
+  it('names the current Fassung as the revision list marks it, never the open draft', async () => {
+    const issued = (id: string, versionNumber: number, state: IssuedRevisionState['state']): IssuedRevisionState => ({ id, versionNumber, state })
+    const rows = [issued('v3', 3, 'published'), issued('v2', 2, 'superseded'), issued('v1', 1, 'superseded')]
+    const statusWith = async (publishedVersionId: string | null, issuedRows: IssuedRevisionState[]) => {
+      vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, publishedVersionId })
+      vi.mocked(listIssuedRevisionStates).mockResolvedValueOnce(issuedRows)
+      vi.mocked(findOpenVersion).mockResolvedValueOnce({ id: 'draft-4', state: 'draft' } as never)
+      return (await getDocumentStatus(session, 'doc-1')).currentRevisionId
+    }
+
+    expect(await statusWith('v3', rows)).toBe('v3')
+    expect(await statusWith(null, rows)).toBe('v3')
+    expect(await statusWith(null, [])).toBeNull()
+    expect(listIssuedRevisionStates).toHaveBeenCalledWith(session.organizationId, projectDoc.id)
   })
 
   it('carries why a held document is held, as the stored verdict says', async () => {

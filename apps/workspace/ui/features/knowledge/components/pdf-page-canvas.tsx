@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { readPageTextItems, renderTextLayer, type TextLayerHandle } from '../lib/pdfjs-runtime'
 import { pageTextChunks } from '../lib/pdf-text-chunks'
 import { canvasMeasure } from '../lib/canvas-measure'
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { RegionMarks } from './region-marks'
 import { locatePassage, type HighlightRect } from '../lib/passage-highlight'
 

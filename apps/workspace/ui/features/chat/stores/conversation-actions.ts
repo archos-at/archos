@@ -346,7 +346,7 @@ export const createConversationActions = (
       set({ projectId }, false, 'setProjectId')
     },
 
-    enterSide: (projectId: string | null) => {
+    enterSide: (projectId: string | null, linkedId: string | null = null) => {
       const { currentConversation: open, conversations, currentUserId, lastChatBySide } = get()
       const onSide = (c: Conversation): boolean => (projectId === null ? !c.projectId : c.projectId === projectId)
       if (open && onSide(open)) {
@@ -356,7 +356,8 @@ export const createConversationActions = (
       const left = open ? { ...lastChatBySide, [sideKeyOf(open.projectId ?? null)]: open.id } : lastChatBySide
       if (open) set({ ...withoutOpenConversation(projectId), lastChatBySide: left }, false, 'enterSide:leaveOtherSide')
       else set({ projectId }, false, 'enterSide')
-      const last = conversations.find((c) => c.id === left[sideKeyOf(projectId)] && onSide(c) && c.userId === currentUserId)
+      const reopen = linkedId ?? left[sideKeyOf(projectId)]
+      const last = conversations.find((c) => c.id === reopen && onSide(c) && c.userId === currentUserId)
       if (last) get().selectConversation(last.id)
     },
 

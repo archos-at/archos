@@ -36,6 +36,7 @@ from agent.common.answer_markdown import unread_parts
 from agent.common.answer_markdown import with_card_fences
 from agent.common.answer_markdown_stream import read_answer
 from agent.common.envelope_gates import gate_answer_meta
+from agent.common.focus_file import get_focused_document_id
 from agent.common.quote_stamps import stamp_quote_lines
 from agent.core.answer_check import Answered
 from agent.core.answer_check import evidence_for
@@ -64,6 +65,9 @@ from agent.core.quote_patch import quote_patcher
 from agent.core.retrieval_attempts import _source_lookup_attempted
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.tools.bim.measurement_sources import get_measurement_captures
+from agent.tools.look.cards import ANSWER_LOOKS
+from agent.tools.look.cards import earlier_looks
+from agent.tools.look.cards import kept_looks
 
 
 class SettleState(AgentState):
@@ -96,6 +100,7 @@ class Settled:
     kind: str
     evidence: dict[str, Any]
     unread: tuple[str, ...]
+    looks: tuple[dict[str, Any], ...] = ()
 
 
 class AnswerSettleMiddleware(AgentMiddleware):
@@ -120,6 +125,7 @@ class AnswerSettleMiddleware(AgentMiddleware):
             patch=self._models.patcher(),
             context=turn_check_context(asked) if asked is not None else (),
             focus=getattr(asked, "focus_file_name", None),
+            focus_id=get_focused_document_id(),
             asked_region=getattr(asked, "focus_region", None),
         )
         turn_sources = list(get_turn_captures())
@@ -130,7 +136,7 @@ class AnswerSettleMiddleware(AgentMiddleware):
             measurement_grounded=any(is_measured(message) for message in this_turn(messages)),
         )
         record_answer(settled.final, ResearchAgentState(messages=[], **fields), turn_sources=turn_sources)
-        kept = messages[index].model_copy(update={"content": settled.kept})
+        kept = messages[index].model_copy(update={"content": settled.kept, **_with_looks(messages[index], settled)})
         result = {
             **fields,
             "content": settled.content,
@@ -150,6 +156,7 @@ async def settle_answer(
     patch: QuotePatchFn | None,
     context: Sequence[str] = (),
     focus: str | None = None,
+    focus_id: str | None = None,
     asked_region: Any = None,
 ) -> Settled:
     turn = with_full_results(this_turn(messages))
@@ -162,7 +169,8 @@ async def settle_answer(
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)
-    looks, readings = _placed_looks(content, cited, focus, asked_region)
+    earlier = earlier_looks(messages[:index])
+    looks, readings = _placed_looks(content, cited, focus, asked_region, earlier, focus_id)
     pairs = [(source.entry, source.number) for source in cited if not is_look_place(source.entry)]
     stamps = await asyncio.to_thread(stamp_quote_lines, content, pairs, registry.all_sources())
     _emit_answer_scores(
@@ -189,11 +197,22 @@ async def settle_answer(
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))
-    return Settled(content, kept, final, str(read.meta.kind), evidence, read.unread)
+    return Settled(content, kept, final, str(read.meta.kind), evidence, read.unread, tuple(kept_looks(looks)))
+
+
+def _with_looks(answer: Any, settled: Settled) -> dict[str, Any]:
+    if not settled.looks:
+        return {}
+    return {"response_metadata": {**answer.response_metadata, ANSWER_LOOKS: list(settled.looks)}}
 
 
 def _placed_looks(
-    content: str, cited: Sequence[Any], focus: str | None, asked_region: Any
+    content: str,
+    cited: Sequence[Any],
+    focus: str | None,
+    asked_region: Any,
+    earlier: Sequence[dict[str, Any]] = (),
+    focus_id: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     from agent.tools.look.cards import place_answer_places
     from agent.tools.look.cards import place_look_cards
@@ -203,7 +222,7 @@ def _placed_looks(
     from agent.tools.look.counts import take_counts
 
     looks = take_looks()
-    place_answer_places(content, looks, focus, asked_region)
+    place_answer_places(content, looks, focus, asked_region, earlier, focus_id=focus_id)
     place_look_cards(looks, cited)
     place_counts(content, take_counts())
     return looks, relied_readings(looks, cited)

@@ -341,15 +341,26 @@ describe(':place in an answer about a plan', () => {
     expect(row).not.toHaveBeenCalled()
   })
 
-  it('draws a letter no card item places as text, not a press that does nothing', () => {
-    render(
+  it('writes a letter no card item places as plain text, never a mark that claims a drawing', () => {
+    const { container } = render(
       <AnswerDataProvider value={{ places: { lit: null, has: (letter) => letter === 'A', open: vi.fn() } }}>
         <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2} und :place[B]{page=1 x=0.4 y=0.2}.'} />
       </AnswerDataProvider>
     )
     expect(screen.getByRole('button', { name: 'Show place A in the document' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Show place B in the document' })).toBeNull()
-    expect(screen.getAllByTestId('answer-place')[1]?.tagName).toBe('ABBR')
+    expect(screen.getAllByTestId('answer-place')).toHaveLength(1)
+    expect(screen.queryByTitle('Place B, drawn on the page')).toBeNull()
+    expect(container.textContent).toContain('und B.')
+  })
+
+  it('marks a placed letter it cannot open as drawn, without a press', () => {
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, has: () => true } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2}.'} />
+      </AnswerDataProvider>
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByTestId('answer-place')).toHaveAttribute('title', 'Place A, drawn on the page')
   })
 
   it('grows a letter to its line under a finger instead of overhanging its neighbour', () => {
