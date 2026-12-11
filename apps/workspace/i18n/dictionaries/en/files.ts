@@ -1695,7 +1695,6 @@ export const files = {
   },
   annotations: {
     section: 'Annotations',
-    kind: 'Kind',
     kinds: {
       hint: 'Note',
       question: 'Question',

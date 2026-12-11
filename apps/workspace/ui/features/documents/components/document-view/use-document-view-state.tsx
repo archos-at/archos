@@ -239,6 +239,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [narrow, setDetailsOpen, openTool]
   )
+  const { draft: cardDraft, selectedId: cardMark } = review
+  useEffect(() => {
+    if (narrow && (cardDraft || cardMark)) setDetailsOpen(false)
+  }, [narrow, cardDraft, cardMark, setDetailsOpen])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -254,7 +258,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     return offered
   }, [reviewEnabled, review.load, review.tape.available, review.tape.needsPdf, review.canAnnotate, layout.device])
   const toolInHand = inHand
-  const takesRooms = planTools.has('measure') && review.tape.available
+  const takesRooms = planTools.has('measure') && review.tape.available && (file.contentTypes ?? []).includes('drawing')
   const takeRoom = useCallback(() => {
     if (narrow) setDetailsOpen(false)
     if (inHand !== 'room') arm('room')

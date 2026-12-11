@@ -18,6 +18,7 @@ import {
 import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { isTapeDocument } from '@/lib/drawing-tape/wire'
+import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
 import { isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
@@ -104,7 +105,7 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
     annotations,
     canAnnotate: writable,
     canMeasure,
-    measureNeedsPdf: entitled && !canMeasure,
+    measureNeedsPdf: entitled && !canMeasure && isDrawingRenditionSource(doc),
     pilotiWakes: wakesEnabled(session),
     canInvite: writable && isReviewInvitesEnabled(session),
     canMeet: writable && isReviewMeetingsEnabled(session),

@@ -391,14 +391,15 @@ export function useSheetTape({
     const scales = loaded.get(shape.page)?.targets.scales
     if (!scales) return null
     const placed = shape.points
+    const guided = placed.length === 1 && hover?.page === shape.page && phase === 'placing' ? [placed[0], hover.at] : placed
     const closed = closesShape(mode, placed.length)
-    const value = closed ? provisionalArea(placed, scales) : placed.length >= 2 ? provisionalLength(placed, scales) : null
+    const value = closed ? provisionalArea(placed, scales) : guided.length >= 2 ? provisionalLength(guided, scales) : null
     if (value === null) return null
     return {
       provisional: { value, unit: closed ? ('m2' as const) : ('m' as const) },
-      doubtful: scaleUnder(placed, scales, closed)?.state !== 'verified',
+      doubtful: scaleUnder(closed ? placed : guided, scales, closed)?.state !== 'verified',
     }
-  }, [shape, phase, loaded, mode])
+  }, [shape, phase, loaded, hover, mode])
   const doubtful = answer.reading ? inDoubt(answer.reading) : (live?.doubtful ?? false)
 
   return useMemo(

@@ -4,12 +4,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
-import type { AnnotationView } from '@/lib/annotations/types'
-import type { SnapTargets } from '@/lib/drawing-tape/snap-wire'
-import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { HOVER_QUERY } from '../inline-mark-peek'
 import { DocumentView } from './document-view'
 import { mockFile, openDetails } from './document-view.fixtures'
+import { json, mark, media, phone, serve } from './document-view-marks.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
@@ -30,123 +28,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => nav.params,
 }))
 
-const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView => ({
-  id: 'ann-1',
-  documentId: 'doc-1',
-  number: 1,
-  page: 1,
-  shape: 'point',
-  x: 0.25,
-  y: 0.5,
-  w: null,
-  h: null,
-  kind: 'defect',
-  body: 'Tür ohne Feuerwiderstandsklasse',
-  basis: null,
-  authorKind: 'person',
-  status: 'open',
-  assigneeUserId: null,
-  assigneeName: null,
-  dueOn: null,
-  revisionNumber: 1,
-  onCurrentRevision: true,
-  createdBy: 'user_anna',
-  createdByName: 'Anna Berger',
-  createdAt: '2026-10-01T08:00:00.000Z',
-  updatedAt: '2026-10-01T08:00:00.000Z',
-  acceptedBy: null,
-  acceptedByName: null,
-  closedBy: null,
-  closedByName: null,
-  closedAt: null,
-  delegatedBy: null,
-  delegatedByName: null,
-  delegatedAt: null,
-  replies: [],
-  canEdit: true,
-  canDelete: true,
-  ...overrides,
-})
-
-const json = (body: unknown, status = 200): Response =>
-  ({ ok: status < 400, status, json: async () => body }) as Response
-
-const TARGETS: SnapTargets = {
-  documentId: 'doc-1',
-  versionId: 'ver-1',
-  page: 1,
-  widthPt: 1000,
-  heightPt: 1000,
-  widthMm: 420,
-  heightMm: 297,
-  rotation: 0,
-  scan: false,
-  vertices: [],
-  segments: [],
-  totalSegments: 0,
-  truncated: false,
-  scales: [{ region: null, state: 'verified', source: 'calibration', metresPerShare: [10, 10], ratio: 100 }],
-}
-
-const READING: TapeMeasurement = {
-  quantity: 'length',
-  value: 3,
-  unit: 'm',
-  low: 2.98,
-  high: 3.02,
-  provenance: 'vector_verified',
-  scaleState: 'verified',
-  scaleRatio: 100,
-  printed: null,
-  verdict: null,
-  reasons: [],
-  points: [],
-}
-
-function serve(
-  marks: AnnotationView[] | 'error',
-  { canAnnotate = true, canMeasure = false, measureNeedsPdf = false, canCalibrate = null as boolean | null, scaled = true } = {}
-) {
-  const calls = { annotations: 0, measured: [] as unknown[] }
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.includes('/snap-targets')) return json({ targets: scaled ? TARGETS : { ...TARGETS, scales: [] } })
-    if (canCalibrate !== null && url.includes('/calibrations')) {
-      return json({ calibrations: [], nextCursor: null, versionId: '11111111-1111-4111-8111-111111111111', canCalibrate })
-    }
-    if (url.endsWith('/measure')) {
-      calls.measured.push(JSON.parse(String(init?.body)))
-      return json({ measurement: READING })
-    }
-    if (url.endsWith('/annotations')) {
-      calls.annotations += 1
-      if (marks === 'error') return json({ error: 'down' }, 500)
-      return json({ annotations: marks, canAnnotate, canMeasure, measureNeedsPdf })
-    }
-    if (url.endsWith('/preview')) {
-      return json(
-        url.includes('img-')
-          ? { url: 'https://example.test/diagram.png' }
-          : { url: 'https://example.test/plan.pdf', contentType: 'application/pdf' }
-      )
-    }
-    return json({}, 404)
-  })
-  return calls
-}
-
 const realMatchMedia = window.matchMedia
-function media(matches: (query: string) => boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: matches(query),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-  })) as unknown as typeof window.matchMedia
-}
-const phone = (query: string) => query.includes('40rem')
 
 let restoreLayout = () => {}
 beforeEach(() => {
@@ -205,7 +87,7 @@ describe('the drawing layer is the view', () => {
 
   it('carries two words in the bar, and takes up rooms from Details, Messen pressed while it does', async () => {
     serve([], { canMeasure: true })
-    render(view())
+    render(view({ file: { ...mockFile, contentTypes: ['drawing', 'text'] } }))
     const bar = await screen.findByTestId('plan-tools')
     expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
 
@@ -219,10 +101,19 @@ describe('the drawing layer is the view', () => {
     expect(pressed('plan-tool-measure')).toBe('false')
   })
 
-  it('keeps Messen in the bar on a file that is no PDF, and says why it cannot measure there', async () => {
+  it('offers no „Measure a room" on a PDF that holds no drawing, a contract say, though Messen is there', async () => {
+    serve([], { canMeasure: true })
+    render(view({ file: { ...mockFile, contentTypes: ['text'] } }))
+    await screen.findByTestId('plan-tool-measure')
+    openDetails()
+    await screen.findByTestId('annotations-summary-empty')
+    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
+  })
+
+  it('keeps Messen in the bar on a DXF, and says why it cannot measure there', async () => {
     serve([], { measureNeedsPdf: true })
-    nav.params = new URLSearchParams('doc=img-2')
-    render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
+    nav.params = new URLSearchParams('doc=dxf-3')
+    render(view({ file: { ...mockFile, id: 'dxf-3', filename: 'Grundriss.dxf', contentType: 'application/dxf' } }))
     const word = await screen.findByTestId('plan-tool-measure')
     expect(word).toHaveAttribute('aria-disabled', 'true')
 
@@ -232,9 +123,17 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByTestId('document-details-take-room')).toBeNull()
   })
 
-  it('closes Details first on Escape while the plan has the focus, then lays the tool down', async () => {
+  it('carries only Anmerkung on a photo, with no word for Messen at all', async () => {
+    serve([])
+    nav.params = new URLSearchParams('doc=img-2')
+    render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
+    const bar = await screen.findByTestId('plan-tools')
+    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Annotation'])
+  })
+
+  it('closes the Details sheet first on Escape when it covers the plan, though the plan has the focus', async () => {
     serve([], { canMeasure: true })
-    render(view())
+    render(view({ placement: 'beside' }))
     fireEvent.click(await screen.findByTestId('plan-tool-measure'))
     openDetails()
     const well = screen.getByTestId('file-preview-well')
@@ -245,6 +144,21 @@ describe('the drawing layer is the view', () => {
     expect(pressed('plan-tool-measure')).toBe('true')
     fireEvent.keyDown(well, { key: 'Escape' })
     expect(pressed('plan-tool-measure')).toBe('false')
+  })
+
+  it('lays the tool down first on Escape when Details stand beside the plan, and closes them last', async () => {
+    serve([], { canMeasure: true })
+    render(view())
+    fireEvent.click(await screen.findByTestId('plan-tool-measure'))
+    openDetails()
+    const well = screen.getByTestId('file-preview-well')
+    well.focus()
+
+    fireEvent.keyDown(well, { key: 'Escape' })
+    expect(pressed('plan-tool-measure')).toBe('false')
+    expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'side')
+    fireEvent.keyDown(well, { key: 'Escape' })
+    expect(screen.queryByTestId('document-details')).toBeNull()
   })
 
   it('offers „Measure" beside „Annotation" to a reader who may measure, and Escape lays the tool down', async () => {
@@ -503,6 +417,44 @@ describe('beside the conversation', () => {
     expect(within(sheet).getByTestId('review-thread')).toHaveTextContent('Tür ohne Feuerwiderstandsklasse')
     fireEvent.click(screen.getByTestId('review-card-sheet-close'))
     expect(screen.queryByTestId('review-card-sheet')).toBeNull()
+  })
+
+  it('shows one sheet at a time: a pin pressed under the Details sheet closes it for the thread', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    openDetails()
+    expect(screen.getByTestId('document-details')).toHaveAttribute('data-shape', 'sheet')
+
+    fireEvent.click(pin)
+    await waitFor(() => expect(screen.queryByTestId('document-details')).toBeNull())
+    expect(within(await screen.findByTestId('review-card-sheet')).getByTestId('review-thread')).toBeInTheDocument()
+  })
+
+  it('takes the focus into the card when a key opened it, and hands it back to the pin when it closes', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    pin.focus()
+    fireEvent.keyDown(pin, { key: 'Enter' })
+    fireEvent.click(pin)
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    await waitFor(() => expect(within(sheet).getByTestId('review-thread')).toHaveFocus())
+    fireEvent.keyDown(within(sheet).getByTestId('review-thread'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('review-card-sheet')).toBeNull())
+    expect(screen.getByTestId('review-pin')).toHaveFocus()
+  })
+
+  it('leaves the focus where the pointer put it when a click opened the card', async () => {
+    serve([mark()])
+    render(view({ placement: 'beside' }))
+    const pin = await screen.findByTestId('review-pin')
+    fireEvent.pointerDown(pin)
+    fireEvent.click(pin)
+
+    const sheet = await screen.findByTestId('review-card-sheet')
+    expect(within(sheet).getByTestId('review-thread')).not.toHaveFocus()
   })
 
   it('offers „Open in new tab" in ⋯, to the document on its page, and the Protokoll of its Anmerkungen', async () => {

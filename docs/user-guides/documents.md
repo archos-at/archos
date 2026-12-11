@@ -767,7 +767,9 @@ or „← Chat“ when you came from one), the name, **ARCHOS fragen**, **Detail
 the `⋯` menu (Herunterladen, In neuem Tab öffnen, Link kopieren, Umbenennen,
 Löschen, and „Anmerkungen exportieren“ once it has Anmerkungen) and ×. Beside a
 conversation ⋯ carries the same, „In neuem Tab öffnen“ above all. When the view
-is narrow the name gives way first and ends in „…“; the controls stay inside.
+is narrow the name gives way first and ends in „…“; the controls stay inside,
+Details becomes its icon, the people in the document fold to one face and +n,
+and a closed project keeps its icon.
 Under it is the document itself. A line above the document
 speaks only when ARCHOS cannot quote it yet: while it is read, when reading
 failed and when the content check held it back, the last two with „Details“ to
@@ -775,31 +777,36 @@ see why.
 
 **Details** are closed when a document opens, at every width, and closed again
 for the next one. On a wide view they stand beside the document; on a narrow one
-they rise from the bottom over it. Escape or × closes them, Escape wherever you
-are in the document.
+they rise from the bottom over it. Escape or × closes them: at once while they
+cover the document or hold the focus, and beside the document once the tool
+has stepped back.
 
 **Anmerkungen and measuring happen on the document itself.** There is no second
 screen for them. The pins of a document's Anmerkungen stand on its pages; press
 one and its thread opens beside it (on a narrow view, from the bottom of the
-document, never over the conversation). The bar under the document carries two
+document, never over the conversation, and Details close for it). Opened from
+the keyboard, the thread takes the focus; closed, the focus goes back to the
+pin. The bar under the document carries two
 words. **Anmerkung** takes a pin in hand: press where it goes and write. The
 draft is one field: the first @ names who has it next, the line under it says
 so („Sie → Anna Berger · einarbeiten“; with no @, you keep it), and **Setzen** sets
 it. Where your office measures, **Messen** stands beside it on a computer and a
-tablet, for everyone who may open the document, since it keeps nothing; on a file that is no PDF it stays and
-says „Messen geht auf PDF-Plänen“. Rooms are measured from **Details**: „Raum
-messen“ takes Messen in its room mode, and a click inside a room gives its
-outline, area and perimeter. Escape puts back one thing
-at a time: Details while they are open, what you were writing, the step of a
-scale you are setting and then its panel, the points you measured, the tool, the
-open thread. **Details** list every open Anmerkung;
+tablet, for everyone who may open the document, since it keeps nothing; on a
+DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and a photo or an
+office file carries Anmerkung alone. On a drawing, rooms are measured from
+**Details**: „Raum messen“ takes Messen in its room mode, and a click inside a
+room gives its outline, area and perimeter. Escape puts back one thing at a
+time: the step of a scale you are setting and then its panel, Details while
+they cover the document or hold the focus, what you were writing, the points
+you measured, the tool, the open thread, and last Details beside the document. **Details** list every open Anmerkung;
 pressing one shows it on its page.
 A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
 the document at that Anmerkung.
 
 **Messen works the moment a drawing opens.** Two clicks make a length; Enter or
 a double click ends it (on a tablet, „Fertig“ at the value). The pointer only
-draws a guide from the last point and never counts as one. Three or more points
+draws a guide from the last point and never counts as one; until the second
+click the live length follows the pointer along it. Three or more points
 make an area, and so does a click back on the first point. The line and its
 value stand until the next measurement starts, the value beside the line: „Als Anmerkung“ beside it
 writes the value into an ordinary Anmerkung at that place, and ✕ drops it.

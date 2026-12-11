@@ -124,7 +124,7 @@ describe('the review', () => {
       h: 0.3,
       kind: 'defect',
       body: 'Raumhöhe nachweisen?',
-      assigneeUserId: null,
+      assigneeUserId: 'user_me',
       dueOn: null,
     })
     expect(posted[0].peer).toMatch(/^[A-Za-z0-9]{12,}$/)

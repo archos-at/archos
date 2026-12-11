@@ -356,6 +356,7 @@ export function DocumentActionsMenu({
               className={cn(
                 'size-8 shrink-0',
                 surface === 'floating' && 'bg-background/85 rounded-full backdrop-blur-sm',
+                surface === 'toolbar' && 'pointer-coarse:size-11',
               )}
               aria-label={t('actions.label', { name })}
               title={t('actions.menuLabel')}

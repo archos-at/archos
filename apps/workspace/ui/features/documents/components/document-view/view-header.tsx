@@ -2,7 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Maximize2, MessageSquareText, X } from 'lucide-react'
+import { ArrowLeft, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -44,9 +44,9 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
   return (
     <header
       data-testid="document-view-header"
-      className="flex min-h-12 shrink-0 items-center gap-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-xs:gap-1 @max-xs:pr-2 @max-xs:pl-3"
+      className="flex min-h-12 shrink-0 items-center gap-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-sm:gap-1 @max-sm:pr-2 @max-sm:pl-3 @max-xs:gap-0.5 @max-xs:pr-1"
     >
-      <div data-testid="document-view-title" className="flex min-w-20 flex-1 items-center gap-1.5">
+      <div data-testid="document-view-title" className="flex min-w-20 flex-1 items-center gap-1.5 @max-sm:min-w-12">
         {onPage && placeLabel && onClose && (
           <>
             <button
@@ -72,7 +72,7 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
           {actions.name}
         </h2>
         {state.closedProjectName !== null && (
-          <ProjectClosedChip projectName={state.closedProjectName} className="shrink-0 @max-sm:hidden" />
+          <ProjectClosedChip projectName={state.closedProjectName} className="shrink-0" labelClassName="@max-sm:sr-only" />
         )}
       </div>
       {meeting && (
@@ -89,9 +89,9 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
               tabIndex={0}
               aria-label={state.presenceSentence}
               data-testid="file-preview-presence"
-              className="flex h-8 shrink-0 items-center rounded-full outline-none focus-visible:ring-2 @max-sm:hidden"
+              className="flex h-8 shrink-0 items-center rounded-full outline-none focus-visible:ring-2"
             >
-              <Presence review={state.review} />
+              <Presence review={state.review} compact />
             </span>
           </TooltipTrigger>
           <TooltipContent>{state.presenceSentence}</TooltipContent>
@@ -115,13 +115,14 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
         type="button"
         variant="secondary"
         size="sm"
-        className={cn(HEADER_PRESS, '@max-xs:px-2', state.detailsOpen && 'bg-accent text-foreground')}
+        className={cn(HEADER_PRESS, '@max-sm:w-8 @max-sm:px-0 pointer-coarse:@max-sm:w-11', state.detailsOpen && 'bg-accent text-foreground')}
         aria-expanded={state.detailsOpen}
         aria-controls={state.detailsOpen ? `document-details-${file.id}` : undefined}
         onClick={() => state.setDetailsOpen(!state.detailsOpen)}
         data-testid="document-view-details-toggle"
       >
-        {t('preview.view.details')}
+        <Info aria-hidden className="hidden @max-sm:block" />
+        <span className="@max-sm:sr-only">{t('preview.view.details')}</span>
       </Button>
       <DocumentActionsMenu
         document={file}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FloatingNote, FloatingToolbar } from '@/components/ui/floating-toolbar'
@@ -80,6 +80,47 @@ export function PlanPageLayer({
   )
 }
 
+const WELL_SELECTOR = '[data-testid="file-preview-well"]'
+
+const pinOf = (well: HTMLElement | null, mark: string | null): HTMLElement | null =>
+  (mark &&
+    Array.from(well?.querySelectorAll<HTMLElement>('[data-annotation-id]') ?? [])
+      .find((pin) => pin.dataset.annotationId === mark)
+      ?.querySelector<HTMLElement>('button')) ||
+  null
+
+function useSheetFocus(sheet: RefObject<HTMLElement | null>, open: boolean, mark: string | null, drafting: boolean): void {
+  const viaKeys = useRef(false)
+  const shown = useRef<{ mark: string | null; well: HTMLElement | null } | null>(null)
+  useEffect(() => {
+    const keys = () => {
+      viaKeys.current = true
+    }
+    const pointer = () => {
+      viaKeys.current = false
+    }
+    document.addEventListener('keydown', keys, true)
+    document.addEventListener('pointerdown', pointer, true)
+    return () => {
+      document.removeEventListener('keydown', keys, true)
+      document.removeEventListener('pointerdown', pointer, true)
+    }
+  }, [])
+  useEffect(() => {
+    if (open) {
+      shown.current = { mark, well: sheet.current?.closest<HTMLElement>(WELL_SELECTOR) ?? null }
+      if (!drafting && viaKeys.current) sheet.current?.querySelector<HTMLElement>('[data-review-card]')?.focus({ preventScroll: true })
+      return
+    }
+    const was = shown.current
+    shown.current = null
+    const active = document.activeElement
+    if (!was || (active && active !== document.body && document.contains(active))) return
+    const back = pinOf(was.well, was.mark) ?? was.well
+    back?.focus({ preventScroll: true })
+  }, [sheet, open, mark, drafting])
+}
+
 export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { review, documentName, cardsBeside } = props
@@ -87,6 +128,7 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   const { draft, select, selectedId, setDraft } = review
   const open = !cardsBeside && Boolean(draft || selectedId)
   const sheet = useRef<HTMLElement | null>(null)
+  useSheetFocus(sheet, open, selectedId, Boolean(draft))
   useEffect(() => {
     if (!open) return
     let restore = () => {}

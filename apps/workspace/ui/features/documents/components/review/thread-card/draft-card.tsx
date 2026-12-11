@@ -68,7 +68,7 @@ export function DraftCard({
               kind: 'defect',
               body,
               mentions,
-              assigneeUserId: holder?.userId ?? null,
+              assigneeUserId: holder?.userId ?? review.me ?? null,
               dueOn: null,
               ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
             })

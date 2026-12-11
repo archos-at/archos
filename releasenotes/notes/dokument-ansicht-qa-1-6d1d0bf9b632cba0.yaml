@@ -14,16 +14,30 @@ fixes:
     and is never counted as a corner. A finished length keeps its line beside
     its value until the next measurement starts.
   - >
-    Escape closes Details wherever you are in the document, and a link to an
-    Anmerkung opens it again when it comes a second time.
+    Escape steps back one thing at a time: Details first when they cover the
+    plan or hold the focus, otherwise the tool first and Details last. A link
+    to an Anmerkung opens it again when it comes a second time.
+  - >
+    Beside a conversation only one sheet shows at a time: a draft or a thread
+    closes Details. A thread opened from the keyboard takes the focus, and on
+    closing the focus returns to its pin.
+  - >
+    The live length follows the pointer from the first click; the pointer
+    stays a guide, never a corner.
+  - >
+    On a narrow document head the live faces fold to one face and +n,
+    Details becomes an icon, and the closed project keeps its icon with the
+    full text for a screen reader.
   - >
     ⋯ offers „In neuem Tab öffnen“ beside a conversation too, and
     „Anmerkungen exportieren“ once the document has Anmerkungen.
 features:
   - >
-    The Anmerkung draft is one field: the first @ names who has it next, and
-    „Setzen“ sets it. Due date, visibility and photo are no longer in the draft.
+    The Anmerkung draft is one field: the first @ names who has it next, with
+    no @ you hold it yourself, and „Setzen“ sets it. Titel, Art, „Bei“, due
+    date, visibility and photo are no longer in the draft.
   - >
-    The bar under a drawing carries two words, Messen and Anmerkung. Rooms are
-    measured from Details („Raum messen“), and on a file that is no PDF Messen
-    stays and says why it cannot measure there.
+    The bar under a drawing carries two words, Messen and Anmerkung, and rooms
+    are measured from Details („Raum messen“). On a DXF drawing Messen stays
+    and says it needs the PDF, and on a photo or an office file the bar carries
+    Anmerkung alone.

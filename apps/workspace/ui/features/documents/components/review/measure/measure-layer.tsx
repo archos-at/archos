@@ -241,7 +241,8 @@ export function MeasureLayer({
   const closed = closesShape(tape.mode, shape.length)
   const guide = hover && placing && shape.length > 0 ? [shape[shape.length - 1], px([hover.at], size)[0]] : null
   const rooms = active && review.rooms?.page === page ? review.rooms : null
-  const place = labelPlace(shape, closed)
+  const lead = shape.length === 1 && guide ? guide : shape
+  const place = labelPlace(lead, closed)
   const [lx, ly] = place.at
   const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
   const provisional =
@@ -261,7 +262,7 @@ export function MeasureLayer({
     closesShape(tape.mode, tape.points.length) &&
     Math.hypot((hover.at[0] - first[0]) * size.width, (hover.at[1] - first[1]) * size.height) <= 10
   const keptLabels = spreadLabels(
-    labelled && shape.length >= 2
+    labelled && lead.length >= 2
       ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ${t('review.measure.asNote')} ×` : labelled }]
       : [],
     kept.map((annotation) => {
@@ -358,7 +359,8 @@ export function MeasureLayer({
           onNote={
             review.canAnnotate
               ? () => {
-                  review.setDraft({ page, shape: 'point', x: lx / size.width, y: ly / size.height, w: null, h: null, body: labelled })
+                  const [ax, ay] = labelAnchor(shape, closed)
+                  review.setDraft({ page, shape: 'point', x: ax / size.width, y: ay / size.height, w: null, h: null, body: labelled })
                   tape.clear()
                 }
               : null
@@ -366,7 +368,7 @@ export function MeasureLayer({
           onDiscard={tape.clear}
         />
       )}
-      {provisional && labelled && shape.length >= 2 && (
+      {provisional && labelled && lead.length >= 2 && (
         <MeasureLabel
           x={lx}
           y={ly}

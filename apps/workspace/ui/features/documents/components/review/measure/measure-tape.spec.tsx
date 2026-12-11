@@ -391,6 +391,13 @@ describe('the measure layer', () => {
     expect(screen.getByTestId('measure-provisional')).toHaveTextContent(/^3,00 m$/)
   })
 
+  it('shows the live length along the guide to the pointer before the second click', () => {
+    layer(placing({ points: [[0.1, 0.1]], kinds: ['vertex'], hover: { page: 1, at: [0.4, 0.1], kind: 'free' } }), { annotations: [] })
+    expect(screen.getAllByTestId('measure-point')).toHaveLength(1)
+    expect(screen.getByTestId('measure-guide').querySelector('[data-part="line"]')).toHaveAttribute('points', '100,100 400,100')
+    expect(screen.getByTestId('measure-provisional')).toHaveTextContent(/^3,00 m$/)
+  })
+
   it('takes up rooms with the pointer resting on the page before the first click', () => {
     layer(tapeWith({ mode: 'room', hover: { page: 1, at: [0.3, 0.3], kind: 'free' } }), { annotations: [] })
     expect(screen.getByTestId('measure-hover')).toBeInTheDocument()
@@ -437,13 +444,19 @@ describe('the measure layer', () => {
     expect(beside).toHaveClass('translate-x-0')
   })
 
-  it('writes the value into an ordinary Anmerkung at the line, and lets the measurement go', () => {
+  it('writes the value into an ordinary Anmerkung on the line itself, not where its value stands, and lets the measurement go', () => {
     const tape = measured({ doubtful: true })
     const { review } = layer(tape, { annotations: [] })
     fireEvent.click(screen.getByTestId('measure-as-note'))
-    expect(review.setDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ page: 1, shape: 'point', w: null, h: null, body: '≈ 3,004 m' })
-    )
+    expect(review.setDraft).toHaveBeenCalledWith({
+      page: 1,
+      shape: 'point',
+      x: expect.closeTo(0.25, 6),
+      y: expect.closeTo(0.1, 6),
+      w: null,
+      h: null,
+      body: '≈ 3,004 m',
+    })
     expect(tape.clear).toHaveBeenCalled()
     expect(tape.add).not.toHaveBeenCalled()
   })

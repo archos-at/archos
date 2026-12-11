@@ -1714,7 +1714,6 @@ export const files: typeof en.files = {
   },
   annotations: {
     section: 'Anmerkungen',
-    kind: 'Art',
     kinds: {
       hint: 'Hinweis',
       question: 'Rückfrage',

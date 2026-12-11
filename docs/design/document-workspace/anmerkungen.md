@@ -32,7 +32,7 @@ from „Anmerkung“ on a frame, „Als Anmerkung“ on a finished measurement o
 answer, and „Anmerkung“ on a change card. The draft is one text field:
 
 > Sockelleiste fehlt, @Anna bitte ergänzen
-> geht an Anna Berger · **[Setzen]**
+> Sie → Anna Berger · einarbeiten · **[Setzen]**
 
 - The first @ names the holder, and the line under the field says so before
   setting. With no @, the raiser holds it.
