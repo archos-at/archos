@@ -159,6 +159,14 @@ describe('the answer’s point', () => {
     expect(answerPoint(marked, [], new Set())).toBe('Im Grundriss sind 12 Steckdosen eingetragen, im internen Konzept sind es 14. Die Tür ist T 90.')
   })
 
+  it('keeps the marks of two passages on the same page of a named document', () => {
+    const samePage = { ...AGENT_SOURCES[0], number: 4, snippet: 'Gelesen: 90 cm (label, high)' }
+    const citations = normalizeAgentAnswerMetadata({ sources: [...AGENT_SOURCES, samePage] })?.citations
+    const [point] = bodyOf({ citations }, 'Die Tür ist T 90 [1] und 90 cm breit [4], laut Konzept zu schmal [2].')
+
+    expect(point).toBe('Die Tür ist T 90 [1] und 90 cm breit [4], laut Konzept zu schmal.')
+  })
+
   it('reads a long run of blanks in one pass, never once per blank (100,000 took seconds)', () => {
     const blanks = `Die Tür${' '.repeat(100_000)}ist zu schmal [1] [2].`
     const started = performance.now()

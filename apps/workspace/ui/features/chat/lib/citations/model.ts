@@ -24,6 +24,8 @@ export interface CitationLocus {
   clause?: string
   score?: number
   number?: number
+  /** Every number cited here, once passages with different numbers merged into this locus. */
+  numbers?: number[]
   isCited: boolean
   snippet?: string
   citationKey?: string
@@ -243,6 +245,14 @@ export const citedLoci = (doc: CitedDocument): CitationLocus[] =>
 
 export const isCited = (doc: CitedDocument): boolean => doc.loci.some((locus) => locus.isCited)
 
+export const locusNumbers = ({ number, numbers }: CitationLocus): readonly number[] =>
+  numbers ?? (number === undefined ? [] : [number])
+
+const withNumber = ({ number, numbers }: CitationLocus, incoming: number | undefined): number[] | undefined =>
+  incoming === undefined || number === undefined || number === incoming || numbers?.includes(incoming)
+    ? numbers
+    : [...(numbers ?? [number]), incoming]
+
 export const citationNumbers = (doc: CitedDocument): number[] =>
   Array.from(
     new Set(
@@ -421,6 +431,7 @@ export class CitationAccumulator {
     const existing = doc.loci.find((candidate) => candidate.key === key)
     if (existing) {
       existing.isCited = existing.isCited || !!locus.isCited
+      existing.numbers = withNumber(existing, locus.number)
       existing.number = existing.number ?? locus.number
       existing.snippet = existing.snippet || locus.snippet?.trim() || undefined
       existing.citationKey = existing.citationKey || locus.citationKey?.trim() || undefined

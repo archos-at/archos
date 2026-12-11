@@ -266,7 +266,8 @@ only as its `doc:id:<uuid>` document id, which the reader takes it from
 each whole label, in order, that still fits after the point, passing over one
 too long for the room left, and never cuts one. The point keeps a citation mark („[2]“) only while its source is named in
 that line; the mark of a source left out, or of one that did not fit, is
-dropped with it (`answerBody`). The
+dropped with it (`answerBody`). Two passages cited on the same page of one
+document are one label that keeps both marks (`locusNumbers`). The
 draft also says `canSet` (the person may write the document) and `alreadySet`
 (the Anmerkung the answer already is there). `answer-annotation-create` sets it
 through `createAnnotation`, as the person, with the text and place the person

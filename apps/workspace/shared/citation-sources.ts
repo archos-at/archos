@@ -4,7 +4,7 @@ import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
-import { citationNumbers, citedLoci, isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
+import { citationNumbers, citedLoci, isHttpUrl, locusNumbers, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { answerDocuments, bibliographyRows } from '@/features/chat/lib/citations/views'
 
@@ -115,11 +115,11 @@ export const storedSourcesKept = (
   for (const document of buildCitationModel({ citations: decoded })) {
     if (!keep({ storedDocumentId: document.storedDocumentId, kind: document.kind })) continue
     const loci = citedLoci(document)
-    const unplaced = citationNumbers(document).filter((number) => !loci.some((locus) => locus.number === number))
+    const unplaced = citationNumbers(document).filter((number) => !loci.some((locus) => locusNumbers(locus).includes(number)))
     loci.forEach((locus, index) => {
       const label = sourceLabel({ document, locus }, { now: answeredAt, ...options })
       const numbers = kept.get(label) ?? new Set<number>()
-      if (locus.number !== undefined) numbers.add(locus.number)
+      for (const number of locusNumbers(locus)) numbers.add(number)
       if (index === 0) for (const number of unplaced) numbers.add(number)
       kept.set(label, numbers)
     })
