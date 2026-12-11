@@ -90,7 +90,7 @@ describe('file-preview-store', () => {
     useChatStore.setState({ composerSubject: subject })
     useFilePreviewStore.getState().hide()
 
-    useFilePreviewStore.getState().reveal({ projectId: 'p1' })
+    useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
     expect(useFilePreviewStore.getState()).toMatchObject({ mode: 'modal', hidden: false, context: { projectId: 'p1' } })
     useFilePreviewStore.getState().close()
 
@@ -104,9 +104,22 @@ describe('file-preview-store', () => {
     useFilePreviewStore.getState().setViewerTarget(target)
     useFilePreviewStore.getState().hide()
 
-    useFilePreviewStore.getState().reveal({})
+    useFilePreviewStore.getState().reveal(FILE, {})
 
     expect(useFilePreviewStore.getState().viewerTarget).toEqual(target)
+  })
+
+  it('keeps what the chat asks about when the Ablage shows it while the chat holds another file parked', () => {
+    const subject = { resourceType: 'document' as const, resourceId: 'doc-2', filename: 'baubeschreibung.pdf' }
+    useChatStore.setState({ composerSubject: subject })
+    useFilePreviewStore.getState().open(FILE, 'peek')
+    useFilePreviewStore.getState().hide()
+
+    useFilePreviewStore.getState().reveal({ ...FILE, id: 'doc-2', filename: 'baubeschreibung.pdf' }, {})
+    expect(useFilePreviewStore.getState()).toMatchObject({ file: { id: 'doc-2' }, mode: 'modal', viewerTarget: null })
+    useFilePreviewStore.getState().close()
+
+    expect(useChatStore.getState().composerSubject).toEqual(subject)
   })
 
   it.each([
@@ -116,7 +129,7 @@ describe('file-preview-store', () => {
   ])('lets a shown file drop the chat’s subject again once %s takes it elsewhere', (_name, act) => {
     useFilePreviewStore.getState().open(FILE, 'peek')
     useFilePreviewStore.getState().hide()
-    useFilePreviewStore.getState().reveal({})
+    useFilePreviewStore.getState().reveal(FILE, {})
 
     act()
 
@@ -141,7 +154,7 @@ describe('file-preview-store', () => {
       useFilePreviewStore.getState().open(FILE, 'peek')
       useChatStore.setState({ composerSubject: subject })
       useFilePreviewStore.getState().hide()
-      useFilePreviewStore.getState().reveal({})
+      useFilePreviewStore.getState().reveal(FILE, {})
 
       useFilePreviewStore.getState().drop('doc-1')
 

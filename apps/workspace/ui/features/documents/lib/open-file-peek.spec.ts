@@ -91,7 +91,7 @@ describe('openFilePeek', () => {
     openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
     useFilePreviewStore.getState().hide()
 
-    useFilePreviewStore.getState().reveal({ projectId: 'p1' })
+    useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
     useFilePreviewStore.getState().close()
 
     expect(useFilePreviewStore.getState().file).toBeNull()
@@ -101,7 +101,7 @@ describe('openFilePeek', () => {
   it('drops a bound subject when the file shown in the Ablage is deleted', () => {
     openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
     useFilePreviewStore.getState().hide()
-    useFilePreviewStore.getState().reveal({ projectId: 'p1' })
+    useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
 
     useFilePreviewStore.getState().drop('doc-1')
 

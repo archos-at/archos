@@ -121,8 +121,8 @@ interface FilePreviewState {
   ownPeekWidth: number
   context: FilePreviewContext
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
-  /** Shows the file a chat holds parked, without dropping what the chat asks about when it closes. */
-  reveal: (context: FilePreviewContext) => void
+  /** Shows a file in the Ablage; closing it there keeps what the chat asks about. */
+  reveal: (file: FileItem, context: FilePreviewContext) => void
   peek: () => void
   expand: () => void
   hide: () => void
@@ -158,9 +158,17 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       context: { ...get().context, ...context },
     }),
 
-  reveal: (context) => {
-    if (!get().file) return
-    set({ mode: 'modal', hidden: false, keepsSubject: true, context: { ...get().context, ...context } })
+  reveal: (file, context) => {
+    const { file: held, viewerTarget } = get()
+    const same = held?.id === file.id
+    set({
+      file: same ? held : file,
+      mode: 'modal',
+      hidden: false,
+      keepsSubject: true,
+      viewerTarget: same ? viewerTarget : null,
+      context: { ...get().context, ...context },
+    })
   },
 
   beginHandoff: () => {

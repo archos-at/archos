@@ -60,15 +60,14 @@ export function usePreviewChannel(
         setDialogHeld(file)
         return
       }
-      const store = useFilePreviewStore.getState()
-      if (store.file?.id === file.id && storeParked) store.reveal(context())
-      else store.open(file, 'modal', context())
+      useFilePreviewStore.getState().reveal(file, context())
     },
-    [viaStore, storeParked, context]
+    [viaStore, context]
   )
 
   const show = useCallback(() => {
-    if (viaStore) useFilePreviewStore.getState().reveal(context())
+    const held = useFilePreviewStore.getState().file
+    if (viaStore && held) useFilePreviewStore.getState().reveal(held, context())
   }, [viaStore, context])
 
   const close = useCallback(() => {
