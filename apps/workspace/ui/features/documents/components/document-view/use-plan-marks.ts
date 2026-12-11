@@ -30,6 +30,7 @@ export interface PlanMarks {
   stepBack: () => boolean
   measureKey: (key: string) => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
+  linkedMark: string | null
 }
 
 export function usePlanMarks({
@@ -164,5 +165,6 @@ export function usePlanMarks({
     router.replace(hrefWithParams(pathname ?? '', next), { scroll: false })
   }, [enabled, linkKey, link.annotationId, selectedId, searchParams, documentId, pathname, router])
 
-  return { focus, bring, look, arm, inHand, stepBack, measureKey, linkedLocus }
+  const linkedMark = addressed ? link.annotationId : null
+  return { focus, bring, look, arm, inHand, stepBack, measureKey, linkedLocus, linkedMark }
 }

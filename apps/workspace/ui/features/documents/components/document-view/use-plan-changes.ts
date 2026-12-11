@@ -17,8 +17,8 @@ import type { PlanMarks } from './use-plan-marks'
 
 /** How the change list came up: pressed open, or under a change mark pressed on the plan. */
 export type ListFrom = 'chip' | 'details' | 'inbox' | 'mark'
-/** Where a change was pressed: in the list, or its mark on the plan. */
-export type ChangeFrom = 'list' | 'mark'
+/** Where a change was opened: in the list, its mark on the plan, or a link to the change item it was written as. */
+export type ChangeFrom = 'list' | 'mark' | 'link'
 
 export interface PlanChanges {
   pages: ChangePage[]
@@ -42,12 +42,14 @@ export function usePlanChanges({
   documentId,
   review,
   look,
+  linkedMark,
   replaced,
   beforeOpen,
 }: {
   documentId: string
   review: Pick<DocumentReview, 'revisionChanges' | 'revisions' | 'annotations' | 'undoCarries'>
   look: PlanMarks['look']
+  linkedMark: string | null
   replaced: boolean
   beforeOpen: () => void
 }): PlanChanges {
@@ -73,10 +75,12 @@ export function usePlanChanges({
   const response = review.revisionChanges.changes
   const pages = useMemo(() => (newest && response ? changePages(response) : NO_PAGES), [newest, response])
   const awaiting = newest && review.revisionChanges.awaiting
+  const overdue = newest && review.revisionChanges.overdue
   const summary = useMemo(() => {
     const compared = comparedSummary(pages)
+    if (overdue && (compared.state === 'none' || compared.state === 'pending')) return { ...compared, state: 'notCompared' as const }
     return awaiting && compared.state === 'none' ? { ...compared, state: 'pending' as const } : compared
-  }, [pages, awaiting])
+  }, [pages, awaiting, overdue])
   const changes = useMemo(() => listedChanges(pages), [pages])
   const selected = changes.find((change) => change.id === selectedId) ?? null
   const carried = useMemo(() => (newest ? carriedHere(review.annotations) : []), [newest, review.annotations])
@@ -111,10 +115,23 @@ export function usePlanChanges({
     [beforeOpen, changes, documentId, look, listFrom, remember]
   )
 
+  const reached = useRef<string | null>(null)
+  useEffect(() => {
+    if (linkedMark === null) reached.current = null
+    if (linkedMark === null || reached.current === linkedMark) return
+    const linked = changes.find((change) => change.annotationId === linkedMark)
+    if (!linked) return
+    reached.current = linkedMark
+    select(linked.id, 'link')
+  }, [linkedMark, changes, select])
+
   const close = useCallback(() => {
     setListFrom(null)
     setSelectedId(null)
   }, [])
+  useEffect(() => {
+    if (!newest) close()
+  }, [newest, close])
 
   const dismiss = useCallback(() => {
     close()

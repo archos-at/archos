@@ -110,14 +110,18 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const { actions, calibration, changes, file, linkedLocus, plan, review, shownFinding, shownPage, viewerTarget } = state
   const [viewPage, setViewPage] = useState(1)
   const { setDetailsOpen } = state
-  const uncover = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
+  const { close: closeChanges } = changes
+  const uncover = useCallback(() => {
+    setDetailsOpen(false)
+    closeChanges()
+  }, [closeChanges, setDetailsOpen])
   const marks: PlanLayerProps = {
     review,
     documentName: actions.name,
     canPickAssignee: state.canCollaborate,
     linkBase: state.markLinkBase,
     cardsBeside: state.layout.width === 'wide',
-    covered: state.detailsOpen && state.layout.width !== 'wide',
+    covered: (state.detailsOpen || changes.open) && state.layout.width !== 'wide',
     uncover,
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
@@ -128,7 +132,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const marksInert = state.toolInHand !== null || review.tool !== 'select' || review.draft !== null
   const stageHead = measuring ? (
     <PlanMeasure review={review} page={viewPage} calibration={calibration} />
-  ) : interactive && state.linkQuestion.question ? (
+  ) : interactive && review.revisions.isCurrent && state.linkQuestion.question ? (
     <LinkQuestionLine state={state.linkQuestion} />
   ) : undefined
   const narrow = state.layout.width === 'narrow'

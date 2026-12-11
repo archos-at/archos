@@ -173,7 +173,9 @@ function usePaperDrag(
     const down = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' || event.button !== 0 || event.defaultPrevented) return
       const target = event.target
-      if (!(target instanceof Element) || target.closest(PRESSES)) return
+      if (!(target instanceof Element)) return
+      const pressable = target.closest(PRESSES)
+      if (pressable && !pressable.hasAttribute('data-frame-through')) return
       if (overText && target.closest('[data-testid="pdf-text-layer"] span')) return
       const start = pointIn(surface, event)
       if (!start) return

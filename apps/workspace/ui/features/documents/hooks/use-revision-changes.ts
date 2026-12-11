@@ -8,8 +8,8 @@ import type { useDocumentRoom } from './use-document-room'
 
 type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId'>
 
-const PENDING_READ_MS = 5000
-const PENDING_READS = 24
+export const PENDING_READ_MS = 5000
+export const PENDING_WAIT_MS = 200_000
 
 /** The newest revision against the one before it (ADR-0215): how they were aligned, what the revision answered, and the lens. */
 export function useRevisionChanges({ documentId, enabled, room }: { documentId: string; enabled: boolean; room: Room }) {
@@ -47,22 +47,30 @@ export function useRevisionChanges({ documentId, enabled, room }: { documentId: 
   const changes = read?.documentId === documentId ? read.changes : null
   const state: ChangesState = changes ? changesState(changes.comparisons) : 'none'
   const [awaited, setAwaited] = useState<string | null>(null)
-  const awaiting = awaited === documentId && state === 'none'
+  const [gaveUp, setGaveUp] = useState<string | null>(null)
+  const waitedFor = (awaited === documentId && state === 'none') || state === 'pending'
+  const overdue = gaveUp === documentId && waitedFor
+  const awaiting = awaited === documentId && state === 'none' && !overdue
   const awaitComparison = useCallback(() => {
     setAwaited(documentId)
+    setGaveUp(null)
     void refresh().catch(() => {})
   }, [documentId, refresh])
 
   useEffect(() => {
-    if (!enabled || (state !== 'pending' && !awaiting)) return
-    let reads = 0
+    if (!enabled || overdue || (state !== 'pending' && !awaiting)) return
+    let waited = 0
     const timer = setInterval(() => {
-      reads += 1
-      if (reads > PENDING_READS) clearInterval(timer)
-      else void refresh().catch(() => {})
+      waited += PENDING_READ_MS
+      if (waited < PENDING_WAIT_MS) {
+        void refresh().catch(() => {})
+        return
+      }
+      clearInterval(timer)
+      setGaveUp(documentId)
     }, PENDING_READ_MS)
     return () => clearInterval(timer)
-  }, [enabled, state, awaiting, refresh])
+  }, [enabled, overdue, state, awaiting, documentId, refresh])
 
   const lensOn = state === 'aligned' && (lens?.documentId === documentId ? lens.on : true)
   const toggleLens = useCallback(() => setLens({ documentId, on: !lensOn }), [documentId, lensOn])
@@ -75,7 +83,7 @@ export function useRevisionChanges({ documentId, enabled, room }: { documentId: 
     [documentId, room.peerId, refresh]
   )
 
-  return { changes, state, awaiting, awaitComparison, lensOn, toggleLens, align, refresh }
+  return { changes, state, awaiting, overdue, awaitComparison, lensOn, toggleLens, align, refresh }
 }
 
 export type RevisionChanges = ReturnType<typeof useRevisionChanges>

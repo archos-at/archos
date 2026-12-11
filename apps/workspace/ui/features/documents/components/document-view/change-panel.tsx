@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
@@ -9,11 +9,13 @@ import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { askedBy, POINTS_HELP, type ChangePage } from '../../lib/revision-change-list'
+import { askedBy, foundNoChange, POINTS_HELP, type ChangePage } from '../../lib/revision-change-list'
 import { AlignByPointsDialog } from '../review/revision-changes/align-by-points-dialog'
 import { useReasonWords } from '../review/revision-changes/reason-words'
+import { openPageSource } from '../revision-compare/lib/page-source'
 import type { SourceLoader } from '../revision-compare/types'
-import { ChangeCard } from './change-card'
+import { ChangeCard, type ChangeAsk } from './change-card'
+import { useHeldSources } from './held-sources'
 import { useComparedNames } from './revision-names'
 import type { PlanChanges } from './use-plan-changes'
 import { ViewSidePanel } from './view-details'
@@ -24,24 +26,36 @@ export function ChangePanel({
   review,
   file,
   projectId,
+  ask,
   side,
   onAnnotate,
-  loadSource,
+  loadSource = openPageSource,
 }: {
   changes: PlanChanges
   review: Pick<DocumentReview, 'revisions' | 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate'>
   file: FileItem
   projectId: string | null
+  ask: ChangeAsk
   side: boolean
   onAnnotate: (change: ChangeView) => void
   loadSource?: SourceLoader
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
   const names = useComparedNames({ file, review, changes })
+  const heldSources = useHeldSources(loadSource, changes.open)
   const panelRef = useRef<HTMLElement | null>(null)
+  const [status, setStatus] = useState('')
   useEffect(() => {
     if (changes.open) panelRef.current?.focus({ preventScroll: true })
+    else setStatus('')
   }, [changes.open])
+  const undone = useCallback(
+    (count: number) => {
+      panelRef.current?.focus({ preventScroll: true })
+      setStatus(t('list.undone', { count }))
+    },
+    [t]
+  )
   if (!changes.open) return null
   const { summary, pages } = changes
   const heading = names.newer ? t('list.title', { name: names.newer }) : t('list.titlePlain')
@@ -54,7 +68,7 @@ export function ChangePanel({
       side={side}
       label={heading}
       heading={heading}
-      sub={summary.state === 'none' ? undefined : sub}
+      sub={summary.state === 'compared' || summary.state === 'pending' ? sub : undefined}
       onClose={changes.dismiss}
       closeLabel={t('list.close')}
       testId="document-changes"
@@ -70,7 +84,12 @@ export function ChangePanel({
             {names.newer ? t('list.scan', { name: names.newer }) : t('list.scanPlain')}
           </p>
         )}
-        {summary.state === 'compared' && summary.changes === 0 && (
+        {summary.state === 'notCompared' && pages.length === 0 && (
+          <p className="text-muted-foreground text-sm">
+            {names.older ? t('list.notYet', { name: names.older }) : t('list.notYetPlain')}
+          </p>
+        )}
+        {foundNoChange(summary) && (
           <p className="text-muted-foreground text-sm" data-testid="change-list-none">
             {summary.declared.before && summary.declared.after && summary.declared.before !== summary.declared.after
               ? t('list.titleBlockOnly', { before: summary.declared.before, after: summary.declared.after })
@@ -89,12 +108,17 @@ export function ChangePanel({
               answers={answers}
               file={file}
               projectId={projectId}
+              ask={ask}
               names={names}
               onAnnotate={onAnnotate}
-              loadSource={loadSource}
+              onResolved={(number) => setStatus(t('card.resolved', { number }))}
+              loadSource={heldSources}
             />
           ))}
-        <CarriedFoot changes={changes} older={names.older} />
+        <CarriedFoot changes={changes} older={names.older} onUndone={undone} />
+        <p role="status" className="text-muted-foreground text-xs empty:hidden" data-testid="change-list-status">
+          {status}
+        </p>
       </div>
     </ViewSidePanel>
   )
@@ -107,19 +131,23 @@ function PageSection({
   answers,
   file,
   projectId,
+  ask,
   names,
   onAnnotate,
+  onResolved,
   loadSource,
 }: {
   page: ChangePage
   changes: PlanChanges
   review: Pick<DocumentReview, 'revisionChanges' | 'annotations' | 'update' | 'canAnnotate'>
-  answers: NonNullable<DocumentReview['revisionChanges']['changes']>['answers']
+  answers: Answers
   file: FileItem
   projectId: string | null
+  ask: ChangeAsk
   names: { newer: string | null; older: string | null }
   onAnnotate: (change: ChangeView) => void
-  loadSource?: SourceLoader
+  onResolved: (number: number) => void
+  loadSource: SourceLoader
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
   if (page.word === 'pending') return null
@@ -129,47 +157,81 @@ function PageSection({
     <section className="flex flex-col gap-1" data-testid="change-list-page" data-page={page.page}>
       <h4 className="text-muted-foreground text-xs font-medium">{t('list.page', { page: page.page })}</h4>
       <ul className="flex flex-col">
-        {page.changes.map((change) => {
-          const opened = changes.selected?.id === change.id
-          return (
-            <li key={change.id} className="border-base border-b last:border-b-0">
-              <button
-                type="button"
-                aria-expanded={opened}
-                onClick={() => (opened ? changes.stepBack() : changes.select(change.id, 'list'))}
-                data-testid="change-list-row"
-                data-attr="document-change-row"
-                className={cn(
-                  'hover:bg-desk focus-visible:ring-ring/60 -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 rounded-[6px] px-2 py-2 text-left text-sm outline-none focus-visible:ring-2',
-                  opened && 'bg-desk'
-                )}
-              >
-                <span className="text-foreground min-w-0 flex-1">{change.words}</span>
-                {change.guard === 'fire_rating' && (
-                  <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
-                )}
-              </button>
-              {opened && (
-                <ChangeCard
-                  change={change}
-                  comparison={page.comparison}
-                  file={file}
-                  names={names}
-                  asked={askedBy(change, answers, review.annotations)}
-                  review={review}
-                  projectId={projectId}
-                  onAnnotate={onAnnotate}
-                  loadSource={loadSource}
-                />
-              )}
-            </li>
-          )
-        })}
+        {page.changes.map((change) => (
+          <ChangeRow
+            key={change.id}
+            change={change}
+            opened={changes.selected?.id === change.id}
+            onPress={(opened) => (opened ? changes.stepBack() : changes.select(change.id, 'list'))}
+          >
+            {(focusRow) => (
+              <ChangeCard
+                change={change}
+                comparison={page.comparison}
+                file={file}
+                names={names}
+                asked={askedBy(change, answers, review.annotations)}
+                review={review}
+                projectId={projectId}
+                ask={ask}
+                onAnnotate={onAnnotate}
+                onResolved={(number) => {
+                  focusRow()
+                  onResolved(number)
+                }}
+                loadSource={loadSource}
+              />
+            )}
+          </ChangeRow>
+        ))}
       </ul>
       {page.comparison.leftOut > 0 && (
         <p className="text-muted-foreground text-xs">{t('list.leftOut', { count: page.comparison.leftOut, page: page.page })}</p>
       )}
     </section>
+  )
+}
+
+type Answers = NonNullable<DocumentReview['revisionChanges']['changes']>['answers']
+
+function ChangeRow({
+  change,
+  opened,
+  onPress,
+  children,
+}: {
+  change: ChangeView
+  opened: boolean
+  onPress: (opened: boolean) => void
+  children: (focusRow: () => void) => JSX.Element
+}): JSX.Element {
+  const t = useTranslations(documentChangesCopy)
+  const rowRef = useRef<HTMLLIElement | null>(null)
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (opened) rowRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [opened])
+  return (
+    <li ref={rowRef} className="border-base border-b last:border-b-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={opened}
+        onClick={() => onPress(opened)}
+        data-testid="change-list-row"
+        data-attr="document-change-row"
+        className={cn(
+          'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm outline-none focus-visible:ring-2 pointer-coarse:min-h-11',
+          opened && 'bg-desk'
+        )}
+      >
+        <span className="text-foreground min-w-0 flex-1">{change.words}</span>
+        {change.guard === 'fire_rating' && (
+          <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
+        )}
+      </button>
+      {opened && children(() => buttonRef.current?.focus({ preventScroll: true }))}
+    </li>
   )
 }
 
@@ -233,7 +295,15 @@ function PageNote({
   )
 }
 
-function CarriedFoot({ changes, older }: { changes: PlanChanges; older: string | null }): JSX.Element | null {
+function CarriedFoot({
+  changes,
+  older,
+  onUndone,
+}: {
+  changes: PlanChanges
+  older: string | null
+  onUndone: (count: number) => void
+}): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   const count = changes.carried.length
@@ -241,7 +311,9 @@ function CarriedFoot({ changes, older }: { changes: PlanChanges; older: string |
   const unsure = changes.carried.filter((mark) => mark.carryPlace === 'unchecked' || mark.carryPlace === 'sheet_gone')
   const undo = async () => {
     setState('busy')
-    setState((await changes.undoCarries(changes.carried)) ? 'idle' : 'failed')
+    const all = await changes.undoCarries(changes.carried)
+    setState(all ? 'idle' : 'failed')
+    if (all) onUndone(count)
   }
   return (
     <footer className="border-base flex flex-col gap-1.5 border-t pt-3" data-testid="change-list-carried">
@@ -289,7 +361,7 @@ export function ChangesRow({ changes, className }: { changes: Pick<PlanChanges, 
   const words =
     summary.state === 'pending'
       ? t('chip.pending')
-      : summary.state === 'scan'
+      : summary.state === 'scan' || summary.state === 'notCompared'
         ? t('chip.notCompared')
         : t('chip.changes', { count: summary.changes })
   return (
@@ -301,7 +373,7 @@ export function ChangesRow({ changes, className }: { changes: Pick<PlanChanges, 
         type="button"
         variant="secondary"
         size="sm"
-        className="h-7 shrink-0"
+        className="h-7 shrink-0 pointer-coarse:h-11"
         onClick={() => changes.openList('details')}
         data-attr="document-changes-row-open"
       >

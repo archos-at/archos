@@ -123,7 +123,7 @@ describe('the link question', () => {
     })
     vi.mocked(setRevisionLink).mockImplementation(async (_session, newerId) => {
       if (newerId === 'new-2') throw new ForbiddenError('closed folder')
-      return { id: newerId, revision: null, older: { id: 'x', revision: null } }
+      return { id: newerId, revision: null, older: { id: newerId.replace('new', 'old'), revision: null } }
     })
 
     const answer = await answerRevisionQuestion(session, 'new-1', { older: 'old-1', answer: 'yes' }, request)
@@ -140,11 +140,18 @@ describe('the link question', () => {
         { newerId: 'new-3', olderId: 'old-3' },
       ],
       skipped: [{ newerId: 'new-2', olderId: 'old-2', reason: 'FORBIDDEN' }],
+      revisions: [
+        { id: 'new-1', revision: null },
+        { id: 'old-1', revision: null },
+        { id: 'new-3', revision: null },
+        { id: 'old-3', revision: null },
+      ],
     })
   })
 
   it('answers no by refusing the pair, so it is not asked again', async () => {
     shelf([doc('new-1'), doc('old-1')], { 'new-1': suggesting('old-1') })
+    vi.mocked(setRevisionLink).mockResolvedValue({ id: 'new-1', revision: null, older: { id: 'old-1', revision: null } })
 
     await answerRevisionQuestion(session, 'new-1', { older: 'old-1', answer: 'no' }, request)
 
@@ -162,6 +169,7 @@ describe('the link question', () => {
       answer: 'yes',
       answered: [],
       skipped: [],
+      revisions: [],
     })
     expect(setRevisionLink).not.toHaveBeenCalled()
   })

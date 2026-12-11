@@ -780,9 +780,13 @@ changes (a level, a dimension, a fire rating) and records one bulk note
 (`annotation_bulk_notes`).
 
 The one document view reads the same response and shows it on the plan instead
-of as items: the change items (kind `change`) stay off its pins, list and counts
-(`changeItems: false` on `useDocumentReview`), and each change of an aligned
-page is a mark over its `newerBox`, its `inkBefore` drawn once it is opened, red
+of as items. The job still writes each change as a numbered change item (kind
+`change`), and the view keeps those items off the plan's pins, its Anmerkungen
+list and the counts it shows (`changeItems: false` on `useDocumentReview`).
+`tallied`, the counts it hands the file list, still counts them, and they take
+numbers the Anmerkungen then skip. A link to a change item opens the change that
+item was written for (`ChangeView.annotationId`, `usePlanChanges`). Each change
+of an aligned page is a mark over its `newerBox`, its `inkBefore` drawn once it is opened, red
 only for a `fire_rating` guard (`document-view/change-marks.tsx`). A page that
 failed `too_different` shows no marks and says its share. The marks, the chip's
 count and the change list show on the newest Fassung only: a sheet revision

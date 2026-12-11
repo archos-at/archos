@@ -6,21 +6,20 @@ import { listBatchDocuments } from '@/lib/upload-batches/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
-import type { RevisionQuestion, RevisionQuestionAnswerInput, RevisionQuestionPair } from './document-wire'
+import type { RevisionQuestion, RevisionQuestionAnswer, RevisionQuestionAnswerInput, RevisionQuestionPair } from './document-wire'
 import { hasPassedScreening, type DocumentReader } from './document-reader'
 import type { RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
-import { setRevisionLink } from './revision-service'
+import { setRevisionLink, type RevisionLinkResult } from './revision-service'
 
 export const REVISION_QUESTION_MAX_SHEETS = 40
 
-export type { RevisionQuestion, RevisionQuestionPair }
+export type { RevisionQuestion, RevisionQuestionAnswer, RevisionQuestionPair }
 
-export interface RevisionQuestionAnswer {
-  answer: RevisionQuestionAnswerInput['answer']
-  answered: RevisionQuestionPair[]
-  skipped: Array<RevisionQuestionPair & { reason: string }>
-}
+const bothSides = (linked: RevisionLinkResult): RevisionQuestionAnswer['revisions'] => [
+  { id: linked.id, revision: linked.revision },
+  { id: linked.older.id, revision: linked.older.revision },
+]
 
 type Suggestion = NonNullable<RevisionLinks['suggestion']>
 
@@ -96,18 +95,19 @@ export async function answerRevisionQuestion(
 ): Promise<RevisionQuestionAnswer> {
   await getAccessibleDocument(session, documentId, 'write')
   const question = await revisionQuestionOf(session, documentId)
-  if (!question) return { answer: input.answer, answered: [], skipped: [] }
+  if (!question) return { answer: input.answer, answered: [], skipped: [], revisions: [] }
   if (question.older.id !== input.older) {
     throw new ConflictError('The question names another earlier revision now', { reason: 'question_changed', older: question.older.id })
   }
   const linked = input.answer === 'yes'
   const [own, ...rest] = question.sheets
-  await setRevisionLink(session, own.newerId, own.olderId, linked, request, 'plan')
-  const answer: RevisionQuestionAnswer = { answer: input.answer, answered: [own], skipped: [] }
+  const ownLink = await setRevisionLink(session, own.newerId, own.olderId, linked, request, 'plan')
+  const answer: RevisionQuestionAnswer = { answer: input.answer, answered: [own], skipped: [], revisions: bothSides(ownLink) }
   for (const pair of rest) {
     try {
-      await setRevisionLink(session, pair.newerId, pair.olderId, linked, request, 'plan')
+      const link = await setRevisionLink(session, pair.newerId, pair.olderId, linked, request, 'plan')
       answer.answered.push(pair)
+      answer.revisions.push(...bothSides(link))
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       answer.skipped.push({ ...pair, reason: error.code })

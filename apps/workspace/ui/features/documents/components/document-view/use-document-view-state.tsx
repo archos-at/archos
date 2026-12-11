@@ -6,9 +6,9 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isLive, type MarkTally } from '@/lib/annotations/types'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
-import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
-import type { RevisionQuestionView } from '../../lib/revision-question-client'
+import type { RevisionQuestionOutcome } from '../../lib/revision-question-client'
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
@@ -261,30 +261,30 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     touch: layout.device !== 'pointer',
     measures: measuresOn(layout.device),
   })
-  const hideDetails = useCallback(() => setDetailsOpen(false), [setDetailsOpen])
+  const { select: selectMark } = review
+  const makeRoomForChanges = useCallback(() => {
+    setDetailsOpen(false)
+    if (narrow) selectMark(null)
+  }, [narrow, selectMark, setDetailsOpen])
   const changes = usePlanChanges({
     documentId: file.id,
     review,
     look: plan.look,
+    linkedMark: plan.linkedMark,
     replaced: replacedBy !== null,
-    beforeOpen: hideDetails,
+    beforeOpen: makeRoomForChanges,
   })
   const { close: closeChanges, stepBack: changesStepBack } = changes
   useEffect(() => {
     if (detailsOpen) closeChanges()
   }, [detailsOpen, closeChanges])
   const { awaitComparison } = review.revisionChanges
-  const fileRevision = file.revision
   const answered = useCallback(
-    (answer: 'yes' | 'no', question: RevisionQuestionView) => {
-      const links = fileRevision ?? EMPTY_REVISION_LINKS
-      const supersedes = links.supersedes.some((ref) => ref.id === question.older.id)
-        ? links.supersedes
-        : [question.older, ...links.supersedes]
-      onRevisionChanged?.(file.id, { ...links, suggestion: null, ...(answer === 'yes' ? { supersedes } : {}) })
+    (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome) => {
+      for (const { id, revision } of outcome.revisions) onRevisionChanged?.(id, revision)
       if (answer === 'yes') awaitComparison()
     },
-    [awaitComparison, file.id, fileRevision, onRevisionChanged]
+    [awaitComparison, onRevisionChanged]
   )
   const linkQuestion = useRevisionQuestion({
     documentId: file.id,
@@ -297,8 +297,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       closeChanges()
       const box = change.newerBox
       placeDraft({ page: change.page, shape: 'region', x: box.x, y: box.y, w: box.w, h: box.h, body: change.words })
+      capturePosthog('revision_change_annotated', { document_id: file.id, guard: change.guard ?? 'none', kind: change.kind })
     },
-    [closeChanges, placeDraft]
+    [closeChanges, file.id, placeDraft]
   )
   const { arm, bring, inHand, stepBack: planStepBack } = plan
   const { stepBack: frameStepBack, dropHeld } = frame
@@ -310,6 +311,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       else setDetailsOpen(false)
       return true
     }
+    if (narrow && changesStepBack()) return true
     if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || dropHeld()) return true
     if (changesStepBack()) return true
     if (!detailsOpen) return false

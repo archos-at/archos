@@ -1,6 +1,7 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type JSX, type PointerEvent, type RefObject } from 'react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import type { ChangeView, RevisionFactsView } from '@/lib/drawing-reviews/changes-wire'
@@ -11,6 +12,7 @@ import type { PlanChanges } from './use-plan-changes'
 
 const MARK_MIN_PX = 12
 const INK_SPAN = 10_000
+const DRAG_PX = 4
 
 function useLayerWidth(): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement | null>(null)
@@ -64,6 +66,15 @@ function PageMarks({
   const [ref, width] = useLayerWidth()
   const wordy = width >= WORDS_FROM_PX
   const opened = selected?.page === page ? selected : null
+  const pressedAt = useRef<{ x: number; y: number } | null>(null)
+  const press = (event: PointerEvent) => {
+    pressedAt.current = { x: event.clientX, y: event.clientY }
+  }
+  const dragged = (event: { clientX: number; clientY: number }): boolean => {
+    const from = pressedAt.current
+    pressedAt.current = null
+    return from !== null && Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_PX
+  }
   return (
     <div ref={ref} className="absolute inset-0" data-testid="change-marks" data-page={page} data-inert={inert || undefined}>
       {opened && opened.inkBefore.length > 0 && <InkBefore change={opened} />}
@@ -71,37 +82,49 @@ function PageMarks({
         const fire = change.guard === 'fire_rating'
         const words = fire ? t('mark.fireRating', { words: change.words }) : change.words
         return (
-          <button
-            key={change.id}
-            type="button"
-            tabIndex={inert ? -1 : 0}
-            aria-label={words}
-            aria-current={opened?.id === change.id}
-            data-guard={change.guard ?? undefined}
-            data-testid="change-mark"
-            data-attr="document-change-mark"
-            onClick={() => select(change.id, 'mark')}
-            className={cn(
-              'change-mark focus-visible:ring-ring/60 absolute outline-none focus-visible:ring-2',
-              inert ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
+          <Tooltip key={change.id}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                tabIndex={inert ? -1 : 0}
+                aria-label={words}
+                aria-current={opened?.id === change.id}
+                data-guard={change.guard ?? undefined}
+                data-frame-through
+                data-testid="change-mark"
+                data-attr="document-change-mark"
+                onPointerDown={press}
+                onClick={(event) => {
+                  if (!dragged(event)) select(change.id, 'mark')
+                }}
+                className={cn(
+                  'change-mark focus-visible:ring-ring/60 absolute outline-none focus-visible:ring-2',
+                  inert ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
+                )}
+                style={{
+                  left: `${change.newerBox.x * 100}%`,
+                  top: `${change.newerBox.y * 100}%`,
+                  width: `${change.newerBox.w * 100}%`,
+                  height: `${change.newerBox.h * 100}%`,
+                  minWidth: MARK_MIN_PX,
+                  minHeight: MARK_MIN_PX,
+                }}
+              >
+                <span
+                  aria-hidden
+                  data-testid="change-mark-label"
+                  className="change-mark-label rounded-control absolute bottom-full left-0 mb-0.5 max-w-64 truncate px-1 py-px text-[11px] leading-4 font-medium whitespace-nowrap"
+                >
+                  {wordy ? t('mark.words', { words: change.words }) : t('mark.short')}
+                </span>
+              </button>
+            </TooltipTrigger>
+            {!wordy && (
+              <TooltipContent tone="paper" side="top" data-testid="change-mark-words">
+                {words}
+              </TooltipContent>
             )}
-            style={{
-              left: `${change.newerBox.x * 100}%`,
-              top: `${change.newerBox.y * 100}%`,
-              width: `${change.newerBox.w * 100}%`,
-              height: `${change.newerBox.h * 100}%`,
-              minWidth: MARK_MIN_PX,
-              minHeight: MARK_MIN_PX,
-            }}
-          >
-            <span
-              aria-hidden
-              data-testid="change-mark-label"
-              className="change-mark-label absolute bottom-full left-0 mb-0.5 max-w-64 truncate rounded-[4px] px-1 py-px text-[11px] leading-4 font-medium whitespace-nowrap"
-            >
-              {wordy ? t('mark.words', { words: change.words }) : t('mark.short')}
-            </span>
-          </button>
+          </Tooltip>
         )
       })}
     </div>

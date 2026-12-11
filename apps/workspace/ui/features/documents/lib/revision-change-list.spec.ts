@@ -5,6 +5,7 @@ import {
   carriedHere,
   changePages,
   comparedSummary,
+  foundNoChange,
   cropOf,
   revisionName,
   listedChanges,
@@ -13,7 +14,7 @@ import {
 } from './revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from './revision-change-list.fixtures'
 
-const reason = (code: 'too_different' | 'scanned' | 'page_missing' | 'few_shared', count: number | null = null) => ({
+const reason = (code: 'too_different' | 'scanned' | 'page_missing' | 'few_shared' | 'not_a_drawing', count: number | null = null) => ({
   reason: code,
   side: null,
   count,
@@ -57,7 +58,34 @@ describe('comparedSummary', () => {
         [changeRow('a'), changeRow('b', { guard: 'fire_rating', foundAt: 1 }), changeRow('c', { guard: 'level', foundAt: 2 })]
       )
     )
-    expect(comparedSummary(pages)).toEqual({ state: 'compared', changes: 3, guarded: 1, declared: { before: 'A', after: 'B' } })
+    expect(comparedSummary(pages)).toEqual({
+      state: 'compared',
+      changes: 3,
+      guarded: 1,
+      declared: { before: 'A', after: 'B' },
+      everyPageAligned: false,
+    })
+  })
+
+  it('counts the changes a page left out of the list, as the inbox does', () => {
+    const pages = changePages(changesResponse([comparisonRow(1, { leftOut: 4 })], [changeRow('a')]))
+    expect(comparedSummary(pages).changes).toBe(5)
+  })
+
+  it('says a sheet was not compared when no page could be laid on the other', () => {
+    const failed = comparisonRow(1, { state: 'failed', reasons: [reason('not_a_drawing')] })
+    expect(comparedSummary(changePages(changesResponse([failed], [])))).toMatchObject({ state: 'notCompared', changes: 0 })
+  })
+
+  it('finds no change only when every page was laid on the other and nothing was counted', () => {
+    const aligned = changePages(changesResponse([comparisonRow(1), comparisonRow(2)], []))
+    expect(foundNoChange(comparedSummary(aligned))).toBe(true)
+    const oneFailed = changePages(
+      changesResponse([comparisonRow(1), comparisonRow(2, { state: 'failed', reasons: [reason('not_a_drawing')] })], [])
+    )
+    expect(foundNoChange(comparedSummary(oneFailed))).toBe(false)
+    const leftOut = changePages(changesResponse([comparisonRow(1, { leftOut: 2 })], []))
+    expect(foundNoChange(comparedSummary(leftOut))).toBe(false)
   })
 
   it('is pending while any page is, and a scan when every page is one', () => {

@@ -8,6 +8,7 @@ import { RevisionRequestError } from '../../lib/revision-request'
 import {
   answerRevisionQuestion,
   readRevisionQuestion,
+  type RevisionQuestionOutcome,
   type RevisionQuestionView,
 } from '../../lib/revision-question-client'
 
@@ -28,7 +29,7 @@ export function useRevisionQuestion({
 }: {
   documentId: string
   enabled: boolean
-  onAnswered: (answer: 'yes' | 'no', question: RevisionQuestionView) => void
+  onAnswered: (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome) => void
 }): RevisionQuestionState {
   const [read, setRead] = useState<{ documentId: string; question: RevisionQuestionView | null } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -52,9 +53,13 @@ export function useRevisionQuestion({
       setBusy(true)
       setFailed(false)
       try {
-        await answerRevisionQuestion(documentId, question.older.id, said)
+        const outcome = await answerRevisionQuestion(documentId, question.older.id, said)
+        if (!outcome.answered.some((pair) => pair.newerId === documentId)) {
+          await load().catch(() => {})
+          return
+        }
         setRead({ documentId, question: null })
-        onAnswered(said, question)
+        onAnswered(said, outcome)
       } catch (error) {
         if (error instanceof RevisionRequestError && error.status === CONFLICT) await load().catch(() => {})
         else setFailed(true)

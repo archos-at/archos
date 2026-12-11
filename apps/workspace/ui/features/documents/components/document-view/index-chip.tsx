@@ -68,7 +68,7 @@ export function IndexChip({
   const tail =
     summary.state === 'pending'
       ? t('chip.pending')
-      : summary.state === 'scan'
+      : summary.state === 'scan' || summary.state === 'notCompared'
         ? t('chip.notCompared')
         : summary.state === 'compared' && summary.changes > 0
           ? t('chip.changes', { count: summary.changes })

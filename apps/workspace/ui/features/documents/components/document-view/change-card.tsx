@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { MessageSquarePlus, MessagesSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { FramedRegion } from '@/features/chat/ask-frame'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -21,6 +22,12 @@ const CROP_FRAME = { width: 136, height: 160 }
 
 type Box = ChangeView['newerBox']
 
+/** Whether this reader may ask the agent here, and, beside a chat, where the change's place goes instead of a new conversation. */
+export interface ChangeAsk {
+  can: boolean
+  beside: ((region: FramedRegion) => void) | null
+}
+
 /** What one change made: Vorher and Nachher side by side, the Anmerkung it answers, and the next step. */
 export function ChangeCard({
   change,
@@ -30,7 +37,9 @@ export function ChangeCard({
   asked,
   review,
   projectId,
+  ask,
   onAnnotate,
+  onResolved,
   loadSource = openPageSource,
 }: {
   change: ChangeView
@@ -40,7 +49,9 @@ export function ChangeCard({
   asked: AnnotationView | null
   review: Pick<DocumentReview, 'update' | 'canAnnotate'>
   projectId: string | null
+  ask: ChangeAsk
   onAnnotate: (change: ChangeView) => void
+  onResolved: (number: number) => void
   loadSource?: SourceLoader
 }): JSX.Element {
   const t = useTranslations(documentChangesCopy)
@@ -54,6 +65,7 @@ export function ChangeCard({
     try {
       await review.update(annotation.id, { status: 'resolved', expectedStatus: 'open' })
       setResolving('idle')
+      onResolved(annotation.number)
     } catch {
       setResolving('failed')
     }
@@ -117,21 +129,24 @@ export function ChangeCard({
         </div>
       )}
       <div className="flex flex-wrap gap-1.5">
-        {projectId && (
+        {ask.can && (ask.beside || projectId) && (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="gap-1.5"
             data-attr="document-change-ask"
-            onClick={() =>
-              askAboutFile({
-                projectId,
-                file,
-                ask: t('card.askText', { words: change.words, page: change.page }),
-                navigate: (href) => router.push(href),
-              })
-            }
+            data-testid="change-ask"
+            onClick={() => {
+              if (ask.beside) ask.beside({ page: change.page, ...change.newerBox })
+              else if (projectId)
+                askAboutFile({
+                  projectId,
+                  file,
+                  ask: t('card.askText', { words: change.words, page: change.page }),
+                  navigate: (href) => router.push(href),
+                })
+            }}
           >
             <MessagesSquare className="size-3.5" aria-hidden />
             {t('card.ask')}
@@ -159,7 +174,7 @@ export function ChangeCard({
 function CropNote({ words }: { words: string }): JSX.Element {
   return (
     <div
-      className="bg-sheet text-muted-foreground border-base flex h-24 items-center justify-center rounded-[6px] border px-2 text-center text-xs"
+      className="bg-sheet text-muted-foreground rounded-surface flex h-24 items-center justify-center px-2 text-center text-xs shadow-sm"
       data-testid="change-crop-note"
     >
       {words}
@@ -185,7 +200,7 @@ function Crop({
   const source = state.status === 'ready' ? state.source : null
   const size = usePageSize(source, page)
   if (state.status === 'failed' || state.status === 'not-comparable') return <CropNote words={t('card.cropFailed')} />
-  if (!source || !size) return <Skeleton aria-hidden className="h-24 rounded-[6px]" />
+  if (!source || !size) return <Skeleton aria-hidden className="rounded-surface h-24" />
   return <CropCanvas source={source} page={page} size={size} box={box} label={label} />
 }
 
@@ -218,7 +233,7 @@ function CropCanvas({
   if (failed) return <CropNote words={t('card.cropFailed')} />
   const at = (start: number, from: number, of: number) => `${((start - from) / of) * 100}%`
   return (
-    <div className="border-base bg-sheet flex justify-center overflow-hidden rounded-[6px] border">
+    <div className="bg-sheet rounded-surface flex justify-center overflow-hidden shadow-sm">
       <div className="relative max-w-full" style={{ width, aspectRatio: `${width} / ${height}` }}>
         <canvas ref={canvasRef} role="img" aria-label={label} data-testid="change-crop" className="block size-full" />
         <span

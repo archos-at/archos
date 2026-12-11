@@ -4,7 +4,7 @@ import { nameConflictResolutionSchema } from './name-conflict'
 import { documentSummaryFilterSchema } from './list-query'
 import { shelfSelectorFields } from './shelf-scope'
 import { MAX_TAGS, MAX_TOPICS, MAX_TOPIC_LENGTH } from './tag-vocabulary'
-import type { RevisionBasis } from './revision-links'
+import type { RevisionBasis, RevisionLinks } from './revision-links'
 
 export const renameDocumentSchema = z.object({
   displayName: z.string().max(MAX_DOCUMENT_NAME_LENGTH).nullable(),
@@ -43,6 +43,13 @@ export interface RevisionQuestion {
   basis: RevisionBasis
   reason: string
   sheets: RevisionQuestionPair[]
+}
+
+export interface RevisionQuestionAnswer {
+  answer: RevisionQuestionAnswerInput['answer']
+  answered: RevisionQuestionPair[]
+  skipped: Array<RevisionQuestionPair & { reason: string }>
+  revisions: Array<{ id: string; revision: RevisionLinks | null }>
 }
 
 export const documentFileQuerySchema = z.object({

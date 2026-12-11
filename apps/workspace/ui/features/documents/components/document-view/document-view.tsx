@@ -83,6 +83,7 @@ function ViewChanges({ state, side }: { state: DocumentViewState; side: boolean 
       review={state.review}
       file={state.file}
       projectId={state.scope === 'officeShelf' ? null : (state.projectId ?? null)}
+      ask={{ can: state.canAsk, beside: state.chatHosted ? state.askAbout : null }}
       side={side}
       onAnnotate={state.annotateChange}
     />

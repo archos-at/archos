@@ -56,28 +56,35 @@ export const listedChanges = (pages: readonly ChangePage[]): ChangeView[] => pag
 export const marksOn = (pages: readonly ChangePage[], page: number): ChangeView[] =>
   pages.find((entry) => entry.page === page)?.changes ?? []
 
-export type ComparedState = 'none' | 'pending' | 'scan' | 'compared'
+export type ComparedState = 'none' | 'pending' | 'scan' | 'notCompared' | 'compared'
 
 export interface ComparedSummary {
   state: ComparedState
   changes: number
   guarded: number
   declared: { before: string | null; after: string | null }
+  everyPageAligned: boolean
 }
 
 export function comparedSummary(pages: readonly ChangePage[]): ComparedSummary {
   const changes = listedChanges(pages)
+  const aligned = pages.filter((page) => page.word === 'aligned')
   const declared = pages.map((page) => page.comparison.declared?.index).find((index) => index && (index.before || index.after))
   const summary = {
-    changes: changes.length,
+    changes: changes.length + aligned.reduce((sum, page) => sum + page.comparison.leftOut, 0),
     guarded: changes.filter((change) => change.guard === 'fire_rating').length,
     declared: { before: declared?.before ?? null, after: declared?.after ?? null },
+    everyPageAligned: pages.length > 0 && aligned.length === pages.length,
   }
   if (pages.length === 0) return { state: 'none', ...summary }
   if (pages.some((page) => page.word === 'pending')) return { state: 'pending', ...summary }
+  if (aligned.length > 0) return { state: 'compared', ...summary }
   if (pages.every((page) => page.word === 'scan')) return { state: 'scan', ...summary }
-  return { state: 'compared', ...summary }
+  return { state: 'notCompared', ...summary }
 }
+
+export const foundNoChange = (summary: ComparedSummary): boolean =>
+  summary.state === 'compared' && summary.everyPageAligned && summary.changes === 0
 
 export type RevisionName = { index: string } | { number: number } | null
 
