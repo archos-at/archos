@@ -1008,6 +1008,10 @@
     "de": "Ein unter beliebigem Dateinamen hochgeladener Plan wird Ihnen zur Bestätigung als neuere Revision eines früheren Plans angeboten, wenn sein Plankopf dieselbe Plannummer mit einem späteren Revisionsbuchstaben ausweist."
   },
   {
+    "en": "A plan whose rooms have no area yet no longer adds up to „≈ 0,00 m²“, in the view or in the Excel list: it says „15 Räume ohne Fläche“, and a sum that leaves rooms out says how many it adds („Summe aus 12 Räumen“). A balcony is not counted as a room left out.",
+    "de": "Ein Plan, dessen Räume noch keine Fläche haben, zeigt in der Ansicht oder in der Excel-Liste nicht mehr „≈ 0,00 m²“, sondern „15 Räume ohne Fläche“. Bei einer Summe, die Räume auslässt, wird angegeben, aus wie vielen Räumen sie besteht („Summe aus 12 Räumen“). Ein Balkon zählt dabei nicht als ausgelassener Raum."
+  },
+  {
     "en": "A point ARCHOS or a colleague sets on model elements now opens with a saved view that frames those elements, the same in every viewer. A BCF 3.0 export now includes these views as well.",
     "de": "Ein von ARCHOS oder einem Kollegen an Modellelementen gesetzter Punkt öffnet jetzt mit einer gespeicherten Ansicht, die diese Elemente in jedem Viewer gleich ins Bild setzt. Ein BCF-3.0-Export enthält diese Ansichten jetzt ebenfalls."
   },
@@ -2850,6 +2854,10 @@
   {
     "en": "Dragging a file onto a folder no longer flickers or shows the upload overlay; the drop hint appears only for files from your computer.",
     "de": "Beim Ziehen einer Datei auf einen Ordner flackert nichts mehr, und der Upload-Hinweis erscheint nur noch für Dateien vom Rechner."
+  },
+  {
+    "en": "Dragging a room's corner with a finger shows its area above the loupe again, as it does with a mouse.",
+    "de": "Beim Ziehen einer Raumecke mit dem Finger wird die Fläche wieder oberhalb der Lupe angezeigt – wie beim Ziehen mit der Maus."
   },
   {
     "en": "Dragging files into Dateien now uploads them even when they come straight from an email or a cloud-synced folder, where the drop used to do nothing.",
@@ -5576,6 +5584,10 @@
     "de": "Das Banner nennt den Ablageort eines Berichts schon beim Start der Recherche, solange Sie sie noch abbrechen können, und verlinkt die fertige Datei mit „Im Projekt öffnen“. Konnte nichts abgelegt werden, verspricht es nichts."
   },
   {
+    "en": "The bar under a building model fits beside a narrow conversation: „Messen“, „Schnitt“ and „Anmerkung“ stand in one pill and the camera in another, wrapping instead of scrolling sideways.",
+    "de": "Die Leiste unter einem Gebäudemodell passt neben einen schmalen Gesprächsverlauf: „Messen“, „Schnitt“ und „Anmerkung“ sind in einer pillenförmigen Schaltfläche zusammengefasst, die Kamera in einer zweiten; die Schaltflächen umbrechen, statt horizontal zu scrollen."
+  },
+  {
     "en": "The bar under a drawing carries two words, Messen and Anmerkung, and rooms are measured from Details („Raum messen“), also on a file named as a drawing whose pages have not been read. On a DXF drawing Messen stays and says it needs the PDF, and on a photo or an office file the bar carries Anmerkung alone.",
     "de": "Die Leiste unter einer Zeichnung enthält die beiden Einträge Messen und Anmerkung. Räume lassen sich auch bei einer als Zeichnung benannten Datei, deren Seiten noch nicht eingelesen wurden, über Details („Raum messen“) messen. Bei einer DXF-Zeichnung bleibt Messen verfügbar und weist darauf hin, dass dafür das PDF benötigt wird. Bei einem Foto oder einer Office-Datei enthält die Leiste nur Anmerkung."
   },
@@ -6282,6 +6294,10 @@
   {
     "en": "The selected component is drawn in a neutral ink, so it is never mistaken for a colleague's annotation.",
     "de": "Die ausgewählte Komponente wird in einer neutralen Farbe dargestellt, damit sie nicht mit der Anmerkung eines Kollegen verwechselt wird."
+  },
+  {
+    "en": "The selected component of a building model is outlined in the page's ink, in light and dark, instead of blue.",
+    "de": "Die ausgewählte Komponente eines Gebäudemodells wird statt blau in der hellen oder dunklen Textfarbe der Seite umrandet."
   },
   {
     "en": "The settings overview of a project whose intake was never completed no longer shows an error. Its similar closed projects load again.",
@@ -7730,6 +7746,10 @@
   {
     "en": "„Alle Chats“ opened from a project's Ablage or settings now lists only that project's chats, as „Letzte Chats“ does.",
     "de": "„Alle Chats“ zeigt beim Öffnen über die Ablage oder die Einstellungen eines Projekts jetzt wie „Letzte Chats“ nur die Chats dieses Projekts an."
+  },
+  {
+    "en": "„Alle Räume“ on a room's card opens the table at that room, scrolled into view and ready for the keyboard.",
+    "de": "„Alle Räume“ auf der Karte eines Raums öffnet die Tabelle bei diesem Raum, scrollt ihn in den sichtbaren Bereich und ermöglicht die Bedienung per Tastatur."
   },
   {
     "en": "„Alle archivieren“ empties the Postfach in one press, requests that wait on you included, and „Rückgängig“ brings everything back. The annotations and conversations behind the entries stay as they are, and anything new on one of them brings its entry back.",

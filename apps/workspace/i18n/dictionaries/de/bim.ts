@@ -473,6 +473,7 @@ export const bim: typeof en.bim = {
   },
   view: {
     tools: 'Messen, schneiden und anmerken',
+    place: 'Blick auf das Modell',
     measure: 'Messen',
     section: 'Schnitt',
     annotate: 'Anmerkung',

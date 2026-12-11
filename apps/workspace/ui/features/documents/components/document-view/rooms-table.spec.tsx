@@ -1,6 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@/test-utils'
-import { BATH, failedPage, KITCHEN, LIVING, on, open, planWithRooms, read, room, serve } from './plan-rooms.fixtures'
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@/test-utils'
+import {
+  BATH,
+  failedPage,
+  KITCHEN,
+  LIVING,
+  measurement,
+  on,
+  open,
+  planWithRooms,
+  read,
+  room,
+  serve,
+  square,
+} from './plan-rooms.fixtures'
+import { usePlanRooms } from './use-plan-rooms'
 
 const capture = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
@@ -27,7 +41,45 @@ async function details(): Promise<HTMLElement> {
   return screen.findByTestId('details')
 }
 
+function gate(): { held: Promise<void>; open: () => void } {
+  const opener: { open?: () => void } = {}
+  const held = new Promise<void>((resolve) => {
+    opener.open = () => resolve()
+  })
+  return { held, open: () => opener.open?.() }
+}
+
 describe('„All rooms“', () => {
+  it('aims at the card’s room only once the load its own press started has answered, not an earlier one', async () => {
+    const fromDetails = gate()
+    const fromCard = gate()
+    serve([KITCHEN], { tableGates: [fromDetails.held, fromCard.held] })
+    const { result } = renderHook(() =>
+      usePlanRooms({
+        documentId: 'doc-1',
+        enabled: true,
+        review: { tool: 'select', draft: null, selectedId: null, select: () => {}, setDraft: () => {} },
+        calibrations: [],
+        me: 'user_me',
+        narrow: false,
+        details: () => {},
+        planFocus: null,
+      })
+    )
+    act(() => result.current.openTable('details'))
+    act(() => result.current.openTable('card'))
+    expect(result.current.table.aim).toMatchObject({ loaded: false })
+
+    fromDetails.open()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(result.current.table.loading).toBe(true)
+    expect(result.current.table.aim).toMatchObject({ loaded: false })
+
+    fromCard.open()
+    await waitFor(() => expect(result.current.table.aim).toMatchObject({ loaded: true }))
+    expect(result.current.table.loading).toBe(false)
+  })
+
   it('opens from the card as the table in Details, with its total, how the stamps fit, and the Excel export', async () => {
     const sent = serve([KITCHEN, LIVING, BATH])
     const sheet = await planWithRooms()
@@ -152,7 +204,9 @@ describe('„All rooms“', () => {
         pages: 3,
         rooms: 9,
         sum: 180.5,
+        measured: 6,
         outdoorSum: 12,
+        outdoorRooms: 1,
         withoutArea: 2,
         stamps: 5,
         stampsFit: 4,
@@ -200,5 +254,135 @@ describe('„All rooms“', () => {
     expect(
       within(within(table).getByTestId('rooms-table-outdoor')).getAllByTestId('rooms-table-row')
     ).toHaveLength(1)
+  })
+})
+
+const withoutArea = (id: string, name: string, scaleState: 'uncalibrated' | 'estimated', at: number) =>
+  room({
+    id,
+    label: null,
+    name,
+    points: square(at, 0.6, 0.2),
+    labelAt: [at + 0.1, 0.7],
+    stamp: [name],
+    printedArea: null,
+    measurement: null,
+    noNumber: {
+      code: scaleState === 'uncalibrated' ? 'uncalibrated' : 'two_regions',
+      reason: 'No area',
+      remedy: 'Set the scale',
+      scaleState,
+      candidates: [],
+    },
+  })
+
+const BALCONY = room({
+  id: 'room-4',
+  label: null,
+  name: 'Balkon',
+  use: 'balcony',
+  points: square(0.7, 0.6, 0.2),
+  labelAt: [0.8, 0.7],
+  stamp: ['Balkon'],
+  printedArea: null,
+  measurement: measurement(5.2),
+})
+
+async function roomsTable(): Promise<{ panel: HTMLElement; summary: HTMLElement; table: HTMLElement }> {
+  await planWithRooms()
+  const panel = await details()
+  const summary = await within(panel).findByTestId('rooms-details-summary', {}, { timeout: 3000 })
+  await waitFor(() => expect(within(panel).getByRole('button', { name: 'All rooms' })).toBeInTheDocument())
+  fireEvent.click(within(panel).getByRole('button', { name: 'All rooms' }))
+  return { panel, summary, table: await within(panel).findByTestId('rooms-table') }
+}
+
+describe('the sum of the rooms', () => {
+  it('is not shown where no room has an area: Details and the table say the rooms are without one, with no „≈ 0.00 m²“', async () => {
+    serve([withoutArea('room-1', 'Gang', 'uncalibrated', 0.1), withoutArea('room-2', 'Lager', 'uncalibrated', 0.5)])
+    await planWithRooms()
+    const panel = await details()
+    const summary = await within(panel).findByTestId('rooms-details-summary', {}, { timeout: 3000 })
+    await waitFor(() => expect(summary).toHaveTextContent(/^2 rooms without area$/))
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'All rooms' }))
+    const table = await within(panel).findByTestId('rooms-table')
+    expect(within(table).queryByTestId('rooms-table-sum')).toBeNull()
+    expect(within(table).queryByTestId('rooms-table-without-area')).toBeNull()
+    expect(within(table).getByTestId('rooms-table-no-sum')).toHaveTextContent(/^2 rooms without area$/)
+    expect(panel).not.toHaveTextContent('≈')
+    expect(panel).not.toHaveTextContent('0.00 m²')
+  })
+
+  it('says how many rooms it adds when one is left out, with no „≈“ where the areas it adds are not in doubt', async () => {
+    serve([KITCHEN, withoutArea('room-2', 'Abstellraum', 'estimated', 0.5)])
+    await planWithRooms()
+    const panel = await details()
+    const summary = await within(panel).findByTestId('rooms-details-summary', {}, { timeout: 3000 })
+    await waitFor(() => expect(summary).toHaveTextContent(/^2 rooms · 24\.10 m² from 1 room$/))
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'All rooms' }))
+    const table = await within(panel).findByTestId('rooms-table')
+    expect(within(table).getByTestId('rooms-table-sum')).toHaveTextContent(/^Total of 1 room\s*24\.10 m²$/)
+    expect(within(table).getByTestId('rooms-table-without-area')).toHaveTextContent('+ 1 room without area')
+  })
+
+  it('stays the plain „Total“ beside a balcony: an outdoor area is no room left out', async () => {
+    serve([KITCHEN, BALCONY])
+    const { panel, summary, table } = await roomsTable()
+
+    expect(summary).toHaveTextContent(/^2 rooms · 24\.10 m²$/)
+    expect(within(table).getByTestId('rooms-table-sum')).toHaveTextContent(/^Total\s*24\.10 m²$/)
+    expect(within(table).queryByTestId('rooms-table-without-area')).toBeNull()
+    expect(within(within(table).getByTestId('rooms-table-outdoor')).getAllByTestId('rooms-table-row')).toHaveLength(1)
+    expect(table).toHaveTextContent('5.20 m² · not in the total')
+    expect(panel).not.toHaveTextContent(/ from \d/)
+  })
+
+  it('counts the same rooms without area in Details and the table beside an unscaled balcony, and shows no outdoor 0.00 m²', async () => {
+    serve([
+      withoutArea('room-1', 'Gang', 'uncalibrated', 0.1),
+      withoutArea('room-2', 'Lager', 'uncalibrated', 0.4),
+      { ...withoutArea('room-3', 'Balkon', 'uncalibrated', 0.7), use: 'balcony' },
+    ])
+    const { panel, summary, table } = await roomsTable()
+
+    expect(summary).toHaveTextContent(/^2 rooms without area$/)
+    expect(within(table).getByTestId('rooms-table-no-sum')).toHaveTextContent(/^2 rooms without area$/)
+    expect(within(within(table).getByTestId('rooms-table-outdoor')).getAllByTestId('rooms-table-row')).toHaveLength(1)
+    expect(table).not.toHaveTextContent('not in the total')
+    expect(panel).not.toHaveTextContent('0.00 m²')
+    expect(panel).not.toHaveTextContent('≈')
+  })
+
+  it('counts the rooms of a page whose scale changed in neither the sum nor „without area“', async () => {
+    serve([KITCHEN, LIVING], { onOpen: [{ ...read([KITCHEN, LIVING]), stale: true }], readHeld: new Promise(() => {}) })
+    await planWithRooms()
+    const panel = await details()
+    const summary = await within(panel).findByTestId('rooms-details-summary', {}, { timeout: 3000 })
+
+    await waitFor(() => expect(summary).toHaveTextContent(/^2 rooms$/))
+    expect(panel).not.toHaveTextContent('without area')
+    expect(panel).not.toHaveTextContent('m²')
+  })
+
+  it('names how many rooms it adds when a page whose scale changed is left out, in Details and in the table alike', async () => {
+    serve([KITCHEN, LIVING], {
+      onOpen: [read([KITCHEN, LIVING]), { ...read([{ ...BATH, page: 2 }], 2), stale: true }],
+      readHeld: new Promise(() => {}),
+    })
+    const { summary, table } = await roomsTable()
+
+    expect(summary).toHaveTextContent(/^3 rooms · 55\.50 m² from 2 rooms$/)
+    expect(within(table).getByTestId('rooms-table-sum')).toHaveTextContent(/^Total of 2 rooms\s*55\.50 m²$/)
+    expect(within(table).queryByTestId('rooms-table-without-area')).toBeNull()
+  })
+
+  it('puts „≈“ before the sum when an area it adds was measured at a scale in doubt', async () => {
+    serve([room({ printedArea: null, measurement: measurement(24.104, { scaleState: 'estimated' }) })])
+    const { summary, table } = await roomsTable()
+
+    expect(summary).toHaveTextContent(/^1 room · ≈ 24\.10 m²$/)
+    expect(within(table).getByTestId('rooms-table-sum')).toHaveTextContent(/^Total\s*≈ 24\.10 m²$/)
   })
 })

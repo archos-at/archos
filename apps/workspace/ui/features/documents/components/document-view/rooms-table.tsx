@@ -1,18 +1,17 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useEffect, useRef, type JSX } from 'react'
 import { Download, SquareDashed } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-group'
 import { useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { filesCopy } from '@/i18n/namespaces/files'
-import type { RoomPageView } from '@/lib/document-rooms/wire'
+import type { RoomPageView, RoomTotals } from '@/lib/document-rooms/wire'
 import { cn } from '@/lib/utils'
 import {
   areaInDoubt,
   explainedByScale,
-  inDoubt,
   roomLines,
   roomTitle,
   stampOf,
@@ -26,8 +25,13 @@ const PAGE_NOTES = { failed: 'table.failed', scan: 'table.scan', too_dense: 'tab
 
 type AreaText = (value: number, doubt: boolean) => string
 
-const anyDoubt = (rooms: PlanRooms) => rooms.pages.some((page) => inDoubt(rooms.doubtOn(page.page)))
 const failedNow = (page: RoomPageView) => page.state === 'failed'
+
+/** „≈“ before a sum only when an area it adds was measured at a scale in doubt. */
+const sumInDoubt = (rooms: PlanRooms, lines: readonly RoomLine[]) =>
+  lines.some((line) => line.area !== null && areaInDoubt(line.room, rooms.doubtOn(line.page.page)))
+
+const leavesRoomsOut = (totals: RoomTotals) => totals.measured < totals.rooms - totals.outdoorRooms
 
 /** „Räume“ in Details: the count and sum of every page read, each page that failed with „Erneut lesen“, the table behind „Alle Räume“, and „Raum messen“. */
 export function RoomsDetails({
@@ -44,6 +48,15 @@ export function RoomsDetails({
   const areaText = useAreaText()
   const { totals } = rooms
   const read = rooms.enabled && totals.rooms > 0
+  const sum = areaText(totals.sum, sumInDoubt(rooms, roomLines(rooms.pages).filter((line) => !line.outdoor)))
+  const summary =
+    totals.measured > 0
+      ? leavesRoomsOut(totals)
+        ? t('table.summaryPart', { count: totals.rooms, sum, measured: totals.measured })
+        : t('table.summary', { count: totals.rooms, sum })
+      : totals.withoutArea > 0
+        ? t('table.noArea', { count: totals.withoutArea })
+        : t('table.count', { count: totals.rooms })
   const failed = rooms.enabled ? rooms.pages.filter(failedNow) : []
   if (!read && !measure && failed.length === 0) return null
   const { open } = rooms.table
@@ -85,9 +98,7 @@ export function RoomsDetails({
       <InspectorGroup>
         {(read || measure) && (
           <p className="text-meta text-muted-foreground px-3 py-2 tabular-nums" data-testid="rooms-details-summary">
-            {read
-              ? t('table.summary', { count: totals.rooms, sum: areaText(totals.sum, anyDoubt(rooms)) })
-              : files('preview.drawingTools.hint.room')}
+            {read ? summary : files('preview.drawingTools.hint.room')}
           </p>
         )}
         {failed.map((page) => (
@@ -120,10 +131,32 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
   const words = useRoomWords()
   const { totals } = rooms
   const lines = roomLines(rooms.pages)
-  const doubt = anyDoubt(rooms)
   const shownPages = new Set(lines.map((line) => line.page.page)).size
   const inside = lines.filter((line) => !line.outdoor)
   const outdoor = lines.filter((line) => line.outdoor)
+  const box = useRef<HTMLDivElement | null>(null)
+  const { aim } = rooms.table
+  const { dropAim } = rooms
+  useEffect(() => {
+    const table = box.current
+    if (!aim || !table) return
+    if (aim.loaded) {
+      const row = Array.from(table.querySelectorAll<HTMLElement>('[data-testid="rooms-table-row"]')).find(
+        (shown) => shown.dataset.roomId === aim.room
+      )
+      const target = row ?? table.querySelector<HTMLElement>('[data-testid="rooms-table-list"]')
+      target?.scrollIntoView?.({ block: 'center' })
+      target?.focus({ preventScroll: true })
+      dropAim()
+      return
+    }
+    const away = ({ target }: FocusEvent) => {
+      const moved = target as Node | null
+      if (moved && !table.contains(moved) && !moved.contains?.(table)) dropAim()
+    }
+    document.addEventListener('focusin', away)
+    return () => document.removeEventListener('focusin', away)
+  }, [aim, dropAim])
   const notes = rooms.pages.filter((page) => (page.state !== 'read' || page.stale) && !failedNow(page))
   const row = (line: RoomLine, pageHead: boolean) => (
     <RoomRow
@@ -136,22 +169,37 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
     />
   )
   return (
-    <div data-testid="rooms-table" className="border-base flex flex-col border-t">
+    <div ref={box} data-testid="rooms-table" className="border-base flex flex-col border-t">
       {rooms.table.more && (
         <p className="text-meta text-muted-foreground px-3 pt-2" data-testid="rooms-table-covers">
           {t('table.covers', { shown: shownPages, count: totals.pages })}
         </p>
       )}
-      <ul aria-label={t('table.title')} className="flex flex-col">
+      <ul
+        aria-label={t('table.title')}
+        tabIndex={-1}
+        data-testid="rooms-table-list"
+        className="flex flex-col outline-none"
+      >
         {inside.map((line, at) =>
           row(line, shownPages > 1 && line.page.page !== inside[at - 1]?.page.page)
         )}
       </ul>
-      <p className="border-base text-name flex items-baseline gap-2 border-t px-3 py-2" data-testid="rooms-table-sum">
-        <span className="flex-1 font-medium">{t('table.sum')}</span>
-        <span className="font-medium tabular-nums">{areaText(totals.sum, doubt)}</span>
-      </p>
-      {totals.withoutArea > 0 && (
+      {totals.measured > 0 ? (
+        <p className="border-base text-name flex items-baseline gap-2 border-t px-3 py-2" data-testid="rooms-table-sum">
+          <span className="flex-1 font-medium">
+            {leavesRoomsOut(totals) ? t('table.sumPart', { measured: totals.measured }) : t('table.sum')}
+          </span>
+          <span className="font-medium tabular-nums">{areaText(totals.sum, sumInDoubt(rooms, inside))}</span>
+        </p>
+      ) : (
+        totals.withoutArea > 0 && (
+          <p className="border-base text-meta text-muted-foreground border-t px-3 py-2" data-testid="rooms-table-no-sum">
+            {t('table.noArea', { count: totals.withoutArea })}
+          </p>
+        )
+      )}
+      {totals.measured > 0 && totals.withoutArea > 0 && (
         <p
           className="text-meta text-muted-foreground px-3 pb-2"
           data-testid="rooms-table-without-area"
@@ -171,7 +219,11 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
         <>
           <p className="border-base text-meta text-muted-foreground flex items-baseline gap-2 border-t px-3 pt-2">
             <span className="text-foreground flex-1 font-medium">{t('table.outdoor')}</span>
-            <span className="tabular-nums">{`${areaText(totals.outdoorSum, doubt)} · ${t('table.outdoorNote')}`}</span>
+            {totals.outdoorSum > 0 && (
+              <span className="tabular-nums">
+                {`${areaText(totals.outdoorSum, sumInDoubt(rooms, outdoor))} · ${t('table.outdoorNote')}`}
+              </span>
+            )}
           </p>
           <ul
             aria-label={t('table.outdoor')}
@@ -245,6 +297,7 @@ function RoomRow({
         aria-current={chosen || undefined}
         data-testid="rooms-table-row"
         data-attr="rooms-table-row"
+        data-room-id={room.id}
         onClick={(event) => rooms.show(room, event.currentTarget)}
         className={cn(
           'hover:bg-hover flex w-full flex-col px-3 py-1.5 text-left pointer-coarse:min-h-11',
