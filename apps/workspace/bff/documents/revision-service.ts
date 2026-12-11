@@ -220,9 +220,9 @@ export async function linkChosenRevision(organizationId: string, newer: Document
   const actor = { organizationId, userId: newer.createdBy }
   const basis = await suggestedBasis(newer, older)
   if ((await putChosenLink(actor, newer, older, attempt)) !== 'linked') return false
+  await finishChosenRevision(organizationId, newer, older)
   if (basis) markLikelyPredecessor(actor, newer.id, basis)
   markRevisionLinked(actor, newer.id, 'upload', basis !== null)
-  await finishChosenRevision(organizationId, newer, older)
   return true
 }
 

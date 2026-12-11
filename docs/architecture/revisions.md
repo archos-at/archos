@@ -152,9 +152,11 @@ the job reads the newer row again and stops once its choice is spent, so a
 nor joined by a second one. A request that timed out or met a 5xx reads the
 newer document's links back, and finishes as linked when the backend holds the
 pair after all; when those links cannot be read either, the attempt fails and
-the job tries again, without marking the choice. A pair the backend refuses (400, 409, 422) forgets the
+the job tries again, without marking the choice, and after its last attempt the
+choice waits out its hour. A pair the backend refuses (400, 409, 422) forgets the
 choice: the file stays uploaded and its suggestion asks, as without a choice. A
-404, 5xx or timeout on the last attempt is marked (`revisionLinkFailedAt`), and a
+404, 5xx or timeout on the last attempt whose links could be read is marked
+(`revisionLinkFailedAt`), and a
 choice still waiting an hour after it was made (`chosenAt`, written with it, so a
 replace upload onto an older row counts from its own upload;
 `CHOICE_OUTLIVES_ITS_JOB_MS`, longer than the job and its retries take) counts
