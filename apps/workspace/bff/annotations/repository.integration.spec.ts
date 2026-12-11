@@ -10,6 +10,9 @@
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - numbers run per document, and ten writers at once get ten numbers; a
  *     batch of proposals takes consecutive numbers;
+ *   - a change a comparison writes is numbered apart from 1,000,001; the list
+ *     holds a document's Anmerkungen and its changes, each up to its cap; a
+ *     Fassung brought the changes written on it, and its items leave them out;
  *   - a person's mark is born open and the agent's proposed, and the database
  *     refuses the agent's mark as open without a person who took it over; a
  *     mark the asker asked the agent for is born open with the asker behind it;
@@ -379,23 +382,57 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     expect((await inOrg(ORG, () => repo.findDocumentAnnotation(ORG, ids.document, row.id)))?.revisionNumber).toBe(2)
   })
 
-  it('numbers a change a comparison writes apart, from 1,000,001, so it takes none of the sheet’s Anmerkung numbers', async () => {
-    const sheet = await document(ids.project, `Aenderungen_${STAMP}.pdf`)
-    const change = mark({
+  const changeAt = (foundAt: number) =>
+    mark({
       shape: 'region',
       w: 0.1,
       h: 0.05,
       kind: 'change',
       body: 'Tür 80 → 90 cm',
       change: { revision: 2, guard: 'dimension', kind: 'value', area: 'Flur', before: '80', after: '90' },
-      foundAt: 0,
+      foundAt,
     })
+
+  it('numbers a change a comparison writes apart, from 1,000,001, so it takes none of the sheet’s Anmerkung numbers', async () => {
+    const sheet = await document(ids.project, `Aenderungen_${STAMP}.pdf`)
     const [first] = await insert(sheet, [mark({ body: 'Erste' })])
-    const changes = await insert(sheet, [change, { ...change, foundAt: 1 }], { authorKind: 'agent' })
+    const changes = await insert(sheet, [changeAt(0), changeAt(1)], { authorKind: 'agent' })
     const [second] = await insert(sheet, [mark({ body: 'Zweite' })])
 
     expect([first?.number, ...changes.map((row) => row.number), second?.number]).toEqual([1, 1_000_001, 1_000_002, 2])
     expect(changes.map((row) => row.status)).toEqual(['open', 'open'])
+  })
+
+  it('lists every row of a document at its caps: a full list of changes stays whole beside the Anmerkungen it follows', async () => {
+    const sheet = await document(ids.project, `Volle_Liste_${STAMP}.pdf`)
+    await insert(sheet, Array.from({ length: 150 }, (_, index) => mark({ body: `Anmerkung ${index}` })))
+    await insert(sheet, Array.from({ length: 400 }, (_, index) => changeAt(index)), { authorKind: 'agent' })
+
+    const listed = await inOrg(ORG, () => repo.listDocumentAnnotations(ORG, sheet))
+
+    expect(listed.filter((row) => row.kind !== 'change')).toHaveLength(150)
+    expect(listed.filter((row) => row.kind === 'change').map((row) => row.number)).toEqual(
+      Array.from({ length: 400 }, (_, index) => 1_000_001 + index)
+    )
+  })
+
+  it('counts what each Fassung brought from the changes written on it, while its items are the Anmerkungen alone', async () => {
+    const { broughtBy, revisionSpans } = await import('@/lib/documents/sheet-revision-facts')
+    const sheets = await import('@/lib/documents/sheet-revisions-repository')
+    const sheet = await document(ids.project, `Fassungen_${STAMP}.pdf`)
+    const older = await version(sheet, 1, 'superseded')
+    const newer = await version(sheet, 2, 'published')
+    const [anmerkung] = await insert(sheet, [mark({ body: 'Brüstung' })], { versionId: older })
+    await insert(sheet, [changeAt(0), changeAt(1), changeAt(2)], { versionId: newer, authorKind: 'agent' })
+
+    const revisions = await inOrg(ORG, () => sheets.listIssuedRevisions(ORG, sheet))
+    const items = await inOrg(ORG, () => sheets.listRevisionItems(ORG, sheet))
+    const changes = await inOrg(ORG, () => sheets.countRevisionChanges(ORG, sheet))
+    const brought = broughtBy(revisionSpans(revisions), items, changes)
+
+    expect(items.map((row) => row.id)).toEqual([anmerkung?.id])
+    expect(changes).toEqual([{ versionId: newer, changes: 3 }])
+    expect([brought.get(older)?.changes, brought.get(newer)?.changes]).toEqual([0, 3])
   })
 
   it('carries a mark of a replaced document as a linked mark under its own number, closes the original, and refuses a second copy', async () => {

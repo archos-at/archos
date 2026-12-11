@@ -8,10 +8,12 @@ const OLDER = '0b6c8a52-3f1e-4c7a-9d2b-5e8f1a2b3c4d'
 const row = (metadata: unknown, contentHash: string | null = 'sha256:abc') => ({ metadata, contentHash })
 
 describe('filingChoiceRecord', () => {
-  it('records only what was chosen, and nothing when nothing was', () => {
-    expect(filingChoiceRecord({ documentType: TYPE, revisionOfId: OLDER })).toEqual({
+  it('records only what was chosen, a Fassung with when, and nothing when nothing was', () => {
+    const now = new Date('2026-12-11T09:30:00.000Z')
+    expect(filingChoiceRecord({ documentType: TYPE, revisionOfId: OLDER }, now)).toEqual({
       documentType: TYPE,
       revisionOfId: OLDER,
+      chosenAt: '2026-12-11T09:30:00.000Z',
     })
     expect(filingChoiceRecord({ documentType: TYPE, revisionOfId: null })).toEqual({ documentType: TYPE })
     expect(filingChoiceRecord({ documentType: null, revisionOfId: null })).toBeNull()
@@ -35,6 +37,13 @@ describe('storedFilingChoice', () => {
       documentType: null,
       revisionOfId: OLDER,
     })
+  })
+
+  it('reads back when the Fassung was chosen, only beside the choice itself and only as a time', () => {
+    const chosenAt = '2026-12-11T09:30:00.000Z'
+    expect(storedFilingChoice(row(recorded({ revisionOfId: OLDER, chosenAt })))).toEqual({ documentType: null, revisionOfId: OLDER, chosenAt })
+    expect(storedFilingChoice(row(recorded({ revisionOfId: OLDER, chosenAt: 'gestern' })))).toEqual({ documentType: null, revisionOfId: OLDER })
+    expect(storedFilingChoice(row(recorded({ documentType: TYPE, chosenAt })))).toEqual({ documentType: TYPE, revisionOfId: null })
   })
 
   it('reads back that the chosen Fassung did not link, only beside the choice itself', () => {

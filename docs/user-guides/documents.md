@@ -393,8 +393,8 @@ again; if it still does not go through, or nothing is filed an hour after the
 upload, the plan asks on its top line, „Als neue Fassung von „…“ abgelegt, aber
 noch nicht verknüpft. Verknüpfen?“, and „Ja“ links it. If the older document was
 deleted or archived in the meantime, or the document service refuses the pair
-(the link would loop, say), the file is simply uploaded and ARCHOS suggests the
-link after reading, as before. You need write access to the older document (a
+(the link would loop, say), the file is simply uploaded, and after reading ARCHOS
+may suggest another link, as for any upload. You need write access to the older document (a
 folder you can only read is not offered as a target).
 
 ## Uploading a ZIP

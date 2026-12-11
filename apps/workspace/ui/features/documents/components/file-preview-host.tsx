@@ -210,6 +210,7 @@ export function FilePreviewHost({
     >
       <DocumentView
         file={file}
+        visible={!parked}
         placement={peeking ? 'beside' : 'page'}
         placeLabel={onPage ? placeLabel : undefined}
         projectId={context.projectId}

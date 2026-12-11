@@ -20,6 +20,8 @@ export interface DocumentViewProps {
   onOpenDocument?: (fileId: string) => void
   onRevisionChanged?: (fileId: string, revision: RevisionLinks | null) => void
   showMetadataPanel?: boolean
+  /** False while the host keeps the view mounted off screen (a parked preview). */
+  visible?: boolean
   showModels?: boolean
   scope?: DocumentScope
   shelf?: CanvasQuestion['shelf']

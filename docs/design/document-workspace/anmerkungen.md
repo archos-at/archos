@@ -47,12 +47,13 @@ answer, and „Anmerkung“ on a change card. The draft is one text field:
   („Strecke 3,52 m“, [Messen](flaechen-und-messen.md#messen)).
 - It gets the next number and is visible to everyone who may open the
   document. There are no private Anmerkungen.
-- A carried Anmerkung keeps its number on the newer Fassung, so „Nr. 7“ in the
-  minutes still names it there. Once the link is made, by hand or by the choice
-  at upload, the newer Fassung numbers above the older one's highest number, so
-  an Anmerkung set there afterwards never takes a number the older one gave.
-  Only an Anmerkung set on the newer Fassung before the link can hold a number a
-  carried one brings; that carried one takes the next number above both
+- A carried Anmerkung keeps its number on the newer Fassung where that number
+  is free, so „Nr. 7“ in the minutes still names it there. Once the link is
+  made, by hand or by the choice at upload, the newer Fassung numbers above the
+  older one's highest number, so an Anmerkung set there afterwards never takes a
+  number the older one gave by then. A number can still be taken on both: by an
+  Anmerkung set on the newer Fassung before the link, or by one set on the older
+  Fassung after it. The carried one then takes the next number above both
   Fassungen, and every other carried one keeps its own.
 - Deleting an Anmerkung (its author may, while nobody has answered and it was
   never carried) leaves a gap in the numbers. Only the highest number can come
@@ -194,10 +195,12 @@ region hint with the body „{label}: {count}“ and nothing else, so a person's
 typed „Steckdosen: 12“ is the same row. Moving matches would take real issues
 out of the list; leaving kept counts loses nothing.
 
-**Numbers are never reused.** Old minutes name „Nr. 12“, which may have been a
-change. Before any row is deleted, each document's highest number is stored as
-its floor, and numbering takes the larger of the floor and the live maximum
-(`highestAnmerkungNumber`, `bff/db/schema/document-annotations.ts`). A `change` row
+**The migration gives no number again.** Old minutes name „Nr. 12“, which may
+have been a change. Before any row is deleted, each document's highest number is
+stored as its floor, and numbering takes the larger of the floor and the live
+maximum (`highestAnmerkungNumber`, `bff/db/schema/document-annotations.ts`), so
+no number a deleted row held comes back. Outside the migration only a deleted
+Anmerkung's highest number can, as [the draft](#the-draft) says. A `change` row
 written until the contract takes no Anmerkung number: it is numbered from
 1,000,001 (`CHANGE_NUMBERS_FROM`), never shown, and neither the live maximum nor
 a floor counts it. A number an older `change` row took below that stays spent.

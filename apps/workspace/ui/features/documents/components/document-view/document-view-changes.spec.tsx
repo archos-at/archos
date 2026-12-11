@@ -329,6 +329,27 @@ describe('the inbox row about a new Fassung', () => {
     await waitFor(() => expect(reads).toContainEqual({ resourceType: 'document', resourceId: 'doc-1', revisionOpened: true }))
   })
 
+  it('reads them only while the view is on screen, and again when a parked preview comes back beside the chat', async () => {
+    const reads: unknown[] = []
+    serve({
+      route: (url, method, body) => {
+        if (!url.endsWith('/api/inbox/read') || method !== 'POST') return null
+        reads.push(JSON.parse(body ?? 'null'))
+        return Promise.resolve(json({ affected: 1, pending: 0 }))
+      },
+    })
+    const { rerender } = render(view({ visible: false }))
+    await chip()
+    expect(reads).toEqual([])
+
+    rerender(view({ visible: true }))
+    await waitFor(() => expect(reads).toEqual([{ resourceType: 'document', resourceId: 'doc-1', revisionOpened: true }]))
+
+    rerender(view({ visible: false }))
+    rerender(view({ visible: true }))
+    await waitFor(() => expect(reads).toHaveLength(2))
+  })
+
   it('opens no list for a link to another document', async () => {
     nav.params = new URLSearchParams('doc=doc-9&review=1&changes=1')
     serve()

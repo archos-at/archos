@@ -89,6 +89,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onRenamed,
     onDeleted,
     showMetadataPanel = true,
+    visible = true,
     showModels = true,
     canCollaborate = false,
     onAssigneesChanged,
@@ -167,7 +168,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const [wellRef, wellSeen] = useSeenOnce<HTMLDivElement>()
   const pagesInWell = canPreview && Boolean(previewUrl) && (shownType === 'application/pdf' || pagePicture)
   const reviewEnabled = pagesInWell && showMetadataPanel && !isHeld
-  const opened = showMetadataPanel && !isHeld
+  const opened = visible && showMetadataPanel && !isHeld
   useEffect(() => {
     if (opened) void inboxClient.markRevisionRead(file.id).catch(() => undefined)
   }, [opened, file.id])

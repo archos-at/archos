@@ -1,4 +1,4 @@
-import { FILING_CHOICE_METADATA_KEY, REVISION_LINK_FAILED_KEY } from './filing-choice-key'
+import { FILING_CHOICE_METADATA_KEY, REVISION_CHOSEN_AT_KEY, REVISION_LINK_FAILED_KEY } from './filing-choice-key'
 import type { Document } from '@/lib/db/schema/documents'
 import {
   mailOriginIngestFactsSchema,
@@ -15,16 +15,23 @@ export { FILING_CHOICE_METADATA_KEY } from './filing-choice-key'
 export interface FilingChoice {
   documentType: DocumentTypeTag | null
   revisionOfId: string | null
+  /** When `revisionOfId` was chosen: a replace upload chooses on a row created long before. */
+  chosenAt?: string
   /** The link to `revisionOfId` was tried and did not go through, so the plan's one line asks for it. */
   revisionLinkFailed?: true
   mailThread?: MailThreadIngestFacts
   mailOrigin?: MailOriginIngestFacts
 }
 
-export function filingChoiceRecord(choice: Partial<{ [K in keyof FilingChoice]: FilingChoice[K] | null }>): Record<string, unknown> | null {
+type ChosenAtUpload = Partial<{ [K in 'documentType' | 'revisionOfId' | 'mailThread' | 'mailOrigin']: FilingChoice[K] | null }>
+
+export function filingChoiceRecord(choice: ChosenAtUpload, now: Date = new Date()): Record<string, unknown> | null {
   const record: Record<string, unknown> = {}
   if (choice.documentType) record.documentType = choice.documentType
-  if (choice.revisionOfId) record.revisionOfId = choice.revisionOfId
+  if (choice.revisionOfId) {
+    record.revisionOfId = choice.revisionOfId
+    record[REVISION_CHOSEN_AT_KEY] = now.toISOString()
+  }
   if (choice.mailThread) record.mailThread = choice.mailThread
   if (choice.mailOrigin) record.mailOrigin = choice.mailOrigin
   return Object.keys(record).length > 0 ? record : null
@@ -45,9 +52,14 @@ export function storedFilingChoice(row: Pick<Document, 'metadata' | 'contentHash
     ...(mailOrigin.success && !mailThread.success ? { mailOrigin: mailOrigin.data } : {}),
   }
   const failed = revisionOfId !== null && typeof stored[REVISION_LINK_FAILED_KEY] === 'string'
+  const chosenAt = revisionOfId !== null ? instantOf(stored[REVISION_CHOSEN_AT_KEY]) : null
   return documentType || revisionOfId || Object.keys(mail).length > 0
-    ? { documentType, revisionOfId, ...(failed ? { revisionLinkFailed: true as const } : {}), ...mail }
+    ? { documentType, revisionOfId, ...(chosenAt ? { chosenAt } : {}), ...(failed ? { revisionLinkFailed: true as const } : {}), ...mail }
     : null
+}
+
+function instantOf(value: unknown): string | null {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

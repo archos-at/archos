@@ -9,10 +9,9 @@ import { canWriteDocument } from './can-write'
 import type { RevisionQuestion, RevisionQuestionAnswer, RevisionQuestionAnswerInput, RevisionQuestionPair } from './document-wire'
 import { hasPassedScreening, type DocumentReader } from './document-reader'
 import { storedFilingChoice, type FilingChoice } from './filing-choice'
-import { forgetChosenRevision } from './repository/person-facts'
 import type { RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
-import { setRevisionLink, type RevisionLinkResult } from './revision-service'
+import { finishChosenRevision, setRevisionLink, type RevisionLinkResult } from './revision-service'
 
 export const REVISION_QUESTION_MAX_SHEETS = 40
 
@@ -81,7 +80,7 @@ async function askableOlder(session: AuthorizedSession, doc: Document, olderId: 
 }
 
 const choiceFailed = (doc: Document, choice: FilingChoice): boolean =>
-  choice.revisionLinkFailed === true || Date.now() - new Date(doc.createdAt).getTime() > CHOICE_OUTLIVES_ITS_JOB_MS
+  choice.revisionLinkFailed === true || Date.now() - new Date(choice.chosenAt ?? doc.createdAt).getTime() > CHOICE_OUTLIVES_ITS_JOB_MS
 
 async function chosenAtUpload(
   session: AuthorizedSession,
@@ -93,7 +92,7 @@ async function chosenAtUpload(
   if (!older) return null
   const own = (await loadRevisionLinks(session, [doc], reader)).get(doc.id)
   if (own?.supersedes.some((ref) => ref.id === older.id)) {
-    await forgetChosenRevision(session.organizationId, doc.id)
+    await finishChosenRevision(session.organizationId, doc, older)
     return null
   }
   return {

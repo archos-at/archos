@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
-import { FILING_CHOICE_METADATA_KEY, REVISION_LINK_FAILED_KEY } from '../filing-choice-key'
+import { FILING_CHOICE_METADATA_KEY, REVISION_CHOSEN_AT_KEY, REVISION_LINK_FAILED_KEY } from '../filing-choice-key'
 import { personFactKey, personFactKeys } from '../person-facts'
 
 const metadata = sql`coalesce(${documents.metadata}, '{}'::jsonb)`
@@ -53,7 +53,7 @@ export async function forgetChosenRevision(organizationId: string, documentId: s
   await setMetadata(
     organizationId,
     documentId,
-    sql`${metadata} #- ${choicePath('revisionOfId')}::text[] #- ${choicePath(REVISION_LINK_FAILED_KEY)}::text[]`,
+    sql`${metadata} #- ${choicePath('revisionOfId')}::text[] #- ${choicePath(REVISION_CHOSEN_AT_KEY)}::text[] #- ${choicePath(REVISION_LINK_FAILED_KEY)}::text[]`,
   )
 }
 

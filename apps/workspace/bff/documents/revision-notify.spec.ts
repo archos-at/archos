@@ -71,6 +71,7 @@ import { findBatchSettleEffects } from '@/lib/upload-batches/repository'
 import { SCREENED_ONLY } from './document-reader'
 import { claimRevisionAnnouncement, releaseRevisionAnnouncement } from './revision-announcement-repository'
 import {
+  announceChosenRevision,
   announceNewRevision,
   announceSettledVersions,
   revisionRecipients,
@@ -167,7 +168,7 @@ beforeEach(() => {
   vi.mocked(readRevisionLinkNames).mockReset()
   vi.mocked(readRevisionLinkNames).mockResolvedValue(null)
   vi.mocked(refreshRevisionLinkNames).mockReset()
-  vi.mocked(refreshRevisionLinkNames).mockResolvedValue(undefined)
+  vi.mocked(refreshRevisionLinkNames).mockResolvedValue(true)
   vi.mocked(findRevisionCounterparts).mockReset()
   vi.mocked(findRevisionCounterparts).mockResolvedValue([])
   committedClaims.length = 0
@@ -557,6 +558,30 @@ describe('announceNewRevision', () => {
     await expect(announceNewRevision(link)).resolves.toBeUndefined()
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('announceChosenRevision', () => {
+  const chosenFrom = doc({ ...NEWER, uploadBatchId: 'batch-1' })
+
+  it('tells who the batch that brought the upload names: `marks_only` keeps the followers out', async () => {
+    vi.mocked(findBatchSettleEffects).mockResolvedValue(new Map([['batch-1', { revisionNotice: 'marks_only' }]]))
+    assignedTo('anna')
+
+    await announceChosenRevision('org-1', chosenFrom, 'doc-a')
+
+    expect(findBatchSettleEffects).toHaveBeenCalledWith('org-1', ['batch-1'])
+    expect(emitted()).toEqual([])
+  })
+
+  it('still tells, everyone as an upload outside a batch would, when the batch cannot be read', async () => {
+    vi.mocked(findBatchSettleEffects).mockRejectedValue(new Error('connection reset'))
+    assignedTo('anna')
+
+    await announceChosenRevision('org-1', chosenFrom, 'doc-a')
+
+    expect(emitted().map((item) => item.recipientUserId).sort()).toEqual(['anna', 'uploader'])
+    expect(emitted()[0]).toMatchObject({ type: 'document.new_revision', resourceId: 'doc-b', actorUserId: 'editor' })
   })
 })
 

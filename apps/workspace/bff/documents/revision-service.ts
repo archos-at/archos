@@ -168,24 +168,26 @@ async function stillChosen(organizationId: string, newer: Document, olderId: str
 async function linkedAlready(newer: Document, older: Document): Promise<boolean> {
   const ref = collectionFileRef(newer)
   if (!ref) return false
-  await refreshRevisionLinkNames(newer.collectionName)
+  if (!(await refreshRevisionLinkNames(newer.collectionName))) {
+    throw new UpstreamError('Could not read whether the document service holds the chosen Fassung link')
+  }
   const supersedes = (await readRevisionLinkNames(ref))?.supersedes ?? []
   return supersedes.includes(older.id) || supersedes.includes(older.filename)
 }
 
 async function putLinkOnceKnown(actor: LinkActor, newer: Document, older: Document): Promise<ChosenLink> {
-  for (const wait of UNKNOWN_DOCUMENT_WAITS_MS) {
+  const waits: number[] = [...UNKNOWN_DOCUMENT_WAITS_MS]
+  for (;;) {
+    if (!(await stillChosen(actor.organizationId, newer, older.id))) return 'spent'
     try {
       await putLink(actor, newer, older, true)
       return 'linked'
     } catch (error) {
-      if (!(error instanceof NotFoundError)) throw error
+      const wait = waits.shift()
+      if (!(error instanceof NotFoundError) || wait === undefined) throw error
+      await pause(wait)
     }
-    await pause(wait)
-    if (!(await stillChosen(actor.organizationId, newer, older.id))) return 'spent'
   }
-  await putLink(actor, newer, older, true)
-  return 'linked'
 }
 
 async function putChosenLink(actor: LinkActor, newer: Document, older: Document, attempt: { last: boolean }): Promise<ChosenLink> {
@@ -218,10 +220,15 @@ export async function linkChosenRevision(organizationId: string, newer: Document
   const actor = { organizationId, userId: newer.createdBy }
   const basis = await suggestedBasis(newer, older)
   if ((await putChosenLink(actor, newer, older, attempt)) !== 'linked') return false
-  await markSuperseded(organizationId, newer, older, true)
-  await forgetChosenRevision(organizationId, newer.id)
   if (basis) markLikelyPredecessor(actor, newer.id, basis)
   markRevisionLinked(actor, newer.id, 'upload', basis !== null)
-  await announceChosenRevision(organizationId, newer, older.id)
+  await finishChosenRevision(organizationId, newer, older)
   return true
+}
+
+/** What a link the choice at upload made still owes, once the document service holds it; run again, it changes nothing. */
+export async function finishChosenRevision(organizationId: string, newer: Document, older: Document): Promise<void> {
+  await markSuperseded(organizationId, newer, older, true)
+  await forgetChosenRevision(organizationId, newer.id)
+  await announceChosenRevision(organizationId, newer, older.id)
 }

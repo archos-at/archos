@@ -157,9 +157,11 @@ A person sets which document is the next Fassung, as today (ADR-0216). The
 upload dialog's offer stays, and the choice holds until the link does: it is
 kept on the upload while the link waits for the upload to be read and known,
 and a link that still does not go through is asked on the plan's one line,
-„Als neue Fassung von „EG“ abgelegt, aber noch nicht verknüpft. Verknüpfen?“,
-never dropped. A link the upload made compares and tells people as one set by
-hand does. When an upload looks like the next Fassung of
+„Als neue Fassung von „EG“ abgelegt, aber noch nicht verknüpft. Verknüpfen?“.
+The choice goes only when the link can no longer be made: the older document
+was archived or deleted, or the document service refuses the pair (it would
+loop); the upload then stays as filed, and its suggestion may still ask. A link
+the upload made compares and tells people as one set by hand does. When an upload looks like the next Fassung of
 another document (same drawing number, higher Index, or a name series) and
 nobody linked it, the newer document asks once, as the one line on its plan:
 „Neue Fassung von EG, Index A? Ja · Nein“. It asks the person who is looking at

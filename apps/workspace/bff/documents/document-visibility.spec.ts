@@ -126,6 +126,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
   'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
     "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
+  'lib/documents/sheet-revisions-repository.ts#countRevisionChanges|documentAnnotations':
+    'How many changes a comparison wrote on each revision of a sheet the revisions list or one revision read through `getAccessibleDocument` first. Counts per version id, no fact.',
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
@@ -311,7 +313,7 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   },
   'lib/documents/revision-service.ts#stillChosen': {
     makes: ['internal:ingest'],
-    why: "Before each retry of that link, the job reads the newer row again for its uploader's choice, so a link a person made meanwhile is not joined by a second one. The choice only, to the job (no person).",
+    why: "Before each try of that link, the first too, the job reads the newer row again for its uploader's choice, so a „Nein“ or a link a person gave meanwhile is neither overridden nor joined by a second one. The choice only, to the job (no person).",
   },
   'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
     makes: ['internal:ingest'],

@@ -190,14 +190,18 @@ A mark's number is one higher than the larger of the document's highest live
 Anmerkung number and its floor in `annotation_number_floors` (migration
 `apps/workspace/migrations/0318_annotation_number_floors.sql`), which the
 narrowing backfill writes before any row is removed, so a number named in old
-minutes is never given again (`highestAnmerkungNumber`,
+minutes is never given again, and which every Fassung link and every carry
+raises on the newer document to the older one's highest number (`highestAnmerkungNumber`,
 `apps/workspace/bff/db/schema/document-annotations.ts`). A `change` row the
 comparison writes until the contract is numbered apart, from 1,000,001
 (`CHANGE_NUMBERS_FROM`, `numbersAfter` in
 `apps/workspace/bff/annotations/anmerkung-numbers.ts`): it takes none of the sheet's Anmerkung numbers, and
 neither the live maximum nor a floor counts it. The document's limit
 (`MAX_ANNOTATIONS_PER_DOCUMENT`) counts Anmerkungen and change rows each on its
-own. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL, beside
+own, and the document's rows (`listDocumentAnnotations`) come back up to both
+caps, the change rows after the Anmerkungen. A PATCH gives a `change` row no
+kind, holder or Frist (422, `reason: 'change'`), so no reminder names its
+number. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL, beside
 `highestAnmerkungNumber`) or `isAnmerkung` (`types.ts`): no measurement, no
 `change` row. The agent's `canvas__marks` leaves `change` rows out of its list
 and its open count too (`packages/agent/src/agent/tools/canvas/marks.py`), and

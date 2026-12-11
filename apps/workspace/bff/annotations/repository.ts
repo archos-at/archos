@@ -137,7 +137,7 @@ export async function listDocumentAnnotations(
         )
       )
       .orderBy(asc(sql`${documentAnnotations.kind} = 'change'`), asc(documentAnnotations.number))
-      .limit(MAX_ANNOTATIONS_PER_DOCUMENT)
+      .limit(2 * MAX_ANNOTATIONS_PER_DOCUMENT)
   )
   return withThreads(organizationId, rows)
 }

@@ -14,6 +14,7 @@ import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
 import { isOpenItem } from '@/lib/annotations/types'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
+import { bestEffort } from '@/lib/best-effort'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { Document } from '@/lib/db/schema/documents'
@@ -374,18 +375,15 @@ export async function announceSettledVersions(
   }
 }
 
-export function announceChosenRevision(organizationId: string, newer: Document, olderId: string): Promise<void> {
-  return settleEffectsOf(organizationId, [newer]).then(
-    (effectsOf) =>
-      announceNewRevision({
-        organizationId,
-        actorUserId: newer.createdBy,
-        newerId: newer.id,
-        olderId,
-        audience: effectsOf(newer).revisionNotice,
-      }),
-    (error: unknown) => console.warn(`[revision-notify] could not announce the Fassung chosen at the upload of ${newer.id}:`, error)
-  )
+export async function announceChosenRevision(organizationId: string, newer: Document, olderId: string): Promise<void> {
+  const effectsOf = await bestEffort(`the upload batch of ${newer.id}`, () => settleEffectsOf(organizationId, [newer]))
+  await announceNewRevision({
+    organizationId,
+    actorUserId: newer.createdBy,
+    newerId: newer.id,
+    olderId,
+    audience: (effectsOf?.(newer) ?? DEFAULT_UPLOAD_BATCH_EFFECTS).revisionNotice,
+  })
 }
 
 async function settleEffectsOf(
