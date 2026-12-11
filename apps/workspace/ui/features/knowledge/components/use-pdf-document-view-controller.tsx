@@ -19,6 +19,7 @@ import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
+import { usePdfFocusFrame } from '../hooks/use-pdf-focus-frame'
 import { usePdfZoom } from '../hooks/use-pdf-zoom'
 
 import {
@@ -189,6 +190,16 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     maxZoomRef,
     setZoom,
     setPing,
+  })
+
+  usePdfFocusFrame({
+    focus,
+    ready: Boolean(doc) && defaultAspect !== null && targetWidth > 0,
+    scrollRef,
+    pageRefs,
+    zoomRef,
+    maxZoomRef,
+    setZoom,
   })
 
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''

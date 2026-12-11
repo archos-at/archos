@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import type { RoomFrame } from '@/lib/annotations/room-types'
@@ -10,6 +10,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { useDocumentReview, type ReviewRevision } from '../../hooks/use-document-review'
 import type { RoomTransport } from '../../hooks/use-document-room'
 import { DocumentReviewMode } from './document-review'
+import { useDraftWritten } from './thread-card/draft-written'
 import { REVIEW_TOASTER } from './review-toaster'
 import { useChatStore } from '@/features/chat/store'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -689,5 +690,24 @@ describe('opening the review reads the news about new marks', () => {
     )
     render(<Host />)
     await waitFor(() => expect(reads).toContainEqual({ resourceType: 'document', resourceId: 'doc_1', marksSet: true }))
+  })
+})
+
+describe('a draft the person has written in', () => {
+  it('tells the plan so, and stops telling it once the text is gone', async () => {
+    serve([])
+    const written = renderHook(() => useDraftWritten('doc_1'))
+    render(<Host />)
+    await screen.findByTestId('review-empty')
+    await userEvent.keyboard('c')
+    await waitFor(() => expect(screen.getByRole('application', { name: /Choose a spot/ })).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
+    const body = await screen.findByTestId('review-draft-body')
+    expect(written.result.current).toBe(false)
+
+    await userEvent.type(body, 'Kote')
+    await waitFor(() => expect(written.result.current).toBe(true))
+    await userEvent.clear(body)
+    await waitFor(() => expect(written.result.current).toBe(false))
   })
 })

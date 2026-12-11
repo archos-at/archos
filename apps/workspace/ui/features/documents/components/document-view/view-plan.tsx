@@ -135,6 +135,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     uncover,
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
+    answer: state.answer,
     drawing: state.drawing,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'

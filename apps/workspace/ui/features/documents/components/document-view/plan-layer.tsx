@@ -17,6 +17,8 @@ import { revealAbove, SHOWN_MEASURE_SELECTOR } from '../review/document-review/r
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
+import type { AnswerOnPlan } from '@/shared/cards/answer-places'
+import { AnswerPlacesLayer } from './plan-answer'
 import { PlanFrameLayer, type PlanFrame } from './plan-frame'
 
 export interface PlanLayerProps {
@@ -29,6 +31,7 @@ export interface PlanLayerProps {
   uncover?: () => void
   meetingBlock?: (annotation: AnnotationView) => ReactNode
   frame: PlanFrame
+  answer: AnswerOnPlan | null
   drawing: boolean
 }
 
@@ -45,7 +48,9 @@ function usePlanCard({ review, canPickAssignee, linkBase, meetingBlock }: PlanLa
   const { copyLink } = useCopyLink({ popoutHref: linkBase, documentId: review.documentId })
   const selected = review.annotations.find((annotation) => annotation.id === review.selectedId) ?? null
   return (placement: CardPlacement): JSX.Element | null => {
-    if (review.draft) return <DraftCard review={review} draft={review.draft} placement={placement} />
+    if (review.draft) {
+      return <DraftCard key={review.draft.answer?.messageId ?? 'draft'} review={review} draft={review.draft} placement={placement} />
+    }
     if (!selected) return null
     return (
       <ThreadCard
@@ -84,6 +89,7 @@ export function PlanPageLayer({
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined
         }
       />
+      <AnswerPlacesLayer page={page} answer={props.answer} />
       <InlineMarkPeek page={page} review={review} />
     </>
   )

@@ -41,6 +41,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
+  'lib/annotations/repository.ts#insertDocumentAnnotations':
+    "A writer's insert, its document already authorized by `createAnnotation`, re-reads under the document's lock only which Fassung is current (`requireStillCurrent`): no row leaves it, and a row it cannot find refuses the insert.",
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/files/adopt-stored.ts#housingOf':
@@ -164,6 +166,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The Anmerkungen of a document the service read through `getAccessibleDocument` first. The two ends of a carry it joins name another document's mark by id and number only, and the service shows them to a reader who may open that document (`linkedDocuments`).",
   'lib/annotations/repository.ts#listDocumentAnnotations|documentVersions':
     'The Fassung number each Anmerkung was set on, of that same document.',
+  'lib/annotations/answer-annotation-repository.ts#findAnswerAnnotation|documentAnnotations':
+    'The Anmerkung an answer was set as, on a document `answerAnnotationDraft` read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentAnnotations':
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':

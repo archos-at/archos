@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useRef, useState, type JSX } from 'react'
+import { useCallback, useMemo, useRef, useState, type JSX } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -9,8 +10,11 @@ import type { DraftMention } from '@/lib/mentions/mention-text'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import { askRegionOf } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
+import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
 import { BallLineView, type Side } from './ball-line'
+import { answerOutdated, answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
+import { useReportDraftWritten } from './draft-written'
 import { useShareMentioned } from './share-mentioned'
 import { ReviewCard, type CardPlacement } from './review-card'
 
@@ -31,9 +35,13 @@ export function DraftCard({
   const t = useTranslations(filesCopy)
   const [holder, setHolder] = useState<Side | null>(null)
   const [written, setWritten] = useState(Boolean(draft.body?.trim()))
+  const [edited, setEdited] = useState(false)
   const composer = useRef<ComposerHandle | null>(null)
   const share = useShareMentioned()
   const { piloti } = review
+  const answer = draft.answer ?? null
+  useReportDraftWritten(review.documentId, answer ? edited : written)
+  const given = draft.body?.trim() ?? ''
   const askAgent = piloti.available
     ? (body: string) => {
         const region = askRegionOf(draft)
@@ -41,10 +49,16 @@ export function DraftCard({
         else piloti.compose(region)
       }
     : undefined
-  const onDraftChange = useCallback(({ body, mentions }: { body: string; mentions: readonly DraftMention[] }) => {
-    setWritten(body.trim().length > 0)
-    setHolder(holderNamed(mentions))
-  }, [])
+  const onDraftChange = useCallback(
+    ({ body, mentions }: { body: string; mentions: readonly DraftMention[] }) => {
+      setWritten(body.trim().length > 0)
+      setEdited(body.trim() !== given)
+      setHolder(holderNamed(mentions))
+    },
+    [given]
+  )
+  const roundPeople = review.round.review?.people
+  const people = useMemo(() => peopleToMention(roundPeople ?? [], answer !== null), [answer, roundPeople])
   const raiser = review.me && !isGuestId(review.me) ? review.me : null
   const self = raiser ? { userId: raiser, name: review.room.self?.name ?? '' } : null
   return (
@@ -60,19 +74,33 @@ export function DraftCard({
           placeholder={t('review.composer.body')}
           submitLabel={t('review.composer.add')}
           onEscape={() => review.setDraft(null)}
+          describeFailure={(error) => {
+            const refusal = answer ? answerRefusalOf(error) : null
+            return refusal ? t(refusal) : null
+          }}
           onAskAgent={askAgent}
           documentId={review.documentId}
-          round={{ people: review.round.review?.people ?? [], namesAssignee: !holder }}
+          round={{ people, namesAssignee: !holder }}
           onSubmit={async (body, { mentions }) => {
-            const shownTo = await share.confirm(mentions, [])
-            const created = await review.create({
-              kind: 'defect',
-              body,
-              mentions,
-              assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
-              dueOn: null,
-              ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
-            })
+            const shownTo = answer ? [] : await share.confirm(mentions, [])
+            const created = await review
+              .create({
+                kind: 'defect',
+                body,
+                mentions,
+                assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
+                dueOn: null,
+                ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
+              })
+              .catch((error: unknown) => {
+                const set = answer ? answerSetBy(error) : null
+                if (answer && set) noteAnswerSet(answer.messageId, review.documentId, set)
+                if (!answer || !answerOutdated(error)) throw error
+                review.setDraft(null)
+                toast(t('review.answerDraft.versionChanged'))
+                return undefined
+              })
+            if (created && answer) noteAnswerSet(answer.messageId, review.documentId, { id: created.id, number: created.number })
             return created?.mentions
           }}
         />

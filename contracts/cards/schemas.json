@@ -2846,6 +2846,22 @@
           "title": "Page",
           "type": "integer"
         },
+        "revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The Fassung counted; absent means the Fassung current when the answer was given",
+          "title": "Revision Id"
+        },
         "rings": {
           "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
           "items": {

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AnnotationRequestError,
-  createAnnotation,
   createAnnotationBatch,
   decideSitePhotoProposal,
   deleteAnnotation,
@@ -15,13 +14,14 @@ import {
 import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
   isGhostMark,
-  REPLY_TAKEN_UP_REASON,
   type PersonKind,
   type AnnotationView,
   type MarkMention,
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
 import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
+import { createDraftedAnnotation } from '@/lib/annotations/answer-annotation-client'
+import { CONFLICTS_SAID_IN_PLACE } from '@/lib/annotations/answer-annotation-wire'
 import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
@@ -112,7 +112,7 @@ export function useDocumentReview(
         return await act()
       } catch (error) {
         if (error instanceof AnnotationRequestError && error.status === 409) {
-          if (error.reason !== REPLY_TAKEN_UP_REASON) setNotice('conflict')
+          if (!CONFLICTS_SAID_IN_PLACE.has(error.reason)) setNotice('conflict')
           void fetchList().catch(() => {})
         }
         throw error
@@ -189,7 +189,7 @@ export function useDocumentReview(
       if (!place) return null
       const { mentions, ...fields } = content
       const created = await guard(() =>
-        createAnnotation(documentId, { ...place, ...fields, ...(mentions && mentions.length > 0 ? { mentions } : {}) }, write)
+        createDraftedAnnotation(documentId, { ...place, ...fields, ...(mentions && mentions.length > 0 ? { mentions } : {}) }, write)
       )
       if (!replace(created, documentId)) return created
       setDraft(null)

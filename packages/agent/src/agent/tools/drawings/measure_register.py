@@ -306,7 +306,8 @@ async def _answered(arguments: DrawingMeasureInput) -> Answered:
         return Answered(text, status)
     record_lane_hit(loaded.file_name, detail=f"{arguments.operation} · p.{loaded.page}")
     if counted is not None and loaded.document_id:
-        note_count(loaded.document_id, loaded.file_name, counted)
+        ringed = note_count(loaded.document_id, loaded.file_name, counted, loaded.version_id)
+        text = f"{text}\n{ringed}" if ringed else text
     return Answered(text, status, loaded, measured)
 
 

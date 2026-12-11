@@ -125,6 +125,7 @@ export const common = {
     excerptSource: 'Source',
     energyClass: 'Energy efficiency class {rating}',
     placeLetter: 'Place {letter}, drawn on the page',
+    placeLetterOpen: 'Show place {letter} in the document',
     details: 'Details',
     figureLimit: 'Limit',
     caseNotApplies: 'does not apply',
