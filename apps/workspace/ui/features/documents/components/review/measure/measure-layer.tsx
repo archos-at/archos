@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/measure-mark-recipe'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { isMeasureShape, type PagePoint } from '@/lib/annotations/measure-shapes'
+import { isKeptMeasure, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
@@ -63,9 +63,6 @@ function labelPlace(points: readonly MeasureMarkPoint[], closed: boolean): Label
     ? { at: [at[0], at[1] - LABEL_GAP_PX], className: '-translate-y-full' }
     : { at: [at[0] + LABEL_GAP_PX, at[1]], className: 'translate-x-0' }
 }
-
-export const isKeptMeasure = (annotation: AnnotationView): boolean =>
-  isMeasureShape(annotation.shape) && (annotation.points?.length ?? 0) >= 2
 
 function keptValue(
   annotation: AnnotationView,

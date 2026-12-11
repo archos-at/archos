@@ -36,6 +36,7 @@ const ROOM_CARD_SPAN = ROOM_CARD_WIDTH + 16
 const LOUPE_PX = 96
 const LOUPE_ZOOM = 2
 const LOUPE_LIFT_PX = 88
+const LABEL_ABOVE_LOUPE_PX = -LOUPE_LIFT_PX - LOUPE_PX / 2 - 6
 
 type Size = { width: number; height: number }
 type RoomTape = Pick<SheetTape, 'load' | 'targetsOf'>
@@ -346,17 +347,21 @@ function SelectedRoom({
           {t('card.cornerHint')}
         </span>
       )}
+      {drag?.touch && <RoomLoupe layer={layer} at={drag.at} size={size} />}
       {drag && liveArea !== null && (
         <span
           role="status"
           data-testid="plan-room-live-area"
-          className={cn(measureLabelClass('paper', true), 'absolute z-40 -translate-x-1/2 tabular-nums')}
-          style={{ ...at(drag.at[0], drag.at[1]), marginTop: drag.touch ? -LOUPE_LIFT_PX - 28 : 14 }}
+          className={cn(
+            measureLabelClass('paper', true),
+            'absolute z-40 -translate-x-1/2 tabular-nums',
+            drag.touch && '-translate-y-full'
+          )}
+          style={{ ...at(drag.at[0], drag.at[1]), marginTop: drag.touch ? LABEL_ABOVE_LOUPE_PX : 14 }}
         >
           {`${MEASURE_PROVISIONAL_SIGN} ${areaText(liveArea, false)}`}
         </span>
       )}
-      {drag?.touch && <RoomLoupe layer={layer} at={drag.at} size={size} />}
       {cardBeside && !drag && (
         <RoomCardBeside room={room} page={page} index={index} rooms={rooms} size={size} />
       )}

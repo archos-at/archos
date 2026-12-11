@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { WORDS_FROM_PX } from '../../lib/revision-change-list'
@@ -55,7 +56,7 @@ describe('the index chip', () => {
     serve()
     render(view())
 
-    await waitFor(async () => expect(await chip()).toHaveTextContent('EG · Scale 1:100 · Index B·3 changes'))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('EG · Scale 1:100·Index B·3 changes'))
     expect(await chip()).toHaveAttribute('data-state', 'compared')
   })
 
@@ -66,19 +67,40 @@ describe('the index chip', () => {
     fireEvent.click(await chip())
 
     const panel = await screen.findByTestId('document-changes')
-    expect(within(panel).getByText('New in Index B')).toBeInTheDocument()
+    expect(within(panel).getByText('Index B · 3 changes')).toBeInTheDocument()
     expect(within(panel).getByText('compared with Index A')).toBeInTheDocument()
     const pages = within(panel).getAllByTestId('change-list-page')
     expect(pages.map((page) => page.dataset.page)).toEqual(['1', '2'])
     expect(within(pages[0]!).getAllByTestId('change-list-row').map((row) => row.textContent)).toEqual([
-      'Tür 80 → 90 cm',
-      'T30 → T90Fire safety',
+      '△Tür 80 → 90 cm',
+      '△T30 → T90Fire safety',
     ])
     expect(within(pages[1]!).getByTestId('change-list-row')).toHaveTextContent('Wand verschoben 12 cm')
+    expect(within(panel).queryByTestId('change-list-by-rule')).toBeNull()
 
     fireEvent.click(within(pages[1]!).getByTestId('change-list-row'))
     expect(await within(panel).findByTestId('change-card')).toBeInTheDocument()
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'none', from: 'list', list_from: 'chip' }])
+  })
+
+  it('says once, at the list\'s foot, that changes were named without the model step, and not on each row', async () => {
+    serve({
+      changes: changesResponse(
+        [comparisonRow(1)],
+        [
+          changeRow('chg-door'),
+          changeRow('chg-lines', { foundAt: 1, kind: 'added', words: 'Linien neu', figures: [] }),
+          changeRow('chg-hatch', { foundAt: 2, kind: 'removed', words: 'Schraffur entfallen', figures: [] }),
+        ]
+      ),
+    })
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
+    fireEvent.click(await chip())
+
+    const panel = await screen.findByTestId('document-changes')
+    expect(within(panel).getAllByTestId('change-list-by-rule').map((note) => note.textContent)).toEqual([`without ${PRODUCT_NAME} assessment`])
+    for (const row of within(panel).getAllByTestId('change-list-row')) expect(row).not.toHaveTextContent('assessment')
   })
 })
 
@@ -193,12 +215,16 @@ describe('stepping back and the one panel', () => {
     expect(screen.getByTestId('change-card')).toBeInTheDocument()
   })
 
-  it('opens the list from Details in its place, and Details again closes the list', async () => {
+  it('opens the list from Details in its place, from one row in the chip\'s words, and Details again closes the list', async () => {
     serve()
     render(view())
     await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
     openDetails()
-    fireEvent.click(within(await screen.findByTestId('document-changes-row')).getByRole('button'))
+    const row = await screen.findByTestId('document-changes-row')
+    expect(row.tagName).toBe('BUTTON')
+    expect(row).toHaveTextContent('△Index B · 3 changes')
+    expect(row.querySelector('.truncate')).toBeNull()
+    fireEvent.click(row)
 
     expect(await screen.findByTestId('document-changes')).toBeInTheDocument()
     expect(screen.queryByTestId('document-details')).toBeNull()

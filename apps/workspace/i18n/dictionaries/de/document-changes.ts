@@ -9,17 +9,18 @@ export const documentChanges: typeof en.documentChanges = {
     pending: 'wird verglichen …',
     notCompared: 'nicht verglichen',
     newer: '{name} ist neuer',
+    newerPlain: 'neuere Fassung vorhanden',
     openList: 'Zeigen, was sich geändert hat',
     openNewer: 'Die neuere Fassung öffnen',
   },
   list: {
-    title: 'Neu in {name}',
     titlePlain: 'Änderungen',
     comparedWith: 'verglichen mit {name}',
     comparedWithPlain: 'verglichen mit der vorigen Fassung',
     close: 'Änderungen schließen',
     page: 'Seite {page}',
     fireRating: 'Brandschutz',
+    byRule: 'ohne {productName}-Auswertung',
     none: 'Keine Änderung gegenüber {name} gefunden',
     nonePlain: 'Keine Änderung gegenüber der vorigen Fassung gefunden',
     titleBlockOnly: 'Nur das Schriftfeld geändert: Index {before} → {after}',
@@ -46,6 +47,7 @@ export const documentChanges: typeof en.documentChanges = {
     short: '△',
     words: '△ {words}',
     fireRating: 'Brandschutz: {words}',
+    fold: '{count, plural, one {# Änderung hier} other {# Änderungen hier}}: {words}',
   },
   card: {
     before: 'Vorher · {name}',
@@ -75,8 +77,5 @@ export const documentChanges: typeof en.documentChanges = {
     yes: 'Ja',
     no: 'Nein',
     failed: 'Konnte nicht gespeichert werden. Bitte erneut versuchen.',
-  },
-  details: {
-    row: 'Änderungen',
   },
 }

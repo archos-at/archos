@@ -7,17 +7,18 @@ export const documentChanges = {
     pending: 'comparing …',
     notCompared: 'not compared',
     newer: '{name} is newer',
+    newerPlain: 'newer revision available',
     openList: 'Show what changed',
     openNewer: 'Open the newer revision',
   },
   list: {
-    title: 'New in {name}',
     titlePlain: 'What changed',
     comparedWith: 'compared with {name}',
     comparedWithPlain: 'compared with the previous revision',
     close: 'Close the changes',
     page: 'Page {page}',
     fireRating: 'Fire safety',
+    byRule: 'without {productName} assessment',
     none: 'No change found against {name}',
     nonePlain: 'No change found against the previous revision',
     titleBlockOnly: 'Only the title block changed: index {before} → {after}',
@@ -43,6 +44,7 @@ export const documentChanges = {
     short: '△',
     words: '△ {words}',
     fireRating: 'Fire safety: {words}',
+    fold: '{count, plural, one {# change here} other {# changes here}}: {words}',
   },
   card: {
     before: 'Before · {name}',
@@ -72,8 +74,5 @@ export const documentChanges = {
     yes: 'Yes',
     no: 'No',
     failed: 'Could not be saved. Please try again.',
-  },
-  details: {
-    row: 'Changes',
   },
 }

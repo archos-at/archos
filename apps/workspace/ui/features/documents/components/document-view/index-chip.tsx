@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { revisionName, type ChangePage } from '../../lib/revision-change-list'
-import { indexOf, useComparedNames, useRevisionWords } from './revision-names'
+import { indexOf, useComparedNames, useNewerIndex, useRevisionWords } from './revision-names'
 import type { PlanChanges } from './use-plan-changes'
 
 const CHIP =
@@ -18,7 +18,7 @@ const comparedScale = (pages: readonly ChangePage[]): string | null => {
   return scale ? `1:${scale}` : null
 }
 
-/** The plan's sheet, scale and Index at its top left; on the newest Fassung what it changed, on an older one that a newer exists. */
+/** The plan's sheet, scale and Index at its top left, then what changed or that a newer exists; the Index never shortens. */
 export function IndexChip({
   file,
   review,
@@ -35,6 +35,8 @@ export function IndexChip({
   const facts = file.revisionFacts ?? null
   const nameOf = useRevisionWords()
   const compared = useComparedNames({ file, review, changes })
+  const replacedBy = file.revision?.supersededBy ?? null
+  const newerIndex = useNewerIndex(replacedBy?.id ?? null)
 
   const shownIndex = revisions.isCurrent
     ? (indexOf(revisions.shown) ?? facts?.revision ?? changes.summary.declared.after)
@@ -42,22 +44,21 @@ export function IndexChip({
   const shown = revisions.isCurrent ? compared.newer : nameOf(revisionName(shownIndex, revisions.shown?.number))
   const sheet = facts?.title ?? facts?.documentNumber ?? null
   const scale = facts?.scale ?? comparedScale(changes.pages)
-  const lead = [sheet, scale && t('chip.scale', { scale }), shown].filter(Boolean).join(' · ')
+  const lead = [sheet, scale && t('chip.scale', { scale })].filter(Boolean).join(' · ')
 
-  const replacedBy = file.revision?.supersededBy ?? null
   if (replacedBy || !revisions.isCurrent) {
     const newer = replacedBy
-      ? replacedBy.filename
+      ? nameOf(revisionName(newerIndex, null))
       : nameOf(revisionName(indexOf(revisions.current), revisions.current?.number))
     const open = replacedBy ? (onOpenDocument ? () => onOpenDocument(replacedBy.id) : null) : revisions.backToCurrent
-    const words = newer ? t('chip.newer', { name: newer }) : null
     return (
       <ChipFace
         lead={lead}
-        tail={words}
+        index={shown}
+        tail={newer ? t('chip.newer', { name: newer }) : t('chip.newerPlain')}
         state="older"
         label={t('chip.openNewer')}
-        onPress={open && words ? open : null}
+        onPress={open}
         attr="document-index-chip-newer"
       />
     )
@@ -76,6 +77,7 @@ export function IndexChip({
   return (
     <ChipFace
       lead={lead}
+      index={shown}
       tail={tail}
       state={summary.state}
       label={changes.open ? t('list.close') : t('chip.openList')}
@@ -86,8 +88,17 @@ export function IndexChip({
   )
 }
 
+function Dot({ className }: { className?: string }): JSX.Element {
+  return (
+    <span aria-hidden className={cn('text-muted-foreground', className)}>
+      ·
+    </span>
+  )
+}
+
 function ChipFace({
   lead,
+  index,
   tail,
   state,
   label,
@@ -96,6 +107,7 @@ function ChipFace({
   attr,
 }: {
   lead: string
+  index: string | null
   tail: string | null
   state: string
   label: string
@@ -103,16 +115,24 @@ function ChipFace({
   onPress: (() => void) | null
   attr: string
 }): JSX.Element | null {
-  if (!lead && !tail) return null
+  if (!lead && !index && !tail) return null
   const words = (
     <>
-      {lead && <span className="min-w-0 truncate">{lead}</span>}
-      {lead && tail && (
-        <span aria-hidden className="text-muted-foreground">
-          ·
+      {lead && (
+        <>
+          <span className="min-w-0 shrink-[100] truncate @max-sm:sr-only" data-testid="document-index-chip-sheet">
+            {lead}
+          </span>
+          {(index || tail) && <Dot className="@max-sm:hidden" />}
+        </>
+      )}
+      {index && (
+        <span className="shrink-0" data-testid="document-index-chip-index">
+          {index}
         </span>
       )}
-      {tail && <span className={cn('shrink-0', onPress && 'font-medium')}>{tail}</span>}
+      {index && tail && <Dot />}
+      {tail && <span className={cn('min-w-0 truncate', onPress && 'font-medium')}>{tail}</span>}
     </>
   )
   if (!onPress) {

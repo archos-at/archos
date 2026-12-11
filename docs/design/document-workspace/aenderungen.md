@@ -42,7 +42,12 @@ and its Index.
 - On the newest Fassung with changes, its Index part reads „Index B ·
   3 Änderungen“.
 - On an older Fassung: „Index A · Index B ist neuer“, and a click opens the
-  newer one.
+  newer one. When the newer one is another document, its Index is read from
+  that document's title block, never its file name; where none was read:
+  „Index A · neuere Fassung vorhanden“.
+- The Index never shortens. The sheet and scale give way first, and on a view
+  narrower than 24rem they are left to the screen reader, so the chip holds
+  its Index from a 280 px sidebar.
 - On a scan or an image: „Index B · nicht verglichen“.
 - While the comparison runs: „Index B · wird verglichen …“.
 
@@ -62,6 +67,13 @@ from the bottom when narrow):
 
 - One row per change, in reading order (page, then top to bottom, left to
   right), each a triangle and its words. No numbers.
+- When the fixed rule worded a change where step 5 wants the decision
+  model's noun (linework without a printed value), the list's foot says once
+  that the model step was left out: „ohne {productName}-Auswertung“, as when
+  the budget is spent. The rows do not repeat it.
+- Details lists the changes as one row in the chip's own words, „△ Index C ·
+  4 Änderungen“, never shortened; the whole row opens the list in Details'
+  place.
 - A fire-rating change carries the red word „Brandschutz“. Level and dimension
   guards are stored and said in the words, without red.
 - Sheets that came or went in a set: „Blatt neu: A-103“, „Blatt entfallen:
@@ -89,6 +101,21 @@ Each change is marked on the plan where it lies, in two steps:
    label in words, „△ Tür 80 → 90 cm“. At sheet zoom the label shrinks to „△“,
    and resting the pointer on it says the words. A Brandschutz change is the
    only red one.
+
+   A label stands beside its patch, above it first, where it covers no other
+   label, no pin and no other patch's middle; on a touch screen it keeps a
+   finger's 44 px from each. Words that find no such place say „△“. Changes
+   too close for even that share one „△“, drawn as a small stack, which lists
+   each in words („3 Änderungen hier“); a press on one opens it. On a touch
+   screen a „△“ that takes in a neighbour stays inside the finger's room kept
+   for the label it replaced. A change with no free place and no „△“ within a
+   fold's reach keeps only its patch and its words on rest; it is never
+   labelled over a pin, off the page or in a „△“ far from it. A press on a
+   label opens the change it names, never a neighbour. Across a zoom a label
+   keeps its place while that place is free and of the kind the zoom asks for:
+   zooming in gives a „△“ its words again where they find room. A folded change
+   takes its own label again only with room to spare, so labels do not hop
+   between the two.
 2. **The change itself**, after a click on a patch or a row: the older
    Fassung's ink inside the box is drawn dashed and faint in place, over the
    newer one, so the door that was 80 cm shows where it was. The change card
@@ -307,6 +334,7 @@ the score `revision-verdict-agreed` when a person settles a carried Anmerkung.
 | Same-name re-upload | this version against the version before; carry in place |
 | The link question answered „Nein“ | the line goes and is not asked again for that pair; the upload dialog and Details still link |
 | A change too small to read at sheet zoom | its patch stays at least 12 px with the label „△“ |
+| Changes closer than a finger at sheet zoom, or a pin beside them | one „△“ for all of them, clear of the pin, listing each in words; a press on one opens it |
 | The same file uploaded twice | „Keine Änderung gegenüber Index B gefunden“ |
 | A link taken back | the comparison is hidden; carried Anmerkungen stay where they are, each with undo |
 | The older Fassung archived or purged | no list; the reason said |

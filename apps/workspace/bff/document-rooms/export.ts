@@ -115,7 +115,7 @@ export function roomListTotals(list: RoomList, copy: RoomListCopy): Cell[][] {
   const without = roomTotals(list.pages).withoutArea
   const note = (text: string) => COLUMNS.map((column) => (column.key === 'name' ? text : null))
   return [
-    sumRow(inSum, interpolate(copy.total, { count: inSum.length })),
+    ...(inSum.length > 0 ? [sumRow(inSum, interpolate(copy.total, { count: inSum.length }))] : []),
     ...(outside.length > 0 ? [sumRow(outside, interpolate(copy.outdoorTotal, { count: outside.length }))] : []),
     ...(without > 0 ? [note(interpolate(copy.withoutArea, { count: without }))] : []),
   ]

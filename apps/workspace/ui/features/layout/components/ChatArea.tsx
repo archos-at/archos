@@ -50,7 +50,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
         <div
           ref={controller.scrollContainerRef}
           onScroll={controller.handleScroll}
-          className="scrollbar-hide flex flex-1 flex-col overflow-y-auto overscroll-contain"
+          className="scrollbar-hide flex flex-1 flex-col overflow-y-auto overscroll-contain scroll-pb-[calc(var(--composer-h,11rem)+1.5rem)]"
           role="region"
           tabIndex={0}
           aria-label={controller.t('chatArea.ariaMessages')}

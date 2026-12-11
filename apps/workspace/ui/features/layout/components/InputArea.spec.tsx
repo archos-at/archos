@@ -300,6 +300,17 @@ describe('InputArea', () => {
     expect(card()).toHaveClass('transition-[outline-color,box-shadow]', 'duration-quick', 'motion-reduce:transition-none')
   })
 
+  test('fits a chat column narrower than its actions, as beside a document on a tablet: they wrap, and Send stays last and whole', () => {
+    render(<InputArea isAuthenticated={true} />)
+    const actions = screen.getByTestId('composer-actions')
+    expect(actions).toHaveClass('flex-wrap', 'min-w-0', 'justify-end')
+    expect(actions).not.toHaveClass('shrink-0')
+
+    const send = screen.getByRole('button', { name: /send message/i })
+    expect(actions.lastElementChild).toBe(send)
+    expect(send).toHaveClass('shrink-0')
+  })
+
   test('does not render the Auto mode selector button', () => {
     render(<InputArea isAuthenticated={true} />)
 

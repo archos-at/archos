@@ -175,7 +175,7 @@ function usePaperDrag(
       const target = event.target
       if (!(target instanceof Element)) return
       const pressable = target.closest(PRESSES)
-      if (pressable && !pressable.hasAttribute('data-frame-through')) return
+      if (pressable && sheet.contains(pressable) && !pressable.hasAttribute('data-frame-through')) return
       if (overText && target.closest('[data-testid="pdf-text-layer"] span')) return
       const start = pointIn(surface, event)
       if (!start) return
@@ -270,7 +270,8 @@ function useSheetSize(layer: RefObject<HTMLDivElement | null>): Size {
     const node = layer.current
     if (!node) return
     const measure = () => {
-      const { width, height } = node.getBoundingClientRect()
+      const width = node.offsetWidth
+      const height = node.offsetHeight
       setSize((current) => (current.width === width && current.height === height ? current : { width, height }))
     }
     measure()

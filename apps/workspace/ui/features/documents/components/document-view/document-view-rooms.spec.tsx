@@ -30,13 +30,14 @@ const DRAWING = { ...mockFile, contentTypes: ['drawing'] }
 const roomsAsked = (asked: string[], page: number, documentId = 'doc-1') =>
   asked.filter((url) => url.includes(`/documents/${documentId}/rooms?page=${page}`)).length
 
-function serve(pages: RoomPageView[] = [read([KITCHEN, LIVING])]): string[] {
+function serve(pages: RoomPageView[] = [read([KITCHEN, LIVING])], tableHeld?: Promise<unknown>): string[] {
   const asked: string[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     asked.push(url)
     if (url.includes('/calibrations'))
       return json({ calibrations: [], nextCursor: null, versionId: 'ver-1', canCalibrate: true })
+    if (url.includes('/rooms?limit=')) await tableHeld
     if (url.includes('/rooms'))
       return json({
         versionId: 'ver-1',
@@ -112,6 +113,86 @@ describe('the rooms in the document view', () => {
 
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(screen.queryByTestId('plan-room-card')).toBeNull()
+  })
+
+  it('opens the table from „All rooms“ on a card with the card’s own row in view and in focus once it has loaded, not Details’ close', async () => {
+    const scrolled: Element[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function seen(this: Element) {
+      scrolled.push(this)
+    })
+    const gate: { open?: () => void } = {}
+    serve(
+      undefined,
+      new Promise<void>((resolve) => {
+        gate.open = () => resolve()
+      })
+    )
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    const sheet = await roomsSheet()
+    const livingAt = { ...KITCHEN_AT, clientX: 700, clientY: 300 }
+    await waitFor(
+      () => {
+        fireEvent.pointerDown(sheet, livingAt)
+        fireEvent.click(sheet, livingAt)
+        expect(screen.getByTestId('plan-room-card')).toHaveTextContent('Wohnen')
+      },
+      { timeout: 3000 }
+    )
+
+    fireEvent.click(within(screen.getByTestId('plan-room-card')).getByRole('button', { name: 'All rooms' }))
+    const table = await within(await screen.findByTestId('document-details')).findByTestId('rooms-table')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(scrolled.filter((element) => table.contains(element))).toEqual([])
+    expect(table.contains(document.activeElement)).toBe(false)
+
+    gate.open?.()
+    await waitFor(() => {
+      const living = within(table)
+        .getAllByTestId('rooms-table-row')
+        .find((row) => row.textContent?.includes('Wohnen'))
+      expect(document.activeElement).toBe(living)
+      expect(scrolled).toContain(living)
+    })
+  })
+
+  it('leaves the focus where the reader moved it while the table loads, and lands nowhere', async () => {
+    const scrolled: Element[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function seen(this: Element) {
+      scrolled.push(this)
+    })
+    const gate: { open?: () => void } = {}
+    serve(
+      undefined,
+      new Promise<void>((resolve) => {
+        gate.open = () => resolve()
+      })
+    )
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    const sheet = await roomsSheet()
+    const livingAt = { ...KITCHEN_AT, clientX: 700, clientY: 300 }
+    await waitFor(
+      () => {
+        fireEvent.pointerDown(sheet, livingAt)
+        fireEvent.click(sheet, livingAt)
+        expect(screen.getByTestId('plan-room-card')).toHaveTextContent('Wohnen')
+      },
+      { timeout: 3000 }
+    )
+    fireEvent.click(within(screen.getByTestId('plan-room-card')).getByRole('button', { name: 'All rooms' }))
+    const table = await within(await screen.findByTestId('document-details')).findByTestId('rooms-table')
+
+    const composer = document.createElement('textarea')
+    document.body.append(composer)
+    try {
+      composer.focus()
+      fireEvent.focusIn(composer)
+      gate.open?.()
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(document.activeElement).toBe(composer)
+      expect(scrolled.filter((element) => table.contains(element))).toEqual([])
+    } finally {
+      composer.remove()
+    }
   })
 
   it('reads no rooms on a PDF that holds no drawing, though the reader may measure', async () => {

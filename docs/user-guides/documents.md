@@ -831,14 +831,19 @@ read for rooms even if it holds only text. Rest the pointer on a room and its na
 tablet or phone, a tap) opens the room's card and shows its corners; on a narrow
 view the card rises from the bottom of the document, inside it. Whoever may edit
 the document drags a corner to where the wall really is, or moves it with the
-arrow keys and Enter: the area follows while the corner moves, everyone sees the
+arrow keys and Enter: the area follows while the corner moves (under a finger,
+above the loupe that shows the corner), everyone sees the
 corrected room, and the card says who corrected it, with „Rückgängig“. When the
 room's printed stamp disagrees with the area, the card says so in plain ink:
 „Stempel 24,10 m² · weicht ab“. „Wie gemessen“ shows the range, the scale and
 where the outline came from. „Alle Räume“ on the card, and „Räume“ in Details,
-open the table of every room read; the count and the Summe cover every page read,
+open the table of every room read; from a card the table opens at that room's
+row, in view and in focus. The count and the Summe cover every page read,
 not only those listed (balconies and terraces apart, as Außenflächen, not in the
-sum), and follow a correction at once. A page whose scale changed since it was
+sum), and follow a correction at once. When the Summe leaves rooms out, because they
+have no area or their page's scale changed since it was read, it says how many
+it adds („Summe aus 12 Räumen“); a balcony does not count as one left out. When no room has an area there is no Summe, in the view or in the
+Excel list, only „15 Räume ohne Fläche“. A page whose scale changed since it was
 read keeps its rooms in the count but leaves their areas out of the Summe until
 it is read again, which happens when it next comes into view. Rooms are read
 from the page the plan shows once it has drawn its pages, so a link to a page
@@ -912,11 +917,21 @@ the earlier one, or the comparison has not come after a few minutes, it says
 „nicht verglichen“; the list then says why, page by page, and says „Keine
 Änderung“ only when every page was compared. Pressing the chip opens the change
 list, and pressing it again closes it and leaves the keyboard focus on the chip. On an older Fassung it says the newer one
-exists, „Index A · Index B ist neuer“, and opens that one.
+exists, „Index A · Index B ist neuer“, and opens that one; when the newer one is
+another document whose Index was not read, „Index A · neuere Fassung
+vorhanden“. The Index is never shortened: on a narrow view the sheet and scale
+make room for it.
 
 Each change stands on the plan as a soft patch over its place, with a small dark
 label: the change in words („△ Tür 80 → 90 cm“) when the sheet is drawn large
-enough, „△“ at sheet zoom, where pointing at one shows its words. The patches are ink, and red only for a change to a
+enough, „△“ at sheet zoom, where pointing at one shows its words. A label never
+covers another label, a pin or the middle of another change's patch, and
+pressing a label opens the change it names. Where changes lie too close to label
+apart (on a tablet, closer than a finger), one „△“ stands for them all; pressing
+it lists each in words, and pressing one opens it. A change with no free place
+beside it and no „△“ close by keeps only its patch, whose words show when you
+point at it, and it stays in the list. A label keeps its place across a zoom
+while that place stays free, and zooming in brings its words back. The patches are ink, and red only for a change to a
 fire rating (Brandschutz). Pressing one opens it and draws, dashed and faint,
 what stood there before. The marks show on the newest Fassung only, until the
 next one arrives, and they take no click while a tool is in hand; a drag that
@@ -924,9 +939,12 @@ starts on one draws a frame as anywhere on the paper. A page where
 more than 15 % of the sheet changed shows none: it says how much changed and that
 it is too much to tell a change from a new drawing.
 
-**The change list** („Neu in Index B · verglichen mit Index A“) takes the place
-of Details, from the chip or from the „Änderungen“ row in Details. It lists
-every change page by page, in words; pressing one shows it on the plan and opens
+**The change list** („Index B · 3 Änderungen · verglichen mit Index A“) takes
+the place of Details, from the chip or from the one row in Details that says the
+same as the chip („△ Index B · 3 Änderungen“). It lists every change page by
+page, each a „△“ and its words, named by the room nearest it („Bad: 2,30, war
+1,20“). When ARCHOS named a change by rule, without its look at the two crops,
+the list's foot says so once: „ohne ARCHOS-Auswertung“. Pressing one shows it on the plan and opens
 its card under it: the place before and after, side by side („Vorher · Index A“,
 „Nachher · Index B“), and the next step. When an open Anmerkung asked about that
 place, the card names it („Bei Nr. 7 „Tür prüfen““) and offers „Nr. 7

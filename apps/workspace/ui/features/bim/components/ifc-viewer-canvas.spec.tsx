@@ -4,7 +4,7 @@ import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Measurement } from '../lib/viewer-measure'
-import { SELECTION_INK } from '../lib/viewer-scene'
+import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
   sectionPlane?: {
@@ -696,5 +696,36 @@ describe('the selected element', () => {
   it('is drawn in neutral ink, never the renderer blue', async () => {
     await mountLoaded()
     expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.light, overlayLine: [0, 0, 0, 1] })
+  })
+
+  it('gets its fill and outline again in the new theme when the page switches to dark', async () => {
+    const pageWatchers: (() => void)[] = []
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe(target: Node): void {
+          if (target === document.documentElement) pageWatchers.push(() => this.callback())
+        }
+        disconnect(): void {}
+        takeRecords(): [] {
+          return []
+        }
+      }
+    )
+    await mountLoaded()
+    expect(overlayThemes.at(-1)).toMatchObject({ selectionOutline: pageInk('light') })
+    expect(pageWatchers.length).toBeGreaterThan(0)
+
+    document.documentElement.classList.add('dark')
+    try {
+      for (const deliver of pageWatchers) deliver()
+      expect(overlayThemes.at(-1)).toMatchObject({
+        selection: SELECTION_INK.dark,
+        selectionOutline: pageInk('dark'),
+      })
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
   })
 })

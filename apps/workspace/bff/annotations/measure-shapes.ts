@@ -22,6 +22,9 @@ const share = z.number().finite().min(0).max(1)
 export const pagePointSchema = z.tuple([share, share])
 export type PagePoint = z.infer<typeof pagePointSchema>
 
+export const isKeptMeasure = (mark: { shape: string; points?: readonly PagePoint[] | null }): boolean =>
+  isMeasureShape(mark.shape) && (mark.points?.length ?? 0) >= 2
+
 export const measurePointsSchema = z.array(pagePointSchema).min(2).max(MAX_MEASURE_POINTS)
 
 export function pointsProblem(shape: string, points: readonly PagePoint[] | null | undefined): string | null {
