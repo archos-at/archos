@@ -98,6 +98,66 @@ describe('file-preview-store', () => {
     expect(useFilePreviewStore.getState().file).toBeNull()
   })
 
+  it('keeps the place the agent pointed at when a parked file is shown', () => {
+    const target = { fileId: 'doc-1', page: 2, passage: null, regions: null, key: 'k1' }
+    useFilePreviewStore.getState().open(FILE, 'peek')
+    useFilePreviewStore.getState().setViewerTarget(target)
+    useFilePreviewStore.getState().hide()
+
+    useFilePreviewStore.getState().reveal({})
+
+    expect(useFilePreviewStore.getState().viewerTarget).toEqual(target)
+  })
+
+  it.each([
+    ['open', () => useFilePreviewStore.getState().open(FILE, 'modal')],
+    ['peek', () => useFilePreviewStore.getState().peek()],
+    ['expand', () => useFilePreviewStore.getState().expand()],
+  ])('lets a shown file drop the chat’s subject again once %s takes it elsewhere', (_name, act) => {
+    useFilePreviewStore.getState().open(FILE, 'peek')
+    useFilePreviewStore.getState().hide()
+    useFilePreviewStore.getState().reveal({})
+
+    act()
+
+    expect(useFilePreviewStore.getState().keepsSubject).toBe(false)
+  })
+
+  describe('a deleted file leaves the chat too', () => {
+    const subject = { resourceType: 'document' as const, resourceId: 'doc-1', filename: 'plan.pdf' }
+
+    it('drops a parked file and the subject that names it', () => {
+      useFilePreviewStore.getState().open(FILE, 'peek')
+      useChatStore.setState({ composerSubject: subject })
+      useFilePreviewStore.getState().hide()
+
+      useFilePreviewStore.getState().drop('doc-1')
+
+      expect(useFilePreviewStore.getState().file).toBeNull()
+      expect(useChatStore.getState().composerSubject).toBeNull()
+    })
+
+    it('drops the subject of a file shown in the Ablage, though showing it kept the subject', () => {
+      useFilePreviewStore.getState().open(FILE, 'peek')
+      useChatStore.setState({ composerSubject: subject })
+      useFilePreviewStore.getState().hide()
+      useFilePreviewStore.getState().reveal({})
+
+      useFilePreviewStore.getState().drop('doc-1')
+
+      expect(useFilePreviewStore.getState().file).toBeNull()
+      expect(useChatStore.getState().composerSubject).toBeNull()
+    })
+
+    it('leaves a different file open', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal')
+
+      useFilePreviewStore.getState().drop('doc-other')
+
+      expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
+    })
+  })
+
   it('hide does not clear a subject that is a different file', () => {
     const other = {
       resourceType: 'document' as const,

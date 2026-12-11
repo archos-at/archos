@@ -127,6 +127,7 @@ interface FilePreviewState {
   expand: () => void
   hide: () => void
   close: () => void
+  drop: (fileId: string) => void
   beginHandoff: () => void
   endHandoff: () => void
   setPeekWidth: (width: number) => void
@@ -188,6 +189,15 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     const { file, keepsSubject } = get()
     set({ file: null, hidden: false, mode: 'modal', handoff: false, keepsSubject: false, viewerTarget: null })
     if (!keepsSubject) clearMatchingComposerSubject(file)
+  },
+
+  drop: (fileId) => {
+    const held = get().file
+    if (held?.id === fileId) {
+      set({ file: null, hidden: false, mode: 'modal', handoff: false, keepsSubject: false, viewerTarget: null })
+    }
+    const chat = useChatStore.getState()
+    if (chat.composerSubject?.resourceId === fileId) chat.setComposerSubject(null)
   },
 
   setPeekWidth: (width) => {

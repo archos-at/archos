@@ -1,4 +1,4 @@
-import { cleanup as cleanupBar, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { I18nProvider } from '@/i18n'
@@ -167,12 +167,13 @@ describe('ComposerSubjectBar on one line', () => {
     vi.unstubAllGlobals()
   })
 
-  test('links a project file to the Ablage, and a file from another shelf nowhere', async () => {
+  test('links a project file to the Ablage', async () => {
     renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100', shelf: 'project' })
     const projectBar = await screen.findByTestId('composer-subject-bar')
     expect(within(projectBar).getByRole('link')).toHaveAttribute('href', '/app/projects/proj-1/files?doc=doc-aufsicht')
-    cleanupBar()
+  })
 
+  test('links a file from the office shelf nowhere, since the project’s Ablage does not hold it', async () => {
     renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: 'Aufsicht 1:100', shelf: 'office_shelf' })
     const shelfBar = await screen.findByTestId('composer-subject-bar')
     expect(within(shelfBar).getByTitle('Aufsicht 1:100')).toBeInTheDocument()

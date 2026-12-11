@@ -22,7 +22,7 @@ function closeAfterLink(search: string): void {
   currentSearch = search
   const { rerender } = renderHook(
     ({ openId }: { openId: string | null }) =>
-      useDocParamSync({ openId, files: [FILE], onUrlOpen: vi.fn(), onUrlClose: vi.fn() }),
+      useDocParamSync({ openId, parkedId: null, files: [FILE], onUrlOpen: vi.fn(), onUrlShow: vi.fn(), onUrlClose: vi.fn() }),
     { initialProps: { openId: 'd1' as string | null } }
   )
   rerender({ openId: null })
@@ -95,7 +95,7 @@ describe('a document a chat holds parked', () => {
   it('leaves a document already shown alone', () => {
     currentSearch = 'doc=d1'
     const onUrlShow = vi.fn()
-    renderHook(() => useDocParamSync({ openId: 'd1', files: [FILE], onUrlOpen: vi.fn(), onUrlShow, onUrlClose: vi.fn() }))
+    renderHook(() => useDocParamSync({ openId: 'd1', parkedId: null, files: [FILE], onUrlOpen: vi.fn(), onUrlShow, onUrlClose: vi.fn() }))
 
     expect(onUrlShow).not.toHaveBeenCalled()
   })

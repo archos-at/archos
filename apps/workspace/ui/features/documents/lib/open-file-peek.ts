@@ -20,7 +20,7 @@ const ensureCloseClearsSubject = (): void => {
   if (unsubscribe) return
   unsubscribe = useFilePreviewStore.subscribe((state, previous) => {
     if (!boundSubjectId) return
-    const closed = previous.file != null && state.file == null
+    const closed = previous.file != null && state.file == null && !previous.keepsSubject
     if (closed) clearBoundSubject()
   })
 }

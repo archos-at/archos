@@ -39,10 +39,12 @@ export function usePreviewChannel(
   const projectName = shelf.preview.kind === 'store' ? shelf.preview.projectName : undefined
 
   const context = useCallback(
-    () => ({
+    (): FilePreviewContext => ({
       projectId: shelf.projectId ?? undefined,
       projectName,
       scope: shelf.documentScope,
+      shelf: shelf.source === 'project' ? 'project' : shelf.source === 'office' ? 'office_shelf' : null,
+      canManage: shelf.canManage,
       canCollaborate: shelf.canCollaborate,
       showModels: shelf.showModels,
       lifecyclePermissions: shelf.lifecyclePermissions,
@@ -58,9 +60,11 @@ export function usePreviewChannel(
         setDialogHeld(file)
         return
       }
-      useFilePreviewStore.getState().open(file, 'modal', context())
+      const store = useFilePreviewStore.getState()
+      if (store.file?.id === file.id && storeParked) store.reveal(context())
+      else store.open(file, 'modal', context())
     },
-    [viaStore, context]
+    [viaStore, storeParked, context]
   )
 
   const show = useCallback(() => {
@@ -71,6 +75,14 @@ export function usePreviewChannel(
     if (viaStore) useFilePreviewStore.getState().close()
     else setDialogHeld(null)
   }, [viaStore])
+
+  const drop = useCallback(
+    (fileId: string) => {
+      if (viaStore) useFilePreviewStore.getState().drop(fileId)
+      else setDialogHeld((held) => (held?.id === fileId ? null : held))
+    },
+    [viaStore]
+  )
 
   useEffect(() => {
     if (viaStore) return
@@ -99,22 +111,22 @@ export function usePreviewChannel(
     if (patch) store.patchFile(patch)
   }, [viaStore, files])
 
-  return { openId, parkedId, open, show, close, dialogFile, patchHeld }
+  return { openId, parkedId, open, show, close, drop, dialogFile, patchHeld }
 }
 
 export function useDocParamSync({
   openId,
-  parkedId = null,
+  parkedId,
   files,
   onUrlOpen,
-  onUrlShow = () => undefined,
+  onUrlShow,
   onUrlClose,
 }: {
   openId: string | null
-  parkedId?: string | null
+  parkedId: string | null
   files: readonly FileItem[]
   onUrlOpen: (id: string) => void
-  onUrlShow?: () => void
+  onUrlShow: () => void
   onUrlClose: () => void
 }): void {
   const router = useRouter()

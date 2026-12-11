@@ -28,7 +28,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
 
   const openableRef = useRef(openable)
   const openRef = useRef<(file: FileItem) => void>(() => undefined)
-  const closeOpenRef = useRef<(fileId: string) => void>(() => undefined)
+  const dropRef = useRef<(fileId: string) => void>(() => undefined)
   const handlers = useMemo<PreviewHandlers>(
     () => ({
       onOpenDocument: (id) => {
@@ -43,7 +43,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
       onMarksChanged: (id, marks) => patchFile(id, { marks }),
       onDeleted: (id) => {
         setFiles((prev) => prev.filter((f) => f.id !== id))
-        closeOpenRef.current(id)
+        dropRef.current(id)
         void reloadSummary()
       },
       onRenamed: (id, displayName) => patchFile(id, { displayName }),
@@ -57,9 +57,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
     openableRef.current = openable
     openRef.current = channel.open
     patchHeldRef.current = channel.patchHeld
-    closeOpenRef.current = (fileId) => {
-      if (channel.openId === fileId) channel.close()
-    }
+    dropRef.current = channel.drop
   })
   useModelLink({ enabled: shelf.showModels, files: openable, projectId: shelf.projectId, openId: channel.openId, open: channel.open })
 
