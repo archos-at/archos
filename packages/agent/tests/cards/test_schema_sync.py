@@ -25,5 +25,5 @@ def test_committed_schema_matches_models():
     committed = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     assert generated == committed, (
         "contracts/cards/schemas.json is out of sync with the Pydantic models. "
-        "Run `uv run python scripts/generate_card_schema.py` and commit the result."
+        "Run `.venv/bin/python scripts/generate_card_schema.py` and commit the result."
     )
