@@ -40,12 +40,10 @@ export function reviewMentions(
     directory === null
       ? round.filter((person) => !isGuestId(person.personId)).map(asPerson)
       : [...directory].sort((a, b) => Number(inRound.has(b.userId)) - Number(inRound.has(a.userId)))
-  const outside =
-    directory === null
-      ? []
-      : round
-          .filter((person) => person.external && !directory.some((each) => each.userId === person.personId))
-          .map((person) => candidateOf(asPerson(person), false))
+  const listed = new Set((directory ?? []).map((each) => each.userId))
+  const outside = round
+    .filter((person) => directory !== null && person.external && !listed.has(person.personId))
+    .map((person) => candidateOf(asPerson(person), false))
   const candidates = [...office.map((person) => candidateOf(person, true)), ...(agent ? [agent] : []), ...outside]
 
   const secondaryOf = (candidate: MentionCandidate): string | null => {

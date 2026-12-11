@@ -119,8 +119,8 @@ export function Composer({
   const pickerRef = useRef<MentionPickerHandle>(null)
   const pendingCaret = useRef<number | null>(autoFocus && initialBody ? initialBody.length : null)
   const { people, loading, failed: peopleFailed } = useMentionablePeople(documentId ?? null, attempt)
-  const roundOnly = !documentId && round?.namesAssignee ? round.people.filter((person) => !isGuestId(person.personId)) : []
-  const mentionsOn = Boolean(mentionAgent || documentId || roundOnly.length > 0)
+  const byRound = !documentId && Boolean(round?.namesAssignee) && (round?.people ?? []).some((person) => !isGuestId(person.personId))
+  const mentionsOn = Boolean(mentionAgent || documentId || byRound)
   if (!mentionsOn && query !== null) setQuery(null)
   const drop = usePhotoDrop(photos)
 
@@ -155,7 +155,7 @@ export function Composer({
   )
   const inReview = useMemo(
     () =>
-      round && (documentId || roundOnly.length > 0)
+      round && (documentId || byRound)
         ? reviewMentions(
             { agent: agentCandidate, directory: documentId ? people : null, round: round.people, namesAssignee: round.namesAssignee },
             {
@@ -166,7 +166,7 @@ export function Composer({
             }
           )
         : null,
-    [round, documentId, roundOnly.length, agentCandidate, people, t]
+    [round, documentId, byRound, agentCandidate, people, t]
   )
   const candidates = useMemo<MentionCandidate[]>(
     () =>
