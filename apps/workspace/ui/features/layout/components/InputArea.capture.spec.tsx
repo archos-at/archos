@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { FileUploadConfig } from '@/shared/context'
@@ -46,6 +46,7 @@ vi.mock('./FileSourcesTab', () => ({ FileSourcesTab: () => null }))
 vi.mock('@/features/documents/components/file-preview-dialog', () => ({ FilePreviewDialog: () => null }))
 
 import { useChatStore } from '@/features/chat/store'
+import { useEffortStore } from '@/features/chat/stores/effort-store'
 import { useLayoutStore } from '../store'
 import { InputArea } from './InputArea'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -69,6 +70,7 @@ beforeEach(() => {
   upload.config = PHOTOS_ON
   mockUploadFiles.mockReset()
   useLayoutStore.setState({ knowledgeLayerAvailable: true })
+  useEffortStore.setState({ orgDefault: 'medium', draft: null, byConversation: {} })
   useChatStore.setState({
     ensureSession: () => 'session-1',
     _ensureConversationExists: vi.fn(async () => undefined),
@@ -155,5 +157,51 @@ describe('a site photo is uploaded under a name of its own', () => {
     await waitFor(() => expect(mockUploadFiles).toHaveBeenCalled())
     const [files] = mockUploadFiles.mock.calls[0]! as [File[]]
     expect(files.map((file) => file.name)).toEqual(['Photo 2026-10-15 14-32-05.jpg'])
+  })
+})
+
+describe('the effort dial in a narrow card', () => {
+  const dial = () => screen.getByTestId('effort-dial-trigger')
+  const leaveTheRow = () => {
+    dial().style.display = 'none'
+  }
+
+  test('leaves the row only in a card under 24rem on a touch screen', () => {
+    pointer(true)
+    render(<InputArea isAuthenticated={true} />)
+
+    const hides = [...dial().classList].filter((name) => /(^|:)hidden$/.test(name) && !name.includes('[&'))
+    expect(hides).toEqual(['@max-sm:pointer-coarse:hidden'])
+  })
+
+  test('is then the last entry of the paperclip\'s menu, „Effort: Medium“, and opens the same slider from there', async () => {
+    pointer(true)
+    render(<InputArea isAuthenticated={true} />)
+    leaveTheRow()
+
+    const menu = await openAttachMenu()
+    const entry = within(menu).getByTestId('composer-attach-effort')
+    expect(entry).toHaveTextContent('Effort: Medium')
+    expect(menu.lastElementChild).toBe(entry)
+
+    await userEvent.setup().click(entry)
+    expect(await screen.findByTestId('effort-dial-slider')).toHaveAttribute('aria-valuetext', 'Medium')
+  })
+
+  test('a card wide enough keeps it in the row and out of the menu', async () => {
+    pointer(true)
+    render(<InputArea isAuthenticated={true} />)
+
+    await openAttachMenu()
+    expect(screen.queryByTestId('composer-attach-effort')).not.toBeInTheDocument()
+  })
+
+  test('with a mouse the paperclip opens the file picker and the dial stays in the row', async () => {
+    pointer(false)
+    render(<InputArea isAuthenticated={true} />)
+
+    await userEvent.setup().click(attach())
+    expect(screen.queryByTestId('composer-attach-menu')).not.toBeInTheDocument()
+    expect(dial()).toBeVisible()
   })
 })

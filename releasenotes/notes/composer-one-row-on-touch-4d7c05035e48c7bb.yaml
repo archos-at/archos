@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-11
+fixes:
+  - >
+    Beside a document on a tablet, the composer's controls now fit on one line: „Aufwand“ moves into the paperclip's menu there and opens the same slider.
+    A dictation with a mouse in a narrow chat shows a pulsing red dot, and a slightly wider chat keeps its controls on one line while you dictate.

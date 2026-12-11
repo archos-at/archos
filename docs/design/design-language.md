@@ -1148,12 +1148,25 @@ times stops being a physical cue and becomes texture.
   row for the „… Dateien verwalten“ link under the chips, the temporary
   switch drops „Temporär“ from its box and is its glyph alone, „Aufwand“
   drops its chevron, and a recording with a mouse shows only its stop
-  square, as wide as the microphone; under 28rem the mention offer is its
-  `@`. A chat column beside a document on a tablet is as narrow as a
-  phone's while the screen is wide, so folds by the screen never reached
-  it. Where even the folded row does not fit, it wraps, right-aligned, with
-  Send last and whole. `/dev/composer-addressee` shows columns of 280, 301
-  and 320px.
+  square, as wide as the microphone, with the touch strip's pulsing dot on
+  its corner; under 28rem the mention offer is its `@` and a recording
+  drops its wave but keeps its time. On a touch screen a card under 24rem
+  has no „Aufwand“ in the row at all: it is the last entry of the
+  paperclip's menu, „Aufwand: Mittel“, and opens the same slider from the
+  paperclip. That is what makes the row one line beside a document on a
+  1024px tablet, where the column is 301px: `@`, the switch, the paperclip,
+  the microphone and Send need 216px of the 245px the card leaves. A chat
+  column beside a document on a tablet is as narrow as a phone's while the
+  screen is wide, so folds by the screen never reached it. Where even the
+  folded row does not fit, it wraps, right-aligned, with Send last and
+  whole. `/dev/composer-addressee` shows columns of 280, 301 and 320px, and
+  the touch row at 301px.
+- **The thread's sides follow the chat column, not the screen.** The chat
+  column is the container `chat` (`CHAT_COLUMN` in `thread-column.ts`); under
+  40rem it has the phone's 16px gutter (`THREAD_GUTTER`) and the composer
+  card the phone's 12px padding (`COMPOSER_CARD_PADDING`), at any screen
+  width. A page that shows the thread or the composer outside the app's
+  column gives its frame `CHAT_COLUMN`, or it gets the narrow sides.
 - **The chat's header joins in its final shape and moves nothing** (the
   owner, 2026-11-25: „no layout shift ever“). The first message lays out
   the whole row at once: the title's slot, the `⋯` and „Geändert am“ stand

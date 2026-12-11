@@ -1,7 +1,7 @@
 'use client'
 
-import { useRef, type ChangeEvent, type FC } from 'react'
-import { Camera, FileText, Images, Paperclip } from 'lucide-react'
+import { useRef, useState, type ChangeEvent, type FC, type RefObject } from 'react'
+import { Camera, FileText, Gauge, Images, Paperclip } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import type { EffortDialHandle } from '@/features/chat/components/effort-dial'
 import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
 import { useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
@@ -26,6 +27,7 @@ export interface ComposerAttachProps {
   title: string
   personal: boolean
   onFiles: (files: File[], source: AttachSource) => void
+  effort?: RefObject<EffortDialHandle | null>
 }
 
 export const ComposerAttach: FC<ComposerAttachProps> = ({
@@ -35,6 +37,7 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   title,
   personal,
   onFiles,
+  effort,
 }) => {
   const t = useTranslations(researchCopy)
   const tCapture = useTranslations(captureCopy)
@@ -42,6 +45,9 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const libraryInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
+  const paperclipRef = useRef<HTMLButtonElement>(null)
+  const [effortEntry, setEffortEntry] = useState<string | null>(null)
+  const effortChosen = useRef(false)
 
   const handleChange = (source: AttachSource) => (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
@@ -52,6 +58,7 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   const documentsAccept = touch ? documentsOnlyAccept(acceptedTypes) : acceptedTypes
   const paperclip = (
     <Button
+      ref={paperclipRef}
       variant="ghost"
       size="icon"
       className="text-subtle size-[34px] rounded-lg"
@@ -105,7 +112,11 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
       )}
 
       {touch ? (
-        <DropdownMenu>
+        <DropdownMenu
+          onOpenChange={(open) => {
+            if (open) setEffortEntry(effort?.current?.menuEntry() ?? null)
+          }}
+        >
           <DropdownMenuTrigger asChild disabled={disabled}>
             {paperclip}
           </DropdownMenuTrigger>
@@ -116,6 +127,12 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
             aria-label={tCapture('attach.menuLabel')}
             className="w-72 max-w-[calc(100vw-2rem)]"
             data-testid="composer-attach-menu"
+            onCloseAutoFocus={(event) => {
+              if (!effortChosen.current) return
+              effortChosen.current = false
+              event.preventDefault()
+              if (paperclipRef.current) effort?.current?.openFrom(paperclipRef.current)
+            }}
           >
             <DropdownMenuItem
               disabled={!photos.available}
@@ -165,6 +182,20 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
             <p className="text-muted-foreground px-2.5 py-1.5 text-xs leading-snug">
               {tCapture(personal ? 'attach.destinationPersonalChat' : 'attach.destinationChat')}
             </p>
+            {effortEntry && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    effortChosen.current = true
+                  }}
+                  data-testid="composer-attach-effort"
+                >
+                  <Gauge aria-hidden="true" />
+                  <DropdownMenuItemText title={effortEntry} />
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (

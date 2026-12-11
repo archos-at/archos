@@ -20,6 +20,7 @@ import type { InputAreaProps } from './input-area/use-input-area-controller'
 import { ComposerAboveField } from './input-area/composer-above-field'
 import { ComposerField } from './input-area/composer-field'
 import { ComposerControls } from './input-area/composer-controls'
+import { COMPOSER_CARD_PADDING } from './input-area/composer-helpers'
 
 import { useTemporarySwitch } from '@/features/chat/conversation-privacy'
 export type { ConnectionMode } from './input-area/use-input-area-controller'
@@ -59,7 +60,8 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             ref={controller.composerRef}
             data-temporary={temporary || undefined}
             className={cn(
-              '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md sm:px-4',
+              '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 relative flex flex-col rounded-xl backdrop-blur-md',
+              COMPOSER_CARD_PADDING,
               // Solid on a phone: Safari's blur is not a cover the thread can be trusted under.
               'max-md:bg-card max-md:supports-[backdrop-filter]:bg-card max-md:backdrop-blur-none',
               'outline-1 -outline-offset-1 outline-dashed transition-[outline-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',

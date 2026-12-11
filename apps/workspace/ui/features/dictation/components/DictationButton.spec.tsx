@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import { MICROPHONE_ANSWER_LIMIT_MS, STOP_LIMIT_MS } from '../lib/dictation-machine'
@@ -486,7 +486,7 @@ describe('hold to talk and discard', () => {
 })
 
 describe('in a narrow composer', () => {
-  test('a recording with a mouse keeps the microphone\'s width: the wave and the time fold, so a row that just fit does not wrap', () => {
+  const recording = (): HTMLElement => {
     render(
       <DictationControl
         state={{ phase: 'recording', elapsedSeconds: 5, levels: [0.4, 0.8, 0.2] }}
@@ -494,10 +494,23 @@ describe('in a narrow composer', () => {
         onToggle={() => {}}
       />
     )
-    const button = screen.getByTestId('dictation-recording')
+    return screen.getByTestId('dictation-recording')
+  }
+
+  test('a recording with a mouse keeps the microphone\'s width: the wave folds under 28rem and the time under 24rem, so a row that just fit does not wrap', () => {
+    const button = recording()
     expect(button).toHaveClass('@max-sm:min-w-[34px]', '@max-sm:px-0')
-    const growth = [...button.querySelectorAll(':scope > span')]
+    const growth = [...button.querySelectorAll(':scope > span:not([data-testid])')]
     expect(growth).toHaveLength(2)
-    for (const part of growth) expect(part).toHaveClass('@max-sm:hidden')
+    const [wave, time] = growth
+    expect(wave).toHaveClass('@max-md:hidden')
+    expect(time).toHaveClass('@max-sm:hidden')
+    expect(time).not.toHaveClass('@max-md:hidden')
+  })
+
+  test('where the time folds, the stop square carries the touch strip\'s pulsing dot, out of the flow, so it costs no width', () => {
+    const dot = within(recording()).getByTestId('dictation-recording-dot')
+    expect(dot).toHaveClass('absolute', 'hidden', '@max-sm:flex', 'pointer-coarse:hidden')
+    expect(dot.querySelector('.animate-ping')).not.toBeNull()
   })
 })
