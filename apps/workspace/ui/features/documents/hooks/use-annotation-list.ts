@@ -7,6 +7,7 @@ import type { ReviewDraft } from '../lib/review-types'
 import type { DocumentRoom } from './use-document-room'
 
 export const HINT_READ_ONE_BY_ONE = 8
+const NOTHING_LISTED: AnnotationView[] = []
 
 export function useAnnotationList({
   enabled,
@@ -27,7 +28,7 @@ export function useAnnotationList({
   const [stored, setAnnotations] = useState<AnnotationView[]>([])
   const [canAnnotate, setCanAnnotate] = useState(false)
   const [canMeasure, setCanMeasure] = useState(false)
-  const [pilotiWakes, setAgentWakes] = useState(false)
+  const [agentWakes, setAgentWakes] = useState(false)
   const [canInvite, setCanInvite] = useState(false)
   const [canMeet, setCanMeet] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -136,5 +137,20 @@ export function useAnnotationList({
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [enabled, fetchList])
 
-  return { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList }
+  const listed = listedFor === documentId
+  return {
+    load,
+    stored: listed ? stored : NOTHING_LISTED,
+    setAnnotations,
+    canAnnotate: listed && canAnnotate,
+    canMeasure: listed && canMeasure,
+    pilotiWakes: listed && agentWakes,
+    canInvite: listed && canInvite,
+    canMeet: listed && canMeet,
+    setAttempt,
+    reads,
+    replace,
+    drop,
+    fetchList,
+  }
 }

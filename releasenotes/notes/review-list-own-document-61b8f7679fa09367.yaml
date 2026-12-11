@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    Switching to another document no longer shows the marks of the one before
+    while its own load, or for good when that load fails.

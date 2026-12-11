@@ -39,6 +39,33 @@ describe('the review', () => {
     expect(result.current.annotations).toEqual([])
   })
 
+  it('shows nothing of the document left behind while the next one loads, nor after its list fails', async () => {
+    let failSecond: () => void = () => {}
+    server.use(
+      http.get('/api/documents/:id/annotations', async ({ params }) => {
+        if (params.id === 'doc_1') return HttpResponse.json({ annotations: [view({ id: 'm', documentId: 'doc_1' })], canAnnotate: true })
+        await new Promise<void>((resolve) => (failSecond = resolve))
+        return HttpResponse.json({}, { status: 500 })
+      })
+    )
+    const room = scriptedRoom()
+    const { result, rerender } = renderHook(({ id }) => useDocumentReview(id, { enabled: true, transport: room.transport }), {
+      initialProps: { id: 'doc_1' },
+    })
+    await waitFor(() => expect(result.current.annotations).toHaveLength(1))
+    expect(result.current.canAnnotate).toBe(true)
+
+    rerender({ id: 'doc_2' })
+    expect(result.current.annotations).toEqual([])
+    expect(result.current.canAnnotate).toBe(false)
+
+    failSecond()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(result.current.load).not.toBe('ready')
+    expect(result.current.annotations).toEqual([])
+    expect(result.current.canAnnotate).toBe(false)
+  })
+
   it('sends a decision held by a key to the document it was taken on, even after the pane moved on', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const patchedOn: string[] = []
