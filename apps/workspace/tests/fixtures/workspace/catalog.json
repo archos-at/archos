@@ -1452,6 +1452,15 @@
    "describe": "{\"name\":\"document-revision-upload\",\"domain\":\"review\",\"summary\":\"Upload a file as the next revision of a sheet\",\"description\":\"One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`.\",\"annotations\":{\"title\":\"Upload a file as the next revision of a sheet\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"olderRevision\":{\"description\":\"Default warn.\",\"type\":\"string\",\"enum\":[\"warn\",\"accept\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
+   "name": "document-rooms-export",
+   "domain": "review",
+   "summary": "Export the rooms read on a PDF drawing as an Excel room list",
+   "description": "The rooms read on the current version, or one `page`, as an xlsx room list with areas, stamps, storeys and totals (outdoor rooms apart, rooms of a changed scale left out). Refused while no page is read (409, `not-read`).",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-rooms-export\",\"domain\":\"review\",\"summary\":\"Export the rooms read on a PDF drawing as an Excel room list\",\"description\":\"The rooms read on the current version, or one `page`, as an xlsx room list with areas, stamps, storeys and totals (outdoor rooms apart, rooms of a changed scale left out). Refused while no page is read (409, `not-read`).\",\"annotations\":{\"title\":\"Export the rooms read on a PDF drawing as an Excel room list\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"page\":{\"description\":\"Only this page.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":100000}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "document-rooms-keep",
    "domain": "review",
    "summary": "Keep detected rooms of a PDF drawing on the sheet",
@@ -1459,6 +1468,24 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"document-rooms-keep\",\"domain\":\"review\",\"summary\":\"Keep detected rooms of a PDF drawing on the sheet\",\"description\":\"Keeps rooms `rooms_detected` found on a page as measurements on the sheet: each a polygon on its outline with its area, interval and provenance.\",\"annotations\":{\"title\":\"Keep detected rooms of a PDF drawing on the sheet\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000,\"description\":\"The page the rooms were detected on, starting at 1.\"},\"versionId\":{\"description\":\"The `versionId` `rooms_detected` answered: a newer version refuses the keep.\",\"type\":[\"string\",\"null\"]},\"rooms\":{\"minItems\":1,\"maxItems\":400,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"index\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":399,\"description\":\"The room’s place in the `rooms` list `rooms_detected` answered, from 0.\"},\"at\":{\"type\":\"array\",\"prefixItems\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"number\",\"minimum\":0,\"maximum\":1}],\"minItems\":2,\"maxItems\":2,\"description\":\"The room’s `labelAt`: a room that no longer sits there is skipped as `changed`.\"},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"description\":\"The text the kept measurement carries, e.g. the room’s name.\"}},\"required\":[\"index\",\"at\",\"body\"],\"additionalProperties\":false},\"description\":\"The rooms to keep; a room without a number is skipped and named in `skipped`.\"}},\"required\":[\"page\",\"versionId\",\"rooms\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "document-rooms-list",
+   "domain": "review",
+   "summary": "List the rooms read on the pages of a PDF drawing",
+   "description": "Rooms read on the current version, by page: `label`, `name`, outline `points` (page shares), `measurement` with its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (document-rooms-read).",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-rooms-list\",\"domain\":\"review\",\"summary\":\"List the rooms read on the pages of a PDF drawing\",\"description\":\"Rooms read on the current version, by page: `label`, `name`, outline `points` (page shares), `measurement` with its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (document-rooms-read).\",\"annotations\":{\"title\":\"List the rooms read on the pages of a PDF drawing\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"description\":\"Pages per answer, default 5.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":20},\"cursor\":{\"type\":\"string\",\"maxLength\":64},\"page\":{\"description\":\"Only this page.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":100000}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "document-rooms-read",
+   "domain": "review",
+   "summary": "Read every room of a page of a PDF drawing",
+   "description": "Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-rooms-read\",\"domain\":\"review\",\"summary\":\"Read every room of a page of a PDF drawing\",\"description\":\"Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`.\",\"annotations\":{\"title\":\"Read every room of a page of a PDF drawing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000,\"description\":\"The page, from 1.\"},\"trigger\":{\"default\":\"opened\",\"description\":\"`agent` when an agent asks.\",\"type\":\"string\",\"enum\":[\"opened\",\"agent\"]}},\"required\":[\"page\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"],\"examples\":[{\"params\":{\"id\":\"5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e\"},\"body\":{\"page\":1}}]}}"
   },
   {
    "name": "document-thread-ensure",
@@ -2925,6 +2952,7 @@
    "project-intake-start",
    "project-root-sort-get",
    "document-revision-list",
+   "document-rooms-list",
    "conversation-list"
   ],
   "ungelesene Nachrichten im Eingang": [

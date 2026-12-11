@@ -46,7 +46,7 @@ MAX_WEIGHTS_TRIED = 4
 MAX_SEGMENTS_IN_WINDOW = 40_000
 _REACH_PT = 0.5
 _SIMPLIFY_PT = (0.05, 0.25, 0.5, 1.0, 2.0, 4.0)
-_AREA = re.compile(r"(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE)
+AREA_TEXT = re.compile(r"(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE)
 
 NO_ROOM_REMEDY = (
     "click inside a room whose walls are drawn closed, or measure its corners with 'area' (an opening wider than "
@@ -166,8 +166,8 @@ def page_stamps(sheet: Sheet) -> list[tuple[Stamp, tuple[Point, ...]]]:
 
 def _stamp(sheet: Sheet, block: Sequence[int]) -> tuple[Stamp, tuple[Point, ...]]:
     figures = [sheet.figures[index] for index in block]
-    area = next((figure for figure in figures if _AREA.search(figure.text)), None)
-    parsed = _AREA.search(area.text) if area is not None else None
+    area = next((figure for figure in figures if AREA_TEXT.search(figure.text)), None)
+    parsed = AREA_TEXT.search(area.text) if area is not None else None
     stamp = Stamp(
         tuple(inert(figure.text) for figure in figures if figure is not area),
         inert(area.text) if area is not None else None,
@@ -237,7 +237,7 @@ def measured_outline(
         return unscaled(sheet, points, scale, request, span=False)
     metres = scale.metres_per_point
     drawn = Polygon(points)
-    value = (drawn.area if outline.walls is None else outline.walls.area_pt2) * metres * metres
+    value = (drawn.area - _piers_pt2(outline) if outline.walls is None else outline.walls.area_pt2) * metres * metres
     perimeter = drawn.length * metres
     edge = (max(outline.weight_pt, sheet_probe.MERGE_PT) + min(simplified, 4.0)) * metres
     tolerance = min(max(2 * scale.relative_error * value, perimeter * edge), value)
@@ -254,7 +254,7 @@ def measured_outline(
         notes=(*_outline_notes(outline), *notes),
         perimeter=perimeter,
         room=stamp.lines if stamp is not None else (),
-        judgements=_judgements(outline.walls, metres),
+        judgements=_judgements(outline, metres, value),
     )
     floor = VERDICT_FLOOR_M * perimeter
     outcome = decide(
@@ -274,16 +274,21 @@ def _outline_notes(outline: Outline) -> list[str]:
         "The room's outline as drawn, on the faces of its walls: an opening up to "
         f"{MAX_OPENING_M:g} m wide is closed along the wall's line. No rule for what counts as floor area is applied."
     ]
-    if outline.islands:
+    if outline.islands and not outline.polygon.interiors:
         notes.append(f"{outline.islands} closed outline(s) inside (columns, shafts or furniture) are counted in.")
     return notes
 
 
-def _judgements(walls: WalledRoom | None, metres: float) -> tuple[Judgement, ...]:
+def _piers_pt2(outline: Outline) -> float:
+    return sum(Polygon(ring).area for ring in outline.polygon.interiors)
+
+
+def _judgements(outline: Outline, metres: float, area: float) -> tuple[Judgement, ...]:
     """The calls the reading made that the drawing does not settle, each with the area had it gone the other way."""
+    walls = outline.walls
     if walls is None:
-        return ()
-    area = walls.area_pt2 * metres * metres
+        piers = len(outline.polygon.interiors)
+        return (Judgement("piers", piers, area + _piers_pt2(outline) * metres * metres),) if piers else ()
     out = []
     if walls.annexes:
         out.append(Judgement("annexes", walls.annexes, walls.main_pt2 * metres * metres))
