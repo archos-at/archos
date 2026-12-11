@@ -16,10 +16,10 @@ vi.mock('next/navigation', () => ({
 
 const json = (body: unknown, status = 200): Response => ({ ok: status < 400, status, json: async () => body }) as Response
 
-function serve() {
+function serve({ writes = true }: { writes?: boolean } = {}) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate: true, canMeasure: true })
+    if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate: writes, canMeasure: writes })
     if (url.endsWith('/preview')) return json({ url: 'https://example.test/plan.pdf', contentType: 'application/pdf' })
     return json({}, 404)
   })
@@ -54,6 +54,23 @@ describe('the bar of the one view (the default screen)', () => {
     expect(within(bar).queryByRole('button', { name: /^Zoom \d+%/ })).toBeNull()
   })
 
+  it('draws no bar for a reader without write access on a text PDF: nothing to put in it', async () => {
+    serve({ writes: false })
+    render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)
+    await screen.findByTestId('pdf-scroll')
+    const asked = () => vi.mocked(globalThis.fetch).mock.calls.some(([input]) => String(input instanceof Request ? input.url : input).endsWith('/annotations'))
+    await waitFor(() => expect(asked()).toBe(true))
+    await new Promise((settle) => setTimeout(settle, 20))
+    expect(screen.queryByTestId('pdf-floating-toolbar')).toBeNull()
+    expect(screen.queryByTestId('pdf-plan-words')).toBeNull()
+  })
+
+  it('names the keys the bar no longer shows on the page itself', async () => {
+    render(view())
+    const scroll = await screen.findByTestId('pdf-scroll')
+    expect(scroll.getAttribute('aria-keyshortcuts')?.split(' ')).toEqual(expect.arrayContaining(['+', '-', 'Control+F', 'Meta+F']))
+  })
+
   it('turns pages only on a set of pages', async () => {
     pdf.pages = [{ items: [] }, { items: [] }]
     render(view())
@@ -80,6 +97,9 @@ describe('the bar of the one view (the default screen)', () => {
     expect(screen.queryByTestId('pdf-search-bar')).toBeNull()
     await user.click(screen.getByTestId('document-actions-trigger'))
     await user.click(await screen.findByRole('menuitem', { name: 'Find in document' }))
-    expect(await screen.findByTestId('pdf-search-bar')).toBeInTheDocument()
+    const search = within(await screen.findByTestId('pdf-search-bar')).getByRole('searchbox')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await new Promise((settle) => setTimeout(settle, 20))
+    expect(search).toHaveFocus()
   })
 })

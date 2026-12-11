@@ -12,7 +12,7 @@ import { BcfFileActions } from '@/features/bim'
 import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
-import { PlanTools } from './plan-tools'
+import { PlanTools, offersWords } from './plan-tools'
 import { ChangeMarks } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
@@ -190,14 +190,15 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
           ) : undefined
         }
         toolbarLead={
-          meeting.bar ?? (
+          meeting.bar ??
+          (offersWords(state.planTools) ? (
             <PlanTools
               offered={state.planTools}
               inHand={state.toolInHand}
               onArm={state.takeTool}
               refused={review.tape.needsPdf ? { measure: state.t('preview.drawingTools.needsPdf') } : undefined}
             />
-          )
+          ) : null)
         }
         controls="plan"
         searchRequest={state.searchRequest}

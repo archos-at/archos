@@ -24,7 +24,8 @@ import {
   ToolbarTextButton,
 } from '@/components/ui/floating-toolbar'
 import { Spinner } from '@/components/ui/spinner'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
+import { useNumberFormats } from '@/hooks/use-number-formats'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { cn } from '@/lib/utils'
 import { isFitted, MIN_ZOOM, type FitMode } from '../lib/pdf-zoom'
@@ -77,7 +78,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
   const t = useTranslations(knowledgeCopy)
   const compact = mode === 'compact'
   const ready = pageCount !== null
-  const percent = Math.round(zoom * 100)
+  const percent = useNumberFormats(useLocale().locale).percent(Math.round(zoom * 100) / 100)
   const zoomRow = leadFirst ? 'phone:hidden' : undefined
   const resetZoom = (
     <ToolbarTextButton
@@ -87,7 +88,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
       aria-keyshortcuts="Control+0 Meta+0"
       className={compact ? 'text-muted-foreground px-1.5' : cn('w-11', zoomRow)}
     >
-      {percent}%
+      {percent}
     </ToolbarTextButton>
   )
   const pages = (
@@ -114,6 +115,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
   if (mode === 'plan') {
     const turning = (pageCount ?? 1) > 1
     const zoomed = ready && !isFitted(zoom)
+    const placed = turning || zoomed || Boolean(onRevealPassage)
+    if (!lead && !placed) return null
     return (
       <div
         role="group"
@@ -126,8 +129,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
             {lead}
           </FloatingToolbar>
         )}
-        {(turning || zoomed || onRevealPassage) && (
-          <FloatingToolbar data-testid="pdf-plan-place" className="pointer-events-auto max-w-full">
+        {placed && (
+          <FloatingToolbar data-testid="pdf-plan-place" className="pointer-events-auto max-w-full flex-wrap justify-center">
             {turning && (
               <>
                 <ToolbarIconButton
@@ -161,10 +164,10 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 aria-keyshortcuts="Control+0 Meta+0"
                 title={t('viewer.zoomReset', { percent })}
                 data-testid="pdf-fit-again"
-                className="gap-1 px-2"
+                className="gap-1 px-2 @max-[19rem]:[&_svg]:hidden"
               >
                 <Shrink aria-hidden />
-                {percent}%
+                {percent}
               </ToolbarTextButton>
             )}
           </FloatingToolbar>

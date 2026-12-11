@@ -43,6 +43,7 @@ export function ViewHeader({ state, placeLabel, onExpand, menuEntries, meeting =
             label: t('preview.view.search'),
             icon: Search,
             onSelect: state.askSearch,
+            movesFocus: true,
             testId: 'document-view-search',
             attr: 'document-view-search',
           },

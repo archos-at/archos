@@ -78,6 +78,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
             tabIndex={0}
             role="group"
             aria-label={title}
+            aria-keyshortcuts="+ - Control+0 Meta+0 Control+F Meta+F"
             className={cn(
               'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
               bleed &&

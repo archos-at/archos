@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useRef, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   DropdownMenu,
@@ -32,6 +32,7 @@ export type ActionMenuItemEntry = {
   disabled?: boolean
   hint?: string
   onSelect?: () => void
+  movesFocus?: boolean
   href?: string
   download?: boolean
   testId?: string
@@ -85,7 +86,7 @@ const CONTEXT_PARTS: MenuParts = {
   RadioItem: ContextMenuRadioItem,
 }
 
-function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): ReactNode {
+function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, onHandOff: () => void = () => {}): ReactNode {
   return entries.map((entry, index) => {
     switch (entry.type) {
       case 'separator':
@@ -130,7 +131,14 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
             key={entry.id}
             variant={entry.variant}
             disabled={entry.disabled}
-            onSelect={entry.onSelect}
+            onSelect={
+              entry.movesFocus
+                ? () => {
+                    onHandOff()
+                    entry.onSelect?.()
+                  }
+                : entry.onSelect
+            }
             data-testid={entry.testId}
             data-attr={entry.attr}
           >
@@ -189,6 +197,7 @@ export function ActionMenu({
   asChild = false,
   keepHost = false,
 }: ActionMenuProps): ReactNode {
+  const handedOff = useRef(false)
   if (entries.length === 0 && !(mode === 'context' && keepHost)) {
     return mode === 'context' ? (children ?? null) : null
   }
@@ -198,8 +207,18 @@ export function ActionMenu({
     return (
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        <DropdownMenuContent align={align} side={side} className={contentClassName}>
-          {renderEntries(entries, DROPDOWN_PARTS)}
+        <DropdownMenuContent
+          align={align}
+          side={side}
+          className={contentClassName}
+          onCloseAutoFocus={(event) => {
+            if (handedOff.current) event.preventDefault()
+            handedOff.current = false
+          }}
+        >
+          {renderEntries(entries, DROPDOWN_PARTS, () => {
+            handedOff.current = true
+          })}
         </DropdownMenuContent>
       </DropdownMenu>
     )

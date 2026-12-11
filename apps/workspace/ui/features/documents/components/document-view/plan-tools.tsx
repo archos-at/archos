@@ -19,6 +19,8 @@ const WORDS: ReadonlyArray<{ tool: BarTool; copy: 'measure' | 'annotate' | 'ask'
 
 const WORD = 'gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
 
+export const offersWords = (offered: ReadonlySet<PlanTool>): boolean => WORDS.some(({ tool }) => offered.has(tool))
+
 const pressedBy = (tool: BarTool, inHand: PlanTool | null): boolean =>
   tool === 'measure' ? inHand === 'measure' || inHand === 'room' : inHand === tool
 
