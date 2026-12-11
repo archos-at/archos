@@ -717,9 +717,15 @@ region draft there. „Fragen" hands the frame to the chat
 question, which the review's focus provider (`reviewFocusOf`, frame before draft
 before selected pin) puts on the wire as `focus_region`. The send (`openAgentTurn`)
 takes it, so the next question carries none, and keeps it as that question's
-asked area (`features/chat/asked-area.ts`): `PlanFrameLayer` draws it beside the
-chat while the current conversation holds the question and no older answer is
-picked, until Escape (`dropHeld`), a new frame or the next question. On the page `askInDocumentConversation`
+asked area (`features/chat/asked-area.ts`) with the Fassung it was drawn on
+(`drawnOn`, the revision on screen when „Fragen" held it). The view state decides
+the area after the answer on the plan (`useAskedAreaShown`, `askedAreaShown`), and
+`PlanFrameLayer` draws it beside the chat: only on that Fassung, compared as an
+answer's letters are (`readsOn`); beside its own answer's letters, or, until those
+are on the plan, while its question is the newest in the conversation; never
+beside a picked answer of another question. A new frame on any document drops it,
+as the next question does; Escape drops it only on its own document (`dropHeld`).
+On the page `askInDocumentConversation`
 (`lib/ask-in-document.ts`) opens the person's document conversation
 (`POST /api/documents/{id}/thread`), holds the frame once it has one, and moves
 the view beside it; a refusal (403, no `project:chat`) is told and holds
@@ -738,8 +744,8 @@ Escape steps back one thing at a time (`stepBack` of the view state), wherever
 the focus is in the view: Details when they cover the plan (a narrow view) or
 hold the focus (the focus goes back to the Details word), unless a scale is
 being set; then an offered frame, the scale being set, the draft, the tape's
-points, the tool, the open card, a frame held for the chat, and Details
-standing beside the plan last. In `FilePreviewDialog` the dialog asks the view first
+points, the tool, the open card, a frame held for the chat, the frame of the
+question asked, and Details standing beside the plan last. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
 on the page, and closes the Details sheet first when the view is narrow. On a

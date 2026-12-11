@@ -8,9 +8,13 @@ export interface FramedRegion {
   h: number
 }
 
-export interface AskFrame {
-  documentId: string
+export interface DrawnFrame {
   region: FramedRegion
+  drawnOn: string | null
+}
+
+export interface AskFrame extends DrawnFrame {
+  documentId: string
   key: number
 }
 
@@ -22,9 +26,9 @@ export const useAskFrame = create<AskFrameState>(() => ({ frame: null }))
 
 let issued = 0
 
-export function holdAskFrame(documentId: string, region: FramedRegion): AskFrame {
+export function holdAskFrame(documentId: string, { region, drawnOn }: DrawnFrame): AskFrame {
   issued += 1
-  const frame = { documentId, region, key: issued }
+  const frame = { documentId, region, drawnOn, key: issued }
   useAskFrame.setState({ frame })
   return frame
 }

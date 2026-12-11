@@ -36,7 +36,7 @@ import { useMailThreadRail } from '../mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from '../mail-thread/mail-thread-file'
 import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
-import { usePlanFrame } from './plan-frame'
+import { useAskedAreaShown, usePlanFrame } from './plan-frame'
 import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
@@ -219,33 +219,47 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const canAsk = reviewEnabled && !isImage && !isHeld && mayChat && (chatHosted || Boolean(projectId))
   const canAskDocument = !isHeld && mayChat && Boolean(projectId)
+  const shownVersion = review.revisions.shown?.versionId ?? null
   const askAbout = useCallback(
     (region: FramedRegion | null) => {
-      if (region) dropAskedArea(file.id)
+      const drawn = region ? { region, drawnOn: shownVersion } : null
+      if (drawn) dropAskedArea()
       if (chatHosted) {
-        if (region) holdAskFrame(file.id, region)
+        if (drawn) holdAskFrame(file.id, drawn)
         return
       }
       if (!projectId) return
-      void askInDocumentConversation({ projectId, file, scope, frame: region, navigate: (href) => router.push(href) }).then(
+      void askInDocumentConversation({ projectId, file, scope, frame: drawn, navigate: (href) => router.push(href) }).then(
         (outcome) => {
           if (outcome === 'refused') toast.error(t('preview.view.askRefused'))
           else if (outcome === 'failed') toast.error(t('preview.view.askFailed'))
         }
       )
     },
-    [chatHosted, file, projectId, router, scope, t]
+    [chatHosted, file, projectId, router, scope, shownVersion, t]
   )
   const parked = useFilePreviewStore((state) => state.file?.id === file.id && state.hidden)
   useEffect(() => {
     if (parked) dropAskFrame(file.id)
   }, [parked, file.id])
+  const viewerTarget = useFilePreviewStore((state) => (state.viewerTarget?.fileId === file.id ? state.viewerTarget : null))
+  const answerRevision = usePlanRevision(file.id, {
+    enabled: chatHosted && reviewEnabled,
+    olderShown: review.revisions.isCurrent ? null : review.revisions.shown,
+  })
+  const answer = usePlanAnswer(file.id, {
+    enabled: chatHosted,
+    look: plan.look,
+    revision: answerRevision,
+    targeted: viewerTarget !== null || plan.linkedLocus.page !== null || review.selectedId !== null,
+  })
+  const asked = useAskedAreaShown(file.id, { besideChat: chatHosted, answer, revision: answerRevision })
   const frame = usePlanFrame({
     documentId: file.id,
     review,
     interactive: reviewEnabled && review.load === 'ready',
     canAsk,
-    besideChat: chatHosted,
+    asked,
     layout,
     onAsk: askAbout,
   })
@@ -449,22 +463,11 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     },
     [narrow, setDetailsOpen]
   )
-  const viewerTarget = useFilePreviewStore((state) => (state.viewerTarget?.fileId === file.id ? state.viewerTarget : null))
   const viewerTargetKey = viewerTarget?.key ?? null
   const viewerTargetPage = viewerTarget?.page ?? null
   useEffect(() => {
     if (viewerTargetKey !== null && viewerTargetPage !== null) showPage(viewerTargetPage)
   }, [viewerTargetKey, viewerTargetPage, showPage])
-  const answerRevision = usePlanRevision(file.id, {
-    enabled: chatHosted && reviewEnabled,
-    olderShown: review.revisions.isCurrent ? null : review.revisions.shown,
-  })
-  const answer = usePlanAnswer(file.id, {
-    enabled: chatHosted,
-    look: plan.look,
-    revision: answerRevision,
-    targeted: viewerTarget !== null || plan.linkedLocus.page !== null || review.selectedId !== null,
-  })
 
   const handleDeleted = useCallback(
     (fileId: string) => {

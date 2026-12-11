@@ -253,7 +253,7 @@ describe('a question', () => {
 
   it("sends a frame asked about with one question, keeps it as that question's area, and the next question goes without it", () => {
     const { result } = open(conversationOf(CONVERSATION))
-    holdAskFrame('doc-1', { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 })
+    holdAskFrame('doc-1', { region: { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }, drawnOn: 'v3' })
     const withdraw = registerCanvasFocusProvider(() => {
       const frame = askFrameOn('doc-1')
       return frame
@@ -278,7 +278,9 @@ describe('a question', () => {
     expect(useAskedArea.getState().area).toEqual({
       documentId: 'doc-1',
       region: { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 },
+      drawnOn: 'v3',
       questionId,
+      askedAt: expect.any(Date),
     })
 
     deliver(retarget(answered, CONVERSATION, questionId).slice(0, 1))
@@ -292,7 +294,7 @@ describe('a question', () => {
   it('asks a turn from a thread about its own region, and leaves a frame held for the composer where it is', () => {
     const { result } = open(conversationOf(CONVERSATION))
     const held = { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }
-    holdAskFrame('doc-1', held)
+    holdAskFrame('doc-1', { region: held, drawnOn: null })
     const withdraw = registerCanvasFocusProvider(() => ({
       documentId: 'doc-1',
       fileName: 'Grundriss.pdf',

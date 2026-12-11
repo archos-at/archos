@@ -1,4 +1,4 @@
-import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { dropAskFrame, holdAskFrame, type DrawnFrame } from '@/features/chat/ask-frame'
 import { AnnotationRequestError, documentThread } from '@/lib/annotations/client'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { DocumentScope } from '../components/document-actions'
@@ -10,7 +10,7 @@ export interface AskInDocument {
   projectId: string | null
   file: FileItem
   scope?: DocumentScope
-  frame?: FramedRegion | null
+  frame?: DrawnFrame | null
   navigate: (href: string) => void
   resolveThread?: typeof documentThread
 }
