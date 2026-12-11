@@ -498,7 +498,7 @@ export class CitationAccumulator {
   findByNumber(number: number | undefined): CitedDocument | undefined {
     if (typeof number !== 'number') return undefined
     for (const doc of this.docs.values()) {
-      if (doc.loci.some((locus) => locus.number === number)) return doc
+      if (doc.loci.some((locus) => locusNumbers(locus).includes(number))) return doc
     }
     return undefined
   }
@@ -512,7 +512,7 @@ export class CitationAccumulator {
   }
 
   adoptWrittenLocus(doc: CitedDocument, locus: { number: number; page?: number }): void {
-    const numbered = doc.loci.find((candidate) => candidate.number === locus.number)
+    const numbered = doc.loci.find((candidate) => locusNumbers(candidate).includes(locus.number))
     if (numbered?.page !== undefined) return
     this.mergeLocus(doc, { page: locus.page, number: locus.number, isCited: true })
   }

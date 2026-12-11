@@ -7,7 +7,8 @@ import { useAnswerPlaceLinks } from './use-answer-place-links'
 const openAnswerPlace = vi.hoisted(() => vi.fn((..._: unknown[]) => Promise.resolve<PlaceNotShown | null>(null)))
 vi.mock('@/features/documents/open-answer-place', () => ({ openAnswerPlace }))
 const toastError = vi.hoisted(() => vi.fn())
-vi.mock('sonner', () => ({ toast: { error: toastError } }))
+const toastInfo = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { error: toastError, info: toastInfo } }))
 
 const PLAN = '00000000-0000-4000-8000-0000000000c1'
 const INDEX_B = '00000000-0000-4000-8000-0000000000b2'
@@ -102,10 +103,8 @@ describe('useAnswerPlaceLinks', () => {
     await act(async () => places?.open?.('A', chip()))
     await act(async () => places?.open?.('A', chip()))
 
-    expect(toastError.mock.calls).toEqual([
-      ['The plan this place is on could not be opened.'],
-      ['This answer does not say which revision it read this place on.'],
-    ])
+    expect(toastError.mock.calls).toEqual([['The plan this place is on could not be opened.']])
+    expect(toastInfo.mock.calls).toEqual([['This answer does not say which revision it read this place on.']])
   })
 
   it('decides nothing while the answer is still written', () => {

@@ -60,7 +60,7 @@ export function useAnswerPlaceLinks({
       const onOtherRevision = (other: AnswerLetter) => setRevision({ place: pagePlaceOf(other), opener })
       void openAnswerPlace({ messageId: id, answeredAt: at, place, projectId }, { onOtherRevision }).then((notShown) => {
         if (notShown === 'notOpened') toast.error(t('answerActions.placeNotOpened'))
-        if (notShown === 'revisionUnknown') toast.error(t('answerActions.placeRevisionUnknown'))
+        if (notShown === 'revisionUnknown') toast.info(t('answerActions.placeRevisionUnknown'))
       })
     }
     return {

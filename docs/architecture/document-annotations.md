@@ -807,7 +807,7 @@ its Fassung yet (its revision list still loading) waits on the `useAnswerOnPlan`
 store for the report, at most two seconds, and then decides the same way; when
 none comes, a letter with a `revision_id` opens in the dialog, since the view
 draws no answer before it reports, and one without stays pointed at for a late
-report to draw. A view closed during the wait ends it: the plan gets back the
+report to draw. A view closed during the wait makes it end without acting: the plan gets back the
 answer it showed, and no dialog opens over what the person turned to. Only the newest press acts: a later one ends an earlier wait or
 open, even when it gives back the answer the plan showed. For a closed document the press reads no revision list: the peek's
 `/status` read answers `currentRevisionId`, and `beforeOpen` keeps the view

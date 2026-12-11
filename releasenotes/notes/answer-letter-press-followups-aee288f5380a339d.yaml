@@ -4,3 +4,5 @@
 fixes:
   - >
     A letter in an older answer that does not say which Fassung ARCHOS read now says so, no longer that the plan could not be opened. Closing the plan while a letter waits for it no longer opens the place in a window, and on Safari closing that window puts you back on the letter.
+  - >
+    When an answer cites one passage twice, as [2] and [3], both numbers now open that passage and both stand in the copied list of sources.
