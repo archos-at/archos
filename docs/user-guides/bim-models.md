@@ -32,45 +32,74 @@ downloads.
 An archive has to contain exactly one `.ifc`. Two models in one `.ifczip` are
 refused by name rather than one of them being picked for you.
 
-## Opening a model from Files
+## Opening a model
 
-An `.ifc` opens like every other file — click it in **Ablage** and the preview
-shows the **building**, turnable, in the pane where a PDF shows its pages.
+An `.ifc` opens like every other file, in the same view as a plan: click it in
+**Ablage**, open it from an answer, or follow a link to it. On the page or
+beside the chat, the building takes the place where a PDF shows its pages,
+turnable, and the view works down to a 320 px wide pane.
 
-The column beside it leads with **Aus dem Modell**: storeys, Bauteile, Räume,
-the IFC schema, and the net floor area *if the export published one*. A quantity
-your export does not carry is left out of that list rather than shown as `0` —
-an absent area is not an area of nothing. Below it sits the ordinary metadata:
-summary, tags, size, status.
+The bar under the building carries three words, as the bar under a plan does:
 
-The preview is deliberately just the picture. Everything you *analyse* — the
-tabs, the element table, the requirement check, the Raumbuch — is one click
-away on **Im Modellbereich öffnen**, which opens this model (not whichever one
-the page would default to) in the model page below.
+- **Messen** measures between two points (below). It is not offered on a
+  phone, where a finger covers the point it would snap to.
+- **Schnitt** cuts the building horizontally (below).
+- **Anmerkung** annotates the view you are looking at (below), when you may
+  annotate.
 
-While the model is still being read the preview says so, and a file whose
-extraction failed says that instead — the two are never the same message.
+Beside them sit **Letzte Änderung rückgängig machen**, **Alle Bauteile wieder
+einblenden** once something is hidden, **Einpassen**, and the view menu:
+Grundriss and the four elevations, Parallel, Durchsichtig, **Bild speichern**
+and **Ansicht kopieren**.
+
+Resting the pointer on a component says what it is, with its storey when the
+pane is wide enough. A click names it in a small pill and offers
+**Eigenschaften**, which opens its property sets, quantities, materials and
+the **Ausblenden / Isolieren** switches beside the building, or as a sheet
+from the bottom in a narrow pane. The selected component is drawn in a
+neutral ink, never in a person's colour, so a selection is never mistaken for
+someone's annotation. Esc steps back one layer at a time: the measurement,
+the open tool, the properties, the selection.
+
+**Details** holds the file and the rarer tools. It leads with **Aus dem
+Modell**: storeys, Bauteile, Räume, the IFC schema, and the net floor area *if
+the export published one*. A quantity your export does not carry is left out
+of that list rather than shown as `0`. Below it sit the tools, one row each:
+
+| Row | Opens |
+|---|---|
+| **Struktur** | the spatial tree and the element list (below) |
+| **Tabellen** | the Raumbuch and the Massenermittlung |
+| **Modell prüfen** | the Anforderungsprüfung, in a project |
+| **Anmerkungen** | the annotations on the model, with how many are open |
+| **BCF** | download and import of the annotations as BCF |
+
+A tool opens over the building, in the same view, never on another page; its
+panel still carries the five tabs below, so no tool of the old model page is
+gone. Beside the chat a tool takes the pane and Details closes, so the panel
+has room; Esc or its own **✕** brings the building back.
+
+The view shows one model, the file you opened. The model page's list of a
+project's models is gone with the page: to switch models, open the other
+`.ifc` in the **Ablage**. A tool that names another model, such as a step in
+**Revisionen**, opens that model as its own file in the same view, so the
+header, the Details and a copied link always belong to the model on screen.
+
+While the model is still being read the view says so, and a file whose
+extraction failed says that instead: the two are never the same message.
 
 ## Models in the Bürobibliothek
 
-The same preview opens in the org-wide **Bürobibliothek**: an `.ifc` uploaded there
-shows the building and its **Aus dem Modell** figures exactly as it does in a
-project's Ablage. Only **Im Modellbereich öffnen** is missing, because the
-model page belongs to a project and the Bürobibliothek sits above all of them — a
-Bürobibliothek model is reachable from any project's Ablage through `?model=`, since
-the Bürobibliothek is shared by every project.
+The same view opens in the org-wide **Bürobibliothek**: an `.ifc` uploaded there
+shows the building, its **Aus dem Modell** figures and its tools as it does in
+a project's Ablage. Only **Modell prüfen** is missing, because the
+requirements belong to a project and the Bürobibliothek sits above all of them.
 
-## The model page
+## The tools
 
-Opening a model fills the screen with the building and nothing else. Everything
-below lives behind one button in the dock — **Details & Prüfung** — which opens
-a drawer on the right holding five tabs. The building stays on screen behind
-it; the drawer is a panel over the model, not a page beside it.
-
-The top-right chrome is the same file chrome as the Ablage: **Ask ARCHOS** (the
-building is the chat subject), and — when collaboration is on — who is
-responsible, with the same assign popover as a PDF. Rename and delete stay in
-the ⋯ menu next to those.
+The project's **Modell** entry and every model link (`?model=`) open the model
+in this one view too. The tools below are the tabs of the panel the Details
+rows open.
 
 ### Überblick
 
@@ -252,7 +281,7 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   rückgängig machen** below.
 - **Einpassen** re-frames the whole building without reloading it.
 - **Letzte Änderung rückgängig machen** steps back through what you changed —
-  the element you selected, the level you filtered to, the cut, the drawer, the
+  the element you selected, the level you filtered to, the cut, the open tool, the
   model, and anything you hid or isolated. It sits beside Einpassen because the
   two answer the same question: Einpassen returns the camera, this returns the
   state. It never leaves the model.
@@ -268,16 +297,14 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   when you switch models: the identifiers are per file, so replaying them in
   another building would take away components you never touched.
 
-  Your browser's own Back button deliberately does not do this. The whole view
-  is one address, so every element you clicked would be an entry in it, and
-  pressing Back enough times would take you out of the building altogether.
+  Your browser's own Back button deliberately does not do this: every element
+  you clicked would be an entry in it, and pressing Back enough times would
+  take you out of the building altogether.
 
 On a tablet or a phone the same gestures are there under a finger: one finger
 orbits, two pinch to zoom and move to pan, and lifting one of the two leaves you
-still orbiting with the other. A tap selects. The dock scrolls sideways when the
-screen is too narrow to hold it, and opening **Details & Prüfung** on a phone
-gives the drawer the whole screen — Esc or its own **✕** brings the controls
-back.
+still orbiting with the other. A tap selects. The bar scrolls sideways when the
+pane is too narrow to hold it.
 
 The viewer needs **WebGPU** (Chrome and Edge today, Safari and Firefox depending
 on version). Without it you get a short note in place of the picture and
@@ -294,21 +321,28 @@ a support message can quote it.
 
 Which model, which tab, which storey, which element, what is highlighted,
 whether x-ray is on — and the camera direction, the projection and the cut
-height — all live in the address bar. Measurements and anything you have
-hidden do not: those are working notes taken while reading, and a link that
-arrives with three components silently missing is a link whose recipient is
-looking at a different building from the one they think they are.
+height — make up the view, and a copied link carries it. Measurements and
+anything you have hidden do not: those are working notes taken while reading,
+and a link that arrives with three components silently missing is a link whose
+recipient is looking at a different building from the one they think they are.
+
+**Ansicht kopieren** is offered only where a link can open the model again: in
+a project's **Ablage** and in the Bürobibliothek, not for a file in a chat or on
+your own shelf. Every model card in an answer (the model, one element, a
+Raumbuch, a requirement check, a comparison, the list of models) opens the
+model beside the chat at the view the card shows; with Ctrl or ⌘ it opens the
+Ablage in a new tab instead.
 
 *"Schnitt bei +2,60 m, Blick nach Norden, diese drei Wände markiert"* is
 something you send, not something you talk someone through. **Ansicht kopieren**
-copies the current one. That is what makes "the third wall on the left in the
+in the view menu copies the current one. That is what makes "the third wall on the left in the
 ground floor" unnecessary: you send the wall.
 
 ### Annotations on the model
 
-The 3D view has **Annotations**. On a phone it is in **More**. Turn and cut the
-model to what you want to point out, select the elements it is about, and
-choose **Annotate this view**. ARCHOS keeps the camera, the section, what is
+**Anmerkung** on the bar, or on the pill of a selected component, annotates
+the view. Turn and cut the model to what you want to point out, select the
+elements it is about, and choose **Anmerkung**. ARCHOS keeps the camera, the section, what is
 selected and what is hidden, and a picture of the view. You then write the
 annotation as on a drawing: kind, text, Zuständige and Frist.
 
@@ -326,7 +360,7 @@ history.
 
 ### Annotations as BCF
 
-**BCF** in the annotation list exchanges the annotations with Revit, ArchiCAD,
+**BCF**, a row in Details and a menu in the annotation list, exchanges the annotations with Revit, ArchiCAD,
 Solibri, BIMcollab and any other tool that reads BCF.
 
 - **Download** writes the open annotations, or all of them, as a `.bcfzip`.
@@ -406,7 +440,7 @@ something the model cannot decide, green for what passes.
 **Element names in an answer are links.** When the assistant names a wall, the
 name is a chip — click it and the model opens with that wall selected,
 highlighted and, where it helps, with everything else ghosted. It goes the other
-way too: with an element selected on the model page, **Besprechen**
+way too: with an element's **Eigenschaften** open, **Besprechen**
 starts a chat about exactly that element, carrying its GlobalId so the
 assistant queries the same one you are looking at rather than one it guessed
 from a description.

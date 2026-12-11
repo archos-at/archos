@@ -28,6 +28,7 @@ import { EarlierMarks } from '../review/earlier-marks'
 import { exportMenuFor } from '../review/review-export-menu'
 import { AskColleagueButton } from '../ask-colleague-button'
 import { HeldReview } from '../held-review'
+import { ModelDetailsRows } from '@/features/bim/model-view'
 import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { RevisionCompareRow } from '../revision-compare-row'
@@ -112,11 +113,10 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               </div>
               )}
               {isModel && (
-                <IfcFileFacts
-                  documentId={file.id}
-                  projectId={projectId}
-                  className="mb-5"
-                />
+                <>
+                  <IfcFileFacts documentId={file.id} projectId={projectId} className="mb-3" />
+                  <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-5" />
+                </>
               )}
               {showIndexedHeading && (
                 <InspectorSection label={t('preview.indexed.title')} icon={Sparkles}>
