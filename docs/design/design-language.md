@@ -1143,6 +1143,15 @@ times stops being a physical cue and becomes texture.
   composer by both lines and the chip, and the end of every turn shrank it
   by the chip, moving the thread with it. `node scripts/measure-stream-socket.mjs`
   prints `composerHeights`, one entry when nothing moved.
+- **The composer's row folds by its card, not by the screen.** In a card
+  under 24rem (`@sm` on the card's `@container`) the file count leaves the
+  row for the „… Dateien verwalten“ link under the chips, „Aufwand“ drops
+  its chevron, and a recording with a mouse shows only its stop square, as
+  wide as the microphone; under 28rem the mention offer is its `@`. A chat
+  column beside a document on a tablet is as narrow as a phone's while the
+  screen is wide, so folds by the screen never reached it. Where even the
+  folded row does not fit, it wraps, right-aligned, with Send last and
+  whole. `/dev/composer-addressee` shows columns of 280, 301 and 320px.
 - **The chat's header joins in its final shape and moves nothing** (the
   owner, 2026-11-25: „no layout shift ever“). The first message lays out
   the whole row at once: the title's slot, the `⋯` and „Geändert am“ stand

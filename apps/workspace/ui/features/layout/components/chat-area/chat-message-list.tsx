@@ -19,7 +19,7 @@ import {
   TypingIndicator,
   WelcomeState,
 } from '../chat-area/chat-area-states'
-import { turnEnding, NO_MESSAGES, welcomeEntrance } from '../chat-area/chat-area-helpers'
+import { turnEnding, LIST_END, NO_MESSAGES, welcomeEntrance } from '../chat-area/chat-area-helpers'
 import type { ChatAreaController } from './use-chat-area-controller'
 
 export function ChatMessageList({ controller }: { controller: ChatAreaController }) {
@@ -87,7 +87,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                 'flex flex-col gap-4',
                 TOOLBAR_CLEAR_PADDING
               )}
-              style={{ paddingBottom: 'calc(var(--composer-h, 11rem) + 1.5rem)' }}
+              style={{ paddingBottom: LIST_END }}
             >
               {/* The observed list holds the messages and nothing else. The
                   anchor spacer below is its sibling: the observer refits the spacer,

@@ -90,21 +90,14 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
                 words the panel uses (shared primitive), so a user who has seen both
                 surfaces reads one vocabulary rather than two. */}
 
-      {/* Mobile-only entry to the full manage-files sheet. The desktop
-                manage-files button is hidden on phones (the action row stays one
-                line), so this compact text link — under the chip strip, only when
-                files exist — is the phone user's way to the browse/upload/delete
-                list. Not another chip in the action row (keeps it un-bulked). */}
-      {/* Not for a viewer, for the same reason the desktop button beside the
-                paperclip is disabled for them: what it opens is the browse / upload /
-                per-file delete surface. This entry is `sm:hidden`, so leaving it out
-                of the gate left the whole write surface reachable on a phone while
-                the user guide said it was closed. */}
+      {/* The narrow card's way to the manage-files sheet: below `@sm` the file
+                count leaves the action row. Not for a viewer, for whom the count is
+                disabled too: what it opens is the write surface. */}
       {controller.attachedFilesCount > 0 && !controller.cannotContribute && (
         <button data-attr="chat-manage-files-open"
           type="button"
           onClick={() => controller.setManageFilesOpen(true)}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none sm:hidden"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none @sm:hidden"
         >
           {controller.t('inputArea.manageFilesMobile', { count: controller.attachedFilesCount })}
         </button>

@@ -1,6 +1,7 @@
 import type { ChatMessage } from '@/features/chat/types'
 import type { ThinkingEnding } from '@/features/chat/components/ChatThinking'
 import type { TurnView } from '@/lib/turns/turn-fold'
+import type { CSSProperties } from 'react'
 import type { Transition } from 'motion/react'
 import { motionInstant, motionQuickExit, motionSheetEnter, motionSnap } from '@/components/motion'
 
@@ -53,6 +54,11 @@ export const FOLD_HOLD_MS = (motionQuickExit.duration ?? 0.18) * 1000 + 34
 
 const COMPOSER_FALLBACK_PX = 176
 const LIST_END_GAP_PX = 24
+export const LIST_END = 'var(--list-end)'
+export const LIST_END_RESERVE = {
+  ['--list-end' as string]: `calc(var(--composer-h, ${COMPOSER_FALLBACK_PX}px) + ${LIST_END_GAP_PX}px)`,
+  scrollPaddingBottom: LIST_END,
+} as CSSProperties
 export const UNSEEN_SLACK_PX = 24
 export const READER_SCROLL_MS = 300
 export const GESTURE_SETTLE_MS = 150
