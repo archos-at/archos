@@ -10,6 +10,7 @@ import { roomListExport as de } from '@/i18n/dictionaries/de/room-list-export'
 import { roomListExport as en } from '@/i18n/dictionaries/en/room-list-export'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { renderRoomListWorkbook, roomListFile, roomListRows, roomListTotals, type RoomList } from './export'
+import { roomTotals } from './room-facts'
 import type { RoomPageView, RoomView } from './wire'
 
 type Place = [number, number]
@@ -157,6 +158,26 @@ describe('the room list', () => {
       page([room({ page: 2, label: '2.01' })], 2, true),
     ]
     expect(roomListTotals(list(pages), de).map((row) => row[3])).toEqual(['Summe, Räume: 1', 'Räume ohne Fläche: 1'])
+  })
+
+  it('adds as many rooms as the view says it adds, beside a page whose scale changed', () => {
+    const pages = [
+      page([room(), room({ label: '1.02', measurement: measurement(31.4) })]),
+      page([room({ page: 2, label: '2.01' })], 2, true),
+    ]
+    expect(roomTotals(pages).measured).toBe(2)
+    expect(roomListTotals(list(pages), de).map((row) => [row[3], row[AREA]])).toEqual([['Summe, Räume: 2', 55.5]])
+  })
+
+  it('writes no sum where no room has an area, only how many rooms are without one', () => {
+    const pages = [
+      page([
+        room({ measurement: null }),
+        room({ label: '1.02', measurement: null }),
+        room({ label: null, name: null, use: 'balcony', measurement: null }),
+      ]),
+    ]
+    expect(roomListTotals(list(pages), de).map((row) => [row[3], row[AREA]])).toEqual([['Räume ohne Fläche: 2', null]])
   })
 
   it('totals balconies, loggias and terraces apart from the rooms, and sums the areas as they are shown', () => {

@@ -134,6 +134,7 @@ export function serve(
     totals,
     nextCursor = null,
     correctedArea,
+    tableGates = [],
   }: {
     readOnOpen?: boolean
     onOpen?: RoomPageView[]
@@ -143,10 +144,12 @@ export function serve(
     totals?: RoomTotals
     nextCursor?: string | null
     correctedArea?: number
+    tableGates?: readonly Promise<unknown>[]
   } = {}
 ): Sent[] {
   let held: RoomPageView[] = onOpen ?? (readOnOpen ? [] : [read(rooms)])
   const sent: Sent[] = []
+  let tables = 0
   const hold = (next: RoomView) => {
     held = held.map((page) => ({
       ...page,
@@ -205,6 +208,7 @@ export function serve(
         revision: (body as { expectedRevision: number }).expectedRevision + 1,
       })
     }
+    if (url.includes('/rooms') && url.includes('limit=')) await tableGates[tables++]
     if (url.includes('/rooms')) return listed(url.includes('limit=') ? nextCursor : null)
     return json({}, 404)
   })

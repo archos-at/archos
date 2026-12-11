@@ -468,6 +468,7 @@ export const bim = {
   },
   view: {
     tools: 'Measure, section and annotate',
+    place: 'View of the model',
     measure: 'Measure',
     section: 'Section',
     annotate: 'Annotation',

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { FloatingToolbar, ToolbarDivider, ToolbarTextButton } from '@/components/ui/floating-toolbar'
+import { FloatingToolbar, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { cn } from '@/lib/utils'
 
 import { formatMetresIn } from '../lib/format-value'
@@ -190,6 +190,8 @@ function PillWord({
   )
 }
 
+const WORD = 'gap-1 px-2 [&_svg]:size-3.5 @max-[19rem]:[&_svg]:hidden'
+
 function BarWord({
   label,
   icon: Icon,
@@ -211,7 +213,7 @@ function BarWord({
     <ToolbarTextButton
       aria-pressed={pressed}
       disabled={disabled}
-      className={cn('text-foreground gap-1 px-2 [&_svg]:size-3.5', pressed && 'bg-accent')}
+      className={cn('text-foreground', WORD, pressed && 'bg-accent')}
       data-attr={attr}
       data-testid={testId}
       onClick={onClick}
@@ -287,95 +289,105 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
           }
         />
       )}
-      <FloatingToolbar
-        aria-label={t('view.tools')}
-        data-testid="model-tools"
-        className="scrollbar-hide pointer-events-auto max-w-full overflow-x-auto"
+      <div
+        data-testid="model-bar"
+        className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
       >
-        {measures && (
+        <FloatingToolbar
+          aria-label={t('view.tools')}
+          data-testid="model-tools"
+          className="pointer-events-auto max-w-full flex-wrap justify-center"
+        >
+          {measures && (
+            <BarWord
+              label={t('view.measure')}
+              icon={Ruler}
+              pressed={viewport.measure.active}
+              disabled={!ready}
+              data-attr="model-measure"
+              data-testid="model-tool-measure"
+              onClick={model.toggleMeasure}
+            />
+          )}
           <BarWord
-            label={t('view.measure')}
-            icon={Ruler}
-            pressed={viewport.measure.active}
+            label={t('view.section')}
+            icon={Scissors}
+            pressed={section !== null}
             disabled={!ready}
-            data-attr="model-measure"
-            data-testid="model-tool-measure"
-            onClick={model.toggleMeasure}
+            data-attr="model-section"
+            data-testid="model-tool-section"
+            onClick={model.toggleSection}
           />
-        )}
-        <BarWord
-          label={t('view.section')}
-          icon={Scissors}
-          pressed={section !== null}
-          disabled={!ready}
-          data-attr="model-section"
-          data-testid="model-tool-section"
-          onClick={model.toggleSection}
-        />
-        {marks.available && marks.review.canAnnotate && (
-          <BarWord
-            label={t('view.annotate')}
-            icon={MessageSquarePlus}
-            pressed={marks.capturing || marks.draft !== null}
-            disabled={!marks.canCapture}
-            data-attr="model-annotate"
-            data-testid="model-tool-annotate"
-            onClick={marks.startMark}
-          />
-        )}
-        <ToolbarDivider />
-        {history.length > 0 && (
-          <ViewerIconButton label={t('stage.back')} icon={Undo2} data-attr="model-undo" onClick={model.goBack} />
-        )}
-        {viewport.visibility.edited && (
+          {marks.available && marks.review.canAnnotate && (
+            <BarWord
+              label={t('view.annotate')}
+              icon={MessageSquarePlus}
+              pressed={marks.capturing || marks.draft !== null}
+              disabled={!marks.canCapture}
+              data-attr="model-annotate"
+              data-testid="model-tool-annotate"
+              onClick={marks.startMark}
+            />
+          )}
+        </FloatingToolbar>
+        <FloatingToolbar
+          aria-label={t('view.place')}
+          data-testid="model-place"
+          className="pointer-events-auto max-w-full flex-wrap justify-center"
+        >
+          {history.length > 0 && (
+            <ViewerIconButton label={t('stage.back')} icon={Undo2} data-attr="model-undo" onClick={model.goBack} />
+          )}
+          {viewport.visibility.edited && (
+            <ViewerIconButton
+              label={t('stage.showEverything')}
+              icon={Layers}
+              data-attr="model-show-everything"
+              onClick={() => {
+                viewport.visibility.showEverything()
+                model.focusViewport()
+              }}
+            />
+          )}
           <ViewerIconButton
-            label={t('stage.showEverything')}
-            icon={Layers}
-            data-attr="model-show-everything"
-            onClick={() => {
-              viewport.visibility.showEverything()
-              model.focusViewport()
-            }}
+            label={t('stage.home')}
+            icon={Home}
+            data-attr="model-fit"
+            onClick={viewport.fit}
+            disabled={!ready}
           />
-        )}
-        <ViewerIconButton
-          label={t('stage.home')}
-          icon={Home}
-          data-attr="model-fit"
-          onClick={viewport.fit}
-          disabled={!ready}
-        />
-        <StageViewMenu
-          view={viewport.camera.view}
-          orthographic={viewport.camera.orthographic}
-          onViewChange={viewport.setView}
-          onOrthographicChange={viewport.setOrthographic}
-          disabled={!ready}
-          extra={
-            <>
-              <DropdownMenuCheckboxItem
-                checked={view.xray ?? false}
-                disabled={xrayNeedsTarget}
-                onCheckedChange={(checked) => model.setView({ xray: checked === true })}
-                onSelect={(event) => event.preventDefault()}
-              >
-                <Eye className="size-3.5" aria-hidden />
-                {xrayNeedsTarget ? t('viewer.xrayNeedsTarget') : t('viewer.xray')}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuItem onSelect={viewport.capture} data-attr="model-capture">
-                <Camera className="size-3.5" aria-hidden />
-                {captureFailed ? t('viewer.capture.failed') : t('viewer.capture.action')}
-              </DropdownMenuItem>
-              {model.copyViewLink && (
-                <DropdownMenuItem onSelect={model.copyViewLink} data-attr="model-copy-link">
-                  <Link2 className="size-3.5" aria-hidden />
-                  {copyFailed ? t('link.failed') : copied ? t('link.copied') : t('link.copy')}
+          <StageViewMenu
+            view={viewport.camera.view}
+            orthographic={viewport.camera.orthographic}
+            onViewChange={viewport.setView}
+            onOrthographicChange={viewport.setOrthographic}
+            disabled={!ready}
+            extra={
+              <>
+                <DropdownMenuCheckboxItem
+                  checked={view.xray ?? false}
+                  disabled={xrayNeedsTarget}
+                  onCheckedChange={(checked) => model.setView({ xray: checked === true })}
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  <Eye className="size-3.5" aria-hidden />
+                  {xrayNeedsTarget ? t('viewer.xrayNeedsTarget') : t('viewer.xray')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuItem onSelect={viewport.capture} data-attr="model-capture">
+                  <Camera className="size-3.5" aria-hidden />
+                  {captureFailed ? t('viewer.capture.failed') : t('viewer.capture.action')}
                 </DropdownMenuItem>
-              )}
-            </>
-          }
-        />
-      </FloatingToolbar>
+                {model.copyViewLink && (
+                  <DropdownMenuItem onSelect={model.copyViewLink} data-attr="model-copy-link">
+                    <Link2 className="size-3.5" aria-hidden />
+                    {copyFailed ? t('link.failed') : copied ? t('link.copied') : t('link.copy')}
+                  </DropdownMenuItem>
+                )}
+              </>
+            }
+          />
+        </FloatingToolbar>
+      </div>
     </div>
   )
 }

@@ -229,8 +229,12 @@ set an Anmerkung on a view, with the same gestures as a plan.
 ### What stays
 
 The model stage becomes the view, also beside the chat. The bar reads Messen,
-Schnitt, Anmerkung. Resting on an element names it; a click names it and offers
-„Eigenschaften“. Details lists Struktur (the explorer), Tabellen, Modell prüfen,
+Schnitt, Anmerkung, and nothing else in words: the camera (back, show
+everything, fit, the view menu) stands in a pill of glyphs beside them. As on a
+plan, the bar wraps rather than scrolling from 280 px up, and under 304 px the
+words drop their glyphs. Resting on an element names it; a click names it and
+offers „Eigenschaften“, and the element is outlined in the page's ink in both
+themes, never in a colour. Details lists Struktur (the explorer), Tabellen, Modell prüfen,
 and BCF Importieren and Exportieren. An Anmerkung on a model keeps its view, as
 built (BCF viewpoint). A phone has no Messen here either.
 

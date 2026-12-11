@@ -51,7 +51,9 @@ it. No room is drawn otherwise, and no tool needs choosing.
 - A room without an area says so („Wände schließen nicht“).
 
 **The table.** „Alle Räume“ on a card, or the row „Räume“ in Details, opens the
-table of the Fassung:
+table of the Fassung; from a card it opens at that room's row, scrolled into view
+and holding the focus once the table has loaded. Moving the focus elsewhere, or
+closing Details, before then gives that landing up:
 
 > **Räume** · Index C
 > 1.01 Vorraum 6,48 m²
@@ -63,7 +65,17 @@ table of the Fassung:
 - Balconies, loggias and terraces form „Außenflächen“, outside the sum.
 - Rooms without an area are listed and left out of the sum, which says so:
   „+ 1 Raum ohne Fläche“. Rooms on a page whose scale changed since the read
-  count in neither until the page is read again.
+  are left out too, and count in neither the sum nor „ohne Fläche“ until the
+  page is read again.
+- The Summe names how many rooms it adds whenever it adds fewer than the rooms
+  inside, for either reason: „Summe aus 12 Räumen“, in Details „17 Räume ·
+  103,10 m² aus 12 Räumen“, and „Summe, Räume: 12“ in „Als Excel“. A balcony is
+  no room left out: beside Außenflächen alone the sum stays „Summe“.
+- Where no room has an area there is no Summe at all, in the view or in „Als
+  Excel“: Details and the table both say „15 Räume ohne Fläche“, never
+  „≈ 0,00 m²“, and Außenflächen show a sum only once one of them has an area.
+  Where every page read is one whose scale changed, Details names only how many
+  rooms there are.
 - The count and the Summe cover every page of the Fassung read, not only the
   pages listed; the list answers them, and a correction or its undo reloads the
   page, so they follow at once.
@@ -71,14 +83,16 @@ table of the Fassung:
   „Raum messen“; once rooms are read, the count and the Summe with „Alle Räume“,
   and „Raum messen“ beside it where Messen is offered.
 - Areas show „≈“ only when the scale they were measured at is in doubt; an
-  area measured at a confirmed scale never does.
+  area measured at a confirmed scale never does, and a Summe only when an area
+  it adds does.
 
 **Corners.** The card shows the room's corner handles, the only handles on the
 plan. Dragging a corner corrects it: the area
 updates while dragging, corners snap to wall faces within 12 px, and
 „Rückgängig“ undoes it. A correction is the document's, made by any writer,
 seen by everyone, and stored with who made it. On a tablet the handles are 44
-px and a loupe shows under the dragged corner.
+px and a loupe shows under the dragged corner, the area standing above the
+loupe, where the finger does not cover it.
 
 **Wie gemessen.** One click shows the evidence behind the numbers: the
 outline, the scale and its evidence („Maßstab 1:100 · passt zu 7 von 7
