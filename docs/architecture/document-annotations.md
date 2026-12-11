@@ -2125,8 +2125,11 @@ one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
 
 1. It writes each document's highest number to `annotation_number_floors`.
 2. It copies every change item to `revision_changes` with `from_annotation_id`,
-   or names the item on the row the engine already wrote for the same place
-   (`changes_linked`). A change item nobody discussed stays until the contract;
+   at 400 plus its old place, past any place the engine writes, so no rerun
+   rewrites it. Where the engine's row at the item's place is the change the
+   item was written from (its kind and the box the item took,
+   `foundTheItem` in `narrowing-rows.ts`), it names the item on that row
+   instead (`changes_linked`). A change item nobody discussed stays until the contract;
    its „set“ inbox rows go inert. A discussed one (a reply, a photo, a meeting
    record, a carry, a holder, a date, a mention, a delegation, or a share with
    named guests) becomes an open `defect` with the change's words as its text,
@@ -2134,10 +2137,13 @@ one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
    `found_at`, which only a change item carries. A discussed one it cannot copy
    (its comparison is gone, or another item holds its place) stays a `change`
    row untouched (`changes_left_discussed`) until the contract decides it.
-3. It turns an open or proposed measurement or kept room, and a closed one
-   somebody discussed, into a region at its points' box, grown to at least 1 %
-   of the page each way, with its value in the text („Strecke 3,52 m“,
-   „1.05 Zimmer: 13,10 m²“) in its author's language (`narrowing-rows.ts`).
+3. It adds the value of an open or proposed measurement or kept room, and of a
+   closed one somebody discussed, to its text („Strecke 3,52 m“,
+   „1.05 Zimmer: 13,10 m²“) in its author's language (`narrowing-rows.ts`). The
+   row keeps its shape, points and reading, so this release loses nothing, and
+   the text before is the start of the text after. A text with no room left
+   for the value stays as it was. Turning the row into a region is the
+   contract's step.
 4. It leaves any row the agent is working on (a queued or started wake) for a
    later run.
 

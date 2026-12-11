@@ -67,14 +67,23 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
     const [comparison] = await rows<{ id: string }>(sql`
       INSERT INTO revision_comparisons (organization_id, document_id, older_document_id, page)
       VALUES (${ORG}, ${documentId}, ${older}, 1) RETURNING id`)
+    await fixtures.platform(
+      'the engine’s changes of the page: another change at the first item’s place, the fourth item’s own at its place',
+      sql`
+        INSERT INTO revision_changes (organization_id, comparison_id, found_at, newer_box, kind, figures, words)
+        VALUES (${ORG}, ${comparison!.id}, 0, '{"x": 0.7, "y": 0.2, "w": 0.05, "h": 0.05}'::jsonb, 'added', '[]'::jsonb, 'Wand neu'),
+               (${ORG}, ${comparison!.id}, 3, '{"x": 0.4, "y": 0.4, "w": 0.1, "h": 0.05}'::jsonb, 'changed',
+                '[{"kind": "changed", "before": "1,00", "after": "1,10"}]'::jsonb, 'Fenster 1,00 → 1,10 m')`
+    )
     const base = { organizationId: ORG, documentId, versionId: null, createdBy: USER }
-    const [untouched, discussed, unplaced] = await repo.insertDocumentAnnotations({
+    const [untouched, discussed, unplaced, linked] = await repo.insertDocumentAnnotations({
       ...base,
       authorKind: 'agent',
       marks: [
         { ...change(0, 'Tür 80 → 90 cm'), foundIn: comparison!.id },
         { ...change(1, 'Brüstung 90 → 100 cm'), foundIn: comparison!.id },
         { ...change(2, 'Fenster 1,20 → 1,40 m'), foundIn: null },
+        { ...change(3, 'Fenster 1,00 → 1,10 m'), foundIn: comparison!.id },
       ],
     })
     const [open, closed, issue] = await repo.insertDocumentAnnotations({
@@ -89,7 +98,15 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
       'close one kept measurement',
       sql`UPDATE document_annotations SET status = 'resolved', closed_by = ${USER}, closed_at = now() WHERE id = ${closed!.id}`
     )
-    Object.assign(ids, { untouched: untouched!.id, discussed: discussed!.id, unplaced: unplaced!.id, open: open!.id, closed: closed!.id, issue: issue!.id })
+    Object.assign(ids, {
+      untouched: untouched!.id,
+      discussed: discussed!.id,
+      unplaced: unplaced!.id,
+      linked: linked!.id,
+      open: open!.id,
+      closed: closed!.id,
+      issue: issue!.id,
+    })
   }, 60_000)
 
   afterAll(async () => {
@@ -97,13 +114,14 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
     await fixtures.platform('remove the narrowing fixture', sql`DELETE FROM documents WHERE organization_id = ${ORG}`)
   })
 
-  it('copies every change item, keeps the discussed one as a defect, writes a measurement’s value into its text, and counts each group', async () => {
+  it('links an item to the engine’s change of its own, copies the others past the engine’s places, keeps the discussed one as a defect, adds a measurement’s value to its text, and counts each group', async () => {
     const first = await backfill.narrowAnnotations({ organizationId: ORG })
 
     expect(first.complete).toBe(true)
     expect(first.floors).toBe(1)
     expect(first.counts).toMatchObject({
       changes_copied: 2,
+      changes_linked: 1,
       changes_kept_discussed: 1,
       changes_left_discussed: 1,
       changes_unplaced: 0,
@@ -111,21 +129,24 @@ describe.skipIf(!url)('narrowing Anmerkungen to issues, against live Postgres', 
       failed: 0,
       waiting_on_wakes: 0,
     })
-    const copied = await rows<{ from_annotation_id: string; words: string; kind: string; guard: string }>(
-      sql`SELECT from_annotation_id, words, kind, guard FROM revision_changes WHERE organization_id = ${ORG} ORDER BY found_at`
+    const copied = await rows<{ found_at: number; from_annotation_id: string | null; words: string; kind: string; guard: string | null }>(
+      sql`SELECT found_at, from_annotation_id, words, kind, guard FROM revision_changes WHERE organization_id = ${ORG} ORDER BY found_at`
     )
     expect(copied).toEqual([
-      { from_annotation_id: ids.untouched, words: 'Tür 80 → 90 cm', kind: 'changed', guard: 'dimension' },
-      { from_annotation_id: ids.discussed, words: 'Brüstung 90 → 100 cm', kind: 'changed', guard: 'dimension' },
+      { found_at: 0, from_annotation_id: null, words: 'Wand neu', kind: 'added', guard: null },
+      { found_at: 3, from_annotation_id: ids.linked, words: 'Fenster 1,00 → 1,10 m', kind: 'changed', guard: null },
+      { found_at: 400, from_annotation_id: ids.untouched, words: 'Tür 80 → 90 cm', kind: 'changed', guard: 'dimension' },
+      { found_at: 401, from_annotation_id: ids.discussed, words: 'Brüstung 90 → 100 cm', kind: 'changed', guard: 'dimension' },
     ])
-    const marks = await rows<{ id: string; kind: string; shape: string; body: string; change: unknown; accepted_by: string | null; points: unknown }>(
-      sql`SELECT id, kind, shape, body, change, accepted_by, points FROM document_annotations WHERE organization_id = ${ORG}`
+    const marks = await rows<{ id: string; kind: string; shape: string; body: string; change: unknown; accepted_by: string | null; points: unknown; reading: unknown }>(
+      sql`SELECT id, kind, shape, body, change, accepted_by, points, reading FROM document_annotations WHERE organization_id = ${ORG}`
     )
     const byId = new Map(marks.map((mark) => [mark.id, mark]))
     expect(byId.get(ids.untouched!)).toMatchObject({ kind: 'change' })
     expect(byId.get(ids.discussed!)).toMatchObject({ kind: 'defect', change: null, accepted_by: USER, body: 'Brüstung 90 → 100 cm' })
     expect(byId.get(ids.unplaced!)).toMatchObject({ kind: 'change', change: expect.objectContaining({ before: '80', after: '90' }) })
-    expect(byId.get(ids.open!)).toMatchObject({ shape: 'region', body: 'Strecke 3,52 m', points: null })
+    expect(byId.get(ids.linked!)).toMatchObject({ kind: 'change' })
+    expect(byId.get(ids.open!)).toMatchObject({ shape: 'line', body: 'Strecke 3,52 m', points: line.points, reading: kept.reading })
     expect(byId.get(ids.closed!)).toMatchObject({ shape: 'line', body: 'Strecke' })
     expect(byId.get(ids.issue!)).toMatchObject({ kind: 'defect', shape: 'point', body: 'Sockelleiste fehlt' })
   }, 60_000)

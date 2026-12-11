@@ -33,10 +33,17 @@ export interface BackendChange {
 const SMALLEST_SHARE = 0.0005
 const MAX_ITEM_FIGURES = 3
 
+export function itemBoxOf(box: Box): Box {
+  return {
+    x: box.x,
+    y: box.y,
+    w: Math.min(Math.max(box.w, SMALLEST_SHARE), 1 - box.x),
+    h: Math.min(Math.max(box.h, SMALLEST_SHARE), 1 - box.y),
+  }
+}
+
 export function asItemChange(change: EngineChange, page: number): BackendChange {
-  const { x, y } = change.newer_box
-  const w = Math.max(change.newer_box.w, SMALLEST_SHARE)
-  const h = Math.max(change.newer_box.h, SMALLEST_SHARE)
+  const { x, y, w, h } = itemBoxOf(change.newer_box)
   return {
     page,
     x,
@@ -78,7 +85,7 @@ function leadFigure(change: BackendChange['change']): { before: string | null; a
   return figure ? { before: fact(figure.before), after: fact(figure.after) } : null
 }
 
-export function changeKindOf(found: Pick<BackendChange, 'change' | 'move'>): ChangeItemKind {
+export function changeKindOf(found: { move: object | null; change: { figures: readonly unknown[] } }): ChangeItemKind {
   if (found.move) return 'moved'
   return found.change.figures.length > 0 ? 'value' : 'drawing'
 }
