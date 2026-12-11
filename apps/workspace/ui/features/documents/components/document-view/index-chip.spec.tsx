@@ -1,13 +1,26 @@
-import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { changePages, comparedSummary } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { IndexChip } from './index-chip'
 
+const readSheetRevisions = vi.hoisted(() => vi.fn<(documentId: string) => Promise<{ revisions: SheetRevision[] }>>())
+vi.mock('@/lib/documents/sheet-revisions-client', () => ({ readSheetRevisions }))
+beforeEach(() => {
+  readSheetRevisions.mockReset()
+})
+
 const sheet = (number: number, code: string | null): SheetRevision =>
   sheetRevision(number, { versionId: `ver-${number}`, current: number === 2, titleBlock: { code, issuedOn: null }, uploadedBy: 'user_lena', uploadedByName: 'Lena Wagner' })
+
+const replacedBy = (filename: string) => ({ supersededBy: { id: 'doc-newer', filename }, supersedes: [], suggestion: null, changeSummary: null })
+const settled = async (read: Promise<unknown>) => {
+  await act(async () => {
+    await read.catch(() => undefined)
+  })
+}
 
 const NO_CHANGES = { pages: [], summary: comparedSummary([]), newest: false, open: false, openList: vi.fn(), close: vi.fn() }
 const FACTS = { title: 'EG', scale: '1:100' }
@@ -19,9 +32,23 @@ describe('the index chip on a Fassung that is not the newest', () => {
     render(<IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
 
     const chip = screen.getByTestId('document-index-chip')
-    expect(chip).toHaveTextContent('EG · Scale 1:100 · Index A·Index B is newer')
+    expect(chip).toHaveTextContent('EG · Scale 1:100·Index A·Index B is newer')
     fireEvent.click(chip)
     expect(backToCurrent).toHaveBeenCalledTimes(1)
+  })
+
+  it('never shortens its own Index: the sheet and scale give way first, and on a narrow view leave it to the screen reader', () => {
+    const revisions = { shown: sheet(1, 'B'), current: sheet(2, 'C'), isCurrent: false, backToCurrent: vi.fn() }
+    const facts = { title: 'Grundriss Erdgeschoss', scale: '1:100' }
+    render(<IndexChip file={{ id: 'doc-1', revisionFacts: facts, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
+
+    const sheetAndScale = screen.getByTestId('document-index-chip-sheet')
+    expect(sheetAndScale).toHaveTextContent('Grundriss Erdgeschoss · Scale 1:100')
+    expect(sheetAndScale).toHaveClass('truncate', '@max-sm:sr-only')
+    const index = screen.getByTestId('document-index-chip-index')
+    expect(index).toHaveTextContent(/^Index B$/)
+    expect(index).toHaveClass('shrink-0')
+    expect(index).not.toHaveClass('truncate')
   })
 
   it('names a Fassung without a read Index by its number', () => {
@@ -31,23 +58,51 @@ describe('the index chip on a Fassung that is not the newest', () => {
     expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Revision 1·Revision 2 is newer')
   })
 
-  it('on a sheet a newer document replaced, opens that document', () => {
+  it('on a sheet a newer document replaced, names that document\'s Index and opens it', async () => {
+    const read = Promise.resolve({ revisions: [sheet(2, 'B'), sheet(1, 'A')] })
+    readSheetRevisions.mockReturnValue(read)
     const onOpenDocument = vi.fn()
     const revisions = { shown: sheet(2, 'A'), current: sheet(2, 'A'), isCurrent: true, backToCurrent: vi.fn() }
-    const revision = { supersededBy: { id: 'doc-newer', filename: 'EG_Index_B.pdf' }, supersedes: [], suggestion: null, changeSummary: null }
     render(
       <IndexChip
-        file={{ id: 'doc-1', revisionFacts: FACTS, revision }}
+        file={{ id: 'doc-1', revisionFacts: FACTS, revision: replacedBy('EG_Index_B.pdf') }}
         review={{ revisions, revisionChanges: { changes: null } } as never}
         changes={NO_CHANGES}
         onOpenDocument={onOpenDocument}
       />
     )
+    await settled(read)
 
     const chip = screen.getByTestId('document-index-chip')
-    expect(chip).toHaveTextContent('EG · Scale 1:100 · Index A·EG_Index_B.pdf is newer')
+    expect(readSheetRevisions).toHaveBeenCalledExactlyOnceWith('doc-newer')
+    expect(chip).toHaveTextContent('EG · Scale 1:100·Index A·Index B is newer')
+    expect(chip).not.toHaveTextContent('EG_Index_B.pdf')
     fireEvent.click(chip)
     expect(onOpenDocument).toHaveBeenCalledWith('doc-newer')
+  })
+
+  const noNewerIndex: Array<[string, () => Promise<{ revisions: SheetRevision[] }>]> = [
+    ['that document\'s Index was not read', () => Promise.resolve({ revisions: [sheet(2, null)] })],
+    ['that document may not be read (403)', () => Promise.reject(new Error('Forbidden'))],
+    ['that document is gone (404)', () => Promise.reject(new Error('Not found'))],
+  ]
+  it.each(noNewerIndex)('says a newer Fassung is there, without a file name, when %s', async (_case, answer) => {
+    const read = answer()
+    readSheetRevisions.mockReturnValue(read)
+    const revisions = { shown: sheet(2, 'B'), current: sheet(2, 'B'), isCurrent: true, backToCurrent: vi.fn() }
+    render(
+      <IndexChip
+        file={{ id: 'doc-1', revisionFacts: FACTS, revision: replacedBy('EG_Grundriss_Index_C.pdf') }}
+        review={{ revisions, revisionChanges: { changes: null } } as never}
+        changes={NO_CHANGES}
+      />
+    )
+    await settled(read)
+
+    const chip = screen.getByTestId('document-index-chip')
+    expect(readSheetRevisions).toHaveBeenCalledExactlyOnceWith('doc-newer')
+    expect(chip).toHaveTextContent('Index B·newer revision available')
+    expect(chip).not.toHaveTextContent('.pdf')
   })
 
   it('says nothing on a document that prints no sheet, scale or Index and was never compared', () => {

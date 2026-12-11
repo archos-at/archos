@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 import Image from 'next/image'
 import { Download, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import { isBcfFilename } from '@/lib/bim/types'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { PlanTools, offersWords } from './plan-tools'
-import { ChangeMarks } from './change-marks'
+import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
@@ -141,6 +141,12 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
   const marksInert = state.toolInHand !== null || review.tool !== 'select' || review.draft !== null
+  const { annotations, documentId, selectedId, focus, findingFilter } = review
+  const olderShown = !review.revisions.isCurrent
+  const pins = useMemo(
+    () => markPins(annotations, { documentId, selectedId, focus, findingFilter, older: olderShown, focused: true }),
+    [annotations, documentId, selectedId, focus, findingFilter, olderShown]
+  )
   const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
   const revisionFacts = review.revisionChanges.changes?.revision ?? null
   const pointing = review.tool === 'select' && !review.draft && !calibration.setting
@@ -177,7 +183,14 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
           interactive
             ? (page) => (
                 <>
-                  <ChangeMarks page={page} changes={changes} revision={revisionFacts} inert={marksInert} />
+                  <ChangeMarks
+                    page={page}
+                    changes={changes}
+                    revision={revisionFacts}
+                    pins={pins}
+                    touch={state.layout.device !== 'pointer'}
+                    inert={marksInert}
+                  />
                   <PlanPageLayer page={page} calibration={calibration} {...marks} />
                   <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={pointing} cardBeside={wide} />
                 </>

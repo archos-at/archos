@@ -304,10 +304,14 @@ name shows as „Ersetzt“, while a same-name version shows its approval state.
 
 ## Compare
 
-Four things, in rising cost. A plan that replaces an earlier revision says so
-under its name in the preview, with „Änderungen zeigen“ beside it
-(`revision-compare-row.tsx`): the compare is one click from the plan, not only
-from the revision timeline, an inbox item or the chat.
+Four things, in rising cost. A plan that replaces an earlier revision shows
+what changed on the plan itself: its Index chip counts the changes and opens the
+list, and Details has one row in the chip's words („Index C · 3 Änderungen“,
+`ChangesRow` in `change-panel.tsx`), as
+[Änderungen](../design/document-workspace/aenderungen.md) decides. Side by side,
+overlaid or swiped is „Vergleichen“ in the Fassungen section: a button on the
+previous linked Fassung's row (`revision-compare-previous`) and an entry behind
+⋯ on every linked row (`document-revisions.tsx`).
 
 | | What | Model | Code |
 |---|---|---|---|
@@ -734,8 +738,10 @@ no switch and no model: the comparison is geometry only, from the two files.
    the rest are counted (`left_out`).
 4. **Kept.** One `revision_comparisons` row per page pair holds that answer,
    with its `older_page` and `declared` block, and each change of an aligned
-   page is one `revision_changes` row: its kind, guard, area, words (by rule,
-   from its values), its box on the newer and on the older page, its move and
+   page is one `revision_changes` row: its kind, guard, area (the room name
+   printed nearest, a room stamp's or a room label's, `revision_items.area_of`;
+   a stamp's name line, past its number and its measure lines such as „RH 2,50“),
+   words (by rule, from its values), its box on the newer and on the older page, its move and
    `ink_before`, the older strokes it replaced in ten-thousandths of the newer
    page, which mark D draws dashed in place at any zoom. A rerun rewrites the
    rows by their place in reading order (`found_at`), below 400; a change kept
@@ -787,7 +793,19 @@ list and the counts it shows (`changeItems: false` on `useDocumentReview`).
 numbers the Anmerkungen then skip. A link to a change item opens the change that
 item was written for (`ChangeView.annotationId`, `usePlanChanges`). Each change
 of an aligned page is a mark over its `newerBox`, its `inkBefore` drawn once it is opened, red
-only for a `fire_rating` guard (`document-view/change-marks.tsx`). A page that
+only for a `fire_rating` guard (`document-view/change-marks.tsx`). Its label
+stands beside the patch where it covers no other label, no Anmerkung's pin and
+no other patch's middle, with a finger's 44 px around each on touch; changes too
+close for that share one „△“ that lists them, which on touch stays inside the
+44 px checked for the label it replaced, and a change with no free place and no
+„△“ within a fold's reach keeps no label. A relayout starts from the one
+before: a label keeps its place while that place is free and of the kind the
+zoom asks for (words come back on zooming in), and a folded change takes its own
+label again only with 8 px to spare (`lib/change-mark-layout.ts`,
+`layOutChangeLabels`). The pins it keeps clear of are the ones the plan draws,
+an earlier Fassung's open ones included and a kept measure, drawn as its line,
+left out, picked by the one function that draws them (`lib/drawn-pins.ts`,
+`drawnPins`). A page that
 failed `too_different` shows no marks and says its share. The marks, the chip's
 count and the change list show on the newest Fassung only: a sheet revision
 opened from the list, or a document another replaced, shows none

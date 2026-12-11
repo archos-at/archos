@@ -192,8 +192,6 @@ export const files = {
       current: 'current',
       open: 'Open',
       compare: 'Compare',
-      replacesRow: 'Replaces {name}',
-      showChanges: 'Show changes',
       changedSince: 'What changed since {name}:',
       changedSincePrevious: 'What changed since the previous revision:',
       changeHint: 'Summarized by {productName} from both revisions. Check dimensions and values in the document itself.',
