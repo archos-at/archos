@@ -632,26 +632,57 @@ page this reader came from) goes to whoever opens it.
 **The marks in the view.** The drawing layer lives in the document view, not
 in a second mode (ADR-0218). The pins are live on the page
 (`document-view/plan-layer.tsx`, `ReviewPageLayer` focused): a click on one
-opens its thread card beside it when the view is wide, and in a sheet from the
-bottom when it is narrow (`ReviewCardSheet`). „Anmerkung" in the viewer's pill
-(`document-view/plan-tools.tsx`) takes the pin in hand, and the next click on
-the page sets it and opens the draft card there; „Messen" beside it takes the
-tape where measuring is offered (a drawing, a reader who may set marks, not a
-phone), and „Räume" the tape in its room mode, until the rooms of the Flächen
-work take its place. A measurement is no mark: the engine's value stands at the
-line until the next one starts, and „Als Anmerkung" writes it as the words of
-an ordinary point draft (`ReviewDraft.body`). Enter ends the tape's shape and
-Backspace takes a point back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG
-or WebP drawn as its one page carries the same. Escape steps back one thing at
-a time (`stepBack` of the view state): Details when the focus is in them (the
-focus goes back to the Details word), the scale being set, the draft, the
-tape's points, the tool, the open card. In `FilePreviewDialog` the dialog asks the view first
+opens its thread card beside it when the view is wide, and in a sheet that
+rises inside the view's own box when it is narrow (`PlanCardSheet`, never over
+the conversation beside it). The draft is one text field
+(`thread-card/draft-card.tsx`): the first @ names the holder and the line under
+it says so, with no @ the raiser holds it (a guest's draft names no holder and
+shows no line: the office reviewer takes it), the kind is stored as `defect`, and
+„Setzen" sets it; Titel, Art, Frist, „Bei", the visibility and the photo are
+not in it. The viewer's pill (`document-view/plan-tools.tsx`) carries two words.
+„Anmerkung" takes the pin in hand, and the next click on the page sets it and
+opens the draft card there. „Messen" takes the tape everywhere but a phone,
+for anyone who may read the document, since it keeps nothing; where the
+organization holds `drawing-measure` but the file is a DXF drawing
+(`isDrawingRenditionSource`), the read says `measureNeedsPdf` and the word
+stays, refused, saying why; a photo or an office file carries no Messen at all.
+Rooms are no third word: Details offer „Raum messen" (the tape in its room
+mode, Messen pressed) only where the file's `contentTypes` include `drawing`,
+or, where no reading says what its pages hold, where its tags or a drawing word
+in its name make it one (`namedAsDrawing`: Grundriss, Schnitt, Lageplan, never a
+bare „plan“), until the rooms of the Flächen work take its place. Two clicks make a length:
+the resting pointer draws only a guide from the last point and never counts
+toward the shape; before the second click the live length runs along that
+guide (`live` in `use-sheet-tape.ts`). A measurement is no mark: its
+line and value stand until the next one starts, the value beside the line, and
+„Als Anmerkung" writes it as the words of an ordinary point draft
+(`ReviewDraft.body`). Enter ends the tape's shape and Backspace takes a point
+back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG or WebP drawn as its one
+page carries the same. Escape steps back one thing at a time (`stepBack` of the
+view state), wherever the focus is in the view: a scale being set first, then
+Details when they cover the plan (a narrow view) or hold the focus (the focus
+goes back to the Details word), then the draft, the tape's points, the tool,
+the open card, and Details standing beside the plan last. In `FilePreviewDialog` the dialog asks the view first
 (`DocumentViewHandle`), so Escape closes the document only when the view holds
 nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
-on the page, and closes the Details sheet first when the view is narrow. A
+on the page, and closes the Details sheet first when the view is narrow. On a
+narrow view one sheet shows at a time: a draft or an open card closes Details,
+and Details opened over a card hide it, kept with what is being written, until
+they close or its pin is pressed again (`covered` in `plan-layer.tsx`).
+The card's sheet (`useSheetFocus`) takes the focus into the card when a key
+pressed inside the view opened it, and on closing gives it back to
+the pin, or to the page's well when the pin is gone. A
 pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
 mark's words; the click on the pin opens its card. The header shows who is in
-the document with the review's own `Presence`, without following. The round
+the document with the review's own `Presence`, without following; below 384 px
+of view the faces fold to the first and +n (`compact`), Details and the ask
+button become their icons (the ask button goes below 320 px), the
+closed-project chip keeps its icon with the full text as its label and title,
+and the name truncates before any control leaves the view. On a coarse pointer
+⋯, the expand and × stay 44 px.
+⋯ carries „In neuem Tab öffnen" and „Link kopieren" to the document on its
+page (`documentPageHref`) wherever the view stands, beside a conversation too,
+and „Anmerkungen exportieren" (the Protokoll) once it has Anmerkungen. The round
 starts from ⋯: „Planlauf starten" (or „Einladen" while one runs) opens the
 round's own dialog with its guest links (`document-view/view-round.tsx`, the
 `useRoundControls` the guest page uses), on the current Fassung and only where

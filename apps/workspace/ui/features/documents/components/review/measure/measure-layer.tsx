@@ -47,6 +47,23 @@ const override = (event: { ctrlKey: boolean; metaKey: boolean }): boolean =>
 const px = (points: readonly PagePoint[], size: PageSize): MeasureMarkPoint[] =>
   points.map(([x, y]) => [x * size.width, y * size.height] as const)
 
+const LABEL_GAP_PX = 8
+
+interface LabelPlace {
+  at: MeasureMarkPoint
+  className?: string
+}
+
+function labelPlace(points: readonly MeasureMarkPoint[], closed: boolean): LabelPlace {
+  const at = labelAnchor(points, closed)
+  if (closed || points.length < 2) return { at }
+  const [x0, y0] = points[0]
+  const [x1, y1] = points[points.length - 1]
+  return Math.abs(x1 - x0) >= Math.abs(y1 - y0)
+    ? { at: [at[0], at[1] - LABEL_GAP_PX], className: '-translate-y-full' }
+    : { at: [at[0] + LABEL_GAP_PX, at[1]], className: 'translate-x-0' }
+}
+
 export const isKeptMeasure = (annotation: AnnotationView): boolean =>
   isMeasureShape(annotation.shape) && (annotation.points?.length ?? 0) >= 2
 
@@ -140,12 +157,15 @@ const alone = (act: () => void) => (event: ReactMouseEvent) => {
 }
 
 function MeasuredChip({
-  at: [x, y],
+  place: {
+    at: [x, y],
+    className,
+  },
   value,
   onNote,
   onDiscard,
 }: {
-  at: readonly [number, number]
+  place: LabelPlace
   value: string
   onNote: (() => void) | null
   onDiscard: () => void
@@ -158,7 +178,8 @@ function MeasuredChip({
       data-testid="measure-value"
       className={cn(
         MEASURE_LABEL_AT_CLASS,
-        'bg-paper-ink text-paper-ink-foreground rounded-control pointer-events-auto z-30 flex items-stretch overflow-hidden text-xs shadow-md'
+        'bg-paper-ink text-paper-ink-foreground rounded-control pointer-events-auto z-30 flex items-stretch overflow-hidden text-xs shadow-md',
+        className
       )}
       style={{ left: x, top: y }}
     >
@@ -216,12 +237,13 @@ export function MeasureLayer({
   const here = active && tape.page === page
   const hover = active && tape.hover?.page === page ? tape.hover : null
   const placing = tape.phase === 'placing'
-  const placed = here ? [...tape.points, ...(hover && placing ? [hover.at] : [])] : []
-  const trail = placed
-  const closed = closesShape(tape.mode, trail.length)
-  const shown = px(trail, size)
+  const shape = here ? px(tape.points, size) : []
+  const closed = closesShape(tape.mode, shape.length)
+  const guide = hover && placing && shape.length > 0 ? [shape[shape.length - 1], px([hover.at], size)[0]] : null
   const rooms = active && review.rooms?.page === page ? review.rooms : null
-  const [lx, ly] = labelAnchor(shown, closed)
+  const lead = shape.length === 1 && guide ? guide : shape
+  const place = labelPlace(lead, closed)
+  const [lx, ly] = place.at
   const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
   const provisional =
     here && !engineValue && tape.provisional
@@ -236,10 +258,11 @@ export function MeasureLayer({
   const closing =
     hover !== null &&
     placing &&
+    first !== undefined &&
     closesShape(tape.mode, tape.points.length) &&
     Math.hypot((hover.at[0] - first[0]) * size.width, (hover.at[1] - first[1]) * size.height) <= 10
   const keptLabels = spreadLabels(
-    labelled && shown.length >= 2
+    labelled && lead.length >= 2
       ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ${t('review.measure.asNote')} ×` : labelled }]
       : [],
     kept.map((annotation) => {
@@ -294,7 +317,8 @@ export function MeasureLayer({
           className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
           data-testid="measure-in-hand"
         >
-          <MeasureLine points={shown} closed={closed} placing surface="paper" />
+          <MeasureLine points={shape} closed={closed} placing={placing} surface="paper" data-testid="measure-shape" />
+          {guide && <MeasureLine points={guide} placing surface="paper" data-testid="measure-guide" />}
           {here &&
             px(tape.points, size).map((at, index) => (
               <MeasureEnd
@@ -328,14 +352,15 @@ export function MeasureLayer({
           {closing ? t('review.measure.closeArea') : t(`review.measure.snapped.${hover.kind === 'free' ? 'vertex' : hover.kind}`)}
         </span>
       )}
-      {engineValue && labelled && shown.length >= 2 && (
+      {engineValue && labelled && shape.length >= 2 && (
         <MeasuredChip
-          at={[lx, ly]}
+          place={place}
           value={labelled}
           onNote={
             review.canAnnotate
               ? () => {
-                  review.setDraft({ page, shape: 'point', x: lx / size.width, y: ly / size.height, w: null, h: null, body: labelled })
+                  const [ax, ay] = labelAnchor(shape, closed)
+                  review.setDraft({ page, shape: 'point', x: ax / size.width, y: ay / size.height, w: null, h: null, body: labelled })
                   tape.clear()
                 }
               : null
@@ -343,13 +368,13 @@ export function MeasureLayer({
           onDiscard={tape.clear}
         />
       )}
-      {provisional && labelled && shown.length >= 2 && (
+      {provisional && labelled && lead.length >= 2 && (
         <MeasureLabel
           x={lx}
           y={ly}
           surface="paper"
           provisional={tape.doubtful}
-          className={cn('z-30', finishing && 'pointer-coarse:pointer-events-auto pointer-coarse:flex pointer-coarse:items-center pointer-coarse:gap-2')}
+          className={cn('z-30', place.className, finishing && 'pointer-coarse:pointer-events-auto pointer-coarse:flex pointer-coarse:items-center pointer-coarse:gap-2')}
           data-testid="measure-provisional"
           aria-label={t('review.measure.provisionalLabel', { value: labelled })}
         >

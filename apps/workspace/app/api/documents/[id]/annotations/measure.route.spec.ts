@@ -265,16 +265,26 @@ describe('a measurement is true of one Fassung', () => {
 
 describe('whether the review view offers the tape', () => {
   it('offers it on a PDF where the organization holds drawing measurement', async () => {
-    expect((await listAnnotations('doc_1', run)).canMeasure).toBe(true)
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: true, measureNeedsPdf: false })
   })
 
-  it('does not without the entitlement, nor on a file that is no PDF', async () => {
+  it('does not without the entitlement, nor on a DXF, and says only of the DXF that it needs a PDF', async () => {
     flags.measuring = false
-    expect((await listAnnotations('doc_1', run)).canMeasure).toBe(false)
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
 
     flags.measuring = true
     vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'site.dxf' })
-    expect((await listAnnotations('doc_1', run)).canMeasure).toBe(false)
+    expect(await listAnnotations('doc_1', run)).toMatchObject({ canMeasure: false, measureNeedsPdf: true })
+  })
+
+  it('offers neither Messen nor its reason on a photo or an office file, which carry Anmerkung only', async () => {
+    for (const [filename, contentType] of [
+      ['baustelle.jpg', 'image/jpeg'],
+      ['vertrag.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ]) {
+      vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename, contentType })
+      expect(await listAnnotations('doc_1', run), filename).toMatchObject({ canMeasure: false, measureNeedsPdf: false })
+    }
   })
 })
 

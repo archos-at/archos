@@ -166,6 +166,7 @@ export function ReviewPageLayer({
   review,
   focused,
   onPinByKeyboard,
+  onPinCovered,
   aim,
   renderThread,
   renderAsk,
@@ -181,6 +182,7 @@ export function ReviewPageLayer({
   dimmed?: boolean
   focused: boolean
   onPinByKeyboard?: () => void
+  onPinCovered?: () => void
   aim?: { y: number; key: number } | null
   renderThread?: (anchor: CardAnchor) => JSX.Element | null
   renderAsk?: (ask: CanvasAsk, anchor: CardAnchor) => JSX.Element | null
@@ -268,12 +270,16 @@ export function ReviewPageLayer({
   const onPin = useCallback(
     (annotationId: string, byKeyboard: boolean) => {
       if (!focused) return
+      if (onPinCovered && annotationId === selectedId) {
+        onPinCovered()
+        return
+      }
       const opening = annotationId !== selectedId
       if (opening && byKeyboard) onPinByKeyboard?.()
       setDraft(null)
       select(opening ? annotationId : null)
     },
-    [focused, onPinByKeyboard, selectedId, setDraft, select]
+    [focused, onPinByKeyboard, onPinCovered, selectedId, setDraft, select]
   )
 
   const backToNavigate = (pointerType: string) => {
@@ -398,6 +404,7 @@ export function ReviewPageLayer({
         unread={unread}
         focused={focused}
         selectedId={selectedId}
+        covered={Boolean(onPinCovered)}
         hoveredId={hoveredId}
         selections={selections}
         onPin={onPin}
@@ -409,6 +416,7 @@ export function ReviewPageLayer({
         unread={unread}
         focused={focused}
         selectedId={selectedId}
+        covered={Boolean(onPinCovered)}
         hoveredId={hoveredId}
         selections={selections}
         readerId={selfUserId}

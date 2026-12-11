@@ -32,6 +32,7 @@ export const PageMarks = memo(function PageMarks({
   unread,
   focused,
   selectedId,
+  covered = false,
   hoveredId,
   selections,
   readerId = null,
@@ -48,6 +49,7 @@ export const PageMarks = memo(function PageMarks({
   unread: ReadonlySet<string>
   focused: boolean
   selectedId: string | null
+  covered?: boolean
   hoveredId: string | null
   selections: Map<string, RoomPeerState[]>
   /** Whose pins fill: the reader's own tasks, and the agent's proposals when the reader may decide them. */
@@ -146,7 +148,7 @@ export const PageMarks = memo(function PageMarks({
                   forYou,
                 })}
                 aria-haspopup="dialog"
-                aria-expanded={focused ? annotation.id === selectedId : undefined}
+                aria-expanded={focused ? !covered && annotation.id === selectedId : undefined}
                 title={agentLine}
                 onPointerEnter={() => onHover(annotation.id)}
                 onPointerLeave={() => onHover(null)}
