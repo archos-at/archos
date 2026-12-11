@@ -874,8 +874,9 @@ page, in your own conversation about this document, which opens beside the view
 and is listed in the chat history under the document's name. **ARCHOS fragen**
 in the head opens that conversation without a frame, so the question is about
 the whole document. A question carries its frame once: the next one is about
-the document again, and × on the chip asks without it. Escape lays a frame
-down. On a touch screen a finger drag moves the plan, so the bar also carries
+the document again, and × on the chip asks without it. Once sent, the frame
+stays on the plan, dashed, with that answer's letters, until Escape, a new frame
+or a new question. Escape lays a frame down. On a touch screen a finger drag moves the plan, so the bar also carries
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 

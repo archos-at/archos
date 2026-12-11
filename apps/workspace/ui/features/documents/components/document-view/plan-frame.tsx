@@ -1,7 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
+import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { dropAskedArea, standsWithShownTurn, useAskedArea } from '@/features/chat/asked-area'
+import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -22,6 +25,8 @@ export type FrameStart = 'drag' | 'word'
 export interface PlanFrame {
   enabled: boolean
   offered: FramedRegion | null
+  held: FramedRegion | null
+  asked: FramedRegion | null
   canAsk: boolean
   canAnnotate: boolean
   offer: (region: FramedRegion) => void
@@ -33,11 +38,19 @@ export interface PlanFrame {
   frameKey: (key: string) => boolean
 }
 
+function useAskedAreaShown(documentId: string, besideChat: boolean): FramedRegion | null {
+  const area = useAskedArea((state) => (besideChat && state.area?.documentId === documentId ? state.area : null))
+  const pickedAnswer = useAnswerOnPlan((state) => state.picked)
+  const messages = useChatStore((state) => (area ? state.currentConversation?.messages : undefined))
+  return area && messages && standsWithShownTurn(area, messages, pickedAnswer) ? area.region : null
+}
+
 export function usePlanFrame({
   documentId,
   review,
   interactive,
   canAsk,
+  besideChat,
   layout,
   onAsk,
 }: {
@@ -45,10 +58,13 @@ export function usePlanFrame({
   review: Pick<DocumentReview, 'tool' | 'draft' | 'canAnnotate' | 'setDraft' | 'setTool'>
   interactive: boolean
   canAsk: boolean
+  besideChat: boolean
   layout: Pick<ViewLayout, 'placement' | 'device'>
   onAsk: (region: FramedRegion) => void
 }): PlanFrame {
   const [offered, setOffered] = useState<FramedRegion | null>(null)
+  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? state.frame.region : null))
+  const asked = useAskedAreaShown(documentId, besideChat)
   const offeredAt = useRef(0)
   const canAnnotate = review.canAnnotate
 
@@ -91,10 +107,11 @@ export function usePlanFrame({
   const offer = useCallback(
     (region: FramedRegion) => {
       if (offered) record('abandoned', offered, 'drag')
+      dropAskedArea(documentId)
       offeredAt.current = performance.now()
       setOffered(region)
     },
-    [offered, record]
+    [documentId, offered, record]
   )
   const { setDraft, setTool } = review
   const ask = useCallback(
@@ -115,8 +132,11 @@ export function usePlanFrame({
     [record, setDraft]
   )
   const drawnWithWord = useCallback(
-    (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => record(outcome, region, 'word'),
-    [record]
+    (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => {
+      dropAskedArea(documentId)
+      record(outcome, region, 'word')
+    },
+    [documentId, record]
   )
   const stepBack = useCallback((): boolean => {
     if (!shown) return false
@@ -125,10 +145,12 @@ export function usePlanFrame({
     return true
   }, [record, shown])
   const dropHeld = useCallback((): boolean => {
-    if (!askFrameOn(documentId)) return false
-    dropAskFrame(documentId)
-    return true
-  }, [documentId])
+    if (askFrameOn(documentId)) {
+      dropAskFrame(documentId)
+      return true
+    }
+    return asked !== null && dropAskedArea(documentId)
+  }, [asked, documentId])
   const frameKey = useCallback(
     (key: string): boolean => {
       if (key !== 'Enter' || !shown) return false
@@ -139,7 +161,21 @@ export function usePlanFrame({
     [annotate, ask, canAsk, shown]
   )
 
-  return { enabled, offered: shown, canAsk, canAnnotate, offer, ask, annotate, drawnWithWord, stepBack, dropHeld, frameKey }
+  return {
+    enabled,
+    offered: shown,
+    held,
+    asked,
+    canAsk,
+    canAnnotate,
+    offer,
+    ask,
+    annotate,
+    drawnWithWord,
+    stepBack,
+    dropHeld,
+    frameKey,
+  }
 }
 
 interface Drag {
@@ -214,24 +250,26 @@ function usePaperDrag(
   return drag
 }
 
-export function PlanFrameLayer({
-  page,
-  frame,
-  documentId,
-  drawing,
-}: {
-  page: number
-  frame: PlanFrame
-  documentId: string
-  drawing: boolean
-}): JSX.Element {
+function KeptFrame({ region, label, testId }: { region: FramedRegion; label: string; testId: string }): JSX.Element {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+      className="border-paper-ink absolute z-20 rounded-[3px] border-2 border-dashed"
+      style={{ ...box(region.x, region.y, region.w, region.h), ...NEUTRAL_FRAME }}
+    />
+  )
+}
+
+export function PlanFrameLayer({ page, frame, drawing }: { page: number; frame: PlanFrame; drawing: boolean }): JSX.Element {
   const t = useTranslations(filesCopy)
   const layer = useRef<HTMLDivElement | null>(null)
   const drag = usePaperDrag(layer, { page, enabled: frame.enabled, overText: !drawing, onFramed: frame.offer })
   const sheet = useSheetSize(layer)
-  const asked = useAskFrame((state) =>
-    state.frame?.documentId === documentId && state.frame.region.page === page ? state.frame.region : null
-  )
+  const held = frame.held?.page === page ? frame.held : null
+  const asked = frame.asked?.page === page ? frame.asked : null
   const offered = frame.offered?.page === page ? frame.offered : null
   const shown = drag ? spanOf(drag) : offered
   return (
@@ -245,16 +283,8 @@ export function PlanFrameLayer({
         />
       )}
       {offered && !drag && <FrameOffer region={offered} frame={frame} sheet={sheet} />}
-      {asked && !shown && (
-        <span
-          role="img"
-          aria-label={t('preview.frame.asked')}
-          title={t('preview.frame.asked')}
-          data-testid="plan-frame-asked"
-          className="border-paper-ink absolute z-20 rounded-[3px] border-2 border-dashed"
-          style={{ ...box(asked.x, asked.y, asked.w, asked.h), ...NEUTRAL_FRAME }}
-        />
-      )}
+      {held && !shown && <KeptFrame region={held} label={t('preview.frame.held')} testId="plan-frame-held" />}
+      {asked && !shown && <KeptFrame region={asked} label={t('preview.frame.asked')} testId="plan-frame-asked" />}
     </div>
   )
 }

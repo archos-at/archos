@@ -40,6 +40,7 @@ import { usePlanFrame } from './plan-frame'
 import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import { dropAskFrame, holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { dropAskedArea } from '@/features/chat/asked-area'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
@@ -220,6 +221,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const canAskDocument = !isHeld && mayChat && Boolean(projectId)
   const askAbout = useCallback(
     (region: FramedRegion | null) => {
+      if (region) dropAskedArea(file.id)
       if (chatHosted) {
         if (region) holdAskFrame(file.id, region)
         return
@@ -243,6 +245,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     interactive: reviewEnabled && review.load === 'ready',
     canAsk,
+    besideChat: chatHosted,
     layout,
     onAsk: askAbout,
   })

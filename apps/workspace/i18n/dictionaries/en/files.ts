@@ -381,7 +381,8 @@ export const files = {
       label: 'Frame on page {page}',
       ask: 'Ask',
       annotate: 'Annotation',
-      asked: 'Frame for the next question',
+      held: 'Frame for the next question',
+      asked: 'Frame of the question asked',
     },
     peekViews: {
       details: 'Details',
