@@ -22,6 +22,7 @@ from agent.knowledge import restricted_use
 from agent.tools.drawings import measure_register
 from agent.tools.drawings import sheet_source
 from agent.tools.drawings.measure_register import DrawingMeasureInput
+from agent.tools.look.counts import RINGED
 from agent.tools.look.resolve import Resolved
 
 COLLECTION = "project_p1_restricted_f1"
@@ -613,6 +614,18 @@ async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: Stand
     assert "count: 0 found, 0 more to check (the symbol pointed at, page 1" in text
     assert "The symbol pointed at is one more: 1 with it." in text
     assert "  pointed at: [" in text and "  1: [" not in text
+
+
+async def test_a_count_held_for_the_plan_tells_the_model_its_places_are_ringed(store: StandIn, monkeypatch) -> None:
+    monkeypatch.setattr(measure_register, "may_name", lambda _collection: True)
+    (x0, y0), (x1, y1) = FLOOR.share(5.9, 0.7), FLOOR.share(7.4, 1.9)
+    region = [min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)]
+
+    monkeypatch.setattr(measure_register, "note_count", lambda *_args: False)
+    assert RINGED not in await _run(operation="count", region=region)
+
+    monkeypatch.setattr(measure_register, "note_count", lambda *_args: True)
+    assert (await _run(operation="count", region=region)).endswith(RINGED)
 
 
 async def test_rooms_detected_lists_every_room_with_its_area_its_stamp_and_the_total(store: StandIn) -> None:

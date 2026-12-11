@@ -19,6 +19,11 @@ logger = logging.getLogger(__name__)
 
 HELD = "count"
 
+RINGED = (
+    "Every place found is ringed on the plan, dashed where it is to check, once the answer states the number: "
+    "there is no need to highlight them."
+)
+
 
 def note_count(document_id: str, file_name: str, found: Count) -> bool:
     registry = get_card_registry()
