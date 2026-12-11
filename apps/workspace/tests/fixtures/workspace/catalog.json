@@ -1425,6 +1425,24 @@
    "describe": "{\"name\":\"document-revision-list\",\"domain\":\"review\",\"summary\":\"List the revisions of a sheet\",\"description\":\"Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review (`dueOn` open, `closedAt` closed, null none) and what it `brought`.\",\"annotations\":{\"title\":\"List the revisions of a sheet\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "document-revision-question-answer",
+   "domain": "review",
+   "summary": "Answer whether a document is the next revision of another",
+   "description": "Ask the person first. `yes` links every sheet of document-revision-question-get, which compares them and carries open annotations; `no` refuses them and they are not asked again. `skipped` names sheets another reason kept; nothing to ask answers empty lists.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-revision-question-answer\",\"domain\":\"review\",\"summary\":\"Answer whether a document is the next revision of another\",\"description\":\"Ask the person first. `yes` links every sheet of document-revision-question-get, which compares them and carries open annotations; `no` refuses them and they are not asked again. `skipped` names sheets another reason kept; nothing to ask answers empty lists.\",\"annotations\":{\"title\":\"Answer whether a document is the next revision of another\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"older\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The earlier Fassung the question named; a question that names another one now answers 409.\"},\"answer\":{\"type\":\"string\",\"enum\":[\"yes\",\"no\"],\"description\":\"yes links every sheet of the question; no refuses them, and they are not asked again.\"}},\"required\":[\"older\",\"answer\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "document-revision-question-get",
+   "domain": "review",
+   "summary": "Read whether a document looks like the next revision of another",
+   "description": "The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`) and the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-revision-question-get\",\"domain\":\"review\",\"summary\":\"Read whether a document looks like the next revision of another\",\"description\":\"The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`) and the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.\",\"annotations\":{\"title\":\"Read whether a document looks like the next revision of another\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "document-revision-upload",
    "domain": "review",
    "summary": "Upload a file as the next revision of a sheet",
@@ -3025,16 +3043,16 @@
    "document-version-reject"
   ],
   "Fassungen eines Dokuments": [
+   "document-revision-question-answer",
    "document-version-list",
+   "document-revision-question-get",
    "document-version-approve",
    "document-version-content-get",
    "document-version-content-replace",
    "document-version-diff",
    "document-version-fork",
    "document-version-get",
-   "document-version-publish",
-   "document-version-submit",
-   "document-revision-link-set"
+   "document-version-publish"
   ],
   "request review release": [
    "mention-request-release",

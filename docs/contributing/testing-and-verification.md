@@ -666,23 +666,25 @@ does not, with what was found instead.
 The bars are the spec's: at least 95 % right without a correction, no non-room
 in a sum, and names within 30 s on a page.
 
-On 2026-12-10, with the decision model (`liquid/d1.3-ultra`): the line-weight
-reader before, and the page-wide wall reader that replaced it
+On 2026-12-10, with the decision model (`liquid/d1.3-ultra`), the line-weight
+reader before, and on 2026-12-11 the page-wide wall reader that replaced it
 (`agent/drawings/page_rooms.py`), both scored by these rules:
 
 | | line weights | walls |
 |---|---|---|
-| rooms right without a correction | 0/69 (0 %) | 24/69 (35 %) |
-| outline IoU ≥ 0.95 | 48/69 | 61/69 |
-| area within 1 % and its interval at most 2 % wide | 0/69 | 24/69 |
-| area within 1 % | 45/69 | 59/69 |
+| rooms right without a correction | 0/69 (0 %) | 23/69 (33 %) |
+| outline IoU ≥ 0.95 | 48/69 | 59/69 |
+| area within 1 % and its interval at most 2 % wide | 0/69 | 23/69 |
+| area within 1 % | 45/69 | 56/69 |
 | median area error | 0.02 % | 0.02 % |
 | number and name right | 64/69 | 68/69 |
 | missed | 4 | 1 |
-| invented | 24, on 4 of 5 pages | 5, on 3 of 5 pages |
-| slowest outlines | 3.4 s | 4.2 s |
+| invented | 24, on 4 of 5 pages | 3, on 2 of 5 pages |
+| scale found without a calibration | not scored | 1/5 |
+| slowest outlines | 3.4 s | 4.1 s |
 | slowest names | 76.6 to 82.2 s (Lacknergasse p3) | 17.6 s |
 | Schulbau sheets | not done after 13 min | refused as too dense in 1.3 s |
+| numbered plan | not scored | 15/15 rooms whole |
 
 The line weights joined or split rooms at a door: a gym and its wardrobe read
 as one, a washroom read as its cabins, a corridor cut at an arch. The walls
