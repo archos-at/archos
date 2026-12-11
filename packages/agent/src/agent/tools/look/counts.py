@@ -23,12 +23,28 @@ RINGED = (
     "Every place found is ringed on the plan, dashed where it is to check, once the answer states the number: "
     "there is no need to highlight them."
 )
+PARTLY_RINGED = (
+    "{kept} of the {found} places found are ringed on the plan, dashed where it is to check, once the answer "
+    "states the number; the others are not marked, so say that only some are ringed."
+)
 
 
-def note_count(document_id: str, file_name: str, found: Count) -> bool:
+def _ringed(found: Count, kept: int) -> str:
+    listed = len(found.boxes) + len(found.unsure)
+    every = len(found.boxes) >= found.total and kept == listed
+    return RINGED if every else PARTLY_RINGED.format(kept=kept, found=found.total + len(found.unsure))
+
+
+def _room_for(registry: Any, document: dict[str, Any], count: dict[str, Any]) -> bool:
+    key = document_key(document)
+    held = {_same(e["count"]) for e in registry.held(HELD) if document_key(e["document"]) == key}
+    return _same(count) in held or len(held) < MAX_LOOK_COUNTS
+
+
+def note_count(document_id: str, file_name: str, found: Count, revision_id: str | None = None) -> str:
     registry = get_card_registry()
     if registry is None or not document_id or not (found.boxes or found.unsure):
-        return False
+        return ""
     rings = [{"region": box} for box in map(clamp_region, found.boxes) if box is not None]
     rings += [{"region": box, "unsure": True} for box in map(clamp_region, found.unsure) if box is not None]
     count: dict[str, Any] = {
@@ -37,17 +53,22 @@ def note_count(document_id: str, file_name: str, found: Count) -> bool:
         "unsure": len(found.unsure),
         "rings": rings[:MAX_COUNT_RINGS],
     }
+    if revision_id:
+        count["revision_id"] = revision_id
     if found.looked_for:
         count["what"] = found.looked_for[:80]
     if (within := clamp_region(found.within)) is not None and within != [0.0, 0.0, 1.0, 1.0]:
         count["within"] = within
-    held: dict[str, Any] = {"document": {"id": document_id, "name": file_name, "shelf": "stored"}, "count": count}
+    document = {"id": document_id, "name": file_name, "shelf": "stored"}
+    if not _room_for(registry, document, count):
+        return ""
+    held: dict[str, Any] = {"document": document, "count": count}
     if found.with_example > found.total and (example := clamp_region(found.example)) is not None:
         held["example"] = example
     if found.symbol is not None and found.symbol.meaning:
         held["meaning"] = found.symbol.meaning
     registry.hold(HELD, held)
-    return True
+    return _ringed(found, len(count["rings"]))
 
 
 def take_counts() -> list[dict[str, Any]]:

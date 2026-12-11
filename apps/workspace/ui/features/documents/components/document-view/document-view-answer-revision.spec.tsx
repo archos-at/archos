@@ -45,6 +45,7 @@ const revision = (number: number, current: boolean, uploadedAt: string): SheetRe
   uploadedBy: 'user_anna',
   uploadedByName: 'Anna Berger',
   uploadedAt,
+  currentFrom: uploadedAt,
   note: null,
   review: null,
   brought: { changes: 0, correctionsDone: 0 },

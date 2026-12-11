@@ -50,7 +50,6 @@ from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
-from ..look.counts import RINGED
 from ..look.counts import note_count
 from ..look.reading import kinds_of
 from . import sorting_store
@@ -306,8 +305,9 @@ async def _answered(arguments: DrawingMeasureInput) -> Answered:
     if not may_name(loaded.collection):
         return Answered(text, status)
     record_lane_hit(loaded.file_name, detail=f"{arguments.operation} · p.{loaded.page}")
-    if counted is not None and loaded.document_id and note_count(loaded.document_id, loaded.file_name, counted):
-        text = f"{text}\n{RINGED}"
+    if counted is not None and loaded.document_id:
+        ringed = note_count(loaded.document_id, loaded.file_name, counted, loaded.version_id)
+        text = f"{text}\n{ringed}" if ringed else text
     return Answered(text, status, loaded, measured)
 
 

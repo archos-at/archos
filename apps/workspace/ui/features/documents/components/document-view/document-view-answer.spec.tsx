@@ -42,6 +42,7 @@ const ISSUED = {
   uploadedBy: 'user_anna',
   uploadedByName: 'Anna Berger',
   uploadedAt: '2026-11-01T00:00:00Z',
+  currentFrom: '2026-11-01T00:00:00Z',
   note: null,
   review: null,
   brought: { changes: 0, correctionsDone: 0 },

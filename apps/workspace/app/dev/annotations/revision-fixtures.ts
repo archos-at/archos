@@ -42,6 +42,7 @@ const revision = (number: number, current: boolean, offset: number, changes: num
   uploadedBy: ANNA.userId,
   uploadedByName: ANNA.name,
   uploadedAt: day(offset),
+  currentFrom: day(offset),
   note: null,
   review: current ? { id: 'round-4', dueOn: day(7).slice(0, 10), closedAt: null } : { id: `round-${number}`, dueOn: null, closedAt: day(offset + 5) },
   brought: { changes, correctionsDone: number > 1 ? 2 : 0 },

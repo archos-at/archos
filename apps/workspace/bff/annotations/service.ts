@@ -119,7 +119,7 @@ export async function createAnnotation(
   documentId: string,
   input: CreateAnnotationRequest,
   actor: AnnotationActor = PERSON,
-  from?: { answerMessageId: string }
+  from?: { answerMessageId: string; versionId: string | null }
 ): Promise<{ annotation: AnnotationView }> {
   const parsed = createAnnotationRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
@@ -139,6 +139,7 @@ export async function createAnnotation(
     versionId,
     authorKind: 'person' as const,
     createdBy: session.userId,
+    ...(from && { checkedVersionId: from.versionId }),
     marks: [
       {
         ...toMark({ ...parsed, mentions, reading }),

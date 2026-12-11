@@ -33,6 +33,7 @@ import type { BcfSourceWord } from './bcf-import-wire'
 import { latestViewpoints } from './viewpoint-repository'
 import { floorOf } from '@/lib/db/schema/annotation-number-floors'
 import { listNotes, listReplies } from './thread-reads'
+import { requireStillCurrent } from './version-guard'
 
 export interface CarryLink {
   annotationId: string
@@ -278,6 +279,7 @@ export interface NewAnnotationsInput {
   marks: readonly NewAnnotationValues[]
   /** The highest number the sheet's earlier documents gave: numbers run once over a sheet's life. */
   numberFloor?: number
+  checkedVersionId?: string | null
 }
 
 export class AnnotationLimitReachedError extends Error {}
@@ -295,6 +297,7 @@ export async function insertDocumentAnnotations(
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${`document_annotations:${input.documentId}`}, 0))`
       )
+      if (input.checkedVersionId !== undefined) await requireStillCurrent(tx, { ...input, checkedVersionId: input.checkedVersionId })
       const [current] = await tx
         .select({
           highest: sql<number | string | null>`greatest(max(${documentAnnotations.number}), (${floorOf([input.documentId])}))`,

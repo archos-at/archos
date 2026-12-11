@@ -64,6 +64,19 @@ describe('the places an answer names on a plan', () => {
     expect(answerOnPlan(afterUpload, DOC, null)?.places.map((place) => place.letter)).toEqual(['A', 'B', 'C'])
   })
 
+  it('rings a count on the Fassung it counted, whenever the answer was given', () => {
+    const ring = (x: number) => ({ region: [x, 0.1, 0.02, 0.02], unsure: false })
+    const cards = [
+      lookCard(DOC, [lookItem({ origin: 'look', scope: 'overview' })], [
+        { page: 1, revision_id: V2, rings: [ring(0.1)] },
+        { page: 1, revision_id: V3, rings: [ring(0.5)] },
+      ]),
+    ]
+    const beforeUpload = answerMessage('m3', cards, 'assistant', new Date('2026-11-20T00:00:00Z'))
+
+    expect(answerOnPlan(beforeUpload, DOC, CURRENT)?.rings.map((drawn) => drawn.box[0])).toEqual([0.5])
+  })
+
   it('shows the answer a letter was picked in, else the newest answer, and nothing for a question', () => {
     const older = answerMessage('m1', [lookCard(DOC, [lookItem({ origin: 'answer', letter: 'A', region: [0.1, 0.1, 0.1, 0.1] })])])
     const newer = answerMessage('m2', [lookCard(DOC, [lookItem({ origin: 'answer', letter: 'A', region: [0.5, 0.5, 0.1, 0.1] })])])

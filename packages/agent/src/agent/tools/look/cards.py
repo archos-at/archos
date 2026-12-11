@@ -243,6 +243,25 @@ def _land(registry: Any, document: dict[str, Any], item: dict[str, Any]) -> bool
     return extend_or_add(registry, item, owns=owns, build=build, max_items=MAX_LOOK_ITEMS) is not None
 
 
+Read = dict[tuple[str, int | None], str]
+
+
+def _read_revisions(held: Sequence[dict[str, Any]]) -> Read:
+    read: Read = {}
+    for entry in held:
+        revision = entry["item"].get("revision_id")
+        if entry["item"]["origin"] == "look" and revision:
+            key = document_key(entry["document"])
+            read[(key, entry["item"].get("page"))] = read[(key, None)] = revision
+    return read
+
+
+def _revised(item: dict[str, Any], document: dict[str, Any], read: Read) -> dict[str, Any]:
+    key = document_key(document)
+    revision = read.get((key, item["page"])) or read.get((key, None))
+    return {**item, "revision_id": revision} if revision else item
+
+
 def _answer_item(place: AnswerPlace) -> dict[str, Any] | None:
     item: dict[str, Any] = {"origin": "answer", "letter": place.letter, "page": place.page, "frame": "page"}
     if place.point is not None:
@@ -258,18 +277,20 @@ def _place_document(place: AnswerPlace, looked: dict[str, dict[str, Any]], focus
     return next(iter(looked.values())) if place.document is None and len(looked) == 1 else None
 
 
-def _land_place(registry: Any, place: AnswerPlace, looked: dict[str, dict[str, Any]], focus: str | None) -> bool:
+def _land_place(
+    registry: Any, place: AnswerPlace, looked: dict[str, dict[str, Any]], focus: str | None, read: Read
+) -> bool:
     document, item = _place_document(place, looked, focus), _answer_item(place)
-    return document is not None and item is not None and _land(registry, document, item)
+    return document is not None and item is not None and _land(registry, document, _revised(item, document, read))
 
 
-def _land_asked(registry: Any, asked: Any, looked: dict[str, dict[str, Any]], focus: str | None) -> bool:
+def _land_asked(registry: Any, asked: Any, looked: dict[str, dict[str, Any]], focus: str | None, read: Read) -> bool:
     document = looked.get(_key((focus or "").rsplit("/", 1)[-1]))
     box = clamp_region(asked.box)
     if document is None or box is None:
         return False
     item = {"origin": "answer", "page": asked.page, "frame": "page", "scope": "region", "region": box}
-    return _land(registry, document, {**item, "where": _where(box)})
+    return _land(registry, document, _revised({**item, "where": _where(box)}, document, read))
 
 
 def place_answer_places(
@@ -280,10 +301,11 @@ def place_answer_places(
         return 0
     try:
         looked = {_key(e["document"].get("name")): e["document"] for e in held if e["item"]["origin"] == "look"}
-        landed = sum(_land_place(registry, place, looked, focus) for place in answer_places(content))
+        read = _read_revisions(held)
+        landed = sum(_land_place(registry, place, looked, focus, read) for place in answer_places(content))
         if landed or asked is None:
             return landed
-        return int(_land_asked(registry, asked, looked, focus))
+        return int(_land_asked(registry, asked, looked, focus, read))
     except Exception:  # noqa: BLE001 - the letters on the page are never worth the answer
         logger.warning("The places the answer names could not be kept with it", exc_info=True)
         return 0

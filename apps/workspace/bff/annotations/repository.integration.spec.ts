@@ -14,7 +14,8 @@
  *     refuses the agent's mark as open without a person who took it over; a
  *     mark the asker asked the agent for is born open with the asker behind it;
  *   - the Fassung a mark was set on comes back by number, and a discarded
- *     version leaves the mark standing;
+ *     version leaves the mark standing; a mark read on a Fassung is refused
+ *     once another is current;
  *   - a status move is compare-and-swap: the second of two moves from the same
  *     state finds nothing to move; a carry to a replacing document closes the
  *     source only while it is open and not delegated to the agent; taking a
@@ -185,6 +186,18 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     ])
     const second = await inOrg(ORG, () => repo.listDocumentAnnotations(ORG, ids.second))
     expect(second.map((row) => [row.number, row.status])).toEqual([[1, 'open']])
+  })
+
+  it('writes a mark read on a Fassung only while that Fassung is still the current one', async () => {
+    const { VersionMovedError } = await import('./version-guard')
+    const sheet = await document(ids.project, 'DG_Grundriss.pdf')
+    const read = await version(sheet, 1, 'superseded')
+    const current = await version(sheet, 2, 'published')
+    await inOrg(ORG, () => db.execute(sql`update documents set published_version_id = ${current}::uuid where id = ${sheet}::uuid`))
+
+    await expect(insert(sheet, [mark()], { versionId: read, checkedVersionId: read })).rejects.toBeInstanceOf(VersionMovedError)
+    const [kept] = await insert(sheet, [mark()], { versionId: current, checkedVersionId: current })
+    expect(kept?.versionId).toBe(current)
   })
 
   it('stores a region, and refuses one off its page', async () => {

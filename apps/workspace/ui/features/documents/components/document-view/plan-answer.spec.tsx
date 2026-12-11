@@ -97,8 +97,8 @@ describe('a new turn', () => {
 })
 
 describe('the Fassung on screen', () => {
-  const revision = (number: number, uploadedAt: string): SheetRevision =>
-    ({ versionId: `v${number}`, number, current: false, uploadedAt }) as SheetRevision
+  const revision = (number: number, uploadedAt: string, currentFrom = uploadedAt): SheetRevision =>
+    ({ versionId: `v${number}`, number, current: false, uploadedAt, currentFrom }) as SheetRevision
 
   it('runs from its upload to the next one, and is open for the newest', () => {
     const revisions = [revision(1, '2026-11-01T00:00:00Z'), revision(2, '2026-12-01T00:00:00Z'), revision(3, '2026-12-10T00:00:00Z')]
@@ -109,6 +109,12 @@ describe('the Fassung on screen', () => {
     })
     expect(planRevisionOf(revisions, revisions[2]!)?.until).toBeNull()
     expect(planRevisionOf(null, null)).toBeNull()
+  })
+
+  it('runs from when it became current, not from when its draft was uploaded', () => {
+    const revisions = [revision(1, '2026-11-01T00:00:00Z'), revision(2, '2026-12-01T00:00:00Z', '2026-12-10T00:00:00Z')]
+    expect(planRevisionOf(revisions, revisions[0]!)?.until).toEqual(new Date('2026-12-10T00:00:00Z'))
+    expect(planRevisionOf(revisions, revisions[1]!)?.from).toEqual(new Date('2026-12-10T00:00:00Z'))
   })
 
   it('draws only the places read on it', () => {

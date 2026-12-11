@@ -24,6 +24,7 @@ const revision = (number: number, overrides: Partial<SheetRevision> = {}): Sheet
   uploadedBy: 'user_anna',
   uploadedByName: 'Anna Berger',
   uploadedAt: '2026-10-16T09:00:00.000Z',
+  currentFrom: '2026-10-16T09:00:00.000Z',
   note: null,
   review: null,
   brought: { changes: 0, correctionsDone: 0 },

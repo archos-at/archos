@@ -36,6 +36,7 @@ import {
 } from './answer-annotation'
 import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { createAnnotation } from './service'
+import { VersionMovedError } from './version-guard'
 
 const SESSION = { userId: 'user_anna', organizationId: 'org_1' } as AuthorizedSession
 const THREAD = 's_11111111_1111_4111_8111_111111111111'
@@ -212,6 +213,16 @@ describe('answerAnnotationDraft', () => {
   })
 })
 
+describe('a place the answer named without its Fassung', () => {
+  it('counts from when the current Fassung was published, not from when its draft was made', async () => {
+    const drafted = new Date('2026-12-01T00:00:00Z')
+    const published = new Date('2026-12-12T00:00:00Z')
+    vi.mocked(findDocumentVersion).mockResolvedValue({ id: V3, createdAt: drafted, publishedAt: published } as DocumentVersion)
+
+    expect((await answerAnnotationDraft(SESSION, THREAD, ANSWER, PLAN)).place).toBeNull()
+  })
+})
+
 describe('setAnswerAsAnnotation', () => {
   it('sets the draft at the answer’s place as a person’s mark from an answer', async () => {
     await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN }, PERSON)
@@ -220,7 +231,18 @@ describe('setAnswerAsAnnotation', () => {
     expect(call?.[2]).toMatchObject({ page: 2, shape: 'region', x: 0.41, y: 0.22, w: 0.05, h: 0.04, kind: 'defect' })
     expect(call?.[2].body).toMatch(/^Die Tür bei \(A\)/)
     expect(call?.[3]).toBe(PERSON)
-    expect(call?.[4]).toEqual({ answerMessageId: ANSWER })
+    expect(call?.[4]).toEqual({ answerMessageId: ANSWER, versionId: V3 })
+  })
+
+  it('sets it on the Fassung it checked, and refuses when another became current before the write (version_changed)', async () => {
+    await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN }, PERSON)
+    expect(vi.mocked(createAnnotation).mock.calls[0]?.[2]).toMatchObject({ versionId: V3 })
+
+    vi.mocked(createAnnotation).mockRejectedValueOnce(new VersionMovedError())
+    expect(await refusal(setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN }, PERSON))).toMatchObject({
+      status: 409,
+      reason: 'version_changed',
+    })
   })
 
   it('sets the person’s own text at the place they framed', async () => {

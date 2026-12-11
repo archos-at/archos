@@ -15,6 +15,7 @@ const revision = (number: number, current = false): SheetRevision => ({
   uploadedBy: 'user_anna',
   uploadedByName: 'Anna Berger',
   uploadedAt: '2026-11-06T09:00:00.000Z',
+  currentFrom: '2026-11-06T09:00:00.000Z',
   note: null,
   review: null,
   brought: { changes: 0, correctionsDone: 0 },

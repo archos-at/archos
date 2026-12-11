@@ -17,6 +17,7 @@ import { annotatable, type AnnotationActor } from './annotation-access'
 import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation-repository'
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
 import { createAnnotation } from './service'
+import { VersionMovedError } from './version-guard'
 import { ANSWER_REFUSAL, type AnswerAnnotationRequest, type AnswerPlace } from './answer-annotation-wire'
 
 export interface AnswerAnnotationSet {
@@ -90,7 +91,7 @@ export function firstAnswerPlace(cards: unknown, scope: AnswerScope): AnswerPlac
 
 async function currentRevision(organizationId: string, documentId: string, versionId: string | null): Promise<PlanRevision | null> {
   const version = versionId ? await findDocumentVersion(versionId, documentId, organizationId) : null
-  return version ? { versionId: version.id, from: version.createdAt, until: null } : null
+  return version ? { versionId: version.id, from: version.publishedAt ?? version.createdAt, until: null } : null
 }
 
 async function readableDocument(session: AuthorizedSession, documentId: string) {
@@ -143,6 +144,12 @@ export async function answerAnnotationDraft(
   return (await readAnswerAnnotation(session, conversationId, messageId, documentId)).draft
 }
 
+const versionChanged = (versionId: string | null): ConflictError =>
+  new ConflictError('The document has a newer version than the one on screen: open it again and set the annotation there.', {
+    reason: ANSWER_REFUSAL.versionChanged,
+    versionId,
+  })
+
 const alreadySet = (set: AnswerAnnotationSet): ConflictError =>
   new ConflictError(`This answer is already annotation ${set.number} on this document.`, {
     reason: ANSWER_REFUSAL.alreadySet,
@@ -159,12 +166,7 @@ export async function setAnswerAsAnnotation(
 ): Promise<{ annotation: AnnotationView }> {
   const { draft, readElsewhere } = await readAnswerAnnotation(session, conversationId, messageId, input.documentId)
   if (draft.alreadySet) throw alreadySet(draft.alreadySet)
-  if (input.versionId && input.versionId !== draft.versionId) {
-    throw new ConflictError('The document has a newer version than the one on screen: open it again and set the annotation there.', {
-      reason: ANSWER_REFUSAL.versionChanged,
-      versionId: draft.versionId,
-    })
-  }
+  if (input.versionId && input.versionId !== draft.versionId) throw versionChanged(draft.versionId)
   const place = input.place ?? draft.place
   if (!place) {
     throw readElsewhere
@@ -180,10 +182,12 @@ export async function setAnswerAsAnnotation(
   const body = input.body ?? draft.body
   if (!body) throw new UnprocessableError('The answer has no text to set: send body.', { reason: ANSWER_REFUSAL.noText })
   const { kind, mentions, title, assigneeUserId, dueOn, photoIds } = input
-  const mark = { ...place, kind: kind ?? ANSWER_KIND, body, ...(mentions && { mentions }), title, assigneeUserId, dueOn, photoIds }
+  const versionId = draft.versionId ?? undefined
+  const mark = { ...place, versionId, kind: kind ?? ANSWER_KIND, body, ...(mentions && { mentions }), title, assigneeUserId, dueOn, photoIds }
   try {
-    return await createAnnotation(session, draft.documentId, mark, actor, { answerMessageId: messageId })
+    return await createAnnotation(session, draft.documentId, mark, actor, { answerMessageId: messageId, versionId: draft.versionId })
   } catch (error) {
+    if (error instanceof VersionMovedError) throw versionChanged(null)
     if (!(error instanceof AnswerAlreadySetError)) throw error
     const set = await findAnswerAnnotation(session.organizationId, draft.documentId, messageId)
     throw set ? alreadySet(set) : error

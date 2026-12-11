@@ -41,7 +41,7 @@ export function answerFocus(answer: AnswerOnPlan, key: string): PlanFocus | null
 export function planRevisionOf(revisions: readonly SheetRevision[] | null, shown: SheetRevision | null): PlanRevision | null {
   if (!revisions || !shown) return null
   const next = revisions.filter((revision) => revision.number > shown.number).sort((a, b) => a.number - b.number)[0]
-  return { versionId: shown.versionId, from: new Date(shown.uploadedAt), until: next ? new Date(next.uploadedAt) : null }
+  return { versionId: shown.versionId, from: new Date(shown.currentFrom), until: next ? new Date(next.currentFrom) : null }
 }
 
 export const REVISIONS_LOADING = 'loading'

@@ -130,3 +130,28 @@ def test_counts_join_the_card_that_holds_the_answers_letters(registry):
 def test_a_look_card_holds_a_place_or_a_count():
     with pytest.raises(ValidationError, match="a place or a count"):
         LookCard.model_validate({"type": "look", "document": PLAN, "items": []})
+
+
+def test_a_count_keeps_the_revision_it_counted_so_its_rings_stay_on_that_revision(registry):
+    note_count(PLAN_ID, "EG_Elektro.pdf", SOCKETS, "v2")
+
+    place_counts("Auf dem Plan sind 2 Steckdosen, eine weitere ist zu prüfen.", take_counts())
+    [card] = _cards(registry)
+    assert card["counts"][0]["revision_id"] == "v2"
+
+
+def test_a_count_past_what_a_card_can_hold_promises_no_rings(registry):
+    kinds = ["Steckdose", "Schalter", "Leuchte", "Melder"]
+    for kind in kinds:
+        assert note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, SOCKETS.boxes, 2, looked_for=kind))
+
+    assert note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, SOCKETS.boxes, 2, looked_for="Dose")) == ""
+    assert note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, SOCKETS.boxes, 2, looked_for="Melder"))
+
+
+def test_a_count_that_listed_fewer_places_than_it_found_says_only_those_are_ringed(registry):
+    listed = tuple((0.001 * i, 0.5, 0.001, 0.001) for i in range(200))
+    said = note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, listed, 250, looked_for="Steckdose"))
+
+    assert said.startswith("200 of the 250 places found are ringed")
+    assert "Every place" not in said

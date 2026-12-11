@@ -162,6 +162,13 @@ class LookCount(CardModel):
         max_length=4,
         description="[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
     )
+    revision_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9_.-]+$",
+        description="The Fassung counted; absent means the Fassung current when the answer was given",
+    )
     total: int = Field(ge=0, description="The places found for sure")
     unsure: int = Field(default=0, ge=0, description="The places to check: they may be one, but were not clearly so")
     rings: list[LookRing] = Field(
