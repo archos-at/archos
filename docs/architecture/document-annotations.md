@@ -1847,6 +1847,19 @@ over ("2 skipped so far") and how many this sheet holds ("8 on this sheet"), and
 the next sheet's first item. Who is present changes from the header
 (`PATCH …/review/meeting` with `present`); `end: true` ends it.
 
+For a reader who may hold meetings, a sheet's marks are listed only once its
+meeting state is read (`settling` in `useReviewMeeting`), so none flashes on a
+shared screen. Until then the review reads as loading, and the plan's tools wait
+with it. The newest read that succeeds decides; the marks are listed as with no
+meeting only when every read of the sheet failed. A change to the meeting
+(start, who is present, end) outdates the reads still on their way when it
+answers and reads the meeting again, as recording an item does. Starting,
+changing and ending a meeting announce `annotations.changed` with no ids on
+every sheet the meeting walks, and every other screen on those sheets reads the
+meeting again; so does a screen whose room connection or tab comes back
+(`useReadOnReturn`, shared with the list). Coming back to a sheet reads
+its meeting state again.
+
 **Recording.** `POST …/review/meeting/records` keeps the decision, who acts and
 the due day of one item in the running meeting (one row per item and meeting,
 the later replacing the earlier). Who acts and the due day go onto the item
