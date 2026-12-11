@@ -63,14 +63,18 @@ and holding the focus once the table has loaded:
 - A click on a row shows that room on the plan with its corners.
 - Balconies, loggias and terraces form „Außenflächen“, outside the sum.
 - Rooms without an area are listed and left out of the sum, which says so:
-  „+ 1 Raum ohne Fläche“, and names what it adds: „Summe aus 12 Räumen“, in
-  Details „17 Räume · 103,10 m² aus 12 Räumen“. A balcony is no room left out:
-  beside Außenflächen the sum stays „Summe“. Where no room has an area there is
-  no Summe at all, in the view or in „Als Excel“: Details and the table both say
-  „15 Räume ohne Fläche“, never „≈ 0,00 m²“, and Außenflächen show a sum only
-  once one of them has an area. Rooms on a page whose scale changed since the
-  read count in neither until the page is read again; Details then names only
-  how many rooms there are.
+  „+ 1 Raum ohne Fläche“. Rooms on a page whose scale changed since the read
+  are left out too, and count in neither the sum nor „ohne Fläche“ until the
+  page is read again.
+- The Summe names how many rooms it adds whenever it adds fewer than the rooms
+  inside, for either reason: „Summe aus 12 Räumen“, in Details „17 Räume ·
+  103,10 m² aus 12 Räumen“, and „Summe, Räume: 12“ in „Als Excel“. A balcony is
+  no room left out: beside Außenflächen alone the sum stays „Summe“.
+- Where no room has an area there is no Summe at all, in the view or in „Als
+  Excel“: Details and the table both say „15 Räume ohne Fläche“, never
+  „≈ 0,00 m²“, and Außenflächen show a sum only once one of them has an area.
+  Where every page read is one whose scale changed, Details names only how many
+  rooms there are.
 - The count and the Summe cover every page of the Fassung read, not only the
   pages listed; the list answers them, and a correction or its undo reloads the
   page, so they follow at once.

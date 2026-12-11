@@ -155,6 +155,46 @@ describe('the rooms in the document view', () => {
     })
   })
 
+  it('leaves the focus where the reader moved it while the table loads, and lands nowhere', async () => {
+    const scrolled: Element[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function seen(this: Element) {
+      scrolled.push(this)
+    })
+    const gate: { open?: () => void } = {}
+    serve(
+      undefined,
+      new Promise<void>((resolve) => {
+        gate.open = () => resolve()
+      })
+    )
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    const sheet = await roomsSheet()
+    const livingAt = { ...KITCHEN_AT, clientX: 700, clientY: 300 }
+    await waitFor(
+      () => {
+        fireEvent.pointerDown(sheet, livingAt)
+        fireEvent.click(sheet, livingAt)
+        expect(screen.getByTestId('plan-room-card')).toHaveTextContent('Wohnen')
+      },
+      { timeout: 3000 }
+    )
+    fireEvent.click(within(screen.getByTestId('plan-room-card')).getByRole('button', { name: 'All rooms' }))
+    const table = await within(await screen.findByTestId('document-details')).findByTestId('rooms-table')
+
+    const composer = document.createElement('textarea')
+    document.body.append(composer)
+    try {
+      composer.focus()
+      fireEvent.focusIn(composer)
+      gate.open?.()
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(document.activeElement).toBe(composer)
+      expect(scrolled.filter((element) => table.contains(element))).toEqual([])
+    } finally {
+      composer.remove()
+    }
+  })
+
   it('reads no rooms on a PDF that holds no drawing, though the reader may measure', async () => {
     const asked = serve()
     render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)

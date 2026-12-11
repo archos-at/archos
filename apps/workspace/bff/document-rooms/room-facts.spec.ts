@@ -78,6 +78,7 @@ describe('roomTotals', () => {
       sum: 10,
       measured: 1,
       outdoorSum: 8,
+      outdoorRooms: 2,
       withoutArea: 1,
       stamps: 1,
       stampsFit: 1,

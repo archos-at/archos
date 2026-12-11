@@ -153,6 +153,7 @@ export interface RoomTotals {
   /** The rooms inside whose area the sum adds. */
   measured: number
   outdoorSum: number
+  outdoorRooms: number
   withoutArea: number
   stamps: number
   stampsFit: number

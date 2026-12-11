@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@/test-utils'
 import {
   BATH,
   failedPage,
@@ -14,6 +14,7 @@ import {
   serve,
   square,
 } from './plan-rooms.fixtures'
+import { usePlanRooms } from './use-plan-rooms'
 
 const capture = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
@@ -40,7 +41,43 @@ async function details(): Promise<HTMLElement> {
   return screen.findByTestId('details')
 }
 
+function gate(): { held: Promise<void>; open: () => void } {
+  const opener: { open?: () => void } = {}
+  const held = new Promise<void>((resolve) => {
+    opener.open = () => resolve()
+  })
+  return { held, open: () => opener.open?.() }
+}
+
 describe('„All rooms“', () => {
+  it('aims at the card’s room only once the load its own press started has answered, not an earlier one', async () => {
+    const fromDetails = gate()
+    const fromCard = gate()
+    serve([KITCHEN], { tableGates: [fromDetails.held, fromCard.held] })
+    const { result } = renderHook(() =>
+      usePlanRooms({
+        documentId: 'doc-1',
+        enabled: true,
+        review: { tool: 'select', draft: null, selectedId: null, select: () => {}, setDraft: () => {} },
+        calibrations: [],
+        me: 'user_me',
+        narrow: false,
+        details: () => {},
+        planFocus: null,
+      })
+    )
+    act(() => result.current.openTable('details'))
+    act(() => result.current.openTable('card'))
+    expect(result.current.table.aim).toMatchObject({ loaded: false })
+
+    fromDetails.open()
+    await waitFor(() => expect(result.current.table.loading).toBe(false))
+    expect(result.current.table.aim).toMatchObject({ loaded: false })
+
+    fromCard.open()
+    await waitFor(() => expect(result.current.table.aim).toMatchObject({ loaded: true }))
+  })
+
   it('opens from the card as the table in Details, with its total, how the stamps fit, and the Excel export', async () => {
     const sent = serve([KITCHEN, LIVING, BATH])
     const sheet = await planWithRooms()
@@ -167,6 +204,7 @@ describe('„All rooms“', () => {
         sum: 180.5,
         measured: 6,
         outdoorSum: 12,
+        outdoorRooms: 1,
         withoutArea: 2,
         stamps: 5,
         stampsFit: 4,
@@ -324,6 +362,18 @@ describe('the sum of the rooms', () => {
     await waitFor(() => expect(summary).toHaveTextContent(/^2 rooms$/))
     expect(panel).not.toHaveTextContent('without area')
     expect(panel).not.toHaveTextContent('m²')
+  })
+
+  it('names how many rooms it adds when a page whose scale changed is left out, in Details and in the table alike', async () => {
+    serve([KITCHEN, LIVING], {
+      onOpen: [read([KITCHEN, LIVING]), { ...read([{ ...BATH, page: 2 }], 2), stale: true }],
+      readHeld: new Promise(() => {}),
+    })
+    const { summary, table } = await roomsTable()
+
+    expect(summary).toHaveTextContent(/^3 rooms · 55\.50 m² from 2 rooms$/)
+    expect(within(table).getByTestId('rooms-table-sum')).toHaveTextContent(/^Total of 2 rooms\s*55\.50 m²$/)
+    expect(within(table).queryByTestId('rooms-table-without-area')).toBeNull()
   })
 
   it('puts „≈“ before the sum when an area it adds was measured at a scale in doubt', async () => {

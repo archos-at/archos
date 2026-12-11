@@ -835,9 +835,9 @@ where the outline came from. „Alle Räume“ on the card, and „Räume“ in 
 open the table of every room read; from a card the table opens at that room's
 row, in view and in focus. The count and the Summe cover every page read,
 not only those listed (balconies and terraces apart, as Außenflächen, not in the
-sum), and follow a correction at once. When some rooms have no area the Summe
-says how many it adds („Summe aus 12 Räumen“); a balcony does not count as one
-left out. When no room has an area there is no Summe, in the view or in the
+sum), and follow a correction at once. When the Summe leaves rooms out, because they
+have no area or their page's scale changed since it was read, it says how many
+it adds („Summe aus 12 Räumen“); a balcony does not count as one left out. When no room has an area there is no Summe, in the view or in the
 Excel list, only „15 Räume ohne Fläche“. A page whose scale changed since it was
 read keeps its rooms in the count but leaves their areas out of the Summe until
 it is read again, which happens when it next comes into view. Rooms are read

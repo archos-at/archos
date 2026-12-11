@@ -35,9 +35,11 @@ const SURE: ScaleDoubt = { kind: 'sure' }
 export type RoomOpenedFrom = 'plan' | 'table' | 'details'
 type TableFrom = 'card' | 'details'
 
-/** Where the focus lands once „Alle Räume“ on a card opened the table: the card's room, else the table. */
+/** Where the focus lands once the table „Alle Räume“ on a card asked for has loaded: the card's room, else the table. */
 export interface TableAim {
   room: string | null
+  load: number
+  loaded: boolean
 }
 
 export type RoomCorrector =
@@ -65,7 +67,7 @@ export interface PlanRooms {
   table: { open: boolean; loading: boolean; more: boolean; aim: TableAim | null }
   openTable: (from: TableFrom) => void
   closeTable: () => void
-  landed: () => void
+  dropAim: () => void
   loadMore: () => void
   exporting: boolean
   exportList: () => void
@@ -111,6 +113,7 @@ export function usePlanRooms({
   const [tableFrom, setTableFrom] = useState<TableFrom>('details')
   const [tableAim, setTableAim] = useState<TableAim | null>(null)
   const [tableLoading, setTableLoading] = useState(false)
+  const tableLoads = useRef(0)
   const [cursor, setCursor] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [reading, setReading] = useState<ReadonlySet<number>>(new Set())
@@ -467,14 +470,17 @@ export function usePlanRooms({
   )
   const openTable = useCallback(
     (from: TableFrom) => {
+      const load = ++tableLoads.current
       setTableFrom(from)
       setTableOpen(true)
       if (from === 'card') {
-        setTableAim({ room: selectedId })
+        setTableAim({ room: selectedId, load, loaded: false })
         details(true)
       }
       if (narrow) setSelectedId(null)
-      void loadTable(null)
+      void loadTable(null).then(() =>
+        setTableAim((aim) => (aim?.load === load ? { ...aim, loaded: true } : aim))
+      )
     },
     [details, loadTable, narrow, selectedId]
   )
@@ -482,7 +488,7 @@ export function usePlanRooms({
     setTableOpen(false)
     setTableAim(null)
   }, [])
-  const landed = useCallback(() => setTableAim(null), [])
+  const dropAim = useCallback(() => setTableAim(null), [])
   const loadMore = useCallback(() => {
     if (cursor) void loadTable(cursor)
   }, [cursor, loadTable])
@@ -537,7 +543,7 @@ export function usePlanRooms({
     table: { open: tableOpen, loading: tableLoading, more: cursor !== null, aim: tableAim },
     openTable,
     closeTable,
-    landed,
+    dropAim,
     loadMore,
     exporting,
     exportList,
