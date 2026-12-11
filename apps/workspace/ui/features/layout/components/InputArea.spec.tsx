@@ -311,6 +311,16 @@ describe('InputArea', () => {
     expect(send).toHaveClass('shrink-0')
   })
 
+  test('folds its row by the card, not the screen, so a chat column beside a document on a tablet folds as a phone does', () => {
+    render(<InputArea isAuthenticated={true} />)
+    const row = screen.getByTestId('composer-actions').closest('.flex-wrap:not([data-testid])')
+    expect(row).not.toBeNull()
+    const viewportFolds = [row!, ...row!.querySelectorAll('*')]
+      .flatMap((element) => [...element.classList])
+      .filter((name) => /(^|:)(max-)?(sm|md|lg|xl|2xl):/.test(name))
+    expect(viewportFolds).toEqual([])
+  })
+
   test('does not render the Auto mode selector button', () => {
     render(<InputArea isAuthenticated={true} />)
 

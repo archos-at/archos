@@ -168,7 +168,7 @@ export function DictationControl({
         variant="ghost"
         size="sm"
         className={cn(
-          'text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums',
+          'text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 @max-sm:min-w-[34px] @max-sm:px-0 h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums',
           HOLDABLE
         )}
         {...press}
@@ -179,8 +179,8 @@ export function DictationControl({
         data-attr="dictation-stop"
       >
         <Square className="size-3 fill-current" aria-hidden="true" />
-        <AudioWave levels={state.levels} className="pointer-coarse:hidden" />
-        <span aria-hidden="true" className="pointer-coarse:hidden">
+        <AudioWave levels={state.levels} className="pointer-coarse:hidden @max-sm:hidden" />
+        <span aria-hidden="true" className="pointer-coarse:hidden @max-sm:hidden">
           {elapsed}
         </span>
       </Button>

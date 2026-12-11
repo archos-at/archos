@@ -4,7 +4,7 @@ import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import { MICROPHONE_ANSWER_LIMIT_MS, STOP_LIMIT_MS } from '../lib/dictation-machine'
 import { PART_MAX_MS } from '../lib/dictation-parts'
 import { PERMISSION_QUERY_LIMIT_MS } from '../lib/recording-support'
-import { DictationButton } from './DictationButton'
+import { DictationButton, DictationControl } from './DictationButton'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 class FakeRecorder {
@@ -482,5 +482,22 @@ describe('hold to talk and discard', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(onTranscript).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
+  })
+})
+
+describe('in a narrow composer', () => {
+  test('a recording with a mouse keeps the microphone\'s width: the wave and the time fold, so a row that just fit does not wrap', () => {
+    render(
+      <DictationControl
+        state={{ phase: 'recording', elapsedSeconds: 5, levels: [0.4, 0.8, 0.2] }}
+        locale="de"
+        onToggle={() => {}}
+      />
+    )
+    const button = screen.getByTestId('dictation-recording')
+    expect(button).toHaveClass('@max-sm:min-w-[34px]', '@max-sm:px-0')
+    const growth = [...button.querySelectorAll(':scope > span')]
+    expect(growth).toHaveLength(2)
+    for (const part of growth) expect(part).toHaveClass('@max-sm:hidden')
   })
 })

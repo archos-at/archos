@@ -466,10 +466,31 @@ describe('ChatArea', () => {
     Element.prototype.scrollIntoView = originalScrollIntoView
   })
 
-  test('leaves the floating composer out of where a scroll into view lands, so a letter lit from the plan stands above it', () => {
-    render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(screen.getByRole('region', { name: 'Chat messages' })).toHaveClass(
-      'scroll-pb-[calc(var(--composer-h,11rem)+1.5rem)]'
+  test('keeps out of where a scroll into view lands exactly what the list keeps free under the floating composer, so a letter lit from the plan stands above it', () => {
+    const state: ChatStoreFixture = {
+      currentConversation: {
+        id: 'c1',
+        messages: [{ id: 'user-1', role: 'user', content: 'My question', messageType: 'user' }],
+      },
+      isLoading: false,
+      isStreaming: false,
+      currentUserMessageId: null,
+      hasHydrated: true,
+      isRecoveryPending: false,
+      respondToPrompt: mockRespondToPrompt,
+      dismissErrorCard: mockDismissErrorCard,
+      retryLastUserMessage: vi.fn(),
+    }
+    vi.mocked(useChatStore).mockImplementation(
+      (selector?: StoreSelector<ChatStoreWithHydration>) =>
+        selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
     )
+    render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
+
+    const scroller = screen.getByRole('region', { name: 'Chat messages' })
+    const list = screen.getByTestId('thread-turns').parentElement?.parentElement
+    expect(scroller.style.getPropertyValue('--list-end')).toBe('calc(var(--composer-h, 176px) + 24px)')
+    expect(list?.style.paddingBottom).toBe('var(--list-end)')
+    expect(scroller.style.scrollPaddingBottom).toBe(list?.style.paddingBottom)
   })
 })
