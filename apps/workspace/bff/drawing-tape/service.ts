@@ -17,6 +17,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 import { signedEnvelopeHeaders } from '@/lib/turns/signed-envelope'
 import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
+import { measuringServiceUnreachable } from './unreachable'
 import { isTapeDocument, measureRequestSchema, measureResponseSchema, type MeasureRequest, type MeasureResponse } from './wire'
 
 const BACKEND_TAPE_PATH = '/v1/internal/drawing-tape'
@@ -76,7 +77,7 @@ export async function measureOnReadDocument(
     })
   } catch (error) {
     if (error instanceof ApiError) throw error
-    throw new UpstreamError('The measuring service could not be reached')
+    throw measuringServiceUnreachable('drawingTapeMeasure', error)
   }
   if (!response.ok) throw new UpstreamError(`The measuring service answered HTTP ${response.status}`)
   const parsed = measureResponseSchema.safeParse(await response.json().catch(() => null))

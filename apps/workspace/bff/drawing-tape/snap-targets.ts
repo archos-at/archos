@@ -24,6 +24,7 @@ import { signedEnvelopeHeaders } from '@/lib/turns/signed-envelope'
 import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { snapTargetsResponseSchema, type SnapTargetsResponse } from './snap-wire'
+import { measuringServiceUnreachable } from './unreachable'
 
 const BACKEND_SNAP_TARGETS_PATH = '/v1/internal/drawing-snap-targets'
 const BACKEND_SNAP_TARGETS_TIMEOUT_MS = 125_000
@@ -76,7 +77,7 @@ async function askEngine(
     })
   } catch (error) {
     if (error instanceof ApiError) throw error
-    throw new UpstreamError('The measuring service could not be reached')
+    throw measuringServiceUnreachable('drawingTapeSnapTargets', error)
   }
   if (!response.ok)
     throw new UpstreamError(`The measuring service answered HTTP ${response.status}`)
