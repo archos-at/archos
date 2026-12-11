@@ -61,6 +61,7 @@ export const documentChanges: typeof en.documentChanges = {
     ask: 'Fragen',
     askText: 'Zur Änderung „{words}“ auf Seite {page}: ',
     annotate: 'Anmerkung',
+    annotateWaits: 'Erst die offene Anmerkung setzen oder verwerfen',
   },
   place: {
     row: 'Nr. {number} · {place}',
