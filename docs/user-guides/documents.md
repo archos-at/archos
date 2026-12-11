@@ -826,14 +826,18 @@ read for rooms even if it holds only text. Rest the pointer on a room and its na
 tablet or phone, a tap) opens the room's card and shows its corners; on a narrow
 view the card rises from the bottom of the document, inside it. Whoever may edit
 the document drags a corner to where the wall really is, or moves it with the
-arrow keys and Enter: the area follows while the corner moves, everyone sees the
+arrow keys and Enter: the area follows while the corner moves (under a finger,
+above the loupe that shows the corner), everyone sees the
 corrected room, and the card says who corrected it, with „Rückgängig“. When the
 room's printed stamp disagrees with the area, the card says so in plain ink:
 „Stempel 24,10 m² · weicht ab“. „Wie gemessen“ shows the range, the scale and
 where the outline came from. „Alle Räume“ on the card, and „Räume“ in Details,
-open the table of every room read; the count and the Summe cover every page read,
+open the table of every room read; from a card the table opens at that room's
+row, in view and in focus. The count and the Summe cover every page read,
 not only those listed (balconies and terraces apart, as Außenflächen, not in the
-sum), and follow a correction at once. A page whose scale changed since it was
+sum), and follow a correction at once. When some rooms have no area the Summe
+says how many it adds („Summe aus 12 Räumen“); when none has one there is no
+Summe, only „17 Räume ohne Fläche“. A page whose scale changed since it was
 read keeps its rooms in the count but leaves their areas out of the Summe until
 it is read again, which happens when it next comes into view. Rooms are read
 from the page the plan shows once it has drawn its pages, so a link to a page

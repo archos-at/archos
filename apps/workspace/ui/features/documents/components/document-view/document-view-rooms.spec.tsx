@@ -114,6 +114,34 @@ describe('the rooms in the document view', () => {
     expect(screen.queryByTestId('plan-room-card')).toBeNull()
   })
 
+  it('opens the table from „All rooms“ on a card with the card’s own row in view and in focus, not Details’ close', async () => {
+    const scrolled: Element[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function seen(this: Element) {
+      scrolled.push(this)
+    })
+    serve()
+    render(<DocumentView placement="page" file={DRAWING} projectId="proj-1" />)
+    const sheet = await roomsSheet()
+    const livingAt = { ...KITCHEN_AT, clientX: 700, clientY: 300 }
+    await waitFor(
+      () => {
+        fireEvent.pointerDown(sheet, livingAt)
+        fireEvent.click(sheet, livingAt)
+        expect(screen.getByTestId('plan-room-card')).toHaveTextContent('Wohnen')
+      },
+      { timeout: 3000 }
+    )
+
+    fireEvent.click(within(screen.getByTestId('plan-room-card')).getByRole('button', { name: 'All rooms' }))
+    const table = await within(await screen.findByTestId('document-details')).findByTestId('rooms-table')
+    const living = within(table)
+      .getAllByTestId('rooms-table-row')
+      .find((row) => row.textContent?.includes('Wohnen'))
+    expect(living).toBeDefined()
+    await waitFor(() => expect(document.activeElement).toBe(living))
+    expect(scrolled).toContain(living)
+  })
+
   it('reads no rooms on a PDF that holds no drawing, though the reader may measure', async () => {
     const asked = serve()
     render(<DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)

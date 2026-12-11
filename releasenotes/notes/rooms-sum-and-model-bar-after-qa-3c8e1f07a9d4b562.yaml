@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-11
+improvements:
+  - >
+    „Alle Räume“ on a room's card opens the table at that room, scrolled into view and ready for the keyboard.
+  - >
+    The bar under a building model fits beside a narrow conversation: „Messen“, „Schnitt“ and „Anmerkung“ stand in one pill and the camera in another, wrapping instead of scrolling sideways.
+fixes:
+  - >
+    A plan whose rooms have no area yet no longer adds up to „≈ 0,00 m²“: it says „17 Räume ohne Fläche“, and a sum that leaves rooms out says how many it adds („Summe aus 12 Räumen“).
+  - >
+    The selected component of a building model is outlined in the page's ink, in light and dark, instead of blue.
+  - >
+    Dragging a room's corner with a finger shows its area above the loupe again, as it does with a mouse.

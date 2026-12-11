@@ -11,7 +11,8 @@ import type { DocumentViewState } from './use-document-view-state'
 export function ViewDetails({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element | null {
   const { closeDetails, detailsOpen, detailsPanel, file, layout, t } = state
   useEffect(() => {
-    if (detailsOpen) detailsPanel.current?.focus({ preventScroll: true })
+    const panel = detailsPanel.current
+    if (detailsOpen && panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
   }, [detailsOpen, detailsPanel])
   if (!detailsOpen) return null
   return (

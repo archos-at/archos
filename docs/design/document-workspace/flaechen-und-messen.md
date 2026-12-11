@@ -51,7 +51,8 @@ it. No room is drawn otherwise, and no tool needs choosing.
 - A room without an area says so („Wände schließen nicht“).
 
 **The table.** „Alle Räume“ on a card, or the row „Räume“ in Details, opens the
-table of the Fassung:
+table of the Fassung; from a card it opens at that room's row, scrolled into view
+and holding the focus:
 
 > **Räume** · Index C
 > 1.01 Vorraum 6,48 m²
@@ -62,8 +63,11 @@ table of the Fassung:
 - A click on a row shows that room on the plan with its corners.
 - Balconies, loggias and terraces form „Außenflächen“, outside the sum.
 - Rooms without an area are listed and left out of the sum, which says so:
-  „+ 1 Raum ohne Fläche“. Rooms on a page whose scale changed since the read
-  count in neither until the page is read again.
+  „+ 1 Raum ohne Fläche“, and names what it adds: „Summe aus 12 Räumen“, in
+  Details „17 Räume · 103,10 m² aus 12 Räumen“. Where no room has an area there
+  is no Summe at all: Details and the table say „17 Räume ohne Fläche“, never
+  „≈ 0,00 m²“. Rooms on a page whose scale changed since the read count in
+  neither until the page is read again.
 - The count and the Summe cover every page of the Fassung read, not only the
   pages listed; the list answers them, and a correction or its undo reloads the
   page, so they follow at once.
@@ -71,14 +75,16 @@ table of the Fassung:
   „Raum messen“; once rooms are read, the count and the Summe with „Alle Räume“,
   and „Raum messen“ beside it where Messen is offered.
 - Areas show „≈“ only when the scale they were measured at is in doubt; an
-  area measured at a confirmed scale never does.
+  area measured at a confirmed scale never does, and a Summe only when an area
+  it adds does.
 
 **Corners.** The card shows the room's corner handles, the only handles on the
 plan. Dragging a corner corrects it: the area
 updates while dragging, corners snap to wall faces within 12 px, and
 „Rückgängig“ undoes it. A correction is the document's, made by any writer,
 seen by everyone, and stored with who made it. On a tablet the handles are 44
-px and a loupe shows under the dragged corner.
+px and a loupe shows under the dragged corner, the area standing above the
+loupe, where the finger does not cover it.
 
 **Wie gemessen.** One click shows the evidence behind the numbers: the
 outline, the scale and its evidence („Maßstab 1:100 · passt zu 7 von 7

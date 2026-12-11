@@ -47,18 +47,20 @@ The bar under the building carries three words, as the bar under a plan does:
 - **Anmerkung** annotates the view you are looking at (below), when you may
   annotate.
 
-Beside them sit **Letzte Änderung rückgängig machen**, **Alle Bauteile wieder
-einblenden** once something is hidden, **Einpassen**, and the view menu:
-Grundriss and the four elevations, Parallel, Durchsichtig, **Bild speichern**
-and **Ansicht kopieren**.
+Beside them, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
+**Alle Bauteile wieder einblenden** once something is hidden, **Einpassen**, and
+the view menu: Grundriss and the four elevations, Parallel, Durchsichtig,
+**Bild speichern** and **Ansicht kopieren**. Beside a narrow chat the two pills
+stand one above the other, and under 304 px the words drop their icons.
 
 Resting the pointer on a component says what it is, with its storey when the
 pane is wide enough. A click names it in a small pill and offers
 **Eigenschaften**, which opens its property sets, quantities, materials and
 the **Ausblenden / Isolieren** switches beside the building, or as a sheet
-from the bottom in a narrow pane. The selected component is drawn in a
-neutral ink, never in a person's colour, so a selection is never mistaken for
-someone's annotation. Esc steps back one layer at a time: the measurement,
+from the bottom in a narrow pane. The selected component is drawn and
+outlined in a neutral ink, the page's own in light and dark, never in a person's
+colour or the viewer's blue, so a selection is never mistaken for someone's
+annotation. Esc steps back one layer at a time: the measurement,
 the open tool, the properties, the selection.
 
 **Details** holds the file and the rarer tools. It leads with **Aus dem
@@ -303,8 +305,8 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
 
 On a tablet or a phone the same gestures are there under a finger: one finger
 orbits, two pinch to zoom and move to pan, and lifting one of the two leaves you
-still orbiting with the other. A tap selects. The bar scrolls sideways when the
-pane is too narrow to hold it.
+still orbiting with the other. A tap selects. The bar wraps when the pane is
+too narrow to hold it on one line; it never scrolls sideways.
 
 The viewer needs **WebGPU** (Chrome and Edge today, Safari and Firefox depending
 on version). Without it you get a short note in place of the picture and

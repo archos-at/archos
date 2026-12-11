@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { model, setWebGpu } from '@/features/bim/components/model-view.fixtures'
 import { DocumentView } from './document-view'
@@ -72,5 +72,50 @@ describe('DocumentView — a model in the well', () => {
 
     fireEvent.keyDown(screen.getByTestId('document-view'), { key: 'Escape' })
     expect(measure).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('DocumentView — the model bar beside a chat at 280 px', () => {
+  const json = (body: unknown): Response => ({ ok: true, status: 200, json: async () => body }) as Response
+  let restoreWidth = () => {}
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input instanceof Request ? input.url : input).endsWith('/api/documents/doc-ifc/annotations')
+          ? json({ annotations: [], canAnnotate: true })
+          : new Response(null, { status: 404 })
+      )
+    )
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 280 })
+    restoreWidth = () => {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width)
+    }
+  })
+  afterEach(() => restoreWidth())
+
+  it('carries only the words a model has, wraps the camera beside them, drops glyphs under 19rem and never scrolls sideways', async () => {
+    render(<DocumentView placement="beside" file={modelDocument} projectId="proj-1" />)
+    await screen.findByTestId('ifc-canvas')
+    expect(screen.getByTestId('document-view')).toHaveAttribute('data-width', 'narrow')
+
+    const words = screen.getByTestId('model-tools')
+    await within(words).findByTestId('model-tool-annotate')
+    expect(within(words).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Section', 'Annotation'])
+    for (const word of within(words).getAllByRole('button')) expect(word.className).toContain('@max-[19rem]:[&_svg]:hidden')
+
+    const place = screen.getByTestId('model-place')
+    expect(within(place).getByRole('button', { name: 'View' })).toBeInTheDocument()
+    expect(within(place).getByRole('button', { name: 'Fit the whole model' })).toBeInTheDocument()
+    expect(within(words).queryByRole('button', { name: 'View' })).toBeNull()
+
+    const bar = screen.getByTestId('model-bar')
+    for (const box of [bar, words, place]) {
+      expect(box.className).toMatch(/(^|\s)flex-wrap(-reverse)?(\s|$)/)
+      expect(box.className).toContain('max-w-full')
+      expect(box.className).not.toContain('overflow-x-auto')
+    }
+    expect(bar.firstElementChild).toBe(words)
   })
 })

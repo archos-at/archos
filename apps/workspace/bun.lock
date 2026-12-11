@@ -187,6 +187,7 @@
   "patchedDependencies": {
     "@workos-inc/authkit-nextjs@4.6.3": "patches/@workos-inc%2Fauthkit-nextjs@4.6.3.patch",
     "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
+    "@ifc-lite/renderer@7.5.1": "patches/@ifc-lite%2Frenderer@7.5.1.patch",
   },
   "overrides": {
     "@langfuse/core": "5.11.1",

@@ -4,7 +4,7 @@ import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Measurement } from '../lib/viewer-measure'
-import { SELECTION_INK } from '../lib/viewer-scene'
+import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
   sectionPlane?: {
@@ -696,5 +696,19 @@ describe('the selected element', () => {
   it('is drawn in neutral ink, never the renderer blue', async () => {
     await mountLoaded()
     expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.light, overlayLine: [0, 0, 0, 1] })
+  })
+
+  it('is outlined in the page’s ink, and the outline follows the theme', async () => {
+    await mountLoaded()
+    expect(overlayThemes.at(-1)).toMatchObject({ selectionOutline: pageInk('light') })
+
+    document.documentElement.classList.add('dark')
+    try {
+      await waitFor(() =>
+        expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.dark, selectionOutline: pageInk('dark') })
+      )
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
   })
 })

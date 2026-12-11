@@ -150,6 +150,8 @@ export interface RoomTotals {
   pages: number
   rooms: number
   sum: number
+  /** The rooms inside whose area the sum adds. */
+  measured: number
   outdoorSum: number
   withoutArea: number
   stamps: number

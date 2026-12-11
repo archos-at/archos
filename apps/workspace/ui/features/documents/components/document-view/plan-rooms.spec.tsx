@@ -174,6 +174,27 @@ describe('the rooms of a plan', () => {
     expect(screen.getByTestId('plan-room-selected')).toHaveAttribute('data-points', CORNERS)
   })
 
+  it('shows the live area above the loupe while a finger drags a corner, not under it', async () => {
+    serve([KITCHEN, LIVING, BATH])
+    const sheet = await planWithRooms()
+    await open(sheet, 0.25, 0.25, 'touch')
+
+    const [corner] = screen.getAllByTestId('plan-room-corner')
+    fireEvent.pointerDown(corner, on(0.1, 0.1, 'touch'))
+    fireEvent.pointerMove(corner, { ...on(0.05, 0.1, 'touch'), buttons: 1 })
+
+    const loupe = screen.getByTestId('plan-room-loupe')
+    const label = screen.getByTestId('plan-room-live-area')
+    expect(label).toHaveTextContent('26.11 m²')
+    expect(loupe.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(label).toHaveClass('-translate-y-full')
+    expect(parseFloat(label.style.marginTop)).toBeLessThan(parseFloat(loupe.style.marginTop))
+
+    fireEvent.pointerUp(corner, on(0.05, 0.1, 'touch'))
+    expect(screen.queryByTestId('plan-room-loupe')).toBeNull()
+    expect(screen.queryByTestId('plan-room-live-area')).toBeNull()
+  })
+
   it('moves a corner by the arrow keys, saves it on Enter, and drops it on Escape or when the focus leaves', async () => {
     const restore = installLayoutObservers({ frameWidth: BOX, frameHeight: BOX })
     try {
