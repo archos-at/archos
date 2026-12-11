@@ -72,6 +72,11 @@ describe('enginePageSchema', () => {
     expect(enginePageSchema.parse({ ...page(1), changes: many })).toMatchObject({ state: 'failed', changes: [] })
   })
 
+  it('fails a page with a change placed past the engine’s places as unreadable, since a change kept from an Anmerkung holds those', () => {
+    const past = { ...change, found_at: MAX_CHANGES_PER_PAGE }
+    expect(enginePageSchema.parse({ ...page(1), changes: [past] })).toMatchObject({ state: 'failed', reasons: [{ reason: 'unreadable' }], changes: [] })
+  })
+
   it('fails a page with a change it cannot read as unreadable and lists nothing from it', () => {
     const parsed = enginePageSchema.parse(page(1))
     expect(parsed).toMatchObject({ state: 'failed', reasons: [{ reason: 'unreadable' }], changes: [], answers: [], declared: null })

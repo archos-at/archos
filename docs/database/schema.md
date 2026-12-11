@@ -1750,7 +1750,7 @@ job runs again. Behind `secure_table` (`organization_id = current_org()`).
 | `ink_before` | `jsonb` | array | The older strokes the change replaced, `[x0, y0, x1, y1]` in ten-thousandths of the newer page |
 | `annotation_id` | `uuid` | FK `document_annotations`, ON DELETE SET NULL | The open Anmerkung it is evidence for |
 | `declared_row` | `integer` | | The title-block row that declared it |
-| `from_annotation_id` | `uuid` | unique where set | The change item a row was migrated from; such a row survives a rerun, and on an engine row it holds only while the place holds that change |
+| `from_annotation_id` | `uuid` | unique where set | The change item a row was migrated from; such a row survives a rerun: on an engine row whose place a rerun no longer holds with the same change, the row moves to 400 plus its place |
 | `created_at`, `updated_at` | `timestamptz` | | |
 
 The down drops both tables and the three columns; the change items stay,

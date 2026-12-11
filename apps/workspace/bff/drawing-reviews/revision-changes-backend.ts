@@ -29,7 +29,7 @@ const figureSchema = z.object({
 })
 
 export const engineChangeSchema = z.object({
-  found_at: z.number().int().min(0),
+  found_at: z.number().int().min(0).max(MAX_CHANGES_PER_PAGE - 1),
   kind: z.enum(ENGINE_CHANGE_KINDS),
   newer_box: z.object({ x: share, y: share, w: share, h: share }),
   older_box: z.object({ x: share, y: share, w: share, h: share }).nullable(),
