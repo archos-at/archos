@@ -120,7 +120,7 @@ describe('an answer held for the plan', () => {
 
     expect(review.setDraft).not.toHaveBeenCalled()
     expect(useHeldAnswerDraft.getState().held).toBeNull()
-    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Set or discard it, then press „As annotation“ again.')
+    expect(toast).toHaveBeenCalledWith('Another annotation is being written here. Set or discard it, then press “As annotation” again.')
   })
 
   it('leaves a held answer for another document alone', () => {
