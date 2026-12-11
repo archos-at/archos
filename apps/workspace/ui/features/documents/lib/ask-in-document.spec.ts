@@ -56,13 +56,13 @@ describe('askInDocumentConversation', () => {
     await askInDocumentConversation({
       projectId: 'proj-1',
       file,
-      frame: region,
+      frame: { region, drawnOn: 'v3' },
       navigate: vi.fn(),
       resolveThread: vi.fn().mockResolvedValue('conv-doc-9'),
     })
 
     expect(preview.peek).toHaveBeenCalled()
     expect(preview.open).not.toHaveBeenCalled()
-    expect(askFrameOn('doc-9')?.region).toEqual(region)
+    expect(askFrameOn('doc-9')).toMatchObject({ region, drawnOn: 'v3' })
   })
 })

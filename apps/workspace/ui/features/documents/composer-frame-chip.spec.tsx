@@ -13,11 +13,11 @@ afterEach(() => {
 describe('the chip above the composer for a held frame', () => {
   it('names a frame by its page, and a frame over the whole page as the whole page', () => {
     useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
-    holdAskFrame('doc-1', { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })
+    holdAskFrame('doc-1', { region: { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.1 }, drawnOn: null })
     const { rerender } = render(<ComposerFrameChip />)
     expect(screen.getByTestId('composer-frame-chip')).toHaveTextContent('Frame · page 2')
 
-    holdAskFrame('doc-1', { page: 2, x: 0, y: 0, w: 1, h: 1 })
+    holdAskFrame('doc-1', { region: { page: 2, x: 0, y: 0, w: 1, h: 1 }, drawnOn: null })
     rerender(<ComposerFrameChip />)
     expect(screen.getByTestId('composer-frame-chip')).toHaveTextContent('Whole page · page 2')
   })

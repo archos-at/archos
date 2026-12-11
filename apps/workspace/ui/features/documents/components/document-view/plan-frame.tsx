@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
-import { dropAskedArea, standsWithShownTurn, useAskedArea } from '@/features/chat/asked-area'
+import { askedAreaShown, dropAskedArea, useAskedArea } from '@/features/chat/asked-area'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
+import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { box, onPage, pointIn } from '../../lib/review-overlay-geometry'
+import { REVISIONS_LOADING, type PlanAnswerOptions } from './plan-answer'
 import type { ViewLayout } from './view-layout'
 
 export const MIN_FRAME = 0.012
@@ -38,11 +40,15 @@ export interface PlanFrame {
   frameKey: (key: string) => boolean
 }
 
-function useAskedAreaShown(documentId: string, besideChat: boolean): FramedRegion | null {
+export function useAskedAreaShown(
+  documentId: string,
+  { besideChat, answer, revision }: { besideChat: boolean; answer: AnswerOnPlan | null; revision: PlanAnswerOptions['revision'] }
+): FramedRegion | null {
   const area = useAskedArea((state) => (besideChat && state.area?.documentId === documentId ? state.area : null))
-  const pickedAnswer = useAnswerOnPlan((state) => state.picked)
+  const picked = useAnswerOnPlan((state) => state.picked)
   const messages = useChatStore((state) => (area ? state.currentConversation?.messages : undefined))
-  return area && messages && standsWithShownTurn(area, messages, pickedAnswer) ? area.region : null
+  if (!area || !messages || revision === REVISIONS_LOADING) return null
+  return askedAreaShown(area, { messages, answer: answer?.messageId ?? null, picked, revision })
 }
 
 export function usePlanFrame({
@@ -50,7 +56,7 @@ export function usePlanFrame({
   review,
   interactive,
   canAsk,
-  besideChat,
+  asked,
   layout,
   onAsk,
 }: {
@@ -58,13 +64,12 @@ export function usePlanFrame({
   review: Pick<DocumentReview, 'tool' | 'draft' | 'canAnnotate' | 'setDraft' | 'setTool'>
   interactive: boolean
   canAsk: boolean
-  besideChat: boolean
+  asked: FramedRegion | null
   layout: Pick<ViewLayout, 'placement' | 'device'>
   onAsk: (region: FramedRegion) => void
 }): PlanFrame {
   const [offered, setOffered] = useState<FramedRegion | null>(null)
   const held = useAskFrame((state) => (state.frame?.documentId === documentId ? state.frame.region : null))
-  const asked = useAskedAreaShown(documentId, besideChat)
   const offeredAt = useRef(0)
   const canAnnotate = review.canAnnotate
 
@@ -107,11 +112,11 @@ export function usePlanFrame({
   const offer = useCallback(
     (region: FramedRegion) => {
       if (offered) record('abandoned', offered, 'drag')
-      dropAskedArea(documentId)
+      dropAskedArea()
       offeredAt.current = performance.now()
       setOffered(region)
     },
-    [documentId, offered, record]
+    [offered, record]
   )
   const { setDraft, setTool } = review
   const ask = useCallback(
@@ -133,10 +138,10 @@ export function usePlanFrame({
   )
   const drawnWithWord = useCallback(
     (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => {
-      dropAskedArea(documentId)
+      dropAskedArea()
       record(outcome, region, 'word')
     },
-    [documentId, record]
+    [record]
   )
   const stepBack = useCallback((): boolean => {
     if (!shown) return false
