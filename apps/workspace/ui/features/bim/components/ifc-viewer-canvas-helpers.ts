@@ -17,6 +17,7 @@ export type RendererLike = Pick<
   | 'getPipeline'
   | 'captureScreenshot'
   | 'enableQuantizedBatches'
+  | 'setOverlayTheme'
 > & {
   getCamera(): CameraLike
   getScene(): SceneLike

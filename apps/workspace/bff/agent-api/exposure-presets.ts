@@ -44,6 +44,9 @@ export const PERSONAL_MEMORY =
 export const TASK = 'The agent proposes a task, or commissions a run, with its own `create_task`, whose card the person confirms'
 export const SKILL_READ =
   'The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents'
+export const ANSWER_ANNOTATION =
+  'Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with ' +
+  'its canvas tools while it answers'
 export const CANVAS = 'The agent marks a document, and answers in a mark’s thread, with its own canvas tools, anchored where it looked'
 export const DRAWING_CALIBRATION =
   'a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent ' +

@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import Link from 'next/link'
 import { ArrowRight, GitCompare } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -10,9 +9,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import type { BimComparison } from '@/lib/bim/compare'
-import { buildModelHref } from '@/features/bim/lib/model-link'
+import { ModelOpenLink } from '../model-open-link'
 import { shortIfcType } from '@/features/bim/lib/model-index'
-import { resolveModelByFilename } from '@/features/bim/hooks/use-bim-model'
+import { resolveModelByFilename, type BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
 import { useModelQuery } from '../../hooks/use-model-query'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
 import { CardShell } from './card-shell'
@@ -37,14 +36,14 @@ function DiffGroup({
   entries,
   status,
   projectId,
-  filename,
+  model,
   total,
 }: {
   label: string
   entries: readonly DiffEntry[]
   status: 'info' | 'fail' | 'warning'
   projectId: string | null
-  filename: string
+  model: BimModelHeaderView
   total: number
 }): JSX.Element | null {
   const t = useTranslations(bimCopy)
@@ -60,16 +59,14 @@ function DiffGroup({
             <li key={entry.globalId}>
               <p>
                 {projectId ? (
-                  <Link
-                    href={buildModelHref(projectId, {
-                      model: filename,
-                      element: entry.globalId,
-                      highlights: [{ status, globalIds: [entry.globalId] }],
-                    })}
+                  <ModelOpenLink
+                    model={model}
+                    projectId={projectId}
+                    view={{ element: entry.globalId, highlights: [{ status, globalIds: [entry.globalId] }] }}
                     className={`underline-offset-2 hover:underline ${TOUCH_LINK}`}
                   >
                     {caption}
-                  </Link>
+                  </ModelOpenLink>
                 ) : (
                   caption
                 )}
@@ -191,7 +188,7 @@ export function IfcDiffCard({
             total={comparison.counts.added}
             status="info"
             projectId={projectId}
-            filename={model.filename}
+            model={model}
           />
           <DiffGroup
             label={t('compare.removed')}
@@ -199,7 +196,7 @@ export function IfcDiffCard({
             total={comparison.counts.removed}
             status="fail"
             projectId={projectId}
-            filename={baseModel.filename}
+            model={baseModel}
           />
           <DiffGroup
             label={t('compare.changed')}
@@ -207,7 +204,7 @@ export function IfcDiffCard({
             total={comparison.counts.changed}
             status="warning"
             projectId={projectId}
-            filename={model.filename}
+            model={model}
           />
           {note && <p className="text-muted-foreground">{note}</p>}
         </div>

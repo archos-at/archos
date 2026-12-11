@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from shapely.geometry import LineString
+from shapely.geometry import Point
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
@@ -177,6 +178,7 @@ def hatch_count(work: Linework, strip: Polygon, pen: float, angle: float) -> int
     corners = list(strip.exterior.coords)
     face_a, face_b = LineString([corners[0], corners[1]]), LineString([corners[2], corners[3]])
     reach = max(2 * EPS / work.metres, 0.5)
+    grown = strip.buffer(reach)
     count = 0
     for index in work.tree.query(strip):
         if degrees_apart(work.angles[index], angle) <= HATCH_DEGREES or at_least(work.pens[index], pen):
@@ -184,9 +186,20 @@ def hatch_count(work: Linework, strip: Polygon, pen: float, angle: float) -> int
         line = work.lines[index]
         if not strip.contains(line.interpolate(0.5, normalized=True)):
             continue
-        if line.distance(face_a) <= reach and line.distance(face_b) <= reach:
+        if line.distance(face_a) > reach or line.distance(face_b) > reach:
+            continue
+        if not _through(line, grown, face_a, face_b):
             count += 1
     return count
+
+
+def _through(line: LineString, grown: Polygon, face_a: LineString, face_b: LineString) -> bool:
+    """A line running on past both faces is a hatch of the floor the band crosses, not of a wall."""
+    ends = [Point(line.coords[0]), Point(line.coords[-1])]
+    if any(grown.contains(end) for end in ends):
+        return False
+    nearer_a = [end.distance(face_a) < end.distance(face_b) for end in ends]
+    return nearer_a[0] != nearer_a[1]
 
 
 def _free(found: list[Band], faces: _Faces) -> list[Band]:

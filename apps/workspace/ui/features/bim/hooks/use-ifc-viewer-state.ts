@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
+import type { OverlayTheme } from '@ifc-lite/renderer'
 import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { MeasureOverlay } from '../lib/measure-overlay'
 import type { MeasureAnchor } from '../lib/viewer-measure'
@@ -16,6 +17,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     selectedExpressId = null,
     xrayKeepIds = null,
     onSelect,
+    onHover,
     onStatus,
     view = 'iso',
     orthographic = false,
@@ -40,6 +42,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const overlaySvgRef = useRef<SVGSVGElement | null>(null)
   const overlayLabelsRef = useRef<HTMLDivElement | null>(null)
   const rendererRef = useRef<RendererLike | null>(null)
+  const overlayBaseRef = useRef<OverlayTheme | null>(null)
   const [ready, setReady] = useState(false)
   const [hovering, setHovering] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -66,6 +69,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   onStatusRef.current = onStatus
   const onSelectRef = useRef(onSelect)
   onSelectRef.current = onSelect
+  const onHoverRef = useRef(onHover)
+  onHoverRef.current = onHover
   const onBoundsRef = useRef(onBounds)
   onBoundsRef.current = onBounds
   const onMeasureRef = useRef(onMeasure)
@@ -136,6 +141,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     elementsRef,
     onStatusRef,
     onSelectRef,
+    onHoverRef,
+    overlayBaseRef,
     onBoundsRef,
     onMeasureRef,
     onMeasurePendingRef,

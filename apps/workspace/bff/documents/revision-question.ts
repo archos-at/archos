@@ -108,7 +108,7 @@ export async function answerRevisionQuestion(
   const question = await revisionQuestionOf(session, documentId)
   if (!question) return { answer: input.answer, answered: [], skipped: [] }
   if (question.older.id !== input.older) {
-    throw new ConflictError('The question names another earlier Fassung now', { reason: 'question_changed', older: question.older.id })
+    throw new ConflictError('The question names another earlier revision now', { reason: 'question_changed', older: question.older.id })
   }
   const linked = input.answer === 'yes'
   const [own, ...rest] = question.sheets

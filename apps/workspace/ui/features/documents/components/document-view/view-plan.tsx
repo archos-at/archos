@@ -15,12 +15,12 @@ import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from '
 import { PlanTools } from './plan-tools'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
-import { IfcFilePreview } from './ifc-viewers'
+import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
 import type { ViewMeeting } from './view-round'
 
 export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
-  const { canPreview, file, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
+  const { canPreview, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
   const fillsWell = isModel || pagesInWell
   return (
     <div
@@ -35,13 +35,7 @@ export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting
       )}
     >
       {isModel ? (
-        <IfcFilePreview
-          documentId={file.id}
-          filename={file.filename}
-          projectId={state.projectId}
-          canOpenWorkspace={state.showModels}
-          className="size-full"
-        />
+        <ModelView model={state.model} narrow={state.layout.width === 'narrow'} />
       ) : (
         <PlanContent
           state={state}

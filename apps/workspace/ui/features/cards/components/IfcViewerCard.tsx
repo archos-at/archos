@@ -2,7 +2,6 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
 import { Boxes, ExternalLink, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -12,7 +11,8 @@ import { cn } from '@/lib/utils'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { IfcModelViewer } from '@/features/bim/components/ifc-model-viewer'
 import { resolveHighlights, storeyKey, supportsWebGpu } from '@/features/bim/lib/model-index'
-import { buildModelHref } from '@/features/bim/lib/model-link'
+import type { BimModelView } from '@/features/bim/model-handoff'
+import { ModelOpenLink } from './model-open-link'
 import { CARD_SHELL } from './card-chrome'
 import {
   loadsOnSight,
@@ -83,15 +83,12 @@ export function IfcViewerCard({
     [resolved, elements, elementsReady]
   )
 
-  const openHref = useMemo(
-    () =>
-      buildModelHref(projectId ?? '', {
-        ...(model ? { model: model.filename } : {}),
-        ...(storey ? { storey } : {}),
-        ...(resolved.length > 0 ? { highlights: resolved } : {}),
-        ...(resolved.length > 0 ? { xray: true } : {}),
-      }),
-    [projectId, model, storey, resolved]
+  const shownView = useMemo<BimModelView>(
+    () => ({
+      ...(storey ? { storey } : {}),
+      ...(resolved.length > 0 ? { highlights: resolved, xray: true } : {}),
+    }),
+    [storey, resolved]
   )
 
   return (
@@ -103,10 +100,10 @@ export function IfcViewerCard({
         </div>
         {model && projectId && (
           <Button asChild size="sm" variant="ghost">
-            <Link href={openHref}>
+            <ModelOpenLink model={model} projectId={projectId} view={shownView}>
               {t('card.openModel')}
               <ExternalLink className="size-3.5" aria-hidden="true" />
-            </Link>
+            </ModelOpenLink>
           </Button>
         )}
       </header>

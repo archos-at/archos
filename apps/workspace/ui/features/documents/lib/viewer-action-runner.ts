@@ -100,9 +100,10 @@ function openAtPlace(call: ViewerActionCall, row: ReadRow, room: boolean): Viewe
   return { outcome: 'shown', where: room ? 'beside' : 'over', undo }
 }
 
-const modelViewOf = (href: string): string => {
-  const url = new URL(href, 'http://in-app.invalid')
-  return `${url.pathname}?model=${url.searchParams.get('model') ?? ''}`
+const showsModel = (href: string, target: string, row: ReadRow): boolean => {
+  const here = new URL(href, 'http://in-app.invalid')
+  if (here.pathname !== new URL(target, 'http://in-app.invalid').pathname) return false
+  return here.searchParams.get('model') === row.filename || here.searchParams.get('doc') === row.id
 }
 
 export function createViewerActionRunner(deps: ViewerActionRunnerDeps): ViewerActionRunner {
@@ -127,7 +128,7 @@ export function createViewerActionRunner(deps: ViewerActionRunnerDeps): ViewerAc
     const href = row.projectId ? buildModelHref(row.projectId, view) : buildOfficeShelfModelHref(view)
     const from = deps.currentHref()
     deps.navigate(href)
-    const undoable = (): boolean => modelViewOf(deps.currentHref()) === modelViewOf(href)
+    const undoable = (): boolean => showsModel(deps.currentHref(), href, row)
     const undo = (): boolean => {
       if (!undoable()) return false
       deps.navigate(from)

@@ -25,7 +25,7 @@ const BASE = args.find((arg) => arg.startsWith('--base='))?.slice('--base='.leng
 const FILES = '/dev/files-page?project=real&rail=1'
 const STATES = ['', '&brief=open', '&view=list', '&folders=many', '&upload=1', '&q=Bericht', '&folder=r-abgabe', '&folder=r-abgabe-long',
   '&folder=r-deep-5', '&folder=r-test', '&folder=r-grund', '&folder=r-berichte', '&folder=r-berichte&view=list',
-  '&folder=r-berichte&picking=1', '&folder=r-archiv&view=list'].map((state) => `${FILES}${state}`).concat(['/dev/look', '/dev/bim-stage'])
+  '&folder=r-berichte&picking=1', '&folder=r-archiv&view=list'].map((state) => `${FILES}${state}`).concat(['/dev/look', '/dev/model-marks'])
   .flatMap((route) => [route, `${route}${route.includes('?') ? '&' : '?'}lang=en`])
 const WIDTHS = [[1700, 800], [1440, 900], [1024, 768], [768, 1024], [390, 844]]
 

@@ -1,278 +1,53 @@
+"""Every room of a page: read once from its walls (`page_rooms`), and said as the list the agent and the person get."""
+
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
-
-import numpy as np
-import shapely
-from shapely.geometry import Point as ShapelyPoint
-from shapely.geometry import Polygon
-
-from agent.drawings import room_reading
-from agent.drawings import sheet_lines
+from agent.drawings import page_rooms
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
-from agent.drawings.room_hatch import hatched
-from agent.drawings.room_levels import MAX_UNGLAZED_OPENING_M
-from agent.drawings.room_levels import MIN_CLEAR_WIDTH_M
-from agent.drawings.room_levels import Face
-from agent.drawings.room_levels import Levels
-from agent.drawings.room_levels import label_point
-from agent.drawings.room_levels import room_sized
-from agent.drawings.room_levels import sheet_furniture
-from agent.drawings.room_levels import stamp_centres
-from agent.drawings.room_levels import stamps_inside
+from agent.drawings.rooms_found import ASSUMED
+from agent.drawings.rooms_found import MAX_ROOMS
+from agent.drawings.rooms_found import NOT_CLOSED_REMEDY
+from agent.drawings.rooms_found import FoundRoom
+from agent.drawings.rooms_found import GeometryScale
+from agent.drawings.rooms_found import RoomsFound
+from agent.drawings.rooms_found import geometry_scales
 from agent.drawings.sheet_answers import CONFIRM_THE_SCALE
-from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
 from agent.drawings.sheet_answers import render
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_room import MAX_OPENING_M
-from agent.drawings.sheet_room import Outline
-from agent.drawings.sheet_room import Stamp
-from agent.drawings.sheet_scale import METRES_PER_POINT_ON_PAPER
-from agent.drawings.sheet_scale import Hint
-from agent.drawings.sheet_scale import decode_region
 from agent.drawings.sheet_scale import display_ratio
-from agent.drawings.sheet_scale import hint_at
-from agent.drawings.sheet_scale import note_hint
-from agent.drawings.sheet_scale import scale_at
-from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
+from agent.drawings.wall_types import MAX_OPENING
 
-MAX_SEGMENTS_ON_PAGE = 250_000
-MAX_ROOMS = 400
-ASSUMED_RATIO = 100
-_ON_EDGE_PT = 1.0
-
-
-@dataclass(frozen=True)
-class GeometryScale:
-    metres_per_point: float
-    basis: str
-
-
-@dataclass(frozen=True)
-class FoundRoom:
-    points: tuple[tuple[float, float], ...]
-    label_at: tuple[float, float]
-    stamp: Stamp | None
-    stamps_inside: int
-    answer: Answer
-    label: str | None = None
-    name: str | None = None
-    use: sheet_reading.Use | None = None
-
-    @property
-    def outlined(self) -> bool:
-        return bool(self.points)
-
-
-@dataclass(frozen=True)
-class RoomsFound:
-    page: int
-    rooms: tuple[FoundRoom, ...]
-    geometry: tuple[GeometryScale, ...]
-    capped: bool = False
-    read: bool = False
-
-    @property
-    def measured(self) -> list[Measurement]:
-        return [room.answer for room in self.rooms if isinstance(room.answer, Measurement)]
-
-
-def _distinct(scales: Sequence[GeometryScale]) -> list[GeometryScale]:
-    kept: dict[float, GeometryScale] = {}
-    for scale in scales:
-        kept.setdefault(round(scale.metres_per_point, 9), scale)
-    return list(kept.values())
-
-
-def _key(scale: GeometryScale) -> float:
-    return round(scale.metres_per_point, 9)
-
-
-ASSUMED = GeometryScale(ASSUMED_RATIO * METRES_PER_POINT_ON_PAPER, f"an assumed 1:{ASSUMED_RATIO}")
-
-
-def geometry_scales(sheet: Sheet, request: Request) -> list[GeometryScale]:
-    found = [
-        GeometryScale(held.metres_per_point, held.label or "a person's calibration") for held in request.calibrations
-    ]
-    hints = [decode_region(sheet, region) for region in sheet.regions] + [note_hint(sheet)]
-    found += [
-        GeometryScale(hint.metres_per_point, f"{hint.label}, not confirmed") for hint in hints if isinstance(hint, Hint)
-    ]
-    return _distinct(found) or [ASSUMED]
-
-
-def _note_covers_page(sheet: Sheet) -> bool:
-    return not sheet.regions and isinstance(note_hint(sheet), Hint)
-
-
-def _scale_here(sheet: Sheet, place: Point, request: Request) -> float | None:
-    reading = scale_at(sheet, place, request.calibrations)
-    if reading.metres_per_point is not None:
-        return round(reading.metres_per_point, 9)
-    hint = hint_at(sheet, place)
-    return round(hint.metres_per_point, 9) if isinstance(hint, Hint) else None
-
-
-def _held_by(
-    sheet: Sheet, faces: Sequence[Face], scale: GeometryScale, keys: set[float], request: Request
-) -> list[Face]:
-    own = _key(scale)
-    here = [_scale_here(sheet, face.anchor, request) for face in faces]
-    return [
-        face for face, key in zip(faces, here, strict=True) if key == own or (key not in keys and own == _key(ASSUMED))
-    ]
-
-
-def _faces_by_scale(
-    sheet: Sheet, barriers: Sequence[int], request: Request
-) -> tuple[list[Face], list[room_reading.Seen], tuple[GeometryScale, ...], bool]:
-    scales = geometry_scales(sheet, request)
-    keys = {_key(scale) for scale in scales}
-    passes = scales if _key(ASSUMED) in keys or _note_covers_page(sheet) else [*scales, ASSUMED]
-    reading: sheet_reading.SheetReading | None = None
-    held: list[tuple[GeometryScale, list[Face]]] = []
-    seen: dict[Point, room_reading.Seen] = {}
-    for scale in passes:
-        levels = Levels(sheet, barriers, scale.metres_per_point)
-        if reading is None and scale is passes[0]:
-            reading = room_reading.reading(sheet, levels)
-        if reading is None:
-            faces = _closed_rooms(sheet, levels)
-        else:
-            faces, unclosed = room_reading.read_rooms(sheet, levels, reading)
-            seen = {room.place: room for room in unclosed} | seen
-        held.append((scale, _held_by(sheet, faces, scale, keys, request)))
-    used = tuple(scale for scale, faces in held if scale in scales or faces)
-    faces = [face for _, faces in held for face in faces]
-    unmeasured = [
-        room for room in seen.values() if not any(face.filled.contains(ShapelyPoint(room.place)) for face in faces)
-    ]
-    return faces, unmeasured, used, reading is not None
-
-
-def _closed_rooms(sheet: Sheet, levels: Levels) -> list[Face]:
-    found: list[Face] = []
-    for level in levels:
-        here = _rooms_among(sheet, level.drawn, level.weight, levels.metres)
-        if found:
-            here = [room for room in here if room.stamps and not _covered(room, found)]
-        found += here
-        if found and not _stamps_outside(sheet, found):
-            break
-    return found
-
-
-def _stamps_outside(sheet: Sheet, found: Sequence[Face]) -> bool:
-    centres, _ = stamp_centres(sheet)
-    if not len(centres):
-        return False
-    inside = np.zeros(len(centres), dtype=bool)
-    for room in found:
-        inside |= shapely.contains_xy(room.filled, centres[:, 0], centres[:, 1])
-    return not inside.all()
-
-
-def _covered(room: Face, found: Sequence[Face]) -> bool:
-    return any(
-        other.filled.contains(room.filled.representative_point()) or room.filled.contains(ShapelyPoint(other.anchor))
-        for other in found
-    )
-
-
-def _candidate(sheet: Sheet, face: Polygon, weight: float, metres: float) -> Face | None:
-    filled = Polygon(face.exterior)
-    if not room_sized(filled, metres, sheet.width_pt * sheet.height_pt):
-        return None
-    anchor, clear = label_point(face)
-    stamps = stamps_inside(sheet, filled, anchor)
-    if stamps:
-        return Face(face, filled, weight, anchor, stamps)
-    if 2 * clear * metres < MIN_CLEAR_WIDTH_M or hatched(sheet, face):
-        return None
-    return Face(face, filled, weight, anchor, ())
-
-
-def _rooms_among(sheet: Sheet, faces: Sequence[Polygon], weight: float, metres: float) -> list[Face]:
-    skipped = sheet_furniture(sheet, faces)
-    found: list[Face] = []
-    for index in sorted(set(range(len(faces))) - skipped, key=lambda index: -faces[index].area):
-        place = faces[index].representative_point()
-        if any(room.filled.contains(place) for room in found):
-            continue
-        candidate = _candidate(sheet, faces[index], weight, metres)
-        if candidate is not None:
-            found.append(candidate)
-    return found
-
-
-def _several(face: Face) -> tuple[str, ...]:
-    if len(face.stamps) < 2:
-        return ()
-    return (
-        f"{len(face.stamps)} room stamps lie inside this outline: a wall between them may be missing from the "
-        "linework, so it may hold more than one room.",
-    )
-
-
-def _found(sheet: Sheet, face: Face, request: Request) -> FoundRoom:
-    simple = sheet_room.outline_points(face.filled)
-    outline = Outline(face.filled, sheet_lines.drawn_weight(face.weight), len(face.polygon.interiors))
-    stamp = face.stamps[0] if face.stamps else None
-    answer = sheet_room.measured_outline(sheet, outline, simple, request, stamp, _several(face))
-    return FoundRoom(
-        tuple(sheet.share(place) for place in simple[0]),
-        sheet.share(face.anchor),
-        stamp,
-        len(face.stamps),
-        answer,
-        face.label,
-        face.name,
-        face.use,
-    )
-
-
-NOT_CLOSED = "its walls do not close around it in the linework"
-NOT_CLOSED_REMEDY = "click inside it with 'room', or measure its corners with 'area'"
-
-
-def _unmeasured(sheet: Sheet, seen: room_reading.Seen, request: Request) -> FoundRoom:
-    answer = NoNumber(NOT_CLOSED, NOT_CLOSED_REMEDY, request.page, cause="no_room")
-    return FoundRoom((), sheet.share(seen.place), None, 0, answer, seen.label, seen.name)
+__all__ = [
+    "ASSUMED",
+    "MAX_ROOMS",
+    "FoundRoom",
+    "GeometryScale",
+    "RoomsFound",
+    "detect_rooms",
+    "geometry_line",
+    "geometry_scales",
+    "render_rooms",
+]
 
 
 def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
-    if sheet.scan:
-        return NoNumber(
-            "the page is a scan: it has no linework to find rooms in", "read it with look", request.page, cause="scan"
-        )
-    barriers = sheet_lines.barriers(sheet, range(len(sheet.segments)))
-    if len(barriers) > MAX_SEGMENTS_ON_PAGE:
-        return NoNumber(
-            f"the page holds {len(barriers)} lines, more than {MAX_SEGMENTS_ON_PAGE} are searched for rooms",
-            "click inside one room with 'room' instead",
-            request.page,
-            cause="too_dense",
-        )
-    faces, unmeasured, scales, read = _faces_by_scale(sheet, barriers, request)
-    found = [_found(sheet, face, request) for face in faces[:MAX_ROOMS]]
-    found += [_unmeasured(sheet, seen, request) for seen in unmeasured[: max(0, MAX_ROOMS - len(found))]]
-    found.sort(key=lambda room: (round(room.label_at[1] * sheet.height_pt / 20), room.label_at[0]))
-    capped = len(faces) + len(unmeasured) > MAX_ROOMS
-    return RoomsFound(request.page, tuple(found), scales, capped=capped, read=read)
+    return page_rooms.read_rooms(sheet, request)
 
 
 def geometry_line(found: RoomsFound) -> str:
     scales = "; ".join(f"1:{display_ratio(scale.metres_per_point):.4g} ({scale.basis})" for scale in found.geometry)
+    outlined = [room for room in found.rooms if room.outlined]
+    if outlined and all(room.method == "weights" for room in outlined):
+        return f"Outlines from the heaviest lines closing rooms, doors up to {MAX_OPENING_M:g} m closed, at {scales}."
     return (
-        f"Outlines from the walls' linework, door openings up to {MAX_OPENING_M:g} m closed "
-        f"(up to {MAX_UNGLAZED_OPENING_M:g} m around a named room), at {scales}."
+        "Outlines on the faces of the walls, each wall read as two parallel lines and each door or window up to "
+        f"{MAX_OPENING:g} m closed along the wall's line, at {scales}."
     )
 
 
@@ -313,6 +88,8 @@ def _outline(room: FoundRoom) -> str:
 def _room_line(number: int, room: FoundRoom) -> str:
     answer = room.answer
     where = f" Point inside: [{room.label_at[0]:.5f}, {room.label_at[1]:.5f}].{_outline(room) if room.points else ''}"
+    if room.alternative:
+        where += " Its outline is in doubt: the walls and the line weights read it differently."
     if not room.outlined:
         return f"  {number}. {_named(room)}: seen on the sheet, area not measured ({answer.reason}).{where}"
     if isinstance(answer, NoNumber):
