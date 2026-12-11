@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShelfLive } from '@/features/realtime/use-shelf-live'
 import type { LiveShelf } from '@/lib/documents/shelf-live-events'
-import { getJson, IDLE, type AsyncState } from '../lib/async-request'
+import { getJson, IDLE, isRefusal, type AsyncState } from '../lib/async-request'
 import type { BimModelHeaderView } from '../lib/model-header'
 
 export const EXTRACTION_FALLBACK_POLL_MS = 60_000
@@ -54,10 +54,12 @@ export function useProjectBimModels(projectId: string | null): AsyncState<BimMod
           body.models.some((model) => model.status === 'pending' || model.status === 'extracting')
         )
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (cancelled) return
+        const refused = isRefusal(error)
+        if (refused) setExtracting(false)
         setState((previous) =>
-          carryOver && previous.data
+          carryOver && previous.data && !refused
             ? { data: previous.data, isLoading: false, error: null }
             : { data: null, isLoading: false, error: 'load-failed' }
         )

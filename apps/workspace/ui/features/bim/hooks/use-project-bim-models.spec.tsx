@@ -185,6 +185,22 @@ describe('waiting for an extraction', () => {
     expect(result.current.data?.[0]?.status).toBe('ready')
   })
 
+  it('drops the models and stops reading when a re-read is refused', async () => {
+    fetchMock
+      .mockResolvedValueOnce(listing('extracting'))
+      .mockResolvedValue({ ok: false, status: 403, json: async () => ({}) })
+    const { result } = renderHook(() => useProjectBimModels('proj-1'))
+    await landed()
+
+    await act(() => vi.advanceTimersByTimeAsync(EXTRACTION_FALLBACK_POLL_MS))
+    expect(result.current.data).toBeNull()
+    expect(result.current.error).toBe('load-failed')
+    expect(live.current!.open()).toEqual([])
+
+    await act(() => vi.advanceTimersByTimeAsync(3 * EXTRACTION_FALLBACK_POLL_MS))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('opens no channel for a project whose models are all ready', async () => {
     fetchMock.mockResolvedValue(listing('ready'))
     renderHook(() => useProjectBimModels('proj-1'))
