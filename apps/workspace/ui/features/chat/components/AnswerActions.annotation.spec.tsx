@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { answerMessage, lookCard, lookItem } from '@/features/documents/lib/answer-places.fixtures'
+import { answerMessage, lookCard, lookItem } from '@/features/documents/answer-places.fixtures'
 import { AnswerActions } from './AnswerActions'
 
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))

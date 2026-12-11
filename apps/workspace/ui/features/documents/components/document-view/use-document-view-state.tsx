@@ -29,7 +29,7 @@ import type { DocumentViewProps } from './document-view-props'
 import { measuresOn, type ViewLayout } from './view-layout'
 import { usePlanFrame } from './plan-frame'
 import { usePlanAnswer } from './plan-answer'
-import { holdAskFrame, type FramedRegion } from '@/features/chat/lib/ask-frame'
+import { holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
 

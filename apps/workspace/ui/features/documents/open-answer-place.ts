@@ -1,6 +1,6 @@
-import { pointAnswerPlace } from '@/features/chat/lib/answer-on-plan'
-import { openDocumentPeek } from './open-filed-document'
-import { isDocumentShown } from './open-subject-file'
+import { pointAnswerPlace } from '@/features/chat/answer-on-plan'
+import { openDocumentPeek } from './lib/open-filed-document'
+import { isDocumentShown } from './lib/open-subject-file'
 
 export interface AnswerPlaceTarget {
   messageId: string

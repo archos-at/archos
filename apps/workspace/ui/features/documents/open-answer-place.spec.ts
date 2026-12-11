@@ -2,10 +2,10 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useAnswerOnPlan } from '@/features/chat/lib/answer-on-plan'
+import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 
 const preview = vi.hoisted(() => ({ file: null as { id: string } | null, hidden: false }))
-vi.mock('../stores/file-preview-store', () => ({ useFilePreviewStore: { getState: () => preview } }))
+vi.mock('./stores/file-preview-store', () => ({ useFilePreviewStore: { getState: () => preview } }))
 
 import { openAnswerPlace } from './open-answer-place'
 

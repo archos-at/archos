@@ -29,7 +29,7 @@ import {
   type CanvasFocus,
   type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
-import { dropAskFrame } from '../lib/ask-frame'
+import { dropAskFrame } from '../ask-frame'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
 import { createTurnDriver, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'

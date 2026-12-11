@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
-import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/lib/ask-frame'
+import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -235,7 +235,8 @@ function FrameOffer({ region, frame }: { region: FramedRegion; frame: PlanFrame 
     first.current?.focus({ preventScroll: true })
   }, [region])
   const above = region.y + region.h > LOW_EDGE
-  const word = 'px-2.5 py-1.5 font-medium outline-none hover:bg-white/15 focus-visible:bg-white/20 pointer-coarse:min-h-11'
+  const word =
+    'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium outline-none pointer-coarse:min-h-11'
   return (
     <div
       role="group"
@@ -265,7 +266,7 @@ function FrameOffer({ region, frame }: { region: FramedRegion; frame: PlanFrame 
           type="button"
           data-testid="plan-frame-annotate"
           data-attr="plan-frame-annotate"
-          className={cn(word, frame.canAsk && 'border-l border-white/25')}
+          className={cn(word, frame.canAsk && 'border-paper-ink-foreground/25 border-l')}
           onClick={() => frame.annotate(region)}
         >
           {t('preview.frame.annotate')}

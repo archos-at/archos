@@ -1,4 +1,4 @@
-import type { FramedRegion } from '@/features/chat/lib/ask-frame'
+import type { FramedRegion } from '@/features/chat/ask-frame'
 import type { CanvasFocus } from '@/features/chat/lib/canvas-bridge'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { regionAround } from '@/lib/annotations/types'

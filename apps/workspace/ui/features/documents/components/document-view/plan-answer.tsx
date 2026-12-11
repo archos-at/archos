@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type JSX } from 'react'
-import { pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/lib/answer-on-plan'
+import { pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
-import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox } from '../../lib/answer-places'
+import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox } from '../../answer-places'
 import { at, box } from '../../lib/review-overlay-geometry'
 import type { PlanFocus } from './use-plan-marks'
 
@@ -96,7 +96,7 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
               onClick={() => pointAnswerPlace(answer.messageId, place.letter, 'plan')}
               className={cn(
                 'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-bold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
-                lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-white'
+                lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-paper-ink-foreground'
               )}
               style={place.point ? at(x + w / 2, y + h / 2) : at(x, y)}
             >

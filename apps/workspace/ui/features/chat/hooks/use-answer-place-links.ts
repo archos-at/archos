@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import type { AnswerPlaceLinks } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { answerDocumentOf } from '@/features/documents/lib/answer-places'
-import { openAnswerPlace } from '@/features/documents/lib/open-answer-place'
-import { useAnswerOnPlan } from '../lib/answer-on-plan'
+import { answerDocumentOf } from '@/features/documents/answer-places'
+import { openAnswerPlace } from '@/features/documents/open-answer-place'
+import { useAnswerOnPlan } from '../answer-on-plan'
 
 export function useAnswerPlaceLinks({
   messageId,

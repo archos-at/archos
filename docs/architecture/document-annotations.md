@@ -607,7 +607,7 @@ screen frames one.
 edge in paper ink. On a drawing the drag frames from anywhere on the paper; on
 another PDF a drag that starts on text still selects it. „Anmerkung" sets a
 region draft there. „Fragen" hands the frame to the chat
-(`features/chat/lib/ask-frame.ts`): beside the chat it is held for the next
+(`features/chat/ask-frame.ts`): beside the chat it is held for the next
 question, which the review's focus provider (`reviewFocusOf`, frame before draft
 before selected pin) puts on the wire as `focus_region`, and the send lets it go
 (`openAgentTurn`); on the page `askInDocumentConversation`
@@ -618,13 +618,13 @@ carries „Fragen", which puts the review's `ask` tool in hand; its frame goes t
 same way (`ReviewPageLayer`'s `onAsk`). Each settled frame sends
 `document_frame_drawn`. The answer comes back onto the plan beside the chat
 (`document-view/plan-answer.tsx`): `usePlanAnswer` reads the shown conversation's
-look cards for this document (`lib/answer-places.ts`: lettered `answer` places,
+look cards for this document (`documents/answer-places.ts`: lettered `answer` places,
 and `counts[].rings`), the newest answer or the one a letter was picked in, and
 `AnswerPlacesLayer` draws letters and rings in paper ink, a ring dashed when
-`unsure`. The letters point both ways through `features/chat/lib/answer-on-plan.ts`:
+`unsure`. The letters point both ways through `features/chat/answer-on-plan.ts`:
 a letter in the text (`PlaceLetterChip`, given `AnswerData.places` by
 `use-answer-place-links.ts`) brings its place into view and opens the document
-beside the chat when it is not shown (`lib/open-answer-place.ts`); a letter on
+beside the chat when it is not shown (`documents/open-answer-place.ts`); a letter on
 the plan lights the one in the text. „Als Anmerkung" in the answer's actions
 posts `answer-annotation-create` with the document only, so the draft's text,
 place and kind Hinweis are the service's. Escape steps back one thing at

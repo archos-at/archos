@@ -96,7 +96,7 @@ import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocke
 import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-restoring'
 import type { ChatMessage, Conversation } from '../types'
 import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
-import { askFrameOn, holdAskFrame } from '../lib/ask-frame'
+import { askFrameOn, holdAskFrame } from '../ask-frame'
 
 const conversationOf = (id: string, messages: ChatMessage[] = []): Conversation => ({
   id,

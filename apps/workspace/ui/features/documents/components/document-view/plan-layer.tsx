@@ -15,7 +15,7 @@ import { useCopyLink } from '../review/document-review/copy-link'
 import { ScaleControl } from '../review/measure/scale-control'
 import { ReviewPageLayer } from '../review/review-page-layer'
 import { DraftCard, ThreadCard, type CardPlacement } from '../review/thread-card'
-import type { AnswerOnPlan } from '../../lib/answer-places'
+import type { AnswerOnPlan } from '../../answer-places'
 import { AnswerPlacesLayer } from './plan-answer'
 import { PlanFrameLayer, type PlanFrame } from './plan-frame'
 

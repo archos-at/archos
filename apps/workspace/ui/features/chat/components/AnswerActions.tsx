@@ -35,7 +35,7 @@ import { useCitationStyles } from '../hooks/use-citation-styles'
 import { answerDocuments, type CitationRef, type CitedDocument } from '../lib/citations'
 import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answer'
 import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
-import { answerDocumentOf } from '@/features/documents/lib/answer-places'
+import { answerDocumentOf } from '@/features/documents/answer-places'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { useAnswerAsAnnotation } from '../hooks/use-answer-as-annotation'
 
