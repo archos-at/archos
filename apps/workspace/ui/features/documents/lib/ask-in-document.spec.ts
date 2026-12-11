@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { askFrameOn, dropAskFrame } from '@/features/chat/lib/ask-frame'
+import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
 
 const preview = vi.hoisted(() => ({
   file: null as { id: string } | null,

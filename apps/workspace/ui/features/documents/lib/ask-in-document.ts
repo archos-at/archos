@@ -1,4 +1,4 @@
-import { holdAskFrame, type FramedRegion } from '@/features/chat/lib/ask-frame'
+import { holdAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { documentThread } from '@/lib/annotations/client'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { DocumentScope } from '../components/document-actions'

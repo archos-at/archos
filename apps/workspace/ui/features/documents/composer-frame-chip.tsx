@@ -3,10 +3,10 @@
 import type { JSX } from 'react'
 import { SquareDashed, X } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
-import { dropAskFrame, useAskFrame } from '@/features/chat/lib/ask-frame'
+import { dropAskFrame, useAskFrame } from '@/features/chat/ask-frame'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { isFilePeekVisible, useFilePreviewStore } from '../stores/file-preview-store'
+import { isFilePeekVisible, useFilePreviewStore } from './stores/file-preview-store'
 
 export function ComposerFrameChip(): JSX.Element | null {
   const t = useTranslations(filesCopy)

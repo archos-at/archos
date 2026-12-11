@@ -607,7 +607,7 @@ screen frames one.
 edge in paper ink. On a drawing the drag frames from anywhere on the paper; on
 another PDF a drag that starts on text still selects it. „Anmerkung" sets a
 region draft there. „Fragen" hands the frame to the chat
-(`features/chat/lib/ask-frame.ts`): beside the chat it is held for the next
+(`features/chat/ask-frame.ts`): beside the chat it is held for the next
 question, which the review's focus provider (`reviewFocusOf`, frame before draft
 before selected pin) puts on the wire as `focus_region`, and the send lets it go
 (`openAgentTurn`); on the page `askInDocumentConversation`
