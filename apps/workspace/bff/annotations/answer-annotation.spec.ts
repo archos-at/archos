@@ -30,8 +30,8 @@ import { requireResourceAccess } from '@/lib/sharing/access'
 import { normalizeAgentAnswerMetadata } from '@/lib/conversations/agent-answer-metadata'
 import {
   answerAnnotationDraft,
+  answerBody,
   answerPoint,
-  answerSources,
   firstAnswerPlace,
   setAnswerAsAnnotation,
 } from './answer-annotation'
@@ -131,6 +131,8 @@ beforeEach(() => {
   vi.mocked(findDocumentVersion).mockResolvedValue({ id: V3, publishedAt: new Date('2026-12-01T00:00:00Z'), createdAt: new Date('2026-12-01T00:00:00Z') } as DocumentVersion)
 })
 
+const bodyOf = (metadata: Record<string, unknown>, content = '') => answerBody(content, metadata, answeredAt, PLAN).split('\n\n')
+
 const refusal = async (run: Promise<unknown>) => {
   const error = await run.catch((caught: unknown) => caught)
   expect(error).toBeInstanceOf(ApiError)
@@ -151,9 +153,9 @@ describe('the answer’s point', () => {
 
   it('keeps a citation mark only while its source is named on the annotation (QA: „…eingetragen. [1]“ with no source)', () => {
     const marked = 'Im Grundriss sind 12 Steckdosen eingetragen [1], im internen Konzept sind es 14 [2]. Die Tür ist T 90 [3].'
-    const { named } = answerSources({ citations: CITATIONS }, answeredAt, PLAN)
+    const [point] = bodyOf({ citations: CITATIONS }, marked)
 
-    expect(answerPoint(marked, [], named)).toBe('Im Grundriss sind 12 Steckdosen eingetragen [1], im internen Konzept sind es 14. Die Tür ist T 90 [3].')
+    expect(point).toBe('Im Grundriss sind 12 Steckdosen eingetragen [1], im internen Konzept sind es 14. Die Tür ist T 90 [3].')
     expect(answerPoint(marked, [], new Set())).toBe('Im Grundriss sind 12 Steckdosen eingetragen, im internen Konzept sind es 14. Die Tür ist T 90.')
   })
 
@@ -168,18 +170,17 @@ describe('the answer’s point', () => {
 
 describe('the answer’s sources on the annotation', () => {
   it('names the document itself and building law, and leaves out another document a reader may not open', () => {
-    const { line, named } = answerSources({ citations: CITATIONS }, answeredAt, PLAN)
+    const [line] = bodyOf({ citations: CITATIONS })
     expect(line).toContain('A-101 Grundriss EG')
     expect(line).toContain('OIB-Richtlinie 3')
     expect(line).not.toContain('Brandschutzkonzept')
     expect(line.split(' · ')).toHaveLength(2)
-    expect([...named].sort()).toEqual([1, 3])
   })
 
   it('names the plan a look read, as the agent stores that citation: its id as doc:id: and the stored document beside it', () => {
     const stored = (CITATIONS as { sources: Record<string, unknown>[] }).sources[0]
     expect(stored).toMatchObject({ document_id: `doc:id:${PLAN}`, stored_document_id: PLAN, tool: 'look' })
-    expect(answerSources({ citations: CITATIONS }, answeredAt, PLAN).line).toContain('A-101 Grundriss EG')
+    expect(bodyOf({ citations: CITATIONS })[0]).toContain('A-101 Grundriss EG')
   })
 
   it('names the plan of an answer stored before the stored document was kept, from its doc:id: alone', () => {
@@ -188,19 +189,19 @@ describe('the answer’s sources on the annotation', () => {
     })?.citations
     expect((before as { sources: Record<string, unknown>[] }).sources[0]).not.toHaveProperty('stored_document_id')
 
-    const { line, named } = answerSources({ citations: before }, answeredAt, PLAN)
+    const [point, line] = bodyOf({ citations: before }, 'Steckdosen [1], Konzept [2], Tür [3].')
     expect(line).toContain('A-101 Grundriss EG')
     expect(line).not.toContain('Brandschutzkonzept')
-    expect([...named].sort()).toEqual([1, 3])
+    expect(point).toBe('Steckdosen [1], Konzept, Tür [3].')
 
     const notAnId = normalizeAgentAnswerMetadata({
       sources: [{ ...AGENT_SOURCES[0], stored_document_id: undefined, document_id: 'doc:id:A-101_Grundriss_EG.pdf' }],
     })?.citations
-    expect(answerSources({ citations: notAnId }, answeredAt, PLAN).line).toBe('')
+    expect(answerBody('', { citations: notAnId }, answeredAt, PLAN)).toBe('')
   })
 
   it('is empty when the answer cites nothing', () => {
-    expect(answerSources({}, answeredAt, PLAN)).toEqual({ line: '', named: new Set() })
+    expect(answerBody('', {}, answeredAt, PLAN)).toBe('')
   })
 })
 

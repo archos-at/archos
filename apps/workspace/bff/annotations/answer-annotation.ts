@@ -76,7 +76,7 @@ const sharedWithReaders =
   (source: CitedSourceFacts): boolean =>
     source.storedDocumentId === documentId || PUBLIC_KINDS.has(source.kind)
 
-export interface AnswerSources {
+interface AnswerSources {
   line: string
   named: ReadonlySet<number>
 }
@@ -101,15 +101,6 @@ function fitted(sources: readonly KeptSource[], room: number): AnswerSources {
 function sharedSources(metadata: unknown, answeredAt: Date, documentId: string, styles?: CitationStylePayload): KeptSource[] {
   const citations = isRecord(metadata) ? metadata.citations : undefined
   return storedSourcesKept(citations, answeredAt, { untitled: UNTITLED, styles }, sharedWithReaders(documentId))
-}
-
-export function answerSources(
-  metadata: unknown,
-  answeredAt: Date,
-  documentId: string,
-  styles?: CitationStylePayload
-): AnswerSources {
-  return fitted(sharedSources(metadata, answeredAt, documentId, styles), Number.POSITIVE_INFINITY)
 }
 
 export function answerBody(
