@@ -68,7 +68,7 @@ describe('the bar of the one view (the default screen)', () => {
   it('names the keys the bar no longer shows on the page itself', async () => {
     render(view())
     const scroll = await screen.findByTestId('pdf-scroll')
-    expect(scroll.getAttribute('aria-keyshortcuts')?.split(' ')).toEqual(expect.arrayContaining(['+', '-', 'Control+F', 'Meta+F']))
+    expect(scroll.getAttribute('aria-keyshortcuts')?.split(' ')).toEqual(expect.arrayContaining(['Plus', '-', 'Control+F', 'Meta+F']))
   })
 
   it('turns pages only on a set of pages', async () => {

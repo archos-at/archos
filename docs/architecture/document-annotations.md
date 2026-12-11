@@ -1097,9 +1097,10 @@ same picker. People are offered only where the list answers `canMention`
 placeholder drops „@ für Personen“, and only the agent stays where a reply may
 ask it. A new mark in an open Prüfrunde still names its holder through „@“: the
 picker offers the round's office people and nobody else (`reviewMentions` with
-no directory), and the server keeps the assignee but tells no one of the
-mention. „@“ offers nobody only in an office with neither `collaboration` nor an
-open round. A list without the field, from an older server, means yes.
+no directory). The person chosen is told as holder, as before this gate
+(`annotation.assigned_to_you`, operational, not behind `collaboration`); only the
+mention tells no one. „@“ offers nobody only in an office with neither
+`collaboration` nor an open round. A list without the field, from an older server, means yes.
 
 **In a review (v2)** the picker groups by who takes part
 (`ui/features/documents/lib/review-mentions.ts`): „Office“ lists the office,

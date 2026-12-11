@@ -145,6 +145,23 @@ describe('a place beside the chat', () => {
     await runner.run({ ...call('highlight_region', { page: 1, region: [0.1, 0.2, 0.3, 0.4] }), regions })
     expect(useFilePreviewStore.getState().viewerTarget?.regions).toEqual(regions)
   })
+
+  it.each(['open_document', 'highlight_region', 'focus_ifc_element'] as const)(
+    'refuses %s on an attachment in this chat, which the view does not show, so its place opens in the dialog',
+    async (name) => {
+      const before = { id: 'mine', filename: 'Eigenes.pdf' } as FileItem
+      useFilePreviewStore.getState().open(before, 'peek')
+      const attachment = row('doc-1', 'Skizze.pdf', { projectId: null, collectionName: 's_conv_1' })
+      const run = deps(documents([attachment]))
+
+      const outcome = await createViewerActionRunner(run).run(call(name, { page: 1, region: [0.1, 0.2, 0.3, 0.4] }))
+
+      expect(outcome).toEqual({ outcome: 'refused', reason: 'chatAttachment' })
+      expect(useFilePreviewStore.getState().file?.id).toBe('mine')
+      expect(useFilePreviewStore.getState().viewerTarget).toBeNull()
+      expect(run.navigate).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('a run another one overtook', () => {

@@ -28,7 +28,7 @@ export const isViewerAction = (call: WireViewerAction): call is ViewerActionCall
 
 export type ViewerActionStatus = 'held' | 'pending' | 'shown' | 'offered' | 'refused' | 'failed' | 'undone' | 'kept'
 export type OfferReason = 'off' | 'typing' | 'leaves' | 'noRoom' | 'unavailable' | 'another'
-export type RefusalReason = 'unavailable' | 'notRevisions'
+export type RefusalReason = 'unavailable' | 'notRevisions' | 'chatAttachment'
 
 export type ShownWhere = 'beside' | 'over' | 'compare' | 'model'
 

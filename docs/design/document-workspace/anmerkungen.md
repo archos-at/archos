@@ -79,7 +79,8 @@ People can be mentioned only behind `collaboration`: without it the draft reads
 „Worum es geht“ with no „@ für Personen“ (the list of Anmerkungen says so as
 `canMention`). „@“ then offers the open Prüfrunde's people as the holder of a
 new mark, and no one else; with neither `collaboration` nor an open round it
-offers no one. The handshake stays as ADR-0210 built it: the holder marks it „Eingearbeitet“, the
+offers no one. The person chosen is told as holder, as before
+(`annotation.assigned_to_you` is operational); only a mention tells no one. The handshake stays as ADR-0210 built it: the holder marks it „Eingearbeitet“, the
 drafter's word, and the raiser presses „Bestätigen“ or „Zurückgeben“.
 „Erledigt“ is a person's resolve and nothing else.
 

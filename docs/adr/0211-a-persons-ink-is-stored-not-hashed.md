@@ -8,7 +8,7 @@ informed: everyone working in this repo
 
 # A person's ink is stored, not hashed
 
-**Amended by [ADR-0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) (2026-12-10):** a person ink keeps 35° or more from each verdict hue, not 20°. Hues 56 and 176 leave the palette for an indigo 280 and a wine 345, which hold the bar; the stored index stays, so a person keeps one ink while two slots change colour once.
+**Amended by [ADR-0218](0218-a-document-opens-as-the-plan-with-nothing-beside-it-and-the-agent-adds-nothing-unasked.md) (2026-12-10):** a person ink keeps 35° or more from each verdict hue, not 20°. Hues 56 and 176 leave the palette for an indigo 280 and a wine 345, which hold the bar and stay 0.05 or more in oklab from every other ink as protan, deutan and tritan eyes see them (Machado 2009, `avatar-identity.spec.ts`); the stored index stays, so a person keeps one ink while two slots change colour once.
 
 ## Context and Problem Statement
 

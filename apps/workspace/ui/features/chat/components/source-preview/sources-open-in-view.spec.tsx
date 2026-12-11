@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { storedSteps } from '@/test-utils/wire-v2-steps'
+import { createViewerActionRunner } from '@/features/documents/lib/viewer-action-runner'
+import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import {
   registerViewerActionRunner,
   type ViewerActionCall,
@@ -84,6 +86,40 @@ describe('a source opens in the one view, not in a second viewer', () => {
 
     expect(await screen.findByTestId('pdf-viewer-dialog')).toBeInTheDocument()
     expect(ran).toEqual([])
+  })
+
+  test('a look crop on an attachment in this chat opens in the reader, since the document read names the chat as its shelf', async () => {
+    release()
+    const attachment = {
+      id: look().document_id,
+      filename: 'Grundriss EG.pdf',
+      fileSize: 10,
+      contentType: 'application/pdf',
+      status: 'completed',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectId: null,
+      collectionName: 's_conv_1',
+      revision: null,
+    }
+    const read = vi.fn(async () => new Response(JSON.stringify({ document: attachment }), { status: 200 }))
+    release = registerViewerActionRunner(
+      createViewerActionRunner({
+        hasRoom: () => true,
+        openCompare: vi.fn(),
+        closeCompare: vi.fn(() => true),
+        navigate: vi.fn(),
+        currentHref: () => '/app/projects/proj-1/chat',
+        fetcher: read as unknown as typeof fetch,
+      }),
+    )
+    const user = userEvent.setup()
+    render(<LookStepRows steps={storedSteps([look()])} />)
+    const row = within(screen.getByTestId('look-step-rows')).getByTestId('work-row')
+    await user.click(within(row).getByRole('button', { name: 'Open Grundriss EG at p. 2' }))
+
+    expect(await screen.findByTestId('pdf-viewer-dialog')).toBeInTheDocument()
+    expect(read).toHaveBeenCalledWith(`/api/documents/${look().document_id}`, expect.anything())
+    expect(useFilePreviewStore.getState().file).toBeNull()
   })
 
   test('a citation of a project document opens the view at the cited passage', async () => {
