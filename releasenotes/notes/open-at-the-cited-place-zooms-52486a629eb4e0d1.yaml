@@ -4,5 +4,4 @@
 fixes:
   - >
     „An dieser Stelle öffnen“ on a source zooms the plan to the cited place and
-    marks it in green, as an answer's letters do, instead of a faint grey line
-    on the whole sheet.
+    marks that place, instead of a faint grey line on the whole sheet.

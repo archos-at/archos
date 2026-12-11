@@ -21,6 +21,13 @@ describe('a reading of a drawing is said in words', () => {
     )
   })
 
+  test('a value said only inside a longer number is still unsaid', () => {
+    expect(readingInWords('Gelesen: 0,80 (dimension, high)\nSummary: Die Maßkette zeigt 10,805.')).toBe(
+      'Die Maßkette zeigt 10,805.\n0,80'
+    )
+    expect(readingInWords('Gelesen: 0,80 (dimension, high)\nSummary: Die Tür ist 0,80.')).toBe('Die Tür ist 0,80.')
+  })
+
   test('without a sentence, the values read, each once', () => {
     expect(readingInWords('Gelesen: Raum 1.04: 4,25 m (dimension, high)\nGelesen: 3 Türen (count, medium)')).toBe(
       'Raum 1.04: 4,25 m; 3 Türen'

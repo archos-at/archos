@@ -46,7 +46,9 @@ export const toTechnicalTextList = (refs: CitationRef[], now: Date, styles = FAL
 export const toQuoteList = (refs: CitationRef[], now: Date, styles = FALLBACK_CITATION_STYLES): string => {
   const lines = refs.flatMap((ref) => {
     const snippet = ref.locus?.snippet?.trim()
-    return snippet ? [quoteLine(snippet, citedSource(ref), styleOf(ref, styles))] : []
+    if (!snippet) return []
+    if (ref.locus?.reading) return [toTechnicalText(ref, now, styles)]
+    return [quoteLine(snippet, citedSource(ref), styleOf(ref, styles))]
   })
   return lines.length > 0 ? lines.join('\n\n') : toTechnicalTextList(refs, now, styles)
 }

@@ -37,7 +37,7 @@ export const CitationPageThumbnail: FC<{
       color={color}
       label={regions.find((region) => region.label)?.label ?? t('citationPeek.pageThumbnail', { page })}
       fallback="none"
-      className={wide ? 'justify-start' : 'max-w-72 justify-start'}
+      className={wide ? 'justify-start' : 'max-w-full justify-start'}
     />
   )
 }
