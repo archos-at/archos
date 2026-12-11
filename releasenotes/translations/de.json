@@ -444,6 +444,10 @@
     "de": "Eine Zeichnung zeigt ihre Werkzeuge jetzt direkt auf der Zeichnung: „Messen“, „Raumfläche“ und „Zählen“ befinden sich oben auf der Seite, auch auf dem Smartphone. Ein Klick öffnet die Prüfung mit dem jeweiligen Werkzeug bereits ausgewählt. So müssen Sie nicht mehr zuerst „Annotieren“ öffnen, um die Werkzeuge zu finden."
   },
   {
+    "en": "A drawing opened beside a chat on a tablet leaves the chat room to read, instead of squeezing it into a narrow strip.",
+    "de": "Wird auf einem Tablet eine Zeichnung neben einem Chat geöffnet, bleibt dem Chat zum Lesen ausreichend Platz, statt auf einen schmalen Streifen zusammengeschoben zu werden."
+  },
+  {
     "en": "A dropped connection is now a quiet line above the input field instead of a card in the conversation, and the Herleitung says Fehlgeschlagen, Gestoppt or Auftrag angelegt instead of a green Fertig when the answer did not simply finish.",
     "de": "Eine unterbrochene Verbindung wird jetzt als unaufdringliche Zeile über dem Eingabefeld statt als Karte im Gespräch angezeigt. Bei der Herleitung steht „Fehlgeschlagen“, „Gestoppt“ oder „Auftrag angelegt“ statt eines grünen „Fertig“, wenn die Antwort nicht einfach abgeschlossen wurde."
   },
@@ -3594,6 +3598,14 @@
   {
     "en": "In a narrow chat column, such as beside a document on a tablet, the composer's controls now fold as they do on a phone, so they take fewer rows. A dictation there no longer widens the row of controls.",
     "de": "In einer schmalen Chat-Spalte, etwa neben einem Dokument auf einem Tablet, klappen die Bedienelemente des Nachrichteneditors jetzt wie auf dem Smartphone ein und benötigen dadurch weniger Zeilen. Ein Diktat verbreitert dort die Zeile mit den Bedienelementen nicht mehr."
+  },
+  {
+    "en": "In a narrow chat the title keeps room to be read: „Teilen“ moves into the „…“ menu, and „Projekt“ and „Organisation“ show as their icons.",
+    "de": "In einem schmalen Chat bleibt der Titel lesbar: „Teilen“ wandert ins „…“-Menü, und „Projekt“ und „Organisation“ werden als Symbole angezeigt."
+  },
+  {
+    "en": "In a narrow chat, the buttons under an answer wrap onto a second line instead of running past the edge, so every one of them can be reached with a mouse or a finger.",
+    "de": "Die Schaltflächen unter einer Antwort werden in einem schmalen Chat auf eine zweite Zeile umgebrochen, statt über den Rand hinauszuragen, sodass Sie alle mit der Maus oder dem Finger erreichen können."
   },
   {
     "en": "In a personal chat with several attachments, a question now goes to the file you uploaded last, and „Datei anzeigen“ opens the preview again. Uploading a file with the same name as an earlier one adds a new version instead of being refused.",
@@ -7354,6 +7366,10 @@
   {
     "en": "When you type / or @ in the chat, the list of skills or people now appears at once instead of fading in, and questions ARCHOS puts to you leave a little faster once answered.",
     "de": "Wenn Sie im Chat / oder @ eingeben, erscheint die Liste der Skills oder Personen jetzt sofort statt allmählich einzublenden, und Fragen, die ARCHOS Ihnen stellt, verschwinden nach der Beantwortung etwas schneller."
+  },
+  {
+    "en": "When you type „@“ in a comment on a plan, the list of people opens under the card at its width, or above it when there is no room below. It no longer covers „Setzen“ or pushes the line you are typing out of view.",
+    "de": "Wenn Sie in einem Kommentar zu einem Plan „@“ eingeben, öffnet sich die Personenliste unterhalb der Karte in deren Breite – oder darüber, wenn darunter kein Platz ist. Sie verdeckt nicht mehr „Setzen“ und schiebt die gerade eingegebene Zeile nicht mehr aus dem sichtbaren Bereich."
   },
   {
     "en": "When you upload a file that belongs in another folder, Piloti suggests that folder with a small chip on the file, and a bar above the folder moves several files into one folder together. Nothing moves until you confirm, and the suggestion shows the move and the reason first.",
