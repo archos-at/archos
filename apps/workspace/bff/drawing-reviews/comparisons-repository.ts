@@ -10,6 +10,7 @@ import {
   type PickedPoints,
   type RevisionComparisonRow,
 } from '@/lib/db/schema/revision-comparisons'
+import { MAX_CHANGES_PER_PAGE, revisionChanges } from '@/lib/db/schema/revision-changes'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export const MAX_COMPARISONS_READ = 48
@@ -149,10 +150,11 @@ export async function listComparisons(organizationId: string, documentId: string
   )
 }
 
-/** Which differences of a comparison already are items, so running it again writes none twice. */
+/** Which differences of a comparison already are items, or are held by an Anmerkung's change, so running it again writes none twice. */
 export async function writtenFindings(organizationId: string, comparisonId: string): Promise<Set<number>> {
-  const rows = await withTenant({ organizationId }, () =>
-    getDb()
+  return withTenant({ organizationId }, async () => {
+    const db = getDb()
+    const items = await db
       .select({ foundAt: documentAnnotations.foundAt })
       .from(documentAnnotations)
       .where(
@@ -162,6 +164,17 @@ export async function writtenFindings(organizationId: string, comparisonId: stri
           isNotNull(documentAnnotations.foundAt)
         )
       )
-  )
-  return new Set(rows.flatMap((row) => (row.foundAt === null ? [] : [row.foundAt])))
+    const held = await db
+      .select({ foundAt: revisionChanges.foundAt })
+      .from(revisionChanges)
+      .where(
+        and(
+          eq(revisionChanges.organizationId, organizationId),
+          eq(revisionChanges.comparisonId, comparisonId),
+          isNotNull(revisionChanges.fromAnnotationId)
+        )
+      )
+    const placeOf = (foundAt: number) => (foundAt >= MAX_CHANGES_PER_PAGE ? foundAt - MAX_CHANGES_PER_PAGE : foundAt)
+    return new Set([...items.flatMap((row) => (row.foundAt === null ? [] : [row.foundAt])), ...held.map((row) => placeOf(row.foundAt))])
+  })
 }

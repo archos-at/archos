@@ -9,7 +9,7 @@ import { documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema
 import { MAX_CHANGES_PER_PAGE, revisionChanges } from '@/lib/db/schema/revision-changes'
 import { revisionComparisons } from '@/lib/db/schema/revision-comparisons'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
-import { markInboxItemsInertAnchoredOn } from '@/lib/inbox/service'
+import { markInboxItemsInertWithin, nudgeInbox } from '@/lib/inbox/service'
 import { personLocale } from '@/lib/user-preferences/person-locale'
 import { MARKS_SET_BY } from './attention'
 import type { ChangeFacts } from './item-facts'
@@ -127,6 +127,7 @@ async function copyChange(tx: DbTransaction, row: Candidate, item: ChangeRow, mo
     })
     .from(revisionChanges)
     .where(and(eq(revisionChanges.comparisonId, moved.comparisonId), eq(revisionChanges.foundAt, moved.foundAt)))
+    .for('update')
   if (found && !found.from && foundTheItem(found, item)) {
     await tx.update(revisionChanges).set({ fromAnnotationId: row.id, updatedAt: new Date() }).where(eq(revisionChanges.id, found.id))
     return 'changes_linked'
@@ -150,15 +151,24 @@ async function keepAsDefect(tx: DbTransaction, row: Candidate): Promise<void> {
     .where(and(eq(documentAnnotations.id, row.id), eq(documentAnnotations.kind, 'change')))
 }
 
+async function setRowsGoInert(tx: DbTransaction, row: Candidate): Promise<string[][]> {
+  const told: string[][] = []
+  for (const variant of MARKS_SET_BY) {
+    const anchored = { organizationId: row.organization_id, types: ['annotation.activity' as const], anchorId: row.id, payloadHas: { variant } }
+    told.push(await markInboxItemsInertWithin(tx, anchored))
+  }
+  return told
+}
+
 async function moveChange(row: Candidate, counts: NarrowingCounts): Promise<void> {
-  const tenant = { organizationId: row.organization_id }
   const item: ChangeRow = { ...row, foundIn: row.found_in, foundAt: row.found_at }
   const moved = row.copied ? null : movedChange(item)
-  const copy = await withTenant(tenant, () =>
+  const { copy, told } = await withTenant({ organizationId: row.organization_id }, () =>
     getDb().transaction(async (tx) => {
       const done = row.copied ? null : await copyChange(tx, row, item, moved)
       if (row.discussed && done !== 'changes_unplaced') await keepAsDefect(tx, row)
-      return done
+      const quiet = !row.discussed && done !== 'changes_unplaced'
+      return { copy: done, told: quiet ? await setRowsGoInert(tx, row) : [] }
     })
   )
   if (row.discussed && copy === 'changes_unplaced') {
@@ -167,12 +177,7 @@ async function moveChange(row: Candidate, counts: NarrowingCounts): Promise<void
   }
   if (copy) counts[copy] += 1
   if (row.discussed) counts.changes_kept_discussed += 1
-  if (row.discussed || copy === 'changes_unplaced') return
-  for (const variant of MARKS_SET_BY) {
-    counts.inbox_inert += await withTenant(tenant, () =>
-      markInboxItemsInertAnchoredOn({ ...tenant, types: ['annotation.activity'], anchorId: row.id, payloadHas: { variant } })
-    )
-  }
+  for (const recipients of told) counts.inbox_inert += await nudgeInbox(recipients)
 }
 
 type Wording = (row: Candidate) => Promise<{ word: string; locale: string }>

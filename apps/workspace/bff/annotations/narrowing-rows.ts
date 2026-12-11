@@ -65,7 +65,7 @@ export function movedChange(row: ChangeRow): MovedChange | null {
     comparisonId: row.foundIn,
     foundAt: row.foundAt,
     newerBox: regionOf(row),
-    olderBox: row.change.beforeBox ?? null,
+    olderBox: null,
     kind: KIND_OF[row.change.kind ?? 'drawing'],
     figures: figuresOf(row.change),
     guard: row.change.guard,
@@ -89,11 +89,14 @@ export function foundTheItem(found: EngineFound, row: ChangeRow): boolean {
 }
 
 export function measuredText(mark: { body: string; reading: KeptReading | null }, shapeWord: string, locale: string): string {
-  if (!mark.reading) return mark.body
-  const figure = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(mark.reading.value)
-  if (mark.body.includes(figure)) return mark.body
-  const value = `${mark.reading.scaleState === 'verified' ? '' : '≈ '}${figure} ${mark.reading.unit === 'm2' ? 'm²' : 'm'}`
-  const joint = mark.body === shapeWord ? ' ' : ': '
-  const text = `${mark.body}${joint}${value}`
-  return text.length > MAX_ANNOTATION_BODY ? mark.body : text
+  const { body, reading } = mark
+  if (!reading) return body
+  const figureIn = (language: string) =>
+    new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(reading.value)
+  const figure = figureIn(locale)
+  if ([figure, figureIn('de'), figureIn('en')].some((written) => body.includes(written))) return body
+  const value = `${reading.scaleState === 'verified' ? '' : '≈ '}${figure} ${reading.unit === 'm2' ? 'm²' : 'm'}`
+  const joint = body === shapeWord ? ' ' : ': '
+  const text = `${body}${joint}${value}`
+  return text.length > MAX_ANNOTATION_BODY ? body : text
 }
