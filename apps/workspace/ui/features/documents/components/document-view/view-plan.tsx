@@ -141,8 +141,12 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
   const marksInert = state.toolInHand !== null || review.tool !== 'select' || review.draft !== null
-  const { annotations, documentId } = review
-  const pins = useMemo(() => markPins(annotations, documentId), [annotations, documentId])
+  const { annotations, documentId, selectedId, focus, findingFilter } = review
+  const olderShown = !review.revisions.isCurrent
+  const pins = useMemo(
+    () => markPins(annotations, { documentId, selectedId, focus, findingFilter, older: olderShown, focused: true }),
+    [annotations, documentId, selectedId, focus, findingFilter, olderShown]
+  )
   const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
   const revisionFacts = review.revisionChanges.changes?.revision ?? null
   const pointing = review.tool === 'select' && !review.draft && !calibration.setting

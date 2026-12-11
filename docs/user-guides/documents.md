@@ -919,9 +919,9 @@ covers another label, a pin or the middle of another change's patch, and
 pressing a label opens the change it names. Where changes lie too close to label
 apart (on a tablet, closer than a finger), one „△“ stands for them all; pressing
 it lists each in words, and pressing one opens it. A change with no free place
-beside it joins the nearest „△“; where none stands, it keeps only its patch,
-whose words show when you point at it, and it stays in the list. A label keeps
-its place across a zoom while that place stays free. The patches are ink, and red only for a change to a
+beside it and no „△“ close by keeps only its patch, whose words show when you
+point at it, and it stays in the list. A label keeps its place across a zoom
+while that place stays free, and zooming in brings its words back. The patches are ink, and red only for a change to a
 fire rating (Brandschutz). Pressing one opens it and draws, dashed and faint,
 what stood there before. The marks show on the newest Fassung only, until the
 next one arrives, and they take no click while a tool is in hand; a drag that

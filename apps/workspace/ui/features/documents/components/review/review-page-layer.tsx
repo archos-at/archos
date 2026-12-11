@@ -16,8 +16,6 @@ import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { showsUnderFindingFilter } from '@/lib/annotations/finding'
-import { isGhostMark, isLive } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import { askRegionOf, type CanvasAsk, type CanvasAskRegion } from '../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft, ReviewTool } from '../../hooks/use-document-review'
@@ -31,6 +29,7 @@ import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { PageMarks } from './review-page-layer/page-marks'
 import { SheetMenu, useMenuSpot, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { focusDots, waitsOn } from '../../lib/review-balls'
+import { drawnPins } from '../../lib/drawn-pins'
 import { touchedIds } from '../../lib/revision-changes'
 
 const LABEL_CLEARANCE_PX = 48
@@ -244,23 +243,10 @@ export function ReviewPageLayer({
   }, [page, sendCursor, tool])
 
   const older = !review.revisions.isCurrent
-  const marks = useMemo(
-    () =>
-      annotations.filter(
-        (annotation) =>
-          annotation.page === page &&
-          annotation.onCurrentRevision &&
-          (annotation.id === selectedId ||
-            ((older || isLive(annotation) || (focused && focus === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
-      ),
-    [annotations, page, older, focused, focus, selectedId, findingFilter]
-  )
-  const ghosts = useMemo(
-    () =>
-      focused && focus !== 'closed'
-        ? annotations.filter((annotation) => annotation.page === page && isGhostMark(annotation, review.documentId))
-        : [],
-    [annotations, page, focused, focus, review.documentId]
+  const { documentId } = review
+  const { marks, ghosts } = useMemo(
+    () => drawnPins(annotations, { page, documentId, selectedId, focus, findingFilter, older, focused }),
+    [annotations, page, documentId, selectedId, focus, findingFilter, older, focused]
   )
   const { lensOn, changes } = review.revisionChanges
   const inLens = useMemo(() => {

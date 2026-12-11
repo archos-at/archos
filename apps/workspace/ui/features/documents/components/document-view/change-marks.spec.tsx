@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { changePages } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
+import type { PinView } from '../../lib/drawn-pins'
 import { ChangeMarks, markPins } from './change-marks'
 import { mark } from './document-view-changes.fixtures'
 
@@ -77,20 +78,31 @@ describe('change marks too close for a finger', () => {
 })
 
 describe('the pins a change label keeps clear of', () => {
-  it('are the pins the plan draws: this Fassung\'s, and the open ones an earlier Fassung left, never a settled one', () => {
-    const pins = markPins(
-      [
-        mark({ id: 'here', x: 0.1, y: 0.2 }),
-        mark({ id: 'ghost', onCurrentRevision: false, x: 0.3, y: 0.4 }),
-        mark({ id: 'settled', onCurrentRevision: false, status: 'resolved', x: 0.5, y: 0.6 }),
-        mark({ id: 'elsewhere', documentId: 'doc-other', onCurrentRevision: false, x: 0.7, y: 0.8 }),
-      ],
-      'doc-1'
-    )
+  const annotations = [
+    mark({ id: 'open-here', x: 0.1, y: 0.2 }),
+    mark({ id: 'resolved-here', status: 'resolved', x: 0.2, y: 0.3 }),
+    mark({ id: 'ghost', onCurrentRevision: false, x: 0.3, y: 0.4 }),
+    mark({ id: 'settled-ghost', onCurrentRevision: false, status: 'resolved', x: 0.5, y: 0.6 }),
+    mark({ id: 'elsewhere', documentId: 'doc-other', onCurrentRevision: false, x: 0.7, y: 0.8 }),
+  ]
+  const view: Omit<PinView, 'page'> = { documentId: 'doc-1', selectedId: null, focus: null, findingFilter: 'all', older: false, focused: true }
 
-    expect(pins).toEqual([
+  it('are only the pins the plan draws: the open ones of this Fassung and an earlier one\'s, not one resolved here, settled or on another document', () => {
+    expect(markPins(annotations, view)).toEqual([
       { page: 1, x: 0.1, y: 0.2 },
       { page: 1, x: 0.3, y: 0.4 },
+    ])
+  })
+
+  it('follow what the plan draws: a resolved one while it is selected, and the closed ones without the ghosts while those are in focus', () => {
+    expect(markPins(annotations, { ...view, selectedId: 'resolved-here' })).toEqual([
+      { page: 1, x: 0.1, y: 0.2 },
+      { page: 1, x: 0.2, y: 0.3 },
+      { page: 1, x: 0.3, y: 0.4 },
+    ])
+    expect(markPins(annotations, { ...view, focus: 'closed' })).toEqual([
+      { page: 1, x: 0.1, y: 0.2 },
+      { page: 1, x: 0.2, y: 0.3 },
     ])
   })
 })

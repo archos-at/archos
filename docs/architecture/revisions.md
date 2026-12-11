@@ -739,7 +739,8 @@ no switch and no model: the comparison is geometry only, from the two files.
 4. **Kept.** One `revision_comparisons` row per page pair holds that answer,
    with its `older_page` and `declared` block, and each change of an aligned
    page is one `revision_changes` row: its kind, guard, area (the room name
-   printed nearest, a room stamp's or a room label's, `revision_items.area_of`),
+   printed nearest, a room stamp's or a room label's, `revision_items.area_of`;
+   a stamp's name line, past its number and its measure lines such as „RH 2,50“),
    words (by rule, from its values), its box on the newer and on the older page, its move and
    `ink_before`, the older strokes it replaced in ten-thousandths of the newer
    page, which mark D draws dashed in place at any zoom. A rerun rewrites the
@@ -795,12 +796,15 @@ of an aligned page is a mark over its `newerBox`, its `inkBefore` drawn once it 
 only for a `fire_rating` guard (`document-view/change-marks.tsx`). Its label
 stands beside the patch where it covers no other label, no Anmerkung's pin and
 no other patch's middle, with a finger's 44 px around each on touch; changes too
-close for that share one „△“ that lists them, and a change with no free place
-near it joins the nearest „△“ or keeps no label. A relayout starts from the one
-before: a label keeps its place while that place is free, and a folded change
-takes its own label again only with 8 px to spare (`lib/change-mark-layout.ts`,
+close for that share one „△“ that lists them, which on touch stays inside the
+44 px checked for the label it replaced, and a change with no free place and no
+„△“ within a fold's reach keeps no label. A relayout starts from the one
+before: a label keeps its place while that place is free and of the kind the
+zoom asks for (words come back on zooming in), and a folded change takes its own
+label again only with 8 px to spare (`lib/change-mark-layout.ts`,
 `layOutChangeLabels`). The pins it keeps clear of are the ones the plan draws,
-an earlier Fassung's open ones included (`markPins`). A page that
+an earlier Fassung's open ones included, picked by the one function that draws
+them (`lib/drawn-pins.ts`, `drawnPins`). A page that
 failed `too_different` shows no marks and says its share. The marks, the chip's
 count and the change list show on the newest Fassung only: a sheet revision
 opened from the list, or a document another replaced, shows none

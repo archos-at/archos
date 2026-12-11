@@ -106,8 +106,8 @@ function obstacleField(): { add: (obstacle: Obstacle) => Obstacle; meets: (box: 
     add: (obstacle) => {
       for (const key of keysOf(obstacle.box)) {
         const cell = cells.get(key)
-        if (cell) cell.push(obstacle)
-        else cells.set(key, [obstacle])
+        if (!cell) cells.set(key, [obstacle])
+        else if (!cell.includes(obstacle)) cell.push(obstacle)
       }
       return obstacle
     },
@@ -116,7 +116,7 @@ function obstacleField(): { add: (obstacle: Obstacle) => Obstacle; meets: (box: 
   }
 }
 
-/** Each label beside its patch, clear of other labels, pins and patch middles (a finger's room on touch); else „△“; else a fold. */
+/** Each label beside its patch, clear of other labels, pins and patch middles (a finger's room on touch); else „△“; else a fold; else none. */
 export function layOutChangeLabels({
   marks,
   pins,
@@ -162,10 +162,12 @@ export function layOutChangeLabels({
   const besidePatch = (one: Laid, was: Placement | undefined) => {
     const widths = wordy ? [wordsWidth(one.words), SHORT_W_PX] : [SHORT_W_PX]
     const tries = widths.flatMap((w) => slotsBeside(one.patch, w).map((box, slot) => ({ box, slot, wordy: w !== SHORT_W_PX })))
-    const kept = was === undefined || was === 'apart' ? undefined : tries.find((tried) => tried.slot === was.slot && tried.wordy === was.wordy)
-    if (kept && free(one.id, kept.box)) return kept
-    const spare = was === 'apart' ? UNFOLD_SPARE_PX : 0
-    return tries.find((tried) => free(one.id, tried.box, spare))
+    const firstFree = (spare: number, among = tries) => among.find((tried) => free(one.id, tried.box, spare))
+    if (was === undefined) return firstFree(0)
+    if (was === 'apart') return firstFree(UNFOLD_SPARE_PX)
+    const kept = tries.find((tried) => tried.slot === was.slot && tried.wordy === was.wordy)
+    const wordsBack = wordy && !was.wordy ? firstFree(UNFOLD_SPARE_PX, tries.filter((tried) => tried.wordy)) : undefined
+    return wordsBack ?? (kept && free(one.id, kept.box) ? kept : firstFree(0))
   }
   const freePlaceNear = (one: Laid): PxBox | undefined => {
     const from = middle(one.patch)
@@ -181,16 +183,19 @@ export function layOutChangeLabels({
     }
     return tried.sort((a, b) => a.away - b.away).find((spot) => free(one.id, spot.box))?.box
   }
-  const folded = ({ spot, heldByRight }: Standing): PxBox => ({
-    ...spot.box,
-    x: heldByRight ? spot.box.x + spot.box.w - SHORT_W_PX : spot.box.x,
-    w: SHORT_W_PX,
-  })
+  const foldHalfReach = hit({ x: 0, y: 0, w: SHORT_W_PX, h: LABEL_H_PX }).w / 2
+  const folded = ({ spot, heldByRight }: Standing): PxBox => {
+    const checked = hit(spot.box)
+    const held = (heldByRight ? spot.box.x + spot.box.w - SHORT_W_PX : spot.box.x) + SHORT_W_PX / 2
+    const middleX = Math.min(Math.max(held, checked.x + foldHalfReach), checked.x + checked.w - foldHalfReach)
+    return { ...spot.box, x: middleX - SHORT_W_PX / 2, w: SHORT_W_PX }
+  }
   const join = (into: Standing, id: string): void => {
     into.spot.ids.push(id)
     into.spot.box = folded(into)
     into.spot.wordy = false
     into.obstacle.box = hit(into.spot.box)
+    field.add(into.obstacle)
   }
 
   const apart: Laid[] = []
@@ -202,16 +207,17 @@ export function layOutChangeLabels({
   }
   for (const one of apart) {
     const from = middle(one.patch)
-    const nearest = standing
-      .map((entry) => ({ entry, away: distance(middle(folded(entry)), from) }))
-      .sort((a, b) => a.away - b.away)[0]
-    if (nearest && nearest.away <= foldReach) {
+    let nearest: { entry: Standing; away: number } | null = null
+    for (const entry of standing) {
+      const away = distance(middle(folded(entry)), from)
+      if (away <= foldReach && (nearest === null || away < nearest.away)) nearest = { entry, away }
+    }
+    if (nearest) {
       join(nearest.entry, one.id)
       continue
     }
     const room = freePlaceNear(one)
     if (room) stand([one.id], room, false, false)
-    else if (nearest) join(nearest.entry, one.id)
   }
   return { spots: standing.map((entry) => entry.spot), patches, placements }
 }

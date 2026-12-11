@@ -52,7 +52,10 @@ AREA_NAME = re.compile(
     re.IGNORECASE,
 )
 ROOM_NUMBER = re.compile(r"^[A-Z]{0,2}\d+(?:[.\-/]\d+)*[a-z]?\s+(?=\S)")
-PRINTED_MEASURE = re.compile(r"\d[.,]\d")
+MEASURE_LINE = re.compile(
+    r"^(?:FBOK|BRH|RDOK|FFB|RFB|RH|LH|DH|FB|OK|UK|H|U)(?:\s*[:=]|\b.*\d)"
+    r"|\d\s*(?:m²|m2|qm|cm|mm|m)(?![A-Za-zÄÖÜäöüß0-9])"
+)
 
 
 @dataclass(frozen=True)
@@ -109,7 +112,7 @@ def _stamp_name(sheet: Sheet, block: Sequence[int]) -> tuple[Point, str] | None:
     for index in block:
         figure = sheet.figures[index]
         name = ROOM_NUMBER.sub("", " ".join(figure.text.split()))
-        if is_area(figure) or PRINTED_MEASURE.search(name) or not any(char.isalpha() for char in name):
+        if is_area(figure) or MEASURE_LINE.search(name) or not any(char.isalpha() for char in name):
             continue
         return figure.centre, name
     return None

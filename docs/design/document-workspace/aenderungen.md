@@ -106,13 +106,16 @@ Each change is marked on the plan where it lies, in two steps:
    label, no pin and no other patch's middle; on a touch screen it keeps a
    finger's 44 px from each. Words that find no such place say „△“. Changes
    too close for even that share one „△“, drawn as a small stack, which lists
-   each in words („3 Änderungen hier“); a press on one opens it. A change with
-   no free place within a fold's reach joins the nearest „△“ however far, and
-   where none stands keeps only its patch and its words on rest; it is never
-   labelled over a pin or off the page. A press on a label opens the change it
-   names, never a neighbour. Across a zoom a label keeps its place while that
-   place is free, and a folded change takes its own label again only with room
-   to spare, so labels do not hop between the two.
+   each in words („3 Änderungen hier“); a press on one opens it. On a touch
+   screen a „△“ that takes in a neighbour stays inside the finger's room kept
+   for the label it replaced. A change with no free place and no „△“ within a
+   fold's reach keeps only its patch and its words on rest; it is never
+   labelled over a pin, off the page or in a „△“ far from it. A press on a
+   label opens the change it names, never a neighbour. Across a zoom a label
+   keeps its place while that place is free and of the kind the zoom asks for:
+   zooming in gives a „△“ its words again where they find room. A folded change
+   takes its own label again only with room to spare, so labels do not hop
+   between the two.
 2. **The change itself**, after a click on a patch or a row: the older
    Fassung's ink inside the box is drawn dashed and faint in place, over the
    newer one, so the door that was 80 cm shows where it was. The change card

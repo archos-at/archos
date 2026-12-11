@@ -120,7 +120,28 @@ describe('where a change mark\'s label stands', () => {
     expect(fold!.box.x).toBeGreaterThanOrEqual(patch.x)
   })
 
-  it('folds a change with no free place near it into the nearest label, however far, rather than over a pin', () => {
+  it('on touch folds into a worded label inside the finger\'s room checked for that label, so the fold keeps clear of a pin beside it', () => {
+    const size = { width: 400, height: 100 }
+    const pin = { x: 0.9775, y: 0.8 }
+    const layout = layOutChangeLabels({
+      marks: [
+        { id: 'door', box: { x: 0.92, y: 0.6, w: 0, h: 0 }, words: 'Tür 80 → 90 cm' },
+        { id: 'lines', box: { x: 0.97, y: 0.88, w: 0, h: 0 }, words: 'Linien neu' },
+      ],
+      pins: [pin],
+      size,
+      wordy: true,
+      touch: true,
+    })
+
+    expect(layout.spots.map((spot) => [spot.ids, spot.wordy])).toEqual([[['door', 'lines'], false]])
+    expect(collisions(layout, [pinBox(pin, size)], TOUCH_PX, finger)).toEqual([])
+    const [fold] = layout.spots
+    expect(fold!.box.w).toBe(18)
+    expect(fold!.box.x).toBeCloseTo(349)
+  })
+
+  it('leaves a change with no free place near it without a label rather than over a pin or in a far fold', () => {
     const size = { width: 400, height: 20 }
     const pin = { x: 0.88, y: 0.9 }
     const layout = layOutChangeLabels({
@@ -134,7 +155,8 @@ describe('where a change mark\'s label stands', () => {
       touch: false,
     })
 
-    expect(layout.spots.map((spot) => spot.ids)).toEqual([['far', 'boxed-in']])
+    expect(layout.spots.map((spot) => spot.ids)).toEqual([['far']])
+    expect(layout.patches.has('boxed-in')).toBe(true)
     const pointer = (box: PxBox): PxBox => ({ x: box.x - 1, y: box.y - 1, w: box.w + 2, h: box.h + 2 })
     expect(collisions(layout, [pinBox(pin, size)], 20, pointer)).toEqual([])
   })
@@ -162,6 +184,16 @@ describe('where a change mark\'s label stands', () => {
 
     expect(kept.spots[0]!.box).toEqual({ x: 500, y: 364, w: 18, h: 18 })
     expect(fresh.spots[0]!.box).toEqual({ x: 500, y: 330, w: 18, h: 18 })
+  })
+
+  it('brings the words back on zooming in, though the label stood as „△" at the same place before', () => {
+    const marks: MarkToLay[] = [{ id: 'door', box: { x: 0.5, y: 0.5, w: 0, h: 0 }, words: 'Tür 80 → 90 cm' }]
+    const sheet = layOutChangeLabels({ marks, pins: [], size: { width: 1000, height: 700 }, wordy: false, touch: false })
+    expect(sheet.spots.map((spot) => spot.wordy)).toEqual([false])
+
+    const zoomedIn = layOutChangeLabels({ marks, pins: [], size: { width: 2000, height: 1400 }, wordy: true, touch: false, previous: sheet })
+
+    expect(zoomedIn.spots.map((spot) => spot.wordy)).toEqual([true])
   })
 
   it('keeps folded changes folded after a zoom until each has room to spare, so a label does not hop between the two', () => {

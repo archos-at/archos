@@ -551,7 +551,7 @@ of this same document is drawn as a **ghost** in the review, under „Offen“:
 where it stood on its own Fassung, a hollow pin with a dotted ring (a box
 dotted too, `CommentPin`'s `ghost`), under this sheet's own marks, and named
 „Anmerkung 4: Mangel · aus Fassung 2“ for a screen reader (`isGhostMark`,
-`review-page-layer.tsx`). The reader sees where it would land before carrying
+picked with the pins drawn by `drawnPins` in `lib/drawn-pins.ts`). The reader sees where it would land before carrying
 it, rather than carrying it to find out. A mark of a replaced document (Index B
 under another name) is never a ghost here: its sheet is another drawing, and its
 place may mean nothing on this one. Selected, from its ghost or its row, its

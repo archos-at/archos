@@ -156,16 +156,20 @@ class TestAlignedByTheTextsBothPrint:
         assert change["area"] in {"Corridor", "Unit 2"}
 
     @pytest.mark.parametrize(
-        "lines",
-        [("0.05 Bad", "11,84 m2"), ("U: 14,20 m", "0.05 Bad", "RH 2,50", "11,84 m2")],
-        ids=["name and area", "measures around the name"],
+        ("lines", "name"),
+        [
+            (("0.05 Bad", "11,84 m2"), "Bad"),
+            (("U: 14,20 m", "0.05 Bad", "RH 2,50", "11,84 m2"), "Bad"),
+            (("RH 250", "Top 2.03", "FB: Parkett", "11,84 m2"), "Top 2.03"),
+        ],
+        ids=["name and area", "measures around the name", "a name with a dotted number among measures"],
     )
-    def test_a_change_beside_a_room_stamp_is_named_by_the_room_without_its_number_or_a_measure(self, lines):
-        bath = ((2.0, 1.2, lines),)
-        page = one_page(Plan(stamps=bath), Plan(stamps=bath, width_label="3,26"))
+    def test_a_change_beside_a_room_stamp_is_named_by_the_room_without_its_number_or_a_measure(self, lines, name):
+        stamp = ((2.0, 1.2, lines),)
+        page = one_page(Plan(stamps=stamp), Plan(stamps=stamp, width_label="3,26"))
 
         (change,) = page["changes"]
-        assert change["area"] == "Bad"
+        assert change["area"] == name
 
 
 class TestWhenTheRevisionsCannotBeLaidOnOneAnother:

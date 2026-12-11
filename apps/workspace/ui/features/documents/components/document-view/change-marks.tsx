@@ -5,10 +5,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
-import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
+import type { AnnotationView } from '@/lib/annotations/types'
 import type { ChangeView, RevisionFactsView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
 import { layOutChangeLabels, PATCH_MIN_PX, type LabelLayout, type LabelSpot, type PxBox } from '../../lib/change-mark-layout'
+import { drawnPins, type PinView } from '../../lib/drawn-pins'
 import { marksOn, WORDS_FROM_PX, type ChangePage } from '../../lib/revision-change-list'
 import { useReasonWords } from '../review/revision-changes/reason-words'
 import type { PlanChanges } from './use-plan-changes'
@@ -19,10 +20,10 @@ const DRAG_PX = 4
 type Size = { width: number; height: number }
 type MarkPin = { page: number; x: number; y: number }
 
-export const markPins = (annotations: readonly AnnotationView[], documentId: string): MarkPin[] =>
-  annotations
-    .filter((annotation) => annotation.onCurrentRevision || isGhostMark(annotation, documentId))
-    .map(({ page, x, y }) => ({ page, x, y }))
+export const markPins = (annotations: readonly AnnotationView[], view: Omit<PinView, 'page'>): MarkPin[] => {
+  const { marks, ghosts } = drawnPins(annotations, { ...view, page: null })
+  return [...marks, ...ghosts].map(({ page, x, y }) => ({ page, x, y }))
+}
 
 function useLayerSize(): [RefObject<HTMLDivElement | null>, Size] {
   const ref = useRef<HTMLDivElement | null>(null)
