@@ -37,20 +37,20 @@ export const ROOM_PAGES_PER_ANSWER = 5
 
 export const listRoomsQuerySchema = z
   .object({
-    limit: z.coerce.number().int().min(1).max(20).optional().describe(`Pages per answer: default ${ROOM_PAGES_PER_ANSWER}, max 20.`),
+    limit: z.coerce.number().int().min(1).max(20).optional().describe(`Pages per answer, default ${ROOM_PAGES_PER_ANSWER}.`),
     cursor: pageQueryShape.cursor,
-    page: z.coerce.number().int().min(1).max(100_000).optional().describe('Only this page; every page read so far without it.'),
+    page: z.coerce.number().int().min(1).max(100_000).optional().describe('Only this page.'),
   })
   .strict()
 export type ListRoomsQuery = z.infer<typeof listRoomsQuerySchema>
 
 export const readRoomsRequestSchema = z
   .object({
-    page: pageNumber.describe('The page to read, starting at 1.'),
+    page: pageNumber.describe('The page, from 1.'),
     trigger: z
       .enum(['opened', 'agent'])
       .default('opened')
-      .describe('`opened`: a person opened the page; `agent`: an agent asked for its rooms.'),
+      .describe('`agent` when an agent asks.'),
   })
   .strict()
 export type ReadRoomsRequest = z.input<typeof readRoomsRequestSchema>
@@ -61,12 +61,12 @@ export const updateRoomRequestSchema = z
       .array(pagePointSchema)
       .min(3)
       .max(MAX_MEASURE_POINTS)
-      .describe('The room’s corrected outline, its corners in order: [[x, y], ...] as shares of the page, origin top left.'),
+      .describe('Corners in order, [[x, y], ...] as page shares, origin top left.'),
     expectedRevision: z
       .number()
       .int()
       .min(1)
-      .describe('The room’s `revision` the correction was drawn on: a room changed since is refused (409).'),
+      .describe('The room’s `revision` as read.'),
   })
   .strict()
 export type UpdateRoomRequest = z.infer<typeof updateRoomRequestSchema>
@@ -78,7 +78,7 @@ export const revertCorrectionRequestSchema = z
       .int()
       .min(1)
       .optional()
-      .describe('The room’s `revision` the undo was pressed on: a room changed since is refused (409).'),
+      .describe('The room’s `revision` as read.'),
   })
   .strict()
 export type RevertCorrectionRequest = z.infer<typeof revertCorrectionRequestSchema>
