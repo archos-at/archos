@@ -32,6 +32,7 @@ export interface PlanMarks {
   measureKey: (key: string) => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
   linkedMark: string | null
+  linkedChanges: boolean
 }
 
 export function usePlanMarks({

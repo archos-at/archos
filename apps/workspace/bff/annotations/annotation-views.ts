@@ -250,7 +250,7 @@ interface CarryWay {
 export async function carryWayOf(
   session: AuthorizedSession,
   doc: Document,
-  records: readonly Pick<AnnotationRecord, 'status' | 'shape'>[]
+  records: readonly Pick<AnnotationRecord, 'status' | 'shape' | 'kind'>[]
 ): Promise<CarryWay | null> {
   if (!records.some(isOpenItem)) return null
   const replacing = await replacingDocumentOf(session, doc).catch((error: unknown) => {

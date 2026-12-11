@@ -528,8 +528,7 @@ describe('the Fassung chosen at the upload', () => {
   })
 
   it('is spent when a person links the newer document by hand, or answers the chosen pair', async () => {
-    const pending = doc({ id: 'doc-b', contentHash: 'h', metadata: { ingestContentHash: 'h', filingChoice: { revisionOfId: 'doc-a' } } })
-    documentsById(pending, OLDER, doc({ id: 'doc-x', filename: 'Grundriss_X.pdf' }))
+    documentsById(chosen(OLDER_ID), doc({ id: OLDER_ID, filename: 'Grundriss_A.pdf' }), doc({ id: 'doc-x', filename: 'Grundriss_X.pdf' }))
     vi.mocked(getAccessibleDocument).mockClear()
     vi.mocked(loadRevisionLinks).mockResolvedValue(new Map())
     vi.mocked(shelfReaderFor).mockResolvedValue({ kind: 'member', userId: 'user-1' })
@@ -537,7 +536,7 @@ describe('the Fassung chosen at the upload', () => {
     await setRevisionLink(session, 'doc-b', 'doc-x', false, request)
     expect(forgetChosenRevision).not.toHaveBeenCalled()
 
-    await setRevisionLink(session, 'doc-b', 'doc-a', false, request)
+    await setRevisionLink(session, 'doc-b', OLDER_ID, false, request)
     expect(forgetChosenRevision).toHaveBeenCalledWith('org-1', 'doc-b')
 
     vi.mocked(forgetChosenRevision).mockClear()
