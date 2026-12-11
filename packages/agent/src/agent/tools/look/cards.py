@@ -263,13 +263,27 @@ def _land_place(registry: Any, place: AnswerPlace, looked: dict[str, dict[str, A
     return document is not None and item is not None and _land(registry, document, item)
 
 
-def place_answer_places(content: str, held: Sequence[dict[str, Any]], focus: str | None = None) -> int:
+def _land_asked(registry: Any, asked: Any, looked: dict[str, dict[str, Any]], focus: str | None) -> bool:
+    document = looked.get(_key((focus or "").rsplit("/", 1)[-1]))
+    box = clamp_region(asked.box)
+    if document is None or box is None:
+        return False
+    item = {"origin": "answer", "page": asked.page, "frame": "page", "scope": "region", "region": box}
+    return _land(registry, document, {**item, "where": _where(box)})
+
+
+def place_answer_places(
+    content: str, held: Sequence[dict[str, Any]], focus: str | None = None, asked: Any = None
+) -> int:
     registry = get_card_registry()
     if registry is None or not held:
         return 0
     try:
         looked = {_key(e["document"].get("name")): e["document"] for e in held if e["item"]["origin"] == "look"}
-        return sum(_land_place(registry, place, looked, focus) for place in answer_places(content))
+        landed = sum(_land_place(registry, place, looked, focus) for place in answer_places(content))
+        if landed or asked is None:
+            return landed
+        return int(_land_asked(registry, asked, looked, focus))
     except Exception:  # noqa: BLE001 - the letters on the page are never worth the answer
         logger.warning("The places the answer names could not be kept with it", exc_info=True)
         return 0

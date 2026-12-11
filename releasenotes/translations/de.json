@@ -7464,6 +7464,10 @@
     "de": "Ihr eigener KI-Assistent kann {productName} jetzt zu einem Plan oder einem Bereich darauf befragen: Er nennt das Dokument und umrandet den Bereich auf einer Seite, so wie Sie selbst einen Bereich markieren würden. {productName} betrachtet diesen Bereich zuerst und beantwortet Fragen dazu im Projekt des Plans."
   },
   {
+    "en": "Your own AI assistant can now set an answer of {productName} as an Anmerkung on the plan it was about, for everyone who may open the plan. It gets a draft first, the answer's point, its sources and the place the answer named or the question framed, set as a Hinweis unless you call it a Frage or a Mangel, and you can change it before it is set.",
+    "de": "Ihr eigener KI-Assistent kann eine Antwort von {productName} jetzt als Anmerkung im betreffenden Plan hinterlegen, die für alle sichtbar ist, die den Plan öffnen. Zunächst erhalten Sie einen Entwurf mit der Kernaussage der Antwort, ihren Quellen und dem Ort, den die Antwort nennt oder auf den sich die Frage bezieht. Die Anmerkung wird als Hinweis angelegt, sofern Sie sie nicht als Frage oder Mangel kennzeichnen, und kann vor dem Anlegen geändert werden."
+  },
+  {
     "en": "Your own AI assistant now sees English operation names and descriptions; tasks are named task and task-run, and a held upload is allowed, not released. Old names keep working for one release.",
     "de": "Ihr eigener KI-Assistent zeigt jetzt englische Operationsnamen und -beschreibungen; Aufgaben heißen task und task-run, und ein zurückgehaltener Upload ist zulässig, aber nicht freigegeben. Alte Namen funktionieren noch ein Release lang."
   },

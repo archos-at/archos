@@ -2864,7 +2864,7 @@
       "type": "object"
     },
     "LookItem": {
-      "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer names by its letter (`answer`).",
+      "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer is about (`answer`): named by its letter, or, without one, the place the question framed.",
       "properties": {
         "frame": {
           "default": "page",
@@ -2916,12 +2916,12 @@
             }
           ],
           "default": null,
-          "description": "The letter the answer names an `answer` place by, A, B, \u2026 in this message only",
+          "description": "The letter the answer names an `answer` place by, A, B, \u2026 in this message only; absent on the place the question framed",
           "title": "Letter"
         },
         "origin": {
           "default": "look",
-          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`",
+          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`, or, without one, it is the place the question framed",
           "enum": [
             "look",
             "reference",

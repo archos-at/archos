@@ -431,11 +431,10 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Allow, delete or recheck several held documents at once',
     description:
-      'A reviewer decides about up to 50 held documents from quarantine-list in one call: `allow` reads each like any other ' +
-      'upload, `delete` removes each for good, `recheck` screens each again with the rules in force now (a match holds it ' +
-      'again). Every document is checked on its own; the answer is `results`, one `{ id, outcome }` per document, ' +
-      'the outcome one of allowed, rechecking, deleted, changed (someone decided first), not_found, forbidden or failed ' +
-      '(`changed` when someone decided first). The decision cannot be taken back.',
+      'A reviewer decides about up to 50 held documents from quarantine-list: `allow` reads each like any upload, ' +
+      '`delete` removes each for good, `recheck` screens each again with today’s rules (a match holds it again). ' +
+      'Each is checked on its own; `results` holds one `{ id, outcome }` each: allowed, rechecking, deleted, ' +
+      'changed (someone decided first), not_found, forbidden or failed. It cannot be taken back.',
     method: 'POST',
     path: '/api/quarantine/decisions',
     body: quarantineDecisionsSchema,

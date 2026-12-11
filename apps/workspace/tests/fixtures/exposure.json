@@ -2396,6 +2396,26 @@
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
   },
+  "answer-annotation-create": {
+   "kind": "catalog",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
+  },
+  "answer-annotation-draft": {
+   "kind": "catalog",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
+  },
   "answer-feedback-list": {
    "kind": "catalog",
    "domain": "conversations",
