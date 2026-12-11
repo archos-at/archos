@@ -256,9 +256,7 @@ def _read_revisions(held: Sequence[dict[str, Any]]) -> Read:
     return read
 
 
-def _revised(item: dict[str, Any], document: dict[str, Any], read: Read) -> dict[str, Any]:
-    key = document_key(document)
-    revision = read.get((key, item["page"])) or read.get((key, None))
+def _with_revision(item: dict[str, Any], revision: str | None) -> dict[str, Any]:
     return {**item, "revision_id": revision} if revision else item
 
 
@@ -270,42 +268,105 @@ def _answer_item(place: AnswerPlace) -> dict[str, Any] | None:
     return {**item, "scope": "region", "region": box, "where": _where(box)} if box is not None else None
 
 
-def _place_document(place: AnswerPlace, looked: dict[str, dict[str, Any]], focus: str | None) -> dict[str, Any] | None:
+Looked = dict[str, tuple[dict[str, Any], str | None]]
+
+
+def _looked_now(held: Sequence[dict[str, Any]], page: int, read: Read) -> Looked:
+    looked: Looked = {}
+    for entry in held:
+        if entry["item"]["origin"] == "look":
+            key = document_key(entry["document"])
+            revision = read.get((key, page)) or read.get((key, None))
+            looked[_key(entry["document"].get("name"))] = (entry["document"], revision)
+    return looked
+
+
+def _looked_before(earlier: Sequence[dict[str, Any]], page: int) -> Looked:
+    return {
+        _key(look["document"].get("name")): (look["document"], look.get("revision_id"))
+        for look in earlier
+        if look["page"] == page
+    }
+
+
+def _place_document(
+    place: AnswerPlace, now: Looked, before: Looked, focus: str | None
+) -> tuple[dict[str, Any], str | None] | None:
     named = place.document or focus
-    if named and (document := looked.get(_key(named.rsplit("/", 1)[-1]))):
-        return document
-    return next(iter(looked.values())) if place.document is None and len(looked) == 1 else None
+    if named and (found := now.get(key := _key(named.rsplit("/", 1)[-1])) or before.get(key)):
+        return found
+    sole = now or before
+    return next(iter(sole.values())) if place.document is None and len(sole) == 1 else None
 
 
 def _land_place(
-    registry: Any, place: AnswerPlace, looked: dict[str, dict[str, Any]], focus: str | None, read: Read
+    registry: Any,
+    place: AnswerPlace,
+    held: Sequence[dict[str, Any]],
+    earlier: Sequence[dict[str, Any]],
+    focus: str | None,
+    read: Read,
 ) -> bool:
-    document, item = _place_document(place, looked, focus), _answer_item(place)
-    return document is not None and item is not None and _land(registry, document, _revised(item, document, read))
+    item = _answer_item(place)
+    if item is None:
+        return False
+    found = _place_document(place, _looked_now(held, place.page, read), _looked_before(earlier, place.page), focus)
+    return found is not None and _land(registry, found[0], _with_revision(item, found[1]))
 
 
-def _land_asked(registry: Any, asked: Any, looked: dict[str, dict[str, Any]], focus: str | None, read: Read) -> bool:
-    document = looked.get(_key((focus or "").rsplit("/", 1)[-1]))
+def _land_asked(registry: Any, asked: Any, held: Sequence[dict[str, Any]], focus: str | None, read: Read) -> bool:
+    found = _looked_now(held, asked.page, read).get(_key((focus or "").rsplit("/", 1)[-1]))
     box = clamp_region(asked.box)
-    if document is None or box is None:
+    if found is None or box is None:
         return False
     item = {"origin": "answer", "page": asked.page, "frame": "page", "scope": "region", "region": box}
-    return _land(registry, document, _revised({**item, "where": _where(box)}, document, read))
+    return _land(registry, found[0], _with_revision({**item, "where": _where(box)}, found[1]))
+
+
+ANSWER_LOOKS = "answer_looks"
+
+
+def kept_looks(held: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    pages: dict[tuple[str, int], dict[str, Any]] = {}
+    for entry in held:
+        item = entry["item"]
+        if item["origin"] == "look":
+            look = {"document": entry["document"], "page": item["page"]}
+            pages[(document_key(entry["document"]), item["page"])] = _with_revision(look, item.get("revision_id"))
+    return list(pages.values())
+
+
+def _is_look(value: Any) -> bool:
+    return isinstance(value, dict) and isinstance(value.get("document"), dict) and isinstance(value.get("page"), int)
+
+
+def _kept_on(message: Any) -> list[dict[str, Any]]:
+    metadata = getattr(message, "response_metadata", None)
+    looks = metadata.get(ANSWER_LOOKS) if isinstance(metadata, dict) else None
+    return [look for look in looks if _is_look(look)] if isinstance(looks, list) else []
+
+
+def earlier_looks(messages: Iterable[Any]) -> list[dict[str, Any]]:
+    pages = {(document_key(look["document"]), look["page"]): look for message in messages for look in _kept_on(message)}
+    return list(pages.values())
 
 
 def place_answer_places(
-    content: str, held: Sequence[dict[str, Any]], focus: str | None = None, asked: Any = None
+    content: str,
+    held: Sequence[dict[str, Any]],
+    focus: str | None = None,
+    asked: Any = None,
+    earlier: Sequence[dict[str, Any]] = (),
 ) -> int:
     registry = get_card_registry()
-    if registry is None or not held:
+    if registry is None or not (held or earlier):
         return 0
     try:
-        looked = {_key(e["document"].get("name")): e["document"] for e in held if e["item"]["origin"] == "look"}
         read = _read_revisions(held)
-        landed = sum(_land_place(registry, place, looked, focus, read) for place in answer_places(content))
+        landed = sum(_land_place(registry, place, held, earlier, focus, read) for place in answer_places(content))
         if landed or asked is None:
             return landed
-        return int(_land_asked(registry, asked, looked, focus, read))
+        return int(_land_asked(registry, asked, held, focus, read))
     except Exception:  # noqa: BLE001 - the letters on the page are never worth the answer
         logger.warning("The places the answer names could not be kept with it", exc_info=True)
         return 0

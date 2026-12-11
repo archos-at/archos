@@ -776,7 +776,9 @@ opens its own document beside the chat when it is not shown
 (`documents/open-answer-place.ts`; a toast when it cannot, and the answer the
 plan showed comes back unless a later letter was pressed; a slower open gives
 way to a later letter's) and brings its place into view, at once under reduced
-motion; a letter no card item places is plain text. A letter pressed for one
+motion. Once the answer is settled, a letter no card item places is plain
+text, with no mark that it is drawn; a letter placed where the answer cannot
+open a document (a read-only conversation) is a mark without a press. A letter pressed for one
 document keeps another from fitting its answer only on its own document. A
 letter on the plan lights the one in the text. „Als Anmerkung“ in
 the answer's actions stands wherever the answer letters a place on a document,

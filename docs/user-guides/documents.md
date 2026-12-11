@@ -888,7 +888,9 @@ else in a window. A law text of the base knowledge still opens in its reader.
 stand on the plan as letters A, B, C, in the plan's own ink, never a person's
 colour. A letter in the answer and its letter on the plan point to each other:
 click one and the other lights up, and the plan moves to the place; a letter
-on another plan opens that plan. A new answer brings the plan to the places it
+on another plan opens that plan. A follow-up question keeps lettering the pages
+looked at earlier in the conversation; a letter that stands on no page
+reads as plain text in the answer. A new answer brings the plan to the places it
 names, zoomed to fit them, unless you opened the plan at a place of your own.
 Only what the answer read on the Fassung on screen is drawn. When the answer
 counts something („14 Türen“), each place it found is ringed, dashed where it

@@ -198,7 +198,12 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   Settle keeps each letter's first place as a lettered `answer` item on that document's look
   card (`tools/look/cards.place_answer_places`), so the letters stay with the message; the
   dialect leaves a letter with no place as plain text (`answer_dialect`, repair
-  `place_unread`). `canvas__highlight` and `canvas__point` show everyone in the document a spot
+  `place_unread`). A place lands on a document this turn looked at, or else on the newest
+  look of that document page an earlier answer of the conversation kept: settle stamps each
+  answer's looks, one per page with its Fassung, on the answer message
+  (`response_metadata["answer_looks"]`, never sent to the model), so a follow-up that does
+  not look again still letters the plan. A place on a page no turn looked at lands nowhere,
+  and the client shows its letter as plain text. `canvas__highlight` and `canvas__point` show everyone in the document a spot
   only when the person asks, so naming a place costs no extra model call.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a

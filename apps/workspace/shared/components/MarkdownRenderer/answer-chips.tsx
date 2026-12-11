@@ -54,7 +54,9 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     chip.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
   }, [lit])
-  if (!places?.has(letter)) {
+  if (places && !places.has(letter)) return <>{letter}</>
+  const open = places?.open
+  if (!open) {
     return (
       <abbr
         title={t('markdown.placeLetter', { letter })}
@@ -78,7 +80,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
       data-attr="answer-place-letter"
       onClick={(event) => {
         event.stopPropagation()
-        places.open(letter)
+        open(letter)
       }}
       className={cn(
         LETTER_CHIP,

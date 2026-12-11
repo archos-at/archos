@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    „ARCHOS fragen“ from a document stays in the new conversation it opens, instead of jumping back to the conversation that was open before.
+  - >
+    „Als Anmerkung“ on an answer about a plan names the plan among its sources again, and drops a source number whose source it leaves out.
+  - >
+    A follow-up question about a plan letters the places it names on the pages ARCHOS looked at earlier in the conversation. A letter that stands on no page reads as plain text, no longer as a place drawn on the plan.

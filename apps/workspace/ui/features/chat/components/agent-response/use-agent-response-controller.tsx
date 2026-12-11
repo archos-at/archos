@@ -108,7 +108,7 @@ export function useAgentResponseController({
   const cardMessageId = readOnly ? undefined : messageId
   const projectFacts = useProjectFacts(storeProjectId, projectProfile)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
-  const places = useAnswerPlaceLinks({ messageId: cardMessageId, cards, projectId })
+  const places = useAnswerPlaceLinks({ messageId: cardMessageId, cards, projectId, settled: !isStreaming })
   const answerData = useMemo(
     (): AnswerData => ({
       project: projectFacts ?? undefined,

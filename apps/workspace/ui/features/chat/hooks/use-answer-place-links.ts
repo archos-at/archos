@@ -12,10 +12,12 @@ export function useAnswerPlaceLinks({
   messageId,
   cards,
   projectId,
+  settled,
 }: {
   messageId: string | undefined
   cards: readonly (AnswerCard | undefined)[] | undefined
   projectId: string | null
+  settled: boolean
 }): AnswerPlaceLinks | undefined {
   const t = useTranslations(chatCopy)
   const documents = useMemo(() => answerLetterDocuments(cards), [cards])
@@ -23,17 +25,18 @@ export function useAnswerPlaceLinks({
     state.pointed?.from === 'plan' && state.pointed.messageId === messageId ? state.pointed : null
   )
   return useMemo(() => {
-    if (!messageId || documents.size === 0) return undefined
+    if (!settled) return undefined
+    const open = (id: string) => (letter: string) => {
+      const documentId = documents.get(letter)
+      if (!documentId) return
+      void openAnswerPlace({ messageId: id, documentId, letter, projectId }).then((opened) => {
+        if (!opened) toast.error(t('answerActions.placeNotOpened'))
+      })
+    }
     return {
       lit: pointed ? { letter: pointed.letter, key: pointed.key } : null,
       has: (letter: string) => documents.has(letter),
-      open: (letter: string) => {
-        const documentId = documents.get(letter)
-        if (!documentId) return
-        void openAnswerPlace({ messageId, documentId, letter, projectId }).then((opened) => {
-          if (!opened) toast.error(t('answerActions.placeNotOpened'))
-        })
-      },
+      open: messageId ? open(messageId) : undefined,
     }
-  }, [messageId, documents, pointed, projectId, t])
+  }, [settled, messageId, documents, pointed, projectId, t])
 }
