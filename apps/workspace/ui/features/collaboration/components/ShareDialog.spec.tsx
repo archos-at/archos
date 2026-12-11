@@ -234,7 +234,9 @@ describe('ShareDialog — visibility', () => {
   })
 
   test('groups stand 24 px apart, each label 12 px over its control, and „Close“ 24 px under the last', () => {
-    renderDialog()
+    render(
+      <ShareDialog open onOpenChange={vi.fn()} resourceId="c1" currentUserId={ME} sharing={sharing()} shareUrl="https://app.example/c/c1" />,
+    )
 
     const well = screen.getByTestId('share-well')
     expect(well).toHaveClass('space-y-6', 'pb-2')

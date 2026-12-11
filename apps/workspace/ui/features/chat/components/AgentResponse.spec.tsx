@@ -97,7 +97,7 @@ describe('a failed answer', () => {
     rerender(<AgentResponse content="Fluchtwege müssen nach OIB-Richtlinie 2" failed messageId="m-1" />)
     const article = screen.getByTestId('answer-failed')
     expect(article).toHaveTextContent('Fluchtwege müssen nach OIB-Richtlinie 2')
-    expect(article.querySelector('.bg-card')).toHaveClass('opacity-60')
+    expect(article.querySelector('.bg-card > .bg-card')).toHaveClass('opacity-60')
     expect(screen.queryByRole('button', { name: 'Copy answer' })).toBeNull()
     expect(screen.queryByText('Without source citation')).toBeNull()
   })
