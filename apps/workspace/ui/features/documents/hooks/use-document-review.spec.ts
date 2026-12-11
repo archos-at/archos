@@ -197,6 +197,78 @@ describe('the review', () => {
     expect(drawn.slice(back).flat()).toEqual([])
   })
 
+  it("settles the next sheet when the meeting of the one before ends only after the switch", async () => {
+    let answerEnd: (() => void) | null = null
+    const running = { ...OUTSIDER_PRESENT.meeting, people: [] }
+    server.use(
+      http.get('/api/documents/:id/annotations', ({ params }) =>
+        HttpResponse.json(listBody({ annotations: [view({ id: `m_${String(params.id)}`, documentId: String(params.id) })], canMeet: true }))
+      ),
+      http.get('/api/documents/:id/review/meeting', ({ params }) =>
+        HttpResponse.json({ meeting: params.id === 'doc_1' ? running : null, records: [], minutes: [], proposal: null })
+      ),
+      http.patch('/api/documents/:id/review/meeting', async () => {
+        await new Promise<void>((resolve) => (answerEnd = resolve))
+        return HttpResponse.json({ meeting: { ...running, endedAt: '2026-12-11T10:00:00.000Z' } })
+      })
+    )
+    const room = scriptedRoom()
+    const { result, rerender } = renderHook(({ id }) => useDocumentReview(id, { enabled: true, transport: room.transport }), {
+      initialProps: { id: 'doc_1' },
+    })
+    await waitFor(() => expect(result.current.meeting.meeting).not.toBeNull())
+    let ended: Promise<unknown> = Promise.resolve()
+    act(() => {
+      ended = result.current.meeting.end()
+    })
+    await waitFor(() => expect(answerEnd).not.toBeNull())
+
+    rerender({ id: 'doc_2' })
+    await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['m_doc_2']))
+    act(() => answerEnd?.())
+    await act(() => ended)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    expect(result.current.load).toBe('ready')
+    expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['m_doc_2'])
+  })
+
+  it('keeps an outsider marked present though a read sent before the change answers after it', async () => {
+    const running = { ...OUTSIDER_PRESENT.meeting, people: [{ ...OUTSIDER_PRESENT.meeting.people[0], present: false }] }
+    let answerRead: (() => void) | null = null
+    let reads = 0
+    server.use(
+      http.get('/api/documents/:id/annotations', () =>
+        HttpResponse.json(listBody({ annotations: [view({ id: 'office', documentId: 'doc_1' })], canMeet: true }))
+      ),
+      http.get('/api/documents/:id/annotations/:annotationId', () =>
+        HttpResponse.json({ annotation: view({ id: 'office', documentId: 'doc_1' }) })
+      ),
+      http.get('/api/documents/:id/review/meeting', async () => {
+        reads += 1
+        if (reads > 1) await new Promise<void>((resolve) => (answerRead = resolve))
+        return HttpResponse.json({ meeting: running, records: [], minutes: [], proposal: null })
+      }),
+      http.patch('/api/documents/:id/review/meeting', () => HttpResponse.json({ meeting: OUTSIDER_PRESENT.meeting }))
+    )
+    const room = scriptedRoom()
+    const { result } = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport: room.transport }))
+    await waitFor(() => expect(result.current.annotations.map((annotation) => annotation.id)).toEqual(['office']))
+    room.send({
+      kind: 'event',
+      event: { kind: 'annotations.changed', annotationIds: ['office'], change: 'updated', actor: { ...ANNA } },
+    })
+    await waitFor(() => expect(answerRead).not.toBeNull())
+
+    await act(() => result.current.meeting.setPresent(['guest_lena']))
+    expect(result.current.annotations).toEqual([])
+    act(() => answerRead?.())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    expect(result.current.meeting.hiding).toBe(true)
+    expect(result.current.annotations).toEqual([])
+  })
+
   it('shows office-only marks when the meeting state cannot be read', async () => {
     server.use(
       http.get('/api/documents/:id/annotations', () =>
@@ -210,7 +282,7 @@ describe('the review', () => {
   })
 
   it('puts a mark saved after the pane moved on nowhere: not on the next document, and not selected', async () => {
-    let answerSave: () => void = () => {}
+    let answerSave: (() => void) | null = null
     server.use(
       http.get('/api/documents/:id/annotations', () => HttpResponse.json({ annotations: [], canAnnotate: true })),
       http.post('/api/documents/:id/annotations', async () => {
@@ -230,7 +302,8 @@ describe('the review', () => {
 
     rerender({ id: 'doc_2' })
     await waitFor(() => expect(result.current.load).toBe('ready'))
-    answerSave()
+    await waitFor(() => expect(answerSave).not.toBeNull())
+    act(() => answerSave?.())
     await act(() => saved)
 
     expect(result.current.annotations).toEqual([])

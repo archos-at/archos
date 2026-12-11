@@ -1821,8 +1821,9 @@ the next sheet's first item. Who is present changes from the header
 For a reader who may hold meetings, a sheet's marks are listed only once its
 meeting state is read (`settling` in `useReviewMeeting`), so none flashes on a
 shared screen. Until then the review reads as loading, and the plan's tools wait
-with it. The newest read that answers decides; the marks are listed as with no
-meeting only when every read of the sheet failed. Coming back to a sheet reads
+with it. The newest read that succeeds decides, and a meeting write outdates
+the reads sent before it; the marks are listed as with no meeting only when
+every read of the sheet failed. Coming back to a sheet reads
 its meeting state again.
 
 **Recording.** `POST …/review/meeting/records` keeps the decision, who acts and

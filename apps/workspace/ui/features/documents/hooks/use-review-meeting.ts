@@ -53,12 +53,13 @@ export function liveSheets(sheets: readonly WalkSheet[], documentId: string, ann
 }
 
 interface Reads {
+  documentId: string
   sent: number
   answered: number
   pending: number
 }
 
-const freshReads = (): Reads => ({ sent: 0, answered: 0, pending: 0 })
+const freshReads = (documentId: string): Reads => ({ documentId, sent: 0, answered: 0, pending: 0 })
 
 export function useReviewMeeting({
   documentId,
@@ -73,15 +74,16 @@ export function useReviewMeeting({
 }) {
   const [held, setHeld] = useState<Held | null>(null)
   const [unreadFor, setUnreadFor] = useState<string | null>(null)
-  const reads = useRef<Reads>(freshReads())
+  const reads = useRef<Reads>(freshReads(documentId))
 
   const read = useCallback(async () => {
     const these = reads.current
+    if (these.documentId !== documentId) return
     const mine = ++these.sent
     these.pending += 1
     try {
       const response = await readMeeting(documentId)
-      if (these !== reads.current || mine < these.answered) return
+      if (these !== reads.current || mine <= these.answered) return
       these.answered = mine
       setHeld({ documentId, response })
     } catch (error) {
@@ -93,11 +95,16 @@ export function useReviewMeeting({
   }, [documentId])
 
   useEffect(() => {
-    reads.current = freshReads()
+    reads.current = freshReads(documentId)
     setHeld(null)
     setUnreadFor(null)
     if (enabled) void read().catch(() => {})
-  }, [enabled, read])
+  }, [enabled, documentId, read])
+
+  const outdateReads = useCallback(() => {
+    const these = reads.current
+    if (these.documentId === documentId && these.answered > 0) these.answered = these.sent
+  }, [documentId])
 
   const { onAnnotationsChanged, peerId } = room
   useEffect(() => {
@@ -121,9 +128,11 @@ export function useReviewMeeting({
   const hiding = meeting !== null && hidesOfficeOnly(meeting.people)
   const settling = enabled && current === null && unreadFor !== documentId
   const keepMeeting = useCallback(
-    (next: DocumentMeetingResponse['meeting']) =>
-      setHeld((was) => (was?.documentId === documentId ? { documentId, response: { ...was.response, meeting: next } } : was)),
-    [documentId]
+    (next: DocumentMeetingResponse['meeting']) => {
+      outdateReads()
+      setHeld((was) => (was?.documentId === documentId ? { documentId, response: { ...was.response, meeting: next } } : was))
+    },
+    [documentId, outdateReads]
   )
 
   const proposal = useCallback(() => readMeetingProposal(documentId), [documentId])
@@ -143,6 +152,7 @@ export function useReviewMeeting({
   const record = useCallback(
     async (input: RecordItemRequest) => {
       const recorded = await recordItem(documentId, input, { peerId })
+      outdateReads()
       setHeld((was) =>
         was?.documentId === documentId
           ? {
@@ -157,7 +167,7 @@ export function useReviewMeeting({
       await afterItems().catch(() => {})
       return recorded
     },
-    [documentId, peerId, afterItems]
+    [documentId, peerId, afterItems, outdateReads]
   )
 
   const byItem = useMemo(() => new Map((records ?? []).map((row) => [row.annotationId, row])), [records])

@@ -34,7 +34,7 @@ export function useAnnotationList({
   const [canMeet, setCanMeet] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
-  const reads = useRef({ documentId, list: 0, mark: new Map<string, number>() })
+  const reads = useRef({ documentId, listedFor: null as string | null, list: 0, mark: new Map<string, number>() })
   reads.current.documentId = documentId
   const bumpMark = useCallback((annotationId: string) => {
     const next = (reads.current.mark.get(annotationId) ?? 0) + 1
@@ -49,6 +49,7 @@ export function useAnnotationList({
     setAnnotations(result.annotations)
     setCanAnnotate(result.canAnnotate)
     setCanMeasure(result.canMeasure ?? false)
+    reads.current.listedFor = documentId
     setMeasureNeedsPdf(result.measureNeedsPdf ?? false)
     setAgentWakes(result.pilotiWakes)
     setCanInvite(result.canInvite ?? false)
@@ -67,7 +68,7 @@ export function useAnnotationList({
   }, [enabled, fetchList, attempt])
 
   const replace = useCallback((next: AnnotationView | readonly AnnotationView[], on: string): boolean => {
-    if (reads.current.documentId !== on) return false
+    if (reads.current.documentId !== on || reads.current.listedFor !== on) return false
     const fresh: readonly AnnotationView[] = 'id' in next ? [next] : next
     const ids = new Set(fresh.map((annotation) => annotation.id))
     setAnnotations((current) => [...current.filter((annotation) => !ids.has(annotation.id)), ...fresh].sort(compareAnnotations))
