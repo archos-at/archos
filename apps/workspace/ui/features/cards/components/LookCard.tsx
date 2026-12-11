@@ -35,22 +35,24 @@ export const lookItemPlace = (document: LookCardData['document'], item: LookItem
   point: item.point ?? null,
   imageIndex: item.image_index ?? null,
   revisionId: item.revision_id ?? null,
-  label: item.origin === 'reference' ? (item.label ?? null) : null,
+  label: item.origin === 'answer' ? (item.letter ?? null) : item.origin === 'reference' ? (item.label ?? null) : null,
 })
 
+const shown = (origin: LookItem['origin']): boolean => origin === 'reference' || origin === 'answer'
+
 export const lookItemColor = (shelf: 'stored' | 'base' | undefined, origin: LookItem['origin']): string =>
-  origin === 'reference' ? 'var(--paper-ink)' : `var(--source-${shelf === 'base' ? 'law' : 'project'})`
+  shown(origin) ? 'var(--paper-ink)' : `var(--source-${shelf === 'base' ? 'law' : 'project'})`
 
 const placeWords = (t: Translator, item: LookItem): string | null => {
   if (item.frame === 'image' && item.image_index != null) return t('cards.look.embeddedImage', { index: item.image_index + 1 })
   return item.where ?? (item.scope === 'overview' ? t('cards.look.wholePage') : null)
 }
 
-const hasExplanation = (item: LookItem): boolean => item.origin !== 'reference' && Boolean(item.question || item.reading)
+const hasExplanation = (item: LookItem): boolean => !shown(item.origin) && Boolean(item.question || item.reading)
 
 const addressLine = (t: Translator, item: LookItem): string => {
   const place = placeWords(t, item)
-  const page = t(item.origin === 'reference' ? 'cards.look.shown' : 'cards.look.looked', { page: item.page })
+  const page = t(shown(item.origin) ? 'cards.look.shown' : 'cards.look.looked', { page: item.page })
   return place ? `${page} · ${place}` : page
 }
 
@@ -82,6 +84,7 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
                 <span className="card-caption flex flex-col gap-0.5 px-0.5">
                   <span className="text-muted-foreground">{addressLine(t, item)}</span>
                   {reference && item.label && <span className="text-foreground">{item.label}</span>}
+                  {item.letter && <span className="text-foreground font-semibold">{item.letter}</span>}
                 </span>
               </PagePlaceButton>
             </li>

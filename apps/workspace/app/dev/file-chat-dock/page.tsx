@@ -3,7 +3,7 @@
 import type { JSX } from 'react'
 import { Maximize2, X } from 'lucide-react'
 import { I18nProvider } from '@/i18n'
-import { FilePreviewPane } from '@/features/documents/components/file-preview-pane'
+import { DocumentView } from '@/features/documents/components/document-view/document-view'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 
 const FILE: FileItem = {
@@ -55,10 +55,10 @@ export default function FileChatDockPreviewPage(): JSX.Element {
               <X className="size-3.5" />
             </span>
           </div>
-          <FilePreviewPane file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" presentation="peek" />
+          <DocumentView file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" placement="beside" />
         </aside>
         <div className="fixed inset-0 z-20 md:hidden" data-testid="file-chat-dock-phone">
-          <FilePreviewPane file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" presentation="modal" onClose={() => {}} />
+          <DocumentView file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" placement="page" onClose={() => {}} />
         </div>
       </div>
     </I18nProvider>

@@ -212,7 +212,7 @@ export const SURFACE_CAPABILITIES = {
     summary: 'Take the asker to a place: a page, a passage or a box on it, a Fassung comparison, a model element',
     tool: 'show_in_viewer',
     operations: ['document-get'],
-    canvas: { component: 'features/documents/components/file-preview-pane.tsx' },
+    canvas: { component: 'features/documents/components/document-view/document-view.tsx' },
     chat: { component: 'features/chat/components/ViewerActionRow.tsx' },
   },
   measureOnSheet: {

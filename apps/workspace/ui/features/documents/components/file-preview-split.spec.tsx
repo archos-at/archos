@@ -20,13 +20,17 @@ const group = vi.hoisted(
   }),
 )
 
-vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }))
+vi.mock('next/navigation', () => ({
+  usePathname: () => nav.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
-vi.mock('./file-preview-pane', async () => {
+vi.mock('./document-view/document-view', async () => {
   const React = await import('react')
   return {
-    FilePreviewPane: () => React.createElement('div', { 'data-testid': 'file-preview-pane' }),
+    DocumentView: () => React.createElement('div', { 'data-testid': 'document-view' }),
   }
 })
 
@@ -84,7 +88,7 @@ import { FILE_PEEK_WIDTH_MAX, FILE_PEEK_WIDTH_MIN } from '../stores/file-preview
 
 const FILE: FileItem = {
   id: 'doc-1',
-  filename: 'Brandschutzplan_EG.pdf',
+  filename: 'Baubeschreibung.pdf',
   displayName: null,
   fileSize: 12,
   contentType: 'application/pdf',

@@ -13,6 +13,7 @@ import type { PassageIndex } from '../lib/passage-highlight'
 import { fitWidth, maxZoomFor, stepZoom, viewerKeyAction, type FitMode } from '../lib/pdf-zoom'
 
 import { usePdfDocumentLoad } from '../hooks/use-pdf-document-load'
+import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
 import { usePdfPageNavigation } from '../hooks/use-pdf-page-navigation'
 import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
@@ -63,6 +64,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   stageCorner,
   focus,
   onViewport,
+  onPainted,
   className,
   zoomToRegion = false,
   } = props
@@ -106,6 +108,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const [viewSignal] = useState(createViewSignal)
   const currentPageRef = useRef(1)
   currentPageRef.current = currentPage
+  const onPaint = usePdfPagePaints({ src, attempt, password, onPainted })
 
   usePdfDocumentLoad({
     src,
@@ -334,6 +337,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     onFindSimilar,
     onKeyDown,
     onLoadError,
+    onPaint,
     onViewport,
     onViewportRef,
     openSearch,

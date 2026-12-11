@@ -39,6 +39,10 @@ const SHEET_TYPES = [
 ]
 const TEXT_TYPES = ['text/markdown', 'text/x-markdown', 'text/plain']
 
+const DRAWING_KINDS: ReadonlySet<DocumentKind> = new Set(['floorplan', 'section', 'siteplan'])
+
+export const isDrawingKind = (kind: DocumentKind): boolean => DRAWING_KINDS.has(kind)
+
 export interface DocumentKindInput {
   filename: string
   contentType?: string | null

@@ -23,8 +23,6 @@ const BACKEND_TIMEOUT_MS = 120_000
 const compareUrl = (backendUrl: string, collectionName: string): string =>
   `${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/revision-compare`
 
-const pagesUrl = (backendUrl: string, collectionName: string): string =>
-  `${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/revision-pages`
 
 async function loadForComparing(session: AuthorizedSession, documentId: string): Promise<Document> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
@@ -68,8 +66,6 @@ export function refusalFor(status: number): Error {
   }
 }
 
-export type ComparePurpose = 'person' | 'notice'
-
 export async function loadRevisionPair(session: AuthorizedSession, newerId: string, olderId: string): Promise<[Document, Document]> {
   if (newerId === olderId) throw new BadRequestError('A document is not its own earlier Fassung', { reason: 'same_document' })
 
@@ -87,34 +83,12 @@ export async function loadRevisionPair(session: AuthorizedSession, newerId: stri
   return [newer, older]
 }
 
-export interface RevisionPageComparison {
-  changes: RevisionVisualChanges
-  traceId: string | null
-}
-
-const traceIdOf = (raw: unknown): string | null => {
-  const value = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).trace_id : null
-  return typeof value === 'string' && /^[0-9a-f]{32}$/.test(value) ? value : null
-}
-
-export async function compareRevisionPage(
+export async function compareRevisionVisually(
   session: AuthorizedSession,
   newerId: string,
   olderId: string,
   page: number,
-  purpose: ComparePurpose = 'person',
-): Promise<RevisionPageComparison> {
-  const { changes, traceId } = await comparePair(session, newerId, olderId, page, purpose)
-  return { changes, traceId }
-}
-
-async function comparePair(
-  session: AuthorizedSession,
-  newerId: string,
-  olderId: string,
-  page: number,
-  purpose: ComparePurpose,
-): Promise<RevisionPageComparison & { olderName: string; newerName: string }> {
+): Promise<RevisionVisualChanges & { older_name: string; newer_name: string }> {
   const [newer, older] = await loadRevisionPair(session, newerId, olderId)
   const response = await postToBackend(session, compareUrl(getBackendUrl(), newer.collectionName), {
     older: older.filename,
@@ -122,57 +96,11 @@ async function comparePair(
     older_id: older.id,
     newer_id: newer.id,
     page,
-    purpose,
   })
   if (!response.ok) {
     console.warn('[Fassung compare] backend refused:', response.status)
     throw refusalFor(response.status)
   }
   const raw: unknown = await response.json().catch(() => null)
-  return { changes: parseRevisionVisualChanges(raw), traceId: traceIdOf(raw), olderName: older.filename, newerName: newer.filename }
-}
-
-export async function compareRevisionVisually(
-  session: AuthorizedSession,
-  newerId: string,
-  olderId: string,
-  page: number,
-): Promise<RevisionVisualChanges & { older_name: string; newer_name: string }> {
-  const { changes, olderName, newerName } = await comparePair(session, newerId, olderId, page, 'person')
-  return { ...changes, older_name: olderName, newer_name: newerName }
-}
-
-export interface ChangedRevisionPages {
-  pages: number[]
-  newerPageCount: number
-  comparable: boolean
-}
-
-const pageList = (raw: unknown): number[] =>
-  Array.isArray(raw) ? raw.filter((page): page is number => Number.isInteger(page) && page >= 1 && page <= 2000) : []
-
-export async function changedRevisionPages(
-  session: AuthorizedSession,
-  newerId: string,
-  olderId: string,
-): Promise<ChangedRevisionPages> {
-  const [newer, older] = await loadRevisionPair(session, newerId, olderId)
-  const response = await postToBackend(session, pagesUrl(getBackendUrl(), newer.collectionName), {
-    older: older.filename,
-    newer: newer.filename,
-    older_id: older.id,
-    newer_id: newer.id,
-  })
-  if (!response.ok) {
-    console.warn('[Fassung compare] backend refused the changed pages:', response.status)
-    throw refusalFor(response.status)
-  }
-  const body: unknown = await response.json().catch(() => null)
-  const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
-  const count = record.newer_page_count
-  return {
-    pages: pageList(record.pages),
-    newerPageCount: typeof count === 'number' && Number.isInteger(count) && count >= 0 ? count : 0,
-    comparable: record.comparable === true,
-  }
+  return { ...parseRevisionVisualChanges(raw), older_name: older.filename, newer_name: newer.filename }
 }

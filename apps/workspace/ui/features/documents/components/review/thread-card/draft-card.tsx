@@ -14,7 +14,6 @@ import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-re
 import { useAnnotationPhotos } from '../../../hooks/use-annotation-photos'
 import { useSelfAssignee } from '../../../hooks/use-self-assignee'
 import { Composer, type ComposerHandle } from '../composer'
-import { MeasureDraftBody } from '../measure/measure-reading'
 import { BallLineView } from './ball-line'
 import { KindMenu } from './kind-picker'
 import { PhotoButton } from '../photos/photo-button'
@@ -24,37 +23,6 @@ import { ResponsibilityRow } from './responsibility-row'
 import { ReviewCard, type CardPlacement } from './review-card'
 
 export function DraftCard({
-  review,
-  draft,
-  placement,
-  canPickAssignee,
-  onSetScale,
-}: {
-  review: DocumentReview
-  draft: ReviewDraft
-  placement: CardPlacement
-  canPickAssignee: boolean
-  onSetScale?: (page: number) => void
-}): JSX.Element {
-  const t = useTranslations(filesCopy)
-  const reading = draft.points ? review.tape.reading : null
-  if (draft.points && reading) {
-    const shape = draft.shape === 'line' || draft.shape === 'path' || draft.shape === 'polygon' ? draft.shape : 'line'
-    return (
-      <ReviewCard placement={placement} testId="review-draft" label={t('review.measure.readingLabel')}>
-        <MeasureDraftBody
-          reading={reading}
-          onSetScale={onSetScale ? () => onSetScale(draft.page) : undefined}
-          onDiscard={() => review.setDraft(null)}
-          onKeep={(note) => review.create({ kind: 'hint', body: note || t(`review.measure.shape.${shape}`) })}
-        />
-      </ReviewCard>
-    )
-  }
-  return <PinDraftCard review={review} draft={draft} placement={placement} canPickAssignee={canPickAssignee} />
-}
-
-function PinDraftCard({
   review,
   draft,
   placement,
@@ -72,7 +40,7 @@ function PinDraftCard({
   const [assigneeChosen, setAssigneeChosen] = useState(false)
   const [dueOn, setDueOn] = useState<string | null>(null)
   const [sharedWith, setSharedWith] = useState<string[]>([])
-  const [written, setWritten] = useState(false)
+  const [written, setWritten] = useState(Boolean(draft.body?.trim()))
   const composer = useRef<ComposerHandle | null>(null)
   const photos = useAnnotationPhotos(review.documentId)
   const share = useShareMentioned()
@@ -101,7 +69,7 @@ function PinDraftCard({
     <ReviewCard placement={placement} testId="review-draft" label={t('review.draftCard')}>
       <div className="px-4 pt-4 pb-3">
         <input
-          autoFocus
+          autoFocus={!draft.body}
           value={title}
           maxLength={MAX_ANNOTATION_TITLE}
           onChange={(event) => setTitle(event.target.value)}
@@ -120,6 +88,8 @@ function PinDraftCard({
         <div ref={bodyRef} className="mt-1">
           <Composer
             bare
+            autoFocus={Boolean(draft.body)}
+            initialBody={draft.body}
             handleRef={composer}
             onDraftChange={onDraftChange}
             testId="review-draft-body"
