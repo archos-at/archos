@@ -9,7 +9,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.047
     }
    ],
    "places": [
@@ -65,7 +65,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.047
     }
    ],
    "places": [
@@ -93,7 +93,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.05
+     "seconds": 0.051
     }
    ],
    "places": [
@@ -149,7 +149,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.049
+     "seconds": 0.047
     }
    ],
    "places": [
@@ -243,7 +243,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.047
     }
    ],
    "places": [
@@ -299,12 +299,53 @@
    "pages": [
     {
      "page": 1,
-     "state": "fell_back",
+     "state": "aligned",
      "reason": null,
-     "seconds": 0.042
+     "seconds": 0.812
     }
    ],
-   "places": [],
+   "places": [
+    {
+     "page": 1,
+     "box": [
+      0.18095,
+      0.2963,
+      0.47619,
+      0.44444
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.26667,
+      0.2963,
+      0.09524,
+      0.08081
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.40952,
+      0.2963,
+      0.08571,
+      0.08081
+     ],
+     "guard": null
+    },
+    {
+     "page": 1,
+     "box": [
+      0.19404764442703684,
+      0.31144780895875684,
+      0.44523815347062445,
+      0.4124579091615969
+     ],
+     "guard": null
+    }
+   ],
    "answers_marks": false,
    "verdicts": {},
    "cost_usd": null,
@@ -318,7 +359,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.046
+     "seconds": 0.045
     }
    ],
    "places": [],
@@ -386,7 +427,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.048
+     "seconds": 0.047
     }
    ],
    "places": [],
@@ -403,7 +444,7 @@
      "page": 1,
      "state": "aligned",
      "reason": null,
-     "seconds": 0.053
+     "seconds": 0.052
     }
    ],
    "places": [

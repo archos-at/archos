@@ -24,7 +24,7 @@ CELL_MM = 0.5
 TOLERANCE_CELLS = 2
 BLOCK_CELLS = 8
 MIN_CHANGE_MM = 4.0
-MAX_CHANGED_SHARE = 0.15
+MAX_CHANGED_SHARE = 0.35
 MAX_CHANGES = 40
 ANCHOR_TOLERANCE_SHARE = 0.003
 MIN_ANCHORS = 3
@@ -526,11 +526,15 @@ class Diffed:
 
 
 def diff(
-    older: Sheet, newer: Sheet, alignment: Alignment, ignore: Sequence[Sequence[float]] = ()
+    older: Sheet,
+    newer: Sheet,
+    alignment: Alignment,
+    ignore: Sequence[Sequence[float]] = (),
+    max_share: float = MAX_CHANGED_SHARE,
 ) -> Diffed | TooDifferent:
     ignored = _ignored(newer, ignore)
     raster = _raster(older, newer, alignment, ignored)
-    if raster.changed_share > MAX_CHANGED_SHARE:
+    if raster.changed_share > max_share:
         return TooDifferent(alignment, raster.changed_share)
     figures = [
         change for change in _figure_changes(older, newer, alignment) if not any(_in_box(change.at, b) for b in ignored)
