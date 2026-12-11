@@ -397,3 +397,81 @@ describe('the frame, as the review found it should behave', () => {
     await waitFor(() => expect(askFrameOn('doc-1')).toBeNull())
   })
 })
+
+function watchSheetResize(): () => void {
+  let resize = () => {}
+  class SheetObserver {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(target: Element): void {
+      const tell = () =>
+        this.callback(
+          [{ target, contentRect: { width: FAKE_FRAME_WIDTH, height: 1000 } } as unknown as ResizeObserverEntry],
+          this as unknown as ResizeObserver
+        )
+      if (target instanceof HTMLElement && target.dataset.testid === 'plan-frame-layer-1') resize = tell
+      tell()
+    }
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  globalThis.ResizeObserver = SheetObserver as unknown as typeof ResizeObserver
+  return () => act(() => resize())
+}
+
+describe('the frame wherever the view stands (QA D11, D16)', () => {
+  it('draws on the page inside the dialog the view lives in, while a control on the page still stops a frame', async () => {
+    serve()
+    render(
+      <div role="dialog" aria-modal="true" aria-label="Einreichplan">
+        {view()}
+      </div>
+    )
+    await drawFrame([100, 200], [400, 300])
+    const offer = await screen.findByTestId('plan-frame-offer')
+    expect(screen.getByTestId('plan-frame')).toBeInTheDocument()
+
+    fireEvent.pointerDown(within(offer).getByRole('button', { name: 'Ask' }), {
+      button: 0,
+      pointerId: 2,
+      pointerType: 'mouse',
+      clientX: 250,
+      clientY: 310,
+    })
+    fireEvent.pointerMove(window, { pointerId: 2, pointerType: 'mouse', clientX: 600, clientY: 700 })
+    expect(screen.queryByTestId('plan-frame-drawing')).toBeNull()
+    fireEvent.pointerUp(window, { pointerId: 2, pointerType: 'mouse', clientX: 600, clientY: 700 })
+  })
+
+  it('offers under the frame after a zoom to 400 % and a fit, from the page as laid out, not as the zoom drew it', async () => {
+    serve()
+    const page = { laid: 1000, drawn: 1 }
+    const isSheet = (node: HTMLElement) => node.dataset.testid === 'plan-frame-layer-1'
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function laid(this: HTMLElement) {
+      return isSheet(this) ? page.laid : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function laid(this: HTMLElement) {
+      return isSheet(this) ? page.laid : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function drawn(this: HTMLElement) {
+      if (this.dataset.testid === 'review-capture') return SHEET as DOMRect
+      if (!isSheet(this)) return Element.prototype.getBoundingClientRect.call(this)
+      const side = page.laid * page.drawn
+      return { ...SHEET, width: side, height: side, right: side, bottom: side } as DOMRect
+    })
+    const resizeSheet = watchSheetResize()
+    useFilePreviewStore.setState({ file: mockFile, mode: 'peek', hidden: false })
+    render(view({ placement: 'beside' }))
+    await screen.findByTestId('plan-frame-layer-1')
+
+    Object.assign(page, { laid: 4000, drawn: 0.25 })
+    resizeSheet()
+    page.drawn = 1
+    Object.assign(page, { laid: 1000, drawn: 4 })
+    resizeSheet()
+    page.drawn = 1
+
+    await drawFrame([100, 200], [400, 300])
+    const offer = await screen.findByTestId('plan-frame-offer')
+    expect({ left: offer.style.left, top: offer.style.top }).toEqual({ left: '250px', top: '308px' })
+  })
+})

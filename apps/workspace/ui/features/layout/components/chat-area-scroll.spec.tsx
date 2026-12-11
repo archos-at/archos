@@ -465,4 +465,11 @@ describe('ChatArea', () => {
 
     Element.prototype.scrollIntoView = originalScrollIntoView
   })
+
+  test('leaves the floating composer out of where a scroll into view lands, so a letter lit from the plan stands above it', () => {
+    render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
+    expect(screen.getByRole('region', { name: 'Chat messages' })).toHaveClass(
+      'scroll-pb-[calc(var(--composer-h,11rem)+1.5rem)]'
+    )
+  })
 })
