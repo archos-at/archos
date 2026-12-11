@@ -20,6 +20,8 @@ export interface CommentPinProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   forYou?: boolean
   /** Outside the work the list has open: a 6 px dot at half strength that keeps the pin's fill and edge. */
   outside?: boolean
+  onPlan?: boolean
+  led?: boolean
   stack?: number
   as?: 'button' | 'span'
 }
@@ -37,6 +39,8 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
     unread,
     forYou,
     outside,
+    onPlan,
+    led,
     stack,
     as = 'button',
     className,
@@ -50,6 +54,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
   const waiting = forYou && !done && !ghost
   const filled = (active || waiting) && !dashed && !ghost && !pending
   const pressedFill = waiting && dashed
+  const tip = led ? null : 'rounded-bl-none'
   const classes = outside
     ? cn(
         'relative inline-flex size-1.5 rounded-full opacity-50',
@@ -58,13 +63,15 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
         className
       )
     : cn(
-        'relative inline-flex h-6 min-w-6 items-center justify-center rounded-full rounded-bl-none font-mono text-[11px] leading-none font-semibold tabular-nums',
+        'relative inline-flex h-6 min-w-6 items-center justify-center rounded-full font-mono text-[11px] leading-none font-semibold tabular-nums',
+        tip,
         'border-2 transition-[scale,background-color,color] duration-snap ease-out motion-reduce:transition-none',
         (stack !== undefined || (number ?? 0) >= 100) && 'px-1',
         dashed && 'border-dashed',
         ghost && 'border-dotted bg-white/45 shadow-none',
         ghost && active && 'bg-white',
         filled ? 'text-white' : pressedFill ? 'bg-paper-pressed text-neutral-900' : !ghost && 'bg-white text-neutral-900',
+        onPlan && !ghost && 'ring-paper-ink-foreground shadow-sm ring-1',
         as === 'button' && 'hover:scale-110',
         active && 'scale-110 shadow-md',
         pending && 'shadow-md',
@@ -84,7 +91,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
     number
   )
   const behind = stack !== undefined && !outside ? (
-    <span aria-hidden className="absolute -top-[5px] -right-[5px] -z-10 size-full rounded-full rounded-bl-none border-2 bg-white" style={{ borderColor: color }} />
+    <span aria-hidden className={cn('absolute -top-[5px] -right-[5px] -z-10 size-full rounded-full border-2 bg-white', tip)} style={{ borderColor: color }} />
   ) : null
   const dot = unread && !outside ? (
     <span
@@ -95,7 +102,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
   ) : null
   if (as === 'span') {
     return (
-      <span data-slot="comment-pin" data-pending={pending || undefined} aria-hidden className={cn(classes, 'pointer-events-none')} style={pinStyle}>
+      <span data-slot="comment-pin" data-pending={pending || undefined} data-led={led || undefined} aria-hidden className={cn(classes, 'pointer-events-none')} style={pinStyle}>
         {behind}
         {face}
         {dot}
@@ -114,6 +121,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
       data-unread={unread || undefined}
       data-for-you={waiting || undefined}
       data-outside={outside || undefined}
+      data-led={led || undefined}
       className={cn(classes, FOCUS_RING)}
       style={pinStyle}
       {...props}

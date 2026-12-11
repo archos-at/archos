@@ -47,10 +47,14 @@ it. No room is drawn otherwise, and no tool needs choosing.
   rhythm, measured from the text (or a press's fill), on a 44 px touch target
   too.
 - „Wie gemessen“ (a disclosure) and „Alle Räume“ (the way to the table) are
-  words with an icon, their text on the card's edge.
+  words with an icon, their text on the card's edge. „Wie gemessen“ ends in a
+  chevron that turns while it is open, and its lines open under it, 12 px
+  under its words, so the evidence stands next to what showed it.
 
 - A room deviates when its stamp differs from the measured area beyond print
-  rounding. „weicht ab“ is ink, not ochre: ochre says „Sie sind dran“. While
+  rounding. „weicht ab“ is ink, not ochre: ochre says „Sie sind dran“. It is
+  set at 600, the weight of a state, so a stamp 13 % off outweighs the stamp's
+  own value beside it. While
   „Maßstab prüfen“ names the scale the stamps fit, a card leaves „weicht ab“
   off only where that scale explains the stamp: the room's area, measured at an
   estimated scale and carried to the fitted one, measured·(fitted/printed)²,
@@ -96,15 +100,24 @@ closing Details, before then gives that landing up:
 
 **Corners.** The card shows the room's corner handles, the only handles on the
 plan. Dragging a corner corrects it: the area
-updates while dragging, corners snap to wall faces within 12 px, and
+updates while dragging, beside the corner („≈ 12,03 m²“), and the room shows
+one area at a time: on a wide page the card steps aside while a corner moves;
+in a narrow pane, where the card is a sheet at the foot, its area follows the
+corner, muted and with „≈“, the same words as beside the corner. Once the
+corner drops, the card shows the moved area until the saved one replaces it.
+Corners snap to wall faces within 12 px, and
 „Rückgängig“ undoes it: a press with its icon beside „Von Ihnen korrigiert“,
 since it changes the room. A correction is the document's, made by any writer,
-seen by everyone, and stored with who made it. On a tablet the handles are 44
-px and a loupe shows under the dragged corner, the area standing above the
-loupe, where the finger does not cover it.
+seen by everyone, and stored with who made it. Under a coarse pointer (a
+tablet, whatever the press arrives as) the handles are 44 px and a loupe shows
+while a corner is dragged: a 96 px circle above the finger, the plan around the
+corner at twice its size with a crosshair on the corner, drawn from the page's
+own picture (its sharp part where that covers the corner), so it needs no
+second render. The area stands above the loupe, where the finger does not
+cover it. The loupe fades in, and not under reduced motion.
 
-**Wie gemessen.** One click shows the evidence behind the numbers: the
-outline, the scale and its evidence („Maßstab 1:100 · passt zu 7 von 7
+**Wie gemessen.** One click opens, under its trigger, the evidence behind the
+numbers: the outline, the scale and its evidence („Maßstab 1:100 · passt zu 7 von 7
 Raumstempeln“), each room's interval („13,06 bis 13,14 m²“), the judgements
 made on the outline as text („mit Nische gerechnet; ohne 12,64 m²“), and who
 corrected what. While the room's scale is in doubt it ends with

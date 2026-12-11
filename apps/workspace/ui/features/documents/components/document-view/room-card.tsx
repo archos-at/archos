@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useState, type JSX } from 'react'
-import { Ruler, Scale, Table2, Undo2, X } from 'lucide-react'
+import { useId, useMemo, useState, type JSX } from 'react'
+import { ChevronDown, Ruler, Scale, Table2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { areaInDoubt, explainedByScale, roomTitle, stampOf, type RoomWords } from '../../lib/plan-rooms'
 import { formatScaleRatio } from '../../lib/tape-format'
 import { RoomJudgements } from '../review/measure/room-judgements'
+import { useMovingArea } from './room-moves'
 import type { PlanRooms } from './use-plan-rooms'
 
 /** Opens the plan's own „Maßstab prüfen“; null where Messen is not offered. */
@@ -63,12 +64,16 @@ export function RoomCard({
   const words = useRoomWords()
   const areaText = useAreaText()
   const [measured, setMeasured] = useState(false)
+  const linesId = useId()
+  const moving = useMovingArea(rooms.moves, room.id)
+  const held = moving !== null && room.measurement ? { ...room, measurement: { ...room.measurement, value: moving } } : room
+  const live = held !== room
   const scale = rooms.doubtOn(page.page)
   const doubt = areaInDoubt(room, scale)
-  const area = countedArea(room, page)
+  const area = countedArea(held, page)
   const name = roomTitle(room, index, words)
-  const stamp = area === null ? null : stampOf(room)
-  const stampShown = Boolean(stamp?.differs) && !explainedByScale(room, scale)
+  const stamp = area === null ? null : stampOf(held)
+  const stampShown = Boolean(stamp?.differs) && !explainedByScale(held, scale)
   const who = rooms.correctedBy(room)
   const undoable = who !== null && rooms.canCorrect
   const corrected = !who
@@ -96,8 +101,12 @@ export function RoomCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           {area !== null && (
-            <p className="text-section tabular-nums" data-testid="plan-room-area">
-              {areaText(area, doubt)}
+            <p
+              className={cn('text-section tabular-nums', live && 'text-muted-foreground')}
+              data-testid="plan-room-area"
+              data-moving={live || undefined}
+            >
+              {areaText(area, doubt || live)}
             </p>
           )}
           <h3 className={cn('text-pretty', area !== null ? 'text-name' : 'text-section')}>{name}</h3>
@@ -120,7 +129,7 @@ export function RoomCard({
             <p className="text-foreground tabular-nums" data-testid="plan-room-stamp">
               {t('card.stamp', { area: stamp.text })}
               {' · '}
-              <span className="font-medium">{t('card.differs')}</span>
+              <span className="font-semibold">{t('card.differs')}</span>
             </p>
           )}
           {missing && <p data-testid="plan-room-missing">{missing}</p>}
@@ -150,7 +159,6 @@ export function RoomCard({
           </Button>
         </div>
       )}
-      {measured && <HowMeasured room={room} page={page} locale={locale} checkScale={doubt ? checkScale : null} />}
       <div className="text-meta -mx-2 -mt-1.5 -mb-1.5 flex flex-wrap items-center pointer-coarse:-my-3">
         {room.measurement && (
           <Button
@@ -158,6 +166,7 @@ export function RoomCard({
             variant="ghost"
             size="sm"
             aria-expanded={measured}
+            aria-controls={measured ? linesId : undefined}
             data-testid="plan-room-how-measured"
             data-attr="plan-room-how-measured"
             onClick={() => setMeasured((open) => !open)}
@@ -165,6 +174,14 @@ export function RoomCard({
           >
             <Ruler className="size-3.5" aria-hidden />
             {t('card.howMeasured')}
+            <ChevronDown
+              data-testid="plan-room-how-measured-chevron"
+              className={cn(
+                'text-muted-foreground duration-quick size-3 transition-transform ease-out motion-reduce:transition-none',
+                measured && 'rotate-180'
+              )}
+              aria-hidden
+            />
           </Button>
         )}
         <Button
@@ -180,16 +197,19 @@ export function RoomCard({
           {t('card.allRooms')}
         </Button>
       </div>
+      {measured && <HowMeasured id={linesId} room={room} page={page} locale={locale} checkScale={doubt ? checkScale : null} />}
     </section>
   )
 }
 
 function HowMeasured({
+  id,
   room,
   page,
   locale,
   checkScale,
 }: {
+  id: string
   room: RoomView
   page: RoomPageView
   locale: string
@@ -203,7 +223,11 @@ function HowMeasured({
   const outline = room.alternative.length > 0 ? t('card.outline.doubt') : room.method ? t(`card.outline.${room.method}`) : null
   const { stamps, stampsFit } = roomTotals([page])
   return (
-    <div className="text-meta text-muted-foreground flex flex-col gap-0.5 tabular-nums" data-testid="plan-room-measured">
+    <div
+      id={id}
+      className="text-meta text-muted-foreground animate-in fade-in-0 duration-base ease-entrance flex flex-col gap-0.5 tabular-nums motion-reduce:animate-none"
+      data-testid="plan-room-measured"
+    >
       {!page.stale && <p>{t('card.interval', { low: areaText(reading.low, false), high: areaText(reading.high, false) })}</p>}
       {stamps > 0 && <p data-testid="plan-room-stamps-fit">{t('card.stampsFit', { fit: stampsFit, count: stamps })}</p>}
       {reading.scaleRatio !== null && (

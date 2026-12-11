@@ -12,27 +12,34 @@ export function usePdfFocusFrame(args: {
   zoomRef: RefObject<number>
   maxZoomRef: RefObject<number>
   setZoom: Dispatch<SetStateAction<number>>
+  /** Pixels of the stage's foot a host's sheet covers: the box is framed in the band above it, again when a sheet rises over it. */
+  foot?: number
 }): void {
   const latest = useRef(args)
   latest.current = args
   const raf = useRef(0)
+  const framed = useRef<string | null>(null)
   const key = args.focus?.box ? `${args.focus.key}` : null
   const { ready } = args
+  const footed = (args.foot ?? 0) > 0
   useEffect(() => {
     const { focus, scrollRef, pageRefs, zoomRef, maxZoomRef, setZoom } = latest.current
+    const foot = (): number => latest.current.foot ?? 0
     const frameNode = scrollRef.current
     const box = focus?.box
-    if (!key || !ready || !focus || !box || !frameNode) return
+    if (!key || !ready || !focus || !box || !frameNode || (!footed && framed.current === key)) return
     const pageNode = pageRefs.current.get(focus.page)
     if (!pageNode || pageNode.offsetWidth <= 0 || frameNode.clientWidth <= 0) return
     const target = regionZoom({
       box,
       page: { width: pageNode.offsetWidth, height: pageNode.offsetHeight },
-      frame: { width: frameNode.clientWidth, height: frameNode.clientHeight },
+      frame: { width: frameNode.clientWidth, height: Math.max(1, frameNode.clientHeight - foot()) },
       zoom: zoomRef.current,
       maxZoom: maxZoomRef.current,
       shrinkToFit: true,
+      fill: focus.fill,
     })
+    framed.current = key
     zoomRef.current = target
     setZoom(target)
     let frames = 0
@@ -41,7 +48,7 @@ export function usePdfFocusFrame(args: {
     const settle = (): void => {
       const node = pageRefs.current.get(focus.page)
       if (!node) return
-      centreOn(frameNode, node, box)
+      centreOn(frameNode, node, box, foot())
       still = node.offsetWidth === width ? still + 1 : 0
       width = node.offsetWidth
       frames += 1
@@ -49,5 +56,5 @@ export function usePdfFocusFrame(args: {
     }
     raf.current = requestAnimationFrame(settle)
     return () => cancelAnimationFrame(raf.current)
-  }, [key, ready])
+  }, [key, ready, footed])
 }

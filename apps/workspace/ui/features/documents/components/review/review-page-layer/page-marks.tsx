@@ -15,16 +15,21 @@ import { titleOf } from '../../../lib/item-title'
 import { pinStacks } from '../../../lib/pin-stacks'
 import { at, box } from '../../../lib/review-overlay-geometry'
 import { pinLabel } from '../../../lib/review-pin-label'
+import type { TagLayout, TagSpot } from '../../../lib/plan-tag-layout'
 import { clipOf, tipInside, type TipPlace } from '../../../lib/tip-inside'
 import { useAgentByline } from '../agent-attribution'
 import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
 import { ballOfCard, type Side } from '../thread-card/ball-line'
 import { ChangeBeforeOutline } from '../revision-changes/change-before-outline'
+import { ledAt, TagLeader } from './tag-leader'
 
 export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
   if (!isAgentKind(annotation.authorKind)) return paperInk(annotation.createdBy)
   return annotation.acceptedBy ? paperInk(annotation.acceptedBy) : 'var(--paper-ink)'
 }
+
+const ledSpot = (spot: TagSpot | null | undefined): (TagSpot & { end: NonNullable<TagSpot['end']> }) | null =>
+  spot?.end ? { ...spot, end: spot.end } : null
 
 export const PageMarks = memo(function PageMarks({
   marks,
@@ -39,11 +44,15 @@ export const PageMarks = memo(function PageMarks({
   readerId = null,
   canDecide = false,
   size = null,
+  tags = null,
+  quiet = false,
   onPin,
   onHover,
 }: {
   marks: readonly AnnotationView[]
   size?: { width: number; height: number } | null
+  tags?: TagLayout | null
+  quiet?: boolean
   ghost?: boolean
   /** What the list narrows to (someone else's group, or the changes lens); every other pin is a dot. */
   inFocus?: ReadonlySet<string> | null
@@ -66,7 +75,15 @@ export const PageMarks = memo(function PageMarks({
   return (
     <>
       {stacks.map((stack) => (
-        <PinStack key={stack[0].id} marks={stack} unread={unread} reader={{ me: readerId, canDecide }} onPin={onPin} />
+        <PinStack
+          key={stack[0].id}
+          marks={stack}
+          spot={tags?.get(stack[0].id) ?? null}
+          quiet={quiet}
+          unread={unread}
+          reader={{ me: readerId, canDecide }}
+          onPin={onPin}
+        />
       ))}
       {marks.map((annotation) => {
         const active = annotation.id === selectedId || annotation.id === hoveredId
@@ -81,6 +98,8 @@ export const PageMarks = memo(function PageMarks({
         const openBy = selections.get(annotation.id)
         const finding = annotation.finding ?? null
         const tint = active ? `color-mix(in oklch, ${ink} 9%, transparent)` : 'transparent'
+        const led = outside ? null : ledSpot(tags?.get(annotation.id))
+        const hush = quiet && annotation.id !== selectedId
         return (
           <div key={annotation.id} className={cn('contents', active && '[&>*]:z-20')}>
             {!ghost && active && <ChangeBeforeOutline annotation={annotation} ink={ink} />}
@@ -95,7 +114,8 @@ export const PageMarks = memo(function PageMarks({
                   !finding && found && 'border-dashed',
                   done && 'opacity-40',
                   ghost && 'border-dotted opacity-60',
-                  outside && 'opacity-25'
+                  outside && 'opacity-25',
+                  hush && !outside && 'opacity-40'
                 )}
                 style={{
                   ...box(annotation.x, annotation.y, annotation.w, annotation.h),
@@ -112,29 +132,38 @@ export const PageMarks = memo(function PageMarks({
                 className={cn(
                   'absolute z-10 flex size-4 items-center justify-center rounded-full border bg-sheet text-foreground',
                   annotation.shape === 'region' ? '-translate-x-1/2 -translate-y-1/2' : 'translate-x-2.5 -translate-y-[200%]',
-                  done && 'opacity-60'
+                  done && 'opacity-60',
+                  hush && 'opacity-40'
                 )}
                 style={{
                   ...(annotation.shape === 'region' && annotation.w
                     ? at(annotation.x + annotation.w, annotation.y)
-                    : at(annotation.x, annotation.y)),
+                    : led
+                      ? ledAt(annotation.x, annotation.y, led)
+                      : at(annotation.x, annotation.y)),
                   borderColor: ink,
                 }}
               >
                 <FindingGlyph finding={finding} className="size-2.5" />
               </span>
             )}
+            {!stacked.has(annotation.id) && led && (
+              <TagLeader x={annotation.x} y={annotation.y} end={led.end} ink={ink} className={cn('z-10', hush && 'opacity-40')} />
+            )}
             {!stacked.has(annotation.id) && (
             <span
-              className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT)}
-              style={at(annotation.x, annotation.y)}
+              className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT, hush && 'opacity-40')}
+              style={led ? ledAt(annotation.x, annotation.y, led) : at(annotation.x, annotation.y)}
               data-annotation-id={annotation.id}
+              data-quiet={hush || undefined}
             >
               <CommentPin
                 data-testid={ghost ? 'review-ghost-pin' : 'review-pin'}
                 className="touch-target"
                 number={annotation.number}
                 color={ink}
+                onPlan
+                led={led !== null}
                 proposed={proposed}
                 found={found}
                 done={done}
@@ -171,11 +200,15 @@ export const PageMarks = memo(function PageMarks({
 
 function PinStack({
   marks,
+  spot,
+  quiet,
   unread,
   reader,
   onPin,
 }: {
   marks: readonly AnnotationView[]
+  spot: TagSpot | null
+  quiet: boolean
   unread: ReadonlySet<string>
   reader: { me: string | null; canDecide: boolean }
   onPin: (annotationId: string, byKeyboard: boolean) => void
@@ -183,16 +216,25 @@ function PinStack({
   const t = useTranslations(filesCopy)
   const inks = new Set(marks.map(markInk))
   const [lead] = marks
+  const ink = inks.size === 1 ? markInk(lead) : 'var(--paper-ink)'
+  const led = ledSpot(spot)
   return (
     <Popover>
-      <span className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT)} style={at(lead.x, lead.y)}>
+      {led && <TagLeader x={lead.x} y={lead.y} end={led.end} ink={ink} className={cn('z-10', quiet && 'opacity-40')} />}
+      <span
+        className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT, quiet && 'opacity-40')}
+        style={led ? ledAt(lead.x, lead.y, led) : at(lead.x, lead.y)}
+        data-quiet={quiet || undefined}
+      >
         <PopoverTrigger asChild>
           <CommentPin
             data-testid="review-pin-stack"
             data-attr="review-pin-stack"
             className="touch-target"
             stack={marks.length}
-            color={inks.size === 1 ? markInk(lead) : 'var(--paper-ink)'}
+            color={ink}
+            onPlan
+            led={led !== null}
             forYou={marks.some((annotation) => waitsOn(annotation, reader))}
             unread={marks.some((annotation) => unread.has(annotation.id))}
             aria-label={t('review.stack', { count: marks.length, numbers: marks.map((annotation) => annotation.number).join(', ') })}

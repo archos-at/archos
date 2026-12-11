@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { AnnotationView } from '@/lib/annotations/types'
+import type { RoomPageView } from '@/lib/document-rooms/wire'
 import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { placedPages } from '../../lib/change-words'
 import {
   carriedHere,
   changePages,
@@ -46,9 +48,11 @@ export function usePlanChanges({
   linkedChanges,
   replaced,
   beforeOpen,
+  rooms,
 }: {
   documentId: string
   review: Pick<DocumentReview, 'revisionChanges' | 'revisions' | 'annotations' | 'undoCarries'>
+  rooms: readonly RoomPageView[]
   look: PlanMarks['look']
   linkedMark: string | null
   linkedChanges: boolean
@@ -75,7 +79,7 @@ export function usePlanChanges({
 
   const newest = !replaced && review.revisions.isCurrent
   const response = review.revisionChanges.changes
-  const pages = useMemo(() => (newest && response ? changePages(response) : NO_PAGES), [newest, response])
+  const pages = useMemo(() => (newest && response ? placedPages(changePages(response), rooms) : NO_PAGES), [newest, response, rooms])
   const awaiting = newest && review.revisionChanges.awaiting
   const overdue = newest && review.revisionChanges.overdue
   const summary = useMemo(() => {
@@ -106,7 +110,7 @@ export function usePlanChanges({
       setListFrom((shown) => shown ?? 'mark')
       setSelectedId(id)
       const box = change.newerBox
-      look({ page: change.page, x: box.x + box.w / 2, y: box.y + box.h / 2 }, `change:${id}`)
+      look({ page: change.page, x: box.x + box.w / 2, y: box.y + box.h / 2, box: [box.x, box.y, box.x + box.w, box.y + box.h] }, `change:${id}`)
       capturePosthog('revision_change_opened', {
         document_id: documentId,
         guard: change.guard ?? 'none',

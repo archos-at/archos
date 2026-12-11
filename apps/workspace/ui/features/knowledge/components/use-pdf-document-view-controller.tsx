@@ -65,6 +65,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   toolbarTrail,
   stageHead,
   stageCorner,
+  coveredFootPx = 0,
   focus,
   onViewport,
   onPainted,
@@ -202,6 +203,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     zoomRef,
     maxZoomRef,
     setZoom,
+    foot: coveredFootPx,
   })
 
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''
@@ -429,6 +431,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     toolbarTrail,
     stageHead,
     stageCorner,
+    coveredFootPx,
     viewSignal,
     zoom,
     zoomRef,

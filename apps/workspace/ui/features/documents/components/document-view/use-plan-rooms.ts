@@ -23,6 +23,7 @@ import type {
 } from '@/lib/document-rooms/wire'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { roomBox, scaleDoubt, type ScaleDoubt } from '../../lib/plan-rooms'
+import { movedMeasurement, useRoomMoves, type RoomMoves } from './room-moves'
 import type { PlanFocus } from './use-plan-marks'
 
 const POLL_MS = 3000
@@ -60,6 +61,7 @@ export interface PlanRooms {
   show: (room: RoomView, row?: HTMLElement | null) => void
   focus: PlanFocus | null
   saving: string | null
+  moves: RoomMoves
   correct: (room: RoomView, points: [number, number][]) => void
   undo: (room: RoomView) => void
   doubtOn: (page: number) => ScaleDoubt
@@ -129,6 +131,7 @@ export function usePlanRooms({
   const retryTimer = useRef<{ page: number; timer: ReturnType<typeof setTimeout> } | null>(null)
   const armed = useRef<{ page: number; retryAt: string; firesAt: number; backoff: number } | null>(null)
   const presses = useRef(new Set<number>())
+  const moves = useRoomMoves()
 
   const reset = useCallback(() => {
     controller.current?.abort()
@@ -155,7 +158,8 @@ export function usePlanRooms({
     setTableAim(null)
     setCursor(null)
     setReading(new Set())
-  }, [])
+    moves.hold(null)
+  }, [moves])
   useLayoutEffect(() => {
     lastSeen.current = null
   }, [documentId])
@@ -437,7 +441,7 @@ export function usePlanRooms({
   )
   const correct = useCallback(
     (room: RoomView, points: [number, number][]) => {
-      replace({ ...room, points })
+      replace({ ...room, points, measurement: movedMeasurement(room, points) })
       write(room, (signal) => correctRoom(documentId, room.id, { points, expectedRevision: room.revision }, { signal }), t('card.failed'))
     },
     [documentId, replace, t, write]
@@ -536,6 +540,7 @@ export function usePlanRooms({
     show,
     focus,
     saving,
+    moves,
     correct,
     undo,
     doubtOn,

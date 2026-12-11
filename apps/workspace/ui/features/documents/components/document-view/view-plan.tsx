@@ -11,6 +11,7 @@ import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
 import { EVIDENCE_INK } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
+import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
 import { ArmedHint, PlanTools, offersWords, type ArmedWait } from './plan-tools'
@@ -18,6 +19,8 @@ import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
+import { useExtentsFit, usePlanStage, useStageFoot } from './stage-fit'
+import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
 import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
@@ -30,13 +33,22 @@ import type { PlanTool } from './use-plan-marks'
 import type { ViewMeeting } from './view-round'
 
 const CITED_PLACE_TINT = EVIDENCE_INK
+const NO_ROOMS: readonly RoomView[] = []
 
 export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
   const { canPreview, isLoading, isModel, isTextual, pagesInWell, previewUrl, wellRef } = state
   const fillsWell = isModel || pagesInWell
+  const [well, setWell] = useState<HTMLDivElement | null>(null)
+  const holdWell = useCallback(
+    (node: HTMLDivElement | null) => {
+      wellRef(node)
+      setWell(node)
+    },
+    [wellRef]
+  )
   return (
     <div
-      ref={wellRef}
+      ref={holdWell}
       data-testid="file-preview-well"
       tabIndex={0}
       className={cn(
@@ -52,6 +64,7 @@ export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting
         <PlanContent
           state={state}
           meeting={meeting}
+          well={well}
           loading={(isTextual || canPreview) && isLoading}
           shown={canPreview && Boolean(previewUrl)}
         />
@@ -63,11 +76,13 @@ export function ViewPlan({ state, meeting }: { state: DocumentViewState; meeting
 function PlanContent({
   state,
   meeting,
+  well,
   loading,
   shown,
 }: {
   state: DocumentViewState
   meeting: ViewMeeting
+  well: HTMLElement | null
   loading: boolean
   shown: boolean
 }): JSX.Element {
@@ -111,11 +126,11 @@ function PlanContent({
       />
     )
   }
-  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} /> : <PlanPicture state={state} />
+  if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} /> : <PlanPicture state={state} />
   return <PlanUnavailable state={state} />
 }
 
-function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: ViewMeeting }): JSX.Element {
+function PlanPages({ state, meeting, well }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null }): JSX.Element {
   const { actions, calibration, changes, file, linkedLocus, plan, review, rooms, shownFinding, shownPage, viewerTarget } = state
   const sentTo = shownPage === 'turning' ? null : (shownPage ?? linkedLocus.page ?? shownFinding?.page ?? null)
   const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
@@ -144,6 +159,7 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
     frame: state.frame,
     answer: state.answer,
     drawing: state.drawing,
+    quiet: state.answer !== null || changes.selected !== null,
   }
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = state.toolInHand === 'measure' || state.toolInHand === 'room'
@@ -163,9 +179,21 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
   const wordsShown = !meeting.bar && offersWords(state.planTools)
   const scaleTool = state.planTools.has('measure') ? plan : null
   const checkScale = scaleCheck(calibration, scaleTool)
+  const cardSheet = interactive && !wide && Boolean(review.draft || review.selectedId) && !marks.covered
+  const roomSheet = interactive && !wide && rooms.selected !== null
+  const coveredFoot = useStageFoot(well, [wide, marks.covered, cardSheet, roomSheet].join('|'))
+  const stage = usePlanStage(well)
+  useExtentsFit({
+    well,
+    file: file.id,
+    page: viewPage,
+    rooms: rooms.pageOf(viewPage)?.rooms ?? NO_ROOMS,
+    idle: sentTo === null && !viewerTarget && !plan.focus && !rooms.focus,
+    look: plan.look,
+  })
   if (!state.wellSeen) return <PageMock skeleton />
   return (
-    <>
+    <ReviewStageContext.Provider value={stage}>
       <PdfDocumentView
         key={file.id}
         src={documentFileUrl(file.id)}
@@ -242,11 +270,12 @@ function PlanPages({ state, meeting }: { state: DocumentViewState; meeting: View
             />
           )
         }
+        coveredFootPx={wide ? 0 : coveredFoot}
         className="evidence-plan size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}
       {interactive && !wide && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}
-    </>
+    </ReviewStageContext.Provider>
   )
 }
 

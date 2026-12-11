@@ -10,7 +10,9 @@ import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevis
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
+import { letterTag, type TagLayout } from '../../lib/plan-tag-layout'
 import { at, box } from '../../lib/review-overlay-geometry'
+import { ledAt, TagLeader } from '../review/review-page-layer/tag-leader'
 import type { PlanFocus, PlanMarks } from './use-plan-marks'
 
 const RING_PAD = 0.35
@@ -124,7 +126,15 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
   return answer
 }
 
-export function AnswerPlacesLayer({ page, answer }: { page: number; answer: AnswerOnPlan | null }): JSX.Element | null {
+export function AnswerPlacesLayer({
+  page,
+  answer,
+  tags = null,
+}: {
+  page: number
+  answer: AnswerOnPlan | null
+  tags?: TagLayout | null
+}): JSX.Element | null {
   const t = useTranslations(commonCopy)
   const pointed = useAnswerOnPlan((state) => state.pointed)
   if (!answer) return null
@@ -151,6 +161,9 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
       {places.map((place) => {
         const [x, y, w, h] = place.box
         const lit = pointed?.messageId === answer.messageId && pointed.letter === place.letter
+        const [px, py] = place.point ?? [x, y]
+        const spot = tags?.get(letterTag(place.letter))
+        const end = spot?.end ?? null
         return (
           <span key={place.letter} className="contents">
             {!place.point && (
@@ -161,10 +174,12 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
                 style={box(x, y, w, h)}
               />
             )}
+            {end && <TagLeader x={px} y={py} end={end} ink="var(--evidence-ink)" className="z-30" />}
             <button
               type="button"
               data-testid="plan-answer-letter"
               data-letter={place.letter}
+              data-led={end ? true : undefined}
               data-attr="plan-answer-letter"
               aria-pressed={lit}
               aria-label={t('markdown.placeLetter', { letter: place.letter })}
@@ -174,7 +189,7 @@ export function AnswerPlacesLayer({ page, answer }: { page: number; answer: Answ
                 'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-semibold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
                 lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-paper-ink-foreground'
               )}
-              style={place.point ? at(place.point[0], place.point[1]) : at(x, y)}
+              style={spot && end ? ledAt(px, py, spot) : at(px, py)}
             >
               {place.letter}
             </button>

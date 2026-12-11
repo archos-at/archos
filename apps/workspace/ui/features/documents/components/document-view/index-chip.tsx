@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useRef, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
@@ -9,10 +9,13 @@ import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { revisionName, type ChangePage } from '../../lib/revision-change-list'
 import { indexOf, useComparedNames, useNewerIndex, useRevisionWords } from './revision-names'
+import { useChipFit } from './index-chip-fit'
 import type { PlanChanges } from './use-plan-changes'
 
 const CHIP =
-  'bg-card/95 text-foreground rounded-control inline-flex h-8 max-w-[min(32rem,calc(100cqw-1.5rem))] min-w-0 items-center gap-1.5 px-2.5 text-sm whitespace-nowrap shadow-sm backdrop-blur-sm pointer-coarse:h-11'
+  'index-chip rounded-control inline-flex h-8 max-w-[min(32rem,calc(100cqw-1.5rem))] min-w-0 items-center gap-1 overflow-hidden px-2.5 text-sm whitespace-nowrap pointer-coarse:h-11'
+const PRESSABLE = 'bg-card/95 text-foreground shadow-sm backdrop-blur-sm'
+const QUIET = 'bg-desk/80 text-muted-foreground'
 
 const comparedScale = (pages: readonly ChangePage[]): string | null => {
   const scale = pages.find((page) => page.comparison.scale)?.comparison.scale
@@ -45,7 +48,7 @@ export function IndexChip({
   const shown = revisions.isCurrent ? compared.newer : nameOf(revisionName(shownIndex, revisions.shown?.number))
   const sheet = facts?.title ?? facts?.documentNumber ?? null
   const scale = facts?.scale ?? comparedScale(changes.pages)
-  const lead = [sheet, scale && t('chip.scale', { scale })].filter(Boolean).join(' · ')
+  const lead = [sheet, scale && t('chip.scale', { scale })].filter((clause): clause is string => Boolean(clause))
 
   if (replacedBy || !revisions.isCurrent) {
     const newer = replacedBy
@@ -66,7 +69,7 @@ export function IndexChip({
   }
 
   const { summary } = changes
-  if (summary.state === 'none' && !sheet && !scale && !shownIndex) return null
+  if (summary.state === 'none' && lead.length === 0 && !shownIndex) return null
   const tail =
     summary.state === 'pending'
       ? t('chip.pending')
@@ -89,9 +92,9 @@ export function IndexChip({
   )
 }
 
-function Dot({ className }: { className?: string }): JSX.Element {
+function Dot(): JSX.Element {
   return (
-    <span aria-hidden className={cn('text-muted-foreground', className)}>
+    <span aria-hidden className="text-muted-foreground">
       ·
     </span>
   )
@@ -107,7 +110,7 @@ function ChipFace({
   onPress,
   attr,
 }: {
-  lead: string
+  lead: readonly string[]
   index: string | null
   tail: string | null
   state: string
@@ -116,35 +119,59 @@ function ChipFace({
   onPress: (() => void) | null
   attr: string
 }): JSX.Element | null {
-  if (!lead && !index && !tail) return null
+  const chipRef = useRef<HTMLElement | null>(null)
+  const leadRef = useRef<HTMLSpanElement | null>(null)
+  const { leadShown, onPaper } = useChipFit(chipRef, leadRef, [lead.join('|'), index, tail].join('|'))
+  if (lead.length === 0 && !index && !tail) return null
   const words = (
     <>
-      {lead && (
-        <>
-          <span className="min-w-0 shrink-[100] truncate @max-sm:sr-only" data-testid="document-index-chip-sheet">
-            {lead}
-          </span>
-          {(index || tail) && <Dot className="@max-sm:hidden" />}
-        </>
+      {lead.length > 0 && (
+        <span
+          ref={leadRef}
+          data-testid="document-index-chip-sheet"
+          data-dropped={leadShown ? undefined : true}
+          className={cn('inline-flex shrink-0 items-center gap-1 @max-sm:sr-only', !leadShown && 'sr-only')}
+        >
+          {lead.map((clause, at) => (
+            <span key={at} className="contents">
+              {at > 0 && <Dot />}
+              <span>{clause}</span>
+            </span>
+          ))}
+          {(index || tail) && <Dot />}
+        </span>
       )}
       {index && (
-        <span className="shrink-0" data-testid="document-index-chip-index">
+        <span className={cn('shrink-0', !onPress && 'text-foreground')} data-testid="document-index-chip-index">
           {index}
         </span>
       )}
       {index && tail && <Dot />}
-      {tail && <span className={cn('min-w-0 truncate', onPress && 'font-medium')}>{tail}</span>}
+      {tail && (
+        <span className={cn(lead.length > 0 && leadShown ? 'shrink-0' : 'min-w-0 truncate', onPress && 'font-medium')}>{tail}</span>
+      )}
     </>
   )
   if (!onPress) {
     return (
-      <span className={CHIP} data-testid="document-index-chip" data-state={state}>
+      <span
+        ref={(node) => {
+          chipRef.current = node
+        }}
+        className={cn(CHIP, QUIET)}
+        data-testid="document-index-chip"
+        data-state={state}
+        data-on-paper={onPaper || undefined}
+      >
         {words}
       </span>
     )
   }
   return (
     <button
+      ref={(node) => {
+        chipRef.current = node
+      }}
       type="button"
       onClick={onPress}
       title={label}
@@ -152,7 +179,8 @@ function ChipFace({
       data-testid="document-index-chip"
       data-state={state}
       data-attr={attr}
-      className={cn(CHIP, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer outline-none focus-visible:ring-2')}
+      data-on-paper={onPaper || undefined}
+      className={cn(CHIP, PRESSABLE, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer outline-none focus-visible:ring-2')}
     >
       {words}
       <ChevronRight

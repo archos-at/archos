@@ -216,7 +216,8 @@ body {
    `outline-none` drop it and the focus indicator fell under 3:1 app-wide.
 
    Two narrow exceptions follow it, unlayered too:
-   - An overlay's own panel. Radix focuses the dialog itself when it opens under
+   - An overlay's own panel, and a panel code focuses as it opens (`data-focus-start`,
+     the One Document View's side panel). Radix focuses the dialog itself when it opens under
      a finger or holds nothing focusable; that is a place for the keyboard to
      start, not a control anyone moved to, and a frame around the whole sheet
      drew a thick ink edge along its top on a phone. Tab from there lands on a
@@ -234,7 +235,7 @@ body {
   outline-offset: 2px;
 }
 
-:is([role='dialog'], [role='alertdialog']):focus-visible,
+:is([role='dialog'], [role='alertdialog'], [data-focus-start]):focus-visible,
 [cmdk-input]:focus-visible {
   outline: none;
 }
@@ -1345,6 +1346,17 @@ body {
   color: var(--paper-ink-foreground);
 }
 
+.change-mark-label[data-short] {
+  background-color: var(--paper-ink-foreground);
+  color: var(--change-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--change-ink) 45%, transparent);
+}
+
+.change-mark:is(:hover, :focus-visible, [aria-current='true']) .change-mark-label[data-short] {
+  background-color: var(--change-ink);
+  color: var(--paper-ink-foreground);
+}
+
 .change-mark[aria-current='true'] .change-mark-label,
 .change-mark-fold[aria-current='true'] {
   box-shadow:
@@ -1422,6 +1434,21 @@ body {
 
 .change-ink-before {
   stroke: color-mix(in oklch, var(--paper-ink) 45%, transparent);
+}
+
+/* An Index chip lying on the plan's paper is a sheet on that paper in both themes, never a dark slab on it. */
+.dark .index-chip[data-on-paper] {
+  --card: #ffffff;
+  --desk: #f2f1f0;
+  --foreground: var(--paper-ink);
+  --muted-foreground: #6f706c;
+  --ring: #7d7a76;
+}
+
+.dark button.index-chip[data-on-paper] {
+  box-shadow:
+    0 0 0 1px rgb(15 14 13 / 0.12),
+    0 1px 2px rgb(15 14 13 / 0.06);
 }
 
 /* =============================================================================

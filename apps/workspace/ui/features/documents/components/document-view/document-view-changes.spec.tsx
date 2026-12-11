@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { PRODUCT_NAME } from '@/lib/brand'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { WORDS_FROM_PX } from '../../lib/revision-change-list'
@@ -56,7 +55,7 @@ describe('the index chip', () => {
     serve()
     render(view())
 
-    await waitFor(async () => expect(await chip()).toHaveTextContent('EG · Scale 1:100·Index B·3 changes'))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('EG·Scale 1:100·Index B·3 changes'))
     expect(await chip()).toHaveAttribute('data-state', 'compared')
   })
 
@@ -77,13 +76,17 @@ describe('the index chip', () => {
     ])
     expect(within(pages[1]!).getByTestId('change-list-row')).toHaveTextContent('Wand verschoben 12 cm')
     expect(within(panel).queryByTestId('change-list-by-rule')).toBeNull()
+    expect(pages.map((page) => page.querySelector('h4')?.textContent)).toEqual(['Page 1', 'Page 2'])
 
-    fireEvent.click(within(pages[1]!).getByTestId('change-list-row'))
+    const wall = within(pages[1]!).getByTestId('change-list-row')
+    expect(wall.querySelector('svg')).not.toHaveClass('rotate-90')
+    fireEvent.click(wall)
     expect(await within(panel).findByTestId('change-card')).toBeInTheDocument()
+    expect(wall.querySelector('svg')).toHaveClass('rotate-90')
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'none', from: 'list', list_from: 'chip' }])
   })
 
-  it('says once, at the list\'s foot, how many changes were named without the model step, and not on each row', async () => {
+  it('says under each row the model step left out that it was named from the drawing alone, with no page heading on a one-page plan', async () => {
     serve({
       changes: changesResponse(
         [comparisonRow(1)],
@@ -99,10 +102,13 @@ describe('the index chip', () => {
     fireEvent.click(await chip())
 
     const panel = await screen.findByTestId('document-changes')
-    expect(within(panel).getAllByTestId('change-list-by-rule').map((note) => note.textContent)).toEqual([
-      `2 changes named from the drawing alone, without ${PRODUCT_NAME} assessment`,
+    const rows = within(panel).getAllByTestId('change-list-row')
+    expect(rows.map((row) => within(row).queryByTestId('change-list-by-rule')?.textContent ?? null)).toEqual([
+      null,
+      'named from the drawing alone',
+      'named from the drawing alone',
     ])
-    for (const row of within(panel).getAllByTestId('change-list-row')) expect(row).not.toHaveTextContent('assessment')
+    expect(within(panel).getByTestId('change-list-page').querySelector('h4')).toBeNull()
   })
 })
 
@@ -123,11 +129,12 @@ describe('the change marks', () => {
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'fire_rating', from: 'mark', list_from: null }])
   })
 
-  it('says „△" on a sheet drawn narrower than the words need', async () => {
+  it('says „△" on a sheet drawn narrower than the words need, drawn light where words are drawn dark', async () => {
     serve()
     render(view())
     const labels = await screen.findAllByTestId('change-mark-label')
     expect(labels.map((one) => one.textContent)).toEqual(['△', '△', '△'])
+    for (const label of labels) expect(label).toHaveAttribute('data-short')
   })
 
   it('says its words once the sheet is drawn wide enough for them', async () => {
@@ -142,6 +149,7 @@ describe('the change marks', () => {
         '△ Wand verschoben 12 cm',
       ])
     )
+    for (const label of screen.getAllByTestId('change-mark-label')) expect(label).not.toHaveAttribute('data-short')
   })
 
   it('stays inert while a tool is in hand', async () => {

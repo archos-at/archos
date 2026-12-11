@@ -71,6 +71,7 @@ export const knowledge = {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     zoomFitted: 'Zoom {percent}, fitted',
+    fitWord: 'Fit',
     zoomReset: 'Zoom {percent}, fit again',
     fitPage: 'Fit whole page',
     controls: 'Document controls',

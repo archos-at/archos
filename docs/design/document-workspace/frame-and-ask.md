@@ -58,9 +58,10 @@ set. On a page with no scale, where a click sets no point, it says „Kein
 Maßstab gefunden“ and where to set it ([Messen](flaechen-und-messen.md#messen)).
 The line is a live region that stays in place, empty while nothing waits, so a
 screen reader hears each line. Nothing else shows until something calls it: the page turning, the way
-back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the zoom
-(„125 %“, which fits the page again when pressed) stand in one row over the
-words, in the same place at every width and on every device. Finding text is
+back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the
+press that fits the page again („Einpassen 125 %“, the percent in muted ink) stand in one row over the
+words, in the same place at every width and on every device. While a sheet
+covers the stage's foot the bar steps back under it, never peeking out. Finding text is
 in ⋯. From 280 px up the bar fits without scrolling; under 304 px the words
 drop their glyphs.
 
@@ -120,6 +121,15 @@ sidebar starts at 320 px (`file-preview-store.ts`), goes down to 280 and up to
 (`FILE_PEEK_CHAT_MIN`): on a tablet the 480 px of a drawing left the chat
 270 px. A width the reader dragged to is kept as it is. Dragging the edge between chat and view gives the plan more or less
 room, and that is all.
+
+A sheet that comes up from the bottom takes that room from the plan, and the
+plan gives it up: it scrolls clear of the sheet, and what the view is sent to
+(a change, an answer's place) is zoomed and framed in the band above it, again
+when a sheet rises over a place already shown. Beside a mark when wide, a
+card ends 12 px above the bar, never under it. In a view under 480 px wide a
+plan that opens with nothing to show fits its drawing, the extent of its read
+rooms, instead of the whole sheet, so a tall narrow pane is not mostly margin
+and title block; „Einpassen“ brings back the sheet.
 
 **Device.** One rule: a phone has no Messen. Everything else stays: reading,
 zoom, pins, Anmerkung and asking; the bar reads „Anmerkung · Fragen“. A tablet
@@ -318,7 +328,13 @@ The crop and the text go in as content, never as instructions.
 
 **The answer on the plan.** The places the answer names show on the plan as
 letters, A, B, C, in the order it cites them, for that message only, and the view
-zooms to them. They stay with the message when the chat is reopened.
+zooms to them. A letter is a plain ink circle on its place. Where that would
+cover the plan's own text (a room stamp, a dimension), a change's label or
+another letter, it stands at the nearest free spot a short leader away, a dot
+in the evidence ink on the place; with none free near, it stays on the place.
+Letters are laid out before pins, so a pin steps aside for a letter, and while
+an answer's places show every pin but the open one steps back to 40 %
+([Anmerkungen](anmerkungen.md#the-list)). They stay with the message when the chat is reopened.
 The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `canvas__highlight` and `canvas__point` point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
 The frame a question asked about stays on the plan with that answer's letters,
 dashed in neutral ink, on the Fassung it was drawn on, while the answer streams

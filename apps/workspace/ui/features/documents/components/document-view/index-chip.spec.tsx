@@ -32,7 +32,7 @@ describe('the index chip on a Fassung that is not the newest', () => {
     render(<IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
 
     const chip = screen.getByTestId('document-index-chip')
-    expect(chip).toHaveTextContent('EG · Scale 1:100·Index A·Index B is newer')
+    expect(chip).toHaveTextContent('EG·Scale 1:100·Index A·Index B is newer')
     fireEvent.click(chip)
     expect(backToCurrent).toHaveBeenCalledTimes(1)
   })
@@ -52,8 +52,9 @@ describe('the index chip on a Fassung that is not the newest', () => {
     render(<IndexChip file={{ id: 'doc-1', revisionFacts: facts, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
 
     const sheetAndScale = screen.getByTestId('document-index-chip-sheet')
-    expect(sheetAndScale).toHaveTextContent('Grundriss Erdgeschoss · Scale 1:100')
-    expect(sheetAndScale).toHaveClass('truncate', '@max-sm:sr-only')
+    expect(sheetAndScale).toHaveTextContent('Grundriss Erdgeschoss·Scale 1:100')
+    expect(sheetAndScale).toHaveClass('shrink-0', '@max-sm:sr-only')
+    expect(sheetAndScale).not.toHaveClass('truncate')
     const index = screen.getByTestId('document-index-chip-index')
     expect(index).toHaveTextContent(/^Index B$/)
     expect(index).toHaveClass('shrink-0')
@@ -67,7 +68,7 @@ describe('the index chip on a Fassung that is not the newest', () => {
     expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Revision 1·Revision 2 is newer')
   })
 
-  it('on a sheet a newer document replaced, names that document\'s Index and opens it', async () => {
+  it('on a sheet a newer document replaced, names that document’s Index and opens it', async () => {
     const read = Promise.resolve({ revisions: [sheet(2, 'B'), sheet(1, 'A')] })
     readSheetRevisions.mockReturnValue(read)
     const onOpenDocument = vi.fn()
@@ -84,14 +85,14 @@ describe('the index chip on a Fassung that is not the newest', () => {
 
     const chip = screen.getByTestId('document-index-chip')
     expect(readSheetRevisions).toHaveBeenCalledExactlyOnceWith('doc-newer')
-    expect(chip).toHaveTextContent('EG · Scale 1:100·Index A·Index B is newer')
+    expect(chip).toHaveTextContent('EG·Scale 1:100·Index A·Index B is newer')
     expect(chip).not.toHaveTextContent('EG_Index_B.pdf')
     fireEvent.click(chip)
     expect(onOpenDocument).toHaveBeenCalledWith('doc-newer')
   })
 
   const noNewerIndex: Array<[string, () => Promise<{ revisions: SheetRevision[] }>]> = [
-    ['that document\'s Index was not read', () => Promise.resolve({ revisions: [sheet(2, null)] })],
+    ['that document’s Index was not read', () => Promise.resolve({ revisions: [sheet(2, null)] })],
     ['that document may not be read (403)', () => Promise.reject(new Error('Forbidden'))],
     ['that document is gone (404)', () => Promise.reject(new Error('Not found'))],
   ]
@@ -128,6 +129,93 @@ describe('the index chip on a Fassung that is not the newest', () => {
     expect(screen.getByTestId('document-index-chip').tagName).toBe('SPAN')
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByTestId('document-index-chip-more')).toBeNull()
+  })
+
+  it('opening nothing, it is quiet text on the stage, with no edge a press would have', () => {
+    const revisions = { shown: sheet(2, 'A'), current: sheet(2, 'A'), isCurrent: true, backToCurrent: vi.fn() }
+    render(<IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
+
+    const chip = screen.getByTestId('document-index-chip')
+    expect(chip).toHaveClass('bg-desk/80', 'text-muted-foreground')
+    expect(chip).not.toHaveClass('shadow-sm')
+    expect(chip).not.toHaveClass('bg-card/95')
+    expect(screen.getByTestId('document-index-chip-index')).toHaveClass('text-foreground')
+  })
+})
+
+describe('the index chip’s clauses', () => {
+  const pressable = () => {
+    const revisions = { shown: sheet(1, 'B'), current: sheet(2, 'C'), isCurrent: false, backToCurrent: vi.fn() }
+    return render(
+      <IndexChip
+        file={{ id: 'doc-1', revisionFacts: { title: 'Grundriss Erdgeschoss', scale: '1:100' }, revision: null }}
+        review={{ revisions, revisionChanges: { changes: null } } as never}
+        changes={NO_CHANGES}
+      />
+    )
+  }
+
+  it('joins every clause with the one separator, the sheet and its scale included', () => {
+    pressable()
+
+    const chip = screen.getByTestId('document-index-chip')
+    const dots = Array.from(chip.querySelectorAll('[aria-hidden="true"]')).filter((node) => node.textContent === '·')
+    expect(dots).toHaveLength(3)
+    expect(chip).toHaveTextContent('Grundriss Erdgeschoss·Scale 1:100·Index B·Index C is newer')
+    expect(chip.textContent).not.toContain(' · ')
+  })
+
+  it('drops the sheet and scale whole when they do not fit, and never cuts what follows the Index', () => {
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(460)
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(406)
+    try {
+      pressable()
+    } finally {
+      scrollWidth.mockRestore()
+      clientWidth.mockRestore()
+    }
+
+    const sheetAndScale = screen.getByTestId('document-index-chip-sheet')
+    expect(sheetAndScale).toHaveAttribute('data-dropped', 'true')
+    expect(sheetAndScale).toHaveClass('sr-only')
+    expect(sheetAndScale).toHaveTextContent('Grundriss Erdgeschoss·Scale 1:100')
+    expect(screen.getByTestId('document-index-chip-index')).toHaveTextContent(/^Index B$/)
+  })
+
+  it('keeps the sheet and scale while they fit, and the words after the Index uncut beside them', () => {
+    pressable()
+
+    const sheetAndScale = screen.getByTestId('document-index-chip-sheet')
+    expect(sheetAndScale).not.toHaveAttribute('data-dropped')
+    expect(screen.getByText('Index C is newer')).toHaveClass('shrink-0')
+    expect(screen.getByText('Index C is newer')).not.toHaveClass('truncate')
+  })
+
+  it('says when it lies on the plan’s paper, so in dark it is a sheet on that paper, not a dark slab', () => {
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    const boxes = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.page) return rect(0, 0, 320, 400)
+      if (this.dataset.testid === 'document-index-chip') return rect(12, 12, 180, 32)
+      return rect(0, 0, 0, 0)
+    })
+    const revisions = { shown: sheet(1, 'B'), current: sheet(2, 'C'), isCurrent: false, backToCurrent: vi.fn() }
+    try {
+      render(
+        <div data-testid="file-preview-well">
+          <div data-testid="pdf-scroll">
+            <div>
+              <div data-page="1" />
+            </div>
+          </div>
+          <IndexChip file={{ id: 'doc-1', revisionFacts: FACTS, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />
+        </div>
+      )
+    } finally {
+      boxes.mockRestore()
+    }
+
+    expect(screen.getByTestId('document-index-chip')).toHaveAttribute('data-on-paper', 'true')
   })
 })
 

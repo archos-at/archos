@@ -10,7 +10,7 @@ import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { askedBy, foundNoChange, listedChanges, POINTS_HELP, unassessed, type ChangePage } from '../../lib/revision-change-list'
+import { askedBy, foundNoChange, POINTS_HELP, unassessed, type ChangePage } from '../../lib/revision-change-list'
 import { AlignByPointsDialog } from '../review/revision-changes/align-by-points-dialog'
 import { useReasonWords } from '../review/revision-changes/reason-words'
 import { openPageSource } from '../revision-compare/lib/page-source'
@@ -112,16 +112,12 @@ export function ChangePanel({
               projectId={projectId}
               ask={ask}
               names={names}
+              lone={pages.length === 1}
               onAnnotate={onAnnotate}
               onResolved={(number) => setStatus(t('card.resolved', { number }))}
               loadSource={heldSources}
             />
           ))}
-        {summary.state !== 'scan' && listedChanges(pages).some(unassessed) && (
-          <p className="text-muted-foreground text-xs" data-testid="change-list-by-rule">
-            {t('list.byRule', { count: listedChanges(pages).filter(unassessed).length })}
-          </p>
-        )}
         <CarriedFoot changes={changes} older={names.older} onUndone={undone} />
         <p role="status" className="text-muted-foreground text-xs empty:hidden" data-testid="change-list-status">
           {status}
@@ -140,6 +136,7 @@ function PageSection({
   projectId,
   ask,
   names,
+  lone,
   onAnnotate,
   onResolved,
   loadSource,
@@ -152,6 +149,7 @@ function PageSection({
   projectId: string | null
   ask: ChangeAsk
   names: { newer: string | null; older: string | null }
+  lone: boolean
   onAnnotate: (change: ChangeView) => void
   onResolved: (number: number) => void
   loadSource: SourceLoader
@@ -162,7 +160,7 @@ function PageSection({
   if (page.changes.length === 0 && page.comparison.leftOut === 0) return null
   return (
     <section className="flex flex-col gap-1" data-testid="change-list-page" data-page={page.page}>
-      <h4 className="text-muted-foreground text-xs font-medium">{t('list.page', { page: page.page })}</h4>
+      {!lone && <h4 className="text-muted-foreground text-xs font-medium">{t('list.page', { page: page.page })}</h4>}
       <ul className="flex flex-col">
         {page.changes.map((change) => (
           <ChangeRow
@@ -239,10 +237,24 @@ function ChangeRow({
         <span aria-hidden className="text-muted-foreground shrink-0" data-testid="change-list-triangle">
           {t('mark.short')}
         </span>
-        <span className="text-foreground min-w-0 flex-1">{change.words}</span>
+        <span className="min-w-0 flex-1">
+          <span className="text-foreground block">{change.words}</span>
+          {unassessed(change) && (
+            <span className="text-muted-foreground block text-xs" data-testid="change-list-by-rule">
+              {t('list.fromDrawing')}
+            </span>
+          )}
+        </span>
         {change.guard === 'fire_rating' && (
           <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
         )}
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            'text-muted-foreground size-4 shrink-0 self-center transition-transform duration-quick ease-out motion-reduce:transition-none',
+            opened && 'rotate-90'
+          )}
+        />
       </button>
       {opened && children(() => buttonRef.current?.focus({ preventScroll: true }))}
     </li>

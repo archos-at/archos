@@ -33,7 +33,7 @@ export const changeRow = (id: string, fields: Partial<ChangeView> = {}): ChangeV
   foundAt: 0,
   kind: 'changed',
   guard: null,
-  area: 'Bad',
+  area: null,
   words: 'Tür 80 → 90 cm',
   wordsBy: 'rule',
   newerBox: { x: 0.4, y: 0.3, w: 0.05, h: 0.04 },

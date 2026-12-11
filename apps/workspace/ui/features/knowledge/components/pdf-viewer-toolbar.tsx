@@ -172,7 +172,10 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 className={cn('text-foreground', TOOLBAR_WORD)}
               >
                 <Shrink aria-hidden />
-                {percent}
+                {t('viewer.fitWord')}
+                <span className="text-muted-foreground tabular-nums" data-testid="pdf-fit-percent">
+                  {percent}
+                </span>
               </ToolbarTextButton>
             )}
           </FloatingToolbar>
