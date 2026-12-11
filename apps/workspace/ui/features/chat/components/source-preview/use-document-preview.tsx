@@ -6,6 +6,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { openAtLocus, type CitationLocus, type CitationRef } from '../../lib/citations'
+import { showCitedInView } from '../../lib/viewer-actions'
 import {
   RENDITION_PENDING_NOTICE_MS,
   asDownloadTarget,
@@ -17,7 +18,7 @@ import {
 import { useCitationDownload } from './use-citation-download'
 import { CitationDocumentDialog } from './citation-document-dialog'
 
-export type PreviewOutcome = 'opened' | 'downloaded' | 'failed'
+export type PreviewOutcome = 'opened' | 'inView' | 'downloaded' | 'failed'
 
 export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRef) => {
   const t = useTranslations(chatCopy)
@@ -38,13 +39,27 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
   const { download } = useCitationDownload(asDownloadTarget(target))
 
   const openPreview = async (locus?: CitationLocus): Promise<PreviewOutcome> => {
-    if (locus && citation) setActiveLocus(openAtLocus(citation.document, locus))
-    else if (locus) setActiveLocus(locus)
+    const shown = locus && citation ? openAtLocus(citation.document, locus) : (locus ?? activeLocus)
+    if (locus) setActiveLocus(shown)
     if (target.document.type === 'base') {
       setIsOpen(true)
       return 'opened'
     }
     setIsResolving(true)
+    if (target.document.shelf !== 'session') {
+      const regions = shown?.regions
+      const inView = await showCitedInView({
+        documentId: target.document.id,
+        documentName: target.document.filename,
+        page: shown?.page ?? target.page,
+        passage: regions?.length ? null : (shown?.snippet ?? target.snippet),
+        box: regions?.[0]?.box ?? null,
+      })
+      if (inView.outcome === 'shown') {
+        setIsResolving(false)
+        return 'inView'
+      }
+    }
     let pendingToast: string | number | undefined
     const pendingTimer = rendition
       ? setTimeout(() => {

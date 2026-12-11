@@ -91,6 +91,18 @@ export function placeFileUrl(place: PagePlace): string | null {
   return revisionId ? `/api/documents/${id}/file?versionId=${encodeURIComponent(revisionId)}` : `/api/documents/${id}/file`
 }
 
+export interface CitedPlace {
+  documentId: string
+  documentName: string
+  page: number
+  box: [number, number, number, number] | null
+}
+
+export function citedPlaceOf(place: PagePlace): CitedPlace | null {
+  if (place.document.shelf !== 'stored' || !place.document.id || place.revisionId) return null
+  return { documentId: place.document.id, documentName: place.document.name, page: place.page, box: placeBox(place) }
+}
+
 export function placePreviewUrl(place: PagePlace): string | null {
   if (place.document.shelf !== 'stored' || !place.document.id) return null
   return `/api/documents/${encodeURIComponent(place.document.id)}/preview`

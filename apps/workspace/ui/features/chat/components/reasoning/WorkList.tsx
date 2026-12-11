@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { PagePlaceDialog, type PagePlace } from '@/features/knowledge/page-clip'
+import { PagePlaceDialog, useOpenPlace, type PagePlace } from '@/features/knowledge/page-clip'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
@@ -147,7 +147,6 @@ export const WorkRowView: FC<{
 }> = ({ row, compact = false, linking, eager }) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
-  const [open, setOpen] = useState(false)
   const { action } = row
   const measured = useMemo(() => measureStepPlace(action), [action])
   const Icon = VERB_ICONS[action.verb]
@@ -164,6 +163,7 @@ export const WorkRowView: FC<{
   const linkable =
     Boolean(linking) && row.callIds.some((id) => (linking?.carded ? linking.carded.has(id) : true))
   const place = linkable ? null : (measured?.place ?? placeOfAction(action))
+  const opening = useOpenPlace(place, { drawsOwn: Boolean(measured) })
   const pressed = linkable && linking ? isLinked(linking.selection, row.callIds) : false
   const times = row.fold ? t('thinking.work.times', { count: row.fold.count }) : ''
 
@@ -250,16 +250,16 @@ export const WorkRowView: FC<{
             type="button"
             data-testid="work-row-open"
             aria-label={t('thinking.work.open', { target: sentence })}
-            onClick={() => setOpen(true)}
+            onClick={opening.open}
             className={interactive}
           >
             {body}
           </button>
-          {open && (
+          {opening.dialogOpen && (
             <PagePlaceDialog
               place={place}
-              open={open}
-              onOpenChange={setOpen}
+              open={opening.dialogOpen}
+              onOpenChange={opening.setDialogOpen}
               zoomToRegion={Boolean(measured)}
               overlay={
                 measured ? (
