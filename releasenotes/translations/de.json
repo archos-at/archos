@@ -732,6 +732,10 @@
     "de": "Eine Folgeanweisung wie „kürze Punkt 3“ ändert das Dokument direkt, statt eine zweite Version zu erstellen, sodass Sie im Gespräch an einem Entwurf weiterarbeiten, statt immer mehr nahezu identische Kopien anzuhäufen."
   },
   {
+    "en": "A follow-up question about a plan letters the places it names on the pages ARCHOS looked at earlier in the conversation, on the open plan even when another document has the same file name. A letter that stands on no page reads as plain text, no longer as a place drawn on the plan.",
+    "de": "Eine Nachfrage zu einem Plan markiert die genannten Orte auf den zuvor im Gespräch von ARCHOS betrachteten Seiten des geöffneten Plans – auch wenn ein anderes Dokument denselben Dateinamen hat. Ein Buchstabe, der keiner Seite zugeordnet ist, wird als einfacher Text angezeigt und nicht mehr als auf dem Plan eingezeichneter Ort."
+  },
+  {
     "en": "A follow-up question now builds on the earlier question and answer, also after an answer that read long passages, in the chat and when another agent asks Piloti.",
     "de": "Eine Folgefrage baut jetzt auf der vorherigen Frage und Antwort auf – auch nach einer Antwort, bei der lange Passagen gelesen wurden, sowohl im Chat als auch, wenn ein anderer Agent Piloti fragt."
   },
@@ -762,6 +766,10 @@
   {
     "en": "A law looked up in its current consolidated version is no longer labelled with the date of an older version of the paragraph.",
     "de": "Ein Gesetz, das in seiner aktuellen konsolidierten Fassung abgerufen wird, ist nicht mehr mit dem Datum einer älteren Fassung des Paragraphen gekennzeichnet."
+  },
+  {
+    "en": "A letter in an answer that ARCHOS read on another Fassung than the one on screen opens that Fassung at its place, instead of doing nothing.",
+    "de": "Ein Buchstabe in einer Antwort, die ARCHOS in einer anderen Fassung als der angezeigten gelesen hat, öffnet diese Fassung an der entsprechenden Stelle, statt nichts zu tun."
   },
   {
     "en": "A licensed standard your office holds but has not cleared for AI processing is now named in answers as held and not read, so the answer says why it cannot quote it instead of leaving it out.",
@@ -1390,6 +1398,10 @@
   {
     "en": "A source from another project is now labelled as a precedent, with the project's status and Bundesland, and an answer that uses one keeps apart what applies, how the office usually does it, and where it was done before, saying when the rules or the Land differ.",
     "de": "Eine Quelle aus einem anderen Projekt ist jetzt als Präzedenzfall gekennzeichnet und enthält den Projektstatus sowie das Bundesland. Verwendet eine Antwort einen solchen Präzedenzfall, unterscheidet sie zwischen den geltenden Vorgaben, der üblichen Vorgehensweise des Büros und dem Projekt, in dem etwas bereits umgesetzt wurde, und weist darauf hin, wenn sich Vorschriften oder Bundesland unterscheiden."
+  },
+  {
+    "en": "A source of an answer opens at the places it cites on the plan and marks each of them also after the conversation is reopened, for answers given from this release on.",
+    "de": "Eine Antwortquelle öffnet den Plan an den zitierten Stellen und markiert diese auch nach erneutem Öffnen der Unterhaltung – bei Antworten ab diesem Release."
   },
   {
     "en": "A source of an answer that is a project document now opens in the document itself, at the cited page and place, beside the conversation instead of in a separate viewer. Law texts of the base knowledge still open in their reader.",
@@ -7784,6 +7796,10 @@
     "de": "„ARCHOS fragen“ oberhalb eines Dokuments öffnet einen eigenen Chat dazu neben dem Plan, sodass alle Fragen zu diesem Dokument an einem Ort bleiben."
   },
   {
+    "en": "„ARCHOS fragen“ from a document stays in the new conversation it opens, instead of jumping back to the conversation that was open before.",
+    "de": "„ARCHOS fragen“ aus einem Dokument bleibt in der neu geöffneten Konversation, statt zur zuvor geöffneten Konversation zurückzuspringen."
+  },
+  {
     "en": "„Abgleichen“ in Dateien and in the review, and „Mit Raumbuch abgleichen“, are gone, with the checks they started and the findings those checks marked. Comparing a drawing with an older Fassung stays under „Vergleichen mit …“.",
     "de": "„Abgleichen“ in Dateien und in der Prüfansicht sowie „Mit Raumbuch abgleichen“ gibt es nicht mehr, ebenso die damit gestarteten Abgleiche und die Befunde, die sie markiert haben. Eine Zeichnung mit einer älteren Fassung vergleichen Sie weiterhin unter „Vergleichen mit …“."
   },
@@ -7810,6 +7826,10 @@
   {
     "en": "„Als Anmerkung“ beside an answer about a plan opens it there as a draft Anmerkung at the first place it names, its text ready to edit and set, for the office; guests do not see it. Letters and rings stay on the Fassung they were read on, and a draft whose Fassung was replaced meanwhile closes and asks to press „Als Anmerkung“ again.",
     "de": "Mit „Als Anmerkung“ neben einer Antwort zu einem Plan wird diese für das Büro an der zuerst darin genannten Stelle als Entwurf einer Anmerkung geöffnet; der Text kann bearbeitet und platziert werden. Gäste sehen sie nicht. Buchstaben und Kreise bleiben auf der Fassung, auf der sie gelesen wurden. Wird diese Fassung inzwischen ersetzt, wird der Entwurf geschlossen und Sie werden aufgefordert, erneut auf „Als Anmerkung“ zu klicken."
+  },
+  {
+    "en": "„Als Anmerkung“ on an answer about a plan names the plan among its sources again, also on an answer given before this release, and drops a source number whose source it leaves out.",
+    "de": "„Als Anmerkung“ nennt eine Antwort zu einem Plan den Plan erneut als Quelle – auch bei Antworten, die vor diesem Release gegeben wurden – und lässt die Nummer einer ausgelassenen Quelle weg."
   },
   {
     "en": "„Als PDF herunterladen“ also gives the PDF of a Word, Excel or PowerPoint file.",
@@ -7874,6 +7894,10 @@
   {
     "en": "„Neuer Chat“ now always opens an empty chat. Before, it could reopen your last chat instead, and after that pressing it again did nothing.",
     "de": "„Neuer Chat“ öffnet jetzt immer einen leeren Chat. Zuvor konnte sich stattdessen Ihr letzter Chat erneut öffnen, und ein weiterer Klick auf „Neuer Chat“ bewirkte nichts."
+  },
+  {
+    "en": "„Neuer Chat“ pressed while a linked conversation is still loading keeps the new chat, instead of reopening the most recent one.",
+    "de": "Wenn Sie „Neuer Chat“ drücken, während eine verknüpfte Unterhaltung noch lädt, bleibt der neue Chat geöffnet, statt die zuletzt verwendete Unterhaltung erneut zu öffnen."
   },
   {
     "en": "„Neuer Chat“ starts a new chat every time. A second press on the same page did nothing and left the address showing the old chat.",
