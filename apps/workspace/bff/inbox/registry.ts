@@ -233,6 +233,22 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     email: IN_APP_ONLY,
     push: { category: 'office', urgency: 'low' },
   },
+  'document.fire_rating_changed': {
+    actionable: false,
+    grouping: 'per-anchor',
+    retentionDays: 60,
+    gate: 'operational',
+    email: { send: 'if-unread', afterMinutes: 60 },
+    push: { category: 'office', urgency: 'normal' },
+  },
+  'annotation.looks_done': {
+    actionable: false,
+    grouping: 'per-anchor',
+    retentionDays: 60,
+    gate: 'operational',
+    email: { send: 'if-unread', afterMinutes: 60 },
+    push: { category: 'activity', urgency: 'low' },
+  },
   'agent.intake_ready': {
     actionable: true,
     grouping: 'per-anchor',

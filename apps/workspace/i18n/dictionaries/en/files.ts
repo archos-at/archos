@@ -2138,6 +2138,7 @@ export const files = {
           too_different: '{count} % of the sheet changed: too much to tell a change from a new drawing.',
           points_apart: 'The two points are too close together. Pick two grid intersections far apart.',
           unreadable: 'This page could not be read on one of the two revisions.',
+          too_heavy: 'This page holds too much to compare in time.',
         },
         align: 'Align by two grid points',
         explain: 'Pick the same two grid intersections on both revisions. Until then no change is listed and no pin is placed.',

@@ -88,10 +88,13 @@ const COMPARISON: ComparisonView = {
   comparedAt: day(-2),
   olderDocumentId: FILE.id,
   olderVersionId: 'v3',
+  olderPage: 1,
+  declared: null,
 }
 
 const CHANGES: RevisionChangesResponse = {
   comparisons: [COMPARISON],
+  changes: [],
   answers: [
     { annotationId: 'ann-1', state: 'changed_here', placed: null },
     { annotationId: 'ann-5', state: 'changed_here', placed: null },

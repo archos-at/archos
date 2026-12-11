@@ -280,7 +280,7 @@ def page_marks(pdf: bytes, page: int) -> list[Mark]:
         document.close()
 
 
-def _was_there(mark: Mark, before: list[tuple[str, tuple[float, float]]]) -> bool:
+def was_there(mark: Mark, before: list[tuple[str, tuple[float, float]]]) -> bool:
     name, (x, y, _, _) = mark
     return any(
         kind == name and abs(px - x) < SAME_PLACE_SHARE and abs(py - y) < SAME_PLACE_SHARE for kind, (px, py) in before
@@ -290,7 +290,7 @@ def _was_there(mark: Mark, before: list[tuple[str, tuple[float, float]]]) -> boo
 def new_marks(older_pdf: bytes, newer_pdf: bytes, page: int, matrix: list[float]) -> list[dict[str, Any]]:
     a, b, c, d, e, f = matrix
     before = [(name, (a * x + c * y + e, b * x + d * y + f)) for name, (x, y, _, _) in page_marks(older_pdf, page)]
-    added = [mark for mark in page_marks(newer_pdf, page) if not _was_there(mark, before)]
+    added = [mark for mark in page_marks(newer_pdf, page) if not was_there(mark, before)]
     return [
         {
             "page": page,
