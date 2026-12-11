@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from agent.cards.look_card import LookCard
+from agent.drawings.sheet_count import MAX_LISTED
 from agent.drawings.sheet_count import Count
 from agent.tools.look.cards import place_answer_places
 from agent.tools.look.counts import note_count
@@ -153,5 +154,22 @@ def test_a_count_that_listed_fewer_places_than_it_found_says_only_those_are_ring
     listed = tuple((0.001 * i, 0.5, 0.001, 0.001) for i in range(200))
     said = note_count(PLAN_ID, "EG_Elektro.pdf", Count(1, None, listed, 250, looked_for="Steckdose"))
 
-    assert said.startswith("200 of the 250 places found are ringed")
+    assert said.startswith("Only some of the places found are ringed")
     assert "Every place" not in said
+
+
+def test_a_count_whose_places_to_check_were_cut_says_only_some_are_ringed(registry):
+    unsure = tuple((0.001 * i, 0.7, 0.001, 0.001) for i in range(MAX_LISTED))
+    said = note_count(
+        PLAN_ID, "EG_Elektro.pdf", Count(1, None, SOCKETS.boxes, 2, unsure=unsure, looked_for="Steckdose")
+    )
+
+    assert said.startswith("Only some of the places found are ringed")
+
+
+def test_a_count_with_the_symbol_pointed_at_names_no_number_it_cannot_vouch_for(registry):
+    said = note_count(
+        PLAN_ID, "EG_Elektro.pdf", Count(1, (0.9, 0.9, 0.01, 0.01), SOCKETS.boxes, 3, looked_for="Steckdose")
+    )
+
+    assert not any(ch.isdigit() for ch in said)

@@ -9,6 +9,7 @@ from agent.cards.look_card import MAX_COUNT_RINGS
 from agent.cards.look_card import MAX_LOOK_COUNTS
 from agent.cards.models import answer_card_adapter
 from agent.cards.registry import get_card_registry
+from agent.drawings.sheet_count import MAX_LISTED
 from agent.drawings.sheet_count import Count
 
 from .cards import CARD_TYPE
@@ -24,15 +25,15 @@ RINGED = (
     "there is no need to highlight them."
 )
 PARTLY_RINGED = (
-    "{kept} of the {found} places found are ringed on the plan, dashed where it is to check, once the answer "
+    "Only some of the places found are ringed on the plan, dashed where it is to check, once the answer "
     "states the number; the others are not marked, so say that only some are ringed."
 )
 
 
 def _ringed(found: Count, kept: int) -> str:
     listed = len(found.boxes) + len(found.unsure)
-    every = len(found.boxes) >= found.total and kept == listed
-    return RINGED if every else PARTLY_RINGED.format(kept=kept, found=found.total + len(found.unsure))
+    every = len(found.boxes) >= found.total and len(found.unsure) < MAX_LISTED and kept == listed
+    return RINGED if every else PARTLY_RINGED
 
 
 def _room_for(registry: Any, document: dict[str, Any], count: dict[str, Any]) -> bool:

@@ -96,12 +96,39 @@ describe('an answer held for the plan', () => {
     expect(pointing.setDraft).toHaveBeenCalledWith(expect.objectContaining({ body: 'Die Tür bei (A) ist zu schmal.', answer: ANSWER }))
   })
 
+  it('lets a draft with its own text, a change annotated from the list, stand instead, and lets the answer go', () => {
+    useHeldAnswerDraft.setState({ held: held() })
+    const pointing = reviewWith('point')
+    const hook = mount(pointing)
+    const change = { page: 1, shape: 'region' as const, x: 0.1, y: 0.1, w: 0.2, h: 0.2, body: 'Tür verschoben' }
+
+    act(() => hook.result.current.setDraft(change))
+
+    expect(pointing.setDraft).toHaveBeenCalledWith(change)
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+  })
+
   it('is let go when the person puts the point tool down', () => {
     useHeldAnswerDraft.setState({ held: held() })
     const hook = mount(reviewWith('select'))
     hook.rerender({ review: reviewWith('point') })
     hook.rerender({ review: reviewWith('select') })
     expect(useHeldAnswerDraft.getState().held).toBeNull()
+  })
+
+  it('keeps the next answer while the view goes back to the current Fassung, after one was placed by a click', () => {
+    useHeldAnswerDraft.setState({ held: held() })
+    const hook = mount(reviewWith('select'))
+    hook.rerender({ review: reviewWith('point') })
+    act(() => hook.result.current.setDraft({ page: 1, shape: 'point', x: 0.4, y: 0.5, w: null, h: null }))
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+
+    const older = { isCurrent: false, backToCurrent: vi.fn() }
+    hook.rerender({ review: reviewWith('select', { revisions: older } as unknown as Partial<DocumentReview>) })
+    act(() => useHeldAnswerDraft.setState({ held: held({ key: 2, answer: { ...ANSWER, messageId: 'msg-2' } }) }))
+
+    expect(older.backToCurrent).toHaveBeenCalled()
+    expect(useHeldAnswerDraft.getState().held?.key).toBe(2)
   })
 
   it('is let go on a plan the person may not annotate', () => {

@@ -10,7 +10,7 @@ import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevis
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
 import { at, box } from '../../lib/review-overlay-geometry'
-import type { PlanFocus } from './use-plan-marks'
+import type { PlanFocus, PlanMarks } from './use-plan-marks'
 
 const RING_PAD = 0.35
 const RING_MIN = 0.012
@@ -62,7 +62,7 @@ export function usePlanRevision(
 
 export interface PlanAnswerOptions {
   enabled: boolean
-  look: (focus: PlanFocus) => void
+  look: PlanMarks['look']
   /** The revision on screen; null where there is none to tell, REVISIONS_LOADING until the list is known. */
   revision: PlanRevision | null | typeof REVISIONS_LOADING
   targeted: boolean
@@ -94,14 +94,16 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
       (lettered.documentId === null || lettered.documentId === documentId)
     if (held || byLetter) return
     const focus = answerFocus(current, `answer:${key}`)
-    if (focus) look(focus)
+    if (focus) look(focus, focus.key)
   }, [shownId, documentId, look])
   useEffect(() => {
     const { answer: current } = latest.current
     if (!pointed || pointed.from !== 'text' || current?.messageId !== pointed.messageId) return
     if (pointed.documentId !== null && pointed.documentId !== documentId) return
     const place = current.places.find((entry) => entry.letter === pointed.letter)
-    if (place) look(fitOn(place.page, [place.box], `letter:${pointed.key}`))
+    if (!place) return
+    const focus = fitOn(place.page, [place.box], `letter:${pointed.key}`)
+    look(focus, focus.key)
   }, [pointed, shownId, documentId, look])
   return answer
 }

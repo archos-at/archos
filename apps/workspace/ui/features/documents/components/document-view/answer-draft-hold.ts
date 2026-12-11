@@ -57,16 +57,16 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
   }, [held, load, writable, isCurrent, backToCurrent, ownDraftOpen, setDraft, setTool, t])
 
   useEffect(() => {
-    if (!waitsForClick) return
+    if (!waitsForClick || armed.current !== held?.key) return
     if (tool === 'point') pointing.current = true
     else if (pointing.current) dropHeldAnswerDraft()
-  }, [waitsForClick, tool])
+  }, [waitsForClick, tool, held])
 
   const placeHeld = useCallback(
     (next: ReviewDraft | null) => {
       if (!next || !held || !waitsForClick || next.answer || next.viewpoint) return setDraft(next)
       dropHeldAnswerDraft()
-      setDraft({ ...next, body: held.body, answer: held.answer })
+      setDraft(next.body?.trim() ? next : { ...next, body: held.body, answer: held.answer })
     },
     [held, waitsForClick, setDraft]
   )

@@ -13,12 +13,7 @@ import {
 } from '@/lib/annotations/client'
 import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
-  isForReader,
   isGhostMark,
-  isLive,
-  isMeasurement,
-  isOpenItem,
-  isProposedItem,
   type PersonKind,
   type AnnotationView,
   type MarkMention,
@@ -34,6 +29,7 @@ import { inboxClient, type InboxClient } from '@/lib/inbox/client'
 import { ARCHIVE_UNDO_MS, useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
 import { askFrameOn } from '@/features/chat/ask-frame'
+import { reviewCounts } from '../lib/review-counts'
 import { reviewFocusOf } from '../lib/review-focus'
 import { rebased, type HeldDecision } from '../lib/held-decision'
 import type { CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool } from '../lib/review-types'
@@ -72,9 +68,12 @@ export function useDocumentReview(
     revision,
     inbox = inboxClient,
     askOnCanvas = true,
+    changeItems = true,
   }: {
     enabled: boolean
     askOnCanvas?: boolean
+    /** False where the change list and its marks show what a Fassung changed, so its items of kind change leave the pins, the list and the counts. */
+    changeItems?: boolean
     transport?: RoomTransport
     inbox?: InboxClient
     piloti?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
@@ -291,7 +290,7 @@ export function useDocumentReview(
   )
 
   const shownLoad = meeting.settling && load === 'ready' ? 'loading' : load
-  const everyAnnotation = useMemo(
+  const decided = useMemo(
     () =>
       meeting.settling
         ? NO_MARKS
@@ -302,6 +301,10 @@ export function useDocumentReview(
               return decision ? { ...annotation, status: decision.status } : annotation
             }),
     [meeting.settling, stored, held]
+  )
+  const everyAnnotation = useMemo(
+    () => (changeItems ? decided : decided.filter((annotation) => annotation.kind !== 'change')),
+    [decided, changeItems]
   )
   const annotations = useMemo(
     () => revisions.items(meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
@@ -401,6 +404,31 @@ export function useDocumentReview(
     [documentId, guard, write, replace, fetchList, fetchCarried]
   )
 
+  const undoCarries = useCallback(
+    async (marks: ReadonlyArray<Pick<AnnotationView, 'id' | 'documentId'>>) => {
+      const outcomes = await inPool(marks, CARRY_AT_ONCE, async (annotation) => {
+        try {
+          return { after: await updateAnnotation(annotation.documentId, annotation.id, { undoCarry: true }, write), error: null }
+        } catch (error) {
+          return { after: null, error }
+        }
+      })
+      let crossed = false
+      let conflict = false
+      for (const { after, error } of outcomes) {
+        if (error instanceof AnnotationRequestError && error.status === 409) conflict = true
+        if (!after) continue
+        if (after.documentId === documentId) replace(after, documentId)
+        else crossed = true
+      }
+      if (conflict) setNotice('conflict')
+      if (crossed || conflict) await Promise.all([fetchList().catch(() => undefined), fetchCarried()])
+      const failed = outcomes.filter((outcome) => outcome.after === null).length
+      return { undone: outcomes.length - failed, failed }
+    },
+    [documentId, write, replace, fetchList, fetchCarried]
+  )
+
   const resolveCarried = useCallback(
     async (annotation: Pick<AnnotationView, 'id' | 'documentId' | 'status'>) => {
       try {
@@ -445,14 +473,10 @@ export function useDocumentReview(
     [documentId, write, replace, fetchList, fetchCarried]
   )
 
-  const counts = useMemo(
-    () => ({
-      open: annotations.filter(isOpenItem).length,
-      proposed: annotations.filter(isProposedItem).length,
-      closed: annotations.filter((annotation) => !isLive(annotation) && !isMeasurement(annotation)).length,
-      forYou: annotations.filter((annotation) => isOpenItem(annotation) && isForReader(annotation, me)).length,
-    }),
-    [annotations, me]
+  const counts = useMemo(() => reviewCounts(annotations, me), [annotations, me])
+  const tallied = useMemo(
+    () => (changeItems ? counts : reviewCounts(revisions.items(decided), me)),
+    [changeItems, counts, revisions, decided, me]
   )
 
   const balls = useMemo(
@@ -511,6 +535,7 @@ export function useDocumentReview(
       annotations,
       listed,
       counts,
+      tallied,
       canAnnotate: canAnnotate && revisions.isCurrent,
       canMeasure,
       writable: canAnnotate,
@@ -555,6 +580,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
+      undoCarries,
       carryAll,
       resolveCarried,
       unread,
@@ -569,6 +595,7 @@ export function useDocumentReview(
       annotations,
       listed,
       counts,
+      tallied,
       canAnnotate,
       canMeasure,
       revisions,
@@ -610,6 +637,7 @@ export function useDocumentReview(
       carried,
       retryCarried,
       carry,
+      undoCarries,
       carryAll,
       resolveCarried,
       unread,

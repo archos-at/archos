@@ -84,7 +84,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
         LETTER_CHIP,
         'cursor-pointer transition-colors duration-quick ease-out motion-reduce:transition-none',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-        'pointer-coarse:size-6',
+        'pointer-coarse:size-[1.625rem]',
         lit ? 'bg-foreground text-background border-foreground' : 'text-foreground hover:bg-hover'
       )}
     >

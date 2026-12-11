@@ -6,6 +6,9 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { SimilarPassagesRequest } from '@/lib/similar-passages/types'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isLive, type MarkTally } from '@/lib/annotations/types'
+import { capturePosthog } from '@/lib/analytics/posthog'
+import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
+import type { RevisionQuestionOutcome } from '../../lib/revision-question-client'
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
@@ -20,6 +23,8 @@ import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
 import { usePlanCalibration } from './plan-layer'
 import { usePlanMarks, type PlanTool } from './use-plan-marks'
+import { usePlanChanges } from './use-plan-changes'
+import { useRevisionQuestion } from './link-question-line'
 import { usePlanRooms } from './use-plan-rooms'
 import { useVisualDetails } from '../../hooks/use-visual-details'
 import { useRoomCompany } from '../review/document-review'
@@ -167,6 +172,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     enabled: reviewEnabled,
     viewerUserId,
     revision: reviewRevision,
+    changeItems: false,
     piloti: {
       projectId: scope === 'officeShelf' ? null : projectId,
       fileName: file.filename,
@@ -178,7 +184,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const shownMarks = file.marks ?? null
   useEffect(() => {
     if (!reviewEnabled || review.load !== 'ready' || !onMarksChanged) return
-    const { open, proposed, forYou } = review.counts
+    const { open, proposed, forYou } = review.tallied
     const tally: MarkTally | null = open + proposed > 0 ? { open, proposed, forYou } : null
     const same =
       tally === null
@@ -188,7 +194,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
           shownMarks.proposed === tally.proposed &&
           shownMarks.forYou === tally.forYou
     if (!same) onMarksChanged(file.id, tally)
-  }, [reviewEnabled, review.load, review.counts, shownMarks, onMarksChanged, file.id])
+  }, [reviewEnabled, review.load, review.tallied, shownMarks, onMarksChanged, file.id])
   const narrow = layout.width === 'narrow'
   const calibration = usePlanCalibration(review)
   const plan = usePlanMarks({
@@ -272,6 +278,49 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     touch: layout.device !== 'pointer',
     measures: measuresOn(layout.device),
   })
+  const { select: selectMark } = review
+  const { select: selectRoom, selected: roomShown } = rooms
+  const makeRoomForChanges = useCallback(() => {
+    setDetailsOpen(false)
+    if (!narrow) return
+    selectMark(null)
+    selectRoom(null)
+  }, [narrow, selectMark, selectRoom, setDetailsOpen])
+  const changes = usePlanChanges({
+    documentId: file.id,
+    review,
+    look: plan.look,
+    linkedMark: plan.linkedMark,
+    replaced: replacedBy !== null,
+    beforeOpen: makeRoomForChanges,
+  })
+  const { close: closeChanges, stepBack: changesStepBack } = changes
+  useEffect(() => {
+    if (detailsOpen) closeChanges()
+  }, [detailsOpen, closeChanges])
+  const { awaitComparison } = review.revisionChanges
+  const answered = useCallback(
+    (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome, stillShown: boolean) => {
+      for (const { id, revision } of outcome.revisions) onRevisionChanged?.(id, revision)
+      if (answer === 'yes' && stillShown) awaitComparison()
+    },
+    [awaitComparison, onRevisionChanged]
+  )
+  const linkQuestion = useRevisionQuestion({
+    documentId: file.id,
+    enabled: reviewEnabled && review.load === 'ready' && review.canAnnotate,
+    onAnswered: answered,
+  })
+  const { setDraft: placeDraft } = review
+  const annotateChange = useCallback(
+    (change: ChangeView) => {
+      closeChanges()
+      const box = change.newerBox
+      placeDraft({ page: change.page, shape: 'region', x: box.x, y: box.y, w: box.w, h: box.h, body: change.words })
+      capturePosthog('revision_change_annotated', { document_id: file.id, guard: change.guard ?? 'none', kind: change.kind })
+    },
+    [closeChanges, file.id, placeDraft]
+  )
   const { arm, bring, inHand, stepBack: planStepBack } = plan
   const { stepBack: frameStepBack, dropHeld } = frame
   const { stepBack: modelStepBack, openTool } = model
@@ -283,11 +332,13 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       else setDetailsOpen(false)
       return true
     }
+    if (narrow && changesStepBack()) return true
     if (isModel ? modelStepBack() : frameStepBack() || planStepBack() || roomsStepBack() || dropHeld()) return true
+    if (changesStepBack()) return true
     if (!detailsOpen) return false
     setDetailsOpen(false)
     return true
-  }, [calibration.setting, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
+  }, [calibration.setting, changesStepBack, closeDetails, detailsOpen, dropHeld, focusInDetails, frameStepBack, isModel, modelStepBack, narrow, planStepBack, roomsStepBack, setDetailsOpen])
   const openModelTool = useCallback(
     (tool: ModelTool) => {
       if (narrow) setDetailsOpen(false)
@@ -299,6 +350,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useEffect(() => {
     if (narrow && (cardDraft || cardMark)) setDetailsOpen(false)
   }, [narrow, cardDraft, cardMark, setDetailsOpen])
+  useEffect(() => {
+    if (narrow && (cardDraft || cardMark || roomShown)) closeChanges()
+  }, [narrow, cardDraft, cardMark, roomShown, closeChanges])
   const showMark = useCallback(
     (annotationId: string) => {
       if (narrow) setDetailsOpen(false)
@@ -482,6 +536,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     review,
     calibration,
     plan,
+    changes,
+    annotateChange,
+    linkQuestion,
     rooms,
     frame,
     answer,

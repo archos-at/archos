@@ -239,7 +239,7 @@ when it was published, not from when its draft was uploaded (`currentFrom` of
 place, since the selected place needs no mark; the agent then keeps the frame
 on the look card as an `answer` place without a letter (`place_answer_places`).
 The sources name only the document itself, building law and the web: an
-Anmerkung is read by everyone who may open the document, and another of the
+Anmerkung is read by everyone in the office who may open the document, and another of the
 office's documents the answer cited may be one some of them cannot open. The
 draft also says `canSet` (the person may write the document) and `alreadySet`
 (the Anmerkung the answer already is there). `answer-annotation-create` sets it
@@ -794,7 +794,9 @@ the draft the next click places. A draft the person is writing there, one
 with text in it (the DraftCard reports what is typed, `draft-written.ts`), is
 kept against both presses, and a toast asks to place or discard it first; an
 untouched empty one is replaced. With the point tool already in hand, a
-press for an answer with no place waits for the next click again. An answer's own draft counts once its text
+press for an answer with no place waits for the next click again; a draft that
+brings its own text meanwhile (a change annotated from the change list) is
+placed as it is, and the answer is let go. An answer's own draft counts once its text
 differs from the answer's, unless the press is for that same answer, which
 opens it afresh. A held draft or a selection waiting for its plan is let go
 when that plan's review cannot be read or the view closes (`useLetGoWithTheView`,

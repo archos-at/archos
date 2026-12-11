@@ -359,7 +359,7 @@ describe(':place in an answer about a plan', () => {
       </AnswerDataProvider>
     )
     const chip = screen.getByRole('button', { name: 'Show place A in the document' })
-    expect(chip.className).toContain('pointer-coarse:size-6')
+    expect(chip.className).toContain('pointer-coarse:size-[1.625rem]')
     expect(chip.className).not.toContain('after:-inset')
   })
 
