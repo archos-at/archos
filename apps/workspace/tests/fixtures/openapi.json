@@ -16921,9 +16921,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The room id, from document-rooms-list."
+              "description": "From document-rooms-list."
             },
-            "description": "The room id, from document-rooms-list."
+            "description": "From document-rooms-list."
           },
           {
             "name": "correctionId",
@@ -16944,7 +16944,7 @@
                 "type": "object",
                 "properties": {
                   "expectedRevision": {
-                    "description": "The room’s `revision` as read.",
+                    "description": "The `revision` read.",
                     "type": "integer",
                     "minimum": 1
                   }
@@ -16991,8 +16991,8 @@
     "/api/documents/{id}/rooms/{roomId}": {
       "patch": {
         "operationId": "document-room-update",
-        "summary": "Correct the outline of a room read on a PDF drawing",
-        "description": "Replaces a room’s outline and measures it again; a room changed since `expectedRevision` is refused (409, `room-changed`). Undo with document-room-correction-revert. Returns the room.",
+        "summary": "Correct a room’s outline on a PDF drawing",
+        "description": "Redraws a room’s outline and measures it again; 409 if it changed since `expectedRevision`. Returns the room; undo with document-room-correction-revert.",
         "tags": [
           "review"
         ],
@@ -17013,9 +17013,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The room id, from document-rooms-list."
+              "description": "From document-rooms-list."
             },
-            "description": "The room id, from document-rooms-list."
+            "description": "From document-rooms-list."
           }
         ],
         "requestBody": {
@@ -17046,12 +17046,12 @@
                       "minItems": 2,
                       "maxItems": 2
                     },
-                    "description": "Corners in order, [[x, y], ...] as page shares, origin top left."
+                    "description": "Corners in order as page shares, origin top left."
                   },
                   "expectedRevision": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "The room’s `revision` as read."
+                    "description": "The `revision` read."
                   }
                 },
                 "required": [
@@ -17089,7 +17089,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Correct the outline of a room read on a PDF drawing",
+          "title": "Correct a room’s outline on a PDF drawing",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -17112,21 +17112,21 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id, from a project document listing or workspace-search."
+              "description": "The document id."
             },
-            "description": "The document id, from a project document listing or workspace-search."
+            "description": "The document id."
           },
           {
             "name": "page",
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only this page; every page read so far without it.",
+              "description": "Only this page.",
               "type": "integer",
               "minimum": 1,
               "maximum": 100000
             },
-            "description": "Only this page; every page read so far without it."
+            "description": "Only this page."
           }
         ],
         "responses": {

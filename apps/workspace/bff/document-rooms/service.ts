@@ -2,6 +2,7 @@ import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import { offsetPageOf, pageOfList, type OffsetPage } from '@/lib/api/offset-page'
+import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { FEATURE_FLAGS, isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
@@ -338,7 +339,12 @@ export async function revertCorrection(
   return { room: roomView(after) }
 }
 
-export async function exportRooms(session: AuthorizedSession, documentId: string, input: ExportRoomsQuery): Promise<RoomListFile> {
+export async function exportRooms(
+  session: AuthorizedSession,
+  documentId: string,
+  input: ExportRoomsQuery,
+  request?: Request
+): Promise<RoomListFile> {
   const query = exportRoomsQuerySchema.parse(input)
   const opened = await openForRooms(session, documentId, 'read')
   const [{ pages }, facts] = await Promise.all([listed(session, opened, query.page), roomListFacts(opened.version, opened.reader)])
@@ -347,17 +353,21 @@ export async function exportRooms(session: AuthorizedSession, documentId: string
     throw new ConflictError('No page of this drawing has rooms read yet. Read a page first.', { field: 'page', reason: 'not-read' })
   }
   const file = await roomListFile(opened.doc.filename, { ...facts, pages: read })
+  const rooms = read.reduce((sum, page) => sum + page.rooms.length, 0)
+  await recordAuditEvent({
+    organizationId: session.organizationId,
+    actor: { userId: session.userId, email: session.email },
+    action: 'document.rooms.exported',
+    targetType: 'document',
+    targetId: opened.doc.id,
+    metadata: { format: 'xlsx', pages: read.length, rooms },
+    request,
+  })
   captureServer({
     event: 'report_exported',
     distinctId: session.userId,
     organizationId: session.organizationId,
-    properties: {
-      kind: 'room_list',
-      format: 'xlsx',
-      document_id: opened.doc.id,
-      pages: read.length,
-      rooms: read.reduce((sum, page) => sum + page.rooms.length, 0),
-    },
+    properties: { kind: 'room_list', format: 'xlsx', document_id: opened.doc.id, pages: read.length, rooms },
   })
   return file
 }

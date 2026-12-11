@@ -48,7 +48,7 @@ export type ListRoomsQuery = z.infer<typeof listRoomsQuerySchema>
 
 export const exportRoomsQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).max(100_000).optional().describe('Only this page; every page read so far without it.'),
+    page: z.coerce.number().int().min(1).max(100_000).optional().describe('Only this page.'),
   })
   .strict()
 export type ExportRoomsQuery = z.infer<typeof exportRoomsQuerySchema>
@@ -70,12 +70,12 @@ export const updateRoomRequestSchema = z
       .array(pagePointSchema)
       .min(3)
       .max(MAX_MEASURE_POINTS)
-      .describe('Corners in order, [[x, y], ...] as page shares, origin top left.'),
+      .describe('Corners in order as page shares, origin top left.'),
     expectedRevision: z
       .number()
       .int()
       .min(1)
-      .describe('The room’s `revision` as read.'),
+      .describe('The `revision` read.'),
   })
   .strict()
 export type UpdateRoomRequest = z.infer<typeof updateRoomRequestSchema>
@@ -87,7 +87,7 @@ export const revertCorrectionRequestSchema = z
       .int()
       .min(1)
       .optional()
-      .describe('The room’s `revision` as read.'),
+      .describe('The `revision` read.'),
   })
   .strict()
 export type RevertCorrectionRequest = z.infer<typeof revertCorrectionRequestSchema>

@@ -1284,7 +1284,8 @@ version and kept, and a person's correction is kept beside the reading.
     correction. `document-rooms-keep` stays until the review view reads from these.
   * *Room list* (`bff/document-rooms/export.ts`, `document-rooms-export`). The rooms
     read on the version, or on one page, as an xlsx: storey (from the page map),
-    page, number, name, area with its interval, the stamp as a number and whether the
+    page, number, name, area with its interval, the stamp as a number (dot-grouped
+    thousands too: „1.234,56 m²“ is 1234.56) and whether the
     area shown agrees with it within the stamp's own rounding, the scale, where the
     outline came from (walls, line weights, in doubt, corrected), the version and a
     status. The total sums the areas as shown; balconies, loggias and terraces are
@@ -1294,7 +1295,8 @@ version and kept, and a person's correction is kept beside the reading.
     (409, `not-read`).
   * *Analytics.* `document_rooms_read` once per reading, `document_room_corrected`
     per correction and undo, `report_exported` with `kind: room_list` per export
-    ([the events](../observability/posthog-events.md)).
+    ([the events](../observability/posthog-events.md)). The audit log records each
+    export as `document.rooms.exported`, with the pages and rooms it held.
 * **Not built:** the review view still reads the tape directly; it moves to these
   operations with the rooms panel, and `document-rooms-keep` retires then. The agent's
   `rooms_detected` does not read the stored rooms yet. A correction is not carried to

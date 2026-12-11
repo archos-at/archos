@@ -30,7 +30,7 @@ interface Line {
 const AREA_FORMAT = '0.00'
 const OUTDOOR_USES: ReadonlySet<RoomUse | null> = new Set<RoomUse | null>(['balcony', 'terrace', 'outside'])
 const OUTDOOR_NAME = /balkon|loggia|terrass|balcon|terrace/i
-const PRINTED_AREA = /(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)/i
+const PRINTED_AREA = /(\d{1,3}(?:\.\d{3})+|\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)/i
 const SAME = 1e-9
 
 const round = (value: number) => Math.round(value * 100) / 100
@@ -41,7 +41,7 @@ export function outdoor(room: RoomView): boolean {
 
 function printed(room: RoomView): { value: number; resolution: number } | null {
   const found = room.printedArea ? PRINTED_AREA.exec(room.printedArea) : null
-  return found ? { value: Number(`${found[1]}.${found[2]}`), resolution: 10 ** -found[2].length } : null
+  return found ? { value: Number(`${found[1].replaceAll('.', '')}.${found[2]}`), resolution: 10 ** -found[2].length } : null
 }
 
 const measured = ({ room, page }: Line) => (page.stale ? null : room.measurement)

@@ -15,7 +15,7 @@ const documentParams = z.object({
 })
 
 const roomParams = documentParams.extend({
-  roomId: z.string().describe('The room id, from document-rooms-list.'),
+  roomId: z.string().describe('From document-rooms-list.'),
 })
 
 const correctionParams = roomParams.extend({
@@ -72,10 +72,10 @@ export const documentRoomOperations = [
     name: 'document-room-update',
     feature: FEATURE_FLAGS.drawingMeasure,
     domain: 'review',
-    summary: 'Correct the outline of a room read on a PDF drawing',
+    summary: 'Correct a room’s outline on a PDF drawing',
     description:
-      'Replaces a room’s outline and measures it again; a room changed since `expectedRevision` is refused (409, ' +
-      '`room-changed`). Undo with document-room-correction-revert. Returns the room.',
+      'Redraws a room’s outline and measures it again; 409 if it changed since `expectedRevision`. Returns the room; ' +
+      'undo with document-room-correction-revert.',
     method: 'PATCH',
     path: '/api/documents/[id]/rooms/[roomId]',
     params: roomParams,

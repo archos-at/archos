@@ -118,6 +118,16 @@ describe('the room list', () => {
     ])
   })
 
+  it('reads a stamp with dot-grouped thousands as one number', () => {
+    const hall = room({ printedArea: '1.234,56 m²', measurement: measurement(1234.56) })
+    const plain = room({ printedArea: '120.50 m²', measurement: measurement(120.5) })
+    const rows = roomListRows(list([page([hall, plain])]), de)
+    expect(rows.map((row) => [row[7], row[STAMP_CHECK]])).toEqual([
+      [1234.56, 'stimmt'],
+      [120.5, 'stimmt'],
+    ])
+  })
+
   it('writes the scale in the reader’s locale', () => {
     const odd = room({ measurement: measurement(24.104, { scaleRatio: 101.27 }) })
     expect(roomListRows(list([page([odd])]), de)[0][SCALE]).toBe('1:101,3 bestätigt')

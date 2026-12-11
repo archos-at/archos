@@ -8,7 +8,7 @@ type Params = { id: string }
 
 export const GET = apiRoute<Params>(
   async ({ session, request, params }) => {
-    const file = await exportRooms(session, params.id, parseQuery(request, exportRoomsQuerySchema))
+    const file = await exportRooms(session, params.id, parseQuery(request, exportRoomsQuerySchema), request)
     return new NextResponse(new Uint8Array(file.bytes), {
       status: 200,
       headers: {

@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
+vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn(async () => true) }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
@@ -29,6 +30,7 @@ vi.mock('./repository', () => ({
 
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { ConflictError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
+import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import type { DocumentRoomCorrectionRow, DocumentRoomPageRow, DocumentRoomRow } from '@/lib/db/schema/document-rooms'
@@ -389,7 +391,7 @@ describe('undoing a correction', () => {
 })
 
 describe('exporting the room list', () => {
-  it('lists the pages read, and tells analytics a room list was exported', async () => {
+  it('lists the pages read, and records the export in the audit log and in analytics', async () => {
     vi.mocked(listRoomPages).mockResolvedValue([page(), page({ id: 'page-2', page: 2 })])
     vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room(), correction: null }])
     const file = await exportRooms(session(), DOC_ID, {})
@@ -401,9 +403,16 @@ describe('exporting the room list', () => {
       event: 'report_exported',
       properties: { kind: 'room_list', format: 'xlsx', document_id: DOC_ID, pages: 1, rooms: 1 },
     })
+    expect(vi.mocked(recordAuditEvent).mock.calls[0][0]).toMatchObject({
+      action: 'document.rooms.exported',
+      targetType: 'document',
+      targetId: DOC_ID,
+      metadata: { format: 'xlsx', pages: 1, rooms: 1 },
+    })
   })
 
-  it('refuses while no page has rooms read', async () => {
+  it('refuses while no page has rooms read, and records nothing', async () => {
     await expect(exportRooms(session(), DOC_ID, {})).rejects.toMatchObject({ status: 409, details: { reason: 'not-read' } })
+    expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
