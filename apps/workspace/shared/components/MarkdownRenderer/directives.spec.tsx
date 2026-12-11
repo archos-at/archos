@@ -313,7 +313,7 @@ describe(':place in an answer about a plan', () => {
   it('points at its place on the plan when the answer is about a plan, and lights up when the plan points back', () => {
     const open = vi.fn()
     const letters = (lit: { letter: string; key: number } | null) => (
-      <AnswerDataProvider value={{ places: { lit, open } }}>
+      <AnswerDataProvider value={{ places: { lit, has: () => true, open } }}>
         <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2} und :place[B]{page=1 x=0.4 y=0.2}.'} />
       </AnswerDataProvider>
     )
@@ -331,7 +331,7 @@ describe(':place in an answer about a plan', () => {
     const row = vi.fn()
     render(
       <div onClick={row}>
-        <AnswerDataProvider value={{ places: { lit: null, open } }}>
+        <AnswerDataProvider value={{ places: { lit: null, has: () => true, open } }}>
           <MarkdownRenderer content={'| Stelle | Befund |\n|---|---|\n| :place[A]{page=1 x=0.1 y=0.2} | zu schmal |'} />
         </AnswerDataProvider>
       </div>
@@ -339,5 +339,47 @@ describe(':place in an answer about a plan', () => {
     screen.getByRole('button', { name: 'Show place A in the document' }).click()
     expect(open).toHaveBeenCalledWith('A')
     expect(row).not.toHaveBeenCalled()
+  })
+
+  it('draws a letter no card item places as text, not a press that does nothing', () => {
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, has: (letter) => letter === 'A', open: vi.fn() } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2} und :place[B]{page=1 x=0.4 y=0.2}.'} />
+      </AnswerDataProvider>
+    )
+    expect(screen.getByRole('button', { name: 'Show place A in the document' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show place B in the document' })).toBeNull()
+    expect(screen.getAllByTestId('answer-place')[1]?.tagName).toBe('ABBR')
+  })
+
+  it('grows a letter to its line under a finger instead of overhanging its neighbour', () => {
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, has: () => true, open: vi.fn() } }}>
+        <MarkdownRenderer content={':place[A]{page=1 x=0.1 y=0.2} :place[B]{page=1 x=0.4 y=0.2}'} />
+      </AnswerDataProvider>
+    )
+    const chip = screen.getByRole('button', { name: 'Show place A in the document' })
+    expect(chip.className).toContain('pointer-coarse:size-6')
+    expect(chip.className).not.toContain('after:-inset')
+  })
+
+  it.each([
+    [true, 'auto'],
+    [false, 'smooth'],
+  ])('scrolls to a letter the plan points at, at once when motion is reduced (%s)', (reduced, behavior) => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) => ({ matches: reduced && query.includes('reduce'), media: query }) as unknown as MediaQueryList
+    )
+    const scrolled = vi.fn()
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(scrolled)
+    const letters = (lit: { letter: string; key: number } | null) => (
+      <AnswerDataProvider value={{ places: { lit, has: () => true, open: vi.fn() } }}>
+        <MarkdownRenderer content={'Die Tür :place[A]{page=1 x=0.1 y=0.2}.'} />
+      </AnswerDataProvider>
+    )
+    const { rerender } = render(letters(null))
+    rerender(letters({ letter: 'A', key: 1 }))
+    expect(scrolled).toHaveBeenCalledWith({ block: 'nearest', behavior })
+    vi.restoreAllMocks()
   })
 })

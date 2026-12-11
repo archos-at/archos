@@ -16,7 +16,6 @@ export function usePdfFocusFrame(args: {
   const latest = useRef(args)
   latest.current = args
   const raf = useRef(0)
-  useEffect(() => () => cancelAnimationFrame(raf.current), [])
   const key = args.focus?.box ? `${args.focus.key}` : null
   const { ready } = args
   useEffect(() => {
@@ -32,10 +31,10 @@ export function usePdfFocusFrame(args: {
       frame: { width: frameNode.clientWidth, height: frameNode.clientHeight },
       zoom: zoomRef.current,
       maxZoom: maxZoomRef.current,
+      shrinkToFit: true,
     })
     zoomRef.current = target
     setZoom(target)
-    cancelAnimationFrame(raf.current)
     let frames = 0
     let still = 0
     let width = -1
@@ -49,5 +48,6 @@ export function usePdfFocusFrame(args: {
       if (still < SETTLE_FRAMES && frames < MAX_FRAMES) raf.current = requestAnimationFrame(settle)
     }
     raf.current = requestAnimationFrame(settle)
+    return () => cancelAnimationFrame(raf.current)
   }, [key, ready])
 }

@@ -1,4 +1,4 @@
-import { pointAnswerPlace } from '@/features/chat/answer-on-plan'
+import { pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { openDocumentPeek } from './lib/open-filed-document'
 import { isDocumentShown } from './lib/open-subject-file'
 
@@ -13,7 +13,12 @@ export async function openAnswerPlace(
   { messageId, documentId, letter, projectId }: AnswerPlaceTarget,
   open: typeof openDocumentPeek = openDocumentPeek
 ): Promise<boolean> {
-  pointAnswerPlace(messageId, letter, 'text', documentId)
+  const { picked, pointed } = useAnswerOnPlan.getState()
+  const key = pointAnswerPlace(messageId, letter, 'text', documentId)
   if (isDocumentShown(documentId)) return true
-  return open({ documentId, projectId, source: projectId ? 'project' : 'session' })
+  const stillWanted = () => useAnswerOnPlan.getState().pointed?.key === key
+  const opened = await open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted })
+  if (opened || !stillWanted()) return true
+  useAnswerOnPlan.setState({ picked, pointed })
+  return false
 }

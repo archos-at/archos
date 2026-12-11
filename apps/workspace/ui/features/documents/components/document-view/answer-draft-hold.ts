@@ -35,7 +35,7 @@ export function useAnswerDraftHold(review: DocumentReview, documentId: string): 
   const { isCurrent, backToCurrent } = revisions
   const armed = useRef<number | null>(null)
   const pointing = useRef(false)
-  const waitsForClick = held !== null && held.place === null && armed.current === held.key
+  const waitsForClick = held !== null && held.place === null
   const ownDraftOpen = draftInTheWay(draft, useDraftWritten(documentId), held?.answer.messageId ?? null)
   useLetGoWithTheView(documentId, load)
 

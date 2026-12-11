@@ -2702,7 +2702,7 @@ export const files: typeof en.files = {
     answerDraft: {
       noPlace: 'Die Antwort nennt hier keine Stelle. Klicken Sie zuerst auf die Stelle.',
       noText: 'Die Antwort hat keinen Text zum Setzen. Schreiben Sie, was die Anmerkung sagen soll.',
-      versionChanged: 'Dieses Dokument hat inzwischen eine neuere Fassung. Öffnen Sie sie und setzen Sie die Anmerkung dort.',
+      versionChanged: 'Dieses Dokument hat inzwischen eine neuere Fassung. Drücken Sie „Als Anmerkung“ noch einmal, um die Antwort darauf zu lesen.',
       alreadySet: 'Diese Antwort ist auf diesem Dokument schon eine Anmerkung.',
       draftOpen: 'Hier wird gerade eine andere Anmerkung geschrieben. Setzen oder verwerfen Sie sie, dann „Als Anmerkung“ noch einmal.',
       draftOpenToBring: 'Hier wird gerade eine andere Anmerkung geschrieben. Setzen oder verwerfen Sie sie, dann „Anmerkung {number}“ noch einmal.',

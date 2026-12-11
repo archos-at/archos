@@ -13,6 +13,9 @@ import { DocumentView } from './document-view'
 import { mockFile } from './document-view.fixtures'
 
 const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
+const refused = vi.hoisted(() => ({ reason: 'already_set' }))
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }))
+vi.mock('sonner', async (importOriginal) => ({ ...(await importOriginal<typeof import('sonner')>()), toast }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
@@ -55,6 +58,8 @@ const sent: { path: string; body: unknown }[] = []
 let restoreLayout = () => {}
 beforeEach(() => {
   sent.length = 0
+  refused.reason = 'already_set'
+  toast.mockClear()
   pdf.fail = false
   pdf.pages = [{ items: [] }]
   restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, frameHeight: 1000, intersecting: true })
@@ -62,7 +67,7 @@ beforeEach(() => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (url === ANSWER_PATH && init?.method === 'POST') {
       sent.push({ path: url, body: JSON.parse(String(init.body)) })
-      return json({ error: 'already set', code: 'CONFLICT', details: { reason: 'already_set', annotationId: 'a9', number: 7 } }, 409)
+      return json({ error: 'refused', code: 'CONFLICT', details: { reason: refused.reason, annotationId: 'a9', number: 7 } }, 409)
     }
     if (url.endsWith('/annotations')) return json({ annotations: [], canAnnotate: true, canMeasure: false })
     if (url.split('?')[0]!.endsWith(`/documents/${mockFile.id}/revisions`)) return json({ documentId: mockFile.id, revisions: [ISSUED], nextCursor: null })
@@ -151,6 +156,18 @@ describe('„As annotation": the answer as a draft on its plan', () => {
     expect(await screen.findByText('This answer is already an annotation on this document.')).toBeInTheDocument()
     expect(useHeldAnswerDraft.getState().setOnPlan).toEqual({ 'msg-1:doc-1': { id: 'a9', number: 7 } })
     expect(screen.queryByText('Someone just changed this annotation. You are seeing the current state now.')).toBeNull()
+  })
+
+  it('closes a draft read on a Fassung no longer current, and asks for a fresh press', async () => {
+    refused.reason = 'version_changed'
+    hold({ page: 1, shape: 'region', x: 0.2, y: 0.3, w: 0.1, h: 0.1 })
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
+    await screen.findByTestId('review-draft-body')
+
+    fireEvent.click(screen.getByTestId('review-draft-add'))
+
+    await waitFor(() => expect(screen.queryByTestId('review-draft')).toBeNull())
+    expect(toast).toHaveBeenCalledWith('This document has a newer revision since. Press “As annotation” again to read the answer on it.')
   })
 
   it('tells the plan once the person has changed the answer’s text, and not before', async () => {

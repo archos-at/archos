@@ -50,9 +50,11 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   const lit = places?.lit?.letter === letter ? places.lit : null
   const chip = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (lit) chip.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    if (!lit) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    chip.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
   }, [lit])
-  if (!places) {
+  if (!places?.has(letter)) {
     return (
       <abbr
         title={t('markdown.placeLetter', { letter })}
@@ -82,7 +84,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
         LETTER_CHIP,
         'cursor-pointer transition-colors duration-quick ease-out motion-reduce:transition-none',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-        'relative after:absolute after:-inset-3 after:content-[""] pointer-fine:after:hidden',
+        'pointer-coarse:size-6',
         lit ? 'bg-foreground text-background border-foreground' : 'text-foreground hover:bg-hover'
       )}
     >

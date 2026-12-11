@@ -88,7 +88,10 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     if (jumped.has(key)) return
     jumped.add(key)
     const lettered = useAnswerOnPlan.getState().pointed
-    const byLetter = lettered?.from === 'text' && lettered.messageId === current.messageId
+    const byLetter =
+      lettered?.from === 'text' &&
+      lettered.messageId === current.messageId &&
+      (lettered.documentId === null || lettered.documentId === documentId)
     if (held || byLetter) return
     const focus = answerFocus(current, `answer:${key}`)
     if (focus) look(focus)

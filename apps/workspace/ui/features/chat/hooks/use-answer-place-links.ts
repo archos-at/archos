@@ -26,6 +26,7 @@ export function useAnswerPlaceLinks({
     if (!messageId || documents.size === 0) return undefined
     return {
       lit: pointed ? { letter: pointed.letter, key: pointed.key } : null,
+      has: (letter: string) => documents.has(letter),
       open: (letter: string) => {
         const documentId = documents.get(letter)
         if (!documentId) return

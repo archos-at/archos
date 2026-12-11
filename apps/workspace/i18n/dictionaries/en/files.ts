@@ -2682,7 +2682,7 @@ export const files = {
     answerDraft: {
       noPlace: 'The answer names no place here. Click the spot first.',
       noText: 'The answer has no text to set. Write what the annotation should say.',
-      versionChanged: 'This document has a newer revision since. Open it and set the annotation there.',
+      versionChanged: 'This document has a newer revision since. Press “As annotation” again to read the answer on it.',
       alreadySet: 'This answer is already an annotation on this document.',
       draftOpen: 'Another annotation is being written here. Place or discard it, then press “As annotation” again.',
       draftOpenToBring: 'Another annotation is being written here. Place or discard it, then press “Annotation {number}” again.',

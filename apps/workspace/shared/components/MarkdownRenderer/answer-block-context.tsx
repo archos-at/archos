@@ -41,6 +41,7 @@ export interface SearchedSource {
 
 export interface AnswerPlaceLinks {
   lit: { letter: string; key: number } | null
+  has: (letter: string) => boolean
   open: (letter: string) => void
 }
 

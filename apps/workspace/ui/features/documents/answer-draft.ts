@@ -88,7 +88,7 @@ export async function openAnswerAnnotation(
   if (givenUp(opening)) return true
   issued += 1
   const bringing = { documentId, messageId: opening.messageId, set, key: issued }
-  useHeldAnswerDraft.setState({ bringing })
+  useHeldAnswerDraft.setState({ bringing, held: null })
   const { opened, keep } = await openFor(documentId, opening, open)
   if (!keep && useHeldAnswerDraft.getState().bringing?.key === bringing.key) useHeldAnswerDraft.setState({ bringing: null })
   return opened

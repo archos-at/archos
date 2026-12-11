@@ -15,6 +15,9 @@ const isAnswerRefusal = (reason: string | null): reason is keyof typeof ANSWER_R
 export const answerRefusalOf = (error: unknown) =>
   error instanceof AnnotationRequestError && isAnswerRefusal(error.reason) ? ANSWER_REFUSAL_COPY[error.reason] : null
 
+export const answerOutdated = (error: unknown): boolean =>
+  error instanceof AnnotationRequestError && error.reason === ANSWER_REFUSAL.versionChanged
+
 export function answerSetBy(error: unknown): { id: string; number: number } | null {
   if (!(error instanceof AnnotationRequestError) || error.reason !== ANSWER_REFUSAL.alreadySet) return null
   const { annotationId, number } = error.details ?? {}

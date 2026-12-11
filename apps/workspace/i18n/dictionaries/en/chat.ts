@@ -274,7 +274,7 @@ export const chat = {
     downloadDocx: 'Download as Word document',
     downloadFailed: 'The Word document could not be created.',
     asAnnotation: 'As annotation',
-    asAnnotationHint: 'Opens the answer on the plan as a draft annotation, for you to edit and set. Everyone who may open the document sees it.',
+    asAnnotationHint: 'Opens the answer on the plan as a draft annotation, for you to edit and set. It stays with the office: guests do not see it.',
     asAnnotationIsSet: 'Annotation {number}',
     asAnnotationPickPlace: 'Click the spot on the plan where the annotation goes.',
     asAnnotationNotOpened: 'The plan could not be opened.',

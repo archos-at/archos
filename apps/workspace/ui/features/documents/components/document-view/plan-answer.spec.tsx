@@ -83,6 +83,14 @@ describe('the plan brings a new answer into view', () => {
     act(() => pointAnswerPlace('m1', 'A', 'text', 'another-document'))
     expect(look).toHaveBeenCalledTimes(1)
   })
+
+  it('still fits a document opened after a letter was pressed on another one', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    act(() => pointAnswerPlace('m1', 'A', 'text', 'another-document'))
+    const { look } = mount(doc)
+    expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([`answer:${doc}:m1`])
+  })
 })
 
 describe('a new turn', () => {

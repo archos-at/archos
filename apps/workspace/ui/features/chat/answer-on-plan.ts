@@ -22,12 +22,13 @@ export function pointAnswerPlace(
   letter: string,
   from: AnswerPointer['from'],
   documentId: string | null = null
-): void {
+): number {
   issued += 1
   useAnswerOnPlan.setState({
     pointed: { messageId, letter, from, documentId, key: issued },
     ...(from === 'text' ? { picked: messageId } : {}),
   })
+  return issued
 }
 
 export const forgetAnswerPick = (): void => useAnswerOnPlan.setState({ picked: null, pointed: null })

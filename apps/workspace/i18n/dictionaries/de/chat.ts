@@ -279,7 +279,7 @@ export const chat: typeof en.chat = {
     downloadDocx: 'Als Word-Dokument herunterladen',
     downloadFailed: 'Das Word-Dokument konnte nicht erstellt werden.',
     asAnnotation: 'Als Anmerkung',
-    asAnnotationHint: 'Öffnet die Antwort als Entwurf einer Anmerkung auf dem Plan, zum Bearbeiten und Setzen. Alle, die das Dokument öffnen dürfen, sehen sie.',
+    asAnnotationHint: 'Öffnet die Antwort als Entwurf einer Anmerkung auf dem Plan, zum Bearbeiten und Setzen. Sie bleibt im Büro: Gäste sehen sie nicht.',
     asAnnotationIsSet: 'Anmerkung {number}',
     asAnnotationPickPlace: 'Klicken Sie auf die Stelle im Plan, an die die Anmerkung kommt.',
     asAnnotationNotOpened: 'Der Plan ließ sich nicht öffnen.',

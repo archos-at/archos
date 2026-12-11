@@ -19,6 +19,19 @@ beforeEach(() => {
   useHeldAnswerDraft.setState({ held: null, bringing: null, setOnPlan: {} })
 })
 
+describe('an Anmerkung opened while another answer waits for its spot', () => {
+  it('lets that answer go, so the next click on the plan places nothing of it', async () => {
+    const held = { documentId: 'doc-1', body: 'Alt', place: null, answer: { conversationId: 'conv-1', messageId: 'msg-0', versionId: 'v3' }, key: 99 }
+    useHeldAnswerDraft.setState({ held })
+    const opening = { conversationId: 'conv-1', messageId: 'msg-1', projectId: 'proj-1', stillWanted: () => true }
+
+    await openAnswerAnnotation(opening, 'doc-1', { id: 'a9', number: 7 }, async () => true)
+
+    expect(useHeldAnswerDraft.getState().held).toBeNull()
+    expect(useHeldAnswerDraft.getState().bringing).toMatchObject({ set: { id: 'a9' } })
+  })
+})
+
 describe('a press given up while its document opens', () => {
   it('leaves no draft behind for the next time that document opens', async () => {
     const { opening, open } = pressGivenUpWhileOpening()

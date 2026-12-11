@@ -231,8 +231,11 @@ then its sources, and the first place the answer names on that document (its
 letter A, from the answer's look card), or else the place its question framed
 there, or none. Places are read by `apps/workspace/shared/cards/answer-places.ts`, the parser
 the plan draws from too: never one on an image the answer looked at, and only
-one read on the current Fassung (the item's `revision_id`, else the Fassung
-current when the answer was given). A place question's answer often names no
+one read on the current Fassung. Every place and every count the agent lands
+carries the Fassung its look read (`revision_id`); only an older card without
+one falls back to the Fassung current when the answer was given, current from
+when it was published, not from when its draft was uploaded (`currentFrom` of
+`/revisions`). A place question's answer often names no
 place, since the selected place needs no mark; the agent then keeps the frame
 on the look card as an `answer` place without a letter (`place_answer_places`).
 The sources name only the document itself, building law and the web: an
@@ -245,10 +248,14 @@ edited or the draft's, kind `defect` unless the person picks another, and
 keeps the answer on the row (`answer_message_id`, migration 0320). It refuses,
 with the reason in `details.reason`: `no_place` and `no_text` (422) when
 neither the request nor the answer has one, `version_changed` (409) when the
-answer's places were read on another Fassung or the `versionId` sent is no
-longer current, and `already_set` (409, with `annotationId` and `number`) for a
-second set of one answer on one document, which a unique index refuses
-whatever raced it.
+answer's places were all read on another Fassung and the request sends no
+place of its own (a place sent for the current Fassung is set), when the
+`versionId` sent is no longer current, or when another Fassung became current
+between the read and the insert (`requireStillCurrent` in
+`annotations/version-guard.ts` checks it under the document's lock, so nothing
+carries the new Anmerkung afterwards), and `already_set` (409, with
+`annotationId` and `number`) for a second set of one answer on one document,
+which a unique index refuses whatever raced it.
 
 **What PostHog counts.** Because every client passes the service, the product
 events about marks are sent there and nowhere else: `annotation_created`
@@ -738,7 +745,11 @@ reads the shown conversation's look cards for this document through
 `apps/workspace/shared/cards/answer-places.ts`, the parser the BFF's draft reads too: lettered
 `answer` places on the page (never an image the answer looked at) and
 `counts[].rings`, only those read on the Fassung on screen (`planRevisionOf`:
-an item's `revision_id`, else the Fassung current when the answer was given).
+an item's or a count's `revision_id`, else the Fassung current when the answer
+was given, from its `currentFrom`). The card holds at most four counts a
+document and a bounded number of rings a count, and the tool's reply says only
+what lands (`note_count` in `tools/look/counts.py`): nothing of rings for a
+fifth count, and how many of the places found are ringed when not all are.
 The answer reads the list of Fassungen itself (`usePlanRevision`, with read
 access alone), whatever the review measures: an office without the
 drawing-measure entitlement, or a plan that is a page picture, letters its
@@ -750,13 +761,18 @@ go of the pick (`forgetAnswerPick` in `beginTurn`). `AnswerPlacesLayer` draws
 letters and rings in paper ink, a ring dashed when `unsure`. The plan moves to
 an answer once per document and answer (`${documentId}:${messageId}`), zoomed
 to fit its places on their first page (a focus with a `box`, framed by the PDF
-view's bounded `regionZoom`), and never when the view was opened at a place of
+view's bounded `regionZoom`, which zooms out for a box larger than the view; a
+later focus without a box cancels the framing still settling), and never when the view was opened at a place of
 its own (a viewer target, a linked locus or a selected mark). The letters point
 both ways through `features/chat/answer-on-plan.ts`: a letter in the text
 (`PlaceLetterChip`, given `AnswerData.places` by `use-answer-place-links.ts`)
 opens its own document beside the chat when it is not shown
-(`documents/open-answer-place.ts`; a toast when it cannot) and brings its place
-into view; a letter on the plan lights the one in the text. „Als Anmerkung“ in
+(`documents/open-answer-place.ts`; a toast when it cannot, and the answer the
+plan showed comes back unless a later letter was pressed; a slower open gives
+way to a later letter's) and brings its place into view, at once under reduced
+motion; a letter no card item places is plain text. A letter pressed for one
+document keeps another from fitting its answer only on its own document. A
+letter on the plan lights the one in the text. „Als Anmerkung“ in
 the answer's actions stands wherever the answer letters a place on a document,
 and reads `answer-annotation-draft` fresh on every press, waiting out a 404
 while the agent host is still storing the answer (`readFreshAnswerDraft`): no
@@ -764,7 +780,7 @@ draft is kept, so a refused one is never set again. A reader without `canSet`
 is told why. An answer `alreadySet`, or set in this session, names its
 Anmerkung, and the press opens the document with it selected
 (`openAnswerAnnotation`, `useBroughtAnswerMark`), back on the current Fassung
-first. The Anmerkung is sought among every mark of that Fassung: one a meeting
+first, letting go of any draft still held for the document. The Anmerkung is sought among every mark of that Fassung: one a meeting
 with guests hides (an answer's Anmerkung is for the office only) is said to be
 hidden and kept; only one since deleted is forgotten, and the word offers the
 answer again. A press still reading when its card goes, or the shown
@@ -777,16 +793,19 @@ with its text, or, with no place, arms the point tool and gives the held text to
 the draft the next click places. A draft the person is writing there, one
 with text in it (the DraftCard reports what is typed, `draft-written.ts`), is
 kept against both presses, and a toast asks to place or discard it first; an
-untouched empty one is replaced. An answer's own draft counts once its text
+untouched empty one is replaced. With the point tool already in hand, a
+press for an answer with no place waits for the next click again. An answer's own draft counts once its text
 differs from the answer's, unless the press is for that same answer, which
 opens it afresh. A held draft or a selection waiting for its plan is let go
 when that plan's review cannot be read or the view closes (`useLetGoWithTheView`,
 a microtask late, so React's second mount in Strict Mode keeps it). The draft remembers its answer, so Setzen sends
 it to `answer-annotation-create` with the edited text, place and Fassung
 (`createDraftedAnnotation`), and the card says each refusal in its own words
-(`review.answerDraft.*`, `thread-card/answer-draft-rules.ts`). An Anmerkung from
-an answer is for everyone who may open the document: its draft offers no guest
-to mention and asks to share with no one, and the client refuses a `sharedWith`
+(`review.answerDraft.*`, `thread-card/answer-draft-rules.ts`). A draft refused
+as `version_changed` is closed with a toast to press „Als Anmerkung“ again,
+never moved to the new Fassung: its place was read on the old one. An Anmerkung from
+an answer stays with the office, and guests who may open the document do not
+see it: its draft offers no guest to mention and asks to share with no one, and the client refuses a `sharedWith`
 rather than drop it.
 
 ### A reply its author takes back or rewords

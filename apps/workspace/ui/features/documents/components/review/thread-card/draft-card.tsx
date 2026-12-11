@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState, type JSX } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -12,7 +13,7 @@ import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-re
 import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
 import { BallLineView, type Side } from './ball-line'
-import { answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
+import { answerOutdated, answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
 import { useReportDraftWritten } from './draft-written'
 import { useShareMentioned } from './share-mentioned'
 import { ReviewCard, type CardPlacement } from './review-card'
@@ -94,7 +95,10 @@ export function DraftCard({
               .catch((error: unknown) => {
                 const set = answer ? answerSetBy(error) : null
                 if (answer && set) noteAnswerSet(answer.messageId, review.documentId, set)
-                throw error
+                if (!answer || !answerOutdated(error)) throw error
+                review.setDraft(null)
+                toast(t('review.answerDraft.versionChanged'))
+                return undefined
               })
             if (created && answer) noteAnswerSet(answer.messageId, review.documentId, { id: created.id, number: created.number })
             return created?.mentions
