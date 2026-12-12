@@ -1,3 +1,4 @@
+import { isUnit, MAX_UNIT_LENGTH } from './unit'
 import { z } from 'zod'
 
 export const SITE_RESOLVE_MAX_CANDIDATES = 8
@@ -47,11 +48,49 @@ export const registerSiteSchema = z.object({
     referenceDate: z.string(),
     attribution: z.string(),
   }),
+  unit: z.string().max(MAX_UNIT_LENGTH + 1).optional().describe('The staircase, door or flat typed after the house number, kept in the label; the register holds buildings only.'),
   authority: siteAuthoritySchema,
 })
 export type RegisterSite = z.infer<typeof registerSiteSchema>
 
+export const SITE_SEARCH_MAX_SUGGESTIONS = 8
+
+export const siteSearchQuerySchema = z.object({
+  q: z.string().trim().min(3).max(200).describe('The address as typed so far.'),
+})
+
+export const siteCandidateSchema = registerSiteSchema.omit({ chain: true, authority: true }).extend({
+  authority: siteAuthoritySchema.optional(),
+})
+export type SiteCandidate = z.infer<typeof siteCandidateSchema>
+
+export const streetSuggestionSchema = z.object({
+  streetName: z.string(),
+  postcode: z.string(),
+  municipality: z.string(),
+  locality: z.string().nullable(),
+  state: z.string().nullable(),
+  addressCount: z.number().int(),
+  fill: z.string(),
+  caret: z.number().int().min(0),
+})
+export type StreetSuggestion = z.infer<typeof streetSuggestionSchema>
+
+export const siteSuggestionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('address'), site: siteCandidateSchema }),
+  z.object({ kind: z.literal('street'), street: streetSuggestionSchema }),
+])
+export type SiteSuggestion = z.infer<typeof siteSuggestionSchema>
+
+export const siteSearchResponseSchema = z.object({
+  register: z.boolean(),
+  attribution: z.string().nullable(),
+  suggestions: z.array(siteSuggestionSchema).max(SITE_SEARCH_MAX_SUGGESTIONS),
+})
+export type SiteSearchResponse = z.infer<typeof siteSearchResponseSchema>
+
 export const UNVERIFIED_REASONS = ['incomplete', 'no_register', 'no_register_hit', 'ambiguous', 'multi_leaf', 'conflict'] as const
+export type UnverifiedReason = (typeof UNVERIFIED_REASONS)[number]
 
 export const siteResolutionSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('verified'), typed: z.string(), site: registerSiteSchema }),
@@ -79,6 +118,11 @@ export const projectSiteSetBodySchema = z
       .max(200)
       .optional()
       .describe('The address as typed.'),
+    unit: z
+      .string()
+      .refine(isUnit, 'A staircase, door or flat after the house number, such as /2, /2/5 or Stiege 2 Top 5.')
+      .optional()
+      .describe('With addressId: the staircase, door or flat to keep after the house number.'),
   })
   .strict()
 export type ProjectSiteSetBody = z.infer<typeof projectSiteSetBodySchema>

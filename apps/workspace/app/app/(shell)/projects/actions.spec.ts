@@ -26,6 +26,17 @@ vi.mock('@/lib/projects/service', () => ({
   createProject: (...args: unknown[]) => createProjectInOrg(...args),
 }))
 
+const setProjectSite = vi.fn()
+vi.mock('@/lib/site-resolution/service', () => ({
+  setProjectSite: (...args: unknown[]) => setProjectSite(...args),
+}))
+
+const siteResolutionOn = vi.hoisted(() => ({ value: true }))
+vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
+  isFeatureEnabled: () => siteResolutionOn.value,
+}))
+
 import { BadRequestError } from '@/lib/api/errors'
 import { createProject } from './actions'
 
@@ -40,6 +51,8 @@ describe('createProject (server action)', () => {
     vi.clearAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     createProjectInOrg.mockResolvedValue({ id: 'p1' })
+    setProjectSite.mockResolvedValue({ resolution: { status: 'verified' }, profileVersion: 2 })
+    siteResolutionOn.value = true
   })
 
   it('creates an active project and lands in intake, as before', async () => {
@@ -138,5 +151,37 @@ describe('createProject (server action)', () => {
     const state = await createProject({}, form({ name: '  ' }))
     expect(state.error).toMatch(/name/)
     expect(createProjectInOrg).not.toHaveBeenCalled()
+  })
+
+  describe('a register address picked in the dialog', () => {
+    const picked = { name: 'Seestadt', setup: 'piloti', address: 'Hauptplatz 1, 8700 Leoben', addressId: 'at-bev:5103401' }
+
+    it('is set on the new project by its id, after the project exists, and the typed line goes in too', async () => {
+      await expect(createProject({}, form(picked))).rejects.toThrow('NEXT_REDIRECT /app/projects/p1/setup')
+      expect(createProjectInOrg).toHaveBeenCalledWith(session, expect.objectContaining({ address: 'Hauptplatz 1, 8700 Leoben' }))
+      expect(setProjectSite).toHaveBeenCalledWith(session, 'p1', { addressId: 'at-bev:5103401' })
+      expect(createProjectInOrg.mock.invocationCallOrder[0]).toBeLessThan(setProjectSite.mock.invocationCallOrder[0])
+    })
+
+    it('carries a unit typed after the picked house number', async () => {
+      await expect(createProject({}, form({ ...picked, address: 'Hauptplatz 1/2, 8700 Leoben', addressUnit: '/2' }))).rejects.toThrow('NEXT_REDIRECT')
+      expect(setProjectSite).toHaveBeenCalledWith(session, 'p1', { addressId: 'at-bev:5103401', unit: '/2' })
+    })
+
+    it('is not set with site-resolution off; the typed line stands', async () => {
+      siteResolutionOn.value = false
+      await expect(createProject({}, form(picked))).rejects.toThrow('NEXT_REDIRECT')
+      expect(setProjectSite).not.toHaveBeenCalled()
+    })
+
+    it('is ignored when the id is not a register id', async () => {
+      await expect(createProject({}, form({ ...picked, addressId: 'nonsense' }))).rejects.toThrow('NEXT_REDIRECT')
+      expect(setProjectSite).not.toHaveBeenCalled()
+    })
+
+    it('does not stop the project when setting the site fails', async () => {
+      setProjectSite.mockRejectedValue(new Error('register gone'))
+      await expect(createProject({}, form(picked))).rejects.toThrow('NEXT_REDIRECT /app/projects/p1/setup')
+    })
   })
 })

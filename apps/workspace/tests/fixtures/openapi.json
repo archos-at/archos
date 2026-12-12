@@ -4343,6 +4343,10 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 200
+                  },
+                  "unit": {
+                    "description": "With addressId: the staircase, door or flat to keep after the house number.",
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false

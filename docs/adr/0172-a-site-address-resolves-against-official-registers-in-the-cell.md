@@ -85,8 +85,13 @@ register itself and no typed text leaves the cell.
   place, or one of them before a district after a `-`, `,` or `/` ("Wien-Innere
   Stadt"), never a prefix of the key ("Wiener Neudorf" is not Wien), and a place the postcode's
   addresses do not lie in is `conflict`, never the postcode's address; a house
-  number with a door
-  (`12/3/4`) is tried as typed, then as `12`; a lot number (`GNR 310/4`) is the
+  number with a staircase, door or flat (`12/3/4`, `12/Top 3`, `12 Stiege 2
+  Top 5`, `bff/site-resolution/unit.ts`) is tried as typed, then as `12`, and a
+  verified line keeps that unit after the register's house number: the register
+  holds buildings, and no profile fact holds the unit, so it lives in
+  `site_address` and the evidence label only; a street the register names longer
+  ("Waldweg" for "Waldweg Hollabrunn") is that street when it is the only one so
+  named in the typed postcode or place; a lot number (`GNR 310/4`) is the
   house number. Exactly one address, on a line that names a place, is
   `verified`. Otherwise `unverified` with a reason: `incomplete` (no street and
   number, or no place: a four-digit postcode alone is Switzerland's and
@@ -127,8 +132,17 @@ register itself and no typed text leaves the cell.
   they answer with chains and registers only this deployment holds, which no
   calling agent's own map tools give. `address-search` stays withheld.
 - **ADR-0151 and ADR-0159.** The geocoder is no longer the way to confirm an
-  address. It stays as ADR-0159 left it, off unless a stack opts in, for the
-  dialog's suggestions until the dialog moves to `site-resolve`.
+  address. It stays as ADR-0159 left it, off unless a stack opts in. The
+  address field of the create dialog and of setup step 1 searches the register
+  as the person types (`GET /api/sites/search`, KAN-79): from three letters it
+  suggests streets with postcode and Gemeinde from `address_register_streets`,
+  once a house number follows it suggests addresses, by indexed prefix
+  (migration `address_register_streets`), and a line without commas is read every way it splits
+  (`readings.ts`). The geocoder is asked at the same time and its hits are
+  shown only when the register has none, marked as not official and saved as
+  typed text (`ui/components/projects/address-search.ts`). A register address
+  picked in the dialog is sent as its id and set by `setProjectSite` once the
+  project exists; the typed line is kept beside it either way.
 
 ### Rejected options and the premise each rests on
 
@@ -221,8 +235,8 @@ evidence could be written through the generic profile patch.
 
 ## More Information
 
-Code: `apps/workspace/bff/site-resolution/`, routes `app/api/sites/resolve` and
+Code: `apps/workspace/bff/site-resolution/`, routes `app/api/sites/resolve`,
+`app/api/sites/search` (as-you-type suggestions, not an agent capability) and
 `app/api/projects/[id]/site`, operations in `bff/agent-api/catalog/knowledge.ts`
 and `projects.ts`. Runbook: `docs/deployment/address-register.md`. Revisit when
-Germany's register is built (E31), when the project dialog moves from the
-geocoder to `site-resolve`, or when a register ships no bulk file.
+Germany's register is built (E31), or when a register ships no bulk file.

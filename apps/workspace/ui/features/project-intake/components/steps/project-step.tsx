@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { intakeProjectStepCopy } from '@/i18n/namespaces/intake-project-step'
 import { createParticipantsClient, type ParticipantsClient } from '@/lib/projects/participants-client'
+import type { SiteResolutionClient } from '@/lib/site-resolution/client'
 import { PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
 import { DialogFactsSection } from '../project/dialog-facts-section'
 import { ParticipantsSection } from '../project/participants-section'
@@ -14,9 +15,10 @@ import type { SetupStepProps } from './types'
 
 export interface ProjectStepProps extends SetupStepProps {
   client?: ParticipantsClient
+  siteClient?: SiteResolutionClient
 }
 
-export function ProjectStep({ view, projectId, busy, canDecide, onDecide, onNext, client: given }: ProjectStepProps): JSX.Element {
+export function ProjectStep({ view, projectId, busy, canDecide, onDecide, onRefresh, onNext, client: given, siteClient }: ProjectStepProps): JSX.Element {
   const t = useTranslations(intakeProjectStepCopy)
   const [client] = useState(() => given ?? createParticipantsClient())
   const participants = useParticipants(projectId, client)
@@ -35,6 +37,8 @@ export function ProjectStep({ view, projectId, busy, canDecide, onDecide, onNext
           busy={busy}
           onDecide={onDecide}
           onRecordChanged={() => void participants.reload()}
+          onRefresh={onRefresh}
+          siteClient={siteClient}
         />
         <ParticipantsSection
           projectId={projectId}

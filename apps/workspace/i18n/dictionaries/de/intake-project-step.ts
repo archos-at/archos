@@ -33,6 +33,7 @@ export const intakeProjectStep: typeof en.intakeProjectStep = {
     cancel: 'Abbrechen',
     saved: 'Gespeichert.',
     saveFailed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
+    addressOnlySaved: 'Die Adresse ist gespeichert, der Rest nicht. Bitte versuchen Sie es erneut.',
   },
   stage: {
     label: 'Stand',

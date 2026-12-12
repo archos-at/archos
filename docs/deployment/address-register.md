@@ -47,7 +47,11 @@ transaction, the one role that writes platform tables. It writes a `loading`
 release in batches (a lookup never reads it), then swaps it in: the new release
 becomes `active`, the previous one `retired`, and the retired release's rows
 are deleted. A full Austrian import takes a few minutes and adds about 2.5
-million rows.
+million rows. Before the swap it also writes the release's streets
+(`address_register_streets`, one row per street, postcode and Gemeinde, about
+137,000 for Austria), which the as-you-type search (`GET /api/sites/search`)
+reads by prefix; the migration `address_register_streets` fills that table once for a release imported
+before it.
 
 **Memory and the swap.** The importer holds the archive and its unzipped
 tables in memory: about 1.3 GB peak for Austria (measured on the dry run of

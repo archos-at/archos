@@ -1,3 +1,5 @@
+import { splitUnit } from './unit'
+
 const COUNTRY_WORDS: Readonly<Record<string, string>> = {
   a: 'AT', at: 'AT', aut: 'AT', austria: 'AT', oesterreich: 'AT', 'österreich': 'AT', osterreich: 'AT',
   d: 'DE', de: 'DE', deu: 'DE', germany: 'DE', deutschland: 'DE',
@@ -15,7 +17,7 @@ export interface ParsedAddress {
   statedCountry: string | null
 }
 
-function countryOf(word: string): string | null {
+export function countryOf(word: string): string | null {
   return COUNTRY_WORDS[word.trim().toLowerCase().replace(/\.$/, '')] ?? null
 }
 
@@ -27,7 +29,7 @@ function streetAndNumber(segment: string): StreetPart | null {
   return { street: match[1].trim().replace(/[,.]$/, ''), houseNumber: match[2].replace(/\s+/g, ' ').trim() }
 }
 
-interface PostalPart {
+export interface PostalPart {
   postcode: string
   place: string | null
   country: string | null
@@ -38,7 +40,7 @@ interface StreetPart {
   houseNumber: string
 }
 
-function postcodeAndPlace(segment: string): PostalPart | null {
+export function postcodeAndPlace(segment: string): PostalPart | null {
   const match = /^(?:([a-z]{1,3})\s*-\s*)?(\d{4,5})(?:\s+(.+))?$/iu.exec(segment.trim())
   if (!match) return null
   const country = match[1] ? countryOf(match[1]) : null
@@ -53,8 +55,14 @@ function segmentsOf(line: string): string[] {
   return match ? [match[1], match[2]] : segments
 }
 
+export function doorOf(houseNumber: string): string | null {
+  const slash = /^GNR/i.test(houseNumber) ? -1 : houseNumber.indexOf('/')
+  return slash > 0 ? houseNumber.slice(0, slash).trim() : null
+}
+
 export function parseAddress(line: string): ParsedAddress | null {
-  const segments = segmentsOf(line.replace(/\s+/g, ' ').trim())
+  const { line: building, unit } = splitUnit(line.replace(/\s+/g, ' ').trim())
+  const segments = segmentsOf(building)
   let statedCountry: string | null = null
   let street: StreetPart | null = null
   let postal: PostalPart | null = null
@@ -76,11 +84,10 @@ export function parseAddress(line: string): ParsedAddress | null {
     else loose.push(segment)
   }
   if (!street) return null
-  const slash = /^GNR/i.test(street.houseNumber) ? -1 : street.houseNumber.indexOf('/')
   return {
     street: street.street,
-    houseNumber: street.houseNumber,
-    doorless: slash > 0 ? street.houseNumber.slice(0, slash).trim() : null,
+    houseNumber: unit ? `${street.houseNumber}${unit}` : street.houseNumber,
+    doorless: unit ? street.houseNumber : doorOf(street.houseNumber),
     postcode: postal?.postcode ?? null,
     place: postal?.place ?? loose[0] ?? null,
     statedCountry,

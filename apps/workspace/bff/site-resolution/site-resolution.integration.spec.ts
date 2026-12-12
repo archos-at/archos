@@ -44,6 +44,7 @@ const FIXTURE = join(process.cwd(), 'tests/fixtures/address-register/bev')
 
 describe.skipIf(!url)('site resolution against Postgres', () => {
   let service: typeof import('./service')
+  let search: typeof import('./search')
   let importer: typeof import('./import')
   let bev: typeof import('./bev')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
@@ -170,6 +171,7 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     withTenant = context.withTenant
     db = (await import('@/lib/db')).getDb()
     service = await import('./service')
+    search = await import('./search')
     importer = await import('./import')
     bev = await import('./bev')
     const postgres = (await import('postgres')).default
@@ -371,6 +373,46 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     const alone = await service.resolveSite(session, 'Walserstraße 54', now)
     expect(alone).toMatchObject({ status: 'unverified', reason: 'incomplete' })
     expect(alone.status === 'unverified' && alone.candidates.map((candidate) => candidate.addressId)).toEqual(['at-bev:7370068'])
+  })
+
+  it('suggests streets by prefix, then addresses once a number follows, however the line is written', async () => {
+    const streets = await search.searchSites(session, 'Hauptpl', now)
+    expect(streets.register).toBe(true)
+    expect(streets.suggestions[0]).toMatchObject({ kind: 'street', street: { streetName: 'Hauptplatz' } })
+    expect(streets.suggestions.length).toBeLessThanOrEqual(8)
+    for (const typed of ['Hauptplatz 1 Leoben', 'Hauptplatz 1 8700 Leoben', '8700 Leoben Hauptplatz 1', 'Hauptplatz 1, 8700 Leoben']) {
+      const found = await search.searchSites(session, typed, now)
+      expect(found.suggestions[0], typed).toMatchObject({ kind: 'address', site: { label: 'Hauptplatz 1, 8700 Leoben' } })
+    }
+  })
+
+  it('finds the building under a typed unit and a shortened street name, and keeps the unit in the line', async () => {
+    const entry = (houseNumber: string, addressId: string): import('./bev').RegisterEntry => ({
+      ...commonStreet(1)[0],
+      addressId,
+      municipalityCode: '31022',
+      municipalityName: 'Hollabrunn',
+      postcode: '2020',
+      streetName: 'Waldweg Hollabrunn',
+      streetKey: 'waldweghollabrunn',
+      houseNumber,
+      houseKey: houseNumber,
+      placeKeys: ['hollabrunn'],
+    })
+    await importFixture('2027-05-01', undefined, [entry('28', 'wald-28'), entry('280', 'wald-280')])
+    for (const typed of ['Waldweg 28/2 Hollabrunn', 'Waldweg 28/2, 2020 Hollabrunn', 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn']) {
+      const found = await search.searchSites(session, typed, now)
+      expect(found.suggestions[0], typed).toMatchObject({ kind: 'address', site: { label: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn', unit: '/2' } })
+    }
+    for (const typed of ['Waldweg 28, 2020 Hollabrunn', 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', 'Waldweg Hollabrunn 28/Top 3, 2020 Hollabrunn']) {
+      const resolved = await service.resolveSite(session, typed, now)
+      expect(resolved, typed).toMatchObject({ status: 'verified', site: { addressId: 'at-bev:wald-28' } })
+    }
+    for (const short of ['W 28, 2020 Hollabrunn', 'S 1, 3753 Geras']) expect(await service.resolveSite(session, short, now), short).toMatchObject({ status: 'unverified' })
+    expect(await service.resolveSite(session, 'Waldweg 28/2-3, 2020 Hollabrunn', now)).toMatchObject({ status: 'verified', site: { addressId: 'at-bev:wald-28' } })
+    expect(await service.resolveSite(session, 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', now)).toMatchObject({
+      site: { label: 'Waldweg Hollabrunn 28 Stiege 2 Top 5, 2020 Hollabrunn' },
+    })
   })
 
   it('lets a tenant read the register but not write it', async () => {
