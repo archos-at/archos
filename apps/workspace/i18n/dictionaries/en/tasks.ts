@@ -144,8 +144,6 @@ export const tasks = {
     once: 'One-off',
   },
   create: {
-    delegate: 'Delegate',
-    delegateHint: 'Delegation happens in chat: ask {productName} to take something on.',
     task: 'New task',
   },
   view: {

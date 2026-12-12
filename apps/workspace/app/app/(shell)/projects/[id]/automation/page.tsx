@@ -3,7 +3,6 @@ import { type Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { isAutomationEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { getTranslations } from '@/i18n/server'
@@ -52,20 +51,11 @@ export default async function AutomationPage({
       // Read-only.
     }
 
-    let canChatInProject = false
-    try {
-      await requireProjectAccess(session, id, CHAT_PERMISSIONS)
-      canChatInProject = true
-    } catch {
-      // Read-only chat.
-    }
-
     const initialView = tab === 'schedule' && !view ? 'timetable' : parseTasksView(view)
     return (
       <AutomationPanel
         projectId={id}
         canManageJobs={canManageJobs}
-        canChatInProject={canChatInProject}
         initialView={initialView}
       />
     )

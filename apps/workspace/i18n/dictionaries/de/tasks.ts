@@ -146,8 +146,6 @@ export const tasks: typeof en.tasks = {
     once: 'Einmalig',
   },
   create: {
-    delegate: 'Delegieren',
-    delegateHint: 'Übergeben wird im Chat: Bitten Sie {productName}, etwas zu übernehmen.',
     task: 'Neue Aufgabe',
   },
   view: {

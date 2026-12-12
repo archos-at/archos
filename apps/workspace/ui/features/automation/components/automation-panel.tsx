@@ -7,7 +7,6 @@ import type { TasksView } from '@/features/tasks/lib/tasks-view'
 interface AutomationPanelProps {
   projectId: string
   canManageJobs: boolean
-  canChatInProject?: boolean
   initialView?: TasksView
   basePath?: string
   pathname?: string
@@ -16,7 +15,6 @@ interface AutomationPanelProps {
 export function AutomationPanel({
   projectId,
   canManageJobs,
-  canChatInProject = true,
   initialView = 'list',
   basePath,
   pathname,
@@ -26,7 +24,6 @@ export function AutomationPanel({
       <TasksPanel
         projectId={projectId}
         canManageJobs={canManageJobs}
-        canChatInProject={canChatInProject}
         initialView={initialView}
         basePath={basePath}
         pathname={pathname}

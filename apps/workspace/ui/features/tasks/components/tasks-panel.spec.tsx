@@ -416,11 +416,3 @@ describe('creating a task', () => {
     expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
   })
 })
-
-describe('delegating', () => {
-  test('is disabled — with the composer’s own reason — without `project:chat`', async () => {
-    renderPanel({ canChatInProject: false })
-    await settle()
-    expect(screen.getByTestId('tasks-delegate')).toBeDisabled()
-  })
-})

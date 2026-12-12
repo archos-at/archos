@@ -2,16 +2,14 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, CalendarRange, ListChecks, MessageSquare, Plus } from 'lucide-react'
+import { ArrowLeft, CalendarRange, ListChecks, Plus } from 'lucide-react'
 
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { SERIES_SLOT_COUNT } from '@/components/charts/palette'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
-import { chatCopy } from '@/i18n/namespaces/chat'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { listJobs, listProjectRuns, listTaskTemplates, runJob, type Job } from '@/adapters/api/jobs-client'
@@ -48,7 +46,6 @@ export const TASKS_POLL_MS = 10_000
 interface TasksPanelProps {
   projectId: string
   canManageJobs: boolean
-  canChatInProject?: boolean
   initialView?: TasksView
   basePath?: string
   pathname?: string
@@ -57,14 +54,12 @@ interface TasksPanelProps {
 export function TasksPanel({
   projectId,
   canManageJobs,
-  canChatInProject = true,
   initialView = 'list',
   basePath,
   pathname,
 }: TasksPanelProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const tJobs = useTranslations(jobsCopy)
-  const tChat = useTranslations(chatCopy)
   const [tasks, setTasks] = useState<readonly TaskRunView[]>([])
   const [jobs, setJobs] = useState<readonly Job[]>([])
   const [loading, setLoading] = useState(true)
@@ -383,7 +378,6 @@ export function TasksPanel({
 
   const taskGoneReason = taskEverResolvedRef.current ? 'deleted' : 'unresolved'
   const scheduleGoneReason = scheduleEverResolvedRef.current ? 'deleted' : 'unresolved'
-  const chatHref = `/app/projects/${encodeURIComponent(projectId)}/chat`
 
   const accentOf = useMemo(() => {
     const slots = seriesColorsFor(jobs, SERIES_SLOT_COUNT)
@@ -445,27 +439,6 @@ export function TasksPanel({
                 {t('create.task')}
               </Button>
             ) : null}
-            {/* One-shot delegation happens IN the chat — this only links there.
-                Without `project:chat` the composer is locked for this reader, so
-                the link is disabled with the locked composer's own reason instead
-                of landing them in a dead end. A mirrored affordance, not a gate:
-                the server still enforces on send. The title rides the wrapping span
-                because a disabled button takes no pointer events. */}
-            {canChatInProject ? (
-              <Button size="sm" variant="secondary" asChild title={t('create.delegateHint')}>
-                <Link href={chatHref} data-testid="tasks-delegate">
-                  <MessageSquare className="size-4" aria-hidden />
-                  {t('create.delegate')}
-                </Link>
-              </Button>
-            ) : (
-              <span title={tChat('composer.noProjectChatPermission')}>
-                <Button size="sm" variant="secondary" disabled data-testid="tasks-delegate">
-                  <MessageSquare className="size-4" aria-hidden />
-                  {t('create.delegate')}
-                </Button>
-              </span>
-            )}
           </>
         ) : (
           <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={leaveWizard} data-testid="wizard-leave">
