@@ -117,6 +117,7 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
                     className="h-auto w-full justify-start py-1.5 text-left"
                     disabled={busy}
                     onClick={() => void answer({ id: party.id })}
+                    data-testid="mail-sender-party-pick"
                   >
                     {partyLabel(party, locale)}
                   </Button>
