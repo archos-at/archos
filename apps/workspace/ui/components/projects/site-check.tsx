@@ -27,6 +27,8 @@ export interface SiteMarkProps extends SiteFacts {
 const ICON = { register: BadgeCheck, map: MapPin, typed: CircleHelp } as const
 const TONE = { register: 'text-success', map: 'text-warning', typed: 'text-muted-foreground' } as const
 
+const sentence = (text: string): string => (/[.!?]$/.test(text) ? `${text} ` : `${text}. `)
+
 function deciding(authority: SiteAuthority): string | null {
   if (authority.status !== 'decided') return null
   const body = authority.bodies.find((entry) => entry.role === 'decides') ?? authority.bodies[0]
@@ -78,10 +80,10 @@ export function SiteMark({ descriptionId, place, reason, testId, className, ...f
         </TooltipContent>
       </Tooltip>
       <span id={descriptionId} className="sr-only" data-testid={testId}>
-        <span>{headline}. </span>
+        <span>{sentence(headline)}</span>
         {lines.map((line) => (
           <span key={line.id} data-testid={`site-check-${line.id}`}>
-            {line.text}.{' '}
+            {sentence(line.text)}
           </span>
         ))}
       </span>
