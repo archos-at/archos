@@ -113,7 +113,7 @@ export function replayTopics(set: GoldSet, assigner: TopicAssigner): TopicScore 
     if (bringsNew && !guess.proposesNew) missedNew += 1
     if (knownGold.length > 0) {
       knownTopicMails += 1
-      const ranked = guess.ranked.filter((topic) => known.has(topic))
+      const ranked = guess.ranked
       if (ranked.slice(0, 1).some((topic) => knownGold.includes(topic))) hit1 += 1
       if (ranked.slice(0, TOP_K).some((topic) => knownGold.includes(topic))) hit3 += 1
     }

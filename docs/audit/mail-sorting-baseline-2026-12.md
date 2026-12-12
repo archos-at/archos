@@ -57,7 +57,7 @@ corrects it.
 | Duplicates | Mails for which it proposed a new topic though every gold topic existed: each would have opened a duplicate | falling over the project |
 | Missed new | Mails that brought a new topic, for which it offered only existing ones | |
 
-A suggested topic the project did not know yet never counts as a hit.
+A suggested topic the project did not know yet never counts as a hit, and still takes its place among the three.
 
 ## The baselines
 
