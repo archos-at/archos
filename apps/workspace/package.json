@@ -55,7 +55,7 @@
     "@ifc-lite/data": "^7.1.0",
     "@ifc-lite/geometry": "^9.0.1",
     "@ifc-lite/parser": "^11.1.0",
-    "@ifc-lite/renderer": "^7.5.1",
+    "@ifc-lite/renderer": "^8.0.0",
     "@langfuse/client": "5.14.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/ext-apps": "2.0.3",
