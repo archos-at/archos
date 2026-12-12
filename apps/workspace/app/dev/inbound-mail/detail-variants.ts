@@ -65,10 +65,31 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
       key: 'external-unverified',
       subject: 'Angebot Fassadenreinigung',
       sender: { name: 'Clean & Shine GmbH', address: 'office@clean-shine.example', domain: 'clean-shine.example', signerDomain: null, trust: 'external_unverified', reason: 'dkim_none', flags: [] },
+      senderParty: { kind: 'unknown', address: 'office@clean-shine.example', ruleDomain: 'clean-shine.example' },
       parts: [messagePart({ id: fixtureId('message:ext') }), part({ name: 'Angebot_2026.pdf' })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Sehr geehrte Damen und Herren,\n\nanbei unser Angebot für die Fassadenreinigung.\n\nMfG' , quoted: [] }),
+  },
+  'party-unknown': {
+    view: mail({
+      key: 'party-unknown',
+      subject: 'AW: Träger DG – Lastannahme',
+      sender: { name: 'Sabine Braun', address: 's.braun@ib-keller.example', domain: 'ib-keller.example', signerDomain: 'ib-keller.example', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+      senderParty: { kind: 'unknown', address: 's.braun@ib-keller.example', ruleDomain: 'ib-keller.example' },
+      threadCandidates: [],
+    }),
+    text: text(),
+  },
+  'party-known': {
+    view: mail({
+      key: 'party-known',
+      subject: 'AW: Träger DG – Lastannahme',
+      sender: { name: 'Thomas Keller', address: 't.keller@ib-keller.example', domain: 'ib-keller.example', signerDomain: 'ib-keller.example', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+      senderParty: { kind: 'party', party: { id: fixtureId('party:statik'), name: 'IB Keller', role: { key: 'structural' } }, via: 'address' },
+      threadCandidates: [],
+    }),
+    text: text(),
   },
   'unknown-plan-set': {
     view: mail({
