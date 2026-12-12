@@ -12,6 +12,11 @@ import {
   mailThreadListQuerySchema,
   mailThreadUnfollowQuerySchema,
 } from '@/lib/mail-thread/mail-thread-wire'
+import {
+  partyAddressCreateSchema,
+  projectPartyCreateSchema,
+  projectPartyUpdateSchema,
+} from '@/lib/project-parties/project-parties-wire'
 import type { OperationInput } from '../dispatch'
 import type { AgentOperation } from '../operation'
 import { rawBodySchema } from '../upload-wire'
@@ -25,6 +30,12 @@ const threadParams = projectParams.extend({
 })
 const entryParams = threadParams.extend({
   entryId: z.string().describe('From mail-thread-get.'),
+})
+const partyParams = projectParams.extend({
+  partyId: z.string().describe('From project-party-list.'),
+})
+const partyRuleParams = projectParams.extend({
+  ruleId: z.string().describe('From project-party-list (parties[].addresses[].id).'),
 })
 const mailImportParams = projectParams.extend({
   importId: z.string().describe('From mail-import-list.'),
@@ -395,4 +406,73 @@ export const mailOperations = [
     path: '/api/projects/[id]/mail-imports/[importId]/complete',
     params: mailImportParams,
     load: () => import('@/app/api/projects/[id]/mail-imports/[importId]/complete/route'),
+  },
+  {
+    name: 'project-party-list',
+    domain: 'mail',
+    summary: 'List a project’s parties and the addresses that name them',
+    description:
+      'The firms the office mails with on this project, each in one role (`{key}` from the default list or the office’s `{id, label}`), with the address and domain rules that name a sender’s party. `roles` lists the roles to pick from.',
+    method: 'GET',
+    path: '/api/projects/[id]/parties',
+    params: projectParams,
+    load: () => import('@/app/api/projects/[id]/parties/route'),
+  },
+  {
+    name: 'project-party-create',
+    domain: 'mail',
+    summary: 'Add a party to a project',
+    description:
+      'A name and a role: `{key}`, `{id}` of an office role, or `{label}` for a new office role. 409 `party-name-taken` if the project has that name.',
+    method: 'POST',
+    path: '/api/projects/[id]/parties',
+    params: projectParams,
+    body: projectPartyCreateSchema,
+    load: () => import('@/app/api/projects/[id]/parties/route'),
+  },
+  {
+    name: 'project-party-update',
+    domain: 'mail',
+    summary: 'Rename a party or change its role',
+    description: 'Send the fields to change. 409 `party-name-taken` if another party has the name.',
+    method: 'PATCH',
+    path: '/api/projects/[id]/parties/[partyId]',
+    params: partyParams,
+    body: projectPartyUpdateSchema,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/parties/[partyId]/route'),
+  },
+  {
+    name: 'project-party-delete',
+    domain: 'mail',
+    summary: 'Remove a party from a project',
+    description: 'Removes the party and its address rules; its senders are asked about again. Filed mail is kept.',
+    method: 'DELETE',
+    path: '/api/projects/[id]/parties/[partyId]',
+    params: partyParams,
+    destructive: true,
+    load: () => import('@/app/api/projects/[id]/parties/[partyId]/route'),
+  },
+  {
+    name: 'project-party-address-add',
+    domain: 'mail',
+    summary: 'Say whose a sender’s address is („Wer ist das?“)',
+    description:
+      'Names a sender’s party: `party: {id}` or a new `{name, role}`; `scope: domain` takes the whole domain, refused for a public mail domain (400 `public-mail-domain`). 409 `address-taken` if a rule names it already.',
+    method: 'POST',
+    path: '/api/projects/[id]/party-addresses',
+    params: projectParams,
+    body: partyAddressCreateSchema,
+    load: () => import('@/app/api/projects/[id]/party-addresses/route'),
+  },
+  {
+    name: 'project-party-address-delete',
+    domain: 'mail',
+    summary: 'Remove an address rule from a party',
+    description: 'Its sender is asked about again.',
+    method: 'DELETE',
+    path: '/api/projects/[id]/party-addresses/[ruleId]',
+    params: partyRuleParams,
+    destructive: true,
+    load: () => import('@/app/api/projects/[id]/party-addresses/[ruleId]/route'),
   },] as const satisfies readonly AgentOperation[]

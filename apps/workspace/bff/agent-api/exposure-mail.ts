@@ -39,4 +39,10 @@ export const MAIL_EXPOSURE = {
   'mail-thread-get': OFFERED,
   'mail-thread-list': OFFERED,
   'mail-thread-unfollow': externalOnly('a standing decision is the person’s own; the agent neither makes nor ends it'),
+  'project-party-address-add': OFFERED,
+  'project-party-address-delete': OFFERED,
+  'project-party-create': OFFERED,
+  'project-party-delete': OFFERED,
+  'project-party-list': OFFERED,
+  'project-party-update': OFFERED,
 } as const satisfies Record<string, Exposure>

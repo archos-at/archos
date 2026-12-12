@@ -112,7 +112,7 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
                 <li key={party.id}>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     className="h-auto w-full justify-start py-1.5 text-left"
                     disabled={busy}
@@ -133,7 +133,7 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
           </Label>
         )}
         <form
-          className="flex flex-col gap-2 border-t pt-3"
+          className="flex flex-col gap-2 pt-2"
           onSubmit={(event) => {
             event.preventDefault()
             if (newReady) void answer({ name: name.trim(), role: roleInputOf(role, otherRole, book?.roles ?? []) })

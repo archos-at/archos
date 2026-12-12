@@ -8,11 +8,10 @@ features:
     Bauphysik/Brandschutz, Vermessung, Behörde, Ausführende Firma, Intern,
     or a role the office adds).
   - >
-    A waiting mail names its sender's party under the sender. For a sender
-    nobody has assigned yet it asks "Wer ist das?": one click on a party
-    answers it for that address, or for the whole domain, and every later
-    mail from there is known. A public mail domain such as gmx.de is never
-    assigned as a whole.
+    A waiting mail names its sender's party, and for a sender nobody has
+    assigned yet it asks "Wer ist das?": one click answers it for that
+    address or its whole domain (never a public one such as gmx.de). Every
+    later mail from there is then known without asking.
   - >
     In a Verlauf's "E-Mails" tab each e-mail names its writer's party, and the
     Verlauf carries one uniform name: the party on the other side, the day of
