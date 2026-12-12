@@ -30,7 +30,7 @@ import {
   type TimetableBlock,
 } from '../lib/timetable'
 
-const HOUR_PX = 56
+const HOUR_PX = 64
 
 const BREAK_PX = 28
 
@@ -402,22 +402,18 @@ function ScheduleBlock({
       onClick={() => onSelect(block.jobId)}
       title={`${time} · ${name}`}
       data-testid="timetable-block"
-      className="focus-visible:ring-ring/60 absolute overflow-hidden rounded-[5px] border px-1.5 py-0.5 text-left transition-[filter] duration-quick ease-out hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+      className="focus-visible:ring-ring/60 absolute flex items-center gap-1.5 overflow-hidden rounded-[4px] border-l-[3px] pl-1.5 pr-2 text-left text-xs transition-[filter] duration-quick ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
       style={{
         top: `${top + 1}px`,
         height: `${(BLOCK_MINUTES / 60) * HOUR_PX - 2}px`,
         left: `calc(${block.lane * width}% + 2px)`,
         width: `calc(${width}% - 4px)`,
-        borderColor: `color-mix(in oklab, ${color} 55%, transparent)`,
-        backgroundColor: `color-mix(in oklab, ${color} 16%, var(--card))`,
+        borderLeftColor: color,
+        backgroundColor: `color-mix(in oklab, ${color} 18%, var(--card))`,
       }}
     >
-      <span className="text-foreground block truncate text-[11px] font-medium leading-tight">
-        {name}
-      </span>
-      <span className="text-muted-foreground block truncate text-[10px] leading-tight tabular-nums">
-        {time}
-      </span>
+      <span className="text-muted-foreground shrink-0 tabular-nums">{time}</span>
+      <span className="text-foreground min-w-0 truncate font-medium">{name}</span>
     </button>
   )
 }
