@@ -386,6 +386,33 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     }
   })
 
+  it('finds the building under a typed unit and a shortened street name, and keeps the unit in the line', async () => {
+    const entry = (houseNumber: string, addressId: string): import('./bev').RegisterEntry => ({
+      ...commonStreet(1)[0],
+      addressId,
+      municipalityCode: '31022',
+      municipalityName: 'Hollabrunn',
+      postcode: '2020',
+      streetName: 'Waldweg Hollabrunn',
+      streetKey: 'waldweghollabrunn',
+      houseNumber,
+      houseKey: houseNumber,
+      placeKeys: ['hollabrunn'],
+    })
+    await importFixture('2027-05-01', undefined, [entry('28', 'wald-28'), entry('280', 'wald-280')])
+    for (const typed of ['Waldweg 28/2 Hollabrunn', 'Waldweg 28/2, 2020 Hollabrunn', 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn']) {
+      const found = await search.searchSites(session, typed, now)
+      expect(found.suggestions[0], typed).toMatchObject({ kind: 'address', site: { label: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn', unit: '/2' } })
+    }
+    for (const typed of ['Waldweg 28, 2020 Hollabrunn', 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', 'Waldweg Hollabrunn 28/Top 3, 2020 Hollabrunn']) {
+      const resolved = await service.resolveSite(session, typed, now)
+      expect(resolved, typed).toMatchObject({ status: 'verified', site: { addressId: 'at-bev:wald-28' } })
+    }
+    expect(await service.resolveSite(session, 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', now)).toMatchObject({
+      site: { label: 'Waldweg Hollabrunn 28 Stiege 2 Top 5, 2020 Hollabrunn' },
+    })
+  })
+
   it('lets a tenant read the register but not write it', async () => {
     const write = withTenant({ organizationId: ORG }, () =>
       db.execute(sql`INSERT INTO address_register_releases (register, country_id, reference_date, attribution) VALUES ('at-bev', 'AT', '2030-01-01', 'x')`),

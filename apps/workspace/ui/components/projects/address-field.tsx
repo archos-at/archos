@@ -16,6 +16,7 @@ import { createSameAddressClient, type SameAddressClient } from '@/lib/projects/
 import type { SiteResolutionClient } from '@/lib/site-resolution/client'
 import type { SiteCandidate } from '@/lib/site-resolution/wire'
 import { searchAddress, type AddressOption } from './address-search'
+import { withEditedUnit } from './address-unit'
 import { SameAddressNotice } from './same-address-notice'
 import { SiteCheck } from './site-check'
 
@@ -62,6 +63,15 @@ function optionLines(option: AddressOption): { label: string; line: string } {
 }
 
 const OPTION_ICON = { address: BadgeCheck, street: Signpost, map: MapPin } as const
+
+async function recheck(sites: SiteResolutionClient, query: string, signal: AbortSignal): Promise<SiteCandidate | null> {
+  try {
+    const resolution = await sites.resolve(query, { signal })
+    return resolution && resolution !== 'off' && resolution.status === 'verified' ? resolution.site : null
+  } catch {
+    return null
+  }
+}
 
 export interface AddressFieldProps {
   value: AddressValue
@@ -117,11 +127,11 @@ export function AddressField({
   useEffect(() => cancel, [cancel])
 
   const search = useCallback(
-    async (query: string) => {
+    async (query: string, text: string) => {
       const controller = new AbortController()
       inFlight.current = controller
       setStatus('searching')
-      await searchAddress(query, { geocoder: geocoder.current, sites: siteClient, registerOff, mapOff }, controller.signal, (answer) => {
+      const final = await searchAddress(query, { geocoder: geocoder.current, sites: siteClient, registerOff, mapOff }, controller.signal, (answer) => {
         if (answer.registerOff && siteClient) registerKnownOff = true
         if (answer.mapOff) geocoderKnownOff = true
         setRegisterOff(answer.registerOff)
@@ -131,24 +141,28 @@ export function AddressField({
         setActive(answer.options.length > 0 ? 0 : -1)
         setStatus(answer.pending ? 'searching' : answer.registerOff && answer.mapOff ? 'idle' : 'done')
       })
+      if (controller.signal.aborted || !siteClient || final.registerOff || !/\d/.test(query)) return
+      const site = await recheck(siteClient, query, controller.signal)
+      if (site && !controller.signal.aborted) onChange({ text, place: null, site })
     },
-    [siteClient, registerOff, mapOff]
+    [siteClient, registerOff, mapOff, onChange]
   )
 
   const onInput = (next: string): void => {
     cancel()
-    onChange({ text: next, place: null, site: null })
+    const kept = value.site ? withEditedUnit(value.site, next) : null
+    onChange({ text: next, place: null, site: kept })
     setTouched(true)
     setStreetPicked(false)
     setActive(-1)
-    if (searchOff || next.trim().length < MIN_QUERY_LENGTH) {
+    if (kept || searchOff || next.trim().length < MIN_QUERY_LENGTH) {
       setResults([])
       setStatus('idle')
       return
     }
     setOpen(true)
     setStatus('waiting')
-    timer.current = setTimeout(() => void search(next.trim()), ADDRESS_SEARCH_DEBOUNCE_MS)
+    timer.current = setTimeout(() => void search(next.trim(), next), ADDRESS_SEARCH_DEBOUNCE_MS)
   }
 
   const choose = (option: AddressOption): void => {

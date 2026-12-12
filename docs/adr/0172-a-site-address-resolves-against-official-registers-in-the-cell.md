@@ -85,8 +85,13 @@ register itself and no typed text leaves the cell.
   place, or one of them before a district after a `-`, `,` or `/` ("Wien-Innere
   Stadt"), never a prefix of the key ("Wiener Neudorf" is not Wien), and a place the postcode's
   addresses do not lie in is `conflict`, never the postcode's address; a house
-  number with a door
-  (`12/3/4`) is tried as typed, then as `12`; a lot number (`GNR 310/4`) is the
+  number with a staircase, door or flat (`12/3/4`, `12/Top 3`, `12 Stiege 2
+  Top 5`, `bff/site-resolution/unit.ts`) is tried as typed, then as `12`, and a
+  verified line keeps that unit after the register's house number: the register
+  holds buildings, and no profile fact holds the unit, so it lives in
+  `site_address` and the evidence label only; a street the register names longer
+  ("Waldweg" for "Waldweg Hollabrunn") is that street when it is the only one so
+  named in the typed postcode or place; a lot number (`GNR 310/4`) is the
   house number. Exactly one address, on a line that names a place, is
   `verified`. Otherwise `unverified` with a reason: `incomplete` (no street and
   number, or no place: a four-digit postcode alone is Switzerland's and

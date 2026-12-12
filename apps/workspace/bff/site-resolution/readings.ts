@@ -1,4 +1,5 @@
 import { countryOf, parseAddress, postcodeAndPlace, type ParsedAddress, type PostalPart } from './parse'
+import { splitUnit } from './unit'
 
 export interface Reading {
   street: string
@@ -6,14 +7,17 @@ export interface Reading {
   postcode: string | null
   place: string | null
   statedCountry: string | null
+  unit: string | null
 }
+
+type Loose = Omit<Reading, 'unit'>
 
 const HOUSE = /^\d+[a-z]?(?:[-/]\d+[a-z]?)*$/i
 const POSTCODE = /^(?:([a-z]{1,3})-)?(\d{4,5})$/i
 const LETTER = /\p{L}/u
 const MAX_READINGS = 4
 
-function commaReading(segments: readonly string[]): Reading | null {
+function commaReading(segments: readonly string[]): Loose | null {
   let statedCountry: string | null = null
   let postal: PostalPart | null = null
   let street: string | null = null
@@ -68,8 +72,8 @@ function lettersBetween(tokens: readonly string[], from: number, to: number, ski
   return tokens.slice(from, to).filter((_, offset) => from + offset !== skip)
 }
 
-function splits(words: readonly string[], base: Omit<Reading, 'street' | 'place'>, placeFirst: boolean): Reading[] {
-  const readings: Reading[] = [{ ...base, street: words.join(' '), place: null }]
+function splits(words: readonly string[], base: Omit<Loose, 'street' | 'place'>, placeFirst: boolean): Loose[] {
+  const readings: Loose[] = [{ ...base, street: words.join(' '), place: null }]
   for (let cut = 1; cut < words.length; cut += 1) {
     const head = words.slice(0, cut).join(' ')
     const tail = words.slice(cut).join(' ')
@@ -78,7 +82,7 @@ function splits(words: readonly string[], base: Omit<Reading, 'street' | 'place'
   return readings
 }
 
-function spaceReadings(line: string): Reading[] {
+function spaceReadings(line: string): Loose[] {
   let tokens = line.split(' ').filter(Boolean)
   const trailing = tokens.length > 1 ? countryOf(tokens[tokens.length - 1]) : null
   if (trailing) tokens = tokens.slice(0, -1)
@@ -102,7 +106,7 @@ function spaceReadings(line: string): Reading[] {
   return asPostcode ? [...placeFirst, ...splits(before, asPostcode, false)] : placeFirst
 }
 
-function unique(readings: readonly Reading[]): Reading[] {
+function unique(readings: readonly Loose[]): Loose[] {
   const seen = new Set<string>()
   return readings.filter((reading) => {
     const key = JSON.stringify(reading)
@@ -113,20 +117,21 @@ function unique(readings: readonly Reading[]): Reading[] {
 }
 
 export function looseReadings(typed: string): Reading[] {
-  const line = typed.replace(/\s+/g, ' ').trim()
+  const { line, unit } = splitUnit(typed.replace(/\s+/g, ' ').trim())
   if (!line) return []
   const segments = line.split(',').map((part) => part.trim()).filter(Boolean)
-  const readings = segments.length > 1 ? [commaReading(segments)].filter((reading): reading is Reading => reading !== null) : spaceReadings(line)
-  return unique(readings).slice(0, MAX_READINGS)
+  const readings = segments.length > 1 ? [commaReading(segments)].filter((reading): reading is Loose => reading !== null) : spaceReadings(line)
+  return unique(readings)
+    .slice(0, MAX_READINGS)
+    .map((reading) => ({ ...reading, unit: reading.houseNumber ? unit : null }))
 }
 
 function asParsed(reading: Reading): ParsedAddress | null {
   if (!reading.houseNumber) return null
-  const slash = reading.houseNumber.indexOf('/')
   return {
     street: reading.street,
-    houseNumber: reading.houseNumber,
-    doorless: slash > 0 ? reading.houseNumber.slice(0, slash) : null,
+    houseNumber: reading.unit ? `${reading.houseNumber}${reading.unit}` : reading.houseNumber,
+    doorless: reading.unit ? reading.houseNumber : null,
     postcode: reading.postcode,
     place: reading.place,
     statedCountry: reading.statedCountry,

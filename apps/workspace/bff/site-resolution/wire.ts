@@ -1,3 +1,4 @@
+import { isUnit, MAX_UNIT_LENGTH } from './unit'
 import { z } from 'zod'
 
 export const SITE_RESOLVE_MAX_CANDIDATES = 8
@@ -47,6 +48,7 @@ export const registerSiteSchema = z.object({
     referenceDate: z.string(),
     attribution: z.string(),
   }),
+  unit: z.string().max(MAX_UNIT_LENGTH + 1).optional().describe('The staircase, door or flat typed after the house number, kept in the label; the register holds buildings only.'),
   authority: siteAuthoritySchema,
 })
 export type RegisterSite = z.infer<typeof registerSiteSchema>
@@ -115,6 +117,11 @@ export const projectSiteSetBodySchema = z
       .max(200)
       .optional()
       .describe('The address as typed.'),
+    unit: z
+      .string()
+      .refine(isUnit, 'A staircase, door or flat after the house number, such as /2, /2/5 or Stiege 2 Top 5.')
+      .optional()
+      .describe('With addressId: the staircase, door or flat to keep after the house number.'),
   })
   .strict()
 export type ProjectSiteSetBody = z.infer<typeof projectSiteSetBodySchema>

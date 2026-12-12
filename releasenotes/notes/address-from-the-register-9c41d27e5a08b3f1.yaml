@@ -7,7 +7,8 @@ features:
     suggests streets from the official address register after three letters,
     and addresses once a house number follows, however the line is written.
     A picked address sets the municipality, state and building authority,
-    marked as checked in the register with its reference date.
+    marked as checked in the register with its reference date, and a door or
+    staircase typed after the house number (28/2, Stiege 2 Top 5) stays in it.
   - >
     Where the register has no match, map hits are offered marked as not
     official, and a typed address stays marked as not checked.

@@ -45,7 +45,7 @@ export async function createProject(
         ...(closing ? { closing } : {}),
         ...setup,
       })
-      await setPickedSite(session, project.id, formData.get('addressId'))
+      await setPickedSite(session, project.id, formData.get('addressId'), formData.get('addressUnit'))
       return { id: project.id, closed: closing !== undefined, setup: setup.setup } as const
     } catch (error) {
       console.error('[createProject] Failed to create project:', error)
@@ -73,8 +73,14 @@ function createdProjectPath(created: { id: string; closed: boolean; setup: Proje
   return created.closed ? `/app/projects/${created.id}/settings` : `/app/projects/${created.id}/intake`
 }
 
-async function setPickedSite(session: AuthorizedSession, projectId: string, addressId: FormDataEntryValue | null): Promise<void> {
-  const body = projectSiteSetBodySchema.safeParse({ addressId: typeof addressId === 'string' && addressId !== '' ? addressId : undefined })
+async function setPickedSite(
+  session: AuthorizedSession,
+  projectId: string,
+  addressId: FormDataEntryValue | null,
+  unit: FormDataEntryValue | null
+): Promise<void> {
+  const given = (value: FormDataEntryValue | null) => (typeof value === 'string' && value !== '' ? value : undefined)
+  const body = projectSiteSetBodySchema.safeParse({ addressId: given(addressId), unit: given(unit) })
   if (!body.success || !body.data.addressId || !isFeatureEnabled(session, FEATURE_FLAGS.siteResolution)) return
   try {
     await setProjectSite(session, projectId, body.data)

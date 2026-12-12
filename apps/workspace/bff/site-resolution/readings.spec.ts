@@ -4,13 +4,14 @@
 import { describe, expect, it } from 'vitest'
 import { addressReadings, looseReadings } from './readings'
 
-const reading = (street: string, houseNumber: string | null, postcode: string | null, place: string | null, statedCountry: string | null = null) => ({
-  street,
-  houseNumber,
-  postcode,
-  place,
-  statedCountry,
-})
+const reading = (
+  street: string,
+  houseNumber: string | null,
+  postcode: string | null,
+  place: string | null,
+  statedCountry: string | null = null,
+  unit: string | null = null
+) => ({ street, houseNumber, postcode, place, statedCountry, unit })
 
 describe('reading a line typed without commas', () => {
   it.each([
@@ -21,6 +22,11 @@ describe('reading a line typed without commas', () => {
     ['Hauptplatz 1, 8700 Leoben', reading('Hauptplatz', '1', '8700', 'Leoben')],
     ['Hauptplatz, 8700 Leoben', reading('Hauptplatz', null, '8700', 'Leoben')],
     ['Hauptplatz 1 Leoben Österreich', reading('Hauptplatz', '1', null, 'Leoben', 'AT')],
+    ['Waldweg 28/2 Hollabrunn', reading('Waldweg', '28', null, 'Hollabrunn', null, '/2')],
+    ['Waldweg 28/2, 2020 Hollabrunn', reading('Waldweg', '28', '2020', 'Hollabrunn', null, '/2')],
+    ['Waldweg Hollabrunn 28/2, 2020 Hollabrunn', reading('Waldweg Hollabrunn', '28', '2020', 'Hollabrunn', null, '/2')],
+    ['Waldweg 28 Stiege 2 Top 5 Hollabrunn', reading('Waldweg', '28', null, 'Hollabrunn', null, ' Stiege 2 Top 5')],
+    ['Waldweg 28, 2020 Hollabrunn', reading('Waldweg', '28', '2020', 'Hollabrunn')],
   ])('%s', (typed, expected) => {
     expect(looseReadings(typed)[0]).toEqual(expected)
   })
@@ -66,6 +72,12 @@ describe('the readings an address is resolved by', () => {
     expect(addressReadings('Herrengasse 16, 8010 Graz')).toEqual([
       { street: 'Herrengasse', houseNumber: '16', doorless: null, postcode: '8010', place: 'Graz', statedCountry: null },
     ])
+  })
+
+  it('resolves the building and keeps the unit beside it', () => {
+    expect(addressReadings('Waldweg 28/2 Hollabrunn')).toContainEqual(
+      expect.objectContaining({ street: 'Waldweg', houseNumber: '28/2', doorless: '28', place: 'Hollabrunn' })
+    )
   })
 
   it('needs a house number to resolve an address', () => {

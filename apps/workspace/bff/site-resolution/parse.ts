@@ -1,3 +1,5 @@
+import { splitUnit } from './unit'
+
 const COUNTRY_WORDS: Readonly<Record<string, string>> = {
   a: 'AT', at: 'AT', aut: 'AT', austria: 'AT', oesterreich: 'AT', 'österreich': 'AT', osterreich: 'AT',
   d: 'DE', de: 'DE', deu: 'DE', germany: 'DE', deutschland: 'DE',
@@ -54,7 +56,8 @@ function segmentsOf(line: string): string[] {
 }
 
 export function parseAddress(line: string): ParsedAddress | null {
-  const segments = segmentsOf(line.replace(/\s+/g, ' ').trim())
+  const { line: building, unit } = splitUnit(line.replace(/\s+/g, ' ').trim())
+  const segments = segmentsOf(building)
   let statedCountry: string | null = null
   let street: StreetPart | null = null
   let postal: PostalPart | null = null
@@ -76,11 +79,10 @@ export function parseAddress(line: string): ParsedAddress | null {
     else loose.push(segment)
   }
   if (!street) return null
-  const slash = /^GNR/i.test(street.houseNumber) ? -1 : street.houseNumber.indexOf('/')
   return {
     street: street.street,
-    houseNumber: street.houseNumber,
-    doorless: slash > 0 ? street.houseNumber.slice(0, slash).trim() : null,
+    houseNumber: unit ? `${street.houseNumber}${unit}` : street.houseNumber,
+    doorless: unit ? street.houseNumber : null,
     postcode: postal?.postcode ?? null,
     place: postal?.place ?? loose[0] ?? null,
     statedCountry,

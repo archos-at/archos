@@ -19,7 +19,8 @@ export interface SaveFactsInput {
 
 export function siteBody(address: AddressValue): ProjectSiteSetBody | null {
   const typed = address.text.trim()
-  if (address.site && address.site.label === typed) return { addressId: address.site.addressId }
+  if (address.site && address.site.label === typed)
+    return { addressId: address.site.addressId, ...(address.site.unit ? { unit: address.site.unit } : {}) }
   return typed.length >= MIN_TYPED_LENGTH ? { typed } : null
 }
 

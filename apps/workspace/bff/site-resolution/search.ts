@@ -5,6 +5,7 @@ import { placeKeysOf } from './match'
 import { houseKey, streetKey } from './normalize'
 import { rankAddresses, rankStreets } from './ranking'
 import { looseReadings, type Reading } from './readings'
+import { unitOnRow } from './unit'
 import { siteReferenceOf, type SiteReference } from './registers'
 import { candidateOf, registersFor, today } from './service'
 import { activeReleases, findAddressesByPrefix, findStreetsByPrefix, type ActiveRelease, type PrefixQuery, type StreetRow } from './store'
@@ -47,8 +48,11 @@ async function suggestionsFor(session: Session, reading: Reading, releases: read
   if (!streetKey(reading.street) || queries.length === 0) return []
   if (reading.houseNumber) {
     const housePrefix = houseKey(reading.houseNumber)
+    const typedHouse = houseKey(`${reading.houseNumber}${reading.unit ?? ''}`)
     const rows = (await Promise.all(queries.map((query) => findAddressesByPrefix(session.organizationId, { ...query, housePrefix })))).flat()
-    return rankAddresses(rows, reading, SITE_SEARCH_MAX_SUGGESTIONS).map((row): SiteSuggestion => ({ kind: 'address', site: candidateOf(row, reference) }))
+    return rankAddresses(rows, reading, SITE_SEARCH_MAX_SUGGESTIONS).map(
+      (row): SiteSuggestion => ({ kind: 'address', site: candidateOf(row, reference, unitOnRow(row.houseKey, typedHouse, reading.unit)) })
+    )
   }
   const rows = (await Promise.all(queries.map((query) => findStreetsByPrefix(session.organizationId, query)))).flat()
   return rankStreets(rows, reading, SITE_SEARCH_MAX_SUGGESTIONS).map((row) => streetSuggestion(row, reference))
