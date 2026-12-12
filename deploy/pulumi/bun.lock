@@ -11,14 +11,14 @@
         "js-yaml": "^5.5.0",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "5.20261129.1",
+        "@cloudflare/workers-types": "5.20261201.1",
         "@kubernetes-models/cert-manager": "^6.0.0",
         "@kubernetes-models/envoy-gateway": "^2.0.0",
         "@kubernetes-models/gateway-api": "^2.0.0",
         "@types/node": "^22.20.7",
         "ajv": "^8.20.0",
         "dockerfile-ast": "0.7.1",
-        "http-message-signatures": "1.1.1",
+        "http-message-signatures": "1.1.2",
         "structured-headers": "2.1.1",
         "tsrs": "7.1.0-beta.tsrs9",
         "typescript": "^6.0.3",
@@ -30,7 +30,7 @@
     "@pulumi/pulumi": "^3.278.0",
   },
   "packages": {
-    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261129.1", "", {}, "sha512-jBsVCaw85CI+Unqy3XTwWu/jdKeZaHX92plaSJ8Gh5qvNguOwyNqWYlwiJDDYjNEMv5hU2BCW0HuMKB6yisPgg=="],
+    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261201.1", "", {}, "sha512-L34Vr3QDacBmZY9nVxyqU/dj6XNgl/c+MduZDcxlwE9f4qH7uifcyIfDHmdekn6XFL0VMzpj6Z7QVnuFZ30pug=="],
 
     "@grpc/grpc-js": ["@grpc/grpc-js@1.14.6", "", { "dependencies": { "@grpc/proto-loader": "^0.8.0", "@js-sdsl/ordered-map": "^4.4.2" } }, "sha512-SgC/B3/VZ8lTyOZ4Cwk6f1skWhmkNAaVfiX90qd5u1rRXGKk1//8FTUEN9GvOUq7rfWIqAYkA3CoyumYVpOS6g=="],
 
@@ -266,7 +266,7 @@
 
     "hosted-git-info": ["hosted-git-info@7.0.2", "", { "dependencies": { "lru-cache": "^10.0.1" } }, "sha512-puUZAUKT5m8Zzvs72XWy3HtvVbTWljRE66cP60bxJzAqf2DgICo7lYTY2IHUmLnNpjYvw5bvmoHvPc0QO2a62w=="],
 
-    "http-message-signatures": ["http-message-signatures@1.1.1", "", { "dependencies": { "structured-headers": "^2.0.2" } }, "sha512-Z6rkW7lPCu2u12UEvK25Mlb7xqgxSLGLHoVVNP7cL8okSr6FXL0nL5zGG26E6hHkEsOM3MENQQ61fwoPodNmpg=="],
+    "http-message-signatures": ["http-message-signatures@1.1.2", "", { "dependencies": { "structured-headers": "^2.0.2" } }, "sha512-oj0km8p0O5DDwCSzwMtx+2Jq9nkJCsiNS/Oct2xd8u5eYJOZ9DK6MgGeXXsWF86Su6T6jexgrA6lPKqugVqlyw=="],
 
     "human-signals": ["human-signals@2.1.0", "", {}, "sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw=="],
 
