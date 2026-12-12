@@ -17,6 +17,7 @@ import {
 } from '@/lib/task-templates/wire'
 import { AutomationPlaces, automationHrefs } from '@/features/tasks'
 import { skillDisplayName } from '@/lib/skills/display-name'
+import { OfficeTemplateMenu } from './office-template-menu'
 
 interface RecommendedPanelProps {
   projectId: string
@@ -43,6 +44,13 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
   }, [projectId])
 
   useEffect(load, [load])
+
+  const replace = useCallback((changed: TaskTemplateView) => {
+    setTemplates((current) => current?.map((template) => (template.id === changed.id ? changed : template)) ?? null)
+  }, [])
+  const drop = useCallback((templateId: string) => {
+    setTemplates((current) => current?.filter((template) => template.id !== templateId) ?? null)
+  }, [])
 
   const shown = useMemo(
     () => (templates ?? []).filter((template) => filter === 'all' || template.category === filter),
@@ -111,6 +119,16 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
                   key={template.id}
                   template={template}
                   href={canManageJobs ? hrefs.setUp(template.id) : null}
+                  manage={
+                    template.canEdit ? (
+                      <OfficeTemplateMenu
+                        projectId={projectId}
+                        template={template}
+                        onChanged={replace}
+                        onDeleted={drop}
+                      />
+                    ) : null
+                  }
                 />
               ))}
               {filter === 'all' && (
@@ -148,7 +166,15 @@ function TemplateSection({
   )
 }
 
-function TemplateCard({ template, href }: { template: TaskTemplateView; href: string | null }): JSX.Element {
+function TemplateCard({
+  template,
+  href,
+  manage = null,
+}: {
+  template: TaskTemplateView
+  href: string | null
+  manage?: React.ReactNode
+}): JSX.Element {
   const t = useTranslations(tasksCopy)
   const skill = template.skillName ? t('recommended.skill', { name: skillDisplayName(template.skillName) }) : t('recommended.noSkill')
   const basis =
@@ -157,8 +183,9 @@ function TemplateCard({ template, href }: { template: TaskTemplateView; href: st
       : template.grounding.minDocuments > 0
         ? t('recommended.needsDocuments', { count: template.grounding.minDocuments })
         : t(`recommended.cadence.${template.cadence}`)
+  const usage = template.usedBy > 0 ? t('recommended.usedBy', { count: template.usedBy }) : t('recommended.unused')
   const meta = template.source === 'office' && template.createdByName
-    ? `${skill} · ${t('recommended.savedBy', { name: template.createdByName })}`
+    ? `${skill} · ${t('recommended.savedBy', { name: template.createdByName })} · ${usage}`
     : `${skill} · ${basis}`
 
   return (
@@ -167,10 +194,11 @@ function TemplateCard({ template, href }: { template: TaskTemplateView; href: st
       data-testid="template-card"
       data-template-id={template.id}
     >
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h3 className="text-name min-w-0 truncate">{template.name}</h3>
-        <span className="text-meta text-muted-foreground shrink-0">
-          {t(`recommended.category.${template.category}`)}
+        <span className="flex shrink-0 items-center gap-1">
+          <span className="text-meta text-muted-foreground">{t(`recommended.category.${template.category}`)}</span>
+          {manage}
         </span>
       </div>
       {template.description && (

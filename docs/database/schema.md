@@ -668,7 +668,9 @@ how many files the task needs, whether it takes a guideline, the guidelines it
 offers; never project files, which differ per project), `cadence` (`manual |
 once | recurring | new-files`) with `schedule_cron` only when `recurring`,
 `created_by`, `source_project_id` (`ON DELETE SET NULL`), `created_at`,
-`updated_at`. **RLS:** tenant table, `organization_id = current_org()`.
+`updated_at`. Whoever saved a row, or a member with `org:skills:manage`, may
+rename, recategorise or delete it; a task keeps its own copy of the prompt, so
+deleting a template stops no task. **RLS:** tenant table, `organization_id = current_org()`.
 
 ## task_definitions / task_runs (migration 0086, ADR-0051)
 

@@ -32,6 +32,8 @@ export interface TaskTemplateView {
   scheduleCron: string | null
   createdByName: string | null
   createdAt: string | null
+  canEdit: boolean
+  usedBy: number
 }
 
 export interface TaskTemplatePage {
@@ -49,3 +51,10 @@ export const saveAsTemplateSchema = z
   .strict()
 
 export type SaveAsTemplateInput = z.infer<typeof saveAsTemplateSchema>
+
+export const editTemplateSchema = saveAsTemplateSchema.refine(
+  (input) => input.name !== undefined || input.description !== undefined || input.category !== undefined,
+  'Nothing to change.',
+)
+
+export type EditTemplateInput = z.infer<typeof editTemplateSchema>

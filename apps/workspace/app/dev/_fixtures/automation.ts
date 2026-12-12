@@ -102,9 +102,28 @@ const OFFICE_TOPO_TEMPLATE: TaskTemplateView = {
   scheduleCron: null,
   createdByName: 'M. Gerner',
   createdAt: daysAgo(30),
+  canEdit: true,
+  usedBy: 0,
 }
 
-export const FIXTURE_TEMPLATES: TaskTemplateView[] = [...BUILTIN_TEMPLATES, OFFICE_TOPO_TEMPLATE]
+const OFFICE_PLAN_STATUS_TEMPLATE: TaskTemplateView = {
+  id: '7e0f0b2c-0000-4000-8000-000000000002',
+  source: 'office',
+  name: 'Planstand für die Bauherrensitzung',
+  description: 'Welche Pläne seit der letzten Sitzung neu sind, mit Index und Datum.',
+  category: 'plan-status',
+  skillName: null,
+  prompt: 'Liste die Pläne der Grundlage, die seit der letzten Sitzung einen neuen Index haben, mit Index und Datum.',
+  grounding: { minDocuments: 1, guideline: 'none', guidelines: [] },
+  cadence: 'manual',
+  scheduleCron: null,
+  createdByName: 'A. Huber',
+  createdAt: daysAgo(12),
+  canEdit: false,
+  usedBy: 0,
+}
+
+export const FIXTURE_TEMPLATES: TaskTemplateView[] = [...BUILTIN_TEMPLATES, OFFICE_TOPO_TEMPLATE, OFFICE_PLAN_STATUS_TEMPLATE]
 
 const fixtureDocument = (id: string): FixtureDocument | undefined =>
   [...PROJECT_DOCUMENTS, ...OFFICE_DOCUMENTS].find((row) => row.id === id)
@@ -389,7 +408,26 @@ export function installAutomationShim(): void {
     if (!path.startsWith(`/api/projects/${AUTOMATION_PROJECT_ID}/`)) return real(input, init)
     const rest = path.slice(`/api/projects/${AUTOMATION_PROJECT_ID}/`.length).split('/')
 
-    if (rest[0] === 'task-templates') return json({ templates })
+    const usedBy = (id: string): number => tasks.filter((task) => task.templateId === id).length
+    if (rest[0] === 'task-templates' && rest[1]) {
+      const template = templates.find((row) => row.id === rest[1] && row.canEdit)
+      if (!template) return json({ error: 'Template not found', code: 'not_found' }, 404)
+      if (method === 'DELETE') {
+        templates = templates.filter((row) => row.id !== template.id)
+        return new Response(null, { status: 204 })
+      }
+      const edited: TaskTemplateView = {
+        ...template,
+        ...(typeof body.name === 'string' ? { name: body.name } : {}),
+        ...('description' in body ? { description: (body.description as string | null) ?? null } : {}),
+        ...(typeof body.category === 'string' ? { category: body.category as TaskTemplateView['category'] } : {}),
+      }
+      templates = templates.map((row) => (row.id === template.id ? edited : row))
+      return json({ template: { ...edited, usedBy: usedBy(edited.id) } })
+    }
+    if (rest[0] === 'task-templates') {
+      return json({ templates: templates.map((template) => ({ ...template, usedBy: usedBy(template.id) })) })
+    }
     if (rest[0] === 'runs' && rest[1]) {
       const run = runs.find((row) => row.id === rest[1])
       return run ? json(fixtureRunView(run)) : json({ error: 'Run not found', code: 'not_found' }, 404)
@@ -446,6 +484,8 @@ export function installAutomationShim(): void {
         scheduleCron: task.scheduleCron,
         createdByName: 'T. Baumeister',
         createdAt: new Date().toISOString(),
+        canEdit: true,
+        usedBy: 0,
       }
       templates = [...templates, template]
       return json({ template }, 201)

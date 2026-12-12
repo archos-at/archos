@@ -1,7 +1,7 @@
 import type { TaskPage, TaskRunPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import type { TaskKind } from '@/lib/tasks/task-vocabulary'
 import type { RerunMode, TaskGrounding } from '@/lib/tasks/grounding'
-import type { SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView } from '@/lib/task-templates/wire'
+import type { EditTemplateInput, SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView } from '@/lib/task-templates/wire'
 import { ApiRequestError } from './api-error'
 
 export type Job = TaskView
@@ -203,4 +203,27 @@ export const listTaskTemplates = async (projectId: string): Promise<TaskTemplate
   if (!response.ok) await throwJobApiError(response, 'Failed to list task templates')
   const data = (await response.json()) as Partial<TaskTemplatePage>
   return data.templates ?? []
+}
+
+const templateUrl = (projectId: string, templateId: string): string =>
+  `/api/projects/${encodeURIComponent(projectId)}/task-templates/${encodeURIComponent(templateId)}`
+
+export const editTaskTemplate = async (
+  projectId: string,
+  templateId: string,
+  input: EditTemplateInput,
+): Promise<TaskTemplateView> => {
+  const response = await fetch(templateUrl(projectId, templateId), {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to edit the template')
+  const parsed = (await response.json()) as { template: TaskTemplateView }
+  return parsed.template
+}
+
+export const deleteTaskTemplate = async (projectId: string, templateId: string): Promise<void> => {
+  const response = await fetch(templateUrl(projectId, templateId), { method: 'DELETE', headers: jsonHeaders })
+  if (!response.ok) await throwJobApiError(response, 'Failed to delete the template')
 }

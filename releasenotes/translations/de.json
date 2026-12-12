@@ -1544,6 +1544,10 @@
     "de": "Ein Task verwendet jetzt dieselben Skills wie ein Chat mit {productName} in seinem Projekt und folgt dem ihm zugewiesenen Skill. Bisher standen einem Task-Run keine Skills zur Verfügung, und der angehängte Skill wurde ignoriert."
   },
   {
+    "en": "A task saved as a template appears for every project of the office under \"Von eurem Büro\", with how many tasks use it. Whoever saved it, or whoever manages the office's skills, can rename or delete it from its card.",
+    "de": "Eine als Vorlage gespeicherte Aufgabe erscheint in jedem Projekt des Büros unter „Von eurem Büro“, mit der Zahl der Aufgaben, die sie nutzen. Wer sie gespeichert hat oder die Skills des Büros verwaltet, kann sie über ihre Karte umbenennen oder löschen."
+  },
+  {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
     "de": "Ein Auftrag, den Sie Piloti übergeben, erscheint jetzt als Block in der Unterhaltung, in der Sie ihn erteilt haben: Titel, Stand, Phasen und Laufzeit, laufend aktualisiert, mit dem fertigen Bericht darunter."
   },

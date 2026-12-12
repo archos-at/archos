@@ -15,6 +15,8 @@ export const BUILTIN_TEMPLATES: readonly TaskTemplateView[] = [
     scheduleCron: null,
     createdByName: null,
     createdAt: null,
+    canEdit: false,
+    usedBy: 0,
   },
   {
     id: 'builtin:check-guideline',
@@ -34,5 +36,7 @@ export const BUILTIN_TEMPLATES: readonly TaskTemplateView[] = [
     scheduleCron: null,
     createdByName: null,
     createdAt: null,
+    canEdit: false,
+    usedBy: 0,
   },
 ]
