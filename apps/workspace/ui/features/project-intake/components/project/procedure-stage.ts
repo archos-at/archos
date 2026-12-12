@@ -28,6 +28,8 @@ export function stageOf(procedure: ProcedureView | undefined, closed: boolean): 
 
 const clear = (date: ProcedureDateView): IntakeDecision[] => (stated(date) ? [{ key: date.key, action: 'clear' }] : [])
 
+const hasDay = (date: ProcedureDateView): boolean => date.state === 'confirmed' && !isPending(date)
+
 export function stageDecisions(procedure: ProcedureView | undefined, to: ProcedureStage): IntakeDecision[] {
   if (!procedure) return []
   const { filedOn, decidedOn } = procedure
@@ -35,18 +37,18 @@ export function stageDecisions(procedure: ProcedureView | undefined, to: Procedu
     case 'planning':
       return [...clear(filedOn), ...clear(decidedOn)]
     case 'filed':
-      return isPending(decidedOn) ? [] : [{ key: decidedOn.key, action: 'answer', value: PENDING }]
+      return isPending(decidedOn) ? [] : [...clear(decidedOn), { key: decidedOn.key, action: 'answer', value: PENDING }]
     case 'approved':
-      return isPending(decidedOn) ? clear(decidedOn) : []
+      return hasDay(decidedOn) || decidedOn.state === 'unknown' ? [] : [...clear(decidedOn), { key: decidedOn.key, action: 'unknown' }]
     case 'closed':
       return []
   }
 }
 
 export function dateDecisions(date: ProcedureDateView, answer: string | 'unknown'): IntakeDecision[] {
-  if (answer !== 'unknown') return [{ key: date.key, action: 'answer', value: answer }]
+  if (answer !== 'unknown') return [...(date.state === 'unknown' ? clear(date) : []), { key: date.key, action: 'answer', value: answer }]
   if (date.state === 'unknown') return []
-  return [...(date.state === 'confirmed' ? [{ key: date.key, action: 'clear' } as const] : []), { key: date.key, action: 'unknown' }]
+  return [...clear(date), { key: date.key, action: 'unknown' }]
 }
 
 export const shownDay = (date: ProcedureDateView): string | null =>

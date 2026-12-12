@@ -278,6 +278,23 @@ export const PROCEDURE_FILED: NonNullable<IntakeView['procedure']> = {
   decidedOn: { key: 'decided_on@p1', value: 'pending', state: 'confirmed' },
 }
 
+export const PROCEDURE_APPROVED: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_FILED,
+  decidedOn: { key: 'decided_on@p1', value: '2025-03-02', state: 'confirmed' },
+}
+
+export const PROCEDURE_FILED_DAY_UNKNOWN: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_FILED,
+  filedOn: { key: 'filed_on@p1', value: null, state: 'unknown' },
+}
+
+export const PROCEDURE_FIXTURES = {
+  planning: PROCEDURE_IN_PLANNING,
+  filed: PROCEDURE_FILED,
+  filedDayUnknown: PROCEDURE_FILED_DAY_UNKNOWN,
+  approved: PROCEDURE_APPROVED,
+} as const
+
 const BASE: IntakeView = {
   projectId: FIXTURE_PROJECT_ID,
   status: 'waiting',

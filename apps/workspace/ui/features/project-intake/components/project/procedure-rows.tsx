@@ -38,16 +38,18 @@ export function ProcedureRows({ view, projectId, project, peopleRecord, canDecid
   const stage = closed ? 'closed' : (chosen ?? stated)
   const procedure = view.procedure
 
-  const decide = async (decisions: IntakeDecision[]): Promise<void> => {
-    if (decisions.length === 0) return
-    if (!(await onDecide(decisions))) toast.error(t('stage.saveFailed'))
+  const decide = async (decisions: IntakeDecision[]): Promise<boolean> => {
+    if (decisions.length === 0) return true
+    const ok = await onDecide(decisions)
+    if (!ok) toast.error(t('stage.saveFailed'))
+    return ok
   }
 
-  const choose = (next: string): void => {
+  const choose = async (next: string): Promise<void> => {
     const to = PROCEDURE_STAGES.find((entry) => entry === next)
     if (!to || to === stage || to === 'closed') return
     setChosen(to)
-    void decide(stageDecisions(procedure, to))
+    if (!(await decide(stageDecisions(procedure, to)))) setChosen(null)
   }
 
   return (
@@ -60,7 +62,9 @@ export function ProcedureRows({ view, projectId, project, peopleRecord, canDecid
           value={stage}
           aria-label={t('stage.aria')}
           disabled={!canDecide || busy}
-          onValueChange={(value) => value && choose(value)}
+          onValueChange={(value) => {
+            if (value) void choose(value)
+          }}
           className="flex-wrap"
         >
           {PROCEDURE_STAGES.map((value) => (
@@ -149,7 +153,7 @@ function ProjectStartRow({
           yearLabel={t('stage.year')}
           placeholder={{ month: t('stage.month'), year: t('stage.year') }}
           disabled={pending}
-          className="min-w-0"
+          className="min-w-0 flex-wrap"
         />
         <UnknownButton data-attr="intake-start-unknown" pressed={!peopleRecord.startedOn} disabled={pending} onClick={() => void save(null)} />
       </div>
