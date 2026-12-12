@@ -86,6 +86,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/documents/repository/storage.ts#findPublishedVersionFile|documentVersions':
+    'The file of an earlier published version of the document `findReadableStoredFileById` just read for document-file, for a task run repeated on that version. A file id to the reader, keyed by that document.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
