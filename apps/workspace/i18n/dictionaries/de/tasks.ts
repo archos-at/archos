@@ -61,7 +61,7 @@ export const tasks: typeof en.tasks = {
     pickerTitle: 'Dateien wählen',
     pickerSearch: 'Dateien durchsuchen',
     pickerProject: 'Dieses Projekt',
-    pickerOffice: 'Büroablage',
+    pickerOffice: 'Bürobibliothek',
     pickerChosen: '{count, plural, one {# gewählt} other {# gewählt}}',
     pickerApply: 'Übernehmen',
     pickerEmpty: 'Keine Datei passt.',
@@ -72,6 +72,7 @@ export const tasks: typeof en.tasks = {
     noGuideline: 'keine Richtlinie',
   },
   board: {
+    upcoming: 'Als Nächstes',
     pinned: 'Angeheftet',
     all: 'Alle Aufgaben',
     empty: 'Noch keine Aufgaben',
@@ -86,6 +87,8 @@ export const tasks: typeof en.tasks = {
     pick: 'Wählen Sie eine Aufgabe, um ihre Grundlage und ihre Läufe zu sehen.',
   },
   pane: {
+    pause: 'Zeitplan pausieren',
+    resume: 'Zeitplan fortsetzen',
     pin: 'Anheften',
     pinned: 'Angeheftet',
     more: 'Mehr',
@@ -147,17 +150,6 @@ export const tasks: typeof en.tasks = {
   },
   create: {
     task: 'Neue Aufgabe',
-  },
-  view: {
-    label: 'Ansicht',
-    list: 'Liste',
-    timetable: 'Zeitplan',
-  },
-  standing: {
-    heading: 'Stehende Aufgaben',
-    emptyTitle: 'Noch keine stehenden Aufgaben',
-    emptyDescription:
-      'Legen Sie eine Aufgabe an — mit Rhythmus läuft sie von allein, ohne wartet sie auf Sie.',
   },
   filters: {
     label: 'Aufgaben filtern',

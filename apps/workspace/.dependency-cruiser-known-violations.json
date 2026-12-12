@@ -274,24 +274,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/automation/components/automation-panel.tsx",
-    "to": "ui/features/tasks/lib/tasks-view.ts",
-    "unresolvedTo": "@/features/tasks/lib/tasks-view",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/bim/components/model-file-ownership.tsx",
     "to": "ui/features/documents/components/assign-popover.tsx",
     "unresolvedTo": "@/features/documents/components/assign-popover",
@@ -5536,57 +5518,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/tasks/components/standing-tasks-section.tsx",
-    "to": "ui/features/jobs/components/schedule-card.tsx",
-    "unresolvedTo": "@/features/jobs/components/schedule-card",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/tasks/components/tasks-panel.tsx",
-    "to": "ui/features/jobs/components/schedule-detail.tsx",
-    "unresolvedTo": "@/features/jobs/components/schedule-detail",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/tasks/components/tasks-panel.tsx",
-    "to": "ui/features/jobs/components/schedule-timetable.tsx",
-    "unresolvedTo": "@/features/jobs/components/schedule-timetable",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/tasks/components/tasks-panel.tsx",
     "to": "ui/features/jobs/components/schedule-wizard.tsx",
     "unresolvedTo": "@/features/jobs/components/schedule-wizard",
@@ -5613,23 +5544,6 @@
       "aliased-tsconfig-paths",
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/tasks/components/tasks-panel.tsx",
-    "to": "ui/features/jobs/lib/timetable.ts",
-    "unresolvedTo": "@/features/jobs/lib/timetable",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
       "import"
     ],
     "rule": {

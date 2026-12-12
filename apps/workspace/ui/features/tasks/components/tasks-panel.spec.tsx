@@ -58,48 +58,6 @@ vi.mock('@/features/jobs/components/schedule-wizard', () => ({
   ),
 }))
 
-vi.mock('@/features/jobs/components/schedule-timetable', () => ({
-  ScheduleTimetable: ({ onSelect }: { onSelect: (job: Job) => void }) => (
-    <div data-testid="schedule-timetable">
-      <button
-        type="button"
-        data-testid="timetable-select"
-        onClick={() => onSelect(jobFixture({ id: 'job-1' }))}
-      >
-        open
-      </button>
-    </div>
-  ),
-}))
-
-vi.mock('@/features/jobs/components/schedule-card', () => ({
-  ScheduleCard: ({ job, onSelect }: { job: Job; onSelect: (job: Job) => void }) => (
-    <button type="button" data-testid="standing-card" onClick={() => onSelect(job)}>
-      {job.name}
-    </button>
-  ),
-}))
-
-vi.mock('@/features/jobs/components/schedule-detail', () => ({
-  ScheduleDetail: ({
-    job,
-    open,
-    onClose,
-  }: {
-    job: Job | null
-    open: boolean
-    onClose: () => void
-  }) =>
-    open ? (
-      <div data-testid="schedule-detail">
-        {job?.name}
-        <button type="button" data-testid="schedule-detail-close" onClick={onClose}>
-          close
-        </button>
-      </div>
-    ) : null,
-}))
-
 const row = (overrides: Partial<TaskRunView> = {}): TaskRunView => ({
   id: 'task-1',
   kind: 'document',
@@ -247,7 +205,6 @@ describe('the views', () => {
     expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
     expect(within(screen.getByTestId('task-pane')).getByText('Raumliste abgleichen')).toBeInTheDocument()
     expect(screen.queryByTestId('task-list')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('schedule-timetable')).not.toBeInTheDocument()
   })
 
   test('every run, chat requests included, is one entry of the list away, as quiet rows', async () => {
@@ -266,20 +223,29 @@ describe('the views', () => {
     expect(screen.getByTestId('task-list')).toBeInTheDocument()
   })
 
-  test('the toggle switches to the timetable and writes `?view=`', async () => {
-    const user = (await import('@testing-library/user-event')).default.setup()
-    renderPanel()
-    await settle()
-    await user.click(screen.getByTestId('tasks-view-timetable'))
-    expect(screen.getByTestId('schedule-timetable')).toBeInTheDocument()
-    expect(new URL(window.location.href).searchParams.get('view')).toBe('timetable')
-  })
-
-  test('`?view=timetable` opens the timetable directly', async () => {
+  test('an old `?view=timetable` link lands on the list and drops the parameter', async () => {
     window.history.replaceState(null, '', '/?view=timetable')
     renderPanel()
     await settle()
-    expect(screen.getByTestId('schedule-timetable')).toBeInTheDocument()
+    expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
+    expect(new URL(window.location.href).searchParams.get('view')).toBeNull()
+  })
+
+  test('Als Nächstes lists the enabled tasks by their next run, soonest first, and opens one', async () => {
+    jobs = [
+      jobFixture({ id: 'job-1', name: 'Wochenbericht', nextRunAt: '2026-12-18T15:00:00.000Z' }),
+      jobFixture({ id: 'job-2', name: 'Plannummern', nextRunAt: '2026-12-14T06:00:00.000Z' }),
+      jobFixture({ id: 'job-3', name: 'Abgeschaltet', enabled: false, nextRunAt: '2026-12-13T06:00:00.000Z' }),
+      jobFixture({ id: 'job-4', name: 'Nur manuell', scheduleCron: null }),
+    ]
+    renderPanel()
+    await settle()
+    const rows = within(screen.getByTestId('task-board-upcoming')).getAllByTestId('task-board-upcoming-row')
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('Plannummern'), expect.stringContaining('Wochenbericht')])
+    await act(async () => {
+      fireEvent.click(rows[1])
+    })
+    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
   })
 })
 
@@ -338,7 +304,6 @@ describe('the task board and the chosen task', () => {
     renderPanel()
     await settle()
     expect(within(screen.getByTestId('task-pane')).getByText('Wöchentlicher Brandschutz-Scan')).toBeInTheDocument()
-    expect(screen.queryByTestId('schedule-detail')).not.toBeInTheDocument()
   })
 
   test('choosing a task on the board puts it on the URL', async () => {
@@ -349,23 +314,6 @@ describe('the task board and the chosen task', () => {
     })
     expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
     expect(screen.getByTestId('task-pane')).toBeInTheDocument()
-  })
-
-  test('in the timetable a standing task still opens as a drawer', async () => {
-    window.history.replaceState(null, '', '/?view=timetable&schedule=job-1')
-    renderPanel()
-    await settle()
-    expect(screen.getByTestId('schedule-detail')).toBeInTheDocument()
-  })
-
-  test('opening a standing card in the timetable puts it on the URL', async () => {
-    window.history.replaceState(null, '', '/?view=timetable')
-    renderPanel()
-    await settle()
-    await act(async () => {
-      fireEvent.click(screen.getAllByTestId('standing-card')[0])
-    })
-    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
   })
 })
 

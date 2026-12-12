@@ -31,9 +31,6 @@ export const jobs: typeof en.jobs = {
     },
   },
 
-  card: {
-    openAria: 'Aufgabe „{name}“ öffnen',
-  },
 
   actions: {
     edit: 'Bearbeiten',
@@ -41,22 +38,6 @@ export const jobs: typeof en.jobs = {
     delete: 'Löschen',
   },
 
-  timetable: {
-    title: 'Die Woche',
-    legend: 'Aufgaben in diesem Raster',
-    thisWeek: 'Diese Woche',
-    today: 'Heute',
-    previousWeek: 'Vorige Woche',
-    nextWeek: 'Nächste Woche',
-    showFullDay: 'Alle 24 Stunden zeigen',
-    showActiveHours: 'Nur aktive Stunden zeigen',
-    nothing: 'Nichts',
-    gap: '{hours} Std.',
-    unplaceable: 'Nicht im Raster: {names}',
-    emptyNoSchedules: 'Noch nichts geplant',
-    emptyNoSchedulesHint: 'Legen Sie eine Aufgabe mit Rhythmus an — dann füllt sich diese Woche.',
-    emptyThisWeek: 'Diese Woche läuft nichts',
-  },
 
   schedule: {
     frequency: {

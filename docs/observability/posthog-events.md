@@ -189,9 +189,9 @@ No-op until `initPosthogClient` ran, which needs the host and project token in
 | `project_member_access_changed` | `change` (`granted_or_updated`, `removed`), `role` | `components/projects/project-members-form.tsx` |
 | `job_created` | `additional_source_count`, `schedule_enabled`, `cadence`, `enabled` | `features/jobs/components/schedule-wizard.tsx` |
 | `job_updated` | the same as `job_created` | `features/jobs/components/schedule-wizard.tsx` |
-| `job_enabled_changed` | `enabled` | `features/jobs/components/schedule-card.tsx` |
-| `job_run_submitted` | `output` | `features/jobs/components/schedule-detail.tsx` (a person pressed "run now"; the schedule's own start is the server's `job_run_started`) |
-| `job_deleted` | `output` | `features/jobs/components/schedule-detail.tsx` |
+| `job_enabled_changed` | `enabled` | `features/tasks/components/task-pane.tsx` |
+| `job_run_submitted` | `output`, `rerun_mode` | `features/tasks/components/task-pane.tsx` (a person pressed "Erneut ausführen"; the schedule's own start is the server's `job_run_started`) |
+| `job_deleted` | `output` | `features/tasks/components/task-pane.tsx` |
 | `skill_created` | `scope`, `enabled`, `hidden`, `preferred_card_count`, `agent_count` | `features/skills/components/skill-editor-dialog.tsx` |
 | `skill_updated` | the same as `skill_created` | `features/skills/components/skill-editor-dialog.tsx` |
 | `skill_deleted` | `scope` | `features/skills/components/skills-section.tsx`, `skill-editor-dialog.tsx` |

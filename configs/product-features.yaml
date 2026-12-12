@@ -361,7 +361,7 @@ features:
       - event: task_pinned
       - event: task_template_saved
     visits: ['/app/projects/[id]/automation', '/app/projects/[id]/automation/recommended', '/app/projects/[id]/jobs']
-    clicks: [job-run-now, job-save, job-toggle, tasks-new, tasks-delegate, wizard-save-and-run, template-set-up, task-board-rerun, task-pane-rerun-latest, rerun-latest, rerun-exact, rerun-change, run-ledger-repeat, task-pane-pin, task-pane-save-template, grounding-add, grounding-apply, grounding-norm, grounding-norm-pick]
+    clicks: [job-save, tasks-new, task-pane-toggle-enabled, wizard-save-and-run, template-set-up, task-board-rerun, task-pane-rerun-latest, rerun-latest, rerun-exact, rerun-change, run-ledger-repeat, task-pane-pin, task-pane-save-template, grounding-add, grounding-apply, grounding-norm, grounding-norm-pick]
   - id: automation.skills
     capability: Work handed to {name}
     label: Skills verwalten

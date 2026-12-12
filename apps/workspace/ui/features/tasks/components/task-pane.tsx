@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
-import { ChevronDown, MoreHorizontal, Pencil, Pin, Trash2, Wand2 } from 'lucide-react'
+import { ChevronDown, MoreHorizontal, Pause, Pencil, Pin, Play, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -25,6 +25,7 @@ import {
   runJob,
   saveJobAsTemplate,
   setJobPinned,
+  updateJob,
   JobApiError,
   type RunJobOptions,
 } from '@/adapters/api/jobs-client'
@@ -114,6 +115,18 @@ export function TaskPane({
     }
   }
 
+  const scheduled = task.scheduleCron !== null || task.dueAt !== null
+
+  const toggleEnabled = async () => {
+    const enabled = !task.enabled
+    try {
+      onChanged(await updateJob(projectId, task.id, { enabled }))
+      capturePosthog('job_enabled_changed', { enabled })
+    } catch {
+      toast.error(tj('list.toggleError'))
+    }
+  }
+
   const saveTemplate = async () => {
     try {
       await saveJobAsTemplate(projectId, task.id)
@@ -127,6 +140,7 @@ export function TaskPane({
     setDeleting(true)
     try {
       await deleteJob(projectId, task.id)
+      capturePosthog('job_deleted', { output: task.output })
       setConfirmDelete(false)
       onDeleted(task.id)
     } catch {
@@ -139,7 +153,7 @@ export function TaskPane({
   const meta = [
     task.skillName ? t('recommended.skill', { name: skillDisplayName(task.skillName) }) : null,
     formatRelativeTime(task.createdAt, locale),
-    whenSummary(tj, task, locale),
+    scheduled && !task.enabled ? tj('list.disabled') : whenSummary(tj, task, locale),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -176,6 +190,12 @@ export function TaskPane({
                   <Pencil className="size-4" aria-hidden />
                   {t('pane.edit')}
                 </DropdownMenuItem>
+                {scheduled && (
+                  <DropdownMenuItem onSelect={() => void toggleEnabled()} data-testid="task-pane-toggle-enabled">
+                    {task.enabled ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+                    {task.enabled ? t('pane.pause') : t('pane.resume')}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={() => void saveTemplate()} data-testid="task-pane-save-template">
                   <Wand2 className="size-4" aria-hidden />
                   <span className="flex flex-col">

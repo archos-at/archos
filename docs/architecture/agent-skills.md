@@ -1299,12 +1299,12 @@ opening `skill-editor-dialog.tsx` with the section's holder.
   as current. Nothing ever writes a `fix` into a field: it is advice in prose,
   and applying it would make the reviewer the author of the skill it is
   reviewing.
-- `app/app/projects/[id]/automation?tab=schedule` — the project's schedules
-  (`features/jobs/components/schedule-panel.tsx`, `schedule-timetable.tsx`,
-  `schedule-card.tsx`, `schedule-detail.tsx`, `schedule-wizard.tsx`,
-  `job-run-history.tsx`). The tab stacks the WEEK GRID over the schedule cards:
-  the grid answers how the week is arranged (what collides, what is empty), the
-  cards what each schedule is. The wizard replaces the list while creating or
+- `app/app/projects/[id]/automation` — the project's tasks, scheduled ones
+  included (`features/tasks/components/tasks-panel.tsx`,
+  `features/jobs/components/schedule-wizard.tsx`). The task list says when each
+  task runs next and lists the next four runs under „Als Nächstes“
+  (`features/tasks/components/task-board-upcoming.tsx`); there is no week grid.
+  A scheduled task is paused from its „Mehr“ menu. The wizard replaces the list while creating or
   editing one — four steps, one required decision each, with the next real fire
   times on the timing step. `app/app/projects/[id]/jobs` still redirects here.
   Managed with `project:skills:manage`.

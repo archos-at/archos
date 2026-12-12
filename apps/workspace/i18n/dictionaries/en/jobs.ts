@@ -29,9 +29,6 @@ export const jobs = {
     },
   },
 
-  card: {
-    openAria: 'Open task “{name}”',
-  },
 
   actions: {
     edit: 'Edit',
@@ -39,22 +36,6 @@ export const jobs = {
     delete: 'Delete',
   },
 
-  timetable: {
-    title: 'The week',
-    legend: 'Tasks on this grid',
-    thisWeek: 'This week',
-    today: 'Today',
-    previousWeek: 'Previous week',
-    nextWeek: 'Next week',
-    showFullDay: 'Show all 24 hours',
-    showActiveHours: 'Show active hours only',
-    nothing: 'Nothing',
-    gap: '{hours} h',
-    unplaceable: 'Not shown on the grid: {names}',
-    emptyNoSchedules: 'Nothing scheduled yet',
-    emptyNoSchedulesHint: 'Create a task with a rhythm and this week fills in.',
-    emptyThisWeek: 'Nothing fires this week',
-  },
 
   schedule: {
     frequency: {

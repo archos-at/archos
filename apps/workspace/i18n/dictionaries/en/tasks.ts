@@ -59,7 +59,7 @@ export const tasks = {
     pickerTitle: 'Choose files',
     pickerSearch: 'Search files',
     pickerProject: 'This project',
-    pickerOffice: 'Office shelf',
+    pickerOffice: 'Office library',
     pickerChosen: '{count, plural, one {# chosen} other {# chosen}}',
     pickerApply: 'Apply',
     pickerEmpty: 'No file matches.',
@@ -70,6 +70,7 @@ export const tasks = {
     noGuideline: 'no guideline',
   },
   board: {
+    upcoming: 'Up next',
     pinned: 'Pinned',
     all: 'All tasks',
     empty: 'No tasks yet',
@@ -84,6 +85,8 @@ export const tasks = {
     pick: 'Choose a task to see its basis and its runs.',
   },
   pane: {
+    pause: 'Pause schedule',
+    resume: 'Resume schedule',
     pin: 'Pin',
     pinned: 'Pinned',
     more: 'More',
@@ -145,17 +148,6 @@ export const tasks = {
   },
   create: {
     task: 'New task',
-  },
-  view: {
-    label: 'View',
-    list: 'List',
-    timetable: 'Timetable',
-  },
-  standing: {
-    heading: 'Standing tasks',
-    emptyTitle: 'No standing tasks yet',
-    emptyDescription:
-      'Create a task — with a rhythm it runs on its own, without one it waits for you.',
   },
   filters: {
     label: 'Filter tasks',

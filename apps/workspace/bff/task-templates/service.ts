@@ -95,4 +95,3 @@ export async function saveTaskAsTemplate(
   const people = await resolvePeople(session.organizationId, [session.userId])
   return { template: toView(row, people.get(session.userId)?.name ?? null) }
 }
-

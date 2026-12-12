@@ -32,7 +32,7 @@ Every pixel of a screen belongs to one plane. Name the plane in the class (`bg-p
 
 ### One edge (2026-11-11)
 
-**A surface draws one edge.** Every elevation token starts with its own 1px ring (`--elevation-xs/sm/md/lg`: `0 0 0 1px var(--edge)` before the drop shadow), so the shadow is the edge. A surface (a card, a menu, a popover, a dialog, a toast, a floating bar, a chip) sets no `border` beside a `shadow-*`; until 2026-11-11 the seven shared primitives (`Card`, `Popover`, `DropdownMenu`, `ContextMenu`, `Select`, `Dialog`, the toast) and about fifty hand-rolled panels kept theirs, and every one of them drew an 8% border inside a 12% ring (owner: „die doppelten Ränder“). A control whose border is its boundary (a radio, a key cap, a toggle, a field), and a border that carries meaning (a series colour, a warning, a dash for a placeholder), keeps its border and takes no ringed shadow; where it wants feedback under the pointer it changes tone, not elevation (the timetable's blocks, `hover:brightness-95`). `tests/one-edge.spec.ts` holds it: no class string sets a neutral `border` beside a ringed shadow.
+**A surface draws one edge.** Every elevation token starts with its own 1px ring (`--elevation-xs/sm/md/lg`: `0 0 0 1px var(--edge)` before the drop shadow), so the shadow is the edge. A surface (a card, a menu, a popover, a dialog, a toast, a floating bar, a chip) sets no `border` beside a `shadow-*`; until 2026-11-11 the seven shared primitives (`Card`, `Popover`, `DropdownMenu`, `ContextMenu`, `Select`, `Dialog`, the toast) and about fifty hand-rolled panels kept theirs, and every one of them drew an 8% border inside a 12% ring (owner: „die doppelten Ränder“). A control whose border is its boundary (a radio, a key cap, a toggle, a field), and a border that carries meaning (a series colour, a warning, a dash for a placeholder), keeps its border and takes no ringed shadow; where it wants feedback under the pointer it changes tone, not elevation (`hover:bg-hover`). `tests/one-edge.spec.ts` holds it: no class string sets a neutral `border` beside a ringed shadow.
 
 ### Its principles
 
@@ -335,7 +335,7 @@ app's own choices, not defects). Inside that level the rules are the brand's:
   review pointer's ring on a page, a diagram export, text on a collaborator's
   fixed-hue cursor) and on printed PDFs (`bff/pdf/theme.ts`: a laser prints
   white, not a warm wash). `tests/brand-literals.spec.ts` lists them.
-- **Data colours** (charts, meters, the timetable) are typed once, in
+- **Data colours** (charts and meters) are typed once, in
   `ui/styles/data-palette.css`, with the validator notes; a chart reads
   `--chart-series-N` / `--spend-series-N`. Diagram colours are read off the
   tokens (`diagram-palette.ts`). Nothing else carries a data hex.
@@ -651,7 +651,7 @@ trapping, Escape and scroll locking are identical; what differs is intent.
 | Use | When the content is | Example |
 |---|---|---|
 | `Dialog` | One question with an answer — confirm, rename, a short form — or one artifact you look at with full attention. What is behind it does not matter while it is open. Also a self-contained conversation opened from the shell menu and closed again, with its own list beside it, when it belongs to no page: two panes from `md:` up, one with a back step below, full screen on a phone. | `ConfirmDialog`, `skill-editor-dialog.tsx`, the PDF viewer, „Mein Feedback" (`feedback-threads.tsx`) |
-| `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `task-detail.tsx`, `schedule-detail.tsx`, `skill-detail.tsx` |
+| `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `task-detail.tsx`, `skill-detail.tsx` |
 | `PageSheet` | A whole PLACE, independent of wherever the reader is standing. Route-backed, reached from the org nav. | Archiv, chat history |
 | `Popover` | A transient choice attached to the control that opened it. Never a panel with its own header and scroll region. | the `/` command picker, filter menus |
 | `HoverPeekPanel` | A glance at what a reference in running text stands for: hover or focus to see, click or tap to pin, Escape or an outside click to close (`useHoverPopover`). Mounted on first engagement and BESIDE its trigger, never around it, so a page of references costs nothing until one is looked at and the trigger never remounts. | citation chips, `[N]` markers, Herleitung source cards, file references, @-mentions |
@@ -754,8 +754,8 @@ a tint shouts — a red card is a red card even when the failure it names is fou
 days old and already understood.
 
 The swatch is the quiet version of the same signal, and it is a shape this
-product already uses to mean "this colour stands for this row": the timetable's
-legend and the schedule cards pair exactly this square with a name. Reusing it
+product already uses to mean "this colour stands for this row": a chart legend
+pairs exactly this square with a name. Reusing it
 costs nothing to learn. `features/tasks/components/task-card.tsx`
 (`STATUS_SWATCH`) is the reference.
 
@@ -781,7 +781,7 @@ status it carried it in colour alone. This replaces the old quotation rule
 | This row is unread / this series is this colour | `AttentionDot` in the leading gutter; the 10px swatch beside the name |
 
 A 1px `border-l` is still the right tool as a **structural divider**, where it
-separates two things side by side: a pane seam, a table or timetable column, a
+separates two things side by side: a pane seam, a table column, a
 segmented control's segments, a timeline's axis with its nodes, a tree's guide
 line. If a stripe seems genuinely the clearest answer somewhere else, say why
 in the review.

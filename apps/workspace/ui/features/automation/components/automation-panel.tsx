@@ -2,12 +2,10 @@
 
 import type { JSX } from 'react'
 import { TasksPanel } from '@/features/tasks/components/tasks-panel'
-import type { TasksView } from '@/features/tasks/lib/tasks-view'
 
 interface AutomationPanelProps {
   projectId: string
   canManageJobs: boolean
-  initialView?: TasksView
   basePath?: string
   pathname?: string
 }
@@ -15,7 +13,6 @@ interface AutomationPanelProps {
 export function AutomationPanel({
   projectId,
   canManageJobs,
-  initialView = 'list',
   basePath,
   pathname,
 }: AutomationPanelProps): JSX.Element {
@@ -24,7 +21,6 @@ export function AutomationPanel({
       <TasksPanel
         projectId={projectId}
         canManageJobs={canManageJobs}
-        initialView={initialView}
         basePath={basePath}
         pathname={pathname}
       />

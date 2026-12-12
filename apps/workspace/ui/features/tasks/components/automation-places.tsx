@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { ListChecks, Sparkles, Wand2 } from 'lucide-react'
 import { ProjectSectionTabs } from '@/components/shell/project-section-frame'
 import { SectionNav, type SectionNavItem } from '@/components/shell/section-nav'
@@ -12,10 +12,9 @@ interface AutomationPlacesProps {
   projectId: string
   basePath?: string
   pathname?: string
-  tools?: ReactNode
 }
 
-export function AutomationPlaces({ projectId, basePath, pathname, tools }: AutomationPlacesProps): JSX.Element {
+export function AutomationPlaces({ projectId, basePath, pathname }: AutomationPlacesProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const hrefs = automationHrefs(projectId, basePath)
   const items: SectionNavItem[] = [
@@ -25,21 +24,16 @@ export function AutomationPlaces({ projectId, basePath, pathname, tools }: Autom
   ]
   return (
     <ProjectSectionTabs>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <SectionNav
-            label={t('places.label')}
-            items={items}
-            rootHref={hrefs.tasks}
-            pillId="automation-places-pill"
-            orientation="tabs"
-            pathname={pathname}
-            words
-            data-testid="automation-places"
-          />
-        </div>
-        {tools}
-      </div>
+      <SectionNav
+        label={t('places.label')}
+        items={items}
+        rootHref={hrefs.tasks}
+        pillId="automation-places-pill"
+        orientation="tabs"
+        pathname={pathname}
+        words
+        data-testid="automation-places"
+      />
     </ProjectSectionTabs>
   )
 }

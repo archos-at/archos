@@ -13,6 +13,7 @@ import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { whenSummary } from '@/features/jobs'
 import { newerSinceRun } from '../lib/grounding-diff'
 import { orderTasks } from '../lib/task-order'
+import { TaskBoardUpcoming } from './task-board-upcoming'
 
 interface TaskBoardColumnProps {
   tasks: readonly TaskView[]
@@ -85,6 +86,7 @@ export function TaskBoardColumn({
 
   return (
     <nav className="flex flex-col gap-0.5 px-3 pb-6 pt-6" aria-label={t('places.tasks')} data-testid="task-board">
+      <TaskBoardUpcoming tasks={tasks} onSelect={onSelect} />
       {head(
         pinned.length > 0 ? (
           <>
@@ -154,7 +156,9 @@ function TaskBoardRow({
         guidelines > 0 ? t('grounding.guidelineCount', { count: guidelines }) : t('grounding.noGuideline'),
       ].join(' · ')
     : null
-  const when = task.scheduleCron || task.dueAt
+  const when = (task.scheduleCron || task.dueAt) && !task.enabled
+    ? tj('list.disabled')
+    : task.scheduleCron || task.dueAt
     ? whenSummary(tj, task, locale, { withTimezone: task.scheduleTimezone !== OFFICE_TIME_ZONE })
     : task.lastRunAt
       ? t('board.lastRun', { when: formatRelativeTime(task.lastRunAt, locale) })

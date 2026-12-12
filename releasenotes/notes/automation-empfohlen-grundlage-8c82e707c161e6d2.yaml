@@ -6,3 +6,5 @@ features:
     Aufgaben has a new Empfohlen tab with ready-made tasks to set up, such as comparing two versions of a list or checking plans against a guideline. Every task now has a basis: the files and the guideline it works on.
   - >
     A task can be run again with the newest versions of its files or with exactly the versions an earlier run read. Each run shows which versions it read and what is newer since, and opens to show what it did.
+  - >
+    The week timetable in Aufgaben is gone. Each task in the list shows when it runs next, "Als Nächstes" at the top lists the next four runs, and a scheduled task is paused or resumed from its More menu.
