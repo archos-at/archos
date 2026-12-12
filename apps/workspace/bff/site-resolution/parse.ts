@@ -55,6 +55,11 @@ function segmentsOf(line: string): string[] {
   return match ? [match[1], match[2]] : segments
 }
 
+export function doorOf(houseNumber: string): string | null {
+  const slash = /^GNR/i.test(houseNumber) ? -1 : houseNumber.indexOf('/')
+  return slash > 0 ? houseNumber.slice(0, slash).trim() : null
+}
+
 export function parseAddress(line: string): ParsedAddress | null {
   const { line: building, unit } = splitUnit(line.replace(/\s+/g, ' ').trim())
   const segments = segmentsOf(building)
@@ -82,7 +87,7 @@ export function parseAddress(line: string): ParsedAddress | null {
   return {
     street: street.street,
     houseNumber: unit ? `${street.houseNumber}${unit}` : street.houseNumber,
-    doorless: unit ? street.houseNumber : null,
+    doorless: unit ? street.houseNumber : doorOf(street.houseNumber),
     postcode: postal?.postcode ?? null,
     place: postal?.place ?? loose[0] ?? null,
     statedCountry,

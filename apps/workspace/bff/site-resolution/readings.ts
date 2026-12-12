@@ -1,4 +1,4 @@
-import { countryOf, parseAddress, postcodeAndPlace, type ParsedAddress, type PostalPart } from './parse'
+import { countryOf, doorOf, parseAddress, postcodeAndPlace, type ParsedAddress, type PostalPart } from './parse'
 import { splitUnit } from './unit'
 
 export interface Reading {
@@ -131,7 +131,7 @@ function asParsed(reading: Reading): ParsedAddress | null {
   return {
     street: reading.street,
     houseNumber: reading.unit ? `${reading.houseNumber}${reading.unit}` : reading.houseNumber,
-    doorless: reading.unit ? reading.houseNumber : null,
+    doorless: reading.unit ? reading.houseNumber : doorOf(reading.houseNumber),
     postcode: reading.postcode,
     place: reading.place,
     statedCountry: reading.statedCountry,

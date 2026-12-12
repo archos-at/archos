@@ -183,7 +183,7 @@ describe('ProjectStep', () => {
     await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
   })
 
-  test('a unit typed after a picked address keeps it checked and is saved with its id; an edited line is checked again', async () => {
+  test('a unit typed key by key after a picked address keeps it checked and is saved with its id; an edited line is checked again', async () => {
     const user = userEvent.setup()
     const site = { addressId: 'at-bev:wald-28', label: 'Waldweg Hollabrunn 28, 2020 Hollabrunn', country: 'AT', state: null, municipality: { territoryId: 'AT:gkz:31022', name: 'Hollabrunn', code: '31022' }, locality: 'Hollabrunn', postcode: '2020', register: { id: 'at-bev', referenceDate: '2026-04-01', attribution: 'BEV' } }
     const resolved = { ...site, label: 'Waldweg Hollabrunn 28/3, 2020 Hollabrunn', unit: '/3', chain: [], authority: { status: 'undetermined' as const, reason: 'no_rule' as const } }
@@ -199,8 +199,11 @@ describe('ProjectStep', () => {
     await user.clear(field)
     await user.type(field, 'Waldweg 28')
     await user.click(await within(sheet).findByRole('option', { name: /Waldweg Hollabrunn 28, 2020 Hollabrunn/ }))
-    fireEvent.change(field, { target: { value: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn' } })
+    await user.type(field, '/2', { initialSelectionStart: 21, initialSelectionEnd: 21 })
+    expect(field).toHaveValue('Waldweg Hollabrunn 28/2, 2020 Hollabrunn')
     expect(within(sheet).getByTestId('site-check')).toHaveAttribute('data-check', 'register')
+    expect(within(sheet).getByRole('img', { name: 'Checked in the address register' })).toBeInTheDocument()
+    expect(field).toHaveAccessibleDescription(/Checked in the address register.*Hollabrunn/)
 
     fireEvent.change(field, { target: { value: 'Waldweg 28/3, 2020 Hollabrunn' } })
     await waitFor(() => expect(siteClient.resolve).toHaveBeenCalledWith('Waldweg 28/3, 2020 Hollabrunn', expect.anything()))
@@ -224,7 +227,7 @@ describe('ProjectStep', () => {
     await user.clear(field)
     await user.type(field, 'Waldweg 28/2 Hollabrunn')
     await user.click(await within(sheet).findByRole('option', { name: /Waldweg Hollabrunn 28, 2020 Hollabrunn/ }))
-    fireEvent.change(field, { target: { value: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn' } })
+    await user.type(field, '/2', { initialSelectionStart: 21, initialSelectionEnd: 21 })
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { addressId: 'at-bev:wald-28', unit: '/2' }))
   })

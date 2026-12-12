@@ -80,6 +80,10 @@ describe('the readings an address is resolved by', () => {
     )
   })
 
+  it('falls back to the building for a slash number outside the unit forms', () => {
+    expect(addressReadings('Waldweg 28/2-3, 2020 Hollabrunn')[0]).toMatchObject({ houseNumber: '28/2-3', doorless: '28' })
+  })
+
   it('needs a house number to resolve an address', () => {
     expect(addressReadings('Hauptplatz Leoben')).toEqual([])
   })

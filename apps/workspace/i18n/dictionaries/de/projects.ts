@@ -361,6 +361,14 @@ export const projects: typeof en.projects = {
       authority: 'Baubehörde: {name}',
       authorityOpen: 'Baubehörde noch nicht bestimmt',
       addNumber: 'Jetzt die Hausnummer ergänzen, dann die Adresse wählen.',
+      reason: {
+        incomplete: 'Das Register braucht Straße, Hausnummer und Ort.',
+        no_register: 'Für dieses Land gibt es noch kein Adressregister.',
+        no_register_hit: 'Diese Adresse steht nicht im Register.',
+        ambiguous: 'In dieser Gemeinde passen mehrere Adressen.',
+        multi_leaf: 'Adressen in mehreren Gemeinden passen.',
+        conflict: 'Der Ort passt nicht zur Postleitzahl.',
+      },
     },
     site: {
       countryLabel: 'Staat',

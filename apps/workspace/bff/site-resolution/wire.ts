@@ -90,6 +90,7 @@ export const siteSearchResponseSchema = z.object({
 export type SiteSearchResponse = z.infer<typeof siteSearchResponseSchema>
 
 export const UNVERIFIED_REASONS = ['incomplete', 'no_register', 'no_register_hit', 'ambiguous', 'multi_leaf', 'conflict'] as const
+export type UnverifiedReason = (typeof UNVERIFIED_REASONS)[number]
 
 export const siteResolutionSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('verified'), typed: z.string(), site: registerSiteSchema }),

@@ -25,7 +25,8 @@ vi.mock('@/shared/context', () => ({
 const mapSearch = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/geocoding/client', () => ({ createGeocodingClient: () => ({ search: mapSearch }) }))
 const siteSearch = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/site-resolution/client', () => ({ createSiteResolutionClient: () => ({ search: siteSearch, resolve: vi.fn(), setSite: vi.fn() }) }))
+const siteResolve = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/site-resolution/client', () => ({ createSiteResolutionClient: () => ({ search: siteSearch, resolve: siteResolve, setSite: vi.fn() }) }))
 vi.mock('@/lib/projects/same-address-client', () => ({ createSameAddressClient: () => ({ find: vi.fn(async () => ({ projects: [] })) }) }))
 
 const ATTRIBUTION = '© Österreichisches Adressregister, Stichtagsdaten vom 01.04.2026'
@@ -76,6 +77,7 @@ describe('CreateProjectForm with the address register', () => {
     mapSearch.mockReset()
     mapSearch.mockImplementation(() => new Promise(() => {}))
     siteSearch.mockReset()
+    siteResolve.mockReset()
     siteSearch.mockImplementation(async (q: string) => (/\d/.test(q) ? addresses : streets))
     forgetGeocoderAnswer()
   })
@@ -106,6 +108,8 @@ describe('CreateProjectForm with the address register', () => {
     expect(siteSearch).toHaveBeenLastCalledWith('Hauptplatz 1 Leoben', { signal: expect.any(AbortSignal) })
     expect(mapSearch.mock.calls.at(-1)?.[2]?.signal?.aborted).toBe(true)
     expect(screen.getByTestId('create-project-address-site')).toHaveTextContent('Checked in the address register')
+    expect(screen.getByRole('img', { name: 'Checked in the address register' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Address' })).toHaveAccessibleDescription(/Checked in the address register\. Leoben · Steiermark\. .*Stichtagsdaten/)
     expect(screen.getByTestId('create-project-country')).toHaveTextContent('Austria')
     expect(screen.getByTestId('create-project-federal-state')).toHaveTextContent('Styria')
 
@@ -148,5 +152,22 @@ describe('CreateProjectForm with the address register', () => {
     await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstraße 12')
     expect(await screen.findByRole('option', { name: /Hauptstraße 12, 1010 Wien/ })).toHaveAttribute('data-source', 'map')
     expect(screen.getByTestId('create-project-address-not-official')).toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: /Hauptstraße 12, 1010 Wien/ }))
+    expect(screen.getByRole('img', { name: 'Found on the map, not official' })).toBeInTheDocument()
+    expect(screen.getByTestId('site-check')).toHaveAttribute('data-check', 'map')
+  })
+
+  test('a line the register does not confirm carries a neutral mark with the reason, reachable by keyboard', async () => {
+    siteSearch.mockResolvedValue({ register: true, attribution: ATTRIBUTION, suggestions: [] })
+    siteResolve.mockResolvedValue({ status: 'unverified', typed: 'Nirgendweg 9, 8700 Leoben', reason: 'no_register_hit', statedCountry: null, candidates: [] })
+    mapSearch.mockResolvedValue({ enabled: true, results: [] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Nirgendweg 9, 8700 Leoben')
+    await waitFor(() => expect(screen.getByTestId('site-check')).toHaveAttribute('data-check', 'typed'))
+    expect(screen.getByRole('combobox', { name: 'Address' })).toHaveAccessibleDescription(/Not checked, kept as typed\. The register has no such address\./)
+    await user.tab()
+    expect(screen.getByRole('img', { name: 'Not checked, kept as typed' })).toHaveFocus()
   })
 })

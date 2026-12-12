@@ -408,6 +408,8 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       const resolved = await service.resolveSite(session, typed, now)
       expect(resolved, typed).toMatchObject({ status: 'verified', site: { addressId: 'at-bev:wald-28' } })
     }
+    for (const short of ['W 28, 2020 Hollabrunn', 'S 1, 3753 Geras']) expect(await service.resolveSite(session, short, now), short).toMatchObject({ status: 'unverified' })
+    expect(await service.resolveSite(session, 'Waldweg 28/2-3, 2020 Hollabrunn', now)).toMatchObject({ status: 'verified', site: { addressId: 'at-bev:wald-28' } })
     expect(await service.resolveSite(session, 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', now)).toMatchObject({
       site: { label: 'Waldweg Hollabrunn 28 Stiege 2 Top 5, 2020 Hollabrunn' },
     })

@@ -355,6 +355,14 @@ export const projects = {
       authority: 'Building authority: {name}',
       authorityOpen: 'Building authority not determined yet',
       addNumber: 'Now add the house number, then pick the address.',
+      reason: {
+        incomplete: 'The register needs a street, house number and place.',
+        no_register: 'No address register covers this country yet.',
+        no_register_hit: 'The register has no such address.',
+        ambiguous: 'Several addresses fit in this municipality.',
+        multi_leaf: 'Addresses in several municipalities fit.',
+        conflict: 'The place does not match the postcode.',
+      },
     },
     site: {
       countryLabel: 'Country',

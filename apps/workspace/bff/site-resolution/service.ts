@@ -4,7 +4,7 @@ import { BadRequestError, NotFoundError } from '@/lib/api/errors'
 import { getProjectProfile, patchProjectProfile } from '@/lib/project-profile/profile-service'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
 import { competentAuthorities } from './competence'
-import { houseKeysOf, narrow, outcomeOf, placeKeysOf, usablePostcode } from './match'
+import { houseKeysOf, MIN_SHORTENED_STREET, narrow, onlyStreetOf, outcomeOf, placeKeysOf, usablePostcode } from './match'
 import type { ParsedAddress } from './parse'
 import { addressReadings } from './readings'
 import { houseKey, streetKey } from './normalize'
@@ -127,9 +127,9 @@ async function onlyStreetNamed(
   postcode: string | null,
   placeKeys: readonly string[] | null
 ): Promise<string | null> {
+  if (prefix.length < MIN_SHORTENED_STREET) return null
   const streets = await findStreetsByPrefix(session.organizationId, { releaseIds: [releaseId], streetPrefix: prefix, postcode, placePrefixes: placeKeys })
-  const keys = new Set(streets.filter((street) => !placeKeys || street.placeKeys.some((key) => placeKeys.includes(key))).map((street) => street.streetKey))
-  return keys.size === 1 ? [...keys][0] : null
+  return onlyStreetOf(streets, prefix, placeKeys)
 }
 
 function rank(lookup: Lookup, parsed: ParsedAddress): number {

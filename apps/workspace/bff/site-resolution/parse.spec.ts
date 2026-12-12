@@ -43,6 +43,7 @@ describe('parseAddress', () => {
     expect(parseAddress('Waldweg Hollabrunn 28/2, 2020 Hollabrunn')).toMatchObject({ street: 'Waldweg Hollabrunn', houseNumber: '28/2', doorless: '28', postcode: '2020' })
     expect(parseAddress('Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn')).toMatchObject({ street: 'Waldweg', houseNumber: '28 Stiege 2 Top 5', doorless: '28' })
     expect(parseAddress('Waldweg 28/Top 3, 2020 Hollabrunn')).toMatchObject({ houseNumber: '28/Top 3', doorless: '28' })
+    expect(parseAddress('Waldweg 28/2-3, 2020 Hollabrunn')).toMatchObject({ houseNumber: '28/2-3', doorless: '28' })
     expect(parseAddress('Waldweg 28a/2 2020 Hollabrunn')).toMatchObject({ houseNumber: '28a/2', doorless: '28a', postcode: '2020', place: 'Hollabrunn' })
   })
 

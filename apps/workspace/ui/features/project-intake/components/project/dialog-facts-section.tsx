@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { AddressField, type AddressValue } from '@/components/projects/address-field'
-import { SiteCheck } from '@/components/projects/site-check'
+import { SiteMark, SiteNotes } from '@/components/projects/site-check'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -114,7 +114,23 @@ export function DialogFactsSection({
           {project?.name ?? '–'}
         </FactRow>
         <FactRow label={t('facts.address')} data-testid="project-step-address">
-          {facts.address ?? <span className="text-muted-foreground">{t('facts.addressMissing')}</span>}
+          {facts.address ? (
+            <span className="inline-flex items-center gap-1.5">
+              {facts.address}
+              {facts.addressCheck && (
+                <SiteMark
+                  check={facts.addressCheck}
+                  site={registerSite}
+                  referenceDate={facts.registerDate}
+                  place={place}
+                  descriptionId={`${projectId}-address-check`}
+                  testId="project-step-address-check"
+                />
+              )}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">{t('facts.addressMissing')}</span>
+          )}
           {place && (
             <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5 text-xs" data-testid="project-step-place">
               {place}
@@ -125,11 +141,7 @@ export function DialogFactsSection({
               )}
             </span>
           )}
-          {facts.addressCheck && (
-            <span className="mt-1 flex" data-testid="project-step-address-check">
-              <SiteCheck check={facts.addressCheck} site={registerSite} referenceDate={facts.registerDate} />
-            </span>
-          )}
+          {facts.addressCheck && <SiteNotes check={facts.addressCheck} site={registerSite} referenceDate={facts.registerDate} />}
         </FactRow>
         <FactRow label={t('facts.status')} data-testid="project-step-status">
           {status}

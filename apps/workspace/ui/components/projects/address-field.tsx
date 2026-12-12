@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { BadgeCheck, MapPin, Signpost } from 'lucide-react'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { Listbox, ListboxOption } from '@/components/ui/listbox'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
@@ -14,11 +15,11 @@ import type { GeocodeResult } from '@/lib/geocoding/types'
 import { MAX_ADDRESS_LENGTH } from '@/lib/projects/create-project-schema'
 import { createSameAddressClient, type SameAddressClient } from '@/lib/projects/same-address-client'
 import type { SiteResolutionClient } from '@/lib/site-resolution/client'
-import type { SiteCandidate } from '@/lib/site-resolution/wire'
+import type { SiteCandidate, UnverifiedReason } from '@/lib/site-resolution/wire'
 import { searchAddress, type AddressOption } from './address-search'
 import { withEditedUnit } from './address-unit'
 import { SameAddressNotice } from './same-address-notice'
-import { SiteCheck } from './site-check'
+import { SiteMark, type SiteCheckKind } from './site-check'
 
 export const ADDRESS_SEARCH_DEBOUNCE_MS = 250
 const MIN_QUERY_LENGTH = 3
@@ -63,13 +64,17 @@ function optionLines(option: AddressOption): { label: string; line: string } {
 }
 
 const OPTION_ICON = { address: BadgeCheck, street: Signpost, map: MapPin } as const
+const MARK_TEST_ID = { register: 'create-project-address-site', map: 'create-project-address-place', typed: 'create-project-address-check' } as const
 
-async function recheck(sites: SiteResolutionClient, query: string, signal: AbortSignal): Promise<SiteCandidate | null> {
+type Recheck = { site: SiteCandidate | null; reason: UnverifiedReason | null }
+
+async function recheck(sites: SiteResolutionClient, query: string, signal: AbortSignal): Promise<Recheck> {
   try {
     const resolution = await sites.resolve(query, { signal })
-    return resolution && resolution !== 'off' && resolution.status === 'verified' ? resolution.site : null
+    if (!resolution || resolution === 'off') return { site: null, reason: null }
+    return resolution.status === 'verified' ? { site: resolution.site, reason: null } : { site: null, reason: resolution.reason }
   } catch {
-    return null
+    return { site: null, reason: null }
   }
 }
 
@@ -111,6 +116,7 @@ export function AddressField({
   const [active, setActive] = useState(-1)
   const [attribution, setAttribution] = useState<string | null>(null)
   const [streetPicked, setStreetPicked] = useState(false)
+  const [reason, setReason] = useState<UnverifiedReason | null>(null)
 
   useLayoutEffect(() => {
     if (caret.current === null || !input.current) return
@@ -143,8 +149,10 @@ export function AddressField({
         setStatus(answer.pending ? 'searching' : answer.registerOff && answer.mapOff ? 'idle' : 'done')
       })
       if (controller.signal.aborted || !siteClient || final.registerOff || !/\d/.test(query)) return
-      const site = await recheck(siteClient, query, controller.signal)
-      if (!site || controller.signal.aborted) return
+      const { site, reason: why } = await recheck(siteClient, query, controller.signal)
+      if (controller.signal.aborted) return
+      setReason(why)
+      if (!site) return
       picked.current = site
       onChange({ text, place: null, site })
     },
@@ -157,6 +165,7 @@ export function AddressField({
     const kept = base ? withEditedUnit(base, next) : null
     onChange({ text: next, place: null, site: kept })
     setTouched(true)
+    setReason(null)
     setStreetPicked(false)
     setActive(-1)
     if (kept || searchOff || next.trim().length < MIN_QUERY_LENGTH) {
@@ -177,8 +186,7 @@ export function AddressField({
     } else if (option.kind === 'address') {
       picked.current = option.site
       onChange({ text: option.site.label, place: null, site: option.site })
-    }
-    else onChange({ text: option.place.label, place: option.place, site: null })
+    } else onChange({ text: option.place.label, place: option.place, site: null })
     setStreetPicked(option.kind === 'street')
     setResults([])
     setStatus('idle')
@@ -213,11 +221,13 @@ export function AddressField({
   const checked = value.site ?? null
   const fromRegister = results.some((option) => option.kind !== 'map')
   const fromMap = results.some((option) => option.kind === 'map')
+  const mark: SiteCheckKind | null = checked ? 'register' : chosen ? 'map' : touched && siteClient && !registerOff && value.text.trim() !== '' ? 'typed' : null
+  const markId = `${id}-check`
 
   return (
     <Field>
       <FieldLabel htmlFor={`${id}-input`}>{t('form.addressLabel')}</FieldLabel>
-      <div className="relative">
+      <InputGroup>
         <Input
           ref={input}
           id={`${id}-input`}
@@ -227,6 +237,8 @@ export function AddressField({
           aria-controls={searchOff ? undefined : listId}
           aria-autocomplete={searchOff ? undefined : 'list'}
           aria-activedescendant={listed && active >= 0 ? `${id}-option-${active}` : undefined}
+          aria-describedby={mark ? markId : undefined}
+          className={searching || mark ? 'pr-9' : undefined}
           autoComplete="street-address"
           value={value.text}
           maxLength={MAX_ADDRESS_LENGTH}
@@ -238,8 +250,21 @@ export function AddressField({
           onKeyDown={onKeyDown}
           data-testid="create-project-address"
         />
-        {searching && (
-          <Spinner className="absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-label={t('form.address.searching')} />
+        {(searching || mark) && (
+          <InputGroupAddon align="end" className="pointer-events-auto right-3 flex">
+            {searching ? (
+              <Spinner className="size-4" aria-label={t('form.address.searching')} />
+            ) : mark ? (
+              <SiteMark
+                check={mark}
+                site={checked}
+                place={checked ? sitePlaceLine(checked) : chosen ? placeLine(chosen) : null}
+                reason={reason}
+                descriptionId={markId}
+                testId={MARK_TEST_ID[mark]}
+              />
+            ) : null}
+          </InputGroupAddon>
         )}
         {listed && (
           <div
@@ -287,31 +312,9 @@ export function AddressField({
             </p>
           </div>
         )}
-      </div>
+      </InputGroup>
       {streetPicked && !checked && (
         <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
-      )}
-      {checked && (
-        <FieldDescription className="flex flex-col items-start gap-1" data-testid="create-project-address-site">
-          {sitePlaceLine(checked) && (
-            <span className="flex items-center gap-1.5">
-              <MapPin className="size-3.5 shrink-0" aria-hidden />
-              {sitePlaceLine(checked)}
-            </span>
-          )}
-          <SiteCheck check="register" site={checked} />
-        </FieldDescription>
-      )}
-      {!checked && touched && siteClient && !registerOff && value.text.trim() !== '' && (
-        <FieldDescription data-testid="create-project-address-check">
-          <SiteCheck check={chosen ? 'map' : 'typed'} />
-        </FieldDescription>
-      )}
-      {chosen && placeLine(chosen) && (
-        <FieldDescription className="flex items-center gap-1.5" data-testid="create-project-address-place">
-          <MapPin className="size-3.5 shrink-0" aria-hidden />
-          {placeLine(chosen)}
-        </FieldDescription>
       )}
       {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
     </Field>
