@@ -163,6 +163,11 @@ describe('createProject (server action)', () => {
       expect(createProjectInOrg.mock.invocationCallOrder[0]).toBeLessThan(setProjectSite.mock.invocationCallOrder[0])
     })
 
+    it('carries a unit typed after the picked house number', async () => {
+      await expect(createProject({}, form({ ...picked, address: 'Hauptplatz 1/2, 8700 Leoben', addressUnit: '/2' }))).rejects.toThrow('NEXT_REDIRECT')
+      expect(setProjectSite).toHaveBeenCalledWith(session, 'p1', { addressId: 'at-bev:5103401', unit: '/2' })
+    })
+
     it('is not set with site-resolution off; the typed line stands', async () => {
       siteResolutionOn.value = false
       await expect(createProject({}, form(picked))).rejects.toThrow('NEXT_REDIRECT')

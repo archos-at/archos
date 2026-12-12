@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { redirect } from 'next/navigation'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -118,6 +118,21 @@ describe('CreateProjectForm with the address register', () => {
       country: 'at',
       federal_state: 'styria',
     })
+  })
+
+  test('a unit added after picking keeps the address checked and is sent with its id', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    await user.type(screen.getByLabelText('Project name'), 'Rathaus')
+    const input = screen.getByRole('combobox', { name: 'Address' })
+    await user.type(input, 'Hauptplatz 1 Leoben')
+    await user.click(await screen.findByRole('option', { name: /Hauptplatz 1, 8700 Leoben/ }))
+    fireEvent.change(input, { target: { value: 'Hauptplatz 1/2, 8700 Leoben' } })
+
+    expect(screen.getByTestId('create-project-address-site')).toHaveTextContent('Checked in the address register')
+    await user.click(screen.getByRole('button', { name: /^Create project$/ }))
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    expect(sent()).toMatchObject({ address: 'Hauptplatz 1/2, 8700 Leoben', addressId: 'at-bev:5103401', addressUnit: '/2' })
   })
 
   test('without a register hit the map answers, marked as not official, and no id is sent', async () => {
