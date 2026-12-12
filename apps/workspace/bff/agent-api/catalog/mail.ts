@@ -32,10 +32,10 @@ const entryParams = threadParams.extend({
   entryId: z.string().describe('From mail-thread-get.'),
 })
 const partyParams = projectParams.extend({
-  partyId: z.string().describe('From project-party-list.'),
+  partyId: z.string().describe('From project-parties-get.'),
 })
 const partyRuleParams = projectParams.extend({
-  ruleId: z.string().describe('From project-party-list (parties[].addresses[].id).'),
+  ruleId: z.string().describe('From project-parties-get (parties[].addresses[].id).'),
 })
 const mailImportParams = projectParams.extend({
   importId: z.string().describe('From mail-import-list.'),
@@ -408,9 +408,9 @@ export const mailOperations = [
     load: () => import('@/app/api/projects/[id]/mail-imports/[importId]/complete/route'),
   },
   {
-    name: 'project-party-list',
+    name: 'project-parties-get',
     domain: 'mail',
-    summary: 'List a project’s parties and the addresses that name them',
+    summary: 'Read a project’s parties and the addresses that name them',
     description:
       'The firms the office mails with on this project, each in one role (`{key}` from the default list or the office’s `{id, label}`), with the address and domain rules that name a sender’s party. `roles` lists the roles to pick from.',
     method: 'GET',
@@ -469,7 +469,7 @@ export const mailOperations = [
     name: 'project-party-address-delete',
     domain: 'mail',
     summary: 'Remove an address rule from a party',
-    description: 'Its sender is asked about again.',
+    description: 'Removes one address or domain rule from its party; mail from there is asked about again with „Wer ist das?“.',
     method: 'DELETE',
     path: '/api/projects/[id]/party-addresses/[ruleId]',
     params: partyRuleParams,
