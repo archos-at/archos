@@ -73,10 +73,17 @@ async function roleColumns(session: AuthorizedSession, input: PartyRoleInput): P
   return { roleKey: null, roleId: role.id }
 }
 
+type PartyAuditAction =
+  | 'project.party.added'
+  | 'project.party.changed'
+  | 'project.party.deleted'
+  | 'project.party.address_added'
+  | 'project.party.address_deleted'
+
 async function audit(
   session: AuthorizedSession,
   projectId: string,
-  action: string,
+  action: PartyAuditAction,
   metadata: Record<string, string>,
   request?: Request,
 ): Promise<void> {

@@ -42,6 +42,7 @@ list here. A cleanup shrinks the ratchet's baseline
 | E-Mail-Adresse des Projekts | `inbound mail address` (`inbound_mail_addresses`, `inbound-mail-address-*`) | `projectAddress` (the site's address) |
 | E-Mail-Verlauf | `mail thread` (`lib/mail-thread`, `mail_threads`); one filed e-mail is a `mail thread entry` | `conversation` (a chat) |
 | ablegen, verwerfen, wiederherstellen (a held mail's part) | `file`, `dismiss`, `restore` | `accept`, `reject`, `approve` (Freigabe's) |
+| Partei (who the office mails with on a project, in one role) | `party` (`lib/project-parties`, `project_parties`); its rules are `project_party_addresses`, the office's own roles `party_roles` | `contact`, `participant` (a mail's From/To/Cc), `projectPeople` (the Steckbrief's Beteiligte) |
 | Verlauf folgen | `follow` / `unfollow` (`mail_thread_follows`) | `subscribe` |
 | herauslösen | `detach` (`mail-thread-entry-detach`) | `delete`, `remove` |
 | Original (.eml) | `original` (`original_file_id`) | `raw` (the staged raw message before filing, `raw_file_id`) |

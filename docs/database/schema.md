@@ -63,6 +63,7 @@ All schemas are in `apps/workspace/bff/db/schema/` and barrel-exported from `ind
 | `bff-job-queue.ts` | `bff_job_queue` — the record of each BFF job (migration 0104, ADR-0079, ADR-0150). `bff_job_lane_turns`, the claim queue's lane order, has no reader on this tree since ADR-0150 and stays for now: production's running release is from before the move and claims through it ([below](#bff_job_queue-migration-0104-adr-0079-each-bff-jobs-record-adr-0150)) |
 | `inbound-mail.ts` | `inbound_mail_addresses`, `inbound_mails`, `inbound_mail_parts`, `inbound_mail_decisions` — project mail held until a person files it (migration 0196, ADR-0137) |
 | `mail-thread.ts` | `mail_threads`, `mail_thread_entries`, `mail_thread_entry_attachments`, `mail_thread_message_ids`, `mail_thread_follows` — the E-Mail-Verläufe (migration 0196, ADR-0137) |
+| `project-parties.ts` | `party_roles`, `project_parties`, `project_party_addresses` — who the office mails with on a project, in which role, and which sender is whose ([below](#project-parties-migration-0322)) |
 | `mail-imports.ts` | `mail_imports` — the Outlook archive import ([`mail-import.md`](../architecture/mail-import.md); its Verlauf counts below) |
 
 Two things drizzle's schema builder cannot declare live only in the migration
@@ -144,6 +145,60 @@ Deleted outright, never soft-deleted: the delete is the erasure. The 0115 trigge
 (`project_people_closed_project_guard`) refuses a new row in a closed project; a delete is
 always possible. Index `project_people_project_idx` on `(organization_id, project_id, name)`.
 The down migration drops the table and its rows.
+
+---
+
+## Project parties (migration 0322)
+
+Who the office mails with on a project (Parteien), each in one role, and the
+rules that say which sender belongs to which party (KAN-34;
+[`inbound-mail.md`](../user-guides/inbound-mail.md#wer-ist-das)). A party is an
+organisation or a person acting in one role („IB Keller“ as Tragwerksplanung),
+not a person of the Steckbrief: several people of one firm write as one party.
+Which party a mail or a mail thread belongs to is derived from the rules on every
+read and never stored, so a corrected rule corrects the past too
+(`bff/project-parties/resolve.ts`). Never read into the agent's prompt.
+
+### party_roles
+
+The roles an office added to the default list in code
+(`bff/project-parties/party-vocabulary.ts`: Bauherr, Tragwerksplanung,
+Prüfingenieur, TGA, Bauphysik/Brandschutz, Vermessung, Behörde, Ausführende
+Firma, Intern).
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `uuid` | PK; unique `(id, organization_id)` | |
+| `organization_id` | `text` | NOT NULL | RLS `organization_id = current_org()` |
+| `label` | `text` | NOT NULL, 1–60 after trimming; unique per organization ignoring case | |
+| `created_by`, `created_at` | | NOT NULL | |
+
+Never deleted from the app.
+
+### project_parties
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `uuid` | PK; unique `(id, organization_id)` and `(id, project_id, organization_id)` | |
+| `organization_id` | `text` | NOT NULL | RLS `organization_id = current_org()` |
+| `project_id` | `uuid` | NOT NULL, FK `(project_id, organization_id)` → `projects` ON DELETE CASCADE | |
+| `name` | `text` | NOT NULL, 1–120 after trimming; unique per project ignoring case | |
+| `role_key` | `text` | one of the default keys | |
+| `role_id` | `uuid` | FK `(role_id, organization_id)` → `party_roles` | exactly one of `role_key` and `role_id` (`project_parties_one_role`) |
+| `created_by`, `created_at`, `updated_at` | | NOT NULL | |
+
+### project_party_addresses
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id`, `organization_id`, `project_id` | | | RLS `organization_id = current_org()` |
+| `party_id` | `uuid` | NOT NULL, FK `(party_id, project_id, organization_id)` → `project_parties` ON DELETE CASCADE | |
+| `kind` | `text` | `address` or `domain` | |
+| `value` | `text` | lowered and trimmed, 3–320 characters | An exact address, or a domain. The service refuses a public mail domain (`bff/mail-thread/public-mail-domains.ts`) |
+| `created_by`, `created_at` | | NOT NULL | |
+
+Unique `(organization_id, project_id, kind, value)`: one sender, one party.
+Index on `party_id`. The down migration drops the three tables and their rows.
 
 ---
 

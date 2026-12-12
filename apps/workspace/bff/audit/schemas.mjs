@@ -298,6 +298,26 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'project' }],
     metadata: { personId: 'string' },
   },
+  'project.party.added': {
+    targets: [{ type: 'project' }],
+    metadata: { partyId: 'string' },
+  },
+  'project.party.changed': {
+    targets: [{ type: 'project' }],
+    metadata: { partyId: 'string' },
+  },
+  'project.party.deleted': {
+    targets: [{ type: 'project' }],
+    metadata: { partyId: 'string' },
+  },
+  'project.party.address_added': {
+    targets: [{ type: 'project' }],
+    metadata: { partyId: 'string', ruleId: 'string', kind: 'string' },
+  },
+  'project.party.address_deleted': {
+    targets: [{ type: 'project' }],
+    metadata: { partyId: 'string', ruleId: 'string' },
+  },
   'project.cleanup.confirmed': {
     targets: [{ type: 'project' }],
     metadata: {

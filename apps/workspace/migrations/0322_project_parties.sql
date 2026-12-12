@@ -1,4 +1,4 @@
--- Project parties (Beteiligte): who the office mails with on a project, each
+-- Project parties (Parteien): who the office mails with on a project, each
 -- in one role, and the rules that say which sender belongs to which party
 -- (KAN-34 step 2, docs/user-guides/inbound-mail.md#wer-ist-das).
 --

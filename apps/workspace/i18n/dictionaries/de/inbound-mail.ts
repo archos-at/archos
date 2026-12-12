@@ -814,8 +814,8 @@ export const inboundMail: typeof en.inboundMail = {
   party: {
     ask: 'Wer ist das?',
     question: 'Für welche Partei schreibt {address}?',
-    loading: 'Die Beteiligten werden geladen …',
-    loadFailed: 'Die Beteiligten konnten nicht geladen werden.',
+    loading: 'Die Parteien werden geladen …',
+    loadFailed: 'Die Parteien konnten nicht geladen werden.',
     wholeDomain: 'Alle von @{domain}',
     new: 'Oder eine neue Partei',
     name: 'Name, z. B. IB Keller',

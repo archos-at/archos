@@ -532,6 +532,21 @@ Starting it is the person's decision, so it does not wait in the
 E-Mail-Eingang.
 _Code_: `mail import` (`lib/mail-import`, `mail_imports`).
 
+**Party** (Partei):
+A firm or a person the office mails with on a project, in one role (Bauherr,
+Tragwerksplanung, Prüfingenieur, TGA, Bauphysik/Brandschutz, Vermessung,
+Behörde, Ausführende Firma, Intern, or a role the office adds): „IB Keller“ as
+Tragwerksplanung, however many of its people write. Which party wrote an e-mail
+is worked out from the project's rules (an exact address, a whole domain, never
+a public mail domain such as gmx.de) each time it is shown, never stored with
+the e-mail; an unknown sender is asked about with „Wer ist das?“, and the answer
+becomes a rule. A **Mail thread** is named after its counterpart, the day of its
+first e-mail and its name („Statik – 14.10.2026 – Träger DG Lastannahme“).
+_Avoid_: Beteiligte (the Steckbrief's people, ADR-0091), Kontakt, Adressbuch,
+Firma (a Steckbrief person's field).
+_Code_: `party` (`lib/project-parties`, `project_parties`,
+`project_party_addresses` for the rules, `party_roles` for the office's roles).
+
 **Inbox** (Postfach):
 Where a person's notifications wait: requests, notices, warnings. Not a
 mailbox; no e-mail is in it, and no issue waits in it: an issue waits in
