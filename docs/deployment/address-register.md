@@ -50,7 +50,7 @@ are deleted. A full Austrian import takes a few minutes and adds about 2.5
 million rows. Before the swap it also writes the release's streets
 (`address_register_streets`, one row per street, postcode and Gemeinde, about
 137,000 for Austria), which the as-you-type search (`GET /api/sites/search`)
-reads by prefix; migration 0309 fills that table once for a release imported
+reads by prefix; migration 0308 fills that table once for a release imported
 before it.
 
 **Memory and the swap.** The importer holds the archive and its unzipped

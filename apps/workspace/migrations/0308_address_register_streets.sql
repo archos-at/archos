@@ -1,4 +1,4 @@
--- 0309: the streets of an address register release, for searching as a person types (ADR-0172, KAN-79).
+-- 0308: the streets of an address register release, for searching as a person types (ADR-0172, KAN-79).
 --
 -- `address_register_entries` holds one row per address (2.5 million for
 -- Austria); a street prefix such as `haupt` matches about 50,000 of them. A
