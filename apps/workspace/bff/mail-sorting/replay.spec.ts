@@ -8,7 +8,7 @@ const set = parseGoldSet(lindenstrasse)
 
 function tinySet(mails: Array<Partial<GoldMail> & Pick<GoldMail, 'id' | 'sentAt' | 'gold'>>): GoldSet {
   return parseGoldSet({
-    format: 'archos.mail-sorting-gold/1',
+    format: 'mail-sorting-gold/1',
     project: 'Test',
     synthetic: true,
     officeDomains: ['buero.example'],

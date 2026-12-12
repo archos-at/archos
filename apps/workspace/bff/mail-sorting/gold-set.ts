@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const GOLD_SET_FORMAT = 'archos.mail-sorting-gold/1'
+export const GOLD_SET_FORMAT = 'mail-sorting-gold/1'
 
 const key = z.string().regex(/^[a-z0-9][a-z0-9-]*$/u, 'a key is lower-case letters, digits and hyphens')
 const instant = z.iso.datetime({ offset: true })

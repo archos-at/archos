@@ -15,7 +15,7 @@ does and the numbers it gave.
 
 ## The gold set
 
-One JSON file per project, format `archos.mail-sorting-gold/1`, read by
+One JSON file per project, format `mail-sorting-gold/1`, read by
 `parseGoldSet` in `apps/workspace/bff/mail-sorting/gold-set.ts`, which refuses
 a mail labelled with a party or topic the file does not list, a mail without a
 topic, and a key or message id used twice.
