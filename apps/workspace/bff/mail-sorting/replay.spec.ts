@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import lindenstrasse from './__fixtures__/lindenstrasse.gold.json'
-import { byExactAddress, bySenderDomain, bySubject, byVerlauf } from './baselines'
+import { byExactAddress, bySenderDomain, bySubject, byMailThread } from './baselines'
 import { GoldSetError, parseGoldSet, type GoldMail, type GoldSet } from './gold-set'
 import { inSendOrder, replay, replayParties, replayTopics, type TopicAssigner } from './replay'
 
@@ -102,8 +102,8 @@ describe('the baselines on the Lindenstraße project', () => {
     ])
   })
 
-  it('finds a known topic only through the Verlauf, and opens a duplicate for every new Verlauf on it', () => {
-    const score = replayTopics(set, byVerlauf())
+  it('finds a known topic only through the mail thread, and opens a duplicate for every new mail thread on it', () => {
+    const score = replayTopics(set, byMailThread())
     expect(score).toMatchObject({
       knownTopicMails: 17,
       proposedNew: 11,
@@ -116,15 +116,15 @@ describe('the baselines on the Lindenstraße project', () => {
   })
 
   it('does no better by subject on this project', () => {
-    const { assigner: _verlauf, ...verlauf } = replayTopics(set, byVerlauf())
+    const { assigner: _mailThread, ...mailThread } = replayTopics(set, byMailThread())
     const { assigner: _subject, ...subject } = replayTopics(set, bySubject())
-    expect(subject).toEqual(verlauf)
+    expect(subject).toEqual(mailThread)
   })
 
   it('reports every assigner it was given', () => {
-    const report = replay(set, { parties: [byExactAddress, bySenderDomain], topics: [byVerlauf, bySubject] })
+    const report = replay(set, { parties: [byExactAddress, bySenderDomain], topics: [byMailThread, bySubject] })
     expect(report.parties.map((score) => score.assigner)).toEqual(['exact-address', 'sender-domain'])
-    expect(report.topics.map((score) => score.assigner)).toEqual(['verlauf', 'subject'])
+    expect(report.topics.map((score) => score.assigner)).toEqual(['mail-thread', 'subject'])
     expect(report).toMatchObject({ mails: 24, synthetic: true })
   })
 })

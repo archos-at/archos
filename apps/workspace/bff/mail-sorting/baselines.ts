@@ -23,14 +23,14 @@ export function bySenderDomain(): PartyAssigner {
 
 const guessFrom = (party: string | undefined): PartyGuess => (party === undefined ? { kind: 'ask' } : { kind: 'automatic', party })
 
-interface Verlauf {
+interface MailThread {
   candidate: ThreadCandidate
   topics: string[]
 }
 
-export function byVerlauf(): TopicAssigner {
-  const verlaeufe: Verlauf[] = []
-  const joined = new Map<string, Verlauf>()
+export function byMailThread(): TopicAssigner {
+  const mailThreads: MailThread[] = []
+  const joined = new Map<string, MailThread>()
   const ids = (values: readonly string[]) => values.map(normalizeMessageId).filter((id): id is string => id !== null)
   const matchesOf = (mail: GoldMail) =>
     matchThread(
@@ -43,22 +43,22 @@ export function byVerlauf(): TopicAssigner {
         participants: [mail.from, ...mail.to, ...mail.cc],
         sentAt: new Date(mail.sentAt),
       },
-      verlaeufe.map((verlauf) => verlauf.candidate),
-    ).flatMap((match) => verlaeufe.filter((verlauf) => verlauf.candidate.threadId === match.threadId))
+      mailThreads.map((thread) => thread.candidate),
+    ).flatMap((match) => mailThreads.filter((thread) => thread.candidate.threadId === match.threadId))
   return {
-    name: 'verlauf',
+    name: 'mail-thread',
     suggest: (mail) => {
       const matched = matchesOf(mail)
       const [strongest] = matched
       if (strongest) joined.set(mail.id, strongest)
-      return { ranked: unique(matched.flatMap((verlauf) => verlauf.topics)), proposesNew: matched.length === 0 }
+      return { ranked: unique(matched.flatMap((thread) => thread.topics)), proposesNew: matched.length === 0 }
     },
     learn: (mail, topics) => {
-      let verlauf = joined.get(mail.id)
-      if (!verlauf) {
-        verlauf = {
+      let thread = joined.get(mail.id)
+      if (!thread) {
+        thread = {
           candidate: {
-            threadId: `verlauf-${verlaeufe.length + 1}`,
+            threadId: `mail-thread-${mailThreads.length + 1}`,
             baseSubject: baseSubject(mail.subject),
             threadIndexGuid: null,
             receivedIds: [],
@@ -68,17 +68,17 @@ export function byVerlauf(): TopicAssigner {
           },
           topics: [],
         }
-        verlaeufe.push(verlauf)
+        mailThreads.push(thread)
       }
-      const candidate = verlauf.candidate
-      verlauf.candidate = {
+      const candidate = thread.candidate
+      thread.candidate = {
         ...candidate,
         receivedIds: [...candidate.receivedIds, ...ids([mail.messageId])],
         referencedIds: [...candidate.referencedIds, ...ids(mail.inReplyTo), ...ids(mail.references)],
         participants: unique([...candidate.participants, mail.from, ...mail.to, ...mail.cc]),
         lastEntryAt: new Date(mail.sentAt),
       }
-      verlauf.topics = unique([...topics, ...verlauf.topics])
+      thread.topics = unique([...topics, ...thread.topics])
     },
   }
 }
@@ -99,7 +99,7 @@ export function bySubject(): TopicAssigner {
 }
 
 export const BASELINE_PARTY_ASSIGNERS = [byExactAddress, bySenderDomain] as const
-export const BASELINE_TOPIC_ASSIGNERS = [byVerlauf, bySubject] as const
+export const BASELINE_TOPIC_ASSIGNERS = [byMailThread, bySubject] as const
 
 function unique(values: readonly string[]): string[] {
   return [...new Set(values)]

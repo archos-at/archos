@@ -67,7 +67,7 @@ rejected first draft, so later steps have a number to beat:
 - `exact-address`: a party is remembered per sender address.
 - `sender-domain`: a party is remembered per sender domain, public mail domains
   included (the rejected draft).
-- `verlauf`: a mail inherits the topics of the E-Mail-Verlauf it joins, matched
+- `mail-thread`: a mail inherits the topics of the E-Mail-Verlauf it joins, matched
   by `matchThread` as the E-Mail-Eingang matches it; no Verlauf means a new topic.
 - `subject`: a mail inherits the topics of an earlier mail with the same base
   subject (the rejected draft).
@@ -95,7 +95,7 @@ wrong one back each time: the reason step 2 never assigns by a public domain.
 
 | Assigner | Known-topic mails | Top-1 | Top-3 | „Neues Thema“ (gold) | Duplicates | Missed new |
 |---|---|---|---|---|---|---|
-| verlauf | 17 | 53 % (9) | 65 % (11) | 46 % (29 %) | 5 of 11 | 1 |
+| mail-thread | 17 | 53 % (9) | 65 % (11) | 46 % (29 %) | 5 of 11 | 1 |
 | subject | 17 | 53 % (9) | 65 % (11) | 46 % (29 %) | 5 of 11 | 1 |
 
 On this project the Verlauf and the subject agree mail for mail. Every new
