@@ -65,6 +65,13 @@ describe.skipIf(!url)('project parties against Postgres', () => {
     expect(await repo.updateParty(ORG, projectId, other!.id, { name: 'IB KELLER' })).toBe('name-taken')
   })
 
+  it('writes a new party with its rule or not at all', async () => {
+    const taken = await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'Neu GmbH', roleKey: 'contractor', roleId: null }, { kind: 'address', value: 't.keller@ib-keller.example' })
+    expect(taken).toBe('address-taken')
+    expect((await repo.loadPartyRows(ORG, projectId)).parties.map((row) => row.name)).not.toContain('Neu GmbH')
+    expect(await repo.insertPartyWithAddress(ORG, projectId, USER, { name: 'ib keller', roleKey: 'structural', roleId: null }, { kind: 'address', value: 'x@neu.example' })).toBe('name-taken')
+  })
+
   it('refuses a party with two roles or none, and a rule not lowered', async () => {
     const role = await repo.insertPartyRole(ORG, USER, 'Lichtplanung')
     expect((await repo.insertPartyRole(ORG, USER, 'lichtplanung')).id).toBe(role.id)
