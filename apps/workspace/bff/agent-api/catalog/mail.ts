@@ -423,7 +423,7 @@ export const mailOperations = [
     domain: 'mail',
     summary: 'Add a party to a project',
     description:
-      'A name and a role: `{key}`, `{id}` of an office role, or `{label}` for a new office role. 409 `party-name-taken` if the project has that name.',
+      'A name and a role: `{key}`, an office role’s `{id}`, or a new `{label}`. 409 if the name is taken.',
     method: 'POST',
     path: '/api/projects/[id]/parties',
     params: projectParams,
@@ -458,7 +458,7 @@ export const mailOperations = [
     domain: 'mail',
     summary: 'Say whose a sender’s address is („Wer ist das?“)',
     description:
-      'Names a sender’s party: `party: {id}` or a new `{name, role}`; `scope: domain` takes the whole domain, refused for a public mail domain (400 `public-mail-domain`). 409 `address-taken` if a rule names it already.',
+      '`party: {id}` or a new `{name, role}`; `scope: domain` takes the whole domain, never a public one (400). 409 if a rule names it already.',
     method: 'POST',
     path: '/api/projects/[id]/party-addresses',
     params: projectParams,
