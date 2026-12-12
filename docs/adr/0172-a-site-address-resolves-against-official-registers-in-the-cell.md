@@ -132,7 +132,7 @@ register itself and no typed text leaves the cell.
   as the person types (`GET /api/sites/search`, KAN-79): from three letters it
   suggests streets with postcode and Gemeinde from `address_register_streets`,
   once a house number follows it suggests addresses, by indexed prefix
-  (migration 0308), and a line without commas is read every way it splits
+  (migration `address_register_streets`), and a line without commas is read every way it splits
   (`readings.ts`). The geocoder is asked at the same time and its hits are
   shown only when the register has none, marked as not official and saved as
   typed text (`ui/components/projects/address-search.ts`). A register address
