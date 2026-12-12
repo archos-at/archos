@@ -44,6 +44,12 @@ export function printedHeading(sentAt: string, name: string, domain: string): st
   return `${part('day')}.${part('month')}.${part('year')} ${part('hour')}:${part('minute')} · ${name} (${domain})`
 }
 
+const PARTIES: Record<string, MailThreadEntryView['party']> = {
+  'ma37.wien.gv.at': { id: fixtureId('party:behoerde'), name: 'MA 37 – Baupolizei', role: { key: 'authority' } },
+  'statik-weber.at': { id: fixtureId('party:statik'), name: 'Statik Weber', role: { key: 'structural' } },
+  'huber-architektur.at': { id: fixtureId('party:buero'), name: 'Huber Architektur', role: { key: 'internal' } },
+}
+
 export function entry(overrides: Partial<MailThreadEntryView> & { key: string; version: number }): MailThreadEntryView {
   const { key, version, ...rest } = overrides
   const sentAt = rest.sentAt ?? '2026-10-14T07:12:00.000Z'
@@ -62,7 +68,7 @@ export function entry(overrides: Partial<MailThreadEntryView> & { key: string; v
     sentAt,
     receivedAt,
     firstVersion: { id: fixtureId(`ver:thread:${version}`), number: version },
-    party: { id: fixtureId('party:behoerde'), name: 'MA 37 – Baupolizei', role: { key: 'authority' } },
+    party: PARTIES[senderDomain] ?? null,
     original: { scanStatus: 'clean' },
     attachments: [],
     filedBy: VIEWER_ID,
