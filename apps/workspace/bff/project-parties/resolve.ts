@@ -22,6 +22,18 @@ export interface PartyBook {
 
 export const EMPTY_PARTY_BOOK: PartyBook = { parties: [], rules: [] }
 
+export interface HeldMailSender {
+  senderClass: string | null
+  senderTrust: string | null
+  senderAddress: string | null
+  originalAuthorAddress: string | null
+}
+
+export function partyAddressOf(mail: HeldMailSender): string | null {
+  if (mail.senderClass === 'external') return mail.senderTrust === 'external_verified' ? mail.senderAddress : null
+  return mail.originalAuthorAddress
+}
+
 export type PartyMatchVia = 'address' | 'domain' | 'project_domain'
 
 export type SenderParty =

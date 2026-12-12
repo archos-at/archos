@@ -20,6 +20,7 @@ export const PARTY_NAME_MAX = 120
 export const PARTY_ROLE_LABEL_MAX = 60
 export const PROJECT_PARTIES_LIMIT = 200
 export const PROJECT_PARTY_ADDRESSES_LIMIT = 2000
+export const PARTY_ROLES_LIMIT = 500
 
 interface RoleWords {
   label: string

@@ -6,7 +6,7 @@ import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { ProjectPartyAddressRow, ProjectPartyRow } from '@/lib/db/schema/project-parties'
 import { roleOf } from './party-book'
-import { PARTY_ROLE_KEYS } from './party-vocabulary'
+import { PARTY_ROLE_KEYS, type PartyAddressKind } from './party-vocabulary'
 import type {
   PartyAddressCreateBody,
   PartyAddressResultView,
@@ -24,6 +24,7 @@ import {
   insertParty,
   insertPartyAddress,
   insertPartyRole,
+  insertPartyWithAddress,
   loadPartyRows,
   updateParty,
   type PartyRows,
@@ -101,7 +102,13 @@ async function audit(
 const addressTaken = () => new ConflictError('This sender already belongs to a party', { reason: 'address-taken' })
 const nameTaken = () => new ConflictError('A party of this name exists in the project', { reason: 'party-name-taken' })
 
+function refuseTakenName(rows: PartyRows, name: string): void {
+  const wanted = name.trim().toLowerCase()
+  if (rows.parties.some((party) => party.name.toLowerCase() === wanted)) throw nameTaken()
+}
+
 async function createParty(session: AuthorizedSession, projectId: string, body: ProjectPartyCreateBody, request?: Request): Promise<ProjectPartyRow> {
+  refuseTakenName(await loadPartyRows(session.organizationId, projectId), body.name)
   const row = await insertParty(session.organizationId, projectId, session.userId, { name: body.name, ...(await roleColumns(session, body.role)) })
   if (!row) throw nameTaken()
   await audit(session, projectId, 'project.party.added', { partyId: row.id }, request)
@@ -162,12 +169,33 @@ export async function addPartyAddress(
   const rows = await loadPartyRows(session.organizationId, projectId)
   if (rows.rules.some((rule) => rule.kind === body.scope && rule.value === value)) throw addressTaken()
   const chosen = body.party
-  if ('id' in chosen && !rows.parties.some((party) => party.id === chosen.id)) throw new NotFoundError('Party not found')
-  const partyId = 'id' in chosen ? chosen.id : (await createParty(session, projectId, chosen, request)).id
-  const rule = await insertPartyAddress(session.organizationId, projectId, session.userId, { partyId, kind: body.scope, value })
+  const rule = 'id' in chosen ? await addRule(session, projectId, rows, chosen.id, body.scope, value) : await addPartyWithRule(session, projectId, rows, chosen, body.scope, value, request)
+  await audit(session, projectId, 'project.party.address_added', { partyId: rule.partyId, ruleId: rule.id, kind: rule.kind }, request)
+  return { party: await viewOf(session, projectId, rule.partyId), rule: addressView(rule) }
+}
+
+async function addRule(session: AuthorizedSession, projectId: string, rows: PartyRows, partyId: string, kind: PartyAddressKind, value: string): Promise<ProjectPartyAddressRow> {
+  if (!rows.parties.some((party) => party.id === partyId)) throw new NotFoundError('Party not found')
+  const rule = await insertPartyAddress(session.organizationId, projectId, session.userId, { partyId, kind, value })
   if (!rule) throw addressTaken()
-  await audit(session, projectId, 'project.party.address_added', { partyId, ruleId: rule.id, kind: rule.kind }, request)
-  return { party: await viewOf(session, projectId, partyId), rule: addressView(rule) }
+  return rule
+}
+
+async function addPartyWithRule(
+  session: AuthorizedSession,
+  projectId: string,
+  rows: PartyRows,
+  party: ProjectPartyCreateBody,
+  kind: PartyAddressKind,
+  value: string,
+  request?: Request,
+): Promise<ProjectPartyAddressRow> {
+  refuseTakenName(rows, party.name)
+  const written = await insertPartyWithAddress(session.organizationId, projectId, session.userId, { name: party.name, ...(await roleColumns(session, party.role)) }, { kind, value })
+  if (written === 'name-taken') throw nameTaken()
+  if (written === 'address-taken') throw addressTaken()
+  await audit(session, projectId, 'project.party.added', { partyId: written.party.id }, request)
+  return written.rule
 }
 
 export async function removePartyAddress(session: AuthorizedSession, projectId: string, ruleId: string, request?: Request): Promise<void> {

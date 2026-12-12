@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   parties: [] as Array<Record<string, unknown>>,
   rules: [] as Array<Record<string, unknown>>,
   roles: [] as Array<Record<string, unknown>>,
+  raceOnAddress: false,
 }))
 
 vi.mock('@/lib/authz/folder-access', () => ({ DOCUMENT_WRITE_PERMISSIONS: ['project:documents:write', 'project:edit'] }))
@@ -29,6 +30,14 @@ vi.mock('./repository', () => ({
     state.roles.push(row)
     return row
   }),
+  insertPartyWithAddress: vi.fn(async (_org: string, projectId: string, _user: string, values: Record<string, unknown>, rule: Record<string, unknown>) => {
+    if (state.raceOnAddress) return 'address-taken'
+    const party = { id: `party-${state.parties.length + 1}`, projectId, ...values }
+    state.parties.push(party)
+    const added = { id: `rule-${state.rules.length + 1}`, partyId: party.id, ...rule }
+    state.rules.push(added)
+    return { party, rule: added }
+  }),
   findPartyRole: vi.fn(async () => null),
   updateParty: vi.fn(),
   deleteParty: vi.fn(),
@@ -39,7 +48,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { insertParty, insertPartyAddress } from './repository'
+import { insertPartyAddress, insertPartyRole, insertPartyWithAddress } from './repository'
 import { addPartyAddress, getProjectParties } from './service'
 
 const SESSION = { organizationId: 'org-1', userId: 'user-1', email: 'pl@hartmann.example' } as AuthorizedSession
@@ -50,6 +59,7 @@ beforeEach(() => {
   state.parties = [{ id: 'statik', name: 'IB Keller', roleKey: 'structural', roleId: null }]
   state.rules = []
   state.roles = []
+  state.raceOnAddress = false
 })
 
 describe('addPartyAddress („Wer ist das?“)', () => {
@@ -77,7 +87,13 @@ describe('addPartyAddress („Wer ist das?“)', () => {
       scope: 'address',
       party: { name: 'Licht & Raum', role: { label: 'Lichtplanung' } },
     })
-    expect(insertParty).toHaveBeenCalledWith('org-1', PROJECT, 'user-1', { name: 'Licht & Raum', roleKey: null, roleId: 'role-licht' })
+    expect(insertPartyWithAddress).toHaveBeenCalledWith(
+      'org-1',
+      PROJECT,
+      'user-1',
+      { name: 'Licht & Raum', roleKey: null, roleId: 'role-licht' },
+      { kind: 'address', value: 'l@licht-raum.example' },
+    )
     expect(result.party).toMatchObject({ name: 'Licht & Raum', role: { id: 'role-licht', label: 'Lichtplanung' } })
   })
 
@@ -86,7 +102,23 @@ describe('addPartyAddress („Wer ist das?“)', () => {
     await expect(
       addPartyAddress(SESSION, PROJECT, { address: 'l@licht-raum.example', scope: 'address', party: { name: 'Licht & Raum', role: { key: 'contractor' } } }),
     ).rejects.toBeInstanceOf(ConflictError)
-    expect(insertParty).not.toHaveBeenCalled()
+    expect(insertPartyWithAddress).not.toHaveBeenCalled()
+  })
+
+  it('writes a new party and its rule together: a lost race on the address leaves no party and audits nothing', async () => {
+    state.raceOnAddress = true
+    await expect(
+      addPartyAddress(SESSION, PROJECT, { address: 'l@licht-raum.example', scope: 'address', party: { name: 'Licht & Raum', role: { key: 'contractor' } } }),
+    ).rejects.toBeInstanceOf(ConflictError)
+    expect(state.parties.map((party) => party.name)).toEqual(['IB Keller'])
+    expect(recordAuditEvent).not.toHaveBeenCalled()
+  })
+
+  it('refuses a taken party name before it adds the office a role', async () => {
+    await expect(
+      addPartyAddress(SESSION, PROJECT, { address: 'k@keller-zwei.example', scope: 'address', party: { name: 'ib keller', role: { label: 'Lichtplanung' } } }),
+    ).rejects.toBeInstanceOf(ConflictError)
+    expect(insertPartyRole).not.toHaveBeenCalled()
   })
 
   it('refuses a party of another project', async () => {

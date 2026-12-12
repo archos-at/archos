@@ -7,7 +7,7 @@ import { chatScreeningRules, maskText, type ContentScreenRules } from '@/lib/upl
 import { SCREENED_ONLY } from '@/lib/documents/visibility'
 import { gatePolicy } from '@/lib/upload-screening/service'
 import type { SenderPartyView } from '@/lib/project-parties/project-parties-wire'
-import type { PartyBook } from '@/lib/project-parties/resolve'
+import { partyAddressOf, type PartyBook } from '@/lib/project-parties/resolve'
 import { loadPartyBook, senderPartyView } from '@/lib/project-parties/party-book'
 import { candidatesFor, type ViewerCandidates } from './candidates'
 import { mailIfMatch } from './decision'
@@ -88,11 +88,6 @@ function partView(
     suggestion: suggestionOf(mail, part, context.fallback),
     restorableUntil: restorableUntil(mail, part, context.now),
   }
-}
-
-export function partyAddressOf(mail: Pick<InboundMailRow, 'senderClass' | 'senderAddress' | 'originalAuthorAddress'>): string | null {
-  if (mail.senderClass === 'external') return mail.senderAddress
-  return mail.originalAuthorAddress
 }
 
 function senderPartyOf(mail: InboundMailRow, parties: PartyBook): SenderPartyView | null {

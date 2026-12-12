@@ -152,7 +152,9 @@ office's list. Anyone who may file mail in the project may answer; a closed
 project asks nothing.
 
 A forwarded mail from a colleague is asked about by its original writer, not
-by the colleague. Mail from the office itself is never asked about.
+by the colleague. Mail from the office itself is never asked about, and
+neither is a sender whose address is not verified („Adresse nicht überprüfbar“):
+it shows no party either, so a forged address cannot borrow one or become a rule.
 
 A party is worked out each time a mail or a Verlauf is shown, never stored
 with the mail: correcting a rule corrects the mail already filed.

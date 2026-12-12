@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { counterpartOfThread, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from './resolve'
+import { counterpartOfThread, partyAddressOf, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from './resolve'
 
 const BOOK: PartyBook = {
   parties: [
@@ -98,5 +98,20 @@ describe('threadPartyName', () => {
 
   it('gives no name without a counterpart', () => {
     expect(threadPartyName({ mails: [mail('x@unbekannt.example', '2026-10-14T08:00:00Z')], matter: 'Träger', locale: 'de', timeZone: 'UTC' }, BOOK)).toBeNull()
+  })
+})
+
+describe('partyAddressOf: whose address a held mail is asked about', () => {
+  const held = { senderAddress: 'statik@ib-keller.example', originalAuthorAddress: null }
+  it('takes a verified outside sender', () => {
+    expect(partyAddressOf({ ...held, senderClass: 'external', senderTrust: 'external_verified' })).toBe('statik@ib-keller.example')
+  })
+  it('names no party for a sender whose From is only claimed, so a spoofed address borrows no party and becomes no rule', () => {
+    expect(partyAddressOf({ ...held, senderClass: 'external', senderTrust: 'external_unverified' })).toBeNull()
+  })
+  it('takes the forwarded original’s writer for a colleague’s forward', () => {
+    expect(
+      partyAddressOf({ senderClass: 'verified_writer', senderTrust: 'member_verified', senderAddress: 'pl@hartmann.example', originalAuthorAddress: 's.braun@ib-keller.example' }),
+    ).toBe('s.braun@ib-keller.example')
   })
 })

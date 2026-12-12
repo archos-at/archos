@@ -11,7 +11,7 @@ import {
   type ProjectPartyAddressRow,
   type ProjectPartyRow,
 } from '@/lib/db/schema/project-parties'
-import { PROJECT_PARTIES_LIMIT, PROJECT_PARTY_ADDRESSES_LIMIT, type PartyAddressKind, type PartyRoleKey } from './party-vocabulary'
+import { PARTY_ROLES_LIMIT, PROJECT_PARTIES_LIMIT, PROJECT_PARTY_ADDRESSES_LIMIT, type PartyAddressKind, type PartyRoleKey } from './party-vocabulary'
 
 export interface PartyRows {
   parties: ProjectPartyRow[]
@@ -41,8 +41,11 @@ export async function loadPartyRows(organizationId: string, projectId: string): 
         .select()
         .from(partyRoles)
         .where(eq(partyRoles.organizationId, organizationId))
-        .orderBy(asc(partyRoles.label))
-        .limit(PROJECT_PARTIES_LIMIT),
+        .orderBy(
+          sql`${partyRoles.id} IN (SELECT ${projectParties.roleId} FROM ${projectParties} WHERE ${projectParties.organizationId} = ${organizationId} AND ${projectParties.projectId} = ${projectId}) DESC`,
+          asc(partyRoles.label),
+        )
+        .limit(PARTY_ROLES_LIMIT),
     ])
     return { parties, rules, roles }
   })
@@ -99,6 +102,41 @@ export async function insertParty(
       .returning(),
   )
   return row ?? null
+}
+
+export type PartyWithAddress = { party: ProjectPartyRow; rule: ProjectPartyAddressRow } | 'name-taken' | 'address-taken'
+
+class AddressTaken extends Error {}
+
+export async function insertPartyWithAddress(
+  organizationId: string,
+  projectId: string,
+  userId: string,
+  party: { name: string } & RoleColumns,
+  rule: { kind: PartyAddressKind; value: string },
+): Promise<PartyWithAddress> {
+  try {
+    return await withTenant({ organizationId }, () =>
+      getDb().transaction(async (tx): Promise<PartyWithAddress> => {
+        const [created] = await tx
+          .insert(projectParties)
+          .values({ organizationId, projectId, createdBy: userId, ...party })
+          .onConflictDoNothing()
+          .returning()
+        if (!created) return 'name-taken'
+        const [added] = await tx
+          .insert(projectPartyAddresses)
+          .values({ organizationId, projectId, createdBy: userId, partyId: created.id, ...rule })
+          .onConflictDoNothing()
+          .returning()
+        if (!added) throw new AddressTaken()
+        return { party: created, rule: added }
+      }),
+    )
+  } catch (error) {
+    if (error instanceof AddressTaken) return 'address-taken'
+    throw error
+  }
 }
 
 export async function updateParty(

@@ -65,7 +65,7 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
       key: 'external-unverified',
       subject: 'Angebot Fassadenreinigung',
       sender: { name: 'Clean & Shine GmbH', address: 'office@clean-shine.example', domain: 'clean-shine.example', signerDomain: null, trust: 'external_unverified', reason: 'dkim_none', flags: [] },
-      senderParty: { kind: 'unknown', address: 'office@clean-shine.example', ruleDomain: 'clean-shine.example' },
+      senderParty: null,
       parts: [messagePart({ id: fixtureId('message:ext') }), part({ name: 'Angebot_2026.pdf' })],
       threadCandidates: [],
     }),
