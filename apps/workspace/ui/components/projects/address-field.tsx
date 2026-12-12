@@ -107,6 +107,7 @@ export function AddressField({
   const [touched, setTouched] = useState(false)
   const [status, setStatus] = useState<SearchStatus>('idle')
   const [open, setOpen] = useState(false)
+  const picked = useRef<SiteCandidate | null>(null)
   const [active, setActive] = useState(-1)
   const [attribution, setAttribution] = useState<string | null>(null)
   const [streetPicked, setStreetPicked] = useState(false)
@@ -143,14 +144,17 @@ export function AddressField({
       })
       if (controller.signal.aborted || !siteClient || final.registerOff || !/\d/.test(query)) return
       const site = await recheck(siteClient, query, controller.signal)
-      if (site && !controller.signal.aborted) onChange({ text, place: null, site })
+      if (!site || controller.signal.aborted) return
+      picked.current = site
+      onChange({ text, place: null, site })
     },
     [siteClient, registerOff, mapOff, onChange]
   )
 
   const onInput = (next: string): void => {
     cancel()
-    const kept = value.site ? withEditedUnit(value.site, next) : null
+    const base = value.site ?? picked.current
+    const kept = base ? withEditedUnit(base, next) : null
     onChange({ text: next, place: null, site: kept })
     setTouched(true)
     setStreetPicked(false)
@@ -170,7 +174,10 @@ export function AddressField({
     if (option.kind === 'street') {
       caret.current = option.street.caret
       onChange({ text: option.street.fill, place: null, site: null })
-    } else if (option.kind === 'address') onChange({ text: option.site.label, place: null, site: option.site })
+    } else if (option.kind === 'address') {
+      picked.current = option.site
+      onChange({ text: option.site.label, place: null, site: option.site })
+    }
     else onChange({ text: option.place.label, place: option.place, site: null })
     setStreetPicked(option.kind === 'street')
     setResults([])

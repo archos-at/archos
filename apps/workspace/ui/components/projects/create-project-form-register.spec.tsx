@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { redirect } from 'next/navigation'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -120,15 +120,16 @@ describe('CreateProjectForm with the address register', () => {
     })
   })
 
-  test('a unit added after picking keeps the address checked and is sent with its id', async () => {
+  test('a unit typed after picking, key by key, keeps the address checked and is sent with its id', async () => {
     const user = userEvent.setup()
     render(<CreateProjectForm />)
     await user.type(screen.getByLabelText('Project name'), 'Rathaus')
     const input = screen.getByRole('combobox', { name: 'Address' })
     await user.type(input, 'Hauptplatz 1 Leoben')
     await user.click(await screen.findByRole('option', { name: /Hauptplatz 1, 8700 Leoben/ }))
-    fireEvent.change(input, { target: { value: 'Hauptplatz 1/2, 8700 Leoben' } })
+    await user.type(input, '/2', { initialSelectionStart: 12, initialSelectionEnd: 12 })
 
+    expect(input).toHaveValue('Hauptplatz 1/2, 8700 Leoben')
     expect(screen.getByTestId('create-project-address-site')).toHaveTextContent('Checked in the address register')
     await user.click(screen.getByRole('button', { name: /^Create project$/ }))
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
