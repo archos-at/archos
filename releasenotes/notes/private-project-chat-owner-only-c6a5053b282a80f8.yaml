@@ -1,0 +1,9 @@
+---
+# area: collaboration
+# date: 2026-12-08
+security:
+  - >
+    A chat in a project that only you see, as every new chat starts, can now
+    be read only by you, the people you share it with and the background work
+    that answers or deletes it, held by the database whatever the application
+    asks. A chat you share with the project stays readable for its team.

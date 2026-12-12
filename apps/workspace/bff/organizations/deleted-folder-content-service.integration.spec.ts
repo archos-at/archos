@@ -38,6 +38,7 @@ import {
   setting,
   url,
   wipe,
+  withTenant,
 } from '@/lib/projects/folder-bin.fixtures'
 import { projectShelf } from '@/lib/documents/shelf'
 
@@ -94,15 +95,18 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
   afterAll(closeBinFixtures)
 
   describe('a chat that drew on a purged folder: the setting and the read-time conversation lock are one rule', () => {
+    const asPerson = <T>(userId: string, run: () => PromiseLike<T>): Promise<T> =>
+      withTenant({ organizationId: ORG, userId }, run) as Promise<T>
+
     async function chatOnVertraege(): Promise<string> {
       const id = `s_bin_lock_${STAMP}_${Math.random().toString(36).slice(2, 8)}`
-      await inOrg(() =>
+      await asPerson('user_gf', () =>
         db.execute(sql`INSERT INTO conversations (id, organization_id, created_by, project_id, title, visibility)
                        VALUES (${id}, ${ORG}, 'user_gf', ${projectId}::uuid, 'Honorar', 'private')`)
       )
       const { upsertGrant } = await import('@/lib/sharing/repository')
       for (const subject of ['user_bh', 'user_pl', 'user_admin']) {
-        await inOrg(() =>
+        await asPerson('user_gf', () =>
           upsertGrant({
             organizationId: ORG,
             resourceType: 'conversation',
@@ -116,7 +120,7 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       const metadata = JSON.stringify({
         citations: { v: 1, sources: [{ collection: restrictedCollectionName(COLLECTION, folder.contracts), file_name: 'Vertrag.pdf' }] },
       })
-      await inOrg(() =>
+      await asPerson('user_gf', () =>
         db.execute(sql`INSERT INTO messages (conversation_id, organization_id, role, content, metadata)
                        VALUES (${id}, ${ORG}, 'assistant', 'Laut Vertrag …', ${metadata}::jsonb)`)
       )
@@ -129,29 +133,33 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       ['admins', { gf: true, bh: true, pl: true, admin: false }],
       ['remove', { gf: true, bh: true, pl: true, admin: false }],
     ] as const)('%s: locked for exactly the people the folder rule leaves out', async (policy, expected) => {
-      const sharing = inTenant(await import('@/lib/sharing/access'))
+      const sharing = await import('@/lib/sharing/access')
+      const { withSystemReader } = await import('@/lib/db/tenant-context')
+      const { purgeBinnedFolder } = await import('@/lib/projects/folder-bin')
       const id = await chatOnVertraege()
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.contracts })
-      await bin.purgeBinnedFolder(ORG, folder.contracts)
-      expect(ids(await inOrg(() => db.execute<{ id: string }>(sql`
+      await withSystemReader(ORG, 'bin-purge', () => purgeBinnedFolder(ORG, folder.contracts))
+      expect(ids(await asPerson('user_gf', () => db.execute<{ id: string }>(sql`
         SELECT folder_id AS id FROM conversation_restricted_folders WHERE conversation_id = ${id}`)))).toEqual([folder.contracts])
       await setting.saveDeletedFolderContentPolicy(admin, policy, new Request('http://test'))
 
       const people = { gf: sessionOf('user_gf', GF, PROJECT_WRITE), bh, pl, admin }
       const locked: Record<string, boolean> = {}
       for (const [name, session] of Object.entries(people)) {
-        const answer = await sharing.resolveResourceAccess(session, 'conversation', id)
+        const answer = await asPerson(session.userId, () => sharing.resolveResourceAccess(session, 'conversation', id))
         expect(answer.role, name).not.toBeNull()
         locked[name] = answer.contentLocked
       }
       expect(locked).toEqual(expected)
       const refused = (Object.keys(expected) as Array<keyof typeof expected>).find((name) => expected[name])
       if (refused) {
-        await expect(sharing.requireResourceAccess(people[refused], 'conversation', id, 'viewer')).rejects.toMatchObject({
+        await expect(
+          asPerson(people[refused].userId, () => sharing.requireResourceAccess(people[refused], 'conversation', id, 'viewer'))
+        ).rejects.toMatchObject({
           code: 'RESOURCE_RIGHTS_LOST',
         })
       }
-      await expect(sharing.requireResourceAccess(admin, 'conversation', id, 'viewer')).resolves.toBeDefined()
+      await expect(asPerson(admin.userId, () => sharing.requireResourceAccess(admin, 'conversation', id, 'viewer'))).resolves.toBeDefined()
     })
   })
 
