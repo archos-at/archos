@@ -1,0 +1,696 @@
+{
+  "format": "archos.mail-sorting-gold/1",
+  "project": "Umbau und Aufstockung Lindenstraße 12 (synthetisch)",
+  "synthetic": true,
+  "officeDomains": [
+    "hartmann-architekten.example"
+  ],
+  "labelledBy": "synthetisch, von Hand gesetzt für den Harness",
+  "parties": [
+    {
+      "key": "buero",
+      "name": "Hartmann Architekten",
+      "role": "intern"
+    },
+    {
+      "key": "bauherr",
+      "name": "Familie Wagner",
+      "role": "Bauherr"
+    },
+    {
+      "key": "statik",
+      "name": "Ingenieurbüro Keller",
+      "role": "Tragwerksplanung"
+    },
+    {
+      "key": "pruefingenieur",
+      "name": "Prüfamt Dr. Roth",
+      "role": "Prüfingenieur"
+    },
+    {
+      "key": "behoerde",
+      "name": "Landratsamt Musterkreis, Bauaufsicht",
+      "role": "Behörde mit Fachstelle"
+    },
+    {
+      "key": "brandschutz",
+      "name": "Martina Ernst, Brandschutzplanung",
+      "role": "Bauphysik/Brandschutz"
+    },
+    {
+      "key": "vermessung",
+      "name": "Vermessungsbüro Lang",
+      "role": "Vermessung"
+    },
+    {
+      "key": "zimmerei",
+      "name": "Zimmerei Huber",
+      "role": "ausführende Firma"
+    }
+  ],
+  "topics": [
+    {
+      "key": "traeger-dg-lastannahme",
+      "name": "Träger DG – Lastannahme",
+      "definition": "Welche Lasten der Stahlträger im Dachgeschoss, Achse C, tragen muss und welches Profil daraus folgt.",
+      "tags": [
+        "Plan 201",
+        "Unterzug DG Achse C"
+      ]
+    },
+    {
+      "key": "anschluss-holzaufstockung",
+      "name": "Anschluss Holzaufstockung an Bestandsdecke",
+      "definition": "Wie die Holzelemente der Aufstockung an die Bestandsdecke angeschlossen werden.",
+      "tags": [
+        "Detail Anschluss Holz"
+      ]
+    },
+    {
+      "key": "baubeginn-bauzeitenplan",
+      "name": "Baubeginn und Bauzeitenplan",
+      "definition": "Wann gebaut wird und in welcher Reihenfolge die Gewerke kommen.",
+      "tags": []
+    },
+    {
+      "key": "abstandsflaechen-nord",
+      "name": "Abstandsflächen Nordseite",
+      "definition": "Ob die Abstandsfläche der Aufstockung zur Nordseite eingehalten oder per Abweichung zugelassen wird.",
+      "tags": [
+        "Abstandsflächenplan Nord"
+      ]
+    },
+    {
+      "key": "treppenhaus-rettungsweg",
+      "name": "Treppenhaus – zweiter Rettungsweg",
+      "definition": "Wie der zweite Rettungsweg aus dem Dachgeschoss gesichert wird.",
+      "tags": [
+        "Treppenhaus"
+      ]
+    },
+    {
+      "key": "pruefauflagen-standsicherheit",
+      "name": "Prüfauflagen Standsicherheit",
+      "definition": "Welche Auflagen des Prüfingenieurs zur Standsicherheit offen oder erledigt sind.",
+      "tags": [
+        "Prüfbericht Nr. 1"
+      ]
+    },
+    {
+      "key": "absteckung-hoehenbezug",
+      "name": "Absteckung und Höhenbezug",
+      "definition": "Welche Höhe ±0,00 gilt und wann die Baugrube abgesteckt wird.",
+      "tags": []
+    }
+  ],
+  "mails": [
+    {
+      "id": "m01",
+      "sentAt": "2026-10-05T09:10:00+02:00",
+      "from": "a.hartmann@hartmann-architekten.example",
+      "to": [
+        "t.keller@ib-keller.example"
+      ],
+      "cc": [],
+      "subject": "Statik Dachgeschoss – Bitte um Lastannahme",
+      "messageId": "<m01.lindenstrasse@hartmann-architekten.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [
+        "201_Grundriss_DG_Index_B.pdf"
+      ],
+      "text": "Bitte prüfen Sie die Lastannahme für den Stahlträger im DG, Achse C, mit der neuen Dachterrasse.",
+      "gold": {
+        "party": "buero",
+        "topics": [
+          "traeger-dg-lastannahme"
+        ]
+      }
+    },
+    {
+      "id": "m02",
+      "sentAt": "2026-10-07T14:32:00+02:00",
+      "from": "t.keller@ib-keller.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: Statik Dachgeschoss – Bitte um Lastannahme",
+      "messageId": "<m02.lindenstrasse@ib-keller.example>",
+      "inReplyTo": [
+        "<m01.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "references": [
+        "<m01.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "attachments": [],
+      "text": "Für die Dachterrasse setzen wir 4,0 kN/m² Nutzlast an. Der Träger HEB 240 reicht dann nicht mehr.",
+      "gold": {
+        "party": "statik",
+        "topics": [
+          "traeger-dg-lastannahme"
+        ]
+      }
+    },
+    {
+      "id": "m03",
+      "sentAt": "2026-10-08T19:05:00+02:00",
+      "from": "w.wagner@gmx.de",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Baubeginn",
+      "messageId": "<m03.lindenstrasse@gmx.de>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [],
+      "text": "Wann können wir realistisch anfangen? Wir möchten bis Ende März fertig sein.",
+      "gold": {
+        "party": "bauherr",
+        "topics": [
+          "baubeginn-bauzeitenplan"
+        ]
+      }
+    },
+    {
+      "id": "m04",
+      "sentAt": "2026-10-09T08:40:00+02:00",
+      "from": "a.hartmann@hartmann-architekten.example",
+      "to": [
+        "w.wagner@gmx.de"
+      ],
+      "cc": [],
+      "subject": "AW: Baubeginn",
+      "messageId": "<m04.lindenstrasse@hartmann-architekten.example>",
+      "inReplyTo": [
+        "<m03.lindenstrasse@gmx.de>"
+      ],
+      "references": [
+        "<m03.lindenstrasse@gmx.de>"
+      ],
+      "attachments": [
+        "Bauzeitenplan_Entwurf.pdf"
+      ],
+      "text": "Anbei ein erster Bauzeitenplan, Baubeginn frühestens KW 46.",
+      "gold": {
+        "party": "buero",
+        "topics": [
+          "baubeginn-bauzeitenplan"
+        ]
+      }
+    },
+    {
+      "id": "m05",
+      "sentAt": "2026-10-12T10:15:00+02:00",
+      "from": "a.schulz@lra-musterkreis.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Bauantrag Lindenstraße 12 – Nachforderung Abstandsflächen",
+      "messageId": "<m05.lindenstrasse@lra-musterkreis.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [],
+      "text": "Zum Bauantrag fehlt der Nachweis der Abstandsflächen an der Nordseite.",
+      "gold": {
+        "party": "behoerde",
+        "topics": [
+          "abstandsflaechen-nord"
+        ]
+      }
+    },
+    {
+      "id": "m06",
+      "sentAt": "2026-10-13T11:00:00+02:00",
+      "from": "l.vogt@hartmann-architekten.example",
+      "to": [
+        "k.lang@vermessung-lang.example"
+      ],
+      "cc": [],
+      "subject": "Abstandsflächenplan Nordseite",
+      "messageId": "<m06.lindenstrasse@hartmann-architekten.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [],
+      "text": "Können Sie uns einen Abstandsflächenplan für die Nordseite mit der Aufstockung erstellen?",
+      "gold": {
+        "party": "buero",
+        "topics": [
+          "abstandsflaechen-nord"
+        ]
+      }
+    },
+    {
+      "id": "m07",
+      "sentAt": "2026-10-14T16:20:00+02:00",
+      "from": "s.braun@ib-keller.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "DG Unterzug Achse C",
+      "messageId": "<m07.lindenstrasse@ib-keller.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [
+        "Vorbemessung_Unterzug.pdf"
+      ],
+      "text": "Vorbemessung für den Unterzug in Achse C: wir schlagen HEB 280 vor.",
+      "gold": {
+        "party": "statik",
+        "topics": [
+          "traeger-dg-lastannahme"
+        ]
+      }
+    },
+    {
+      "id": "m08",
+      "sentAt": "2026-10-15T09:30:00+02:00",
+      "from": "k.lang@vermessung-lang.example",
+      "to": [
+        "l.vogt@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: Abstandsflächenplan Nordseite",
+      "messageId": "<m08.lindenstrasse@vermessung-lang.example>",
+      "inReplyTo": [
+        "<m06.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "references": [
+        "<m06.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "attachments": [
+        "Abstandsflaechenplan_Nord.pdf"
+      ],
+      "text": "Anbei der Plan, die Abstandsfläche ragt 0,4 m auf das Nachbargrundstück.",
+      "gold": {
+        "party": "vermessung",
+        "topics": [
+          "abstandsflaechen-nord"
+        ]
+      }
+    },
+    {
+      "id": "m09",
+      "sentAt": "2026-10-16T13:45:00+02:00",
+      "from": "m.ernst@gmx.de",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Brandschutzkonzept – Treppenhaus",
+      "messageId": "<m09.lindenstrasse@gmx.de>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [
+        "Brandschutzkonzept_V1.pdf"
+      ],
+      "text": "Der zweite Rettungsweg aus dem DG führt nicht über das Treppenhaus; wir brauchen Anleiterbarkeit.",
+      "gold": {
+        "party": "brandschutz",
+        "topics": [
+          "treppenhaus-rettungsweg"
+        ]
+      }
+    },
+    {
+      "id": "m10",
+      "sentAt": "2026-10-19T08:05:00+02:00",
+      "from": "t.keller@ib-keller.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: AW: Statik Dachgeschoss – Bitte um Lastannahme",
+      "messageId": "<m10.lindenstrasse@ib-keller.example>",
+      "inReplyTo": [
+        "<m02.lindenstrasse@ib-keller.example>"
+      ],
+      "references": [
+        "<m01.lindenstrasse@hartmann-architekten.example>",
+        "<m02.lindenstrasse@ib-keller.example>"
+      ],
+      "attachments": [],
+      "text": "Noch eine andere Frage: Wie soll die Holzaufstockung an die Bestandsdecke angeschlossen werden?",
+      "gold": {
+        "party": "statik",
+        "topics": [
+          "anschluss-holzaufstockung"
+        ]
+      }
+    },
+    {
+      "id": "m11",
+      "sentAt": "2026-10-20T10:10:00+02:00",
+      "from": "a.hartmann@hartmann-architekten.example",
+      "to": [
+        "t.keller@ib-keller.example"
+      ],
+      "cc": [],
+      "subject": "AW: AW: AW: Statik Dachgeschoss – Bitte um Lastannahme",
+      "messageId": "<m11.lindenstrasse@hartmann-architekten.example>",
+      "inReplyTo": [
+        "<m10.lindenstrasse@ib-keller.example>"
+      ],
+      "references": [
+        "<m01.lindenstrasse@hartmann-architekten.example>",
+        "<m02.lindenstrasse@ib-keller.example>",
+        "<m10.lindenstrasse@ib-keller.example>"
+      ],
+      "attachments": [
+        "Detail_Anschluss_Holz.pdf"
+      ],
+      "text": "Wir sehen eine Schwelle auf einem Stahlwinkel vor, Detail anbei.",
+      "gold": {
+        "party": "buero",
+        "topics": [
+          "anschluss-holzaufstockung"
+        ]
+      }
+    },
+    {
+      "id": "m12",
+      "sentAt": "2026-10-21T20:30:00+02:00",
+      "from": "w.wagner@gmx.de",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: AW: Baubeginn",
+      "messageId": "<m12.lindenstrasse@gmx.de>",
+      "inReplyTo": [
+        "<m04.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "references": [
+        "<m03.lindenstrasse@gmx.de>",
+        "<m04.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "attachments": [],
+      "text": "KW 46 passt. Und muss das Treppenhaus wirklich umgebaut werden?",
+      "gold": {
+        "party": "bauherr",
+        "topics": [
+          "baubeginn-bauzeitenplan",
+          "treppenhaus-rettungsweg"
+        ]
+      }
+    },
+    {
+      "id": "m13",
+      "sentAt": "2026-10-22T11:50:00+02:00",
+      "from": "f.meyer@lra-musterkreis.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Stellungnahme Fachstelle Brandschutz – zweiter Rettungsweg",
+      "messageId": "<m13.lindenstrasse@lra-musterkreis.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [
+        "Stellungnahme_Brandschutz.pdf"
+      ],
+      "text": "Die Fachstelle stimmt dem Anleitern durch die Feuerwehr unter Auflagen zu.",
+      "gold": {
+        "party": "behoerde",
+        "topics": [
+          "treppenhaus-rettungsweg"
+        ]
+      }
+    },
+    {
+      "id": "m14",
+      "sentAt": "2026-10-23T09:00:00+02:00",
+      "from": "l.vogt@hartmann-architekten.example",
+      "to": [
+        "a.schulz@lra-musterkreis.example"
+      ],
+      "cc": [],
+      "subject": "AW: Bauantrag Lindenstraße 12 – Nachforderung Abstandsflächen",
+      "messageId": "<m14.lindenstrasse@hartmann-architekten.example>",
+      "inReplyTo": [
+        "<m05.lindenstrasse@lra-musterkreis.example>"
+      ],
+      "references": [
+        "<m05.lindenstrasse@lra-musterkreis.example>"
+      ],
+      "attachments": [
+        "Abstandsflaechenplan_Nord.pdf"
+      ],
+      "text": "Anbei der Abstandsflächenplan; wir beantragen eine Abweichung.",
+      "gold": {
+        "party": "buero",
+        "topics": [
+          "abstandsflaechen-nord"
+        ]
+      }
+    },
+    {
+      "id": "m15",
+      "sentAt": "2026-10-26T15:15:00+01:00",
+      "from": "h.roth@pruefamt-roth.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Prüfbericht Nr. 1 Standsicherheit",
+      "messageId": "<m15.lindenstrasse@pruefamt-roth.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [
+        "Pruefbericht_01.pdf"
+      ],
+      "text": "Prüfbericht Nr. 1 mit Auflagen, darunter Auflage 3 zum Unterzug im DG.",
+      "gold": {
+        "party": "pruefingenieur",
+        "topics": [
+          "pruefauflagen-standsicherheit"
+        ]
+      }
+    },
+    {
+      "id": "m16",
+      "sentAt": "2026-10-27T08:30:00+01:00",
+      "from": "a.hartmann@hartmann-architekten.example",
+      "to": [
+        "t.keller@ib-keller.example"
+      ],
+      "cc": [],
+      "subject": "WG: Prüfbericht Nr. 1 Standsicherheit",
+      "messageId": "<m16.lindenstrasse@hartmann-architekten.example>",
+      "inReplyTo": [
+        "<m15.lindenstrasse@pruefamt-roth.example>"
+      ],
+      "references": [
+        "<m15.lindenstrasse@pruefamt-roth.example>"
+      ],
+      "attachments": [
+        "Pruefbericht_01.pdf"
+      ],
+      "text": "Bitte Auflage 3 zum Träger im DG einarbeiten.",
+      "gold": {
+        "party": "buero",
+        "topics": [
+          "pruefauflagen-standsicherheit",
+          "traeger-dg-lastannahme"
+        ]
+      }
+    },
+    {
+      "id": "m17",
+      "sentAt": "2026-10-28T17:00:00+01:00",
+      "from": "t.keller@ib-keller.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: WG: Prüfbericht Nr. 1 Standsicherheit",
+      "messageId": "<m17.lindenstrasse@ib-keller.example>",
+      "inReplyTo": [
+        "<m16.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "references": [
+        "<m15.lindenstrasse@pruefamt-roth.example>",
+        "<m16.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "attachments": [
+        "Nachweis_Unterzug_C_rev1.pdf"
+      ],
+      "text": "Der Träger wird auf HEB 300 vergrößert, Nachweis anbei.",
+      "gold": {
+        "party": "statik",
+        "topics": [
+          "traeger-dg-lastannahme"
+        ]
+      }
+    },
+    {
+      "id": "m18",
+      "sentAt": "2026-10-30T07:45:00+01:00",
+      "from": "j.huber@zimmerei-huber.example",
+      "to": [
+        "l.vogt@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Unterlagen KW 44",
+      "messageId": "<m18.lindenstrasse@zimmerei-huber.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [
+        "Werkplanung_Holz_KW44.pdf"
+      ],
+      "text": "Unsere Werkplanung für den Anschluss der Holzelemente an die Bestandsdecke.",
+      "gold": {
+        "party": "zimmerei",
+        "topics": [
+          "anschluss-holzaufstockung"
+        ]
+      }
+    },
+    {
+      "id": "m19",
+      "sentAt": "2026-11-02T10:00:00+01:00",
+      "from": "l.vogt@hartmann-architekten.example",
+      "to": [
+        "j.huber@zimmerei-huber.example"
+      ],
+      "cc": [],
+      "subject": "AW: Unterlagen KW 44",
+      "messageId": "<m19.lindenstrasse@hartmann-architekten.example>",
+      "inReplyTo": [
+        "<m18.lindenstrasse@zimmerei-huber.example>"
+      ],
+      "references": [
+        "<m18.lindenstrasse@zimmerei-huber.example>"
+      ],
+      "attachments": [],
+      "text": "Der Stahlwinkel ist zu schwach dimensioniert, bitte mit der Statik abstimmen.",
+      "gold": {
+        "party": "buero",
+        "topics": [
+          "anschluss-holzaufstockung"
+        ]
+      }
+    },
+    {
+      "id": "m20",
+      "sentAt": "2026-11-03T12:20:00+01:00",
+      "from": "j.huber@zimmerei-huber.example",
+      "to": [
+        "l.vogt@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: AW: Unterlagen KW 44",
+      "messageId": "<m20.lindenstrasse@zimmerei-huber.example>",
+      "inReplyTo": [
+        "<m19.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "references": [
+        "<m18.lindenstrasse@zimmerei-huber.example>",
+        "<m19.lindenstrasse@hartmann-architekten.example>"
+      ],
+      "attachments": [],
+      "text": "Wir können erst ab KW 48 auf die Baustelle, vorher fehlt uns das Personal.",
+      "gold": {
+        "party": "zimmerei",
+        "topics": [
+          "baubeginn-bauzeitenplan"
+        ]
+      }
+    },
+    {
+      "id": "m21",
+      "sentAt": "2026-11-04T09:10:00+01:00",
+      "from": "k.lang@vermessung-lang.example",
+      "to": [
+        "l.vogt@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Absteckung Baugrube und Höhenbezug",
+      "messageId": "<m21.lindenstrasse@vermessung-lang.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [],
+      "text": "Wir stecken am Montag ab; bitte bestätigen Sie den Höhenbezug ±0,00 = 312,45 m ü. NHN.",
+      "gold": {
+        "party": "vermessung",
+        "topics": [
+          "absteckung-hoehenbezug"
+        ]
+      }
+    },
+    {
+      "id": "m22",
+      "sentAt": "2026-11-05T14:00:00+01:00",
+      "from": "a.schulz@lra-musterkreis.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "Abweichungsantrag Abstandsflächen Nordseite",
+      "messageId": "<m22.lindenstrasse@lra-musterkreis.example>",
+      "inReplyTo": [],
+      "references": [],
+      "attachments": [],
+      "text": "Die Abweichung kann zugelassen werden, wenn der Nachbar zustimmt.",
+      "gold": {
+        "party": "behoerde",
+        "topics": [
+          "abstandsflaechen-nord"
+        ]
+      }
+    },
+    {
+      "id": "m23",
+      "sentAt": "2026-11-06T11:30:00+01:00",
+      "from": "s.braun@ib-keller.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: DG Unterzug Achse C",
+      "messageId": "<m23.lindenstrasse@ib-keller.example>",
+      "inReplyTo": [
+        "<m07.lindenstrasse@ib-keller.example>"
+      ],
+      "references": [
+        "<m07.lindenstrasse@ib-keller.example>"
+      ],
+      "attachments": [],
+      "text": "Mit HEB 300 ist auch die Auflage 3 des Prüfingenieurs erfüllt.",
+      "gold": {
+        "party": "statik",
+        "topics": [
+          "traeger-dg-lastannahme"
+        ]
+      }
+    },
+    {
+      "id": "m24",
+      "sentAt": "2026-11-09T16:40:00+01:00",
+      "from": "h.roth@pruefamt-roth.example",
+      "to": [
+        "a.hartmann@hartmann-architekten.example"
+      ],
+      "cc": [],
+      "subject": "AW: Prüfbericht Nr. 1 Standsicherheit",
+      "messageId": "<m24.lindenstrasse@pruefamt-roth.example>",
+      "inReplyTo": [
+        "<m15.lindenstrasse@pruefamt-roth.example>"
+      ],
+      "references": [
+        "<m15.lindenstrasse@pruefamt-roth.example>"
+      ],
+      "attachments": [],
+      "text": "Auflage 3 ist mit dem Nachweis vom 28.10. erledigt, die übrigen Auflagen bleiben offen.",
+      "gold": {
+        "party": "pruefingenieur",
+        "topics": [
+          "pruefauflagen-standsicherheit"
+        ]
+      }
+    }
+  ]
+}

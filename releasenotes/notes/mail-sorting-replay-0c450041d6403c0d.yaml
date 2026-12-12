@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-12
+operators:
+  - >
+    Project mail sorting by party and topic can now be measured: a hand-labelled
+    gold set of a project's mails is replayed in send order and scored for party
+    precision, topic top-1 and top-3, new topics and duplicates.
