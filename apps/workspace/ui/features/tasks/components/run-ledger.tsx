@@ -171,23 +171,22 @@ function RunRow({
           {pinned ? t('runs.onOlder') : changeLine(t, change, grounding)}
         </span>
         {canRepeat && (
-          <span
-            className={cn(
-              'bg-sheet absolute right-3 top-3 flex shrink-0 items-center rounded-md pl-2 pointer-coarse:static pointer-coarse:bg-transparent pointer-coarse:pl-0',
-              'group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100',
-              open ? 'opacity-100' : 'pointer-events-none opacity-0',
-            )}
-          >
+          <span className="flex w-8 shrink-0 justify-end pointer-coarse:w-11">
             <Button
               type="button"
-              size="sm"
-              variant="secondary"
+              size="icon"
+              variant="ghost"
+              className={cn(
+                'text-muted-foreground hover:text-foreground size-8',
+                'group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
+                open ? 'opacity-100' : 'opacity-0',
+              )}
               aria-label={t('runs.repeatLabel', { when })}
+              title={t('runs.repeat')}
               onClick={() => onRepeat(run)}
               data-testid="run-ledger-repeat"
             >
-              <RotateCcw className="size-3.5" aria-hidden />
-              <span className="hidden @lg/runs:inline">{t('runs.repeat')}</span>
+              <RotateCcw className="size-4" aria-hidden />
             </Button>
           </span>
         )}
