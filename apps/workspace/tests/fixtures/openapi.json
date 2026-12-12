@@ -13636,11 +13636,195 @@
         }
       }
     },
+    "/api/projects/{id}/parties": {
+      "get": {
+        "operationId": "project-parties-get",
+        "summary": "Read a project’s parties and the addresses that name them",
+        "description": "The firms the office mails with on this project, each in one role (`{key}` from the default list or the office’s `{id, label}`), with the address and domain rules that name a sender’s party. `roles` lists the roles to pick from.",
+        "tags": [
+          "mail"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a project’s parties and the addresses that name them",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "post": {
+        "operationId": "project-party-create",
+        "summary": "Add a party to a project",
+        "description": "A name and a role: `{key}`, an office role’s `{id}`, or a new `{label}`. 409 if the name is taken.",
+        "tags": [
+          "mail"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "The organisation or person, e.g. „IB Keller“."
+                  },
+                  "role": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "client",
+                              "structural",
+                              "checking_engineer",
+                              "building_services",
+                              "building_physics_fire",
+                              "surveying",
+                              "authority",
+                              "contractor",
+                              "internal"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60,
+                            "description": "A role the office adds to its list; one of the same name is reused."
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Add a party to a project",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/party-addresses": {
       "post": {
         "operationId": "project-party-address-add",
         "summary": "Say whose a sender’s address is („Wer ist das?“)",
-        "description": "Names a sender’s party: `party: {id}` or a new `{name, role}`; `scope: domain` takes the whole domain, refused for a public mail domain (400 `public-mail-domain`). 409 `address-taken` if a rule names it already.",
+        "description": "`party: {id}` or a new `{name, role}`; `scope: domain` takes the whole domain, never a public one (400). 409 if a rule names it already.",
         "tags": [
           "mail"
         ],
@@ -13815,7 +13999,7 @@
       "delete": {
         "operationId": "project-party-address-delete",
         "summary": "Remove an address rule from a party",
-        "description": "Its sender is asked about again.",
+        "description": "Removes one address or domain rule from its party; mail from there is asked about again with „Wer ist das?“.",
         "tags": [
           "mail"
         ],
@@ -13836,9 +14020,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "From project-party-list (parties[].addresses[].id)."
+              "description": "From project-parties-get (parties[].addresses[].id)."
             },
-            "description": "From project-party-list (parties[].addresses[].id)."
+            "description": "From project-parties-get (parties[].addresses[].id)."
           }
         ],
         "responses": {
@@ -13875,190 +14059,6 @@
         }
       }
     },
-    "/api/projects/{id}/parties": {
-      "post": {
-        "operationId": "project-party-create",
-        "summary": "Add a party to a project",
-        "description": "A name and a role: `{key}`, `{id}` of an office role, or `{label}` for a new office role. 409 `party-name-taken` if the project has that name.",
-        "tags": [
-          "mail"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The project id, from project-list."
-            },
-            "description": "The project id, from project-list."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120,
-                    "description": "The organisation or person, e.g. „IB Keller“."
-                  },
-                  "role": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "key": {
-                            "type": "string",
-                            "enum": [
-                              "client",
-                              "structural",
-                              "checking_engineer",
-                              "building_services",
-                              "building_physics_fire",
-                              "surveying",
-                              "authority",
-                              "contractor",
-                              "internal"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "key"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        },
-                        "required": [
-                          "id"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "label": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 60,
-                            "description": "A role the office adds to its list; one of the same name is reused."
-                          }
-                        },
-                        "required": [
-                          "label"
-                        ],
-                        "additionalProperties": false
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "name",
-                  "role"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Add a party to a project",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
-          "openWorldHint": false
-        }
-      },
-      "get": {
-        "operationId": "project-party-list",
-        "summary": "List a project’s parties and the addresses that name them",
-        "description": "The firms the office mails with on this project, each in one role (`{key}` from the default list or the office’s `{id, label}`), with the address and domain rules that name a sender’s party. `roles` lists the roles to pick from.",
-        "tags": [
-          "mail"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The project id, from project-list."
-            },
-            "description": "The project id, from project-list."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "List a project’s parties and the addresses that name them",
-          "readOnlyHint": true,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
     "/api/projects/{id}/parties/{partyId}": {
       "delete": {
         "operationId": "project-party-delete",
@@ -14084,9 +14084,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "From project-party-list."
+              "description": "From project-parties-get."
             },
-            "description": "From project-party-list."
+            "description": "From project-parties-get."
           }
         ],
         "responses": {
@@ -14146,9 +14146,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "From project-party-list."
+              "description": "From project-parties-get."
             },
-            "description": "From project-party-list."
+            "description": "From project-parties-get."
           }
         ],
         "requestBody": {

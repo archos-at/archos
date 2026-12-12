@@ -1586,6 +1586,16 @@
    "withheld": null,
    "reason": "a standing decision is the person’s own; the agent neither makes nor ends it"
   },
+  "project-parties-get": {
+   "kind": "catalog",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "project-party-address-add": {
    "kind": "catalog",
    "domain": "mail",
@@ -1617,16 +1627,6 @@
    "reason": null
   },
   "project-party-delete": {
-   "kind": "catalog",
-   "domain": "mail",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-party-list": {
    "kind": "catalog",
    "domain": "mail",
    "sensitivity": null,
