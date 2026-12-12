@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Construction } from 'lucide-react'
 import { I18nProvider } from '@/i18n'
@@ -8,6 +9,7 @@ import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { AutomationPanel } from '@/features/automation/components/automation-panel'
 import { RecommendedPanel } from '@/features/automation/components/recommended-panel'
@@ -58,6 +60,16 @@ function NotWired(): JSX.Element {
         icon={Construction}
         title="In dieser Vorschau nicht angeschlossen"
         description="Hier steht in der App dieser Bereich. Die Vorschau zeigt nur Automatisierung und Chat."
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button asChild data-testid="workspace-not-wired-automation">
+              <Link href={`/app/projects/${AUTOMATION_PROJECT_ID}/automation`}>Zur Automatisierung</Link>
+            </Button>
+            <Button asChild variant="secondary" data-testid="workspace-not-wired-chat">
+              <Link href={`/app/projects/${AUTOMATION_PROJECT_ID}/chat`}>Zum Chat</Link>
+            </Button>
+          </div>
+        }
       />
     </div>
   )
