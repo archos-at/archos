@@ -94,7 +94,9 @@ files it includes in [`taskfiles/`](taskfiles/), and are run with
 [go-task](https://taskfile.dev) (`npm i -g @go-task/cli`). CI calls the same
 tasks, so there is no second copy to drift:
 
-- First time here: `task setup` (backend venv, UI deps, Pulumi deps).
+- First time here: `task setup` (backend venv, UI deps, Pulumi deps; the file service's crates where `cargo` is installed).
+- File service (`apps/files`, Rust): install [rustup](https://rustup.rs) once, then `task files:verify`. Without it
+  `task setup` and `task verify` skip the service with a notice and CI's Files job is the gate.
 - Python backend: `task be:lint`, `task be:test`.
 - Frontend: `task workspace:lint`, `task workspace:types`, `task workspace:test`, `task workspace:build` —
   or all four as `task workspace:verify`.

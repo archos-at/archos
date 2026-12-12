@@ -1,0 +1,285 @@
+use crate::Table;
+use crate::geometry::{Groups, Rect};
+use crate::pdf::{Edge, Glyph};
+use crate::text;
+use std::collections::{BTreeMap, HashMap};
+
+const SNAP: f32 = 3.0;
+const JOIN: f32 = 3.0;
+const MEET: f32 = 3.0;
+const MIN_EDGE: f32 = 3.0;
+const MAX_EDGES: usize = 40_000;
+const MIN_FILLED_SHARE: f32 = 0.4;
+const MAX_CELL_LINES: usize = 30;
+
+type Key = (u32, u32);
+type Crossing = (Vec<u32>, Vec<u32>);
+
+pub(crate) fn split(glyphs: Vec<Glyph>, horizontal: &[Edge], vertical: &[Edge]) -> (Vec<Table>, Vec<Glyph>) {
+    if glyphs.is_empty() || horizontal.len() + vertical.len() > MAX_EDGES {
+        return (Vec::new(), glyphs);
+    }
+    let (horizontal, vertical) = (merged(horizontal), merged(vertical));
+    let grids = grids(cells(&crossings(&vertical, &horizontal)));
+    if grids.is_empty() {
+        return (Vec::new(), glyphs);
+    }
+    let homes: Vec<Option<(usize, usize)>> = glyphs
+        .iter()
+        .map(|glyph| {
+            let (x, y) = glyph.middle();
+            grids
+                .iter()
+                .enumerate()
+                .filter(|(_, grid)| grid.bounds.holds(x, y))
+                .flat_map(|(table, grid)| {
+                    grid.cells.iter().enumerate().filter(|(_, cell)| cell.holds(x, y)).map(move |(cell, bounds)| (bounds.area(), table, cell))
+                })
+                .min_by(|(one, ..), (other, ..)| one.total_cmp(other))
+                .map(|(_, table, cell)| (table, cell))
+        })
+        .collect();
+    let mut cuts_a_word = vec![false; grids.len()];
+    for ((glyph, home), (next, next_home)) in glyphs.iter().zip(&homes).zip(glyphs.iter().zip(&homes).skip(1)) {
+        if home != next_home && glyph.leads_into(next) {
+            for (table, _) in [home, next_home].into_iter().flatten() {
+                if let Some(cut) = cuts_a_word.get_mut(*table) {
+                    *cut = true;
+                }
+            }
+        }
+    }
+    let mut held: Vec<Vec<Vec<Glyph>>> = grids.iter().map(|grid| vec![Vec::new(); grid.cells.len()]).collect();
+    let mut flow = Vec::new();
+    for (glyph, home) in glyphs.into_iter().zip(homes) {
+        match home.and_then(|(table, cell)| held.get_mut(table).and_then(|cells| cells.get_mut(cell))) {
+            Some(cell) => cell.push(glyph),
+            None => flow.push(glyph),
+        }
+    }
+    let mut tables = Vec::new();
+    for ((grid, held), cuts_a_word) in grids.into_iter().zip(held).zip(cuts_a_word) {
+        let filled = held.iter().filter(|glyphs| !glyphs.is_empty()).count();
+        let enough = filled >= 2 && filled as f32 >= MIN_FILLED_SHARE * grid.cells.len() as f32;
+        if cuts_a_word || !enough || grid.columns.len() < 2 || grid.rows.len() < 2 {
+            flow.extend(held.into_iter().flatten());
+            continue;
+        }
+        let read: Vec<Vec<String>> =
+            held.iter().map(|glyphs| text::lines_of(text::fragments(glyphs.clone())).into_iter().map(|line| line.text).collect()).collect();
+        if read.iter().any(|lines| lines.len() > MAX_CELL_LINES) {
+            flow.extend(held.into_iter().flatten());
+            continue;
+        }
+        let mut rows: Vec<Vec<Option<Vec<String>>>> = vec![vec![None; grid.columns.len()]; grid.rows.len()];
+        for (cell, lines) in grid.cells.iter().zip(read) {
+            let row = grid.rows.iter().position(|top| *top == cell.y0);
+            let column = grid.columns.iter().position(|left| *left == cell.x0);
+            if let Some(slot) = row.zip(column).and_then(|(row, column)| rows.get_mut(row).and_then(|cells| cells.get_mut(column))) {
+                *slot = Some(lines);
+            }
+        }
+        tables.push(Table { bounds: grid.bounds, rows: rows.into_iter().flat_map(unstacked).collect() });
+    }
+    (tables, flow)
+}
+
+fn unstacked(row: Vec<Option<Vec<String>>>) -> Vec<Vec<Option<String>>> {
+    let deepest = row.iter().flatten().map(Vec::len).max().unwrap_or(0);
+    let stacked = deepest > 1 && row.iter().flatten().all(|lines| lines.len() == deepest || lines.len() <= 1);
+    if !stacked {
+        return vec![row.into_iter().map(|cell| cell.map(|lines| lines.join("\n"))).collect()];
+    }
+    (0..deepest)
+        .map(|level| {
+            row.iter()
+                .map(|cell| {
+                    cell.as_ref().map(|lines| {
+                        if lines.len() == deepest {
+                            lines.get(level).cloned().unwrap_or_default()
+                        } else if level == 0 {
+                            lines.concat()
+                        } else {
+                            String::new()
+                        }
+                    })
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn merged(edges: &[Edge]) -> Vec<Edge> {
+    let mut edges = edges.to_vec();
+    edges.sort_by(|a, b| a.at.total_cmp(&b.at));
+    let mut out = Vec::new();
+    for close in edges.chunk_by(|before, after| after.at - before.at <= SNAP) {
+        let at = close.iter().map(|edge| edge.at).sum::<f32>() / close.len() as f32;
+        let mut group: Vec<Edge> = close.iter().map(|edge| Edge { at, ..*edge }).collect();
+        group.sort_by(|a, b| a.lo.total_cmp(&b.lo));
+        let mut rest = group.into_iter();
+        let Some(mut current) = rest.next() else { continue };
+        for edge in rest {
+            if edge.lo <= current.hi + JOIN {
+                current.hi = current.hi.max(edge.hi);
+            } else {
+                if current.hi - current.lo >= MIN_EDGE {
+                    out.push(current);
+                }
+                current = edge;
+            }
+        }
+        if current.hi - current.lo >= MIN_EDGE {
+            out.push(current);
+        }
+    }
+    out
+}
+
+fn crossings(vertical: &[Edge], horizontal: &[Edge]) -> HashMap<Key, Crossing> {
+    let mut points: HashMap<Key, Crossing> = HashMap::new();
+    for (v_index, v) in vertical.iter().enumerate() {
+        let from = horizontal.partition_point(|h| h.at < v.lo - MEET);
+        for (h_index, h) in horizontal.iter().enumerate().skip(from) {
+            if h.at > v.hi + MEET {
+                break;
+            }
+            if v.at >= h.lo - MEET && v.at <= h.hi + MEET {
+                let entry = points.entry((v.at.to_bits(), h.at.to_bits())).or_default();
+                entry.0.push(v_index as u32);
+                entry.1.push(h_index as u32);
+            }
+        }
+    }
+    points
+}
+
+fn shares(a: &[u32], b: &[u32]) -> bool {
+    a.iter().any(|id| b.contains(id))
+}
+
+fn cells(points: &HashMap<Key, Crossing>) -> Vec<Rect> {
+    let mut down: HashMap<u32, Vec<f32>> = HashMap::new();
+    let mut across: HashMap<u32, Vec<f32>> = HashMap::new();
+    for &(x, y) in points.keys() {
+        down.entry(x).or_default().push(f32::from_bits(y));
+        across.entry(y).or_default().push(f32::from_bits(x));
+    }
+    for line in down.values_mut().chain(across.values_mut()) {
+        line.sort_by(f32::total_cmp);
+    }
+    let mut cells = Vec::new();
+    for (&(x_bits, y_bits), corner) in points {
+        let (x, y) = (f32::from_bits(x_bits), f32::from_bits(y_bits));
+        let (Some(below), Some(right)) = (down.get(&x_bits), across.get(&y_bits)) else { continue };
+        let below = below.split_at(below.partition_point(|other| *other <= y)).1;
+        let right = right.split_at(right.partition_point(|other| *other <= x)).1;
+        'search: for &bottom in below {
+            let Some(lower_left) = points.get(&(x_bits, bottom.to_bits())) else { continue };
+            if !shares(&corner.0, &lower_left.0) {
+                continue;
+            }
+            for &far in right {
+                let Some(upper_right) = points.get(&(far.to_bits(), y_bits)) else { continue };
+                if !shares(&corner.1, &upper_right.1) {
+                    continue;
+                }
+                if let Some(opposite) = points.get(&(far.to_bits(), bottom.to_bits()))
+                    && shares(&opposite.0, &upper_right.0)
+                    && shares(&opposite.1, &lower_left.1)
+                {
+                    cells.push(Rect { x0: x, y0: y, x1: far, y1: bottom });
+                    break 'search;
+                }
+            }
+        }
+    }
+    cells.sort_by(|a, b| a.y0.total_cmp(&b.y0).then(a.x0.total_cmp(&b.x0)).then(a.y1.total_cmp(&b.y1)).then(a.x1.total_cmp(&b.x1)));
+    cells
+}
+
+struct Grid {
+    bounds: Rect,
+    cells: Vec<Rect>,
+    columns: Vec<f32>,
+    rows: Vec<f32>,
+}
+
+fn grids(cells: Vec<Rect>) -> Vec<Grid> {
+    let mut joined = Groups::of(cells.len());
+    let mut owner: HashMap<Key, usize> = HashMap::new();
+    for (index, cell) in cells.iter().enumerate() {
+        for corner in [(cell.x0, cell.y0), (cell.x0, cell.y1), (cell.x1, cell.y0), (cell.x1, cell.y1)] {
+            match owner.get(&(corner.0.to_bits(), corner.1.to_bits())) {
+                Some(&other) => joined.join(index, other),
+                None => {
+                    owner.insert((corner.0.to_bits(), corner.1.to_bits()), index);
+                }
+            }
+        }
+    }
+    let mut groups: BTreeMap<usize, Vec<Rect>> = BTreeMap::new();
+    for (index, cell) in cells.iter().enumerate() {
+        groups.entry(joined.root(index)).or_default().push(*cell);
+    }
+    groups
+        .into_values()
+        .filter(|members| members.len() > 1)
+        .map(|cells| {
+            let mut columns: Vec<f32> = cells.iter().map(|cell| cell.x0).collect();
+            let mut rows: Vec<f32> = cells.iter().map(|cell| cell.y0).collect();
+            for line in [&mut columns, &mut rows] {
+                line.sort_by(f32::total_cmp);
+                line.dedup();
+            }
+            Grid { bounds: cells.iter().fold(Rect::EMPTY, |all, one| all.union(*one)), cells, columns, rows }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn glyph(text: &str, x: f32, y: f32) -> Glyph {
+        Glyph { text: text.to_owned(), x, y, advance: 6.0, size: 10.0, turn: 0, bold: false }
+    }
+
+    fn ruled(lines: &[f32], lo: f32, hi: f32) -> Vec<Edge> {
+        lines.iter().map(|&at| Edge { at, lo, hi }).collect()
+    }
+
+    fn row(cells: &[&str]) -> Vec<Option<String>> {
+        cells.iter().map(|cell| Some((*cell).to_owned())).collect()
+    }
+
+    #[test]
+    fn the_innermost_cell_holds_a_glyph() {
+        let rules = [ruled(&[0.0, 100.0, 200.0], 0.0, 200.0), ruled(&[20.0, 50.0, 80.0], 20.0, 80.0)].concat();
+        let glyphs = vec![
+            glyph("a", 30.0, 40.0),
+            glyph("b", 60.0, 40.0),
+            glyph("c", 30.0, 70.0),
+            glyph("d", 60.0, 70.0),
+            glyph("w", 5.0, 95.0),
+            glyph("x", 150.0, 50.0),
+            glyph("y", 50.0, 150.0),
+            glyph("z", 150.0, 150.0),
+        ];
+        for _ in 0..20 {
+            let (tables, flow) = split(glyphs.clone(), &rules, &rules);
+            let rows: Vec<_> = tables.into_iter().map(|table| table.rows).collect();
+            assert_eq!(rows, vec![vec![row(&["w", "x"]), row(&["y", "z"])], vec![row(&["a", "b"]), row(&["c", "d"])]]);
+            assert!(flow.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_grid_that_cuts_a_word_is_no_table() {
+        let rules = ruled(&[0.0, 100.0, 200.0], 0.0, 200.0);
+        let glyphs = vec![glyph("a", 92.0, 50.0), glyph("b", 98.0, 50.0), glyph("y", 50.0, 150.0), glyph("z", 150.0, 150.0)];
+        let (tables, flow) = split(glyphs, &rules, &rules);
+        assert!(tables.is_empty());
+        assert_eq!(flow.len(), 4);
+    }
+}

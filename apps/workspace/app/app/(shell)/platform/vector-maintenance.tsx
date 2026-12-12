@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import { Brush } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import {
   MaintenanceActionCard,
   type MaintenanceActionCopy,
@@ -14,11 +14,9 @@ import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 
 export interface ReconcileResult {
-  collectionsScanned: number
-  orphansFound: number
-  orphansDeleted: number
-  summariesForgotten: number
-  failures: { collectionName: string; error: string }[]
+  organizations: number
+  documents: number
+  failures: { organizationId: string; error: string }[]
 }
 
 const RECONCILE_TIMEOUT_MS = 120_000
@@ -26,10 +24,8 @@ const RECONCILE_TIMEOUT_MS = 120_000
 function parseReconcile(body: unknown): ReconcileResult {
   const raw = (body ?? {}) as Partial<ReconcileResult>
   return {
-    collectionsScanned: raw.collectionsScanned ?? 0,
-    orphansFound: raw.orphansFound ?? 0,
-    orphansDeleted: raw.orphansDeleted ?? 0,
-    summariesForgotten: raw.summariesForgotten ?? 0,
+    organizations: raw.organizations ?? 0,
+    documents: raw.documents ?? 0,
     failures: raw.failures ?? [],
   }
 }
@@ -76,7 +72,7 @@ export function VectorMaintenance({ initialResult = null }: VectorMaintenancePro
       colCount: t('vectorMaintenance.colCount'),
       failuresTitle: (count) => t('vectorMaintenance.failuresTitle', { count }),
       failuresHint: t('vectorMaintenance.failuresHint'),
-      colFailureId: t('vectorMaintenance.colCollection'),
+      colFailureId: t('vectorMaintenance.colOrganization'),
       colFailureError: t('vectorMaintenance.colError'),
       readOnly: t('vectorMaintenance.readOnly'),
     }),
@@ -86,14 +82,14 @@ export function VectorMaintenance({ initialResult = null }: VectorMaintenancePro
   const outcome = useMemo(
     () =>
       (result: ReconcileResult): MaintenanceOutcome => ({
-        changed: result.orphansDeleted > 0,
+        changed: result.documents > 0,
         title:
-          result.orphansDeleted > 0
-            ? t('vectorMaintenance.outcomeRemoved', {
-                chunks: result.orphansDeleted.toLocaleString(locale),
-                collections: result.collectionsScanned.toLocaleString(locale),
+          result.documents > 0
+            ? t('vectorMaintenance.outcomeDeclared', {
+                documents: result.documents.toLocaleString(locale),
+                organizations: result.organizations.toLocaleString(locale),
               })
-            : t('vectorMaintenance.outcomeClean'),
+            : t('vectorMaintenance.outcomeNone'),
       }),
     [locale, t]
   )
@@ -102,28 +98,16 @@ export function VectorMaintenance({ initialResult = null }: VectorMaintenancePro
     () =>
       (result: ReconcileResult): MaintenanceMeasure[] => [
         {
-          key: 'collections',
-          label: t('vectorMaintenance.measureCollections'),
-          hint: t('vectorMaintenance.measureCollectionsHint'),
-          value: result.collectionsScanned,
+          key: 'organizations',
+          label: t('vectorMaintenance.measureOrganizations'),
+          hint: t('vectorMaintenance.measureOrganizationsHint'),
+          value: result.organizations,
         },
         {
-          key: 'found',
-          label: t('vectorMaintenance.measureFound'),
-          hint: t('vectorMaintenance.measureFoundHint'),
-          value: result.orphansFound,
-        },
-        {
-          key: 'deleted',
-          label: t('vectorMaintenance.measureDeleted'),
-          hint: t('vectorMaintenance.measureDeletedHint'),
-          value: result.orphansDeleted,
-        },
-        {
-          key: 'summaries',
-          label: t('vectorMaintenance.measureSummaries'),
-          hint: t('vectorMaintenance.measureSummariesHint'),
-          value: result.summariesForgotten,
+          key: 'documents',
+          label: t('vectorMaintenance.measureDocuments'),
+          hint: t('vectorMaintenance.measureDocumentsHint'),
+          value: result.documents,
         },
       ],
     [t]
@@ -132,7 +116,7 @@ export function VectorMaintenance({ initialResult = null }: VectorMaintenancePro
   return (
     <MaintenanceActionCard
       copy={copy}
-      icon={Brush}
+      icon={RefreshCw}
       endpoint="/api/platform/maintenance/reconcile-vectors"
       timeoutMs={RECONCILE_TIMEOUT_MS}
       parse={parseReconcile}
@@ -147,5 +131,5 @@ export function VectorMaintenance({ initialResult = null }: VectorMaintenancePro
 }
 
 function reconcileFailures(result: ReconcileResult): MaintenanceFailure[] {
-  return result.failures.map((failure) => ({ id: failure.collectionName, error: failure.error }))
+  return result.failures.map((failure) => ({ id: failure.organizationId, error: failure.error }))
 }

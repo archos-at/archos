@@ -11,7 +11,8 @@ import {
   pointsProblem,
   type PagePoint,
 } from './measure-shapes'
-import { annotationBox, annotationProposalSchema, createAnnotationRequestSchema } from './types'
+import { annotationBox } from './region'
+import { annotationProposalSchema, createAnnotationRequestSchema } from './types'
 
 const points = (count: number): PagePoint[] =>
   Array.from({ length: count }, (_, index) => [0.1 + index * 0.01, 0.2] as PagePoint)

@@ -4,11 +4,13 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function RowAction({
+  attr,
   label,
   onClick,
   icon: Icon,
   className,
 }: {
+  attr: string
   label: string
   onClick: () => void
   icon: typeof X
@@ -17,6 +19,7 @@ export function RowAction({
   return (
     <button
       type="button"
+      data-attr={attr}
       onClick={onClick}
       aria-label={label}
       title={label}

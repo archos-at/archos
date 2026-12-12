@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { translatorFor } from '@/i18n'
 import { dossierCopy } from '@/i18n/namespaces/dossier'
 import type { SheetEntry, SheetListResponse } from '@/lib/sheets/sheet-wire'
-import { SheetIndexSection, storeyLabel } from './sheet-index-section'
+import { storeyLabel } from '@/lib/sheets/storey-label'
+import { SheetIndexSection } from './sheet-index-section'
 
 const sheet = (overrides: Partial<SheetEntry> = {}): SheetEntry => ({
   documentId: 'doc-b',

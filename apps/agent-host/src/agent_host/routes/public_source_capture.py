@@ -109,13 +109,11 @@ def _keep_corpus_text(name: str, content: bytes, sha256: str) -> str:
     from agent import oib_sync
     from agent.common.norm_registry import guess_doc_class
 
-    from ..jobs.ingest_dispatch import enqueue_only
-
     row = corpus_store.get_file(name)
     if row is not None:
         return "unchanged" if row.sha256 == sha256 else "name_taken"
     try:
-        oib_sync.store_and_request(name, content, guess_doc_class(name), enqueue=enqueue_only)
+        oib_sync.store_and_request(name, content, guess_doc_class(name))
     except corpus_store.CorpusFileImmutable:
         return "name_taken"
     return "stored"

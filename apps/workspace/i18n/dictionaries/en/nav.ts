@@ -6,7 +6,7 @@ export const nav = {
   railModeProject: 'Project',
   personalNavigation: 'Personal navigation',
   newChat: 'New chat',
-  personalShelf: 'Meine Ablage',
+  personalShelf: 'My files',
   recentChats: 'Recent chats',
   chatActions: 'Actions for “{title}”',
   chatRename: 'Rename',

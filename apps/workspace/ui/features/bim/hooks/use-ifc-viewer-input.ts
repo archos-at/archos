@@ -26,6 +26,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     onMeasurePendingRef,
     onMeasureRef,
     onSelectRef,
+    onHoverRef,
     overlayRef,
     placeMeasurePoint,
     ready,
@@ -98,6 +99,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     interactingRef.current = true
     setDragging(true)
+    endHover()
     if (pointersRef.current.size >= 2) {
       pinchRef.current = pinchState()
       dragRef.current = null
@@ -122,6 +124,11 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   const hoverAffordableRef = useRef(true)
   const hoverFrameRef = useRef<number | null>(null)
 
+  const endHover = useCallback(() => {
+    setHovering(false)
+    onHoverRef.current?.(null)
+  }, [setHovering, onHoverRef])
+
   const testHover = useCallback((clientX: number, clientY: number) => {
     const renderer = rendererRef.current
     const canvas = canvasRef.current
@@ -138,17 +145,21 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
           isolatedIds: isolatedRef.current,
           ...hiddenPickOption(),
         })
-        setHovering(hit?.intersection?.expressId !== undefined)
+        const expressId = hit?.intersection?.expressId
+        setHovering(expressId !== undefined)
+        const element =
+          expressId === undefined ? null : (elementsRef.current.find((candidate) => candidate.expressId === expressId) ?? null)
+        onHoverRef.current?.(element ? { element, x: clientX - rect.left, y: clientY - rect.top } : null)
       } catch {
         hoverAffordableRef.current = false
-        setHovering(false)
+        endHover()
       }
       if (performance.now() - started > HOVER_BUDGET_MS) {
         hoverAffordableRef.current = false
-        setHovering(false)
+        endHover()
       }
     })
-  }, [hiddenPickOption])
+  }, [hiddenPickOption, endHover])
 
   useEffect(() => {
     hoverAffordableRef.current = !compact
@@ -399,6 +410,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     hoverAffordableRef,
     hoverFrameRef,
     testHover,
+    endHover,
     handleKeyDown,
   }
 }

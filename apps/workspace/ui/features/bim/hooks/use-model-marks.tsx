@@ -6,7 +6,7 @@ import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import type { ViewpointInput, ViewpointView } from '@/lib/annotations/viewpoint-wire'
 import { ModelPins } from '../components/model-pins'
 import type { BimViewerElement, ViewerVisibility } from '../lib/model-index'
-import { buildModelQuery, type BimModelView } from '../lib/model-link'
+import type { BimModelView } from '../lib/model-link'
 import type { BimViewerCameraState } from '../lib/viewer-camera'
 import { addSnapshot } from '../lib/viewpoint-client'
 import {
@@ -51,6 +51,7 @@ export interface ModelMarksStage {
   view: Pick<BimModelView, 'mark' | 'element' | 'model'>
   setView: (patch: Partial<BimModelView>) => void
   canCollaborate: boolean
+  hrefOf: ((view: BimModelView) => string) | null
   viewport: {
     camera: BimViewerCameraState
     visibility: { restore: (edits: ViewerVisibility) => void }
@@ -95,8 +96,17 @@ export function useModelMarks(stage: ModelMarksStage) {
   draftRef.current = draft
   const picturesRef = useRef(pictures)
   picturesRef.current = pictures
+  const opened = useRef<string | null>(null)
+  const linked = useRef<string | null>(null)
   useEffect(() => {
+    opened.current = null
+    linked.current = null
     setPictures(new Map())
+    setOpen(false)
+    setCapturing(false)
+    setDraftState(null)
+    setNotice(null)
+    setFilter('open')
     return () => {
       for (const url of picturesRef.current.values()) URL.revokeObjectURL(url)
       if (draftRef.current?.pictureUrl) URL.revokeObjectURL(draftRef.current.pictureUrl)
@@ -259,8 +269,6 @@ export function useModelMarks(stage: ModelMarksStage) {
     [base]
   )
 
-  const opened = useRef<string | null>(null)
-  const linked = useRef<string | null>(null)
   const jumpRef = useRef(jump)
   jumpRef.current = jump
   const selectRef = useRef(review.select)
@@ -319,18 +327,16 @@ export function useModelMarks(stage: ModelMarksStage) {
       ? { zoomToSelection: false as const }
       : null
 
-  const copyLink = useCallback(
+  const hrefOf = stage.hrefOf
+  const copyMarkLink = useCallback(
     (annotation: AnnotationView) => {
-      const query = buildModelQuery({
-        ...(view.model ? { model: view.model } : {}),
-        mark: annotation.id,
-      })
-      void navigator.clipboard
-        ?.writeText(`${window.location.origin}${window.location.pathname}${query}`)
-        .catch(() => undefined)
+      if (!hrefOf) return
+      const href = hrefOf({ ...(view.model ? { model: view.model } : {}), mark: annotation.id })
+      void navigator.clipboard?.writeText(`${window.location.origin}${href}`).catch(() => undefined)
     },
-    [view.model]
+    [view.model, hrefOf]
   )
+  const copyLink = hrefOf ? copyMarkLink : undefined
 
   const pictureOf = useCallback(
     (annotation: Pick<AnnotationView, 'id' | 'viewpoint'>) =>

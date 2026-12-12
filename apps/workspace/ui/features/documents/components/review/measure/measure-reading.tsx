@@ -1,9 +1,7 @@
 'use client'
 
-import { useState, type JSX } from 'react'
-import { BusyButton } from '@/components/ui/busy-button'
+import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN } from '@/lib/format'
@@ -103,82 +101,6 @@ export function MeasureReadingLines({
         </p>
       )}
       <RoomJudgements reading={reading} className="pt-1.5" />
-    </div>
-  )
-}
-
-export function MeasureDraftBody({
-  reading,
-  onKeep,
-  onDiscard,
-  onSetScale,
-}: {
-  reading: ShownReading
-  onKeep: (note: string) => Promise<unknown>
-  onDiscard: () => void
-  onSetScale?: () => void
-}): JSX.Element {
-  const t = useTranslations(filesCopy)
-  const [note, setNote] = useState(() => reading.room?.join(' ') ?? '')
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const keep = async () => {
-    setBusy(true)
-    setFailed(false)
-    try {
-      await onKeep(note.trim())
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="space-y-3 p-3">
-      <MeasureReadingLines reading={reading} onSetScale={onSetScale} />
-      <Textarea
-        rows={2}
-        value={note}
-        maxLength={2000}
-        placeholder={t(reading.unit === 'm2' ? 'review.measure.notePlaceholderArea' : 'review.measure.notePlaceholder')}
-        data-testid="measure-note"
-        onChange={(event) => setNote(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault()
-            void keep()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            onDiscard()
-          }
-        }}
-        className="text-name min-h-0 resize-none"
-      />
-      {failed && (
-        <p role="alert" className="text-meta text-destructive" data-testid="measure-failed">
-          {t('review.measure.failed')}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          onClick={onDiscard}
-          data-testid="measure-discard"
-        >
-          {t('review.measure.discard')}
-        </Button>
-        <BusyButton
-          size="sm"
-          busy={busy}
-          busyLabel={t('review.measure.keep')}
-          onClick={() => void keep()}
-          data-testid="measure-keep"
-        >
-          {t('review.measure.keep')}
-        </BusyButton>
-      </div>
     </div>
   )
 }

@@ -3,8 +3,8 @@
  *
  * The agent's way to a building's BYTES.
  *
- * This route hands over a credential — a presigned URL for the raw `.ifc` —
- * to a caller holding a service token and no session, which makes it the most
+ * This route names the file of the raw `.ifc` in the file service to a caller
+ * holding a service token and no session, which makes it the most
  * consequential of the two internal BIM routes. The assertions below are the
  * ones that keep it from being a wider door than `POST /api/internal/bim/query`:
  * the same `ifc-models` gate, the same project + Archiv scope, the same refusal
@@ -18,18 +18,15 @@ vi.mock('@/lib/bim/repository', () => ({ listBimModels: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
-vi.mock('@/lib/s3', () => ({ s3Client: { send: vi.fn() }, bucketName: 'grid-documents' }))
-vi.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: vi.fn() }))
 
 import { POST } from './route'
 import { listBimModels, type BimModelHeader } from '@/lib/bim/repository'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { s3Client } from '@/lib/s3'
 import { getRestrictedFolderIds } from '@/lib/authz/folder-access'
 
 const PROJECT = '44444444-4444-4444-4444-444444444444'
+const FILE = '55555555-5555-4555-8555-555555555555'
 
 const model = (over: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 'filename'>): BimModelHeader => ({
   documentId: `doc-${over.id}`,
@@ -64,13 +61,7 @@ describe('POST /api/internal/bim/source', () => {
     vi.stubEnv('APP_ENV', 'development')
     vi.mocked(listBimModels).mockResolvedValue([NEW, OLD])
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
-    vi.mocked(findDocumentInOrg).mockResolvedValue({
-      id: 'doc-1',
-      storageKey: 'org/org-1/project/p/doc/d/Haus-A_V3.ifc',
-      storageBucket: null,
-    } as never)
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 2_300_000, ETag: '"abc123"' } as never)
-    vi.mocked(getSignedUrl).mockResolvedValue('http://seaweedfs:8333/grid-documents/…?X-Amz-Signature=…')
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ id: 'doc-1', fileId: FILE } as never)
   })
 
   it('rejects a request without the service token', async () => {
@@ -81,28 +72,19 @@ describe('POST /api/internal/bim/source', () => {
       })
     )
     expect(denied.status).toBe(403)
-    expect(getSignedUrl).not.toHaveBeenCalled()
+    expect(findDocumentInOrg).not.toHaveBeenCalled()
   })
 
-  it('hands back a presigned URL and the content identity for the named model', async () => {
+  it('names the file of the named model, and nothing else about where its bytes are', async () => {
     const response = await post({ organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' })
 
     expect(response.status).toBe(200)
     const body = await response.json()
     expect(body.resolved).toBe(true)
     expect(body.model).toMatchObject({ filename: 'Haus-A_V3.ifc', modelId: NEW.id })
-    expect(body.source).toMatchObject({ etag: 'abc123', bytes: 2_300_000 })
     expect(body.model.updatedAt).toBe('2026-05-04T09:30:15.400Z')
-    expect(body.source.url).toContain('X-Amz-Signature')
-  })
-
-  it('still serves the file when the store will not answer a HEAD', async () => {
-    vi.mocked(s3Client.send).mockRejectedValue(new Error('no such method'))
-
-    const body = await (await post({ organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' })).json()
-
-    expect(body.resolved).toBe(true)
-    expect(body.source).toMatchObject({ etag: null, bytes: null })
+    expect(body.source).toEqual({ fileId: FILE })
+    expect(findDocumentInOrg).toHaveBeenCalledWith(NEW.documentId, 'org-1', expect.anything())
   })
 
   describe('the ifc-models feature flag', () => {
@@ -112,7 +94,7 @@ describe('POST /api/internal/bim/source', () => {
       const response = await post({ organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' })
 
       expect(response.status).toBe(403)
-      expect(getSignedUrl).not.toHaveBeenCalled()
+      expect(findDocumentInOrg).not.toHaveBeenCalled()
     })
   })
 
@@ -137,7 +119,7 @@ describe('POST /api/internal/bim/source', () => {
       const body = await (await post({ organizationId: 'org-1', projectId: PROJECT, modelName: 'Haus-A' })).json()
 
       expect(body).toMatchObject({ resolved: false, reason: 'ambiguous' })
-      expect(getSignedUrl).not.toHaveBeenCalled()
+      expect(findDocumentInOrg).not.toHaveBeenCalled()
     })
 
     it('reports a model that is still being read as not ready, not as absent', async () => {
@@ -146,7 +128,7 @@ describe('POST /api/internal/bim/source', () => {
       const body = await (await post({ organizationId: 'org-1', projectId: PROJECT })).json()
 
       expect(body).toMatchObject({ resolved: false, reason: 'not_ready' })
-      expect(getSignedUrl).not.toHaveBeenCalled()
+      expect(findDocumentInOrg).not.toHaveBeenCalled()
     })
 
     it('reports a modelId whose extraction has not finished as not ready', async () => {
@@ -158,7 +140,7 @@ describe('POST /api/internal/bim/source', () => {
 
       expect(body).toMatchObject({ resolved: false, reason: 'not_ready' })
       expect(body.message).toContain('wird derzeit verarbeitet')
-      expect(getSignedUrl).not.toHaveBeenCalled()
+      expect(findDocumentInOrg).not.toHaveBeenCalled()
     })
 
     it('leaves every restricted folder out of the model list', async () => {
@@ -170,7 +152,7 @@ describe('POST /api/internal/bim/source', () => {
       expect(vi.mocked(listBimModels).mock.calls[0][1]).toMatchObject({ hiddenFolderIds: ['folder-verwaltung'] })
     })
 
-    it('404s the modelId of a model filed under a restricted folder, and signs nothing', async () => {
+    it('404s the modelId of a model filed under a restricted folder, and names no file', async () => {
       vi.mocked(getRestrictedFolderIds).mockResolvedValueOnce(['folder-verwaltung'])
       vi.mocked(listBimModels).mockImplementation(async (_org, options) =>
         options?.hiddenFolderIds?.includes('folder-verwaltung') ? [OLD] : [NEW, OLD]
@@ -179,7 +161,7 @@ describe('POST /api/internal/bim/source', () => {
       const response = await post({ organizationId: 'org-1', projectId: PROJECT, modelId: NEW.id })
 
       expect(response.status).toBe(404)
-      expect(getSignedUrl).not.toHaveBeenCalled()
+      expect(findDocumentInOrg).not.toHaveBeenCalled()
     })
 
     it('404s a modelId that is not in this organization', async () => {
@@ -190,16 +172,15 @@ describe('POST /api/internal/bim/source', () => {
       })
 
       expect(response.status).toBe(404)
-      expect(getSignedUrl).not.toHaveBeenCalled()
+      expect(findDocumentInOrg).not.toHaveBeenCalled()
     })
 
-    it('404s a model whose document has no stored object', async () => {
+    it('404s a model whose document a screened reader does not see', async () => {
       vi.mocked(findDocumentInOrg).mockResolvedValue(null)
 
       const response = await post({ organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' })
 
       expect(response.status).toBe(404)
-      expect(getSignedUrl).not.toHaveBeenCalled()
     })
   })
 })

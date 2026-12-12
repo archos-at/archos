@@ -1,10 +1,12 @@
 import asyncio
+import io
 import logging
 import os
 import tarfile
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -16,6 +18,7 @@ from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
 from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel
 from pydantic import Field
 
@@ -23,13 +26,12 @@ from agent.corpus_store import CorpusFileImmutable
 from agent.knowledge.document_classification import canonical_doc_class
 from agent.oib_status import OibKnowledgeStatus
 
-from ..corpus_upload import MAX_OIB_UPLOAD_BYTES
+from ..corpus_upload import MAX_CORPUS_UPLOAD_BYTES
 from ..corpus_upload import SQUATTED_NAME_REASON
 from ..corpus_upload import extract_zip_pdfs
 from ..corpus_upload import is_zip_upload
 from ..corpus_upload import sanitize_pdf_name
 from ..corpus_upload import squats_a_text_name
-from ..jobs.ingest_dispatch import enqueue_only
 from ..models.knowledge_mark import CorpusReingestResponse
 from ..models.knowledge_mark import OibReingestRequest
 from ..models.requests import OibDocumentDeleteResponse
@@ -56,6 +58,14 @@ def _require_admin_token_strict(x_admin_token: str | None = Header(default=None)
     _require_admin_token(x_admin_token)
 
 
+def _corpus_pdf(file_name: str) -> bytes | None:
+    from agent import corpus_store
+    from agent.common.stored_file import read_stored_file
+
+    row = corpus_store.get_file(file_name)
+    return None if row is None else read_stored_file(row.stored, MAX_CORPUS_UPLOAD_BYTES)
+
+
 def _corpus_tarball() -> Path:
     from agent import corpus_store
 
@@ -65,9 +75,11 @@ def _corpus_tarball() -> Path:
     try:
         with tarfile.open(path, "w:gz", compresslevel=1) as archive:
             for name in sorted(corpus_store.list_files()):
-                pdf = corpus_store.ensure_local(name)
+                pdf = _corpus_pdf(name)
                 if pdf is not None:  # deleted since the listing
-                    archive.add(pdf, arcname=name)
+                    member = tarfile.TarInfo(name)
+                    member.size = len(pdf)
+                    archive.addfile(member, io.BytesIO(pdf))
     except BaseException:
         path.unlink(missing_ok=True)
         raise
@@ -85,9 +97,7 @@ class _TemporaryFileResponse(FileResponse):
 def _run_ingestion():
     from agent.oib_sync import sync
 
-    from ..jobs.corpus_payloads import mark_corpus_chunks
-
-    return sync(enqueue=enqueue_only, mark_chunks=mark_corpus_chunks)
+    return sync()
 
 
 def _compute_status():
@@ -99,7 +109,7 @@ def _compute_status():
 def _store_upload(name: str, content: bytes, doc_class: str | None) -> None:
     from agent import oib_sync
 
-    oib_sync.store_and_request(name, content, doc_class, enqueue=enqueue_only)
+    oib_sync.store_and_request(name, content, doc_class)
 
 
 def _queue_reingest(names: list[str], marks: dict | None = None) -> tuple[list[str], list[str]]:
@@ -111,21 +121,21 @@ def _queue_reingest(names: list[str], marks: dict | None = None) -> tuple[list[s
         if not oib_sync.mark_for_reingest(name, (marks or {}).get(name)):
             unknown.append(name)
             continue
-        oib_sync.request_ingestion(name, enqueue=enqueue_only)
+        oib_sync.request_ingestion(name)
         queued.append(name)
     return queued, unknown
+
+
+def _set_on_row(setter, name: str, value: str | None) -> bool:
+    from agent import oib_sync
+
+    return setter(oib_sync.COLLECTION_NAME, name, value, document_id=oib_sync.row_key(name))
 
 
 def _remove_document(name: str) -> bool:
     from agent import oib_sync
 
     return oib_sync.remove_document(name)
-
-
-def _resolve_corpus_pdf(file_name: str) -> Path | None:
-    from agent import corpus_store
-
-    return corpus_store.ensure_local(file_name)
 
 
 _ADMIN_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="oib-sync-")
@@ -168,22 +178,23 @@ async def get_oib_status() -> OibKnowledgeStatus:
 _NOT_AVAILABLE = "Source PDF not available"
 
 
-async def _serve_corpus_pdf(file_name: str) -> FileResponse:
-    from agent.corpus_store import CorpusStoreError
+def _inline(file_name: str) -> str:
+    quoted = quote(file_name)
+    return f"inline; filename*=utf-8''{quoted}" if quoted != file_name else f'inline; filename="{file_name}"'
+
+
+async def _serve_corpus_pdf(file_name: str) -> Response:
+    from agent.common.stored_file import StoredFileUnavailable
 
     try:
-        path = await asyncio.to_thread(_resolve_corpus_pdf, file_name)
-    except CorpusStoreError as e:
+        pdf = await asyncio.to_thread(_corpus_pdf, file_name)
+    except StoredFileUnavailable as e:
         logger.exception("Could not fetch %s for the PDF viewer", file_name)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)) from e
-    if path is None:
+        detail = f"the file service did not serve {file_name} ({e.reason})"
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=detail) from e
+    if pdf is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NOT_AVAILABLE)
-    return FileResponse(
-        path,
-        media_type="application/pdf",
-        filename=path.name,
-        content_disposition_type="inline",
-    )
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": _inline(file_name)})
 
 
 def _released_to(file_name: str, countries: list[str]) -> bool:
@@ -196,7 +207,7 @@ async def get_corpus_document(
     file_name: str,
     country: list[str] = Query(default_factory=list),
     _: None = Depends(_require_internal_token),
-) -> FileResponse:
+) -> Response:
     if not await asyncio.to_thread(_released_to, file_name, country):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NOT_AVAILABLE)
     return await _serve_corpus_pdf(file_name)
@@ -205,7 +216,7 @@ async def get_corpus_document(
 async def get_corpus_document_as_platform(
     file_name: str,
     _: None = Depends(_require_admin_token),
-) -> FileResponse:
+) -> Response:
     return await _serve_corpus_pdf(file_name)
 
 
@@ -234,10 +245,10 @@ async def upload_oib_document(
     content = await file.read()
     if not content:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty")
-    if len(content) > MAX_OIB_UPLOAD_BYTES:
+    if len(content) > MAX_CORPUS_UPLOAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File exceeds {MAX_OIB_UPLOAD_BYTES // (1024 * 1024)} MB limit",
+            detail=f"File exceeds {MAX_CORPUS_UPLOAD_BYTES // (1024 * 1024)} MB limit",
         )
 
     if is_zip_upload(file, content):
@@ -365,7 +376,6 @@ async def update_oib_doc_class(
     request: UpdateDocClassRequest,
     _: None = Depends(_require_admin_token),
 ) -> dict[str, str]:
-    from agent import oib_sync
     from agent.knowledge.factory import set_document_doc_class
     from agent.knowledge.factory import set_document_doc_class_suggestion
 
@@ -378,7 +388,7 @@ async def update_oib_doc_class(
         )
 
     try:
-        updated = await asyncio.to_thread(set_document_doc_class, oib_sync.COLLECTION_NAME, name, doc_class)
+        updated = await asyncio.to_thread(_set_on_row, set_document_doc_class, name, doc_class)
     except Exception as e:
         logger.exception("OIB doc_class update failed for %s", name)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)) from e
@@ -389,7 +399,7 @@ async def update_oib_doc_class(
             detail=f"No summary found for '{name}' in the base corpus",
         )
     try:
-        await asyncio.to_thread(set_document_doc_class_suggestion, oib_sync.COLLECTION_NAME, name, None)
+        await asyncio.to_thread(_set_on_row, set_document_doc_class_suggestion, name, None)
     except Exception:  # noqa: BLE001 — the class is set; a stale offer is cosmetic
         logger.warning("Could not clear the Dokumentart suggestion for %s", name)
     return {"file_name": name, "doc_class": doc_class}
@@ -407,14 +417,13 @@ async def update_oib_display_title(
     request: UpdateDisplayTitleRequest,
     _: None = Depends(_require_admin_token),
 ) -> dict[str, str | None]:
-    from agent import oib_sync
     from agent.knowledge.factory import set_document_display_title
 
     name = Path(file_name).name
     new_title = (request.display_title or "").strip() or None
 
     try:
-        updated = await asyncio.to_thread(set_document_display_title, oib_sync.COLLECTION_NAME, name, new_title)
+        updated = await asyncio.to_thread(_set_on_row, set_document_display_title, name, new_title)
     except Exception as e:
         logger.exception("OIB display_title update failed for %s", name)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)) from e

@@ -16,7 +16,6 @@ dependencies = [
     "httpx>=0.24.0",
     "pydantic>=2.0.0",
     "python-dotenv>=1.0.0",
-    "boto3>=1.43.118",
     "regex>=2026.5.9",
 ]
 
@@ -25,13 +24,9 @@ llamaindex = [
     "llama-index>=0.14.23",
     "llama-index-embeddings-nvidia>=0.1.0",
     "qdrant-client>=1.19.1,<2",
-    "pdfplumber>=0.11.10",
     "pdfminer.six>=20251230",
     "pypdfium2>=5.12.1",
     "Pillow>=9.0.0",
-    "openai>=2.53.0",
-    "openpyxl>=3.1",
-    "python-pptx>=0.6.21",
 ]
 all = [
     "knowledge-layer[llamaindex]",

@@ -9,7 +9,7 @@ export function useCopyLink() {
   }, [copied])
 
   const [copyFailed, setCopyFailed] = useState(false)
-  const copyLink = useCallback(() => {
+  const copyLink = useCallback((href?: string) => {
     if (typeof window === 'undefined') return
     const clipboard = navigator.clipboard
     if (!clipboard) {
@@ -17,7 +17,7 @@ export function useCopyLink() {
       return
     }
     clipboard
-      .writeText(window.location.href)
+      .writeText(href ?? window.location.href)
       .then(() => {
         setCopyFailed(false)
         setCopied(true)

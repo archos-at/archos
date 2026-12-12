@@ -5,12 +5,12 @@ from types import SimpleNamespace
 import pytest
 from knowledge_layer.embedding import embed_fingerprint
 from knowledge_layer.embedding import embed_fingerprint_metadata
-from knowledge_layer.ingest import EMBED_EXCLUDED_METADATA_KEYS
-from knowledge_layer.ingest import apply_metadata_exclusions
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.search import unit_score
 from knowledge_layer.vector_store import Hit
 from knowledge_layer.vector_store import identity_mismatch
+from oib_retrieval.chunking.chunk_metadata import EMBED_EXCLUDED_METADATA_KEYS
+from oib_retrieval.chunking.chunk_metadata import apply_metadata_exclusions
 
 
 def _hit(chunk_id: str, cosine: float, text: str = "Fluchtwege sind so auszubilden…") -> Hit:

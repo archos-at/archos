@@ -56,7 +56,7 @@ vi.mock('@/lib/db', () => {
 })
 vi.mock('./annotation-access', () => ({
   PERSON: { kind: 'person' },
-  requireWritableDocument: vi.fn(async () => ({ id: 'doc-1', organizationId: 'org-1', projectId: 'project-1', publishedVersionId: 'v-1', storageBucket: null })),
+  requireWritableDocument: vi.fn(async () => ({ id: 'doc-1', organizationId: 'org-1', projectId: 'project-1', publishedVersionId: 'v-1', scope: 'project', conversationId: null, ownerUserId: null })),
 }))
 vi.mock('./annotation-events', () => ({ announce: mocks.announce }))
 vi.mock('./annotation-notifications', () => ({ traceAssigned: vi.fn(), traceSet: mocks.traceSet }))
@@ -76,9 +76,7 @@ vi.mock('./viewpoint-repository', () => ({
 }))
 vi.mock('./viewpoint-service', () => ({ admitSnapshot: mocks.admitSnapshot, storeSnapshot: mocks.storeSnapshot }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: mocks.readableDocument }))
-vi.mock('@/lib/documents/stored-copy', () => ({
-  storedFileOf: vi.fn(async (_doc: unknown, name: string) => new File([new Uint8Array([80, 75])], name)),
-}))
+vi.mock('@/lib/files/client', () => ({ files: { bytes: vi.fn(async () => new Response(new Uint8Array([80, 75]))) } }))
 
 const { importAnnotationsBcf, MAX_BCF_TOPICS, MAX_IMPORTED_VIEWS_PER_TOPIC } = await import('./bcf-import')
 
@@ -200,7 +198,7 @@ describe('importing a BCF file onto a model', () => {
   })
 
   it('brings a BCF document of the model’s project on with the same importer, named as the document is', async () => {
-    mocks.readableDocument.mockResolvedValue({ id: 'bcf-1', projectId: 'project-1', filename: 'Koordination KW49.bcfzip', status: 'stored', fileSize: 2 })
+    mocks.readableDocument.mockResolvedValue({ id: 'bcf-1', projectId: 'project-1', filename: 'Koordination KW49.bcfzip', status: 'stored', fileSize: 2, fileId: 'file-bcf-1' })
     mocks.readBcf.mockReturnValue(fileOf([topicWith()]))
     const result = await importAnnotationsBcf(session, 'doc-1', { sourceDocumentId: 'bcf-1' })
     expect(mocks.readableDocument).toHaveBeenCalledWith(session, 'bcf-1', 'read')

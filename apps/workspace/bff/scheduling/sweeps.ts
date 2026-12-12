@@ -46,7 +46,7 @@ export async function reconcileBackgroundWork(): Promise<void> {
   ])
   const failed = parts.find((part) => part.status === 'rejected')
   const [documents] = parts
-  if (documents.status === 'fulfilled' && (documents.value.requeued > 0 || documents.value.failed > 0)) {
+  if (documents.status === 'fulfilled' && documents.value.failed > 0) {
     report(`background work, documents: ${JSON.stringify(documents.value)}`)
   }
   if (failed) throw failed.reason

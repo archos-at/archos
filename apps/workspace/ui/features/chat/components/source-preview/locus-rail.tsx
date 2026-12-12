@@ -7,7 +7,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { SectionLabel } from '@/components/ui/section-label'
 import { sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
-import type { CitationLocus, CitedDocument } from '../../lib/citations'
+import { locusNumbers, type CitationLocus, type CitedDocument } from '../../lib/citations'
 import { navigableLoci } from './document-target'
 
 export const LocusRail: FC<{
@@ -95,7 +95,7 @@ export const LocusRail: FC<{
                 <span className="flex items-center gap-1.5">
                   {locus.number != null ? (
                     <span className="shrink-0 text-xs font-semibold tabular-nums opacity-70">
-                      [{locus.number}]
+                      [{locusNumbers(locus).join(', ')}]
                     </span>
                   ) : (
                     <SectionLabel className={cn('shrink-0', isActive && 'text-current opacity-70')}>

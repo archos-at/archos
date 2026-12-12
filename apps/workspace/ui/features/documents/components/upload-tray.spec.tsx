@@ -15,6 +15,9 @@ vi.mock('@/adapters/api/upload-screening-client', () => ({
 }))
 import type { TrackedFile } from '../types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { filesCopy } from '@/i18n/namespaces/files'
+
+const EN_CRASHED = filesCopy.messages.en.ingestFailure.crashed
 
 const tracked = (overrides: Partial<TrackedFile> = {}): TrackedFile => ({
   id: 'f1',
@@ -61,6 +64,48 @@ describe('UploadTray', () => {
       expect(within(row).queryByText('Citable')).toBeNull()
     })
 
+    it('says a file waits its turn while the file service has it queued', () => {
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'queued' } })])
+
+      const row = screen.getByTestId('upload-row')
+      expect(within(row).getByText('Waiting')).toBeDefined()
+      expect(within(row).queryByText('Reading')).toBeNull()
+    })
+
+    it('says what a waiting read waits for and when the service tries again', () => {
+      renderTray([
+        tracked({
+          status: 'ingesting',
+          serverFileId: 'doc-1',
+          inFlight: { stage: 'waiting', waitingFor: 'provider_refused_payment', retryAt: '2026-12-08T10:15:00Z' },
+        }),
+      ])
+
+      const row = screen.getByTestId('upload-row')
+      expect(within(row).getByText('Waiting')).toBeDefined()
+      expect(within(row).getByTestId('upload-row-waiting')).toHaveTextContent(/Reading service account blocked · Tries again at \d{2}:\d{2}/)
+    })
+
+    it('says a file is being read while the service reads it', () => {
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'reading', findable: false } })])
+
+      expect(within(screen.getByTestId('upload-row')).getByText('Reading')).toBeDefined()
+      expect(screen.queryByTestId('upload-row-waiting')).toBeNull()
+      expect(screen.queryByTestId('upload-row-findable')).toBeNull()
+    })
+
+    it('says a file search finds already, offers to open it, and keeps following it', async () => {
+      const onOpenDocument = vi.fn()
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'reading', findable: true } })], { onOpenDocument })
+
+      const row = screen.getByTestId('upload-row')
+      expect(row).toHaveAttribute('data-phase', 'processing')
+      expect(within(row).getByText('Searchable')).toBeDefined()
+      expect(within(row).getByTestId('upload-row-findable')).toHaveTextContent('Can be searched and opened; drawings are still being read')
+      await userEvent.click(within(row).getByRole('button', { name: 'Open' }))
+      expect(onOpenDocument).toHaveBeenCalledWith('doc-1')
+    })
+
     it('never invents a number for a queued file', () => {
       renderTray([tracked({ status: 'uploading' })])
 
@@ -103,20 +148,12 @@ describe('UploadTray', () => {
       expect(screen.getByText('File too large')).toBeDefined()
     })
 
-    it('says a read failure in words, with the stored text behind Details', async () => {
-      const user = userEvent.setup()
-      renderTray([
-        tracked({
-          status: 'failed',
-          serverFileId: 'doc-1',
-          errorMessage: 'interrupted: ingestion stopped when the service restarted; retry to index this file',
-        }),
-      ])
+    it('says a read failure in words, from the reason the file service sent', () => {
+      renderTray([tracked({ status: 'failed', serverFileId: 'doc-1', errorMessage: 'crashed' })])
 
-      expect(screen.getByText('Reading stopped when the service restarted. Read it again to finish.')).toBeDefined()
-      expect(screen.queryByText(/^interrupted:/)).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'Details' }))
-      expect(screen.getByTestId('upload-row-failure-raw')).toHaveTextContent(/^interrupted: ingestion stopped/)
+      expect(screen.getByTestId('upload-row-failure')).toHaveTextContent(EN_CRASHED)
+      expect(screen.queryByText('crashed')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Details' })).toBeNull()
     })
   })
 

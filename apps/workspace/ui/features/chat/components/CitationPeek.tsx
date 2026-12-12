@@ -2,18 +2,18 @@
 
 import { type FC } from 'react'
 import Link from 'next/link'
-import { Download, ExternalLink, FileSearch, FolderOpen, History, Link2 } from 'lucide-react'
+import { ChevronRight, Download, ExternalLink, FileSearch, FolderOpen, History, Link2 } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Spinner } from '@/components/ui/spinner'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import type { RevisionRef } from '@/lib/documents/revision-links'
-import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
+import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
+import { EVIDENCE_INK } from '@/shared/cards/look'
 import { documentPages, refPage, type CitationRef, type CitedDocument } from '../lib/citations'
 import { isPrecedent } from '../lib/precedent'
 import type { Shelf } from '@/lib/source-kinds'
@@ -57,8 +57,11 @@ const BindingStatusChip: FC<{ status?: string }> = ({ status }) => {
   )
 }
 
+export const sameWords = (a: string | undefined, b: string): boolean =>
+  !!a && a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
+
 export const PEEK_ACTION_CLASSES = cn(
-  'inline-flex items-center gap-1 rounded-control text-xs font-medium outline-none hover:underline pointer-coarse:min-h-11',
+  'inline-flex items-center gap-1 rounded-control text-xs font-medium text-foreground outline-none hover:underline pointer-coarse:min-h-11',
   PRESSABLE,
   FOCUS_RING
 )
@@ -71,7 +74,7 @@ const siteHost = (url: string): string | null => {
   }
 }
 
-export const ExternalSourceLink: FC<{ url: string; tint: string; label?: string }> = ({ url, tint, label }) => {
+export const ExternalSourceLink: FC<{ url: string; tint: string; label?: string }> = ({ url, label }) => {
   const t = useTranslations(chatCopy)
   const host = siteHost(url)
   if (!host) return null
@@ -81,7 +84,6 @@ export const ExternalSourceLink: FC<{ url: string; tint: string; label?: string 
       target="_blank"
       rel="noopener noreferrer"
       className={PEEK_ACTION_CLASSES}
-      style={{ color: `var(--source-${tint}-text, var(--foreground))` }}
     >
       {label ? t('sourcePreview.openInSource', { label }) : t('sourcePreview.openAtSite', { host })}
       <ExternalLink aria-hidden="true" className="size-3" />
@@ -112,10 +114,9 @@ export const LocusLine: FC<{ citation: CitationRef }> = ({ citation }) => {
   return <p className="text-xs tabular-nums text-muted-foreground">{text}</p>
 }
 
-const DocumentHomeLink: FC<{ shelf?: Shelf; tint: CitedDocument['tint'] }> = ({
-  shelf,
-  tint,
-}) => {
+const WAY_ON = <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
+
+const DocumentHomeLink: FC<{ shelf?: Shelf }> = ({ shelf }) => {
   const t = useTranslations(chatCopy)
   const projectId = useChatStore((s) => s.projectId)
 
@@ -135,10 +136,10 @@ const DocumentHomeLink: FC<{ shelf?: Shelf; tint: CitedDocument['tint'] }> = ({
       href={target.href}
       data-citation-home=""
       className={PEEK_ACTION_CLASSES}
-      style={{ color: `var(--source-${tint}-text, var(--foreground))` }}
     >
       <FolderOpen aria-hidden="true" className="size-3.5" />
       {target.label}
+      {WAY_ON}
     </Link>
   )
 }
@@ -147,32 +148,18 @@ export const CitationOpenButton: FC<{
   tint: CitedDocument['tint']
   onOpen: () => void
   className?: string
-  primary?: boolean
-}> = ({ tint, onOpen, className, primary = false }) => {
+}> = ({ onOpen, className }) => {
   const t = useTranslations(chatCopy)
-  if (primary) {
-    return (
-      <Button
-        type="button"
-        onClick={onOpen}
-        data-citation-open=""
-        className={cn('w-full gap-2', className)}
-      >
-        <FileSearch aria-hidden="true" className="size-4" />
-        {t('citationPeek.openAtPage')}
-      </Button>
-    )
-  }
   return (
     <button data-attr="chat-open"
       type="button"
       onClick={onOpen}
       data-citation-open=""
       className={cn(PEEK_ACTION_CLASSES, className)}
-      style={{ color: `var(--source-${tint}-text, var(--foreground))` }}
     >
       <FileSearch aria-hidden="true" className="size-3.5" />
       {t('citationPeek.openAtPage')}
+      {WAY_ON}
     </button>
   )
 }
@@ -181,7 +168,7 @@ export const PeekDownloadButton: FC<{
   tint: CitedDocument['tint']
   onDownload: () => void
   pending?: boolean
-}> = ({ tint, onDownload, pending = false }) => {
+}> = ({ onDownload, pending = false }) => {
   const t = useTranslations(chatCopy)
   const showBusy = useDelayedFlag(pending)
   return (
@@ -194,7 +181,6 @@ export const PeekDownloadButton: FC<{
       aria-busy={pending || undefined}
       data-citation-download=""
       className={cn(PEEK_ACTION_CLASSES, pending && 'cursor-progress')}
-      style={{ color: `var(--source-${tint}-text, var(--foreground))` }}
     >
       {showBusy ? (
         <Spinner size="xs" aria-hidden="true" />
@@ -247,22 +233,24 @@ export const CitationPeek: FC<CitationPeekProps> = ({
   const sheet = presentation === 'sheet'
   const regions = citation.locus?.regions
   const thumbnailPage = refPage(citation)
+  const kindLabel = t(isPrecedent(doc, projectId) ? 'sourcePreview.kinds.praezedenz' : `sourcePreview.kinds.${doc.kind}`)
+  const laneLabel = sameWords(doc.laneLabel, kindLabel) ? undefined : doc.laneLabel
 
   return (
-    <div className={sheet ? 'space-y-3' : 'space-y-2'} data-presentation={presentation}>
+    <div
+      className={sheet ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-2'}
+      data-presentation={presentation}
+    >
+      <div className={sheet ? 'min-h-0 flex-1 space-y-3 overflow-y-auto' : 'contents'} data-citation-body="">
       {/* What kind of source this is — the answer to "can I rely on it?" */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <SourceSignalChip signal={tint}>
-          {t(isPrecedent(doc, projectId) ? 'sourcePreview.kinds.praezedenz' : `sourcePreview.kinds.${doc.kind}`)}
-        </SourceSignalChip>
-        {doc.laneLabel && (
-          <span className="text-xs font-medium text-muted-foreground">{doc.laneLabel}</span>
-        )}
+        <SourceSignalLabel signal={tint}>{kindLabel}</SourceSignalLabel>
+        {laneLabel && <span className="text-xs font-medium text-muted-foreground">{laneLabel}</span>}
         <BindingStatusChip status={doc.bindingStatus} />
       </div>
 
       <div>
-        <p className="break-words text-sm font-medium text-foreground">{doc.title}</p>
+        {!sheet && <p className="break-words text-sm font-medium text-foreground">{doc.title}</p>}
         <LocusLine citation={citation} />
       </div>
 
@@ -272,7 +260,8 @@ export const CitationPeek: FC<CitationPeekProps> = ({
           documentId={thumbnailDocumentId}
           page={thumbnailPage}
           regions={regions}
-          color={`var(--source-${tint})`}
+          color={EVIDENCE_INK}
+          wide={sheet}
         />
       )}
 
@@ -309,7 +298,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
             as="p"
             style={{ color: `var(--source-${tint}-text, var(--muted-foreground))` }}
           >
-            {t('sourcePreview.citedPassage')}
+            {t(citation.locus?.reading ? 'sourcePreview.readPassage' : 'sourcePreview.citedPassage')}
           </SectionLabel>
           <p
             className={cn(
@@ -333,9 +322,6 @@ export const CitationPeek: FC<CitationPeekProps> = ({
         </p>
       )}
 
-      {/* The one thing a thumb wants next, before the secondary actions. */}
-      {sheet && onOpen && <CitationOpenButton tint={tint} onOpen={onOpen} primary />}
-
       {/* A source with nothing to open is said in a sentence, never as a row that
           looks like a disabled control: it used to read as a row that could not
           open beside the copy buttons, a dead action on the one source the
@@ -346,16 +332,22 @@ export const CitationPeek: FC<CitationPeekProps> = ({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2">
-        {onOpen && !sheet && <CitationOpenButton tint={tint} onOpen={onOpen} />}
-        {onDownload && !onOpen && (
-          <PeekDownloadButton tint={tint} onDownload={onDownload} pending={downloadPending} />
-        )}
-        {url && <ExternalSourceLink url={url} tint={tint} label={doc.line?.site_name} />}
-        <DocumentHomeLink shelf={doc.shelf} tint={tint} />
-        <span className="flex-1" />
-        <CopyCitationLinkButton citation={citation} icon={<Link2 className="size-3" />} />
-        <CopySourceCitationButton citation={citation} />
+      </div>
+
+      {/* The ways on, in ink, then the two copies as one pair; in a sheet this foot stays on screen. */}
+      <div className={cn('space-y-2 border-t pt-2', sheet && 'shrink-0')} data-citation-actions="">
+        <div className="flex flex-col items-start gap-1 empty:hidden">
+          {onOpen && <CitationOpenButton tint={tint} onOpen={onOpen} />}
+          {onDownload && !onOpen && (
+            <PeekDownloadButton tint={tint} onDownload={onDownload} pending={downloadPending} />
+          )}
+          {url && <ExternalSourceLink url={url} tint={tint} label={doc.line?.site_name} />}
+          <DocumentHomeLink shelf={doc.shelf} />
+        </div>
+        <div className="-mx-1.5 flex items-center gap-3" data-citation-copies="">
+          <CopyCitationLinkButton citation={citation} icon={<Link2 className="size-3" />} />
+          <CopySourceCitationButton citation={citation} />
+        </div>
       </div>
     </div>
   )

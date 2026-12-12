@@ -4,6 +4,7 @@ import { deSvnrAt, deTaxIdAt, maskDeSvnr, maskDeTaxId, TAX_ID_LABELS } from './d
 import { ibanAt, maskIban } from './iban-numbers'
 import { maskSvnr, printedAsSvnr, SVNR_LABELS, SVNR_MARKS, SVNR_START, validAtSvnr } from './svnr-numbers'
 import type { ContentSpan } from './content-types'
+import type { Reading } from './hyphenation'
 import { decimalDigitValue, digitAt, digitsAt, digitTouches, isWhitespace, skipSeparator } from './screen-chars'
 
 const IBAN_START = /(?<!\p{Nd})[A-Za-z](?=[A-Za-z])/gu
@@ -55,19 +56,19 @@ function digitBefore(text: string, index: number): boolean {
   return char !== '' && decimalDigitValue(char.codePointAt(0) ?? -1) !== null
 }
 
-export function* ibanSpans(text: string, soft: ReadonlySet<number>): Generator<ContentSpan> {
+export function* ibanSpans({ text, soft, wraps }: Reading): Generator<ContentSpan> {
   let resume = 0
   const fits = (i: number) => isAsciiLetter(text[i]) && isAsciiLetter(text[i + 1])
   for (const start of startsOf(text, soft, IBAN_START, fits)) {
     if (start < resume) continue
-    const found = ibanAt(text, start, soft)
+    const found = ibanAt(text, start, soft, wraps)
     if (!found) continue
     resume = found.end
     yield { kind: 'iban', start, end: found.end, sample: maskIban(found.compact) }
   }
 }
 
-export function* svnrSpans(text: string, soft: ReadonlySet<number>): Generator<ContentSpan> {
+export function* svnrSpans({ text, soft }: Reading): Generator<ContentSpan> {
   let resume = 0
   for (const start of startsOf(text, soft, SVNR_START, (i) => digitAt(text, i) !== null)) {
     if (start < resume) continue
@@ -83,7 +84,7 @@ export function* svnrSpans(text: string, soft: ReadonlySet<number>): Generator<C
   }
 }
 
-export function* deSvnrSpans(text: string, soft: ReadonlySet<number>): Generator<ContentSpan> {
+export function* deSvnrSpans({ text, soft }: Reading): Generator<ContentSpan> {
   let resume = 0
   for (const start of startsOf(text, soft, SVNR_START, (i) => digitAt(text, i) !== null)) {
     if (start < resume) continue
@@ -94,7 +95,7 @@ export function* deSvnrSpans(text: string, soft: ReadonlySet<number>): Generator
   }
 }
 
-export function* deTaxIdSpans(text: string, soft: ReadonlySet<number>): Generator<ContentSpan> {
+export function* deTaxIdSpans({ text, soft }: Reading): Generator<ContentSpan> {
   if (!pageSays(text, TAX_ID_LABELS)) return
   let resume = 0
   for (const start of startsOf(text, soft, SVNR_START, (i) => digitAt(text, i) !== null)) {

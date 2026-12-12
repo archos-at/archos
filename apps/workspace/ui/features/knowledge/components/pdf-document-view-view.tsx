@@ -23,8 +23,10 @@ import { PdfPageCanvas } from './pdf-page-canvas'
 
 import type { PdfDocumentViewController } from './use-pdf-document-view-controller'
 
+const FOOT_CLEAR_PX = 16
+
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, title, toolbarLead, toolbarLeadFirst, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, coveredFootPx, title, toolbarLead, toolbarLeadFirst, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -56,7 +58,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
     >
       <Ground className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
         {/* A rail of one thumbnail is a 150px column that says „1". */}
-        {doc && railOpen && doc.numPages > 1 && controls === 'full' && (
+        {doc && railOpen && doc.numPages > 1 && controls !== 'compact' && (
           <PdfThumbnailRail
             doc={doc}
             pages={pages}
@@ -78,11 +80,13 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
             tabIndex={0}
             role="group"
             aria-label={title}
+            aria-keyshortcuts="Plus - Control+0 Meta+0 Control+F Meta+F"
             className={cn(
               'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
               bleed &&
                 'phone:pt-2 phone:pr-[max(0.25rem,env(safe-area-inset-right))] phone:pl-[max(0.25rem,env(safe-area-inset-left))]',
             )}
+            style={coveredFootPx > 0 ? { paddingBottom: coveredFootPx + FOOT_CLEAR_PX } : undefined}
           >
             {/* PAGE-SHAPED while it loads: the same sheet a page is drawn on,
                 at the width the first page will take and the ISO 216 proportion
@@ -142,6 +146,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                     onPassage={handlePassage}
                     onMiss={handleMiss}
                     onBase={registerWidth}
+                    onPaint={onPaint}
                     registerRef={registerPage}
                     frameRef={scrollRef}
                     viewSignal={viewSignal}
@@ -181,7 +186,13 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
 
           {stageCorner && <div className="absolute top-3 left-3 z-30">{stageCorner}</div>}
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
+          <div
+            data-testid="pdf-controls-dock"
+            className={cn(
+              'pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3',
+              coveredFootPx > 0 && 'invisible',
+            )}
+          >
             <PdfControls
               pageCount={doc ? doc.numPages : null}
               currentPage={currentPage}
@@ -205,7 +216,8 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               onToggleRail={() => setRailOpen((open) => !open)}
               lead={toolbarLead}
               leadFirst={toolbarLeadFirst}
-              compact={controls === 'compact'}
+              note={toolbarNote}
+              mode={controls}
               zoomLead={toolbarZoomLead}
               trail={toolbarTrail}
             />

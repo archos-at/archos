@@ -2,7 +2,7 @@
 # Resolve the image each service deploys to staging, and refuse a downgrade.
 #
 # Usage: resolve-image-refs.sh   (run inside the checkout, stack selected)
-# Prints BACKEND_IMAGE_REF=, FRONTEND_IMAGE_REF=, WEB_IMAGE_REF=, CMS_IMAGE_REF=, CODE_RUNNER_IMAGE_REF= and BROWSER_RENDERER_IMAGE_REF=
+# Prints BACKEND_IMAGE_REF=, FRONTEND_IMAGE_REF=, WEB_IMAGE_REF=, CMS_IMAGE_REF=, CODE_RUNNER_IMAGE_REF=, BROWSER_RENDERER_IMAGE_REF= and FILES_IMAGE_REF=
 # lines on stdout, for $GITHUB_ENV. With PIN_DIGESTS=1 each ref is the image's
 # digest (<repository>@sha256:…), each service adds <SERVICE>_IMAGE_COMMIT=, the
 # commit its image was built at, and a last IMAGE_COMMITS= line holds them as JSON. Everything else, including one
@@ -60,7 +60,7 @@ log() { printf '%s\n' "$*" >&2; }
 # alone (`cms`, ci/image_inputs.py); the older three keep their prefixed names.
 repository_of() {
   case "$1" in
-    cms|code-runner|browser-renderer) printf '%s' "$1" ;;
+    cms|code-runner|browser-renderer|files) printf '%s' "$1" ;;
     *) printf 'grid-oib-%s' "$1" ;;
   esac
 }
@@ -238,7 +238,7 @@ pin_digest() {
 failed=0
 out=""
 commits='{}'
-for service in backend frontend web cms code-runner browser-renderer; do
+for service in backend frontend web cms code-runner browser-renderer files; do
   var="$(printf '%s' "$service" | tr '[:lower:]-' '[:upper:]_')"
   deployed="$(deployed_ref "$service")"
   new="$(resolve_ref "$service" "$deployed")" || { failed=1; continue; }

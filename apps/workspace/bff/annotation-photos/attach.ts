@@ -2,7 +2,7 @@ import 'server-only'
 import { UnprocessableError } from '@/lib/api/errors'
 import type { DbExecutor } from '@/lib/db/executor'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
-import { discardObject } from '@/lib/storage/discard'
+import { forgetBlobs } from '@/lib/files/blobs'
 import { REFUSAL_MESSAGES } from './intake'
 import { attachDraftPhotos, countOwnDrafts, type AttachPhotos } from './repository'
 import type { AnnotationPhotoView } from './wire'
@@ -38,11 +38,9 @@ export function messagePhotos(rows: readonly AnnotationPhotoRow[] | undefined, r
   return (rows ?? []).filter((row) => (row.replyId ?? null) === replyId).map(photoViewOf)
 }
 
-export async function discardPhotoObjects(rows: readonly Pick<AnnotationPhotoRow, 'bucket' | 'storageKey' | 'thumbnailKey'>[]): Promise<void> {
-  await Promise.all(
-    rows.flatMap((row) => [
-      discardObject(row.bucket, row.storageKey),
-      ...(row.thumbnailKey ? [discardObject(row.bucket, row.thumbnailKey)] : []),
-    ])
-  )
+export async function discardPhotoFiles(rows: readonly Pick<AnnotationPhotoRow, 'organizationId' | 'fileId' | 'thumbnailFileId'>[]): Promise<void> {
+  for (const row of rows) {
+    const kept = await forgetBlobs(row.organizationId, [row.fileId, ...(row.thumbnailFileId ? [row.thumbnailFileId] : [])])
+    if (kept.length > 0) console.error('[annotation photos] the file service did not forget a photo nothing names any more', { fileIds: kept })
+  }
 }

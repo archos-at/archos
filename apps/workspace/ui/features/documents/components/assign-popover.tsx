@@ -22,6 +22,7 @@ export function AssignPopover({
   currentUserId,
   onChanged,
   onPick,
+  onClear,
   pickOnly = false,
   access = 'read',
   self,
@@ -33,6 +34,7 @@ export function AssignPopover({
   currentUserId?: string
   onChanged: (next: FileAssignee[]) => void
   onPick?: (person: FileAssignee) => void
+  onClear?: () => void
   pickOnly?: boolean
   access?: 'read' | 'write'
   self?: FileAssignee | null
@@ -123,7 +125,7 @@ export function AssignPopover({
         align="start"
         className="w-72 space-y-2 p-3 duration-quick ease-out motion-reduce:animate-none"
       >
-        {!pickOnly &&
+        {(!pickOnly || onClear) &&
           assignees.map((person) => {
             const label = person.name || person.email || person.userId
             return (
@@ -136,10 +138,14 @@ export function AssignPopover({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-7"
+                    className="size-7 pointer-coarse:size-11"
                     disabled={busy}
                     aria-label={`${label} · ${t('assignment.unassigned')}`}
-                    onClick={() => void write('unassign', person.userId, label)}
+                    onClick={() => {
+                      if (!onClear) return void write('unassign', person.userId, label)
+                      onClear()
+                      setOpen(false)
+                    }}
                     data-attr="assign-remove"
                   >
                     <X className="size-3.5" aria-hidden />

@@ -29,7 +29,7 @@ jobs:
           semgrep ci --json-output=semgrep.json
           --exclude-rule javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
         env:
-          SEMGREP_RULES: p/default p/javascript p/typescript p/python p/secrets p/github-actions
+          SEMGREP_RULES: p/default p/javascript p/typescript p/python p/rust p/secrets p/github-actions
       - name: Findings summary
         if: always()
         continue-on-error: true

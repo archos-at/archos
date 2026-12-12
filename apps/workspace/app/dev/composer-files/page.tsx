@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { InputArea, FileSourcesTab } from '@/features/layout/components'
 import { useLayoutStore } from '@/features/layout/store'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -70,7 +71,7 @@ const PREVIEW_FIXTURE: FileItem = {
   displayName: null,
   fileSize: 2_400_000,
   contentType: 'image/png',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2024-01-15T09:00:00Z',
   errorMessage: null,
@@ -183,7 +184,7 @@ export default function ComposerFilesPreviewPage() {
   return (
     <AppConfigProvider config={config}>
       <main className="min-h-dvh bg-muted/30 px-4 py-10">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
+        <div className={`mx-auto flex w-full max-w-3xl flex-col gap-10 ${CHAT_COLUMN}`}>
           <h1 className="font-mono text-xs text-muted-foreground" data-testid="composer-files-preview">
             /dev/composer-files — composer with attached files (desktop + mobile)
           </h1>
@@ -195,7 +196,7 @@ export default function ComposerFilesPreviewPage() {
 
           <div>
             <div className="mb-2 font-mono text-xs text-muted-foreground">↓ mobile width (390px)</div>
-            <div className="w-[390px] max-w-full">
+            <div className={`w-[390px] max-w-full ${CHAT_COLUMN}`}>
               <InputArea isAuthenticated connectionMode="sse" />
             </div>
           </div>

@@ -1,10 +1,9 @@
 import 'server-only'
-import { currentRestrictedCollections } from '@/lib/authz/folder-access'
-import { getBackendUrl } from '@/lib/backend-proxy'
+import { declareShelf } from '@/lib/documents/declare-changed'
+import { projectShelf } from '@/lib/documents/shelf'
 import type { Project } from '@/lib/db/schema/projects'
-import { findProjectInOrg, listProjectFactsPage, type ProjectFactsRow } from '@/lib/projects/repository'
+import { findProjectInOrg } from '@/lib/projects/repository'
 import { toProjectStatus, type ProjectStatus } from '@/lib/projects/project-status'
-import { buildRequestContextWireHeaders } from '@/lib/request-context'
 import { SIMILARITY_WEIGHTS, similarityFacts } from './similarity'
 
 export interface ProjectFactsWire {
@@ -80,56 +79,8 @@ export function similarityBoostOf(profile: Profile): SearchBoostWire | null {
   return { facts, weights }
 }
 
-const PUSH_TIMEOUT_MS = 3_000
-
-export type PushOutcome = 'pushed' | 'unsupported' | 'failed'
-
-async function putFacts(collection: string, body: ProjectFactsUpdateWire): Promise<PushOutcome> {
-  try {
-    const res = await fetch(`${getBackendUrl()}/v1/collections/${encodeURIComponent(collection)}/project-facts`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...buildRequestContextWireHeaders({ collectionScope: [collection] }, process.env.INTERNAL_API_TOKEN),
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
-    })
-    if (res.ok) return 'pushed'
-    if (res.status === 409) return 'unsupported'
-    console.warn('[ProjectFacts] backend refused the facts of', collection, res.status)
-    return 'failed'
-  } catch (error) {
-    console.warn('[ProjectFacts] could not push the facts of', collection, error)
-    return 'failed'
-  }
-}
-
-export async function pushProjectFacts(project: ProjectFactsRow): Promise<PushOutcome> {
-  let collections: string[]
-  try {
-    collections = [
-      project.collectionName,
-      ...(await currentRestrictedCollections(project.organizationId, project.id, project.collectionName)),
-    ]
-  } catch (error) {
-    console.warn('[ProjectFacts] could not name the collections of project', project.id, error)
-    return 'failed'
-  }
-  const body = projectFactsUpdateOf(project)
-  const outcomes = await Promise.all(collections.map((collection) => putFacts(collection, body)))
-  if (outcomes.includes('unsupported')) return 'unsupported'
-  return outcomes.includes('failed') ? 'failed' : 'pushed'
-}
-
-export async function syncProjectFacts(organizationId: string, projectId: string): Promise<PushOutcome | null> {
-  try {
-    const project = await findProjectInOrg(projectId, organizationId)
-    return project ? await pushProjectFacts(project) : null
-  } catch (error) {
-    console.warn('[ProjectFacts] could not read project', projectId, error)
-    return 'failed'
-  }
+export function syncProjectFacts(organizationId: string, projectId: string): Promise<boolean> {
+  return declareShelf(projectShelf(projectId), organizationId, 'project facts')
 }
 
 export async function projectFactsForIngest(
@@ -142,29 +93,5 @@ export async function projectFactsForIngest(
     return project ? projectFactsUpdateOf(project) : null
   } catch {
     return null
-  }
-}
-
-const SYNC_PAGE = 200
-
-export interface ProjectFactsSyncResult {
-  projects: number
-  failed: number
-  unsupported: boolean
-}
-
-export async function syncAllProjectFacts(): Promise<ProjectFactsSyncResult> {
-  const result: ProjectFactsSyncResult = { projects: 0, failed: 0, unsupported: false }
-  let afterId: string | null = null
-  for (;;) {
-    const page = await listProjectFactsPage(afterId, SYNC_PAGE)
-    for (const project of page) {
-      const outcome = await pushProjectFacts(project)
-      if (outcome === 'unsupported') return { ...result, unsupported: true }
-      result.projects += 1
-      if (outcome === 'failed') result.failed += 1
-    }
-    if (page.length < SYNC_PAGE) return result
-    afterId = page[page.length - 1].id
   }
 }

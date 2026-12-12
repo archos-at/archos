@@ -26,7 +26,7 @@ import {
   VERDICT_HEADER,
   VERDICT_REJECT,
 } from './contract'
-import { INBOUND_MAIL_WAIT_DAYS, inboundMailStagingKey } from './inbound-mail-vocabulary'
+import { INBOUND_MAIL_WAIT_DAYS } from './inbound-mail-vocabulary'
 import { deliveryKey } from './mime'
 import {
   completeReception,
@@ -37,7 +37,7 @@ import {
   stagedBytes,
   type ResolvedInboundAddress,
 } from './repository'
-import { eraseStagedObjects, putRawMessage, stagingBucketFor } from './staging'
+import { eraseStagedObjects, putRawMessage, type StagedFile } from './staging'
 
 export const INBOUND_MAIL_ADDRESS_STAGED_BYTES = 1024 * 1024 * 1024
 
@@ -117,7 +117,6 @@ export const DELIVERY_STAGES = [
   'address',
   'feature',
   'limits',
-  'bucket',
   'reception',
   'body',
   'complete',
@@ -290,9 +289,7 @@ async function acceptForAddress(
   trail.mailId = mailId
   trail.bytes = length
   const owner = { organizationId: address.organizationId, projectId: address.projectId }
-  trail.stage = 'bucket'
-  const bucket = await stagingBucketFor(address.organizationId)
-  const key = inboundMailStagingKey(owner, mailId, 'raw.eml')
+  const raw: StagedFile = { ...owner, fileId: randomUUID() }
   const receivedAt = now()
   trail.stage = 'reception'
   await insertReception({
@@ -301,22 +298,21 @@ async function acceptForAddress(
     addressId: address.addressId,
     envelopeFrom: envelopeFrom.slice(0, 320),
     rawSizeBytes: length,
-    stagingBucket: bucket,
-    rawStorageKey: key,
+    rawFileId: raw.fileId,
     receivedAt,
     expiresAt: new Date(receivedAt.getTime() + INBOUND_MAIL_WAIT_DAYS * DAY_MS),
   })
 
   trail.stage = 'body'
-  const raw = await stageRawMessage(request, signature, bucket, key, mailId)
+  const message = await stageRawMessage(request, signature, raw, mailId)
   trail.stage = 'complete'
-  const delivery = deliveryKey(raw, mailId)
+  const delivery = deliveryKey(message, mailId)
   const held = await findMailIdByDeliveryKey(address.addressId, delivery)
   const outcome = held
     ? 'duplicate'
     : await completeReception({ mailId, ...owner, deliveryKey: delivery, rawSizeBytes: length })
   if (outcome === 'duplicate') {
-    await discardReception(bucket, key, mailId)
+    await discardReception(raw, mailId)
     trail.outcome = 'duplicate'
     return { outcome: 'duplicate' }
   }
@@ -348,8 +344,7 @@ export async function enforceInboundLimits(signature: VerifiedSignature, address
 async function stageRawMessage(
   request: Request,
   signature: VerifiedSignature,
-  bucket: string,
-  key: string,
+  raw: StagedFile,
   mailId: string,
 ): Promise<Uint8Array> {
   const length = signature.contentLength
@@ -359,22 +354,22 @@ async function stageRawMessage(
       { expectedLength: length, maxBytes: MAX_RAW_MESSAGE_BYTES, contentDigest: signature.contentDigest },
       async (body) => {
         const [toStore, toKeep] = body.tee()
-        const [, bytes] = await Promise.all([storeRaw(bucket, key, toStore, length), collect(toKeep, length)])
+        const [, bytes] = await Promise.all([storeRaw(raw, toStore, length), collect(toKeep, length)])
         return bytes
       },
     )
   } catch (error) {
-    await discardReception(bucket, key, mailId)
+    await discardReception(raw, mailId)
     throw error
   }
 }
 
-async function storeRaw(bucket: string, key: string, body: ReadableStream<Uint8Array>, length: number): Promise<void> {
+async function storeRaw(raw: StagedFile, body: ReadableStream<Uint8Array>, length: number): Promise<void> {
   try {
-    await putRawMessage(bucket, key, body, length)
+    await putRawMessage(raw, body, length)
   } catch (error) {
     if (error instanceof ApiError) throw error
-    const refusal = new InboundMailRetryError('unavailable', 'Object storage is unavailable')
+    const refusal = new InboundMailRetryError('unavailable', 'The file service is unavailable')
     refusal.cause = error
     throw refusal
   }
@@ -392,9 +387,9 @@ async function collect(body: ReadableStream<Uint8Array>, length: number): Promis
   }
 }
 
-async function discardReception(bucket: string, key: string, mailId: string): Promise<void> {
+async function discardReception(raw: StagedFile, mailId: string): Promise<void> {
   try {
-    const left = await eraseStagedObjects(bucket, [key])
+    const left = await eraseStagedObjects(raw.organizationId, [raw.fileId])
     if (left.length === 0) await forgetReceptionObject(mailId)
   } catch (error) {
     console.warn(`[inbound-mail] reception ${mailId} left for the sweep: ${errorName(error)}`)

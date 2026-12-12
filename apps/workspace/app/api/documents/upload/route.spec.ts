@@ -17,11 +17,12 @@ vi.mock('@/lib/auth/require-auth', () => ({
     featureFlags: null,
   }),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
+vi.mock('@/lib/documents/shelf-upload', () => ({
   uploadDocument: vi.fn(),
 }))
+vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({ uploadToOfficeShelf: vi.fn() }))
 
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { POST } from './route'
 
 const post = (fields: Record<string, string>) => {
@@ -36,7 +37,7 @@ const post = (fields: Record<string, string>) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', jobId: null, status: 'uploaded', filename: 'x.pdf' })
+  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.pdf' })
 })
 
 describe('POST /api/documents/upload — a folder that holds the name', () => {

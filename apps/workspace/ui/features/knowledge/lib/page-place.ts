@@ -1,12 +1,15 @@
 import type { Box } from './pdf-raster'
-import type { PageRegion } from './page-region'
+import type { PageRegion } from '@/shared/page-region'
 
 export interface PlaceDocument {
   id: string | null
   name: string
   title?: string
-  shelf: 'stored' | 'base'
+  shelf: 'stored' | 'base' | 'session'
 }
+
+export const placeShelf = (shelf: string | null | undefined): PlaceDocument['shelf'] =>
+  shelf === 'base' || shelf === 'session' ? shelf : 'stored'
 
 export interface PagePlace {
   document: PlaceDocument
@@ -91,7 +94,19 @@ export function placeFileUrl(place: PagePlace): string | null {
   return revisionId ? `/api/documents/${id}/file?versionId=${encodeURIComponent(revisionId)}` : `/api/documents/${id}/file`
 }
 
+export interface CitedPlace {
+  documentId: string
+  documentName: string
+  page: number
+  regions: PageRegion[]
+}
+
+export function citedPlaceOf(place: PagePlace): CitedPlace | null {
+  if (place.document.shelf !== 'stored' || !place.document.id || place.revisionId) return null
+  return { documentId: place.document.id, documentName: place.document.name, page: place.page, regions: placeRegions(place) }
+}
+
 export function placePreviewUrl(place: PagePlace): string | null {
-  if (place.document.shelf !== 'stored' || !place.document.id) return null
+  if (place.document.shelf === 'base' || !place.document.id) return null
   return `/api/documents/${encodeURIComponent(place.document.id)}/preview`
 }

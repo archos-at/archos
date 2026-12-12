@@ -95,7 +95,10 @@ import type { FileItem } from '@/features/documents/components/project-file-work
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
 import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-restoring'
 import type { ChatMessage, Conversation } from '../types'
-import { registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
+import { registerCanvasBeside } from '@/shared/canvas-beside'
+import { askFrameOn, dropAskFrame, holdAskFrame } from '../ask-frame'
+import { useAskedArea } from '../asked-area'
 
 const conversationOf = (id: string, messages: ChatMessage[] = []): Conversation => ({
   id,
@@ -171,6 +174,8 @@ beforeEach(() => {
     composerDrafts: {},
     composerSubject: null,
   })
+  dropAskFrame()
+  useAskedArea.setState({ area: null })
 })
 afterEach(() => vi.useRealTimers())
 
@@ -237,7 +242,7 @@ describe('a question', () => {
     expect(sentOf('user_message')[0]).toMatchObject({
       focus_document_id: 'doc-1',
       focus_file_name: 'Grundriss.pdf',
-      focus_region: { page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+      focus_region: focusRegionOf({ page: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.4 }),
     })
     expect(sentOf('user_message')[0]).not.toHaveProperty('reply_in_thread')
 
@@ -245,6 +250,79 @@ describe('a question', () => {
     deliver(retarget(answered, CONVERSATION, sentOf('user_message')[0]!.message_id as string).slice(0, 1))
     act(() => void result.current.sendMessage('Und allgemein?'))
     expect(sentOf('user_message')[1]).not.toHaveProperty('focus_region')
+  })
+
+  it("sends a frame asked about with one question, keeps it as that question's area, and the next question goes without it", () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    holdAskFrame('doc-1', { region: { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }, drawnOn: 'v3' })
+    const withdraw = registerCanvasFocusProvider(() => {
+      const frame = askFrameOn('doc-1')
+      return frame
+        ? {
+            documentId: 'doc-1',
+            fileName: 'Grundriss.pdf',
+            versionId: null,
+            versionState: null,
+            shelf: 'project',
+            region: frame.region,
+            replyInThread: false,
+          }
+        : null
+    })
+
+    act(() => void result.current.sendMessage('Was ist hier?'))
+    expect(sentOf('user_message')[0]).toMatchObject({
+      focus_region: focusRegionOf({ page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }),
+    })
+    const questionId = sentOf('user_message')[0]!.message_id as string
+    expect(askFrameOn('doc-1')).toBeNull()
+    expect(useAskedArea.getState().area).toEqual({
+      documentId: 'doc-1',
+      region: { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 },
+      drawnOn: 'v3',
+      questionId,
+      askedAt: expect.any(Date),
+    })
+
+    deliver(retarget(answered, CONVERSATION, questionId).slice(0, 1))
+    expect(useAskedArea.getState().area?.questionId).toBe(questionId)
+    act(() => void result.current.sendMessage('Und sonst?'))
+    expect(sentOf('user_message')[1]).not.toHaveProperty('focus_region')
+    expect(useAskedArea.getState().area).toBeNull()
+    withdraw()
+  })
+
+  it('asks a turn from a thread about its own region, and leaves a frame held for the composer where it is', () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    const held = { page: 1, x: 0.2, y: 0.2, w: 0.1, h: 0.1 }
+    holdAskFrame('doc-1', { region: held, drawnOn: null })
+    const withdraw = registerCanvasFocusProvider(() => ({
+      documentId: 'doc-1',
+      fileName: 'Grundriss.pdf',
+      versionId: null,
+      versionState: null,
+      shelf: 'project',
+      region: held,
+      replyInThread: false,
+    }))
+    const thread = {
+      documentId: 'doc-1',
+      fileName: 'Grundriss.pdf',
+      versionId: null,
+      versionState: null,
+      shelf: 'project' as const,
+      region: { page: 2, x: 0.5, y: 0.5, w: 0.1, h: 0.1, annotation_id: 'mark-1' },
+      replyInThread: true,
+    }
+
+    act(() => void result.current.sendMessage('Was gilt hier?', { canvas: thread }))
+    expect(sentOf('user_message')[0]).toMatchObject({
+      focus_region: focusRegionOf(thread.region),
+      reply_in_thread: true,
+    })
+    expect(askFrameOn('doc-1')?.region).toEqual(held)
+    expect(useAskedArea.getState().area).toBeNull()
+    withdraw()
   })
 
   it('tells PostHog a turn started, by its shape alone', () => {
@@ -262,7 +340,7 @@ describe('a question', () => {
   })
 
   it("does not make a file that is merely open in a peek the turn's focus", () => {
-    const file = { id: 'doc-1', filename: 'Museum-Grundriss.pdf', displayName: null, fileSize: 1, contentType: 'application/pdf', status: 'ready', folderId: null, createdAt: '2026-01-01T00:00:00.000Z', errorMessage: null, summary: null, pageCount: null, chunkCount: null } as unknown as FileItem
+    const file = { id: 'doc-1', filename: 'Museum-Grundriss.pdf', displayName: null, fileSize: 1, contentType: 'application/pdf', status: 'completed', folderId: null, createdAt: '2026-01-01T00:00:00.000Z', errorMessage: null, summary: null, pageCount: null, chunkCount: null } as unknown as FileItem
     act(() => useFilePreviewStore.getState().open(file, 'peek'))
     const { result } = open(conversationOf(CONVERSATION))
 
@@ -272,6 +350,28 @@ describe('a question', () => {
     act(() => useChatStore.setState({ composerSubject: { resourceId: 'doc-1', filename: 'Museum-Grundriss.pdf', shelf: 'project' } as never }))
     act(() => void result.current.sendMessage('Fass zusammen'))
     expect(sentOf('user_message')[1]).toMatchObject({ focus_file_name: 'Museum-Grundriss.pdf' })
+  })
+
+  it('names the plan beside the chat on a question with no focus, without making it the focus, and never beside a subject', () => {
+    const withdraw = registerCanvasBeside({ documentId: 'doc-og', fileName: 'Grundriss_OG.pdf', stepBack: () => false })
+    try {
+      const { result } = open(conversationOf(CONVERSATION))
+
+      act(() => void result.current.sendMessage('Und die Türen hier?'))
+      expect(sentOf('user_message')[0]).toMatchObject({
+        focus_document_id: null,
+        focus_file_name: null,
+        beside_document_id: 'doc-og',
+        beside_file_name: 'Grundriss_OG.pdf',
+      })
+
+      act(() => useChatStore.setState({ composerSubject: { resourceId: 'doc-eg', filename: 'Grundriss_EG.pdf', shelf: 'project' } as never }))
+      act(() => void result.current.sendMessage('Fass zusammen'))
+      expect(sentOf('user_message')[1]).toMatchObject({ focus_document_id: 'doc-eg' })
+      expect(sentOf('user_message')[1]).not.toHaveProperty('beside_document_id')
+    } finally {
+      withdraw()
+    }
   })
 
   it('is followed rather than asked again when the server already has it', () => {

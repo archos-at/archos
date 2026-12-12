@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * A private chat in a project against a REAL Postgres, through the restricted
- * runtime role (migration 0308, ADR-0193 amendment „A private chat is read by
+ * runtime role (migration 0322, ADR-0193 amendment „A private chat is read by
  * its owner, in a project too“; KAN-87): its creator, the people it is shared
  * with and a named system reader read it and what hangs on it; a colleague of
  * the same office, an administrator and a context with no person read none of
@@ -48,7 +48,7 @@ describe('the private project chat suite is not silently skipped in CI', () => {
   })
 })
 
-describe.skipIf(!url)('a private chat in a project against live Postgres (migration 0308)', () => {
+describe.skipIf(!url)('a private chat in a project against live Postgres (migration 0322)', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let context: typeof import('@/lib/db/tenant-context')
   let projectId = ''

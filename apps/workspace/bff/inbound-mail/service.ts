@@ -89,11 +89,11 @@ export async function getInboundMail(session: AuthorizedSession, projectId: stri
 export async function getInboundMailText(session: AuthorizedSession, projectId: string, mailId: string): Promise<InboundMailTextView> {
   await requireMailReviewer(session, projectId)
   const mail = await requireMail(projectId, mailId)
-  if (mail.status !== 'waiting' || !mail.readStorageKey) {
+  if (mail.status !== 'waiting' || !mail.readFileId) {
     if (mail.status !== 'waiting') throw refusal('gone', 'The text of a handled mail is in its mail thread, if it was filed', { mailId })
     return { ownText: '', ownTextTruncated: false, quoted: [], calendar: [], masked: false, unreadable: true, forwardedFrom: null }
   }
-  const read = mailReadSchema.parse(JSON.parse(new TextDecoder().decode(await readStagedObject(mail.stagingBucket, mail.readStorageKey))))
+  const read = mailReadSchema.parse(JSON.parse(new TextDecoder().decode(await readStagedObject(mail.organizationId, mail.readFileId))))
   const rules = await maskRulesFor(session.organizationId, projectId)
   const own = maskText(read.ownText, rules)
   const quoted = read.quoted.map((block) => ({ header: maskText(block.header, rules), text: maskText(block.text, rules) }))
@@ -143,11 +143,11 @@ export async function readInboundMailPart(
   if (!part) throw new NotFoundError('Part not found')
   if (part.state === 'filed') throw refusal('gone', 'This attachment is filed; open its document instead', { partId })
   if (part.scanStatus !== 'clean') throw refusal('scan_not_clean', 'This attachment has no clean scan', { partId })
-  if (!part.storageKey) throw refusal('gone', 'The bytes of this attachment are no longer held', { partId })
+  if (!part.fileId) throw refusal('gone', 'The bytes of this attachment are no longer held', { partId })
   if (actingReaderIsAgent() && (part.erasureDeferredAt || mail.erasureDeferredAt)) {
     throw refusal('legal_hold', 'This attachment is kept under a legal hold and is not sent to an agent', { partId })
   }
-  const bytes = await readStagedObject(mail.stagingBucket, part.storageKey)
+  const bytes = await readStagedObject(mail.organizationId, part.fileId)
   recordAuditEventAfterCommit({
     action: 'inbound_mail.part_read',
     organizationId: session.organizationId,
@@ -164,8 +164,8 @@ export async function readInboundMailPart(
 export async function readInboundMailOriginal(session: AuthorizedSession, projectId: string, mailId: string): Promise<Response> {
   await requireMailReviewer(session, projectId)
   const mail = await requireMail(projectId, mailId)
-  if (!mail.rawStorageKey) throw refusal('gone', 'The original of this mail is no longer held here', { mailId })
-  const bytes = await readStagedObject(mail.stagingBucket, mail.rawStorageKey)
+  if (!mail.rawFileId) throw refusal('gone', 'The original of this mail is no longer held here', { mailId })
+  const bytes = await readStagedObject(mail.organizationId, mail.rawFileId)
   const scan = await scanForStorage(bytes)
   recordAuditEventAfterCommit({
     action: 'inbound_mail.original_read',

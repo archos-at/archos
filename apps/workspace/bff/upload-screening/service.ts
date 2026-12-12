@@ -1,4 +1,5 @@
 import 'server-only'
+import type { FilesScreening } from '@/lib/files-contract/types.generated'
 import { ApiError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
@@ -13,9 +14,8 @@ import {
   SUGGESTED_SCREENING_POLICY,
   resolveUploadScreeningPolicy,
   toChatScreening,
-  toIngestScreening,
+  toFilesScreening,
   type ChatScreening,
-  type IngestScreening,
   type UploadScreeningPolicy,
 } from './policy'
 
@@ -163,13 +163,8 @@ export function readScreeningRelease(value: FormDataEntryValue | null): boolean 
   return value === 'name'
 }
 
-export async function ingestScreeningFor(
-  organizationId: string,
-  row: { contentHash: string | null; screeningReleasedHash: string | null } | null
-): Promise<IngestScreening | null> {
-  const policy = await gatePolicy(organizationId)
-  const released = Boolean(row?.contentHash && row.screeningReleasedHash === row.contentHash)
-  return toIngestScreening(policy, { released })
+export async function filesScreeningFor(organizationId: string, releasedSha256: string | null): Promise<FilesScreening> {
+  return toFilesScreening(await gatePolicy(organizationId), { releasedSha256 })
 }
 
 export async function chatScreeningFor(organizationId: string): Promise<ChatScreening> {

@@ -65,6 +65,7 @@ export interface DocumentActionsMenuProps {
   onShowInFolder?: () => void
   extraEntries?: readonly ActionMenuEntry[]
   linkable?: boolean
+  href?: string | null
   trigger?: ReactNode
   surface?: 'floating' | 'toolbar'
   align?: 'start' | 'end'
@@ -90,6 +91,7 @@ export function useDocumentActionMenu({
   onShowInFolder,
   extraEntries = NO_ENTRIES,
   linkable = false,
+  href = null,
   onTagsUpdated,
   live = true,
   returnsFocusToObject = false,
@@ -145,7 +147,9 @@ export function useDocumentActionMenu({
   }
 
   const documentLink = (): string =>
-    explorerLink(window.location.href, { folderId: document.folderId, documentId: document.id })
+    href
+      ? new URL(href, window.location.origin).toString()
+      : explorerLink(window.location.href, { folderId: document.folderId, documentId: document.id })
   const copyLink = (): void => {
     void navigator.clipboard
       ?.writeText(documentLink())
@@ -352,6 +356,7 @@ export function DocumentActionsMenu({
               className={cn(
                 'size-8 shrink-0',
                 surface === 'floating' && 'bg-background/85 rounded-full backdrop-blur-sm',
+                surface === 'toolbar' && 'pointer-coarse:size-11',
               )}
               aria-label={t('actions.label', { name })}
               title={t('actions.menuLabel')}

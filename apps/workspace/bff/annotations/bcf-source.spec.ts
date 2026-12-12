@@ -8,10 +8,13 @@ import type { Document } from '@/lib/db/schema/documents'
 import { makeDocument } from '@/test-utils/db-fixtures'
 
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('@/lib/documents/stored-copy', () => ({ storedFileOf: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({
+  ...(await original<typeof import('@/lib/files/client')>()),
+  files: { bytes: vi.fn() },
+}))
 
 const { getAccessibleDocument } = await import('@/lib/documents/access')
-const { storedFileOf } = await import('@/lib/documents/stored-copy')
+const { FilesRefusal, files } = await import('@/lib/files/client')
 const { bcfBytesOf } = await import('./bcf-source')
 
 const session = { userId: 'user-anna', organizationId: 'org-1', email: 'anna@office.example' } as AuthorizedSession
@@ -19,7 +22,7 @@ const model = { projectId: 'project-1' } satisfies Pick<Document, 'projectId'>
 const MAX = 1024
 
 const bcfDocument = (values: Partial<Document> = {}): Document =>
-  makeDocument({ id: 'bcf-1', projectId: 'project-1', filename: 'Koordination KW49.bcfzip', status: 'stored', fileSize: 3, ...values })
+  makeDocument({ id: 'bcf-1', projectId: 'project-1', filename: 'Koordination KW49.bcfzip', status: 'stored', fileSize: 3, fileId: 'file-bcf-1', ...values })
 
 const reasonOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -30,7 +33,7 @@ const reasonOf = (promise: Promise<unknown>) =>
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(getAccessibleDocument).mockResolvedValue(bcfDocument())
-  vi.mocked(storedFileOf).mockResolvedValue(new File([new Uint8Array([80, 75, 3])], 'Koordination KW49.bcfzip'))
+  vi.mocked(files.bytes).mockResolvedValue(new Response(new Uint8Array([80, 75, 3])))
 })
 
 describe('the BCF file an import brings onto a model', () => {
@@ -39,12 +42,19 @@ describe('the BCF file an import brings onto a model', () => {
 
     expect(getAccessibleDocument).toHaveBeenCalledWith(session, 'bcf-1', 'read')
     expect(read).toEqual({ name: 'Koordination KW49.bcfzip', bytes: new Uint8Array([80, 75, 3]) })
+    expect(files.bytes).toHaveBeenCalledWith('org-1', 'file-bcf-1')
+  })
+
+  it('refuses a document whose file the service no longer holds', async () => {
+    vi.mocked(files.bytes).mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'gone' }))
+
+    expect(await reasonOf(bcfBytesOf(session, model, { sourceDocumentId: 'bcf-1' }, MAX))).toEqual({ status: 422, reason: 'gone' })
   })
 
   it('refuses a document the caller may not read, as not found, before any bytes are read', async () => {
     vi.mocked(getAccessibleDocument).mockRejectedValue(new NotFoundError())
     expect(await reasonOf(bcfBytesOf(session, model, { sourceDocumentId: 'hidden' }, MAX))).toEqual({ status: 404, reason: null })
-    expect(storedFileOf).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -55,12 +65,12 @@ describe('the BCF file an import brings onto a model', () => {
   ] as const)('refuses %s, reading no bytes', async (_label, values, reason) => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(bcfDocument(values))
     expect(await reasonOf(bcfBytesOf(session, model, { sourceDocumentId: 'bcf-1' }, MAX))).toEqual({ status: 422, reason })
-    expect(storedFileOf).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 
   it('refuses a document larger than an upload may be', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(bcfDocument({ fileSize: MAX + 1 }))
     expect(await reasonOf(bcfBytesOf(session, model, { sourceDocumentId: 'bcf-1' }, MAX))).toEqual({ status: 413, reason: null })
-    expect(storedFileOf).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 })

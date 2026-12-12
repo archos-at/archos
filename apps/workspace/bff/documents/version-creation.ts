@@ -1,11 +1,15 @@
 import 'server-only'
 import { ConflictError, ForbiddenError } from '@/lib/api/errors'
+import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
+import { forgetFile } from '@/lib/storage/admission'
 import { getAccessibleDocument } from './access'
+import { internalRead } from './document-reader'
+import { findDocumentInOrg } from './repository'
 import { findDocumentVersionTransition, type DocumentVersionOp, type DocumentVersionOrigin } from './lifecycle-types'
-import { OpenVersionExistsError } from './unique-conflicts'
+import { DocumentDeletedError, OpenVersionExistsError } from './unique-conflicts'
 import { runEffects } from './version-effects'
 import { requireTransitionPermission } from './version-transition-rules'
 import {
@@ -24,8 +28,7 @@ const ORIGIN_BY_OP: Record<CreateVersionInput['op'], DocumentVersionOrigin> = {
 export interface CreateVersionInput {
   document: Document
   op: Extract<DocumentVersionOp, 'upload' | 'file' | 'create'>
-  storageKey: string
-  storageBucket: string | null
+  fileId: string
   contentType: string | null
   fileSize: number | null
   contentHash: string | null
@@ -50,8 +53,7 @@ export async function createDocumentVersion(
     organizationId: session.organizationId,
     documentId: input.document.id,
     projectId: input.document.projectId,
-    storageKey: input.storageKey,
-    storageBucket: input.storageBucket,
+    fileId: input.fileId,
     contentType: input.contentType,
     fileSize: input.fileSize,
     contentHash: input.contentHash,
@@ -77,6 +79,38 @@ export async function createDocumentVersion(
   return version
 }
 
+export type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | 'contentHash'> & {
+  fileId: string
+  originConversationId?: string | null
+}
+
+export async function recordUploadedVersionOrForget(
+  session: AuthorizedSession,
+  documentId: string,
+  request: Request | undefined,
+  stored: UploadedBytes,
+): Promise<DocumentVersion> {
+  const document = await findDocumentInOrg(documentId, session.organizationId, internalRead('just-written'))
+  const version = document
+    ? await createDocumentVersion(session, {
+        document,
+        op: 'upload',
+        fileId: stored.fileId,
+        contentType: stored.contentType,
+        fileSize: stored.fileSize,
+        contentHash: stored.contentHash,
+        originConversationId: stored.originConversationId ?? null,
+        request,
+      }).catch((error: unknown) => {
+        if (error instanceof DocumentDeletedError) return null
+        throw error
+      })
+    : null
+  if (version) return version
+  await forgetFile(session.organizationId, stored.fileId)
+  throw new DocumentDeletedError(documentId)
+}
+
 function openVersionConflict(open: DocumentVersion): ConflictError {
   return new ConflictError('This document already has an open version', {
     versionId: open.id,
@@ -94,8 +128,7 @@ export async function forkDraftVersion(
   if (open) throw openVersionConflict(open)
   const published = await findPublishedVersion(documentId, session.organizationId)
   const source = published ?? {
-    storageKey: document.storageKey,
-    storageBucket: document.storageBucket,
+    fileId: document.fileId,
     contentType: document.contentType,
     fileSize: document.fileSize,
     contentHash: document.contentHash,
@@ -112,8 +145,7 @@ export async function forkDraftVersion(
     projectId: document.projectId,
     state: 'draft',
     origin: 'draft',
-    storageKey: source.storageKey,
-    storageBucket: source.storageBucket,
+    fileId: fileOf(source),
     contentType: source.contentType,
     fileSize: source.fileSize,
     contentHash: source.contentHash,

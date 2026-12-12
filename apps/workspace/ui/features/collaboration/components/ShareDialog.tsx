@@ -42,11 +42,13 @@ import {
   type ShareableResourceType,
   type ShareCandidate,
 } from '@/lib/sharing/types'
+import { cn } from '@/lib/utils'
 import type { SharingFailure, UseSharingResult } from '../hooks/use-sharing'
 import { useShareCandidates } from '../hooks/use-sharing'
 import { conversationLink } from '../lib/share-link'
 import { canLeave, isBlocked, MAX_CANDIDATES, ROLE_OPTIONS, VISIBILITY_RANK } from '../lib/share-rules'
 import { AccessOverview } from './AccessOverview'
+import { SHARE_FIELD } from './share-dialog/share-field'
 import { ShareInviteSection } from './share-dialog/share-invite-section'
 import { ShareLink } from './share-dialog/share-link'
 
@@ -90,6 +92,12 @@ export function ShareDialog({
 
   const [query, setQuery] = useState('')
   const [pending, setPending] = useState<PendingConfirm | null>(null)
+  const [saved, setSaved] = useState<ResourceVisibility | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (!open) setSaved(null)
+  }
 
   const roleLabel = (role: ResourceRole): string => t(`sharing.roles.${role}`)
 
@@ -191,7 +199,14 @@ export function ShareDialog({
       setPending({ kind: 'visibility', next })
       return
     }
-    void sharing.setVisibility(next)
+    void saveVisibility(next)
+  }
+
+  const saveVisibility = async (next: ResourceVisibility): Promise<boolean> => {
+    setSaved(null)
+    const ok = await sharing.setVisibility(next)
+    if (ok) setSaved(next)
+    return ok
   }
 
   const confirmProps = (): {
@@ -229,7 +244,7 @@ export function ShareDialog({
             )}
           </>
         ),
-        onConfirm: () => sharing.setVisibility(pending.next),
+        onConfirm: () => saveVisibility(pending.next),
       }
     }
     if (pending.kind === 'remove') {
@@ -350,7 +365,7 @@ export function ShareDialog({
             </AlertDescription>
           </Alert>
         ) : state ? (
-          <div className="scroll-fade-bottom max-h-[min(72dvh,42rem)] space-y-5 overflow-y-auto pr-1 pb-6 max-sm:max-h-none max-sm:overflow-visible max-sm:pr-0">
+          <div data-testid="share-well" className="scroll-fade-bottom -mr-3 max-h-[min(72dvh,42rem)] space-y-6 overflow-y-auto pr-3 pb-2 max-sm:mr-0 max-sm:max-h-none max-sm:overflow-visible max-sm:pr-0">
             {/* A refused mutation must never look like it worked. */}
             {failure && (
               <Alert
@@ -378,14 +393,14 @@ export function ShareDialog({
             {/* The blanket rule. Owners get the control; everyone else gets the
                 statement (rendered by the overview below). */}
             {canManage && (
-              <section className="space-y-2">
+              <section className="space-y-3">
                 <SectionLabel as="h3">{t('sharing.visibilityHeading')}</SectionLabel>
                 <Select
                   value={state.visibility}
                   disabled={saving}
                   onValueChange={(value) => handleVisibilityChange(value as ResourceVisibility)}
                 >
-                  <SelectTrigger className="w-full" aria-label={t('sharing.visibilityHeading')}>
+                  <SelectTrigger className={cn('w-full', SHARE_FIELD)} aria-label={t('sharing.visibilityHeading')}>
                     <SelectValue>{t(`sharing.visibility.${state.visibility}`)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -404,8 +419,15 @@ export function ShareDialog({
                 </Select>
                 {/* The one-line "who that means" for what is selected right now,
                     visible without opening the select (SH-17). */}
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {t(`sharing.visibility.${state.visibility}Hint`)}
+                <p
+                  aria-live="polite"
+                  className="text-xs leading-relaxed text-muted-foreground"
+                  data-testid="share-visibility-hint"
+                  data-saved={saved === state.visibility ? '' : undefined}
+                >
+                  {saved === state.visibility
+                    ? t(`sharing.visibility.saved.${saved}`)
+                    : t(`sharing.visibility.${state.visibility}Hint`)}
                 </p>
               </section>
             )}
@@ -462,14 +484,7 @@ export function ShareDialog({
           </div>
         ) : null}
 
-        {/* `pt-4`: the scroll well ends flush against this footer, and on a phone
-            the row dissolving at that boundary sat directly on the Close button —
-            which reads as content sliding UNDER a control rather than as a list
-            with more below it. A gap is what makes the two read as separate
-            planes; the fade then says "more below" instead of "something is
-            broken here". Only above, so the footer's own bottom padding (and the
-            dialog's safe-area inset) are untouched. */}
-        <DialogFooter className="pt-4 sm:justify-between">
+        <DialogFooter className="sm:justify-between">
           {/* Leaving needs no ownership (SH-12). An owner may leave too — as long
               as another owner remains; the last-owner invariant is enforced
               server-side, so the button simply isn't offered in that case. */}

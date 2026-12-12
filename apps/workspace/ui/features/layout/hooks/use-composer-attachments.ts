@@ -92,11 +92,8 @@ export function useComposerAttachments({
     isUploading,
     knowledgeLayerAvailable,
   })
-  useChatDropTarget(
-    isAuthenticated
-      ? { attach: attachDropped, refusal: dropRefusal ? t(`inputArea.${dropRefusal}`) : null }
-      : null
-  )
+  const attachRefusal = dropRefusal ? t(`inputArea.${dropRefusal}`) : null
+  useChatDropTarget(isAuthenticated ? { attach: attachDropped, refusal: attachRefusal } : null)
 
   const handlePaste = useCallback(
     (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -117,5 +114,5 @@ export function useComposerAttachments({
       f.status === 'stored'
   ).length
 
-  return { photos, tCapture, handleFilesSelected, handlePaste, attachedFilesCount }
+  return { photos, tCapture, handleFilesSelected, handlePaste, attachedFilesCount, attachRefusal }
 }

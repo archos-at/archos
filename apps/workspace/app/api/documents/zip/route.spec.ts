@@ -11,21 +11,11 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 vi.mock('@/lib/documents/zip-archive/service', () => ({
-  startZipDownload: vi.fn().mockResolvedValue({ jobId: '2b1f7c1e-6d1a-4c55-9b0e-8f7a2a1c3d4e', files: 2, bytes: 20 }),
+  checkZipDownload: vi.fn().mockResolvedValue({ files: 2, bytes: 20, filename: 'Auswahl.zip' }),
 }))
 
-vi.mock('@/lib/documents/zip-archive/plan', async () => {
-  const { ApiError } = await import('@/lib/api/errors')
-  return {
-    ZipRefusedError: class extends ApiError {
-      constructor(reason: string) {
-        super(413, 'ZIP_REFUSED', 'over the cap', { reason, maxFiles: 1000, maxBytes: 1024 ** 3 })
-      }
-    },
-  }
-})
-
-import { startZipDownload } from '@/lib/documents/zip-archive/service'
+import { ApiError } from '@/lib/api/errors'
+import { checkZipDownload } from '@/lib/documents/zip-archive/service'
 import { POST } from './route'
 
 const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -44,16 +34,23 @@ const post = (body: unknown) =>
 describe('POST /api/documents/zip', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('starts the ZIP of a selection as the caller and answers 202 with the job', async () => {
+  it('answers what the ZIP of a selection would hold, as the caller', async () => {
     const res = await post({ scope: 'project', projectId: PROJECT, documentIds: [DOC], name: 'Auswahl' })
-    expect(res.status).toBe(202)
-    expect(await res.json()).toEqual({ jobId: '2b1f7c1e-6d1a-4c55-9b0e-8f7a2a1c3d4e', files: 2, bytes: 20 })
-    expect(startZipDownload).toHaveBeenCalledWith(session, { scope: 'project', projectId: PROJECT, documentIds: [DOC], name: 'Auswahl' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ files: 2, bytes: 20, filename: 'Auswahl.zip' })
+    expect(checkZipDownload).toHaveBeenCalledWith(session, { scope: 'project', projectId: PROJECT, documentIds: [DOC], name: 'Auswahl' })
+  })
+
+  it('names the reason a selection is over the cap', async () => {
+    vi.mocked(checkZipDownload).mockRejectedValueOnce(new ApiError(413, 'ZIP_REFUSED', 'over the cap', { reason: 'too-many-files' }))
+    const res = await post({ scope: 'personal', folderId: DOC })
+    expect(res.status).toBe(413)
+    expect((await res.json()).details).toMatchObject({ reason: 'too-many-files' })
   })
 
   it('refuses a project shelf without its project, and a name that holds a path', async () => {
     expect((await post({ scope: 'project', folderId: DOC })).status).toBe(400)
     expect((await post({ scope: 'personal', documentIds: [DOC], name: '../x' })).status).toBe(400)
-    expect(startZipDownload).not.toHaveBeenCalled()
+    expect(checkZipDownload).not.toHaveBeenCalled()
   })
 })

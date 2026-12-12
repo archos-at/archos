@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A project file's name in the „Zu …“ bar opens it in the Ablage, whether its
+    peek beside the chat is open or closed, and closing it there keeps the chat
+    asking about it. Before, the Ablage showed its grid with the file folded away.

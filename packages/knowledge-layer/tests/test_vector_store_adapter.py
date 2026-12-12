@@ -7,8 +7,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from knowledge_layer import catalog as adapter_module
 from knowledge_layer import embedding as embedding_module
-from knowledge_layer.ingest import adapter as adapter_module
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.search import bm25_text
 from knowledge_layer.vector_store import ChunkRecord
@@ -240,40 +240,6 @@ def test_adapter_never_imports_qdrant_client():
         assert not re.search(r"^\s*(from|import)\s+qdrant_client\b", source, re.MULTILINE), module.name
 
 
-def test_refresh_facts_copies_a_persons_edit_onto_the_points(retriever, monkeypatch):
-    _ingest(retriever, "proj_a", [_row("eins", "a.pdf"), _row("zwei", "b.pdf")])
-    _metadata_rows(
-        monkeypatch, {"a.pdf": {"tags": ["bescheid"], "superseded_by": "neu.pdf", "doc_class": "Baubescheid"}}
-    )
-    writes.refresh_facts("proj_a", ["a.pdf"])
-    store = store_module.get_store()
-    assert store.count("proj_a", {"tags": "bescheid"}) == 1
-    assert store.count("proj_a", {"superseded": True}) == 1
-    assert store.count("proj_a", {"doc_class": "Baubescheid"}) == 1
-
-
-def test_copy_facts_repairs_a_copy_refresh_facts_swallowed_and_counts_the_files(retriever, monkeypatch):
-    _ingest(retriever, "proj_a", [_row("eins", "a.pdf"), _row("zwei", "b.pdf")])
-
-    def metadata_store_down(scope, names=None, *, document_ids=None):
-        raise RuntimeError("metadata store down")
-
-    monkeypatch.setattr("agent.knowledge.get_available_documents", metadata_store_down)
-    writes.refresh_facts("proj_a")  # the edit's copy: logged, never raised
-    with pytest.raises(RuntimeError):
-        writes.copy_facts("proj_a")
-    store = store_module.get_store()
-    assert store.count("proj_a", {"tags": "bescheid"}) == 0
-
-    _metadata_rows(
-        monkeypatch, {"a.pdf": {"tags": ["bescheid"], "superseded_by": "neu.pdf"}, "b.pdf": {"tags": ["plan"]}}
-    )
-    assert writes.copy_facts("proj_a") == 2
-    assert store.count("proj_a", {"tags": "bescheid"}) == 1
-    assert store.count("proj_a", {"superseded": True}) == 1
-    assert store.count("proj_a", {"tags": "plan"}) == 1
-
-
 def test_an_ingest_job_stamps_the_projects_facts_on_its_chunks(retriever):
     facts = {"federal_state": "wien", "building_class": [4], "construction_method": ["holzbau"]}
     _ingest(retriever, "proj_a", [_row("eins", "a.pdf")], project_facts=facts, project_status="closed")
@@ -444,73 +410,6 @@ def metadata_store(tmp_path, monkeypatch):
     factory._document_metadata_store = None
 
 
-def test_refreshing_one_file_reads_only_its_row(retriever, metadata_store, monkeypatch):
-    from agent import knowledge
-    from agent.knowledge import register_summary
-    from agent.knowledge import set_document_tags_by_person
-
-    _ingest(retriever, "proj_a", [_row("eins", "a.pdf"), _row("zwei", "b.pdf")])
-    register_summary("proj_a", "a.pdf", "A")
-    register_summary("proj_a", "b.pdf", "B")
-    monkeypatch.setattr(
-        knowledge, "get_available_documents", lambda scope: pytest.fail("a one-file refresh read the whole scope")
-    )
-
-    assert set_document_tags_by_person("proj_a", "a.pdf", ["bescheid"]) is True
-
-    assert store_module.get_store().count("proj_a", {"tags": "bescheid"}) == 1
-
-
-def test_a_folder_rename_mirrors_in_one_batch_not_one_request_per_file(retriever, metadata_store, monkeypatch):
-    from agent.knowledge import register_summary
-    from agent.knowledge import rewrite_document_folder_paths
-    from agent.knowledge import set_document_folder_path
-
-    names = [f"{index}.pdf" for index in range(5)]
-    _ingest(retriever, "proj_a", [_row(f"Text {name}", name) for name in names])
-    for name in names:
-        register_summary("proj_a", name, f"Summary {name}")
-        set_document_folder_path("proj_a", name, "Brandschutz/Fluchtwege")
-    client = store_module.get_store().client
-    calls = {"set_payload": 0, "batch_update_points": 0, "scroll": 0}
-    for method in calls:
-        real = getattr(client, method)
-
-        def counted(*args, _real=real, _method=method, **kwargs):
-            calls[_method] += 1
-            return _real(*args, **kwargs)
-
-        monkeypatch.setattr(client, method, counted)
-
-    assert rewrite_document_folder_paths("proj_a", "Brandschutz", "Feuer") == 5
-
-    assert calls == {"set_payload": 0, "batch_update_points": 1, "scroll": 0}
-    store = store_module.get_store()
-    assert store.count("proj_a", {"folder_ancestors": "feuer/fluchtwege"}) == 5
-    assert store.count("proj_a", {"folder_ancestors": "brandschutz"}) == 0
-
-
-def test_clearing_a_dokumentart_puts_the_chunks_own_back(retriever, metadata_store):
-    from agent.knowledge import register_summary
-    from agent.knowledge import set_document_doc_class
-
-    _ingest(retriever, "proj_a", [_row("Plan", "plan.pdf", doc_class="einreichplan"), _row("Brief", "brief.pdf")])
-    register_summary("proj_a", "plan.pdf", "P")
-    register_summary("proj_a", "brief.pdf", "B")
-    store = store_module.get_store()
-    set_document_doc_class("proj_a", "plan.pdf", "bescheid")
-    set_document_doc_class("proj_a", "brief.pdf", "korrespondenz")
-    assert store.count("proj_a", {"doc_class": "bescheid"}) == 1
-    assert store.count("proj_a", {"doc_class": "korrespondenz"}) == 1
-
-    set_document_doc_class("proj_a", "plan.pdf", None)
-    set_document_doc_class("proj_a", "brief.pdf", None)
-
-    assert store.count("proj_a", {"doc_class": "einreichplan"}) == 1
-    assert store.count("proj_a", {"doc_class": "bescheid"}) == 0
-    assert store.count("proj_a", {"doc_class": "korrespondenz"}) == 0
-
-
 async def test_a_hit_carries_the_chunks_own_dokumentart(retriever, metadata_store):
     from agent.knowledge import register_summary
     from agent.knowledge import set_document_doc_class
@@ -638,46 +537,6 @@ async def test_grouped_search_runs_the_exact_term_channels(three_projects, monke
     assert sent == [["§ 8"]]
     scope, hits = groups[0]
     assert scope == "proj_b" and "§ 8" in hits[0].content
-
-
-def test_removing_the_newer_revision_makes_the_older_one_findable_again(retriever, metadata_store):
-    from agent.knowledge import link_document_revision
-    from agent.knowledge import register_summary
-    from agent.knowledge import unregister_summary
-
-    _ingest(retriever, "proj_a", [_row("Alte Statik", "alt.pdf"), _row("Neue Statik", "neu.pdf")])
-    register_summary("proj_a", "alt.pdf", "A")
-    register_summary("proj_a", "neu.pdf", "N")
-    link_document_revision("proj_a", "alt.pdf", "neu.pdf")
-    store = store_module.get_store()
-    assert store.count("proj_a", {"superseded": True, "file_name": "alt.pdf"}) == 1
-
-    unregister_summary("proj_a", "neu.pdf")
-    assert store.count("proj_a", {"superseded": True}) == 0
-
-    register_summary("proj_a", "neu.pdf", "N, wieder da")
-    assert store.count("proj_a", {"superseded": True, "file_name": "alt.pdf"}) == 1
-
-
-def test_clearing_many_dokumentarten_restores_them_in_one_batch(retriever, metadata_store, monkeypatch):
-    names = [f"{index}.pdf" for index in range(4)]
-    _ingest(retriever, "proj_a", [_row(f"Plan {name}", name, doc_class="einreichplan") for name in names])
-    store = store_module.get_store()
-    store.set_file_payloads("proj_a", {name: {"doc_class": "bescheid"} for name in names})
-    _metadata_rows(monkeypatch, {name: {} for name in names})
-    calls = {"batch_update_points": 0}
-    real = store.client.batch_update_points
-
-    def counted(*args, **kwargs):
-        calls["batch_update_points"] += 1
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(store.client, "batch_update_points", counted)
-
-    writes.refresh_facts("proj_a", names)
-
-    assert calls["batch_update_points"] == 2  # the facts, then every restore together
-    assert store.count("proj_a", {"doc_class": "einreichplan"}) == 4
 
 
 def test_embed_query_initializes_without_reaching_any_store(monkeypatch):

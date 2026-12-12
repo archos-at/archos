@@ -228,5 +228,18 @@ describe('ChatThinking', () => {
       expect(document.querySelector('[data-derivation-trigger]')).not.toBeInTheDocument()
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
     })
+
+    test('a one-liner that never opens is a plain line, not the grey sheet the Herleitung opens from', () => {
+      render(
+        <ChatThinking
+          steps={foldScene(singleReadScene())}
+          citations={singleReadCitations()}
+          isThinking={false}
+        />
+      )
+      const single = screen.getByTestId('derivation-single')
+      expect(single.className).not.toMatch(/\bbg-muted\b|\bshadow-xs\b|\brounded-surface\b/)
+      expect(single.querySelector('svg.lucide-chevron-down')).toBeNull()
+    })
   })
 })

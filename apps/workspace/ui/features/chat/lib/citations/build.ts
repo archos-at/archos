@@ -9,6 +9,7 @@ import {
   type CitedDocument,
 } from './model'
 import { locatorFromPseudoUrl, parseKbLocator } from './locator'
+import { readingInWords } from './reading-passage'
 
 export interface CitationInputs {
   citations?: CitationSource[]
@@ -40,6 +41,8 @@ const addWireCitations = (
   if (!citations?.length) return
 
   for (const citation of citations) {
+    const passage = citation.snippet?.trim() || citationSnippet(citation)
+    const reading = readingInWords(passage)
     const parsed =
       (citation.citationKey ? parseKbLocator(citation.citationKey) : null) ??
       (citation.content ? parseKbLocator(citation.content) : null) ??
@@ -78,7 +81,8 @@ const addWireCitations = (
         score: citation.score,
         number: citation.number,
         isCited: citation.isCited !== false,
-        snippet: citation.snippet?.trim() || citationSnippet(citation),
+        snippet: reading ?? passage,
+        ...(reading !== undefined ? { reading: true } : {}),
         citationKey: citation.citationKey,
         regions: citation.regions,
       },

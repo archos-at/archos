@@ -42,8 +42,7 @@ describe.skipIf(!url)('photos on annotations against Postgres', () => {
         organizationId: ORG,
         documentId: ids.plan,
         addedBy,
-        bucket: 'grid-documents',
-        storageKey: `org/${ORG}/annotation-photos/${ids.plan}/${id}.jpg`,
+        fileId: randomUUID(),
         contentType: 'image/jpeg',
         bytes: 2048,
         scan,
@@ -71,8 +70,8 @@ describe.skipIf(!url)('photos on annotations against Postgres', () => {
                      VALUES (${ORG}, 'Photos', ${ANNA}, ${`c_${randomUUID()}`}) RETURNING id`)
     ).then(first)
     ids.plan = await as(ORG, () =>
-      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_type)
-                     VALUES (${ORG}, ${ANNA}, 'Ground floor.pdf', ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${ids.project}::uuid, 'application/pdf') RETURNING id`)
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+                     VALUES (${ORG}, ${ANNA}, 'Ground floor.pdf', gen_random_uuid(), 'c', 'completed', 'project', ${ids.project}::uuid, 'application/pdf') RETURNING id`)
     ).then(first)
     ids.annotation = await as(ORG, () =>
       db.execute(sql`INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by, shared_with)
@@ -117,10 +116,34 @@ describe.skipIf(!url)('photos on annotations against Postgres', () => {
     await expect(draft(LENA, 'clean')).resolves.toMatchObject({ addedBy: LENA, scan: 'clean' })
   })
 
+  it('lists the files of a document’s photos and their small copies, for whoever deletes the document', async () => {
+    const { blobsKeptWithDocument } = await import('@/lib/files/kept-with-document')
+    const photo = await repo.insertDraftPhoto(
+      {
+        organizationId: ORG,
+        documentId: ids.plan,
+        addedBy: 'user_annphoto_kept',
+        fileId: randomUUID(),
+        thumbnailFileId: randomUUID(),
+        thumbnailContentType: 'image/jpeg',
+        thumbnailBytes: 1,
+        contentType: 'image/png',
+        bytes: 1,
+        scan: 'not_required',
+      },
+      12
+    )
+
+    const kept = await blobsKeptWithDocument(ORG, ids.plan)
+
+    expect(kept).toEqual(expect.arrayContaining([photo.fileId, photo.thumbnailFileId]))
+    expect(await blobsKeptWithDocument('org_annphoto_other', ids.plan)).toEqual([])
+  })
+
   it('stops at the most drafts one person may hold on a document', async () => {
     const few = (addedBy: string) =>
       repo.insertDraftPhoto(
-        { organizationId: ORG, documentId: ids.plan, addedBy, bucket: 'b', storageKey: `k/${randomUUID()}`, contentType: 'image/png', bytes: 1, scan: 'not_required' },
+        { organizationId: ORG, documentId: ids.plan, addedBy, fileId: randomUUID(), contentType: 'image/png', bytes: 1, scan: 'not_required' },
         1
       )
     await few('user_annphoto_jakob')
@@ -130,11 +153,11 @@ describe.skipIf(!url)('photos on annotations against Postgres', () => {
 
   it('clears only the drafts their adder left before the cut-off', async () => {
     const left = await repo.insertDraftPhoto(
-      { organizationId: ORG, documentId: ids.plan, addedBy: 'user_annphoto_paul', bucket: 'b', storageKey: `k/${randomUUID()}`, contentType: 'image/jpeg', bytes: 1, scan: 'not_required', addedAt: new Date(Date.now() - 2 * 86_400_000) },
+      { organizationId: ORG, documentId: ids.plan, addedBy: 'user_annphoto_paul', fileId: randomUUID(), contentType: 'image/jpeg', bytes: 1, scan: 'not_required', addedAt: new Date(Date.now() - 2 * 86_400_000) },
       12
     )
     const fresh = await repo.insertDraftPhoto(
-      { organizationId: ORG, documentId: ids.plan, addedBy: 'user_annphoto_paul', bucket: 'b', storageKey: `k/${randomUUID()}`, contentType: 'image/jpeg', bytes: 1, scan: 'not_required' },
+      { organizationId: ORG, documentId: ids.plan, addedBy: 'user_annphoto_paul', fileId: randomUUID(), contentType: 'image/jpeg', bytes: 1, scan: 'not_required' },
       12
     )
 

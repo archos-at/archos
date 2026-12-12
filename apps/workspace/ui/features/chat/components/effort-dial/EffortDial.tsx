@@ -3,11 +3,14 @@
 import {
   type CSSProperties,
   type FC,
+  type Ref,
   type RefObject,
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -28,7 +31,7 @@ import {
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -83,19 +86,27 @@ export function resetEffortDialDefaultRequest(): void {
   orgDefaultRequest = null
 }
 
+export interface EffortDialHandle {
+  openFrom: (anchor: HTMLElement) => void
+}
+
 interface EffortDialProps {
+  ref?: Ref<EffortDialHandle>
   conversationId: string | null | undefined
   disabled?: boolean
   hidden?: boolean
   focusOnHide?: RefObject<HTMLElement | null>
+  onMenuEntry?: (entry: string | null) => void
   className?: string
 }
 
 export const EffortDial: FC<EffortDialProps> = ({
+  ref,
   conversationId,
   disabled = false,
   hidden = false,
   focusOnHide,
+  onMenuEntry,
   className,
 }) => {
   const t = useTranslations(chatCopy)
@@ -111,9 +122,48 @@ export const EffortDial: FC<EffortDialProps> = ({
   const label = t(`effortDial.levels.${effort}`)
   const isMaximum = effort === MAXIMUM
   const [open, setOpen] = useState(false)
+  const [openedFrom, setOpenedFrom] = useState<{ anchor: HTMLElement } | null>(null)
+  const anchorRef = useMemo(() => openedFrom && { current: openedFrom.anchor }, [openedFrom])
+  useEffect(() => {
+    if (openedFrom) setOpen(true)
+  }, [openedFrom])
 
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  useImperativeHandle(
+    ref,
+    () => ({
+      openFrom: (anchor) => {
+        resetSide()
+        setOpenedFrom({ anchor })
+      },
+    }),
+    [resetSide]
+  )
+
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const [outOfRow, setOutOfRow] = useState(false)
+  const placeTrigger = useCallback((node: HTMLButtonElement | null) => {
+    triggerRef.current = node
+    if (!node) return
+    const measure = () => setOutOfRow(getComputedStyle(node).display === 'none')
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    if (node.parentElement) observer.observe(node.parentElement)
+    return () => {
+      observer.disconnect()
+      if (triggerRef.current === node) triggerRef.current = null
+    }
+  }, [])
+  useEffect(() => {
+    setOpen(false)
+  }, [outOfRow])
+  const menuEntry = outOfRow && !hidden ? t('effortDial.trigger', { level: label }) : null
+  useEffect(() => {
+    onMenuEntry?.(menuEntry)
+  }, [menuEntry, onMenuEntry])
+
   const contentRef = useRef<HTMLDivElement | null>(null)
+  const sliderRef = useRef<HTMLInputElement | null>(null)
   useLayoutEffect(() => {
     if (!hidden) return
     const focused = document.activeElement
@@ -142,9 +192,10 @@ export const EffortDial: FC<EffortDialProps> = ({
         setOpen(next)
       }}
     >
+      {anchorRef && <PopoverAnchor virtualRef={anchorRef} />}
       <PopoverTrigger asChild>
         <Button
-          ref={triggerRef}
+          ref={placeTrigger}
           variant="ghost"
           size="sm"
           data-testid="effort-dial-trigger"
@@ -185,8 +236,18 @@ export const EffortDial: FC<EffortDialProps> = ({
         collisionPadding={isMaximum ? 0 : { top: WARNING_ROOM, bottom: WARNING_ROOM }}
         className="group/effort flex w-72 flex-col p-4"
         data-testid="effort-dial"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          sliderRef.current?.focus({ preventScroll: true })
+        }}
         onCloseAutoFocus={(event) => {
           if (hidden) event.preventDefault()
+          if (!openedFrom) return
+          event.preventDefault()
+          setOpenedFrom(null)
+          setOpen(false)
+          const focusLost = !document.activeElement || document.activeElement === document.body
+          if (!hidden && focusLost) openedFrom.anchor.focus()
         }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -235,6 +296,7 @@ export const EffortDial: FC<EffortDialProps> = ({
           <span>{t('effortDial.smarter')}</span>
         </div>
         <EffortSlider
+          ref={sliderRef}
           label={t('effortDial.title')}
           index={index}
           valueText={label}
@@ -246,6 +308,7 @@ export const EffortDial: FC<EffortDialProps> = ({
 }
 
 interface EffortSliderProps {
+  ref?: Ref<HTMLInputElement>
   label: string
   index: number
   valueText: string
@@ -290,7 +353,7 @@ const Stop: FC<{ position: MotionValue<number>; at: number }> = ({ position, at 
   )
 }
 
-const EffortSlider: FC<EffortSliderProps> = ({ label, index, valueText, onChoose }) => {
+const EffortSlider: FC<EffortSliderProps> = ({ ref, label, index, valueText, onChoose }) => {
   const sliderId = useId()
   const reducedMotion = useReducedMotionConfig()
   const share = index / (CHAT_EFFORTS.length - 1)
@@ -350,6 +413,7 @@ const EffortSlider: FC<EffortSliderProps> = ({ label, index, valueText, onChoose
         {label}
       </label>
       <input
+        ref={ref}
         id={sliderId}
         type="range"
         data-testid="effort-dial-slider"

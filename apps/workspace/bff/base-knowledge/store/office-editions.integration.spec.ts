@@ -57,8 +57,8 @@ describe.skipIf(!url)('a newer edition of an office standard against Postgres', 
   async function newDocument(): Promise<string> {
     const [row] = await withTenant({ organizationId: ORG, userId: null }, () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope)
-        VALUES (${ORG}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, ${`k/${randomUUID()}`}, ${`archiv_${ORG}`}, 'completed', 'office_shelf')
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope)
+        VALUES (${ORG}, 'user_bk', ${`norm-${randomUUID()}.pdf`}, gen_random_uuid(), ${`archiv_${ORG}`}, 'completed', 'office_shelf')
         RETURNING id`),
     )
     return String(row.id)

@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { callsTo, importsOf, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
 
 const ADMISSION = 'bff/storage/admission.ts'
-const SERVICE = 'bff/storage/service.ts'
+const ROW_WRITERS = ['bff/documents/repository/mutations.ts', 'bff/documents/repository.ts']
 const ADMITTING_PATH = '@/lib/storage/admission'
+const ADMITTING = ['admitDocument', 'admitOrForget']
 
 const modules = productionSources()
   .filter((path) => !path.startsWith('app/dev/'))
@@ -39,21 +40,22 @@ describe('every path that can create a machine-authored row', () => {
     const inserters = modules
       .filter(({ source }) => callsTo(source, 'insert').some((call) => takesIdentifier(call, 'documents')))
       .map(({ path }) => path)
-    expect(inserters).toEqual(['bff/storage/repository.ts'])
+    expect(inserters).toEqual(['bff/documents/repository/mutations.ts'])
   })
 
-  it('names the admitting function only in the admission path', () => {
+  it('names the function that writes the row only in the admission path', () => {
     const direct = modules
-      .filter(({ path }) => path !== ADMISSION && path !== SERVICE)
-      .filter(({ source }) =>
-        nodesOf(source, ts.isIdentifier).some((identifier) => identifier.text === 'admitDocumentWithinQuota'),
-      )
+      .filter(({ path }) => path !== ADMISSION && !ROW_WRITERS.includes(path))
+      .filter(({ source }) => nodesOf(source, ts.isIdentifier).some((identifier) => identifier.text === 'insertDocument'))
       .map(({ path }) => path)
     expect(direct).toEqual([])
   })
 
-  it('has exactly three callers of the admitting path, and only this one authors a row', () => {
-    const admitters = importersOf(ADMITTING_PATH)
+  it('has exactly three modules that admit a row, and only this one authors it', () => {
+    const admitters = importersOf(ADMITTING_PATH).filter((path) => {
+      const { source } = modules.find((module) => module.path === path)!
+      return ADMITTING.some((name) => callsTo(source, name).length > 0)
+    })
     expect(admitters).toEqual([
       'bff/documents/generated.ts',
       'bff/documents/shelf-upload.ts',
@@ -63,7 +65,7 @@ describe('every path that can create a machine-authored row', () => {
     const authoring = modules
       .filter(({ path, source }) =>
         admitters.includes(path) &&
-        callsTo(source, 'admitOrDiscard').some((call) => mentions(call, 'authoredBy')),
+        ADMITTING.some((name) => callsTo(source, name).some((call) => mentions(call, 'authoredBy'))),
       )
       .map(({ path }) => path)
     expect(authoring).toEqual(['bff/documents/generated.ts'])

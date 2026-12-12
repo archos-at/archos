@@ -40,13 +40,11 @@ vi.mock('@/lib/annotations/set-aside-repository', () => ({ listSetAsideFindings:
 vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn(async () => ({ kind: 'person' })) }))
 vi.mock('@/lib/annotations/carry-place', () => ({ placeOnNewer: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/plan-checks/repository', () => ({ noteNotRaisedOnRunningChecks: vi.fn(async () => undefined) }))
 
 import { ForbiddenError } from '@/lib/api/errors'
 import { listSetAsideFindings, type SetAsideRow } from '@/lib/annotations/set-aside-repository'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { placeOnNewer } from '@/lib/annotations/carry-place'
-import { noteNotRaisedOnRunningChecks } from '@/lib/plan-checks/repository'
 import { createAnnotationBatch } from '@/lib/annotations/client'
 import { onMarksSet } from '@/lib/annotations/attention'
 import {
@@ -249,17 +247,6 @@ describe('a finding set aside earlier is not raised again', () => {
       }),
     ])
     expect(listSetAsideFindings).toHaveBeenCalledWith('org_1', ['doc_1'], ['deviation'])
-    expect(noteNotRaisedOnRunningChecks).toHaveBeenCalledWith('org_1', 'doc_1', ['ann_set_aside'])
-    expect(vi.mocked(noteNotRaisedOnRunningChecks).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(insertDocumentAnnotations).mock.invocationCallOrder[0]
-    )
-  })
-
-  it('notes the held-back finding on the running checks before it answers, and fails rather than lose the note', async () => {
-    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({})])
-    vi.mocked(noteNotRaisedOnRunningChecks).mockRejectedValueOnce(new Error('connection reset'))
-    await expect(createAnnotationBatch('doc_1', DOORS, { run })).rejects.toMatchObject({ status: 500 })
-    expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 
   it('raises it when the subject differs: another room in the same place is another finding', async () => {
@@ -272,7 +259,7 @@ describe('a finding set aside earlier is not raised again', () => {
     expect(vi.mocked(insertDocumentAnnotations).mock.calls[0][0].marks).toHaveLength(2)
   })
 
-  it('holds back a room-schedule deviation with the same room number written another way', async () => {
+  it('holds back a deviation about the same room with its number written another way', async () => {
     vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({ findingSubject: 'Raum 1.04' })])
     const { notRaised } = await createAnnotationBatch(
       'doc_1',

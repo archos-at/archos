@@ -28,16 +28,15 @@ async function eraseDroppedMail(mail: InboundMailRow): Promise<void> {
     id: mail.id,
     kind: 'mail',
     organizationId: mail.organizationId,
-    stagingBucket: mail.stagingBucket,
-    storageKey: null,
-    readKey: mail.readStorageKey,
-    rawKey: mail.rawStorageKey,
-    keys: [mail.readStorageKey, mail.rawStorageKey].filter((key): key is string => key !== null),
+    fileId: null,
+    readFile: mail.readFileId,
+    rawFile: mail.rawFileId,
+    files: [mail.readFileId, mail.rawFileId].filter((id): id is string => id !== null),
   }
-  if (erasure.keys.length === 0) return
+  if (erasure.files.length === 0) return
   const now = new Date()
   if (!(await takeReleasedErasure(erasure, now))) return
-  const kept = await eraseStagedObjects(mail.stagingBucket, erasure.keys).catch(() => erasure.keys)
+  const kept = await eraseStagedObjects(mail.organizationId, erasure.files).catch(() => erasure.files)
   if (kept.length === 0) return
   await returnReleasedErasure(erasure, kept, now)
   console.warn(`[inbound-mail] the dropped mail ${mail.id} kept ${kept.length} staged object(s); the released-erasure sweep tries again`)

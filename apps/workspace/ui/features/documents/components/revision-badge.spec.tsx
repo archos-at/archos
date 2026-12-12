@@ -13,7 +13,7 @@ const doc = (revision: RevisionLinks | null): FileItem =>
     displayName: null,
     fileSize: 1,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     errorMessage: null,

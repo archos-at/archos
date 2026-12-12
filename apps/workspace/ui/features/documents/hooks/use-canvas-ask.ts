@@ -6,12 +6,10 @@ import { canvasChatSender, canvasChatSteerer } from '@/features/chat/lib/canvas-
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { useChatStore } from '@/features/chat/store'
 import { runningTurnIn } from '@/features/chat/stores/messages-store'
-import { useTranslations } from '@/i18n'
-import { filesCopy } from '@/i18n/namespaces/files'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { documentThread } from '@/lib/annotations/client'
-import { regionAround } from '@/lib/annotations/types'
+import { regionAround } from '@/lib/annotations/region'
 import {
   CanvasTurnError,
   createCanvasTurnClient,
@@ -20,6 +18,7 @@ import {
   type CanvasTurnClient,
   type CanvasTurnClientOptions,
 } from '../lib/canvas-turn-client'
+import { conversationHref as documentConversationHref } from '../lib/conversation-href'
 
 export interface CanvasAskRegion {
   page: number
@@ -84,6 +83,7 @@ export interface UseCanvasAskOptions {
   enabled: boolean
   projectId?: string | null
   fileName?: string | null
+  shownName?: string | null
   versionId?: string | null
   versionState?: DocumentVersionState | null
   shelf?: CanvasQuestion['shelf']
@@ -93,10 +93,7 @@ export interface UseCanvasAskOptions {
   resolveThread?: (documentId: string, title: string) => Promise<string>
 }
 
-export const canvasConversationHref = (conversationId: string, projectId?: string | null): string =>
-  projectId
-    ? `/app/projects/${encodeURIComponent(projectId)}/chat?session=${encodeURIComponent(conversationId)}`
-    : `/app/chat?session=${encodeURIComponent(conversationId)}`
+export { conversationHref as canvasConversationHref } from '../lib/conversation-href'
 
 export const askRegionOf = (place: {
   page: number
@@ -137,7 +134,6 @@ const blankAsk = (id: string): CanvasAsk => ({
 })
 
 export function useCanvasAsk(options: UseCanvasAskOptions) {
-  const t = useTranslations(filesCopy)
   const { documentId, enabled, projectId } = options
   const [asks, setAsksState] = useState<CanvasAsk[]>([])
   const [openId, setOpenIdState] = useState<string | null>(null)
@@ -147,11 +143,8 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
   const asksRef = useRef<CanvasAsk[]>([])
   const openRef = useRef<string | null>(null)
   const latest = useRef(options)
-  const title = t('review.piloti.conversationTitle', { name: options.fileName ?? '' })
-  const titleRef = useRef(title)
   useEffect(() => {
     latest.current = options
-    titleRef.current = title
   })
 
   const setAsks = useCallback((update: (current: CanvasAsk[]) => CanvasAsk[]) => {
@@ -204,9 +197,10 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
   const clientFor = useCallback((): Promise<CanvasTurnClient> => {
     if (client.current) return Promise.resolve(client.current)
     const current = latest.current
+    const title = current.shownName ?? current.fileName ?? ''
     const resolveThread =
       current.resolveThread ?? ((documentId: string, title: string) => documentThread(documentId, { title }))
-    clientPending.current ??= resolveThread(current.documentId, titleRef.current)
+    clientPending.current ??= resolveThread(current.documentId, title)
       .then((id) => {
         if (latest.current.documentId !== current.documentId) throw new CanvasTurnError('closed')
         client.current ??= (current.createClient ?? createCanvasTurnClient)({
@@ -214,7 +208,7 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
           conversationExists: true,
           projectId: current.projectId,
           documentId: current.documentId,
-          title: titleRef.current,
+          title,
           refreshAuth: current.refreshAuth,
           onTurn,
           onConversation: () => setConversationId(id),
@@ -410,7 +404,7 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
     [ask]
   )
 
-  const conversationHref = conversationId ? canvasConversationHref(conversationId, projectId) : null
+  const conversationHref = conversationId ? documentConversationHref(conversationId, projectId) : null
 
   return useMemo(
     () => ({

@@ -23,7 +23,7 @@ const UNION_TYPES = [...discriminatedOptions(answerCardSchema).keys()]
   .sort()
 
 const REGENERATE =
-  'Run `uv run python scripts/generate_card_schema.py` (repo root) and then ' +
+  'Run `.venv/bin/python scripts/generate_card_schema.py` (repo root) and then ' +
   '`npm run generate:cards` (apps/workspace), and commit both results.'
 
 describe('the card union covers the canonical catalog', () => {

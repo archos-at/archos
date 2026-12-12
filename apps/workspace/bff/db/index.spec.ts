@@ -30,6 +30,7 @@ const driver = vi.hoisted(() => {
 
 vi.mock('postgres', () => ({ default: driver.postgres }))
 
+import { databaseUnavailableCode } from './errors'
 import { closeDb, contextStatement, createDb, resolveDbPoolMax } from './index'
 import { withPlatformAccess, withTenant } from './tenant-context'
 
@@ -174,5 +175,23 @@ describe('the BFF client behind a transaction pooler', () => {
     for (const transaction of driver.calls.transactions) {
       expect(transaction[0]).toContain("SET LOCAL statement_timeout = '30000'")
     }
+  })
+
+  it('names a transaction that never began as the database, and a fetch failure inside one as not', async () => {
+    const db = createDb()
+    const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
+    driver.client.begin.mockRejectedValueOnce(refused)
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }) })
+
+    const never = await withTenant({ organizationId: 'org_01H', userId: null }, () => db.$client.begin(async () => undefined)).catch((error: unknown) => error)
+    const inside = await withTenant({ organizationId: 'org_01H', userId: null }, () =>
+      db.$client.begin(async () => {
+        throw fetchFailed
+      })
+    ).catch((error: unknown) => error)
+
+    expect(databaseUnavailableCode(never)).toBe('ECONNREFUSED')
+    expect(inside).toBe(fetchFailed)
+    expect(databaseUnavailableCode(inside)).toBeUndefined()
   })
 })

@@ -17,21 +17,27 @@ describe('marking on a touch screen', () => {
     fireEvent.pointerUp(capture, { clientX: to[0], clientY: to[1], pointerId, pointerType })
   }
 
-  it('sets a point on release, and nothing for a press that travelled: that was a pan', async () => {
+  it('sets a point on release, and frames the place a press travelled over', async () => {
     serve([])
     render(<Harness transport={scriptedRoom().transport} />)
     await screen.findByTestId('review-empty')
     await userEvent.click(screen.getByRole('button', { name: 'point tool' }))
     const capture = captureSurface()
 
-    fireEvent.pointerDown(capture, { button: 0, clientX: 80, clientY: 120, pointerId: 1 })
-    expect(screen.queryByTestId('review-draft')).toBeNull()
-    fireEvent.pointerMove(capture, { clientX: 260, clientY: 300, pointerId: 1 })
-    fireEvent.pointerUp(capture, { clientX: 260, clientY: 300, pointerId: 1 })
-    expect(screen.queryByTestId('review-draft')).toBeNull()
-
     press(capture, 1, [80, 120], [83, 121])
     expect(await screen.findByTestId('review-draft')).toBeInTheDocument()
+    expect(screen.queryByTestId('review-draft-region')).toBeNull()
+  })
+
+  it('takes a drag with „Anmerkung" in hand for a frame, as a touch screen sets one (decision 8)', async () => {
+    serve([])
+    render(<Harness transport={scriptedRoom().transport} />)
+    await screen.findByTestId('review-empty')
+    await userEvent.click(screen.getByRole('button', { name: 'point tool' }))
+    press(captureSurface(), 1, [80, 120], [260, 300], 'touch')
+
+    expect(await screen.findByTestId('review-draft')).toBeInTheDocument()
+    expect(screen.getByTestId('review-draft-region')).toBeInTheDocument()
   })
 
   it('gives the page back to two fingers: a second finger cancels the box being drawn', async () => {

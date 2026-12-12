@@ -188,7 +188,7 @@ class TestOneListOfNames:
         constants = set(re.findall(r"""_SCORE_NAME = ['"]([a-z-]+)['"]""", source))
         literals = set(
             re.findall(
-                r"""['"](user-feedback[a-z-]*|piloti-decision|revision-notice|document-check|diagram-filed)['"]""",
+                r"""['"](user-feedback[a-z-]*|piloti-decision|diagram-filed)['"]""",
                 source,
             )
         )

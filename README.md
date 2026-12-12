@@ -47,10 +47,10 @@ The building-law corpus starts empty. Put the OIB PDFs in `data/oib` (run
 ADMIN_TOKEN=... uv run python scripts/upload_oib_corpus.py data/oib
 ```
 
-Each upload queues its own ingestion. Follow it in the logs:
+Each upload is declared to the file service, which reads it. Follow it in the logs:
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env logs -f ingest-worker
+docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env logs -f files
 ```
 
 Auth needs the `WORKOS_*` values in `deploy/.env` (see

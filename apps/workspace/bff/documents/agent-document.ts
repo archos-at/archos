@@ -1,6 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
+import { fileOf } from './file-of'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
@@ -9,7 +10,7 @@ import { contentDigest } from './content-digest'
 import { fileGeneratedDocument, type FiledGeneratedDocument } from './generated'
 import { AGENT_REFUSAL_LOCALE, type FilingRelease } from '@/lib/conversations/restricted-egress'
 import type { Locale } from '@/i18n/config'
-import { createDocumentVersion } from './lifecycle'
+import { createDocumentVersion } from './version-creation'
 import { findDocumentInOrg } from './repository'
 import { internalRead } from '@/lib/documents/document-reader'
 import { findOpenVersion, findPublishedVersion } from './version-repository'
@@ -95,8 +96,7 @@ export async function recordGeneratedDraft(
   const version = await createDocumentVersion(input.session, {
     document,
     op: input.op,
-    storageKey: document.storageKey,
-    storageBucket: document.storageBucket,
+    fileId: fileOf(document),
     contentType: document.contentType,
     fileSize: document.fileSize,
     contentHash: document.contentHash ?? fallbackHash,

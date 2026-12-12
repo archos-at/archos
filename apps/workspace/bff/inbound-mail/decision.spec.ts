@@ -342,7 +342,7 @@ describe('C2: each rule, failing alone', () => {
   })
 
   it('refuses the text of a mail nobody could read, and masking a text with nothing to mask', () => {
-    const unread = heldMail({ readStorageKey: null })
+    const unread = heldMail({ readFileId: null })
     expect(codeOf(() => plan(unread, decision(unread)))).toBe('unreadable')
     const mail = heldMail()
     expect(codeOf(() => plan(mail, decision(mail, { message: { partId: TEXT_PART_ID, text: 'masked', thread: { action: 'append', mailThreadId: THREAD_ID } } })))).toBe(

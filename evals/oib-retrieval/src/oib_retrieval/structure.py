@@ -21,16 +21,15 @@ _DOT_LEADER_RE = re.compile(r"\.{4,}")
 
 
 def _normalise(text: str) -> str:
-    from knowledge_layer.ingest import _dehyphenate
-
     from agent.common.german_text import fold
     from agent.common.german_text import tokenize
+    from oib_retrieval.chunking.clause_chunking import _dehyphenate
 
     return " " + " ".join(tokenize(fold(_dehyphenate(text)))) + " "
 
 
 def _content_lines(pages: list[dict[str, Any]]) -> list[tuple[int, str]]:
-    from knowledge_layer.ingest import _is_furniture
+    from oib_retrieval.chunking.clause_chunking import _is_furniture
 
     collected: list[tuple[int, str]] = []
     for page in pages:
@@ -42,7 +41,7 @@ def _content_lines(pages: list[dict[str, Any]]) -> list[tuple[int, str]]:
 
 
 def _body_end(lines: list[tuple[int, str]]) -> int:
-    from knowledge_layer.ingest import _END_OF_BODY_RE
+    from oib_retrieval.chunking.clause_chunking import _END_OF_BODY_RE
 
     for position, (_page, line) in enumerate(lines):
         if _END_OF_BODY_RE.match(line):

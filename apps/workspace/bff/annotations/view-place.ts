@@ -70,11 +70,10 @@ export async function placeMarkViews(
   )
 }
 
-export const modelSourceOf = (session: AuthorizedSession, doc: Document, modelId: string): ModelSourceRef => ({
+export const modelSourceOf = (session: AuthorizedSession, doc: Pick<Document, 'fileId'>, modelId: string): ModelSourceRef => ({
   modelId,
   organizationId: session.organizationId,
-  storageKey: doc.storageKey,
-  storageBucket: doc.storageBucket,
+  fileId: doc.fileId,
 })
 
 /** Null when the model has no shape to frame the view on. */

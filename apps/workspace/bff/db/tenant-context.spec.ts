@@ -238,7 +238,7 @@ describe('the person of a tenant context, and the system reader (ADR-0193)', () 
     expect(forAPerson).toEqual({ kind: 'tenant', organizationId: 'org_1', userId: 'user_1' })
   })
 
-  it('acts as the system reader in place of the person when the caller says so, after it authorized them (0308)', async () => {
+  it('acts as the system reader in place of the person when the caller says so, after it authorized them (0322)', async () => {
     const inPlace = await withTenant({ organizationId: 'org_1', userId: 'user_1' }, () =>
       withSystemReaderInsteadOfPerson('org_1', 'collaboration-cleanup', () => withTenant({ organizationId: 'org_1' }, () => getTenantContext()))
     )

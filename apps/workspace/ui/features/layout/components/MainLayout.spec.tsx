@@ -47,6 +47,7 @@ vi.mock('@/features/chat', () => ({
   NoSourcesBanner: () => <div data-testid="no-sources-banner">No Sources Banner</div>,
   ChatUsageNotice: ({ isAuthenticated }: { isAuthenticated?: boolean }) =>
     isAuthenticated ? <div data-testid="usage-notice-slot" /> : null,
+  useCatchUpOnReturn: vi.fn(),
 }))
 vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
@@ -260,6 +261,12 @@ describe('MainLayout', () => {
     expect(screen.getByTestId(`session-item-${shown}`)).toBeInTheDocument()
     expect(screen.queryByTestId(`session-item-${hidden}`)).not.toBeInTheDocument()
     route.pathname = '/'
+  })
+
+  test('the chat column is the container `chat`, so its header folds by the column and not by the screen', () => {
+    render(<MainLayout isAuthenticated={true} />)
+
+    expect(screen.getByTestId('chat-drop-zone')).toHaveClass('@container-size/chat')
   })
 
   test('keeps full width while a file is peeked — the split already made the room', () => {

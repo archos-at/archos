@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { composeMinutes } from '@/lib/review-meetings/minutes'
 import { ALL_CONTENTS, type MeetingView, type MinutesContent, type MinutesItem } from '@/lib/review-meetings/wire'
@@ -178,6 +178,14 @@ describe('MinutesPaper (v12, v12-print)', () => {
     )
     expect(screen.getAllByTestId('minutes-pin').map((pin) => pin.textContent)).toEqual(['11', '12', '18'])
     expect(screen.queryByTestId('minutes-left-out')).toBeNull()
+  })
+
+  it('leaves the sheet out when its thumbnail does not load', () => {
+    render(<MinutesPaper content={composeMinutes(MINUTES, 'office')} sheetImageUrl="/api/documents/doc-1/image?v=thumb" />)
+    const sheet = screen.getByRole('figure')
+    fireEvent.error(within(sheet).getByRole('presentation', { hidden: true }))
+
+    expect(screen.queryByRole('figure')).toBeNull()
   })
 
   it('prints the external copy with no office-only entry, and says how many it left out', () => {

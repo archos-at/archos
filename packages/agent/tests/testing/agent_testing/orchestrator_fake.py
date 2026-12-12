@@ -186,25 +186,7 @@ class FakeContext:
 def install_for(monkeypatch) -> FakeHatchet:
     import base64
 
-    from agent.knowledge import ingest_workflow
-
     monkeypatch.setenv("JOB_PAYLOAD_KEK", base64.b64encode(b"k" * 32).decode())
     fake = FakeHatchet()
     monkeypatch.setattr(orchestrator_client, "_client", fake)
-    monkeypatch.setattr(ingest_workflow, "_declared", None)
     return fake
-
-
-def waiting_runs() -> list[FakeRun]:
-    fake = orchestrator_client.client()
-    gone = {*getattr(fake, "taken", set()), *fake.runs.cancelled}
-    return [run for run in fake.workflow_runs if run.workflow_run_id not in gone]
-
-
-def take_run(job_id: str | None = None) -> FakeRun | None:
-    runs = [run for run in waiting_runs() if job_id is None or run.input.job_id == job_id]
-    if not runs:
-        return None
-    fake = orchestrator_client.client()
-    fake.taken = {*getattr(fake, "taken", set()), runs[0].workflow_run_id}
-    return runs[0]

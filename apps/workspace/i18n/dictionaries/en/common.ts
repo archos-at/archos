@@ -124,10 +124,12 @@ export const common = {
     recommended: 'recommended',
     excerptSource: 'Source',
     energyClass: 'Energy efficiency class {rating}',
+    placeLetter: 'Place {letter}, drawn on the page',
+    placeLetterOpen: 'Show place {letter} in the document',
     details: 'Details',
     figureLimit: 'Limit',
     caseNotApplies: 'does not apply',
-    caseOverruled: 'The answer wrote „{word}"; by the project profile this case does not apply.',
+    caseOverruled: 'The answer wrote “{word}”; by the project profile this case does not apply.',
     project: {
       missing: 'missing · add',
       assumed: 'Assumption',

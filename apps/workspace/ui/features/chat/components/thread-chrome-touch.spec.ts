@@ -133,6 +133,6 @@ describe('thread chrome on a phone', () => {
     expect(button).not.toBeNull()
     expect([...button.classList]).toEqual(expect.arrayContaining(['size-9', 'touch-target']))
     expect([...button.classList]).not.toContain('pointer-coarse:size-11')
-    expect(container.querySelector('[data-testid="chat-scroll-to-latest-dock"]')).toHaveClass('max-sm:bottom-[calc(var(--composer-h,11rem)+0.25rem)]')
+    expect(container.querySelector('[data-testid="chat-scroll-to-latest-dock"]')).toHaveClass('bottom-[var(--composer-h,11rem)]', 'max-sm:pb-1')
   })
 })

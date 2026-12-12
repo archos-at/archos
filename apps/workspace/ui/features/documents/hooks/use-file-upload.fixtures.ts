@@ -3,8 +3,7 @@ import { useFileUpload } from './use-file-upload'
 
 export const FILE_BYTES = 400_000
 
-export const uploadOk = (documentId: string, jobId: string | null = 'job-1') =>
-  JSON.stringify({ documentId, jobId, status: 'pending' })
+export const uploadOk = (documentId: string) => JSON.stringify({ documentId, status: 'pending' })
 
 export const makeFiles = (count: number) =>
   Array.from({ length: count }, (_, i) => new File(['x'.repeat(FILE_BYTES)], `plan-${i}.pdf`, { type: 'application/pdf' }))

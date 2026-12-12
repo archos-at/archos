@@ -199,7 +199,8 @@ Three rules keep the rest to the answer bubble:
   created (`_appendMessage`), the backend persists every finished answer
   itself ([A dropped socket resumes](#a-dropped-socket-resumes)),
   the Herleitung, card decisions, prompt answers and stages are mirrored to
-  the row, and a conversation opened without messages is fetched
+  the row, and a conversation opened without messages is fetched, one opened
+  with them catches up with the server
   (`hydrateConversationMessages`). So past `CHAT_STORAGE_BUDGET_CHARS` (3 M
   characters, headroom for the rest of the origin) or on a
   `QuotaExceededError`, the least recently updated conversation's messages
@@ -1011,6 +1012,9 @@ as it does on a desk.
   top, against what the reader can see above the composer. Measured against
   the scroll height, every live turn read as "not at the bottom" and showed
   the button.
+- **Jump-to-latest stands in its own band.** From the composer's top, the
+  thread fades out under the button as it does under the toolbar, so the button
+  never covers a line of text (`chat-scroll-to-latest-dock`).
 - **The anchor spacer counts the composer.** The list's bottom padding (the
   composer's height plus 1.5rem) is scroll room too, so a composer that shrinks
   after a send gives back what the spacer takes and nothing is clamped. The

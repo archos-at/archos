@@ -1,10 +1,11 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useEffect, useRef } from 'react'
 
-import type { PageRegion } from '../lib/page-region'
+import type { PageRegion } from '@/shared/page-region'
 import { clampZoom } from '../lib/pdf-zoom'
 
 const REGION_FILL = 0.3
+const FIT_FILL = 0.9
 export const REGION_MAX_ZOOM = 4
 
 export function regionZoom(options: {
@@ -13,12 +14,16 @@ export function regionZoom(options: {
   frame: { width: number; height: number }
   zoom: number
   maxZoom: number
+  shrinkToFit?: boolean
+  /** Grow the box to fill the frame, as a fit fills it with the page, rather than only to bring it near. */
+  fill?: boolean
 }): number {
-  const { box, page, frame, zoom, maxZoom } = options
+  const { box, page, frame, zoom, maxZoom, shrinkToFit = false, fill = false } = options
   const wide = Math.max((box[2] - box[0]) * page.width, 1)
   const tall = Math.max((box[3] - box[1]) * page.height, 1)
-  const grow = Math.min((REGION_FILL * frame.width) / wide, (REGION_FILL * frame.height) / tall)
-  return clampZoom(Math.max(zoom, Math.min(zoom * grow, REGION_MAX_ZOOM)), maxZoom)
+  const scaleFor = (share: number) => Math.min((share * frame.width) / wide, (share * frame.height) / tall)
+  const grown = Math.max(zoom, Math.min(zoom * scaleFor(fill ? FIT_FILL : REGION_FILL), REGION_MAX_ZOOM))
+  return clampZoom(shrinkToFit ? Math.min(grown, zoom * scaleFor(FIT_FILL)) : grown, maxZoom)
 }
 
 export function unionBox(regions: readonly PageRegion[]): PageRegion['box'] {
@@ -30,17 +35,17 @@ export function unionBox(regions: readonly PageRegion[]): PageRegion['box'] {
   ]
 }
 
-const SETTLE_FRAMES = 3
-const MAX_FRAMES = 60
+export const SETTLE_FRAMES = 3
+export const MAX_FRAMES = 60
 
-function centreOn(frameNode: HTMLElement, pageNode: HTMLElement, box: PageRegion['box']): void {
+export function centreOn(frameNode: HTMLElement, pageNode: HTMLElement, box: PageRegion['box'], foot = 0): void {
   const frame = frameNode.getBoundingClientRect()
   const sheet = pageNode.getBoundingClientRect()
   const x = sheet.left - frame.left + frameNode.scrollLeft + ((box[0] + box[2]) / 2) * sheet.width
   const y = sheet.top - frame.top + frameNode.scrollTop + ((box[1] + box[3]) / 2) * sheet.height
   frameNode.scrollTo({
     left: Math.max(0, x - frameNode.clientWidth / 2),
-    top: Math.max(0, y - frameNode.clientHeight / 2),
+    top: Math.max(0, y - Math.max(0, frameNode.clientHeight - foot) / 2),
   })
 }
 

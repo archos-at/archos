@@ -1,29 +1,15 @@
 import 'server-only'
-import { and, eq, sql, type SQL } from 'drizzle-orm'
+import { and, eq, lt, lte, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { withTenant } from '@/lib/db/tenant-context'
-import { type DocumentStatus } from '../document-status'
 import { documentQuarantineDecisions } from '@/lib/db/schema/document-quarantine-decisions'
 import { documentVersions } from '@/lib/db/schema/document-versions'
-import { documents } from '@/lib/db/schema/documents'
-import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
-import { auditedQuarantineReasons, storedQuarantineVerdictOf, type StoredQuarantineVerdict } from '@/lib/upload-screening/quarantine'
-import { heldAtRest } from '../visibility'
-import { verdictPasses } from '../document-reader'
-import { type IngestFailureFacts } from '../retry-policy'
-
-export interface ReconciledFrom {
-  status: string
-  jobId: string | null
-}
-
-export const sameDispatch = (jobId: string | null): SQL =>
-  jobId
-    ? sql`${documents.metadata} ->> 'ingestJobId' = ${jobId}`
-    : sql`(${documents.metadata} ->> 'ingestJobId') IS NULL`
-
-const screenedHashOfDispatch = sql<string | null>`coalesce(${documents.metadata} ->> 'ingestContentHash', ${documents.screenedHash})`
+import { documents, type Document } from '@/lib/db/schema/documents'
+import { auditedQuarantineReasons } from '@/lib/upload-screening/quarantine'
+import { documentVisibleTo, heldAtRest, internalRead } from '../visibility'
+import { READING_KEY, type FilesStateChange } from '@/lib/files/state-mapping'
+import { IN_FLIGHT_DOCUMENT_STATUSES } from '../document-status'
 
 export const dispatchedHash = sql<string | null>`${documents.metadata} ->> 'ingestContentHash'`
 
@@ -46,87 +32,110 @@ async function recordVersionVerdict(
     )
 }
 
-export async function setDocumentReconciledStatus(
-  documentId: string,
+export interface AppliedFilesState {
+  before: Document
+  after: Document
+}
+
+export type FilesStateSource = 'told' | 'declared'
+
+function settlesAtHeldRevision(before: Document, change: FilesStateChange): boolean {
+  return !IN_FLIGHT_DOCUMENT_STATUSES.has(before.status) && before.status !== 'cancelled' && change.status !== before.status
+}
+
+export async function applyFilesState(
   organizationId: string,
-  resolution: {
-    status: DocumentStatus
-    errorMessage: string | null
-    screeningOutcome?: DocumentScreeningOutcome
-    quarantine?: StoredQuarantineVerdict | null
-    failure?: IngestFailureFacts
-  },
-  from: ReconciledFrom,
-): Promise<boolean> {
-  const { failure } = resolution
-  const verdict = resolution.status === 'quarantined' ? storedQuarantineVerdictOf(resolution) : null
+  documentId: string,
+  revision: number,
+  decide: (row: Document) => FilesStateChange | null,
+  andThen?: (after: Document, tx: DbTransaction) => Promise<unknown>,
+  source: FilesStateSource = 'told',
+): Promise<AppliedFilesState | null> {
   const db = getDb()
   return withTenant({ organizationId }, () =>
     db.transaction(async (tx) => {
-      const [moved] = await tx
-        .update(documents)
-        .set({
-          status: resolution.status,
-          errorMessage: resolution.errorMessage,
-          quarantine: verdict,
-          ...(resolution.screeningOutcome ? { screeningOutcome: resolution.screeningOutcome } : {}),
-          ...(resolution.status === 'completed' ? { screenedHash: screenedHashOfDispatch } : {}),
-          ...(failure
-            ? {
-                ingestFailureCategory: failure.category,
-                ingestRetryable: failure.retryable,
-                ingestReaderVersion: failure.readerVersion,
-              }
-            : {}),
-          updatedAt: new Date(),
-        })
+      const [before] = await tx
+        .select()
+        .from(documents)
         .where(
           and(
             eq(documents.id, documentId),
             eq(documents.organizationId, organizationId),
-            sql`${documents.status} = ${from.status}`,
-            sameDispatch(from.jobId),
+            source === 'declared' ? lte(documents.filesRevision, revision) : lt(documents.filesRevision, revision),
+            documentVisibleTo(internalRead('ingest')),
           ),
         )
-        .returning({
-          scope: documents.scope,
-          projectId: documents.projectId,
-          folderId: documents.folderId,
-          filename: documents.filename,
-          createdBy: documents.createdBy,
-          status: documents.status,
-          screeningOutcome: documents.screeningOutcome,
-          screenedHash: documents.screenedHash,
-          dispatchedHash,
+        .for('update')
+      if (!before) return null
+      const change = decide(before)
+      if (!change) return null
+      if (before.filesRevision === revision && !settlesAtHeldRevision(before, change)) return null
+      const [after] = await tx
+        .update(documents)
+        .set({
+          status: change.status,
+          errorMessage: change.errorMessage,
+          quarantine: change.quarantine,
+          ingestFailureCategory: change.failure.category,
+          ingestRetryable: change.failure.retryable,
+          ...(change.screeningOutcome ? { screeningOutcome: change.screeningOutcome } : {}),
+          ...(change.screenedHash !== undefined ? { screenedHash: change.screenedHash } : {}),
+          metadata: change.metadata,
+          filesRevision: revision,
+          updatedAt: new Date(),
         })
-      if (!moved) return false
-      if (resolution.status !== 'failed' && resolution.status !== 'cancelled') {
-        await recordVersionVerdict(tx, documentId, organizationId, {
-          judgedHash: resolution.status === 'completed' ? moved.screenedHash : moved.dispatchedHash,
-          passed: resolution.status === 'completed' && verdictPasses(moved),
-        })
+        .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
+        .returning()
+      if (change.judged) {
+        await recordVersionVerdict(tx, documentId, organizationId, change.judged)
       }
-      if (resolution.status === 'quarantined') {
+      if (change.status === 'quarantined' && before.status !== 'quarantined') {
         await tx
           .insert(documentQuarantineDecisions)
           .values({
             organizationId,
             documentId,
-            jobId: from.jobId,
-            scope: moved.scope,
-            projectId: moved.projectId,
-            folderId: moved.folderId,
-            filename: moved.filename.slice(0, 500),
-            reasons: auditedQuarantineReasons(verdict),
-            reasonsOmitted: verdict?.omitted ?? 0,
-            checked: verdict?.checked ?? '',
-            uploadedBy: moved.createdBy,
+            jobId: `files:${revision}`,
+            scope: after.scope,
+            projectId: after.projectId,
+            folderId: after.folderId,
+            filename: after.filename.slice(0, 500),
+            reasons: auditedQuarantineReasons(change.quarantine),
+            reasonsOmitted: change.quarantine?.omitted ?? 0,
+            checked: change.quarantine?.checked ?? '',
+            uploadedBy: after.createdBy,
           })
           .onConflictDoNothing({ target: [documentQuarantineDecisions.documentId, documentQuarantineDecisions.jobId] })
       }
-      return true
+      if (andThen) await andThen(after, tx)
+      return { before, after }
     }),
   )
+}
+
+export async function rememberReading(
+  organizationId: string,
+  documentId: string,
+  revision: number,
+  reading: Record<string, unknown>,
+): Promise<boolean> {
+  const db = getDb()
+  const remembered = await withTenant({ organizationId }, () =>
+    db
+      .update(documents)
+      .set({ metadata: sql`jsonb_set(coalesce(${documents.metadata}, '{}'::jsonb), ${'{' + READING_KEY + '}'}::text[], ${JSON.stringify(reading)}::jsonb)` })
+      .where(
+        and(
+          eq(documents.id, documentId),
+          eq(documents.organizationId, organizationId),
+          eq(documents.filesRevision, revision),
+          eq(documents.status, 'completed'),
+          documentVisibleTo(internalRead('ingest')),
+        ),
+      )
+      .returning({ id: documents.id }),
+  )
+  return remembered.length > 0
 }
 
 export async function markScreeningReleased(

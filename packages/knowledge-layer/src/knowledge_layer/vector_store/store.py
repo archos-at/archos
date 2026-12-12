@@ -9,7 +9,6 @@ from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
-from typing import Literal
 
 import httpx
 from qdrant_client import QdrantClient
@@ -17,14 +16,11 @@ from qdrant_client import models
 from qdrant_client.http.exceptions import ResponseHandlingException
 from qdrant_client.http.exceptions import UnexpectedResponse
 
-from . import name_scope
 from .config import REQUEST_TIMEOUT_SECONDS
 from .config import qdrant_api_key
 from .config import qdrant_url
-from .payload import CHUNK_DOC_CLASS_FIELD
 from .payload import ChunkRecord
 from .payload import build_payload
-from .payload import chunk_own_payload
 from .payload import point_id
 from .schema import ALIASES
 from .schema import BM25_MODEL
@@ -44,21 +40,17 @@ from .schema import physical_for_scope
 from .schema import text_index_drift
 from .scope import kind_filter
 from .scope import scope_filter
-from .selectors import document_chunks
 
 logger = logging.getLogger(__name__)
 
 UPSERT_BATCH = 64
 SCROLL_PAGE = 256
-PAYLOAD_BATCH = 128
 FACET_LIMIT = 100_000
 DELETE_BATCH = 1024
 
 BM25_LENGTH_TTL_SECONDS = 300.0
 
 RETRY_BACKOFF_SECONDS = (0.2, 0.8, 2.0)
-
-PayloadKey = Literal["file_name", "document_id"]
 
 
 def _transient(error: BaseException) -> bool:
@@ -157,38 +149,17 @@ class QdrantStore:
         scope: str,
         records: Sequence[ChunkRecord],
         enrichment: Mapping[str, Any] | None = None,
-        *,
-        insert_only: bool = False,
     ) -> int:
         usable = [record for record in records if record.embedding is not None and len(record.embedding)]
         if not usable:
             return 0
         alias = self.ensure(scope, len(usable[0].embedding))
-        mode = models.UpdateMode.INSERT_ONLY if insert_only else None
         length = self.bm25_length(scope)
         for start in range(0, len(usable), UPSERT_BATCH):
             batch = usable[start : start + UPSERT_BATCH]
             points = [self._point(scope, record, enrichment, length) for record in batch]
-            with_retry(f"upsert into {scope}", lambda: self.client.upsert(alias, points, wait=True, update_mode=mode))
-            if insert_only:
-                self._merge_own_payloads(alias, scope, batch)
+            with_retry(f"upsert into {scope}", lambda: self.client.upsert(alias, points, wait=True))
         return len(usable)
-
-    def _merge_own_payloads(self, alias: str, scope: str, records: Sequence[ChunkRecord]) -> None:
-        operations = [
-            models.SetPayloadOperation(
-                set_payload=models.SetPayload(
-                    payload=chunk_own_payload(scope, record), points=[point_id(record.chunk_id)]
-                )
-            )
-            for record in records
-        ]
-        self._batch(alias, f"merge payloads in {scope}", operations)
-
-    def _batch(self, alias: str, label: str, operations: Sequence[Any]) -> None:
-        for start in range(0, len(operations), PAYLOAD_BATCH):
-            chunk = list(operations[start : start + PAYLOAD_BATCH])
-            with_retry(label, lambda: self.client.batch_update_points(alias, chunk, wait=True))
 
     @staticmethod
     def _point(
@@ -226,102 +197,6 @@ class QdrantStore:
 
     def delete_scope(self, scope: str) -> None:
         self._delete(scope)
-
-    @staticmethod
-    def _document_filter(
-        scope: str, value: str, key: PayloadKey = "file_name", name: str | None = None
-    ) -> models.Filter:
-        if key == "document_id" and name and not name_scope.NAMES_SKIP_IDENTIFIED_POINTS:
-            return scope_filter([scope], document_chunks(name, value))
-        if key == "document_id":
-            return scope_filter(
-                [scope], None, models.FieldCondition(key=DOCUMENT_ID_FIELD, match=models.MatchValue(value=value))
-            )
-        if key != "file_name":
-            raise ValueError(f"A document is addressed by file_name or document_id, not {key!r}")
-        named: list[models.Condition] = [models.FieldCondition(key="file_name", match=models.MatchValue(value=value))]
-        if name_scope.NAMES_SKIP_IDENTIFIED_POINTS:
-            named.append(models.IsEmptyCondition(is_empty=models.PayloadField(key=DOCUMENT_ID_FIELD)))
-        return scope_filter([scope], None, *named)
-
-    def set_file_payloads(
-        self,
-        scope: str,
-        payloads: Mapping[str, Mapping[str, Any]],
-        *,
-        key: PayloadKey = "file_name",
-        names: Mapping[str, str] | None = None,
-    ) -> None:
-        payloads = {value: dict(values) for value, values in payloads.items() if value and values}
-        if not payloads or not self.exists(scope):
-            return
-        names = names or {}
-        operations = [
-            models.SetPayloadOperation(
-                set_payload=models.SetPayload(
-                    payload=values, filter=self._document_filter(scope, value, key, names.get(value))
-                )
-            )
-            for value, values in payloads.items()
-        ]
-        self._batch(self.alias(scope), f"set payloads in {scope}", operations)
-
-    def rewrite_file_name(
-        self, scope: str, document_id: str, file_name: str, *, previous_name: str | None = None
-    ) -> int:
-        if not document_id or not file_name.strip() or not self.exists(scope):
-            return 0
-        selector = self._document_filter(scope, document_id, "document_id", previous_name)
-        alias = self.alias(scope)
-        found = self.client.count(alias, count_filter=selector, exact=True).count
-        if found:
-            with_retry(
-                f"rename a document in {scope}",
-                lambda: self.client.set_payload(alias, payload={"file_name": file_name}, points=selector, wait=True),
-            )
-        return found
-
-    def restore_chunk_doc_classes(
-        self,
-        scope: str,
-        documents: Iterable[str],
-        *,
-        key: PayloadKey = "file_name",
-        names: Mapping[str, str] | None = None,
-    ) -> None:
-        values = sorted({value for value in documents if value})
-        if not values or not self.exists(scope):
-            return
-        alias = self.alias(scope)
-        operations: list[Any] = []
-        for value in values:
-            selector = self._document_filter(scope, value, key, (names or {}).get(value))
-            page, _next = self.client.scroll(
-                alias,
-                scroll_filter=selector,
-                limit=1,
-                with_payload=[CHUNK_DOC_CLASS_FIELD, "doc_class"],
-                with_vectors=False,
-            )
-            payload = dict(page[0].payload or {}) if page else {}
-            if CHUNK_DOC_CLASS_FIELD not in payload:
-                continue
-            own = payload[CHUNK_DOC_CLASS_FIELD] or None
-            if own == payload.get("doc_class"):
-                continue
-            if own:
-                operations.append(
-                    models.SetPayloadOperation(
-                        set_payload=models.SetPayload(payload={"doc_class": own}, filter=selector)
-                    )
-                )
-            else:
-                operations.append(
-                    models.DeletePayloadOperation(
-                        delete_payload=models.DeletePayload(keys=["doc_class"], filter=selector)
-                    )
-                )
-        self._batch(alias, f"restore doc_class in {scope}", operations)
 
     def _facet_counts(self, alias: str, key: str, facet_filter: models.Filter | None) -> dict[str, int]:
         response = self.client.facet(alias, key=key, facet_filter=facet_filter, limit=FACET_LIMIT, exact=True)
@@ -375,18 +250,6 @@ class QdrantStore:
                 yield str((record.payload or {}).get(CHUNK_ID_FIELD) or record.id)
             if offset is None:
                 return
-
-    def set_scope_payload(self, scope: str, payload: Mapping[str, Any]) -> bool:
-        if not payload or not self.exists(scope):
-            return False
-        if self.count(scope) == 0:
-            return False
-        selector = scope_filter([scope])
-        with_retry(
-            f"set payload on {scope}",
-            lambda: self.client.set_payload(self.alias(scope), payload=dict(payload), points=selector, wait=True),
-        )
-        return True
 
     def facet_counts(
         self, scope: str, key: str, filters: dict[str, Any] | None = None, *extra: models.Condition | models.Filter

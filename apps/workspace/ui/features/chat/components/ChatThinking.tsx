@@ -94,6 +94,9 @@ const PHASE_NOTE_MIN_GAP_MS = 3000
 
 type SettleVariant = 'panel' | 'single' | 'no-research'
 
+// No box: only the Herleitung that opens wears the grey sheet and its chevron.
+const ONE_LINER = 'w-full px-4 py-1.5'
+
 const SettleFrame: FC<{ variant: SettleVariant; children: ReactNode }> = ({ variant, children }) => {
   const frameRef = useRef<HTMLDivElement>(null)
   useHeightGlide(frameRef, variant)
@@ -309,7 +312,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       <SettleFrame variant="no-research">
         <div
           data-testid={askedBack ? 'derivation-asked-back' : 'derivation-no-research'}
-          className="bg-muted w-full rounded-surface px-4 py-3 shadow-xs"
+          className={ONE_LINER}
         >
           <p className="text-foreground flex min-h-6 items-center gap-2 text-sm font-medium">
             <Glyph aria-hidden className={cn('size-5 shrink-0', tone)} />
@@ -346,7 +349,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     return citationScope(
       <div
         data-testid="derivation-single"
-        className="bg-muted grid w-full grid-cols-[20px_minmax(0,1fr)] gap-x-2 rounded-surface px-4 py-3 shadow-xs"
+        className={cn(ONE_LINER, 'grid grid-cols-[20px_minmax(0,1fr)] gap-x-2')}
       >
         <CheckCircle2 aria-hidden className="text-success size-5" />
         <p className="text-sm leading-5 [overflow-wrap:anywhere]">

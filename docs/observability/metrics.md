@@ -73,6 +73,7 @@ Scraped by the node agent on the service's node, labelled `job` (the workload's
 | SeaweedFS (each process) | 9327 | Requests and latency by S3 action, volume and filer operations, disk (`SeaweedFS_*`) |
 | ClickHouse (Langfuse's trace store) | 9363 | Queries, merges, parts, memory (`ClickHouse*`), on a listener that takes no queries |
 | Gotenberg | 3000, `/prometheus/metrics` | Conversions, their durations, LibreOffice restarts |
+| The file service | 8700, `/metrics` | Its work queue and reads ([below](#the-file-service)) |
 | KEDA operator | 8080 | Errors and values per ScaledObject (`keda_scaled_object_errors_total`, `keda_scaler_detail_errors_total`, `keda_scaler_metrics_value`): whether a trigger can read its queue |
 | Qdrant (every peer) | 6336 | Collections, points, search latency, Raft (`collection_*`, `rest_responses_*`). Scraped by the gateway by peer name, not by annotation, and also re-exposed on `otel-collector:8889` for the alert rules |
 
@@ -85,6 +86,48 @@ Scraped names are the exporter's own. Whether the collector's Prometheus
 receiver keeps a counter's `_total` and a unit suffix such as `_bytes` depends on
 its translation settings, so a query that must not break on an upgrade matches
 both spellings, as the alerts do.
+
+### The file service
+
+The Rust file service (`apps/files/service/src/observe/meters.rs`) records through the
+`metrics` crate and answers them on its own port, beside its API. The gauges are
+sampled from its database every 30 s, so every replica reports the same queue:
+take the `max` across pods, not the `sum`.
+
+| Metric | Labels | What it answers |
+|---|---|---|
+| `files_documents` | `state` (`queued`, `working`, `waiting`, `held`, `failed`) | Documents in each state of their read |
+| `files_documents_crashed` | | Documents whose read crashed the reader and is retried no more |
+| `files_queue_oldest_seconds` | | How long the longest-waiting queued document has waited |
+| `files_documents_outdated_cut` | `recut` (`pending`, `skipped`) | Searchable documents whose passages an older `passages::CUT_VERSION` cut: `pending` the sweep still cuts again, `skipped` it could not (no kept page reads, a file that does not open, or a cut that ended the service 3 times; `files.document.recut_skipped_why` says which) and only a new read cuts. `pending` falls to 0 after a deploy that raised the version; it stays above 0 while reads keep the queue busy |
+| `files_outbox_backlog` | `outbox` (`web_app`, `agent_host`, `usage`) | Changes not yet told to the web app or the agent host, and model calls not yet booked |
+| `files_breakers_open` | `dependency` (`store_unreachable`, `index_unreachable`, `provider_busy`, `provider_refused_payment`, `converter_unreachable`, `database_unreachable`, `key_unreachable`, `allowance_spent`) | Breakers this replica holds open now, by what they wait for; one per office that asks with its own key, so `provider_busy` can read more than 1 |
+| `files_leases_lost_total` | | Reads this replica gave up because another took over their claim |
+| `files_read_seconds` | `outcome` | How long each read took, by how it settled |
+
+Its two rules, `FilesQueueStale` and `FilesReadsFailing`, are rendered into the
+ConfigMap `files-alert-rules` (`deploy/pulumi/src/app/files-alerts.ts`).
+
+#### Health rows for the file service
+
+The platform sees these within one check (hourly,
+[Alerts](#alerts)). The two metric rows are in `platform-health.sql` (area
+Hintergrundjobs); the two event rows are in
+[`product-incidents.sql`](../../deploy/posthog/alerts/product-incidents.sql),
+because a query over `events` and `posthog.metrics` is refused
+([`deploy/posthog/README.md`](../../deploy/posthog/README.md#alerts)).
+
+| Row | Reads | Fires when | Why this number |
+|---|---|---|---|
+| `File service reads stuck` | `files_queue_oldest_seconds` | the oldest queued document has waited 30+ min, in every sample of 15 min | A read holds a lease (`FILES_LEASE_SECONDS`, 30 s) that its replica renews as it works, up to `FILES_READ_DEADLINE_SECONDS` (60 min). A read whose replica died, or that no replica claims, lets the lease lapse after 30 s and counts as queued again, so this gauge is the age of a stuck read. It cannot fire at 30 s: a bulk upload queues thousands of documents, each waits for a free reader, and waiting longer than one lease is the normal case. 30 min is `FilesQueueStale`'s limit, and the 15-minute window is the Hintergrundjobs rules' (one sample is not an outage). A read that runs past the deadline is no queue entry but settles as `gave_up`, which the failure rule below counts |
+| `File service stopped asking an outside dependency` | `files_breakers_open` | the breaker was open in at least half of a replica's samples over 15 min | A trip pauses the dependency (store, index, database, converter or model provider) for 15 s, doubling to 120 s while it stays down, and each pause ends with one probe that trips it again if it fails. The gauge is 0 for the instant between a pause and its probe, so a continuous outage does not read 0 in every sample: "every sample" (as `lo15` rules ask) would miss it, "half" catches it, and a blip of one pause (15 s in 15 min, 1 of 30 samples) does not. Each dependency is a series of its own, so the row names the dependencies that stayed open, on any replica |
+| `[Ingest] Grund <reason>` | `document_ingest_finished`, `status = failed` | 3 or more different documents failed with one reason in the last hour | Counted per document: a poison file fails again with every retry and is one failure. Not counted: `encrypted`, `unreadable`, `unsupported` (the file's own content: a flood of them is the overall `[Ingest]` rule's, more than 20 failures or 10 % of 20 or more runs) and `allowance_spent` (the office's own budget, which the overall rule leaves out too). `bytes_missing` has its row below. Every other reason, one added later included, counts: `crashed`, `gave_up`, `refused`, `dispatch_failed`, `extraction_failed`, `unknown`. Three documents is far under the overall rule at ordinary volume, which is what the row is for: one reason failing for several unrelated documents before the total moves |
+| `[Ingest] bytes_missing` | `document_ingest_finished`, `error_reason = bytes_missing`, named by `settled_by` | 1 document in the last hour | A document whose stored file is gone, wherever it was found: the file service reporting the object gone (`push`, `read`, `sweep`), a declaration the service refused `no_such_file` or that found a row naming no file (`declaration`), or the switch's copy job finding an old object gone (`copy_job`). The BFF announces each row it fails itself (`markFailed` in `documents/repository/failing.ts`), so every one of them reaches this row; the rule text lists the finders. Nothing legitimate produces one, so one is enough |
+
+`files_documents{state=waiting}` and `files_read_seconds{outcome}` carry no
+reason, so nothing in `posthog.metrics` splits a failure rate by reason or a
+breaker by dependency; the events above are the by-reason source. No PromQL
+alert was added: every signal reachable in Prometheus is reachable here.
 
 ## Adding a metric
 
@@ -149,7 +192,7 @@ days, every stack) was read whole once per reference: 75 GiB a check on
 | Area (prefix, per-area insight) | Rules |
 |---|---|
 | Workloads ([`EHKZOYDv`](https://eu.posthog.com/project/269895/insights/EHKZOYDv)) | A container restarted 3+ times in an hour; a pod Pending or Failed for 15 min, except a Job's pod, which counts only when Pending for the whole hour (a failed Job is Infrastructure incidents' `[Jobs]` rule; a failed kopia maintenance pod kept this firing for four hours on 2026-11-05 after its retry had succeeded); a Deployment, StatefulSet or DaemonSet below its desired count for 15 min; a node not Ready or under memory, disk or PID pressure; a PVC over 85% full; a container above 90% of its memory limit for 15 min |
-| Hintergrundjobs ([`cc8ZCJlX`](https://eu.posthog.com/project/269895/insights/cc8ZCJlX)) | A queue's oldest job waiting 30+ min for 15 min; any job moved to dead; any KEDA ScaledObject error (a trigger it cannot read); an HPA pinned at its maximum for 30 min |
+| Hintergrundjobs ([`cc8ZCJlX`](https://eu.posthog.com/project/269895/insights/cc8ZCJlX)) | A queue's oldest job waiting 30+ min for 15 min; any job moved to dead; any KEDA ScaledObject error (a trigger it cannot read); an HPA pinned at its maximum for 30 min; the file service's oldest queued document waiting 30+ min for 15 min; its breaker open in half the samples of 15 min ([thresholds](#health-rows-for-the-file-service)) |
 | Datenbanken ([`66kuIQ3u`](https://eu.posthog.com/project/269895/insights/66kuIQ3u)) | A Postgres exporter reporting down; a replica 60+ s behind for 15 min; PgBouncer clients waiting for 15 min; a Qdrant peer down for 15 min; the rate-limit or Langfuse Dragonfly over 90% of its memory (the cache evicts by design); the Langfuse queue evicting anything (lost traces) |
 | Anwendung ([`Z7X5CRIF`](https://eu.posthog.com/project/269895/insights/Z7X5CRIF)) | The BFF answering 5%+ with 5xx over an hour of 200+ requests; a Node event loop's p99 delay above 0.5 s for 15 min; 30+ provider 429s in an hour |
 | Telemetrie ([`CFVybMF0`](https://eu.posthog.com/project/269895/insights/CFVybMF0)) | No metric labelled `prod` from `grid-ui`, `grid-bff-jobs` or `grid-purger` in 20 min; one of them silent for 20 min after it had sent in the last 24 h; cluster state silent for 20 min; a node the cluster lists whose agent is silent |
@@ -170,6 +213,11 @@ rows, not only the zeros.
 
 ## Known gaps
 
+- **The file service's PromQL rules** in `files-alert-rules` are evaluated by
+  nothing yet, like Qdrant's below: they need the same `vmalert`. Their signals
+  are rows now: `FilesQueueStale` is the Hintergrundjobs row `File service reads
+  stuck`, and a failing share of reads is seen by reason in `product-incidents.sql`
+  ([the rows](#health-rows-for-the-file-service)).
 - **The Qdrant PromQL rules.** PostHog does not evaluate PromQL. The data-store
   alert covers a peer being down; the finer rules in `qdrant-alert-rules`
   (`data/qdrant-alerts.ts`) still need a `vmalert` at `otel-collector:8889`, or

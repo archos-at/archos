@@ -1,0 +1,36 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    Pins and an answer's letters now stand clear of room stamps, dimensions,
+    change labels and each other, on a short leader where they had to move,
+    and a pin carries a paper halo so it reads on busy linework. While an
+    answer's places or an open change show, the other pins step back, and the
+    unexplained hollow rings are gone.
+  - >
+    Opening a change now zooms and pans the plan to it, above the sheet that
+    covers the plan in a narrow view. A thread card beside a mark ends above
+    the plan's bar instead of under it.
+  - >
+    The change list names the place first, as in „0.05 Bad · 1,20 → 2,30“,
+    and says on the row itself when a change was named from the drawing alone.
+    Each row ends in a „›“ that turns while it is open, and a one-page plan
+    has no „Seite 1“ heading.
+  - >
+    The label at the plan's top left uses one separator and drops the sheet
+    and scale whole when space is short, never cutting the revision. A label
+    that opens nothing reads as quiet text, and on the plan in the dark theme
+    it stays a sheet of paper.
+  - >
+    A click that opens the side panel no longer draws a focus ring along it.
+    The zoom press reads „Einpassen 125 %“ and steps back under an open sheet,
+    and a change's „△“ at sheet zoom is drawn light.
+  - >
+    In a view under 480 px wide, a plan that opens with nothing to show fits
+    its drawing instead of the whole sheet, so the pane is not mostly margin.
+  - >
+    While a room's corner moves in a narrow view, the card shows the same live
+    area as the label beside the corner, and on a touch screen a loupe
+    magnifies the plan under the finger. „Wie gemessen“ opens its lines right
+    under it, with a chevron that turns.

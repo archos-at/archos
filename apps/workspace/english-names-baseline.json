@@ -1,5 +1,4 @@
 {
-  "app/api/internal/permit-records/route.spec.ts": 1,
   "app/app/(shell)/organization/storage-usage-card.spec.tsx": 1,
   "app/app/(shell)/organization/storage-usage-card.tsx": 2,
   "app/dev/_fixtures/similar-projects.ts": 1,
@@ -27,7 +26,6 @@
   "bff/conversations/message-quote-stamps.ts": 1,
   "bff/conversations/tags.ts": 2,
   "bff/db/schema/documents.ts": 1,
-  "bff/documents/extraction-jobs.ts": 1,
   "bff/download-log/download-log.integration.spec.ts": 5,
   "bff/feedback/export-columns.ts": 1,
   "bff/feedback/export-repository.spec.ts": 1,
@@ -35,7 +33,6 @@
   "bff/feedback/repository.integration.spec.ts": 1,
   "bff/geocoding/types.ts": 10,
   "bff/inbox/inbox-item-view.ts": 1,
-  "bff/jobs-queue/types.ts": 1,
   "bff/knowledge/doc-class.ts": 5,
   "bff/navigation/describe-path.ts": 1,
   "bff/norms/schemas.spec.ts": 1,

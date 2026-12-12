@@ -24,8 +24,7 @@ interface CameraLessView {
   organizationId: string
   selectionIds: string[]
   modelId: string | null
-  storageKey: string
-  storageBucket: string | null
+  fileId: string | null
 }
 
 async function cameraLessPage(afterId: string | null): Promise<CameraLessView[]> {
@@ -36,8 +35,7 @@ async function cameraLessPage(afterId: string | null): Promise<CameraLessView[]>
         organizationId: annotationViewpoints.organizationId,
         selectionIds: annotationViewpoints.selectionIds,
         modelId: bimModels.id,
-        storageKey: documents.storageKey,
-        storageBucket: documents.storageBucket,
+        fileId: documents.fileId,
       })
       .from(annotationViewpoints)
       .innerJoin(documents, eq(documents.id, annotationViewpoints.documentId))
@@ -50,7 +48,7 @@ async function cameraLessPage(afterId: string | null): Promise<CameraLessView[]>
 
 async function frameOne(view: CameraLessView): Promise<'framed' | 'unframed'> {
   if (!view.modelId) return 'unframed'
-  const source = { modelId: view.modelId, organizationId: view.organizationId, storageKey: view.storageKey, storageBucket: view.storageBucket }
+  const source = { modelId: view.modelId, organizationId: view.organizationId, fileId: view.fileId }
   const placed = await framedView(source, { camera: null, clippingPlanes: [], components: { ...EMPTY_COMPONENTS, selection: view.selectionIds }, pin: null })
   if (!placed) return 'unframed'
   await withTenant({ organizationId: view.organizationId }, () =>

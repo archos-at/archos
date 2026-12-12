@@ -22,163 +22,116 @@ vi.mock('@/lib/db', () => ({
   getDb: vi.fn(),
 }))
 
-vi.mock('@/lib/s3', () => ({
-  s3Client: {},
-  signingS3Client: {},
-  bucketName: 'grid-documents',
-}))
+vi.mock('@/lib/download-log/service', () => ({ recordDocumentAccess: vi.fn(async () => undefined) }))
 
-vi.mock('@aws-sdk/s3-request-presigner', () => ({
-  getSignedUrl: vi.fn().mockResolvedValue('https://seaweedfs.test/preview-url'),
+const link = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files: { link },
 }))
-
-vi.mock('@/lib/documents/rendition', async (importOriginal) => {
-  const { renditionModuleMock } = await import('@/test-utils/rendition-module')
-  return renditionModuleMock(await importOriginal(), true)
-})
 
 import { GET } from './route'
+import { getDb } from '@/lib/db'
 import type { getDb as getDbType } from '@/lib/db'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { RenditionFailedError, ensureRendition, isRenditionEnabled } from '@/lib/documents/rendition'
+import { FilesRefusal } from '@/lib/files/client'
 
 const asDb = (stub: Record<string, unknown>): ReturnType<typeof getDbType> =>
   stub as unknown as ReturnType<typeof getDbType>
 
-describe('GET /api/documents/[id]/preview', () => {
-  it('returns 404 for non-existent document', async () => {
-    const { getDb } = await import('@/lib/db')
-    vi.mocked(getDb).mockReturnValue(
-      asDb({
-        select: vi.fn().mockReturnThis(),
-        from: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockResolvedValue([]),
-      })
-    )
+const FILE = '00000000-0000-4000-8000-0000000000f1'
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const DOCX_ROW = {
+  id: 'doc-1',
+  fileId: FILE,
+  contentType: DOCX,
+  filename: 'Baubeschreibung.docx',
+  organizationId: 'org-1',
+  projectId: 'proj-1',
+  scope: 'project',
+}
 
-    const response = await GET(
-      new Request('https://grid.test/api/documents/doc-1/preview') as unknown as NextRequest,
-      { params: Promise.resolve({ id: 'doc-1' }) }
-    )
-    expect(response.status).toBe(404)
+const withRow = (row: Record<string, unknown> | null): void => {
+  vi.mocked(getDb).mockReturnValue(
+    asDb({
+      select: vi.fn().mockReturnThis(),
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue(row ? [row] : []),
+    })
+  )
+}
+
+const call = () =>
+  GET(new Request('https://grid.test/api/documents/doc-1/preview') as unknown as NextRequest, {
+    params: Promise.resolve({ id: 'doc-1' }),
   })
 
-  it('returns 415 for unsupported content types', async () => {
-    const { getDb } = await import('@/lib/db')
-    vi.mocked(getDb).mockReturnValue(
-      asDb({
-        select: vi.fn().mockReturnThis(),
-        from: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockResolvedValue([
-          {
-            storageKey: 'org/org-1/project/proj-1/doc/doc-1/archive.zip',
-            contentType: 'application/zip',
-            filename: 'archive.zip',
-            organizationId: 'org-1',
-            projectId: 'proj-1',
-            scope: 'project',
-          },
-        ]),
-      })
-    )
+describe('GET /api/documents/[id]/preview', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    link.mockResolvedValue({ url: 'https://files.test/preview-url', expires: '2026-12-08T13:00:00Z' })
+  })
 
-    const response = await GET(
-      new Request('https://grid.test/api/documents/doc-1/preview') as unknown as NextRequest,
-      { params: Promise.resolve({ id: 'doc-1' }) }
-    )
-    expect(response.status).toBe(415)
+  it('returns 404 for non-existent document', async () => {
+    withRow(null)
+
+    expect((await call()).status).toBe(404)
+    expect(link).not.toHaveBeenCalled()
+  })
+
+  it('returns 415 for a file the service has no PDF form of', async () => {
+    withRow({ ...DOCX_ROW, contentType: 'application/zip', filename: 'archive.zip' })
+    link.mockRejectedValue(new FilesRefusal('link', 404, { error: 'no_such_form', message: 'this file has no such form' }))
+
+    expect((await call()).status).toBe(415)
   })
 
   describe('an office document (ADR-0070)', () => {
-    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    const DOCX_ROW = {
-      storageKey: 'org/org-1/project/proj-1/doc/doc-1/v1/Baubeschreibung.docx',
-      contentType: DOCX,
-      filename: 'Baubeschreibung.docx',
-      organizationId: 'org-1',
-      projectId: 'proj-1',
-      scope: 'project',
-    }
-    const RENDITION_KEY = 'org/org-1/project/proj-1/doc/doc-1/v1/_render.pdf'
-
-    const withRow = async (row: Record<string, unknown>) => {
-      const { getDb } = await import('@/lib/db')
-      vi.mocked(getDb).mockReturnValue(
-        asDb({
-          select: vi.fn().mockReturnThis(),
-          from: vi.fn().mockReturnThis(),
-          where: vi.fn().mockReturnThis(),
-          limit: vi.fn().mockResolvedValue([row]),
-        })
-      )
-    }
-    const call = () =>
-      GET(new Request('https://grid.test/api/documents/doc-1/preview') as unknown as NextRequest, {
-        params: Promise.resolve({ id: 'doc-1' }),
-      })
-
-    beforeEach(() => {
-      vi.mocked(getSignedUrl).mockClear()
-      vi.mocked(isRenditionEnabled).mockReturnValue(true)
-      vi.mocked(ensureRendition).mockReset().mockResolvedValue(RENDITION_KEY)
-    })
-
-    it('presigns the PDF rendition, never the original', async () => {
-      await withRow(DOCX_ROW)
+    it('links to the PDF form, shown in the browser, never to the original', async () => {
+      withRow(DOCX_ROW)
 
       const response = await call()
+
       expect(response.status).toBe(200)
       expect(await response.json()).toMatchObject({
-        url: 'https://seaweedfs.test/preview-url',
+        url: 'https://files.test/preview-url',
         contentType: 'application/pdf',
         rendition: true,
         sourceContentType: DOCX,
         imageUrl: null,
       })
-      const [, command] = vi.mocked(getSignedUrl).mock.calls[0]
-      expect((command as { input: Record<string, unknown> }).input).toMatchObject({
-        Key: RENDITION_KEY,
-        ResponseContentType: 'application/pdf',
-      })
-      expect(String((command as { input: Record<string, unknown> }).input.ResponseContentDisposition)).toContain(
-        'Baubeschreibung.pdf'
-      )
+      expect(link).toHaveBeenCalledTimes(1)
+      expect(link).toHaveBeenCalledWith('org-1', FILE, { form: 'pdf', name: 'Baubeschreibung.pdf', inline: true, seconds: 3600 })
     })
 
-    it('recognises an office file by its extension when the stored type is empty', async () => {
-      await withRow({ ...DOCX_ROW, contentType: null, filename: 'Kostenschaetzung.xlsx' })
+    it('asks for the PDF form of a file whose stored type is empty', async () => {
+      withRow({ ...DOCX_ROW, contentType: null, filename: 'Kostenschaetzung.xlsx' })
 
       const response = await call()
+
       expect(response.status).toBe(200)
       expect(await response.json()).toMatchObject({ rendition: true, sourceContentType: null })
+      expect(link).toHaveBeenCalledWith('org-1', FILE, expect.objectContaining({ form: 'pdf', name: 'Kostenschaetzung.pdf' }))
     })
 
-    it('is the 415 it always was when conversion is not configured', async () => {
-      vi.mocked(isRenditionEnabled).mockReturnValue(false)
-      await withRow(DOCX_ROW)
+    it('is a 503 when the file service cannot be reached', async () => {
+      withRow(DOCX_ROW)
+      link.mockRejectedValue(new FilesRefusal('link', 503, { error: 'unavailable', message: 'the store is down' }))
 
       const response = await call()
-      expect(response.status).toBe(415)
-      expect(ensureRendition).not.toHaveBeenCalled()
+
+      expect(response.status).toBe(503)
+      expect(response.headers.get('retry-after')).toBe('5')
+      expect(await response.json()).toMatchObject({ code: 'FILES_UNAVAILABLE', details: { reason: 'files-unavailable' } })
     })
 
-    it('is a 502 RENDITION_FAILED when the converter fails', async () => {
-      vi.mocked(ensureRendition).mockRejectedValue(new RenditionFailedError('Office conversion answered 503'))
-      await withRow(DOCX_ROW)
+    it('links to a PDF as it is, marked as no rendition', async () => {
+      withRow({ ...DOCX_ROW, contentType: 'application/pdf', filename: 'plan.pdf' })
 
       const response = await call()
-      expect(response.status).toBe(502)
-      expect((await response.json()).code).toBe('RENDITION_FAILED')
-    })
 
-    it('leaves a PDF exactly as it was, marked as no rendition', async () => {
-      await withRow({ ...DOCX_ROW, contentType: 'application/pdf', filename: 'plan.pdf', storageKey: 'org/org-1/project/proj-1/doc/doc-1/plan.pdf' })
-
-      const response = await call()
       expect(await response.json()).toMatchObject({ contentType: 'application/pdf', rendition: false, sourceContentType: null })
-      expect(ensureRendition).not.toHaveBeenCalled()
+      expect(link).toHaveBeenCalledWith('org-1', FILE, { form: 'original', name: 'plan.pdf', inline: true, seconds: 3600 })
     })
   })
 })

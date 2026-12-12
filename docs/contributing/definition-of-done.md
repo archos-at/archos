@@ -41,7 +41,7 @@ change done.
 | Something a user can see | a capture attached to the pull request, never committed ([visual-screenshots.md](../ux/visual-screenshots.md)), and the exact user-visible copy quoted in your summary. A new component without it is not done |
 | Something that runs as a service or for a long time | the logs showing the behaviour, not an inference from reading the code |
 | Something a customer can notice | a release note in the same change (`task release:note -- <slug>`, then `task release:lint`) |
-| The tenant boundary, or `packages/ifc-spatial-py` | `task db:test:rls`, or `task pkg:test`. Neither is in `task verify` ([the four outside gates](obligations.md)) |
+| The tenant boundary, or `packages/ifc-spatial-py` | `task db:test:rls`, or `task pkg:test`. Neither is in `task verify` ([the five outside gates](obligations.md)) |
 
 New behaviour needs a test that fails without it. A bug fix needs a regression
 test that would have caught the bug; if the suite passed while the bug existed,

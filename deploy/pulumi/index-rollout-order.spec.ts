@@ -22,7 +22,7 @@ pulumi.runtime.setMocks(
   false,
 );
 
-describe("rollout order: api and chat, then the frontend", () => {
+describe("rollout order: api and chat, then the frontend, then the file service", () => {
   beforeAll(async () => {
     graph = new DependencyGraph();
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), "grid-oib:observabilityEnabled": "false" });
@@ -41,6 +41,11 @@ describe("rollout order: api and chat, then the frontend", () => {
   it("rolls the frontend out only after the chat tier it dials", () => {
     expect(graph.waitsOn(DEPLOYMENT, "frontend", STATEFULSET, "chat")).toBe(true);
     expect(graph.waitsOn(DEPLOYMENT, "frontend", SERVICE, "chat")).toBe(true);
+  });
+
+  it("rolls the file service out only after the frontend and the api tier, which accept the token it calls them by", () => {
+    expect(graph.waitsOn(DEPLOYMENT, "files", DEPLOYMENT, "frontend")).toBe(true);
+    expect(graph.waitsOn(DEPLOYMENT, "files", DEPLOYMENT, "api")).toBe(true);
   });
 
   it("never makes the chat tier wait on the frontend, which would be a cycle", () => {

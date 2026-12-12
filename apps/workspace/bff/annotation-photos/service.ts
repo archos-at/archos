@@ -1,5 +1,4 @@
 import 'server-only'
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { randomUUID } from 'node:crypto'
 import { BadRequestError, ForbiddenError, NotFoundError, ServiceUnavailableError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -11,24 +10,21 @@ import type { Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { findReview } from '@/lib/drawing-reviews/repository'
+import { readBlob, storeBlob } from '@/lib/files/blobs'
+import { homeOf, type Housed } from '@/lib/files/home'
 import { engineLabel } from '@/lib/inbound-mail/malware-scan'
 import { scanForMalware } from '@/lib/malware-scan/client'
-import { s3Client } from '@/lib/s3'
-import { resolveDocumentBucket } from '@/lib/storage/bucket'
-import { discardPhotoObjects, photoViewOf } from './attach'
+import { discardPhotoFiles, photoViewOf } from './attach'
 import { admitPhoto, admitThumbnail, REFUSAL_MESSAGES } from './intake'
 import { mayReadAnnotationPhoto, type PhotoReader } from './read-check'
 import { deleteOwnPhoto, deleteStaleDrafts, findPhotoWithItem, insertDraftPhoto, TooManyDraftsError } from './repository'
 import {
-  annotationPhotoPrefix,
   MAX_DRAFT_PHOTOS,
   type AnnotationPhotoType,
   type AnnotationPhotoView,
   type PhotoRefusal,
   type PhotoSize,
 } from './wire'
-
-const EXTENSIONS: Record<AnnotationPhotoType, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 const PHOTO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -46,7 +42,7 @@ const unknownPhoto = () => new NotFoundError('Unknown photo.')
 
 const UNSENT_DRAFT_LIFETIME_MS = 24 * 60 * 60 * 1000
 
-export type PhotoDocument = Pick<Document, 'id' | 'organizationId' | 'storageBucket'>
+export type PhotoDocument = Pick<Document, 'id' | 'organizationId'> & Housed
 
 /** A guest of the document's review round, as the guest's session knows them (ADR-0210). */
 export interface PhotoGuest {
@@ -75,13 +71,6 @@ async function admitted(bytes: Uint8Array, fromOutside: boolean): Promise<{ scan
   throw refusal('unscanned')
 }
 
-const keyOf = (adder: Adder, photoId: string, type: AnnotationPhotoType, thumbnail: boolean) =>
-  `${annotationPhotoPrefix(adder.doc.organizationId, adder.doc.id)}${photoId}${thumbnail ? '_thumb' : ''}.${EXTENSIONS[type]}`
-
-async function put(bucket: string, key: string, bytes: Uint8Array, contentType: AnnotationPhotoType): Promise<void> {
-  await s3Client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentLength: bytes.byteLength, ContentType: contentType }))
-}
-
 async function storeDraft(adder: Adder, form: FormData): Promise<AnnotationPhotoView> {
   const photo = await bytesOf(form.get('file'), 'file')
   if (!photo) throw new BadRequestError('The form needs a `file`: the photo.')
@@ -94,36 +83,36 @@ async function storeDraft(adder: Adder, form: FormData): Promise<AnnotationPhoto
   if (thumbnail && adder.fromOutside) await admitted(thumbnail, true)
 
   const stale = await deleteStaleDrafts(adder.doc.organizationId, adder.doc.id, adder.addedBy, new Date(Date.now() - UNSENT_DRAFT_LIFETIME_MS))
-  if (stale.length > 0) bestEffortInBackground('discard photos left unsent', () => discardPhotoObjects(stale))
+  if (stale.length > 0) bestEffortInBackground('discard photos left unsent', () => discardPhotoFiles(stale))
 
-  const id = randomUUID()
-  const bucket = resolveDocumentBucket(adder.doc.storageBucket)
-  const storageKey = keyOf(adder, id, kind.contentType, false)
-  const thumbnailKey = small?.ok && thumbnail ? keyOf(adder, id, small.contentType, true) : null
-  await put(bucket, storageKey, photo, kind.contentType)
-  if (thumbnailKey && thumbnail && small?.ok) await put(bucket, thumbnailKey, thumbnail, small.contentType)
-  const row = await insertDraftPhoto(
-    {
-      id,
-      organizationId: adder.doc.organizationId,
-      documentId: adder.doc.id,
-      addedBy: adder.addedBy,
-      bucket,
-      storageKey,
-      contentType: kind.contentType,
-      bytes: photo.byteLength,
-      thumbnailKey,
-      thumbnailContentType: small?.ok && thumbnailKey ? small.contentType : null,
-      thumbnailBytes: thumbnailKey && thumbnail ? thumbnail.byteLength : null,
-      ...scanned,
-    },
-    MAX_DRAFT_PHOTOS
-  ).catch(async (error: unknown) => {
-    await discardPhotoObjects([{ bucket, storageKey, thumbnailKey }])
+  const organizationId = adder.doc.organizationId
+  const home = homeOf(adder.doc)
+  const fileId = await storeBlob(organizationId, { home, contentType: kind.contentType, bytes: photo })
+  let thumbnailFileId: string | null = null
+  try {
+    if (thumbnail && small?.ok) thumbnailFileId = await storeBlob(organizationId, { home, contentType: small.contentType, bytes: thumbnail })
+    const row = await insertDraftPhoto(
+      {
+        id: randomUUID(),
+        organizationId,
+        documentId: adder.doc.id,
+        addedBy: adder.addedBy,
+        fileId,
+        contentType: kind.contentType,
+        bytes: photo.byteLength,
+        thumbnailFileId,
+        thumbnailContentType: small?.ok && thumbnailFileId ? small.contentType : null,
+        thumbnailBytes: thumbnailFileId && thumbnail ? thumbnail.byteLength : null,
+        ...scanned,
+      },
+      MAX_DRAFT_PHOTOS
+    )
+    return photoViewOf(row)
+  } catch (error) {
+    await discardPhotoFiles([{ organizationId, fileId, thumbnailFileId }])
     if (error instanceof TooManyDraftsError) throw refusal('too-many-drafts')
     throw error
-  })
-  return photoViewOf(row)
+  }
 }
 
 export async function addAnnotationPhoto(session: AuthorizedSession, documentId: string, form: FormData): Promise<{ photo: AnnotationPhotoView }> {
@@ -159,21 +148,12 @@ export async function readableAnnotationPhoto(
   })
 }
 
-const isMissing = (error: unknown): boolean => {
-  const candidate = error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } } | null
-  return candidate?.name === 'NoSuchKey' || candidate?.$metadata?.httpStatusCode === 404
-}
-
 /** A photo whose writer made no small copy answers the photo itself. */
 export async function photoBytesResponse(photo: AnnotationPhotoRow, size: PhotoSize): Promise<Response> {
-  const small = size === 'thumbnail' && photo.thumbnailKey && photo.thumbnailContentType
-  const key = small ? (photo.thumbnailKey as string) : photo.storageKey
+  const small = size === 'thumbnail' && photo.thumbnailFileId && photo.thumbnailContentType
+  const fileId = small ? (photo.thumbnailFileId as string) : photo.fileId
   const contentType = small ? (photo.thumbnailContentType as AnnotationPhotoType) : photo.contentType
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: photo.bucket, Key: key })).catch((error: unknown) => {
-    if (isMissing(error)) throw unknownPhoto()
-    throw error
-  })
-  const bytes = await object.Body?.transformToByteArray()
+  const bytes = await readBlob(photo.organizationId, fileId)
   if (!bytes) throw unknownPhoto()
   return new Response(bytes as BodyInit, {
     headers: {
@@ -210,7 +190,7 @@ async function removeOwn(doc: PhotoDocument, addedBy: string, photoId: string): 
   if (found.photo.addedBy !== addedBy) throw new ForbiddenError('Only who added a photo can remove it.')
   const gone = await deleteOwnPhoto(doc.organizationId, doc.id, found.photo.id, addedBy)
   if (!gone) throw unknownPhoto()
-  bestEffortInBackground('discard a removed annotation photo', () => discardPhotoObjects([gone]))
+  bestEffortInBackground('discard a removed annotation photo', () => discardPhotoFiles([gone]))
   return gone
 }
 

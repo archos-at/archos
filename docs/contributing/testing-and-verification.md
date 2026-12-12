@@ -52,7 +52,7 @@ for a pull request, from the same two definitions:
   CI's Repo checks job runs them on every pull request.
 
 It prints the plan first, and names a gate outside `verify` (`db:test:rls`,
-`pkg:test`, `cms:test:db`) when the change touches what that gate guards. A
+`pkg:test`, `cms:test:db`, `files:test:proof`) when the change touches what that gate guards. A
 one-file UI change is about a minute and a half. A change to
 `Taskfile.yml` or `.github/filters.yml` reaches every tier and costs the whole
 run.
@@ -206,7 +206,7 @@ joins the task's list.
 **The base-corpus tests run on SQLite by default, and the Postgres paths need
 `TEST_CORPUS_DB`.** `tests/test_corpus_store.py`, `test_oib_sync.py`,
 `test_oib_status.py` and `apps/agent-host/tests/test_oib_documents_routes.py`
-keep the corpus table, the ingest queue and the ingest status store in a throwaway SQLite file and the object store in memory.
+keep the corpus table in a throwaway SQLite file and the file service as a stand-in.
 The Postgres upsert, the conditional update that records an ingested hash and the
 advisory locks behind `keyed_lock` (SQLite has none) are only exercised when you
 point `TEST_CORPUS_DB` at a scratch database, for example
@@ -272,6 +272,28 @@ minutes, on a directory most changes never touch — see below), and the
 release-note gate (it needs the PR's base and head). Run the first three by hand
 when you touch what they cover; the last only exists on a PR.
 
+## The file service (`apps/files`)
+
+`apps/files` is Rust. `task setup` and `task verify` skip it with a notice on a machine without
+`cargo`, and CI's **Files** job is then the gate; with [rustup](https://rustup.rs) installed,
+`task files:install` fetches the toolchain `apps/files/rust-toolchain.toml` pins.
+
+| Task | Needs | Runs |
+|---|---|---|
+| `task files:lint` | cargo | `cargo fmt --check`, then clippy on every target with warnings as errors |
+| `task files:deny` | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (CI pins 0.22.1) | refuses a crate with a RustSec advisory, a license `apps/files/deny.toml` does not allow, or a source other than crates.io; a yanked crate only warns. CI's Files job runs it first |
+| `task files:test` | cargo | the tests of the reader, the passages, the screening and the memory room; the service's unit tests, `read::understanding::tests` among them, but those in a module `against_stores`. `reader/tests/peaks.rs` and `memory/tests/bulk.rs` count peak heap with `dhat` (the worst pages, and a bulk read at full concurrency in the pod's room), each against the drawing from before the room (`testing::today`: every page drawn whole, one per CPU); `memory/tests/throughput.rs` times one office document both ways and allows the room 1.5×; `memory/tests/resident_*.rs` read the process's peak resident memory under the system allocator, jemalloc and mimalloc. Their tables print with the test output |
+| `task files:contract` | cargo, bun | rewrites what the routes and their types are written into: `apps/files/openapi.json` and the fixture `apps/workspace/tests/fixtures/files-changed.json`, then the clients generated from the contract (`task files:clients`, `scripts/generate_files_contract.py`): the agent's pydantic models `packages/agent/src/agent/common/files_contract.py` (datamodel-code-generator, `[tool.datamodel-codegen]` in `pyproject.toml`) and the web app's types and zod schemas in `bff/files-contract/` (`@hey-api/openapi-ts`, `apps/files/clients`). The unit tests `api::tests` fail while the first two are stale (writing the service's version into the folder contract of the Rust build directory, which CI's Files job keeps as the artifact `files-contract`: `task files:contract:from-ci -- <run-id>` puts them in place and regenerates the clients), when an operation states a `default` answer, a 405 or not every refusal any layer gives, when a path parameter is not stated, and when the contract names a schema it does not hold (an answer type's schema goes into `components(schemas(...))` of `Contract` in `api/mod.rs`). Nothing in the contract is written by hand: each operation's parameters and body come from its extractors (`Path<FileAt>`, `Query<Upload>`, `Json<Declared>`; `#[utoipa::path]` names the `Path` and `Query` types in `params(...)`, as utoipa needs), its answers from `IntoResponses` on its success type (`answer.rs`) and on its `Refuses<(NotFound, Conflict)>` (`refusal.rs`): the refusals any layer gives on every operation (400, 401, 403, 500, 503), those of its body's extractor (413, 415 and 422 for JSON, 408 for a streamed body), and its handler's own. Their statuses are the one enum `RefusalStatus` that also sets the status the service sends. A JSON body reads a whole number written `1.0` as the integer JSON Schema takes it for (`api/body.rs`). A rule on one value is a type that checks it while it is read (`#[serde(try_from)]`, `values.rs`; `Home` and `Scope` in `domain.rs`) and writes the same rule into its schema, so a value it refuses is a 422 `bad_request`; a rule across fields or items (a document declared twice in one request) stays in the handler as a 400. A stale client fails the `files-contract` hook (`task lint:repo`, so `task verify`, and CI's **Repo checks**; without bun it regenerates only the Python models) and `task files:clients:check` (CI's **Workspace** job, and `task workspace:verify`); `task generate` rewrites them |
+| `task files:test:index` | `task files:stores:up` (Docker) | the `flow*` tests: `flow` (`api.rs` and `read.rs` over one harness, `world.rs`) takes one file through its whole life in the running binary (stored, its plan page looked at and described, searchable, renamed, hidden, moved, read again, copied, forgotten); `flow_delivery` hands bytes out (ranges, signed links fetched without a header, the PDF form of an Office file made once, thumbnails, page pictures, ZIPs) and checks that a read books each model call once and keeps the office's own key out of every log, table, object and index entry; `flow` also takes every kind to passages, holds by screening, releases by its sha256, and keeps or forgets a file while it is read. They run one at a time. Then the service's unit tests in a module `against_stores`: the search index (`outside/index/against_stores.rs`), the database (`storage/db/against_stores.rs`) and the outbox telling listeners (`outside/changes/against_stores.rs`). Both run against Qdrant, Dragonfly, Postgres and SeaweedFS in production's versions (`apps/files/test-stores.yaml`, ports 57333, 57334, 57379, 57432, 57833), with a stand-in for the embedding and model provider (`apps/files/testing`, the dev-only crate whose answers the understanding tests and the proof use too). They read `FILES_INDEX_QDRANT_URL` (the gRPC address), `FILES_INDEX_REDIS_URL`, `FILES_FLOW_DATABASE_URL` and `FILES_FLOW_S3_ENDPOINT` |
+| `task files:test:contract` | `task files:stores:up` (Docker), uv | `apps/files/service/tests/contract.sh`: builds the `files` binary, starts it on a database and a bucket of its own in the test stores (model providers at an address that answers nothing) with a caller key it makes for the run, and runs [Schemathesis](https://schemathesis.readthedocs.io) (pinned in the script) over every operation of `apps/files/openapi.json` as a caller with a token signed by that key, with every check (`--checks all`, the expected statuses in `apps/files/schemathesis.toml`): examples, boundary and hostile values, and fuzzing. It fails on a 5xx, on a status, media type, header or body the contract does not state, on schema-breaking input the service takes, and on schema-valid input it refuses with 422. CI's Files job runs it after the index tests. Arguments pass through to `st run`: `task files:test:contract -- --max-examples 20 --include-path /v1/zip` |
+| `task files:test:proof` | Docker | `apps/files/service/tests/proof.sh`: the failure proof against a Postgres, an object store, a vector store and a cache the script starts and removes, in production's versions on ports of its own. Embeddings and model answers come from a stand-in inside the test, never from a provider. Its corpus is the real PDFs in `FILES_PROOF_PDFS` (`<name>/doc.pdf`, which the repository does not carry), or without it PDFs of the same names and page counts that `testing::pdf` makes: text on every page, 3000 lines drawn on each page of a `plan` so it is read as a drawing (looked at, rendered, described), no scans. It starts the service at `FILES_PATIENCE=0.02` with an eighth of the files, all of them light, so each staged outage passes in seconds; `FILES_PROOF_FULL=1` runs every test at full size, full patience and on the whole corpus, for the numbers in `numbers.tsv`. [`files-proof.yml`](../../.github/workflows/files-proof.yml) runs it every night on `develop` with the made corpus, and a failure opens or comments on the issue *The nightly file service proof fails* |
+
+A pull request that rebuilds the `files` image also scans it with trivy (the **Image build** job, `ci/trivy_scan.sh --archive`), failing on a fixable HIGH or CRITICAL finding in its base image.
+
+A test marked `#[ignore]` asks a paid model provider (`understand_proof`) or exports data
+(`passage_parity`). No task and no CI job passes `--ignored`, and the Files job holds no secret
+(`tests/test_ci_workflows.py`).
+
 ## The standalone package under `packages/`
 
 `packages/ifc-spatial-py`, the IFC engine (ADR-0045), sits **outside** the uv
@@ -312,9 +334,13 @@ research before it retrieves anything.
 [`evals/turn-shapes/test_turn_shapes_live.py`](../../evals/turn-shapes/test_turn_shapes_live.py)
 pins both, plus a control question that must still search. It runs the real
 agent on the real prompt against the agent's own model through OpenRouter, with
-stub tools in place of retrieval, and reads the trace from the turn's own
+stand-ins in place of retrieval and filing, and reads the trace from the turn's own
 transcript (every tool call the model asked for), so the assertion is on the
-trace rather than on the prose.
+trace rather than on the prose. A stand-in answers with canned text, but its
+name, description and arguments are the production tool's, read from the
+model-facing snapshot (`packages/agent/tests/fixtures/model_facing_text.json`):
+a tool production drops or renames fails the eval's collection in CI, rather
+than the weekly run offering the model a tool that no longer exists.
 
 It needs a model, so it is not in `task verify`: the `live` marker in
 `pyproject.toml` names the class, and `addopts` deselects it in every run that
@@ -475,6 +501,221 @@ environment had no credit on 2026-11-11, so there is no baseline and no floor
 beyond the two exit conditions. The first person to run it with a key records
 the numbers here.
 
+## The drawing-reading eval
+
+`task be:eval:drawing-reading` measures how much of what only a page's picture
+shows survives the file service's read (`apps/files/service/src/read/understanding/`).
+It looks at two things:
+
+- The gate: the reader's ink, the rule and Look's `NEEDS_LOOKING_FROM`.
+- The Describe or Transcribe model behind it.
+
+Run it before and after a change to either, or to the model a read uses.
+Results of 2026-12-09:
+[`drawing-reading-fidelity-2026-12.md`](../audit/drawing-reading-fidelity-2026-12.md).
+
+### The labels
+
+The ground truth is
+[`tests/fixtures/drawing_reading/pages.yaml`](../../tests/fixtures/drawing_reading/pages.yaml).
+It labels 56 pages of dev-workspace documents, keyed by document id and page, and
+holds no bytes and no page text. Each page has:
+
+- `category`: the page kind the report groups by.
+- `expect`: Look's acceptable `kind`, `view` and `storey`. A key left out is not scored.
+- `facts`: what the page shows.
+
+A fact is `from: layer` when the PDF's text layer holds it. It is
+`from: picture` when only the image shows it: drawn content, or lettering in a
+raster without a text layer.
+
+`any` settles a fact by string match. Matching folds case, umlauts, ß, dashes,
+quotes and decimal commas. A list inside `any` needs all its parts. A fact
+without `any` goes to the judge (`anthropic/claude-sonnet-5.5`), which reads
+the claim against the read's text. Use the judge only where a string cannot
+decide: layout, counts, what a photo shows.
+
+A layer fact must name its strings. The report flags a layer fact the stored
+text layer lacks, and a picture fact it holds.
+
+### What it compares
+
+For every page with a picture fact, the eval scores three reads:
+
+| read | what it is |
+|---|---|
+| `luna, as prod reads` | The read stored in the dev files database. A page the gate did not read counts as missed. |
+| `<model>, same gate` | Each model asked afresh, counted only where prod read the page. |
+| `<model>, every page read` | Each model asked afresh on every labelled page. |
+
+`--replay` adds a fourth: the gate of this checkout, replayed on every labelled
+page. `gate.py` mirrors `look.rs` and `title_block.rs`, and reads their
+thresholds, regexes, storey words and Look's questions from the source. It counts
+a page's pictures and linework with pdfium. Look is asked, the way the service
+asks it, only where the replayed rule sends a page the stored read settled by
+rule. A page whose reading changes is read again with prod's model, and the
+others keep their stored read. The report sets this beside the stored read per
+page kind, lists every page whose gate changed, and says what the reads cost per
+document. Each other model is scored on Describe: it describes the pages the gate
+describes, and transcription stays with prod's model. `--looking-from` and
+`--picture-kinds` try another Look threshold or another set of kinds always
+described, without a change to the service.
+
+The defaults are `luna` (`openai/gpt-6-luna`) and `terra`
+(`openai/gpt-6.1-terra`). A fresh read sends what the service sends:
+
+- the same prompt, note and strict `Depiction` schema, read from `describe.rs`,
+  `transcribe.rs` and `title_block.rs` at run time;
+- the same 2048 px JPEG at quality 85;
+- temperature 0 and the token ceiling;
+- zero-retention routing pinned to the service's providers.
+
+Pages are drawn with pdfium, not the service's hayro.
+
+### Running it
+
+It reads two inputs, both from dev, and keeps both outside the repository:
+
+- The stored pages, from the files database through `kubectl`, with KUBECONFIG
+  naming the dev cluster (`--fetch --pod grid/grid-pg-1`), or from an earlier
+  `stored.jsonl`.
+- The documents, one folder each (`--documents <dir>/<document id>/<file>`),
+  downloaded with the workspace's `document-download` operation.
+
+```bash
+task be:eval:drawing-reading -- --fetch --pod grid/grid-pg-1 --documents /tmp/drawing_docs --key-file ~/code/archos/.env
+task be:eval:drawing-reading -- --stored /tmp/drawing_reading_eval/<time>/stored.jsonl --documents /tmp/drawing_docs --out /tmp/drawing_reading_eval/<time>
+task be:eval:drawing-reading -- --model sol=openai/gpt-6.1-sol --only 76deb675 bb17c13b
+task be:eval:drawing-reading -- --stored <stored.jsonl> --documents /tmp/drawing_docs --replay   # this checkout's gate
+task be:eval:drawing-reading -- --stored <stored.jsonl> --documents /tmp/drawing_docs --replay --looking-from 0.7 --picture-kinds
+task be:eval:drawing-reading -- --report /tmp/drawing_reading_eval/<time>/results.json   # re-render, no model
+```
+
+It needs `OPENROUTER_API_KEY` or a `--key-file` with that line or
+`OPENROUTER_KEY`. Without one it prints `SKIPPED` and exits 2.
+
+A full run is about 100 reads and 105 judge calls, and cost USD 0.34–0.64 on
+2026-12-09; `--replay` added 13 Look calls (USD 0.001) and read only the pages
+the stored run had not. `--max-cost` (default USD 10) stops the next call once spent.
+
+Reads and verdicts are cached under `--out`. A second run with the same `--out`
+asks only for what changed. Delete the folder after use: it holds office text.
+
+It exits 3 when a read or a verdict errored. The scoring, the label rules and
+the source the prompts come from are covered offline by
+[`tests/test_drawing_reading_eval_scoring.py`](../../tests/test_drawing_reading_eval_scoring.py).
+
+## The rooms eval
+
+`task be:eval:rooms` reads every room of a page the way the plan view's
+Flächen do (`agent/drawings/sheet_rooms.py`) and scores each against what a
+person would list. Run it before and after a change to how rooms are read, and
+put both reports in the pull request.
+
+### The labels
+
+The ground truth is
+[`tests/fixtures/room_reading/rooms.yaml`](../../tests/fixtures/room_reading/rooms.yaml).
+It labels the dev plans the rooms spec names, keyed by document id and page, and
+holds no bytes:
+
+- `kind`: `rooms` for a page to read, `too_dense` for a sheet a reader must
+  refuse fast (the Schulbau sheets, about 500k segments), `scan` for a page
+  without linework.
+- `scale`: the page's true scale. The eval hands it to the reader as a
+  calibration, so a scale read wrong never hides an outline read right. A
+  second pass reads the page again without one and scores the scale the
+  measured rooms were measured at: found when it is within 1 % of the true one.
+- `rooms`: per room its `label` (the printed number, `null` for none), `name`,
+  `area_m2` at the true scale and `outline` as shares of the page (origin top
+  left, the reader's frame).
+
+A room is `required: false` when a person might leave it out of a list (a
+stair, a passage between stairs). It is then neither missed nor counted as a non-room.
+`alternatives` holds a second outline a person would also accept, such as a
+washroom with or without its cabins. `note` says why a room is labelled the way
+it is, for example a printed stamp that disagrees with the drawing.
+
+Outlines were traced from the wall faces on the page and closed at 0.1 m. The
+generated Lindengasse page takes its outlines from the rooms it was drawn with.
+
+### What it scores
+
+A room is right without a correction when all four hold:
+
+- the outline's IoU with the truth, or an alternative, is at least 0.95;
+- the stated area is within 1 % of the true one, and its interval is at most
+  2 % of the true area wide (an interval wide enough to hold any area proves
+  nothing);
+- the number is right (or absent where the plan prints none);
+- the name holds the true name.
+
+Found and true rooms are matched by greatest overlap, at least 0.5. A found room
+with no match is a non-room, and counts against the page when it is in the sum
+(it has an area): an invented room. The report also lists the rooms missed,
+the median area error over the rooms found with an area, the rooms within 1 %
+whatever their interval, the scale found per page, the pages refused rightly,
+and three times per page: reading the sheet, outlines without the
+decision model, and outlines with names, with the model. `--ground-truth` adds
+whether the reader keeps two rooms per view of the 17-sheet ground-truth set
+inside their interval, and reads the numbered plan of the drawing tests
+(`NumberedPlan`, 15 rooms around a 55.68 m² corridor) at its scale: how many of
+its rooms come out as one outline within 1 % of the drawn area, and each that
+does not, with what was found instead.
+
+The bars are the spec's: at least 95 % right without a correction, no non-room
+in a sum, and names within 30 s on a page.
+
+On 2026-12-10, with the decision model (`liquid/d1.3-ultra`), the line-weight
+reader before, and on 2026-12-11 the page-wide wall reader that replaced it
+(`agent/drawings/page_rooms.py`), both scored by these rules:
+
+| | line weights | walls |
+|---|---|---|
+| rooms right without a correction | 0/69 (0 %) | 23/69 (33 %) |
+| outline IoU ≥ 0.95 | 48/69 | 59/69 |
+| area within 1 % and its interval at most 2 % wide | 0/69 | 23/69 |
+| area within 1 % | 45/69 | 56/69 |
+| median area error | 0.02 % | 0.02 % |
+| number and name right | 64/69 | 68/69 |
+| missed | 4 | 1 |
+| invented | 24, on 4 of 5 pages | 3, on 2 of 5 pages |
+| scale found without a calibration | not scored | 1/5 |
+| slowest outlines | 3.4 s | 4.1 s |
+| slowest names | 76.6 to 82.2 s (Lacknergasse p3) | 17.6 s |
+| Schulbau sheets | not done after 13 min | refused as too dense in 1.3 s |
+| numbered plan | not scored | 15/15 rooms whole |
+
+The line weights joined or split rooms at a door: a gym and its wardrobe read
+as one, a washroom read as its cabins, a corridor cut at an arch. The walls
+still join that gym and wardrobe, where a dashed line crosses the foot of the
+partition, and leave a shower apart from the WC vestibule it opens into. Most
+intervals are wider than 2 %: each is the perimeter times the drawn line width
+and the outline's simplification (`sheet_room.measured_outline`).
+
+### Running it
+
+The documents come from dev, one folder each (`--documents <dir>/<document id>/<file>`),
+downloaded with the workspace's `document-download` operation. Keep them outside
+the repository.
+
+```bash
+task be:eval:rooms -- --documents ~/.local/share/rooms_eval/docs --key-file ~/code/archos/.env --out /tmp/rooms_eval/today
+task be:eval:rooms -- --documents <dir> --no-model --only b6626f46 --ground-truth   # outlines only, one document
+task be:eval:rooms -- --report /tmp/rooms_eval/today/results.json                     # re-render, no reading
+task be:eval:rooms -- --compare /tmp/rooms_eval/today/results.json /tmp/rooms_eval/new/results.json
+```
+
+Names need `OPENROUTER_API_KEY` or a `--key-file` with that line. Without one,
+or with `--no-model`, only outlines are read and names score as missing. A full
+run with the model makes a few dozen decision calls.
+
+`--reader` picks the reader; a new reader is added to `READERS` in
+[`run.py`](../../scripts/room_reading_eval/run.py) beside `today`, and replaces it
+in the product only when it beats it on every line of `--compare`. The scoring
+and the label rules are covered offline by
+[`tests/test_room_reading_eval_scoring.py`](../../tests/test_room_reading_eval_scoring.py).
+
 ## The loop eval
 
 `task be:eval:loop` measures the **shape** of a chat turn rather than the
@@ -513,12 +754,13 @@ header spelled one way by every caller and read the other way by the guard,
 which 403'd every scheduled run in a real deployment while both sides' tests
 stayed green.
 
-Two of these exist:
+Three of these exist:
 
 | Fixture | Producer side | Consumer side |
 |---|---|---|
 | `request_context.json` | `request-context.spec.ts` builds the headers | `test_project_context.py` parses them back |
 | `job_fire_headers.json` | `tests/lib/jobs/fire-headers.test.ts` fires a real submit and captures what went out | `test_fire_path_contract.py` asserts each backend-required set is a subset |
+| `files-changed.json` | `apps/files/service/src/api/mod.rs` (`api::tests`) writes a document in every state as the file service serialises it | `bff/files-contract.spec.ts` parses it with the generated schema (`bff/files-contract/zod.generated.ts`) and must get every key back |
 
 Such a fixture lives in `apps/workspace/tests/fixtures/`, once.
 `apps/workspace/Dockerfile.typecheck`'s build context is scoped to `apps/workspace`
@@ -834,8 +1076,15 @@ cases are records"), each a question with the site and facts it needs, the
 values, edition and citation a right answer gives, and what it must not do.
 `--cases` is a file in the records format, the pack an operator proposes from
 (`configs/knowledge-packs/at-golden-cases.json`; the project-work cases, asked in the
-dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, each note naming
-the operation that produced its values). An expected value may carry `after`, the labels
+dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, and the four cases of the
+`reading-drawings` skill, asked in the dev project `plan-checks-detail`, are
+`at-reading-drawings-golden-cases.json`, and the count set on the Lacknergasse plans, asked in the dev
+project `Holzbau Wien`, is `at-count-golden-cases.json`, each note naming the operation that produced its values).
+A case may frame a place, as a person does on a plan: `context.focus` names a document of the
+case's project by `file`, a `page` and a `box` `[x, y, w, h]` in shares of the page; the run finds the
+document there and asks the first turn with the box as the ask's `focus` (`golden/focus.ts`), so the
+answer looks at the place first. The frame set, rooms framed on `plan-checks-detail`'s ground floor, is
+`at-frame-golden-cases.json`. An expected value may carry `after`, the labels
 it belongs to (a storey, a room, a model): it then counts only within 60 characters after one
 of them, with no other label of the turn nearer, so swapped storeys fail (both scorers). A golden run also records, per case and per turn,
 `rounds` and `inputTokens` from the usage ledger rows of the answer message, and `seconds`

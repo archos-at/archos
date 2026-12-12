@@ -1,0 +1,158 @@
+use super::leaf::{Leaf, chars};
+use super::{Caption, Draft, Pages, Place};
+
+const MAX_PART_CHARS: usize = 1600;
+
+#[derive(Debug)]
+pub(super) struct Fragment {
+    pub(super) label: String,
+    pub(super) title: String,
+    pub(super) rows: Vec<Vec<String>>,
+    pub(super) page: u32,
+    pub(super) continuation: bool,
+}
+
+#[derive(Debug)]
+struct Joined {
+    caption: Caption,
+    rows: Vec<Vec<String>>,
+    pages: Pages,
+    header_rows: usize,
+}
+
+pub(super) fn filled_rows(rows: &[Vec<Option<String>>], pipe: &str) -> Vec<Vec<String>> {
+    let clean = |cell: &Option<String>| cell.as_deref().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace('|', pipe);
+    rows.iter().map(|row| row.iter().map(clean).collect::<Vec<_>>()).filter(|row| row.iter().any(|cell| !cell.is_empty())).collect()
+}
+
+fn header_rows(rows: &[Vec<String>]) -> usize {
+    let below = rows.get(1).filter(|_| rows.len() > 2);
+    let spans = below.is_some_and(|row| row.first().is_some_and(String::is_empty) && row.iter().skip(1).any(|cell| !cell.is_empty()));
+    if spans { 2 } else { 1 }
+}
+
+fn joined<'a>(fragments: impl IntoIterator<Item = &'a Fragment>) -> Vec<Joined> {
+    let mut tables: Vec<Joined> = Vec::new();
+    for fragment in fragments {
+        match tables.last_mut().filter(|table| fragment.continuation && table.caption.id == fragment.label) {
+            Some(table) => {
+                let repeated = table.rows.get(..table.header_rows).is_some_and(|header| fragment.rows.starts_with(header));
+                let skipped = if repeated { table.header_rows } else { 0 };
+                table.rows.extend(fragment.rows.iter().skip(skipped).cloned());
+                table.pages.last = fragment.page;
+            }
+            None => tables.push(Joined {
+                caption: Caption { id: fragment.label.clone(), title: fragment.title.clone() },
+                rows: fragment.rows.clone(),
+                pages: Pages { first: fragment.page, last: fragment.page },
+                header_rows: header_rows(&fragment.rows),
+            }),
+        }
+    }
+    tables
+}
+
+fn row_line(row: &[String], width: usize) -> String {
+    let cells: Vec<&str> = (0..width).map(|at| row.get(at).map_or("", String::as_str)).collect();
+    format!("| {} |", cells.join(" | "))
+}
+
+fn head_line(header: &[Vec<String>], width: usize) -> String {
+    match header {
+        [] => row_line(&[], width),
+        [only] => row_line(only, width),
+        [top, sub, ..] => {
+            let mut last = "";
+            let merged: Vec<String> = (0..width)
+                .map(|at| {
+                    let (top, sub) = (top.get(at).map_or("", String::as_str), sub.get(at).map_or("", String::as_str));
+                    if !top.is_empty() {
+                        last = top;
+                    }
+                    if sub.is_empty() { top.to_owned() } else { format!("{last} {sub}").trim().to_owned() }
+                })
+                .collect();
+            row_line(&merged, width)
+        }
+    }
+}
+
+fn parts(rows: &[Vec<String>], header_rows: usize, max_chars: usize) -> Vec<String> {
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let head = [head_line(rows.get(..header_rows).unwrap_or_default(), width), format!("|{}", "---|".repeat(width))];
+    let head_chars: usize = head.iter().map(|line| chars(line) + 1).sum();
+    let mut groups: Vec<Vec<String>> = vec![Vec::new()];
+    let mut size = head_chars;
+    for row in rows.iter().skip(header_rows) {
+        let line = row_line(row, width);
+        let cost = chars(&line) + 1;
+        if groups.last().is_some_and(|group| !group.is_empty()) && size + cost > max_chars {
+            groups.push(Vec::new());
+            size = head_chars;
+        }
+        if let Some(group) = groups.last_mut() {
+            group.push(line);
+        }
+        size += cost;
+    }
+    groups.into_iter().filter(|group| !group.is_empty()).map(|group| head.iter().cloned().chain(group).collect::<Vec<_>>().join("\n")).collect()
+}
+
+fn part_suffix(part: usize, count: usize) -> String {
+    if count > 1 { format!(" (Teil {} von {count})", part + 1) } else { String::new() }
+}
+
+fn part_number(part: usize) -> u32 {
+    u32::try_from(part + 1).unwrap_or(u32::MAX)
+}
+
+pub(super) fn captioned(leaves: &[&Leaf<'_>], title: Option<&str>) -> Vec<Draft> {
+    let mut drafts = Vec::new();
+    for table in joined(leaves.iter().flat_map(|leaf| &leaf.captioned)) {
+        let caption = table.caption.line();
+        let lead = title.filter(|title| !title.is_empty()).map_or_else(String::new, |title| format!("{title}\n"));
+        let parts = parts(&table.rows, table.header_rows, MAX_PART_CHARS);
+        let count = parts.len();
+        for (part, markdown) in parts.into_iter().enumerate() {
+            drafts.push(Draft {
+                text: format!("{lead}{caption}{}\n\n{markdown}", part_suffix(part, count)),
+                place: Place::CaptionedTable { pages: table.pages, caption: table.caption.clone(), part: part_number(part) },
+            });
+        }
+    }
+    drafts
+}
+
+pub(super) fn loose(leaf: &Leaf<'_>) -> Vec<Draft> {
+    let mut drafts = Vec::new();
+    for found in &leaf.loose {
+        let rows = filled_rows(&found.table.rows, "\\|");
+        let marker = format!("[TABLE from page {}]", found.page);
+        if rows.len() < 2 {
+            let place = Place::Table { page: found.page, index: found.index, part: None };
+            drafts.push(Draft { text: format!("{marker}\n\n{}", found.table.markdown()), place });
+            continue;
+        }
+        let parts = parts(&rows, 1, MAX_PART_CHARS);
+        let count = parts.len();
+        for (part, markdown) in parts.into_iter().enumerate() {
+            let place = Place::Table { page: found.page, index: found.index, part: Some(part_number(part)) };
+            drafts.push(Draft { text: format!("{marker}{}\n\n{markdown}", part_suffix(part, count)), place });
+        }
+    }
+    drafts
+}
+
+pub(super) fn page_text(leaf: &Leaf<'_>) -> String {
+    let mut blocks: Vec<String> = Vec::new();
+    if !leaf.text.is_empty() {
+        blocks.push(leaf.text.clone());
+    }
+    for fragment in &leaf.captioned {
+        let caption = Caption { id: fragment.label.clone(), title: fragment.title.clone() };
+        let (caption, header_rows) = if fragment.continuation { (String::new(), 0) } else { (caption.line(), header_rows(&fragment.rows)) };
+        let body = parts(&fragment.rows, header_rows, usize::MAX).join("\n");
+        blocks.push([caption, body].into_iter().filter(|block| !block.is_empty()).collect::<Vec<_>>().join("\n\n"));
+    }
+    blocks.join("\n\n")
+}

@@ -8,7 +8,9 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { cn } from '@/lib/utils'
 import { hasNoted, holderOf, isChange, looksFixedOnPhoto, raisedBy } from '../../../lib/review-balls'
+import { THREAD_FACE } from './message'
 
 export type BallAsk = 'fix' | 'answer' | 'decide' | 'send' | 'confirm' | 'note'
 
@@ -61,9 +63,9 @@ export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | nul
     return (
       <span className="inline-flex min-w-0 items-center gap-1.5">
         {person.userId && !isAgentKind(person.userId) ? (
-          <PersonAvatar person={{ userId: person.userId, name: face }} size="xs" />
+          <PersonAvatar person={{ userId: person.userId, name: face }} size="sm" className={THREAD_FACE} />
         ) : (
-          <span className="bg-desk text-foreground flex size-4.5 items-center justify-center rounded-full text-[9px] font-medium" aria-hidden>
+          <span className={cn('bg-desk text-foreground flex shrink-0 items-center justify-center rounded-full font-medium', THREAD_FACE)} aria-hidden>
             A
           </span>
         )}
@@ -71,11 +73,12 @@ export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | nul
       </span>
     )
   }
+  const keeps = to !== null && to.userId !== null && to.userId === from.userId
   return (
     <p className="text-foreground mt-2 flex min-w-0 items-center gap-1.5 text-xs font-medium" data-testid="thread-ball">
       {side(from)}
-      <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-label={t('review.ball.to')} />
-      {to ? side(to) : <span className="text-muted-foreground">{ask === 'decide' ? t('review.ball.office') : t('review.ball.nobody')}</span>}
+      {!keeps && <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-label={t('review.ball.to')} />}
+      {keeps ? null : to ? side(to) : <span className="text-muted-foreground">{ask === 'decide' ? t('review.ball.office') : t('review.ball.nobody')}</span>}
       <span className="text-muted-foreground font-normal">{` · ${t(`review.ball.ask.${ask}`)}`}</span>
     </p>
   )

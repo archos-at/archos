@@ -7,7 +7,7 @@ import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { DOORS, doorLines } from '../annotations/doors'
 import { FILE, SHEET_HEIGHT, SHEET_WIDTH } from '../annotations/fixtures'
 import { counted } from './fake-count'
-import { SCHEDULE_FILES, detectedRooms, roomNameAt, scheduleComparison } from './fake-rooms'
+import { detectedRooms, roomNameAt } from './fake-rooms'
 
 const RATIO = 100
 const METRES_PER_PT = (25.4 / 72 / 1000) * RATIO
@@ -237,11 +237,6 @@ export const tapeFetch = (inner: typeof fetch) => {
       )
       const ids = await Promise.all(created.map(async (response) => ((await response.json()) as { annotation: AnnotationView }).annotation.id))
       return json({ kept: ids.length, annotationIds: ids, skipped: [] })
-    }
-    if (url.startsWith('/api/documents?projectId=')) return json({ documents: SCHEDULE_FILES, nextCursor: null })
-    if (url.includes('/room-schedule-compare') && method === 'POST') {
-      await new Promise((resolve) => setTimeout(resolve, 600))
-      return json(scheduleComparison())
     }
     if (!url.includes(`${root}/annotations`)) return inner(input, init)
     await seedOnce()

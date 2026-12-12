@@ -1,24 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { IngestFailureNotice } from './ingest-failure-notice'
 
+const sentences = filesCopy.messages.en.ingestFailure
+
 describe('IngestFailureNotice', () => {
-  it('says the category sentence and hides the stored text until Details is opened', async () => {
-    const user = userEvent.setup()
-    const raw =
-      'office_rendition_required: Word and presentation files are indexed from their PDF rendition, and none could be read (conversion disabled or failed, or the download failed)'
-    render(<IngestFailureNotice errorMessage={raw} />)
+  it.each([
+    ['encrypted', sentences.encrypted],
+    ['unsupported', sentences.unsupported],
+    ['refused', sentences.refused],
+    ['crashed', sentences.crashed],
+    ['extraction_failed', sentences.extraction_failed],
+  ])('says the sentence of the reason the reading failed with (%s)', (reason, sentence) => {
+    render(<IngestFailureNotice errorMessage={reason} />)
 
-    expect(screen.getByText(/The PDF preview of this file couldn't be created/)).toBeInTheDocument()
-    expect(screen.queryByTestId('ingest-failure-raw')).toBeNull()
-
-    await user.click(screen.getByRole('button', { name: 'Details' }))
-    expect(screen.getByTestId('ingest-failure-raw')).toHaveTextContent(raw)
+    expect(screen.getByText(sentence)).toBeInTheDocument()
   })
 
-  it('puts the page counts into the unreadable-pages sentence', () => {
+  it('says the general sentence for a text that is no reason, and never the text itself', () => {
     render(<IngestFailureNotice errorMessage="pdf_pages_unreadable: 3 of 40 pages could not be read" />)
-    expect(screen.getByText(/^3 of 40 pages couldn't be read/)).toBeInTheDocument()
+
+    expect(screen.getByText(sentences.unknown)).toBeInTheDocument()
+    expect(screen.queryByText(/pdf_pages_unreadable/)).toBeNull()
   })
 })

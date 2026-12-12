@@ -205,7 +205,7 @@ export function lookGroupRow(group: LookStepGroup): WorkRow {
       status: 'ok',
       target: document.name,
       ...(document.id ? { documentId: document.id } : {}),
-      ...(document.shelf === 'base' ? { shelf: 'base' } : {}),
+      ...(document.shelf === 'stored' ? {} : { shelf: document.shelf }),
       ...(group.looks.length === 1
         ? { pages: String(first.place.page) }
         : { counts: { hits: group.looks.length } }),

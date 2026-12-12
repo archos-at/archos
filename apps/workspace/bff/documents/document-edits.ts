@@ -2,8 +2,7 @@ import 'server-only'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
-import { getBackendUrl } from '@/lib/backend-proxy'
-import { BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { BadRequestError, NotFoundError } from '@/lib/api/errors'
 import { ALLOWED_TAGS, MAX_TOPICS, MAX_TOPIC_LENGTH } from './tag-vocabulary'
 import { deleteAssignmentsForResource } from '@/lib/assignments/repository'
 import { purgeResourceCollaboration } from '@/lib/collaboration/cleanup'
@@ -12,7 +11,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { documentShelf } from './shelf'
 import { publishShelfChanged } from './shelf-live'
-import { collectionFileRef, collectionFileUrl, purgeIngestedChunks } from './collection-file-ref'
 import {
   deleteShelfDocumentRow,
   findFreeDocumentName,
@@ -24,17 +22,30 @@ import { RenameConflictError, nameConflictWith } from './name-conflict'
 import { refuseUnseenHolder } from './name-holder'
 import { documentDisplayName, validateDocumentName } from './display-name'
 import { findDocumentForSession, getAccessibleDocument } from './access'
-import { eraseDocumentObjectsOrKeepRow } from './object-cleanup'
+import { eraseDocument } from './forget'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
-import { BACKEND_FETCH_TIMEOUT_MS } from './ingest-dispatch'
+import { setPersonTags } from './repository/person-facts'
+
+function uniqueTopics(topics: string[]): string[] {
+  const seen = new Set<string>()
+  return topics.map((topic) => topic.trim()).filter((topic) => {
+    const key = topic.toLocaleLowerCase('de')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
 
 export async function updateDocumentTags(
   session: AuthorizedSession,
   documentId: string,
-  tags: string[],
-  topics?: string[]
+  requestedTags: string[],
+  requestedTopics?: string[]
 ): Promise<{ id: string; tags: string[]; topics?: string[] }> {
   const doc = await getAccessibleDocument(session, documentId, 'write')
+  const tags = [...new Set(requestedTags)]
+  const topics = requestedTopics && uniqueTopics(requestedTopics)
 
   const offending = tags.filter((tag) => !ALLOWED_TAGS.has(tag))
   if (offending.length > 0) {
@@ -46,37 +57,10 @@ export async function updateDocumentTags(
     throw new BadRequestError(`Topics must be at most ${MAX_TOPICS} keywords of 1 to ${MAX_TOPIC_LENGTH} characters`)
   }
 
-  const ref = collectionFileRef(doc)
-  if (!ref) throw new NotFoundError()
-
-  let res: Response
-  try {
-    res = await fetch(collectionFileUrl(getBackendUrl(), ref, '/tags'), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(topics === undefined ? { tags } : { tags, topics }),
-      signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS),
-    })
-  } catch {
-    throw new UpstreamError('Could not reach the document service')
-  }
-
-  if (res.status === 404) throw new NotFoundError()
-  if (res.status === 400) {
-    throw new BadRequestError('Tags outside the controlled vocabulary are not allowed')
-  }
-  if (!res.ok) throw new UpstreamError('The document service rejected the tag update')
-
-  const [body] = await Promise.all([
-    res.json().catch(() => ({})),
-    refreshSearchRows(session.organizationId, [doc]),
-  ])
-  const answer: { id: string; tags: string[]; topics?: string[] } = {
-    id: doc.id,
-    tags: Array.isArray(body.tags) ? body.tags : tags,
-  }
-  if (topics !== undefined) answer.topics = Array.isArray(body.topics) ? body.topics : topics
-  return answer
+  await setPersonTags(session.organizationId, doc.id, tags, topics)
+  await declareOrLeaveToReconcile(session.organizationId, [doc.id], 'tags')
+  await refreshSearchRows(session.organizationId, [doc])
+  return topics === undefined ? { id: doc.id, tags } : { id: doc.id, tags, topics }
 }
 
 export async function renameDocument(
@@ -102,19 +86,7 @@ export async function renameDocument(
   if (holder) await refuseNameTaken(session, doc, place, holder, shownName)
   publishShelfChanged(session.organizationId, documentShelf(doc))
 
-  const mirrorRef = collectionFileRef(doc)
-  if (mirrorRef) {
-    try {
-      await fetch(collectionFileUrl(getBackendUrl(), mirrorRef, '/display-title'), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_title: displayName }),
-        signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS),
-      })
-    } catch {
-      // next rename or the next re-ingestion.
-    }
-  }
+  await declareOrLeaveToReconcile(session.organizationId, [documentId], 'rename')
 
   if (doc.scope === 'personal') {
     await recordAuditEvent({
@@ -163,16 +135,9 @@ async function refuseNameTaken(
   throw new RenameConflictError(nameConflictWith(holder, name, doc.folderId, suggestedName))
 }
 
-export async function eraseShelfDocument(doc: Document, organizationId: string): Promise<boolean | null> {
+export async function eraseShelfDocument(doc: Document, organizationId: string): Promise<void> {
   const shelf = documentShelf(doc)
   if (!shelf) throw new NotFoundError()
-  const purgeRef = collectionFileRef(doc)
-  const chunksPurged = purgeRef
-    ? // Permanent: the document is gone, and its Fassung links with it (ADR-0099).
-      await purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_FETCH_TIMEOUT_MS, { permanent: true })
-    : null
-
-  await eraseDocumentObjectsOrKeepRow(doc, organizationId)
 
   await Promise.all([
     purgeResourceCollaboration('document', doc.id).catch(() => undefined),
@@ -181,12 +146,8 @@ export async function eraseShelfDocument(doc: Document, organizationId: string):
     ),
   ])
 
-  await deleteShelfDocumentRow(doc.id, organizationId, shelf)
+  await eraseDocument(doc.id, organizationId, (tx) => deleteShelfDocumentRow(doc.id, organizationId, shelf, tx))
   publishShelfChanged(organizationId, shelf)
-
-  if (purgeRef) await purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_FETCH_TIMEOUT_MS, { permanent: true })
-
-  return chunksPurged
 }
 
 export async function deleteDocument(
@@ -210,7 +171,7 @@ export async function deleteDocument(
   await requireFolderWrite(session, doc.projectId, [doc.folderId])
   await assertNoActiveHold(session.organizationId, 'document', documentId)
 
-  const chunksPurged = await eraseShelfDocument(doc, session.organizationId)
+  await eraseShelfDocument(doc, session.organizationId)
 
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -222,7 +183,6 @@ export async function deleteDocument(
       projectId: doc.projectId,
       filename: doc.filename.slice(0, 200),
       collectionName: doc.collectionName,
-      chunksPurged,
     },
     request,
   })

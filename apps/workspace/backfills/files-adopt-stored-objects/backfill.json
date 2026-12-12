@@ -1,0 +1,5 @@
+{"expires": "drop after release 2027-W04",
+  "kind": "backend",
+  "phase": "after-switch",
+  "command": ["python", "/app/scripts/files_adopt_stored_objects.py"]
+}

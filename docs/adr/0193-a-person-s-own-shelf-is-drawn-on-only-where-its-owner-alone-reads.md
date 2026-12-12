@@ -142,7 +142,7 @@ as rule 1 holds „Meine Ablage“.
 
 Every new chat in a project starts `private`, and the application showed it to
 its creator and grantees only, while the database let any colleague of the
-office read it (KAN-87). Migration 0308 widens the 2026-11-24 amendment from
+office read it (KAN-87). Migration 0322 widens the 2026-11-24 amendment from
 „a chat without a project“ to „a chat without a project or a private one in a
 project“ (`project_id IS NULL OR visibility = 'private'`), in the policy on
 `conversations` and in `personal_conversation_hidden`, so every table that asks

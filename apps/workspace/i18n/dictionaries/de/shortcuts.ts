@@ -26,7 +26,7 @@ export const shortcuts: typeof en.shortcuts = {
       chat: 'Chat',
       search: 'Suche',
       files: 'Dateien',
-      review: 'Prüfansicht',
+      review: 'Im Dokument',
       inbox: 'Postfach',
       inboundMail: 'E-Mail-Eingang',
     },

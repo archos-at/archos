@@ -53,7 +53,8 @@ the directory after `task local:down` to start from an empty database.
 
 `task local:previews` starts only `next dev`, on 3311
 (`LOCAL_STACK_PREVIEW_PORT`), for the `/dev/*` previews and screenshots: no
-database, no backend, placeholder AuthKit settings. Before it starts it checks
+database, no backend, no WorkOS settings (under `next dev`, `next.config.ts` fills
+placeholders when none are set). Before it starts it checks
 `node_modules`, free disk (`LOCAL_STACK_MIN_FREE_MB`, 2048) and
 `experimental.agentUpgrade: false` in `next.config.ts`, and stops with the fix
 for each; `up` runs the same checks. `task local:down` stops it with the rest.
@@ -105,10 +106,12 @@ Pages, projects, memory and settings work without a model. A chat turn needs
 four more things:
 
 1. **A provider key with credit.** `OPENROUTER_API_KEY` (or `OPENROUTER_KEY`)
-   in the shell that runs `task local:up`. An account without credit answers
-   402, and the chat shows only the generic „Bei der Recherche zu Ihrer Frage
-   ist ein Fehler aufgetreten“; the reason is in `logs/chat.log`
-   (`Error code: 402`).
+   in the shell that runs `task local:up`. Without one the backend starts on a
+   placeholder key (`LOCAL_STACK_BACKEND_LLM_KEY`, `defaults.sh`), so pages
+   work, and the provider refuses every turn (`Error code: 401` in
+   `logs/chat.log`). An account without credit answers 402. Either way the chat
+   shows only the generic „Bei der Recherche zu Ihrer Frage ist ein Fehler
+   aufgetreten“; the reason is in `logs/chat.log`.
 2. **The model comes from the database, not from `DEFAULT_MODEL`.** On its
    first boot the UI fills `platform_model_defaults` with `openai/gpt-6-luna`
    for every agent group, once it can read the backend's config. An office's

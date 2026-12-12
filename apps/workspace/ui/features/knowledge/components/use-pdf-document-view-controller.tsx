@@ -13,11 +13,13 @@ import type { PassageIndex } from '../lib/passage-highlight'
 import { fitWidth, maxZoomFor, stepZoom, viewerKeyAction, type FitMode } from '../lib/pdf-zoom'
 
 import { usePdfDocumentLoad } from '../hooks/use-pdf-document-load'
+import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
 import { usePdfPageNavigation } from '../hooks/use-pdf-page-navigation'
 import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
+import { usePdfFocusFrame } from '../hooks/use-pdf-focus-frame'
 import { usePdfZoom } from '../hooks/use-pdf-zoom'
 
 import {
@@ -42,6 +44,7 @@ export type { PdfDocumentViewProps } from './pdf-document-view-props'
 export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const {
   src,
+  picture = false,
   title,
   page,
   highlight,
@@ -55,13 +58,17 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   pageOverlay,
   toolbarLead,
   toolbarLeadFirst = false,
+  toolbarNote,
   controls = 'full',
+  searchRequest = 0,
   toolbarZoomLead,
   toolbarTrail,
   stageHead,
   stageCorner,
+  coveredFootPx = 0,
   focus,
   onViewport,
+  onPainted,
   className,
   zoomToRegion = false,
   } = props
@@ -105,9 +112,11 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const [viewSignal] = useState(createViewSignal)
   const currentPageRef = useRef(1)
   currentPageRef.current = currentPage
+  const onPaint = usePdfPagePaints({ src, attempt, password, onPainted })
 
   usePdfDocumentLoad({
     src,
+    picture,
     page,
     highlight,
     onLoadError,
@@ -186,6 +195,17 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     setPing,
   })
 
+  usePdfFocusFrame({
+    focus,
+    ready: Boolean(doc) && defaultAspect !== null && targetWidth > 0,
+    scrollRef,
+    pageRefs,
+    zoomRef,
+    maxZoomRef,
+    setZoom,
+    foot: coveredFootPx,
+  })
+
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''
 
   const { goToPage, focusKey, focusRef, onViewportRef, reportsViewport } = usePdfPageNavigation({
@@ -235,6 +255,10 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     scrollToRects,
   })
 
+  useEffect(() => {
+    if (searchRequest > 0) openSearch()
+  }, [searchRequest, openSearch])
+
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
       if (!doc || event.defaultPrevented) return
@@ -266,8 +290,8 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   )
 
   useEffect(() => {
-    if (doc) capturePosthog('document_opened', { kind: 'pdf', library: 'pdfjs' })
-  }, [doc])
+    if (doc) capturePosthog('document_opened', { kind: picture ? 'image' : 'pdf', library: 'pdfjs' })
+  }, [doc, picture])
 
   const candidatePages =
     doc && page && highlight
@@ -332,6 +356,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     onFindSimilar,
     onKeyDown,
     onLoadError,
+    onPaint,
     onViewport,
     onViewportRef,
     openSearch,
@@ -400,11 +425,13 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     title,
     toolbarLead,
     toolbarLeadFirst,
+    toolbarNote,
     controls,
     toolbarZoomLead,
     toolbarTrail,
     stageHead,
     stageCorner,
+    coveredFootPx,
     viewSignal,
     zoom,
     zoomRef,

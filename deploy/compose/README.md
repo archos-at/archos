@@ -83,6 +83,10 @@ cd deploy/compose
 docker compose --env-file ../.env -f docker-compose.yaml up -d --build
 ```
 
+The file service (`apps/files`) starts with the stack on `127.0.0.1:8700`, on the stack's
+Postgres (database `app`, its own schema `files`), SeaweedFS bucket, Qdrant and Dragonfly. The
+web app, its jobs, the purger and the agent tiers reach it at `FILES_URL`.
+
 ### Option 2: Use pre-built images from registry
 
 To use pre-built images instead of building locally, set the `BACKEND_IMAGE` and `FRONTEND_IMAGE` environment variables and omit the `--build` flag:

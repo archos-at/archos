@@ -88,13 +88,15 @@ cleared for it, and only for interactive chat turns. Deep research and
 scheduled tasks, whose reports are filed for the whole project, never include
 it. Every Python read path already stays inside the scope, so a new tool
 inherits the restriction without knowing it exists. Restricting a folder,
-opening it, or moving a document across the boundary re-ingests the affected
-documents into the right collection: chunks are purged from the old collection
-before the row moves, so the restriction is in force before the new copy
-exists. The purge and the re-point run in the request; the re-read is a
-`placement_reingest` job on the `bff-jobs` pool (ADR-0079), bulk like a
-reindex, so a colleague's upload goes first and the re-reads take provider
-slots only after interactive work (ADR-0081).
+opening it, or moving a document across the boundary moves the affected
+documents into the right collection. The BFF points the row at the collection
+its folder puts it in and declares the document to the file service with that
+scope; the service moves what it already read, and nothing is read again. A
+declaration the service did not take puts the row back, so the row never names
+a collection search does not file the document under, and the placement sweep
+tries again. Listings and reads follow the row at once; search follows when
+the service has moved the passages, which it does on its own after the
+declaration.
 
 **The BFF's read paths ask one decision point.** `lib/authz/folder-access.ts`
 answers, per session and project, which folders are hidden and which restricted
@@ -318,7 +320,7 @@ to them. They now ask WorkOS for the organization's roles first.
 * Bad, because filename uniqueness is per collection in the database: two documents of the same
   name, one restricted and one open, are prevented by the upload path, not by a constraint.
 * Bad, because BIM model data is keyed by project, not collection, and an IFC digest's chunks
-  are filed under `digest.md`, a name the placement purge does not address. Restricted folders
+  are filed under `digest.md`, a name placement does not address. Restricted folders
   therefore refuse IFC models: an upload into one, a document moved into one, a folder holding
   one moved under one, and a restriction drawn over one each answer 409
   (`lib/projects/ifc-folder-guard.ts`). A model filed in a restricted folder before that
@@ -334,14 +336,13 @@ to them. They now ask WorkOS for the organization's roles first.
 * `collection-scope-request.restricted.spec.ts` proves the restricted collection is in a cleared
   member's chat scope and absent from an uncleared member's, from a shared thread's, and from
   every deep-research and scheduled scope.
-* `collection-placement.priority.spec.ts` proves the request dispatches nothing and queues one
-  bulk `placement_reingest` job, and that the job's dispatch is bulk on every branch: the
-  `/v1/ingest` body, an IFC model's `bim_extract` and a Word file's `office_rendition`.
-* `collection-placement.integration.spec.ts` proves against Postgres that the purge comes before
-  the re-point, the re-read is handed to one job and dispatched where the folder puts the row
-  when the job runs, a failed purge leaves the row, the sweep finishes it, a misplaced row behind a
-  thousand placed ones is moved, an in-flight row waits, and a project beyond the first page of
-  restricting projects is swept.
+* `collection-placement.spec.ts` proves the row is pointed at its folder's collection before the
+  document is declared, that only rows it moved are declared, and that a declaration the file
+  service did not take puts the rows back.
+* `collection-placement.integration.spec.ts` proves against Postgres that the re-point comes
+  before the declaration, a refused declaration leaves the row where it was, the sweep finishes
+  it, a misplaced row behind a thousand placed ones is moved, a row still being read moves and
+  keeps its status, and a project beyond the first page of restricting projects is swept.
 * `restricted-turn-sequence.spec.ts` proves a share made after a turn's confinement check
   (mid-stream, nothing stored) is refused; `restricted-turns.integration.spec.ts` proves the
   mark's upsert, RLS and erasure against Postgres.

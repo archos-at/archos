@@ -1,13 +1,15 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { Eye, Lock } from 'lucide-react'
+import { ChevronDown, Eye, Lock } from 'lucide-react'
+import { buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { SHARED_WITH_ALL, type AnnotationView } from '@/lib/annotations/types'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
+import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 
 /** "MEP, Structural": each guest by their trade, or by name when they have none. */
@@ -17,7 +19,7 @@ export function visibleTo(sharedWith: readonly string[], people: readonly Review
   return shown.map((person) => person.label ?? person.name)
 }
 
-/** Who outside the office sees this item; the office always does. Who may edit the item sets it. */
+/** Who outside the office sees this item, said only while a round has guests: the office always does. Who may edit the item sets it. */
 export function VisibilityChip({ review, annotation }: { review: DocumentReview; annotation: AnnotationView }): JSX.Element {
   const [failed, setFailed] = useState(false)
   return (
@@ -50,20 +52,21 @@ export function VisibilityPicker({
   editable: boolean
   failed?: boolean
   onChange: (sharedWith: string[]) => void | Promise<void>
-}): JSX.Element {
+}): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const guests = people.filter((person) => person.external)
   const names = visibleTo(sharedWith, people)
   const officeOnly = names.length === 0
+  if (guests.length === 0 || (officeOnly && !editable)) return null
   const Icon = officeOnly ? Lock : Eye
   const text = officeOnly ? t('review.visibility.officeOnly') : t('review.visibility.visibleTo', { names: names.join(', ') })
   const chip = (
-    <span className="inline-flex min-w-0 items-center gap-1.5 text-[13px]" data-testid="thread-visibility">
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs" data-testid="thread-visibility">
       <Icon className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{text}</span>
     </span>
   )
-  if (!editable || guests.length === 0) return <span className="text-muted-foreground flex min-w-0 px-1.5">{chip}</span>
+  if (!editable) return <span className="text-muted-foreground flex min-w-0 px-1.5">{chip}</span>
   const toggle = (personId: string, on: boolean) => {
     const current = sharedWith.includes(SHARED_WITH_ALL) ? guests.map((guest) => guest.personId) : [...sharedWith]
     void onChange(on ? [...new Set([...current, personId])] : current.filter((id) => id !== personId))
@@ -71,10 +74,11 @@ export function VisibilityPicker({
   return (
     <Popover>
       <PopoverTrigger
-        className="text-muted-foreground hover:text-foreground hover:bg-hover flex min-w-0 rounded-sm px-1.5 py-1 pointer-coarse:min-h-11"
+        className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'min-w-0 gap-1 px-2.5')}
         data-attr="thread-visibility-edit"
       >
         {chip}
+        <ChevronDown className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">
         <p className="text-muted-foreground px-2 pt-1 pb-2 text-xs">{t('review.visibility.hint')}</p>

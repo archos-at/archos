@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_host.jobs import ingest_worker
+from agent_host.jobs import folder_cards_worker
 from agent_host.jobs import worker as research_worker
 from agent_host.plugin import AgentHostWorker
 from agent_host.roles import WebRole
@@ -27,9 +27,9 @@ def test_the_research_worker_will_not_boot_without_the_lock_dsn():
         research_worker.main()
 
 
-def test_the_ingest_worker_will_not_boot_without_the_lock_dsn():
+def test_the_folder_cards_worker_will_not_boot_without_the_lock_dsn():
     with pytest.raises(RuntimeError, match="LOCK_DB_URL is not set"):
-        ingest_worker.main()
+        folder_cards_worker.main()
 
 
 def _web(role: WebRole) -> AgentHostWorker:

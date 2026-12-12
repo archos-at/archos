@@ -1,14 +1,13 @@
 import 'server-only'
-import { and, asc, eq, gte, inArray, lt, lte, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, lte, not, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { anmerkungRows, documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { projectShelf, shelfDocumentWhere } from '@/lib/documents/shelf'
 import { documentVisibleTo, SCREENED_ONLY, type DocumentReader } from '@/lib/documents/visibility'
-import { MEASURE_SHAPES } from './measure-shapes'
 import { MAX_PROJECT_MARKS_PAGE, type ProjectMarkOrder } from './project-types'
 import {
   carriedCopy,
@@ -37,7 +36,6 @@ export interface ProjectAnnotationPageQuery {
   statuses: readonly AnnotationStatus[]
   assigneeUserId?: string | null
   due?: DueRange | null
-  planCheckId?: string | null
   order: ProjectMarkOrder
   cursor: ProjectMarkCursor | null
   limit: number
@@ -86,12 +84,9 @@ function selectionWhere(organizationId: string, projectId: string, query: Select
     ...outsideHiddenFolders(query.hiddenFolderIds),
     documentVisibleTo(query.reader),
     inArray(documentAnnotations.status, [...query.statuses]),
-    notInArray(documentAnnotations.shape, [...MEASURE_SHAPES]),
+    anmerkungRows(),
     ...(query.assigneeUserId ? [eq(documentAnnotations.assigneeUserId, query.assigneeUserId)] : []),
     ...dueWhere(query.due),
-    ...(query.planCheckId
-      ? [sql`${documentAnnotations.id} IN (SELECT f.annotation_id FROM plan_check_findings f WHERE f.check_id = ${query.planCheckId}::uuid)`]
-      : []),
   ]
 }
 

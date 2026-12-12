@@ -2,9 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import re
-import tempfile
 from datetime import UTC
 from datetime import datetime
 from urllib.parse import parse_qs
@@ -572,42 +570,15 @@ def _safe_document_name(reference: str, title: str) -> str:
 
 
 def _resolve_session_collection() -> str | None:
-    from agent.knowledge.base import SESSION_COLLECTION_PREFIX
-    from nat.plugin_api import Context
+    from agent.knowledge.session_texts import session_scope
 
-    try:
-        ctx = Context.get()
-        session_id = ctx.conversation_id if ctx else None
-    except Exception:
-        return None
-    if not session_id:
-        return None
-    if session_id.startswith(SESSION_COLLECTION_PREFIX):
-        return session_id
-    return f"{SESSION_COLLECTION_PREFIX}{session_id}"
+    return session_scope()
 
 
 def _ingest_document_sync(text: str, file_name: str, source_url: str) -> str | None:
-    from agent.knowledge.factory import get_active_ingestor
+    from agent.knowledge.session_texts import keep
 
-    ingestor = get_active_ingestor()
-    if ingestor is None:
-        logger.debug("ris_fetch_document: no active ingestor, skipping ingestion")
-        return None
-
-    collection = _resolve_session_collection()
-    if not collection:
-        logger.debug("ris_fetch_document: no session collection, skipping ingestion")
-        return None
-
-    staging_dir = tempfile.mkdtemp(prefix="ris_adapter_")
-    file_path = os.path.join(staging_dir, file_name)
-    with open(file_path, "w", encoding="utf-8") as handle:
-        handle.write(f"Source: {source_url}\n\n{text}")
-
-    ingestor.submit_job([file_path], collection)
-    logger.info("ris_fetch_document: submitted '%s' for ingestion into '%s'", file_name, collection)
-    return file_name
+    return keep(text, file_name, source_url)
 
 
 def _legal_status_note(url: str) -> str | None:

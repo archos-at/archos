@@ -15,7 +15,12 @@ export const VIEWER_CLIENT_TOOL = 'show_in_viewer'
 
 type WireViewerAction = Extract<WireEvent, { type: 'CUSTOM'; name: 'viewer_action' }>['value']
 
-export type ViewerActionCall = Omit<WireViewerAction, 'tool_call_name'> & { tool_call_name: ViewerActionName }
+export type CitedRegion = { box: [number, number, number, number]; label?: string }
+
+export type ViewerActionCall = Omit<WireViewerAction, 'tool_call_name'> & {
+  tool_call_name: ViewerActionName
+  regions?: readonly CitedRegion[]
+}
 
 const KNOWN: ReadonlySet<string> = new Set(VIEWER_ACTION_NAMES)
 
@@ -48,6 +53,7 @@ export type ViewerActionOutcome =
     }
   | { outcome: 'refused'; reason: RefusalReason }
   | { outcome: 'failed' }
+  | { outcome: 'superseded' }
 
 export interface ViewerActionRunner {
   hasRoom: () => boolean
@@ -190,6 +196,10 @@ const execute = async (id: string): Promise<void> => {
     patch(id, { status: 'refused', refusal: result.reason })
     return
   }
+  if (result.outcome === 'superseded') {
+    patch(id, { status: 'offered', reason: 'another' })
+    return
+  }
   patch(id, { status: 'failed' })
 }
 
@@ -268,7 +278,7 @@ export const citationViewerAction = (cited: {
   documentName: string
   page: number | null | undefined
   passage?: string | null
-  box?: readonly [number, number, number, number] | null
+  regions?: readonly CitedRegion[] | null
 }): ViewerActionCall => {
   const base = {
     document_id: cited.documentId,
@@ -281,8 +291,9 @@ export const citationViewerAction = (cited: {
     element: null,
   }
   const id = `cite_${Date.now().toString(36)}`
-  if (cited.page && cited.box) {
-    return { tool_call_id: id, tool_call_name: 'highlight_region', args: { ...base, region: asWireRegion(cited.box) } }
+  const regions = cited.regions ?? []
+  if (cited.page && regions[0]) {
+    return { tool_call_id: id, tool_call_name: 'highlight_region', args: { ...base, region: asWireRegion(regions[0].box) }, regions }
   }
   const passage = cited.passage?.trim().slice(0, MAX_VIEWER_PASSAGE_CHARS)
   if (cited.page && passage) {

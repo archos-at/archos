@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, eq } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { DbExecutor } from '@/lib/db/executor'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 
@@ -30,8 +31,9 @@ export async function deletePersonalShelfDocumentRow(
   documentId: string,
   organizationId: string,
   ownerUserId: string,
-): Promise<void> {
-  await getDb()
+  db: DbExecutor = getDb(),
+): Promise<number> {
+  const deleted = await db
     .delete(documents)
     .where(
       and(
@@ -41,4 +43,6 @@ export async function deletePersonalShelfDocumentRow(
         eq(documents.ownerUserId, ownerUserId),
       ),
     )
+    .returning({ id: documents.id })
+  return deleted.length
 }

@@ -45,8 +45,6 @@ _flush_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="usage-fl
 
 USAGE_ROLE_RERANK = "rerank"
 
-USAGE_ROLE_INGEST_VISION = "ingest_vision"
-USAGE_ROLE_INGEST_TRANSCRIPTION = "ingest_transcription"
 USAGE_ROLE_EMBEDDING = "embedding"
 
 USAGE_ROLE_LOOK_READING = "look_reading"

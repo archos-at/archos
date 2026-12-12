@@ -144,6 +144,16 @@ describe('TemporaryChatToggle', () => {
     expect(screen.queryByTestId('temporary-chat-toggle')).not.toBeInTheDocument()
   })
 
+  test.each([false, true])('says „Temporary“ beside its glyph whether on or off (on: %s), never a lone glyph', (pressed) => {
+    render(<TemporaryChatToggleView pressed={pressed} onPressedChange={vi.fn()} />)
+
+    const word = screen.getByTestId('temporary-chat-word')
+    expect(word).toHaveTextContent('Temporary')
+    expect(word).not.toHaveClass('opacity-0', '@max-sm:hidden')
+    expect(screen.getByTestId('temporary-chat-glyph')).toHaveClass('@max-sm:hidden')
+    expect(toggle()).toHaveAttribute('aria-label', pressed ? 'Turn off temporary chat' : 'Turn on temporary chat')
+  })
+
   test('while the server confirms, it keeps the wanted state at full ink and takes no second press', async () => {
     open(conversation())
     const onPressedChange = vi.fn()
