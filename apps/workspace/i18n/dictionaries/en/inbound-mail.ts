@@ -797,6 +797,23 @@ export const inboundMail = {
     rowNoPlace: 'Filed without a click',
   },
 
+  party: {
+    ask: 'Who is this?',
+    question: 'Which party does {address} write for?',
+    loading: 'Loading the parties …',
+    loadFailed: 'The parties could not be loaded.',
+    wholeDomain: 'Everyone from @{domain}',
+    new: 'Or a new party',
+    name: 'Name, e.g. IB Keller',
+    role: 'Role',
+    otherRole: 'Other role …',
+    otherRoleName: 'Name of the role',
+    create: 'Add and assign',
+    saved: 'From now on this sender is {party}.',
+    nameTaken: 'A party of this name exists already.',
+    addressTaken: 'This sender belongs to a party already.',
+    failed: 'That did not work. Please try again.',
+  },
   senderMemory: {
     pick: '{count, plural, one {# attachment} other {# attachments}} from {name} went here',
     suggestion: 'Like the last emails from {name}',

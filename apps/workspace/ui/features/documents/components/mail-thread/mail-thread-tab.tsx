@@ -129,6 +129,11 @@ export function MailThreadTab({
 
   return (
     <div className={cn('flex flex-col gap-3', className)} data-testid="mail-thread-tab" data-state="ready">
+      {view.partyName && (
+        <p className="text-foreground text-sm font-medium [overflow-wrap:anywhere]" data-testid="mail-thread-party-name">
+          {view.partyName}
+        </p>
+      )}
       {view.waitingCount !== null && view.waitingCount > 0 && (
         <p className="text-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-testid="mail-thread-waiting">
           <span className="inline-flex min-w-0 items-start gap-1.5">

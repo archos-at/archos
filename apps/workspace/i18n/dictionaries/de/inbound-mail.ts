@@ -811,6 +811,23 @@ export const inboundMail: typeof en.inboundMail = {
     rowNoPlace: 'Ohne Klick abgelegt',
   },
 
+  party: {
+    ask: 'Wer ist das?',
+    question: 'Für welche Partei schreibt {address}?',
+    loading: 'Die Beteiligten werden geladen …',
+    loadFailed: 'Die Beteiligten konnten nicht geladen werden.',
+    wholeDomain: 'Alle von @{domain}',
+    new: 'Oder eine neue Partei',
+    name: 'Name, z. B. IB Keller',
+    role: 'Rolle',
+    otherRole: 'Andere Rolle …',
+    otherRoleName: 'Name der Rolle',
+    create: 'Anlegen und zuordnen',
+    saved: 'Dieser Absender ist ab jetzt {party}.',
+    nameTaken: 'Eine Partei mit diesem Namen gibt es schon.',
+    addressTaken: 'Dieser Absender gehört schon zu einer Partei.',
+    failed: 'Das hat nicht geklappt. Bitte erneut versuchen.',
+  },
   senderMemory: {
     pick: 'Hierhin {count, plural, one {ging # Anhang} other {gingen # Anhänge}} von {name}',
     suggestion: 'Wie die letzten E-Mails von {name}',

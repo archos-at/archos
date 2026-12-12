@@ -88,6 +88,7 @@ vi.mock('./announce', () => ({
 }))
 vi.mock('./notice-repository', () => ({ partStatesOf: vi.fn(async () => new Map()) }))
 vi.mock('./sender-memory-repository', () => ({ findSenderFolders: vi.fn(async () => []) }))
+vi.mock('@/lib/project-parties/repository', () => ({ loadPartyRows: vi.fn(async () => ({ parties: [], rules: [], roles: [] })) }))
 vi.mock('./suggestion-wait', () => ({ suggestionPending: vi.fn(async () => false) }))
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn(async () => ['hidden-folder']) }))
 

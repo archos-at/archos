@@ -58,6 +58,7 @@ function view(parts: InboundMailPartView[], overrides: Partial<InboundMailView> 
     ifMatch: 'if-1',
     subject: 'AW: Statik Einreichung',
     sender: { name: 'Anna', address: 'anna@buero.at', domain: 'buero.at', signerDomain: 'buero.at', trust: 'member_verified', reason: 'dkim_pass', flags: [] },
+    senderParty: null,
     participants: [],
     sentAt: null,
     receivedAt: '2026-11-03T08:00:00.000Z',

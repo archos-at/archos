@@ -18,6 +18,7 @@ import { TextComparisonView, type TextComparison } from '../revision-text-compar
 import type { MailThreadClient } from './client'
 import { EntryOriginal, originalState } from './entry-original'
 import { attachmentLines, comparedVersions, filedSenderTrust, headingParts, receivedAtLabel, type AttachmentLine } from './mail-thread-model'
+import { partyLabel } from '@/lib/project-parties/party-vocabulary'
 import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
 
 const FILED_VIA_ICON: Partial<Record<MailThreadFiledVia, typeof Bot>> = {
@@ -129,6 +130,7 @@ export function MailThreadEntryItem({ projectId, documentId, threadId, entry, ve
             )}
           </h4>
           <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-2.5 text-xs leading-snug">
+            {entry.party && <span data-testid="mail-thread-entry-party">{partyLabel(entry.party, locale)}</span>}
             <span className="tabular-nums" data-testid="mail-thread-entry-received">
               {t('entry.received', { time: receivedAtLabel(entry, locale) })}
             </span>

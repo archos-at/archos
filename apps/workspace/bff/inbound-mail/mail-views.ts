@@ -6,6 +6,9 @@ import { domainOf } from '@/lib/mail-thread/mail-threading'
 import { chatScreeningRules, maskText, type ContentScreenRules } from '@/lib/upload-screening/content-screen'
 import { SCREENED_ONLY } from '@/lib/documents/visibility'
 import { gatePolicy } from '@/lib/upload-screening/service'
+import type { SenderPartyView } from '@/lib/project-parties/project-parties-wire'
+import type { PartyBook } from '@/lib/project-parties/resolve'
+import { loadPartyBook, senderPartyView } from '@/lib/project-parties/party-book'
 import { candidatesFor, type ViewerCandidates } from './candidates'
 import { mailIfMatch } from './decision'
 import { INBOUND_MAIL_RESTORE_DAYS, type InboundSenderTrust } from './inbound-mail-vocabulary'
@@ -87,6 +90,15 @@ function partView(
   }
 }
 
+export function partyAddressOf(mail: Pick<InboundMailRow, 'senderClass' | 'senderAddress' | 'originalAuthorAddress'>): string | null {
+  if (mail.senderClass === 'external') return mail.senderAddress
+  return mail.originalAuthorAddress
+}
+
+function senderPartyOf(mail: InboundMailRow, parties: PartyBook): SenderPartyView | null {
+  return senderPartyView(partyAddressOf(mail), parties)
+}
+
 function mailView(
   mail: InboundMailRow,
   parts: readonly InboundMailPartRow[],
@@ -98,6 +110,7 @@ function mailView(
     now: number
     viewerUserId: string
     memory: SenderMemory
+    parties: PartyBook
   },
 ): InboundMailView {
   const fallback = context.memory.fallback ? senderMemoryFallback(parts, context.memory.folders) : NO_FALLBACK
@@ -125,6 +138,7 @@ function mailView(
             flags: mail.senderFlags,
           }
         : null,
+    senderParty: senderPartyOf(mail, context.parties),
     participants: mail.participants,
     sentAt: iso(mail.sentAt),
     receivedAt: new Date(mail.receivedAt).toISOString(),
@@ -246,19 +260,20 @@ export async function loadMailViews(
   options: { senderMemory?: boolean } = {},
 ): Promise<Array<{ mail: InboundMailRow; parts: InboundMailPartRow[]; view: InboundMailView; vias: FiledVias }>> {
   const parts = await findMailParts(mails.map((mail) => mail.id))
-  const [candidates, rules, followers, vias, memories] = await Promise.all([
+  const [candidates, rules, followers, vias, memories, parties] = await Promise.all([
     candidatesFor(session, projectId, mails, parts),
     maskRulesFor(session.organizationId, projectId),
     findFollowDeciders(mails.map((mail) => mail.id)),
     findFiledVias(mails.map((mail) => mail.id)),
     Promise.all(mails.map((mail) => (options.senderMemory ? senderMemoryOf(session, projectId, mail) : Promise.resolve(NO_MEMORY)))),
+    loadPartyBook(session.organizationId, projectId),
   ])
   const byMail = groupParts(parts)
   const now = Date.now()
   return mails.map((mail, index) => {
     const own = byMail.get(mail.id) ?? []
     const memory = memories[index] ?? NO_MEMORY
-    const context = { closed, rules, followedBy: followers.get(mail.id) ?? null, now, viewerUserId: session.userId, memory }
+    const context = { closed, rules, followedBy: followers.get(mail.id) ?? null, now, viewerUserId: session.userId, memory, parties }
     return { mail, parts: own, view: mailView(mail, own, candidates, context), vias }
   })
 }
