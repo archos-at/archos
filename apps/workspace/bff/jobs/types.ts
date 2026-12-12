@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { JOB_OUTPUTS, type JobOutput } from '@/lib/db/schema/jobs'
+import { taskGroundingSchema } from '@/lib/tasks/grounding'
 import { skillNameSchema, type KnownSkillAgent, type SkillSnapshot } from '@/lib/skills/types'
 import { isValidCronExpression, isValidTimezone } from './schedule'
 
@@ -46,6 +47,8 @@ const dataSourcesSchema = z.array(z.string().trim().min(1)).max(MAX_DATA_SOURCES
 
 const dueAtSchema = z.coerce.date().nullish()
 
+const templateIdSchema = z.string().trim().min(1).max(80)
+
 function refineSchedule(
   value: { scheduleCron?: string | null; scheduleTimezone?: string; dueAt?: Date | null },
   ctx: z.RefinementCtx
@@ -84,6 +87,8 @@ export const createJobSchema = z
     scheduleCron: z.string().trim().min(1).nullish(),
     scheduleTimezone: z.string().trim().min(1).optional(),
     dueAt: dueAtSchema,
+    grounding: taskGroundingSchema.nullish(),
+    templateId: templateIdSchema.nullish(),
   })
   .superRefine(refineSchedule)
 
@@ -99,6 +104,7 @@ export const patchJobSchema = z
     scheduleCron: z.string().trim().min(1).nullish(),
     scheduleTimezone: z.string().trim().min(1).optional(),
     dueAt: dueAtSchema,
+    grounding: taskGroundingSchema.nullish(),
   })
   .superRefine(refineSchedule)
 

@@ -261,7 +261,11 @@ A published platform skill has one of two audiences, its `delivery`:
 The execute and office skills, `ifc-spatial-reasoning` and `excalidraw-sketch`
 are `always` (migration 0278), and so is `reading-drawings` (migration 0291 as
 `plan-checks`; 0315 renamed it and kept four cases when plan checks went): a new
-index, a count, a site photo against the open marks, and the sheet list. The eleven builtins not carried over
+index, a count, a site photo against the open marks, and the sheet list. `listen-abgleich`
+(migration 0322) is `always` too: comparing lists or files line by line, or files
+against a chosen guideline, each deviation with its place, its Key and Column
+written the same way in every run so two runs of a task can be compared. The built-in templates
+„Dateien abgleichen“ and „Gegen Richtlinie prüfen“ on the automation area's Empfohlen tab name it in their prompt, by its name and without a slash. The eleven builtins not carried over
 (`requirement-check`, `submission-check`, `existing-building`,
 `inspection-report-writer`, `data-table-analysis`, `lightweight-calculation`,
 `forecast-analysis`, `prediction-report-writer`, `long-form-report-writer`,
@@ -1299,12 +1303,12 @@ opening `skill-editor-dialog.tsx` with the section's holder.
   as current. Nothing ever writes a `fix` into a field: it is advice in prose,
   and applying it would make the reviewer the author of the skill it is
   reviewing.
-- `app/app/projects/[id]/automation?tab=schedule` — the project's schedules
-  (`features/jobs/components/schedule-panel.tsx`, `schedule-timetable.tsx`,
-  `schedule-card.tsx`, `schedule-detail.tsx`, `schedule-wizard.tsx`,
-  `job-run-history.tsx`). The tab stacks the WEEK GRID over the schedule cards:
-  the grid answers how the week is arranged (what collides, what is empty), the
-  cards what each schedule is. The wizard replaces the list while creating or
+- `app/app/projects/[id]/automation` — the project's tasks, scheduled ones
+  included (`features/tasks/components/tasks-panel.tsx`,
+  `features/jobs/components/schedule-wizard.tsx`). The task list says when each
+  task runs next and lists the next four runs under „Als Nächstes“
+  (`features/tasks/components/task-board-upcoming.tsx`); there is no week grid.
+  A scheduled task is paused from its „Mehr“ menu. The wizard replaces the list while creating or
   editing one — four steps, one required decision each, with the next real fire
   times on the timing step. `app/app/projects/[id]/jobs` still redirects here.
   Managed with `project:skills:manage`.

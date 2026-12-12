@@ -233,3 +233,53 @@ describe('the rail', () => {
     expect(screen.getByRole('button', { name: '3. Review' })).toBeDisabled()
   })
 })
+
+describe('a wizard set up from a template that needs files', () => {
+  const draft = {
+    name: 'Dateien abgleichen',
+    prompt: 'Gleiche mit Listen-Abgleich die Dateien der Grundlage ab.',
+    grounding: {
+      documents: [{ documentId: '00000000-0000-4000-8000-000000000001', name: 'Raumliste V3.xlsx' }],
+      guidelines: [],
+    },
+    cadence: 'manual' as const,
+    template: {
+      id: 'builtin:compare-files',
+      name: 'Dateien abgleichen',
+      source: 'builtin' as const,
+      skillName: 'listen-abgleich',
+      minDocuments: 2,
+      guidelineNeed: 'optional' as const,
+      suggestedGuidelines: [],
+    },
+  }
+
+  test('holds Next until enough files are chosen, and says why beside it', () => {
+    render(<ScheduleWizard projectId="p1" job={null} draft={draft} onSaved={vi.fn()} onCancel={vi.fn()} />)
+    expect(next()).toBeDisabled()
+    expect(screen.getByTestId('wizard-next-reason')).toHaveTextContent('Choose 1 more file')
+  })
+
+  test('review names the basis and the skill, and drops the data sources', async () => {
+    const user = userEvent.setup()
+    const enough = {
+      ...draft,
+      grounding: {
+        documents: [
+          ...draft.grounding.documents,
+          { documentId: '00000000-0000-4000-8000-000000000002', name: 'Raumliste V4.pdf' },
+        ],
+        guidelines: [],
+      },
+    }
+    render(<ScheduleWizard projectId="p1" job={null} draft={enough} onSaved={vi.fn()} onCancel={vi.fn()} />)
+    await user.click(next())
+    await user.click(next())
+    expect(screen.getByTestId('wizard-review-sentence')).toHaveTextContent(
+      `On every run ${PRODUCT_NAME} reads only the basis below and works with Listen-Abgleich.`,
+    )
+    expect(screen.getByTestId('wizard-review-documents')).toHaveTextContent('Raumliste V3.xlsx, Raumliste V4.pdf')
+    expect(screen.queryByText('Data sources')).toBeNull()
+    expect(createJob).not.toHaveBeenCalled()
+  })
+})

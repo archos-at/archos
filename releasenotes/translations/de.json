@@ -1516,6 +1516,10 @@
     "de": "Ein Auftrag, den Piloti in einer Unterhaltung startet, und eine Verbindungsmeldung erscheinen jetzt in dieser Unterhaltung, auch wenn Sie inzwischen eine andere geöffnet haben."
   },
   {
+    "en": "A task can be run again with the newest versions of its files or with exactly the versions an earlier run read. Each run shows which versions it read and what is newer since, and opens to show what it did.",
+    "de": "Eine Aufgabe lässt sich erneut ausführen, mit den neuesten Fassungen ihrer Dateien oder genau mit den Fassungen eines früheren Laufs. Jeder Lauf zeigt, welche Fassungen er gelesen hat und was seither neuer ist, und lässt sich öffnen, um zu sehen, was er getan hat."
+  },
+  {
     "en": "A task can now run once on a date you choose, recur, or run only when you start it. A one-off task such as checking the Einreichplanung the day before the Abgabe no longer needs a weekly schedule you have to delete afterwards.",
     "de": "Eine Aufgabe läuft jetzt einmal zu einem gewählten Termin, wiederkehrend oder nur auf Knopfdruck. Eine einmalige Aufgabe, etwa die Einreichplanung am Tag vor der Abgabe zu prüfen, braucht keinen Wochenplan mehr, den man danach löschen muss."
   },
@@ -2334,6 +2338,10 @@
   {
     "en": "At the top level of a project's files, a new list shows every drawing sheet in the project's PDFs, whatever the files are called: drawing number, view, storey, revision letter and scale, read from what is printed in each sheet's title block. {productName} can list it for you in the chat too.",
     "de": "Auf oberster Ebene der Projektdateien zeigt eine neue Liste alle Planblätter in den Projekt-PDFs – unabhängig von den Dateinamen: Zeichnungsnummer, Ansicht, Geschoss, Revisionsbuchstabe und Maßstab, aus dem Schriftfeld jedes Blatts ausgelesen. {productName} kann diese Liste auch im Chat anzeigen."
+  },
+  {
+    "en": "Aufgaben has a new Empfohlen tab with ready-made tasks to set up, such as comparing two versions of a list or checking plans against a guideline. Every task now has a basis: the files and the guideline it works on.",
+    "de": "Aufgaben hat einen neuen Bereich „Empfohlen“ mit fertigen Aufgaben zum Einrichten, etwa zwei Fassungen einer Liste abgleichen oder Pläne gegen eine Richtlinie prüfen. Jede Aufgabe hat jetzt eine Grundlage: die Dateien und die Richtlinie, mit denen sie arbeitet."
   },
   {
     "en": "Austrian legal texts from the RIS are now part of every task, like your project documents; only web search remains optional. Existing tasks use the RIS the next time they run.",
@@ -6690,6 +6698,10 @@
   {
     "en": "The website's main invitation is now to try Piloti with a real planning question from a current project. The email it opens asks for the question, the location and the building type.",
     "de": "Die wichtigste Einladung auf der Website lautet jetzt, Piloti mit einer echten Planungsfrage aus einem laufenden Projekt auszuprobieren. Die vorbereitete E-Mail bittet um die Frage, den Standort und den Gebäudetyp."
+  },
+  {
+    "en": "The week timetable in Aufgaben is gone. Each task in the list shows when it runs next, \"Als Nächstes\" at the top lists the next four runs, and a scheduled task is paused or resumed from its More menu.",
+    "de": "Der Wochenplan in Aufgaben entfällt. Jede Aufgabe in der Liste zeigt, wann sie als Nächstes läuft, „Als Nächstes“ oben nennt die nächsten vier Läufe, und eine geplante Aufgabe wird über ihr Menü „Mehr“ pausiert oder fortgesetzt."
   },
   {
     "en": "The welcome and project tours show the app as it is today: the Persönlich | Projekt switch, your projects, the Bürobibliothek, the Postfach, search and your account with the switch to another office. On a phone they point at the switch at the top of the chat, the tab bar and „Mehr“.",

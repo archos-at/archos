@@ -24,6 +24,9 @@ import {
   type Job,
 } from '@/adapters/api/jobs-client'
 import { SkillPromptField } from '@/features/skills/components/SkillPromptField'
+import { EMPTY_GROUNDING, GroundingBlock } from './grounding-block'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { normalizeGrounding, type TaskGrounding } from '@/lib/tasks/grounding'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import {
   buildCron,
@@ -43,6 +46,7 @@ import { SCHEDULE_STEP, STEP_KEYS, type StepKey, type WizardValues } from '../li
 import { ReviewStep } from './schedule-wizard/review-step'
 import { ScheduleStep } from './schedule-wizard/schedule-step'
 import { WizardNav } from './schedule-wizard/wizard-nav'
+import { skillDisplayName } from '@/lib/skills/display-name'
 
 export { suggestName }
 
@@ -52,7 +56,7 @@ interface ScheduleWizardProps {
   projectId: string
   job: Job | null
   draft?: ScheduleDraft | null
-  onSaved: () => void
+  onSaved: (job: Job) => void
   onCancel: () => void
 }
 
@@ -64,7 +68,17 @@ export function ScheduleWizard({
   onCancel,
 }: ScheduleWizardProps): JSX.Element {
   const t = useTranslations(jobsCopy)
+  const tTasks = useTranslations(tasksCopy)
   const { locale } = useLocale()
+  const template = job ? null : (draft?.template ?? null)
+  const [grounding, setGrounding] = useState<TaskGrounding>(() =>
+    job?.grounding
+      ? {
+          documents: job.grounding.documents.map(({ documentId, name }) => ({ documentId, name })),
+          guidelines: job.grounding.guidelines,
+        }
+      : (draft?.grounding ?? EMPTY_GROUNDING),
+  )
 
   const [stepIndex, setStepIndex] = useState(0)
   const [furthest, setFurthest] = useState(0)
@@ -77,7 +91,7 @@ export function ScheduleWizard({
 
   const [enabled, setEnabled] = useState<boolean>(job?.enabled ?? true)
   const [cadence, setCadence] = useState<Cadence>(() =>
-    job ? cadenceOf(job) : 'recurring',
+    job ? cadenceOf(job) : (draft?.cadence ?? 'recurring'),
   )
   const [dueAtLocal, setDueAtLocal] = useState<string>(() =>
     toDateTimeLocal(job?.dueAt ? new Date(job.dueAt) : defaultDueAt()),
@@ -86,9 +100,11 @@ export function ScheduleWizard({
     Boolean(job?.scheduleCron) && parseCronParts(job?.scheduleCron) === null,
   )
   const [parts, setParts] = useState<CronParts>(
-    () => parseCronParts(job?.scheduleCron) ?? DEFAULT_CRON_PARTS,
+    () => parseCronParts(job?.scheduleCron ?? draft?.scheduleCron) ?? DEFAULT_CRON_PARTS,
   )
-  const [cron, setCron] = useState<string>(job?.scheduleCron ?? buildCron(DEFAULT_CRON_PARTS))
+  const [cron, setCron] = useState<string>(
+    job?.scheduleCron ?? draft?.scheduleCron ?? buildCron(DEFAULT_CRON_PARTS),
+  )
   const [timezone, setTimezone] = useState<string>(job?.scheduleTimezone ?? browserTimezone())
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -109,6 +125,26 @@ export function ScheduleWizard({
     },
     [projectId, t],
   )
+
+  const documentDetails = useMemo(
+    () =>
+      Object.fromEntries(
+        (job?.grounding?.documents ?? []).map((doc) => [
+          doc.documentId,
+          { folder: null, version: doc.current?.versionLabel ?? null },
+        ]),
+      ),
+    [job],
+  )
+  const minDocuments = template?.minDocuments ?? 0
+  const missingDocuments = Math.max(0, minDocuments - grounding.documents.length)
+  const missingGuideline = template?.guidelineNeed === 'required' && grounding.guidelines.length === 0
+  const groundingBlocked =
+    missingDocuments > 0
+      ? tTasks('grounding.needsMore', { count: missingDocuments })
+      : missingGuideline
+        ? tTasks('grounding.needsGuideline')
+        : null
 
   const effectiveDueAt = useMemo(() => {
     if (cadence !== 'once' || !dueAtLocal) return null
@@ -166,6 +202,8 @@ export function ScheduleWizard({
         prompt: value.prompt.trim(),
         skillName: null,
         dataSources: selectedSources.size > 0 ? Array.from(selectedSources) : null,
+        grounding: normalizeGrounding(grounding),
+        ...(template ? { templateId: template.id } : {}),
         enabled,
         scheduleCron: effectiveCron,
         scheduleTimezone: timezone,
@@ -180,18 +218,19 @@ export function ScheduleWizard({
           enabled,
         }
         const runNow = runAfterSaveRef.current
+        let saved: Job
         if (job) {
-          await updateJob(projectId, job.id, payload)
+          saved = await updateJob(projectId, job.id, payload)
           capturePosthog('job_updated', analytics)
           if (runNow) await runOnce(job.id)
           toast.success(t('builder.updateSuccess'))
         } else {
-          const created = await createJob(projectId, payload)
-          if (runNow) await runOnce(created.id)
+          saved = await createJob(projectId, payload)
+          if (runNow) await runOnce(saved.id)
           capturePosthog('job_created', analytics)
           toast.success(t('builder.createSuccess'))
         }
-        onSaved()
+        onSaved(saved)
       } catch (err) {
         if (err instanceof JobApiError && (err.status === 400 || err.status === 422)) {
           const message = err.serverMessage ?? t('builder.saveError')
@@ -247,6 +286,20 @@ export function ScheduleWizard({
       className="mx-auto flex w-full max-w-2xl flex-col gap-6"
       data-testid="schedule-wizard"
     >
+      {template && (
+        <p className="text-meta text-muted-foreground" data-testid="wizard-template">
+          {tTasks('recommended.fromTemplate', {
+            name: template.name,
+            source:
+              template.source === 'builtin'
+                ? tTasks('recommended.sourceBuiltin')
+                : tTasks('recommended.sourceOffice'),
+            skill: template.skillName
+              ? tTasks('recommended.skill', { name: skillDisplayName(template.skillName) })
+              : tTasks('recommended.noSkill'),
+          })}
+        </p>
+      )}
       <Stepper
         steps={steps}
         current={stepIndex}
@@ -320,6 +373,18 @@ export function ScheduleWizard({
                 </form.AppField>
               )}
             </form.Subscribe>
+
+            <div className="mt-6">
+              <GroundingBlock
+                projectId={projectId}
+                value={grounding}
+                onChange={setGrounding}
+                suggestedGuidelines={template?.suggestedGuidelines}
+                minDocuments={template?.minDocuments}
+                guidelineNeed={template?.guidelineNeed}
+                details={documentDetails}
+              />
+            </div>
 
             <Advanced
               label={t('builder.advancedSources')}
@@ -432,6 +497,8 @@ export function ScheduleWizard({
             {(values) => (
               <ReviewStep
                 values={values}
+                grounding={grounding}
+                skillName={template?.skillName ?? null}
                 sourceCount={selectedSources.size}
                 cadence={cadence}
                 effectiveCron={effectiveCron}
@@ -461,7 +528,8 @@ export function ScheduleWizard({
           <WizardNav
             step={step}
             stepIndex={stepIndex}
-            blocked={step === 'task' && values.prompt.trim().length === 0}
+            blocked={step === 'task' && (values.prompt.trim().length === 0 || groundingBlocked !== null)}
+            blockedReason={step === 'task' ? groundingBlocked : null}
             isSubmitting={isSubmitting}
             canSubmit={canSubmit}
             onBack={() => (stepIndex === 0 ? onCancel() : goTo(stepIndex - 1))}

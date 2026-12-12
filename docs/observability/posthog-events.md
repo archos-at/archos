@@ -102,6 +102,8 @@ scheduled run, and cannot be trusted to survive a redirect or to be unblocked.
 | `resource_shared` | the sharer | `resource_type`, `audience_kind` (`person`), `role`, `organization_id` | `app/api/sharing/[resourceType]/[resourceId]/grants/route.ts`, `POST` of a grant. An owner escalation is not a share |
 | `task_assigned` | the assigner | `resource_type`, `organization_id` | `app/api/assignments/[resourceType]/[resourceId]/route.ts`, `POST` |
 | `mention_released` | the releaser | `resource_type`, `organization_id` | `lib/mentions/service.ts`, `releaseRequest`, only when a request was actually closed |
+| `task_pinned` | the pinner | `job_id`, `organization_id` | `lib/jobs/service.ts`, `setJobPinned`, only when an unpinned task is pinned |
+| `task_template_saved` | the saver | `job_id`, `template_id`, `organization_id` | `lib/task-templates/service.ts`, `saveTaskAsTemplate` |
 | `job_run_started` | personless | `job_id`, `run_id`, `trigger` (`schedule`), `output` (`chat` or `deep-research`), `organization_id` | `lib/jobs/service.ts`, `fireScheduledJob`, for a run the backend took. A skipped fire is not a start |
 | `job_run_finished` | the run's requester | `job_id` (null without a definition), `run_id`, `status` (`success`, `failure`, `interrupted`), `trigger`, `output` (the run kind), `filing_status`, `duration_ms`, `organization_id` | `lib/tasks/service.ts`, `recordRunOutcome`, once per run (a retried worker report does not repeat it) |
 | `document_ingest_started` | personless | `document_id`, `round` (the declaration's round, raised when a person asks for the file to be read again), `file_type` (extension), `attempt` (`documents.ingest_attempts` after this declaration), `organization_id` | `lib/analytics/ingest-events.ts`, called by `declareDocuments` (`lib/files/declaration.ts`) once the file service took a declaration that starts a read. A start with no finish for an hour is a document waiting for somebody (stuck-ingest alert) |
@@ -193,9 +195,9 @@ No-op until `initPosthogClient` ran, which needs the host and project token in
 | `project_member_access_changed` | `change` (`granted_or_updated`, `removed`), `role` | `components/projects/project-members-form.tsx` |
 | `job_created` | `additional_source_count`, `schedule_enabled`, `cadence`, `enabled` | `features/jobs/components/schedule-wizard.tsx` |
 | `job_updated` | the same as `job_created` | `features/jobs/components/schedule-wizard.tsx` |
-| `job_enabled_changed` | `enabled` | `features/jobs/components/schedule-card.tsx` |
-| `job_run_submitted` | `output` | `features/jobs/components/schedule-detail.tsx` (a person pressed "run now"; the schedule's own start is the server's `job_run_started`) |
-| `job_deleted` | `output` | `features/jobs/components/schedule-detail.tsx` |
+| `job_enabled_changed` | `enabled` | `features/tasks/components/task-pane.tsx` |
+| `job_run_submitted` | `output`, `rerun_mode` | `features/tasks/components/task-pane.tsx` (a person pressed "Erneut ausführen"; the schedule's own start is the server's `job_run_started`) |
+| `job_deleted` | `output` | `features/tasks/components/task-pane.tsx` |
 | `skill_created` | `scope`, `enabled`, `hidden`, `preferred_card_count`, `agent_count` | `features/skills/components/skill-editor-dialog.tsx` |
 | `skill_updated` | the same as `skill_created` | `features/skills/components/skill-editor-dialog.tsx` |
 | `skill_deleted` | `scope` | `features/skills/components/skills-section.tsx`, `skill-editor-dialog.tsx` |

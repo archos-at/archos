@@ -4,6 +4,10 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import type { GroundingSnapshot, RunTaskBody } from '@/lib/tasks/grounding'
+import { groundingBlock, planDocumentsOf } from '@/lib/tasks/grounding-store'
+import { checkedGrounding, readableFor, taskViewFor, toTaskView } from './task-view'
+import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
 import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { isProjectClosed, runsOnSchedule, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
@@ -43,27 +47,6 @@ function assertJobsFeatureOn(session: AuthorizedSession): void {
   }
 }
 
-function toTaskView(definition: TaskDefinition): TaskView {
-  const skill = definition.plan.skill
-  return {
-    id: definition.id,
-    projectId: definition.projectId,
-    name: definition.title,
-    prompt: definition.plan.prompt,
-    skillName: skill && skill.name ? skill.name : null,
-    output: 'chat',
-    dataSources: definition.plan.dataSources,
-    enabled: definition.enabled,
-    scheduleCron: definition.scheduleCron,
-    scheduleTimezone: definition.scheduleTimezone,
-    dueAt: definition.dueAt?.toISOString() ?? null,
-    nextRunAt: definition.nextRunAt?.toISOString() ?? null,
-    lastRunAt: definition.lastRunAt?.toISOString() ?? null,
-    createdBy: definition.requesterUserId,
-    createdAt: definition.createdAt.toISOString(),
-    updatedAt: definition.updatedAt.toISOString(),
-  }
-}
 
 async function resolveAttachedSkill(
   skillName: string | null | undefined,
@@ -132,8 +115,13 @@ export async function listJobs(
     limit: query.limit,
     cursor: decodeCursorParam(query.cursor),
   })
+  const readable = await readableFor(
+    session.organizationId,
+    session.userId,
+    page.rows.map((row) => row.plan.grounding),
+  )
   return {
-    tasks: page.rows.map(toTaskView),
+    tasks: page.rows.map((row) => toTaskView(row, readable)),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
   }
 }
@@ -148,7 +136,7 @@ export async function getJob(
   const definition = await repository.findDefinition(jobId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
   await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
-  return toTaskView(definition)
+  return taskViewFor(session, definition)
 }
 
 export async function createJob(
@@ -168,6 +156,7 @@ export async function createJob(
     projectId,
   })
   const { nextRunAt } = resolveScheduleInputs(scheduleCron, scheduleTimezone, dueAt, enabled)
+  const { grounding, readable } = await checkedGrounding(session, projectId, input.grounding)
 
   const definition = await repository.insertDefinition({
     projectId,
@@ -178,6 +167,8 @@ export async function createJob(
       prompt: input.prompt,
       skill: attached.skillSnapshot,
       dataSources: withAlwaysOnSources(input.dataSources ?? null),
+      ...(grounding ? { grounding } : {}),
+      ...(input.templateId ? { templateId: input.templateId } : {}),
     },
     requesterUserId: session.userId,
     requesterEmail: session.email,
@@ -189,7 +180,7 @@ export async function createJob(
     nextRunAt,
   })
   await syncScheduledRun(definition)
-  return toTaskView(definition)
+  return toTaskView(definition, readable)
 }
 
 export async function updateJob(
@@ -236,6 +227,12 @@ export async function updateJob(
     }
   }
 
+  if (patch.grounding !== undefined) {
+    const { grounding } = await checkedGrounding(session, projectId, patch.grounding)
+    const { grounding: _dropped, ...rest } = plan
+    plan = grounding ? { ...rest, grounding } : rest
+  }
+
   const definition = await repository.updateDefinition(jobId, session.organizationId, {
     title: patch.name,
     plan,
@@ -249,7 +246,31 @@ export async function updateJob(
   })
   if (!definition) throw new NotFoundError('Task not found.')
   await syncScheduledRun(definition)
-  return toTaskView(definition)
+  return taskViewFor(session, definition)
+}
+
+export async function setJobPinned(
+  session: AuthorizedSession,
+  projectId: string,
+  jobId: string,
+  pinned: boolean,
+): Promise<TaskView> {
+  assertJobsFeatureOn(session)
+  await requireProjectAccess(session, projectId, 'project:skills:manage')
+  const existing = await repository.findDefinition(jobId, session.organizationId)
+  if (!existing || existing.projectId !== projectId) throw new NotFoundError('Task not found.')
+  const pinnedAt = pinned ? (existing.pinnedAt ?? new Date()) : null
+  const definition = await repository.updateDefinition(jobId, session.organizationId, { pinnedAt })
+  if (!definition) throw new NotFoundError('Task not found.')
+  if (pinned && !existing.pinnedAt) {
+    captureServer({
+      event: 'task_pinned',
+      distinctId: session.userId,
+      organizationId: session.organizationId,
+      properties: { job_id: jobId },
+    })
+  }
+  return taskViewFor(session, definition)
 }
 
 export async function deleteJob(
@@ -271,6 +292,7 @@ export async function runJobNow(
   session: AuthorizedSession,
   projectId: string,
   jobId: string,
+  body: RunTaskBody = { mode: 'latest' },
 ): Promise<{ run: TaskRunView }> {
   assertJobsFeatureOn(session)
   await requireProjectAccess(session, projectId, 'project:skills:manage')
@@ -278,7 +300,8 @@ export async function runJobNow(
   const definition = await repository.findDefinition(jobId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
   if (!definition.enabled) throw new ConflictError('This task is disabled.')
-  const run = await fireJob(definition, 'manual', session.userId)
+  const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined
+  const run = await fireJob(definition, 'manual', session.userId, pinned)
   const [view] = await toTaskRunViews(session.organizationId, [run])
   return { run: view }
 }
@@ -372,14 +395,17 @@ export async function fireJob(
   definition: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
+  pinned?: PinnedBasis,
 ): Promise<TaskRun> {
   const { organizationId, projectId } = definition
   const runId = randomUUID()
+  let basis: GroundingSnapshot | null = pinned?.snapshot ?? null
 
   try {
+    if (!pinned) basis = await currentBasis(definition)
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const firePrompt = [fired, decisions]
+    const firePrompt = [fired, groundingBlock(basis, pinned?.newer), decisions]
       .filter(Boolean)
       .join('\n\n')
     const thread = await createTaskThread(definition)
@@ -388,17 +414,19 @@ export async function fireJob(
       projectId,
       userId: definition.requesterUserId,
       ownerEmail: definition.requesterEmail,
-      title: definition.title,
+      title: runTitle(definition.title, basis),
       prompt: firePrompt,
       skillSnapshot: definition.plan.skill.name ? definition.plan.skill : null,
       output: 'chat',
       dataSources: definition.plan.dataSources ?? null,
       runId,
       conversationId: thread,
+      documents: planDocumentsOf(basis),
       priority: trigger === 'schedule' ? 'bulk' : 'interactive',
     })
     const { backendJobId, conversationId, runMessageId } = submitted
     return recordRun(definition, trigger, actor, runId, {
+      basis,
       status: submittedRunStatus(submitted),
       backendJobId,
       error: null,
@@ -413,6 +441,7 @@ export async function fireJob(
           ? `${err.message} (retry after ${err.retryAfterSeconds}s)`
           : err.message
       return recordRun(definition, trigger, actor, runId, {
+        basis,
         status: 'skipped',
         backendJobId: null,
         error: detail,
@@ -426,6 +455,7 @@ export async function fireJob(
           ? err.message
           : 'Unexpected error while preparing the run'
     return recordRun(definition, trigger, actor, runId, {
+      basis,
       status: 'error',
       backendJobId: null,
       error: detail,
@@ -441,6 +471,7 @@ interface FireOutcome {
   conversationId: string | null
   runMessageId?: string | null
   firePrompt?: string
+  basis?: GroundingSnapshot | null
 }
 
 async function recordRun(
@@ -448,8 +479,13 @@ async function recordRun(
   trigger: TaskRunTrigger,
   actor: string,
   runId: string,
-  { status, backendJobId, error, conversationId, runMessageId, firePrompt }: FireOutcome,
+  { status, backendJobId, error, conversationId, runMessageId, firePrompt, basis }: FireOutcome,
 ): Promise<TaskRun> {
+  const plan = {
+    ...definition.plan,
+    ...(firePrompt ? { prompt: firePrompt } : {}),
+    ...(basis ? { groundingSnapshot: basis } : {}),
+  }
   const run = await repository.insertRun({
     id: runId,
     runMessageId: runMessageId ?? null,
@@ -458,7 +494,7 @@ async function recordRun(
     definitionId: definition.id,
     kind: definition.kind,
     title: definition.title,
-    plan: firePrompt ? { ...definition.plan, prompt: firePrompt } : definition.plan,
+    plan,
     requesterUserId: definition.requesterUserId,
     requesterEmail: definition.requesterEmail,
     trigger,

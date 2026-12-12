@@ -12,6 +12,7 @@ MAX_PLAN_DOCUMENTS = 20
 MAX_DOCUMENT_NAME_CHARS = 256
 MAX_DOCUMENT_TITLE_CHARS = 256
 MAX_SHELF_CHARS = 64
+MAX_ID_CHARS = 64
 
 
 LEGACY_PLAN_DOCUMENT_KEYS = {"grundlage": "basis", "ausgeschlossen": "excluded"}
@@ -24,6 +25,8 @@ class PlanDocument(BaseModel):
     name: str = Field(min_length=1, max_length=MAX_DOCUMENT_NAME_CHARS)
     title: str | None = Field(default=None, max_length=MAX_DOCUMENT_TITLE_CHARS)
     shelf: str | None = Field(default=None, max_length=MAX_SHELF_CHARS)
+    document_id: str | None = Field(default=None, max_length=MAX_ID_CHARS)
+    version_id: str | None = Field(default=None, max_length=MAX_ID_CHARS)
 
     @property
     def label(self) -> str:
@@ -99,6 +102,8 @@ def _document_from(row: Any) -> PlanDocument | None:
         name=name,
         title=_clip(row.get("title") or row.get("display_title"), MAX_DOCUMENT_TITLE_CHARS),
         shelf=_clip(row.get("shelf"), MAX_SHELF_CHARS),
+        document_id=_clip(row.get("documentId") or row.get("document_id"), MAX_ID_CHARS),
+        version_id=_clip(row.get("versionId") or row.get("version_id"), MAX_ID_CHARS),
     )
 
 

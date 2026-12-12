@@ -9,6 +9,7 @@ import { decisionFromRequest, withTurnShelves } from '@/lib/conversation-context
 import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { AmbiguousDocumentNameError } from '@/lib/documents/ambiguous-name'
 import {
+  findPublishedVersionFile,
   findReadableStoredFileById,
   findStoredFilesByCollectionAndFilename,
   type StoredDocumentFile,
@@ -26,6 +27,7 @@ const querySchema = z
   .object({
     collection: z.string().min(1),
     documentId: z.guid().optional(),
+    versionId: z.guid().optional(),
     filename: z.string().min(1).optional(),
     organizationId: z.string().min(1).optional(),
     calibrationsPage: z.coerce.number().int().min(1).optional(),
@@ -103,12 +105,17 @@ async function onlyDocumentNamed(
   return rows[0] ?? null
 }
 
-async function lookUp({ collection, target }: DocumentFileQuery, organizationId: string | undefined) {
-  const document =
+async function lookUp({ collection, target, versionId }: DocumentFileQuery, organizationId: string | undefined) {
+  const current =
     'documentId' in target
       ? await findReadableStoredFileById(target.documentId, collection, organizationId)
       : await onlyDocumentNamed(collection, target.filename, organizationId)
-  if (!document) throw new NotFoundError('Document not found')
+  if (!current) throw new NotFoundError('Document not found')
+  const document =
+    versionId && versionId !== current.versionId
+      ? await findPublishedVersionFile(current.id, versionId, organizationId)
+      : current
+  if (!document) throw new NotFoundError('Document version not found')
   return {
     documentId: document.id,
     fileId: document.fileId,

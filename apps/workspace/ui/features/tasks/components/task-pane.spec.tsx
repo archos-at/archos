@@ -1,0 +1,165 @@
+import { act, fireEvent, render, screen, within } from '@/test-utils'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
+
+const listJobRuns = vi.fn()
+const runJob = vi.fn()
+vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/adapters/api/jobs-client')>()),
+  listJobRuns: (...args: unknown[]) => listJobRuns(...args),
+  runJob: (...args: unknown[]) => runJob(...args),
+}))
+
+const { TaskPane } = await import('./task-pane')
+
+const openRun = vi.fn()
+
+const DOC_A = '00000000-0000-4000-8000-00000000000a'
+const DOC_B = '00000000-0000-4000-8000-00000000000b'
+
+const version = (versionId: string, versionLabel: string) => ({
+  versionId,
+  versionNumber: 4,
+  versionLabel,
+  versionAt: '2026-12-01T08:00:00.000Z',
+})
+
+const now: TaskGroundingView = {
+  documents: [
+    { documentId: DOC_A, name: 'B_GR_EG', current: version('va2', 'Index E') },
+    { documentId: DOC_B, name: 'Raumliste', current: version('vb1', 'V3') },
+  ],
+  guidelines: [],
+}
+
+const read = (pinnedFrom: GroundingSnapshot['pinnedFrom'] = null): GroundingSnapshot => ({
+  documents: [
+    { documentId: DOC_A, name: 'B_GR_EG', ...version('va1', 'Index D') },
+    { documentId: DOC_B, name: 'Raumliste', ...version('vb1', 'V3') },
+  ],
+  guidelines: [],
+  pinnedFrom,
+})
+
+const run = (overrides: Partial<TaskRunView> = {}): TaskRunView =>
+  ({
+    id: 'r1',
+    taskId: 't1',
+    kind: 'document',
+    title: 'Grundrisse abgleichen',
+    goal: null,
+    status: 'succeeded',
+    review: null,
+    reviewReason: null,
+    filedDocumentId: null,
+    conversationId: null,
+    runMessageId: null,
+    trigger: 'manual',
+    requesterUserId: 'u1',
+    requesterName: 'T. Baumeister',
+    createdAt: '2026-12-01T09:00:00.000Z',
+    finishedAt: '2026-12-01T09:05:00.000Z',
+    error: null,
+    grounding: read(),
+    ...overrides,
+  }) as TaskRunView
+
+const task: TaskView = {
+  id: 't1',
+  projectId: 'p1',
+  name: 'Grundrisse abgleichen',
+  prompt: 'Vergleiche.',
+  skillName: null,
+  output: 'chat',
+  dataSources: null,
+  grounding: now,
+  pinnedAt: null,
+  templateId: null,
+  enabled: true,
+  scheduleCron: null,
+  scheduleTimezone: 'Europe/Vienna',
+  dueAt: null,
+  nextRunAt: null,
+  lastRunAt: null,
+  createdBy: 'u1',
+  createdAt: '2026-11-20T09:00:00.000Z',
+  updatedAt: '2026-11-20T09:00:00.000Z',
+}
+
+async function renderPane(runs: TaskRunView[]) {
+  listJobRuns.mockResolvedValue(runs)
+  render(
+    <TaskPane
+      projectId="p1"
+      task={task}
+      lastRun={runs[0] ?? null}
+      canManage
+      onChanged={() => {}}
+      onDeleted={() => {}}
+      onEdit={() => {}}
+      onRan={() => {}}
+      onOpenRun={openRun}
+    />,
+  )
+  await act(async () => {
+    await Promise.resolve()
+  })
+}
+
+beforeEach(() => {
+  listJobRuns.mockReset()
+  runJob.mockReset()
+  openRun.mockReset()
+})
+
+describe('a file with a newer version since the last run', () => {
+  test('the task says how many, and marks the file in its basis', async () => {
+    await renderPane([run()])
+    expect(screen.getByTestId('task-pane-newer')).toHaveTextContent('1 file has a newer version since the last run')
+    const [marked, same] = screen.getAllByTestId('task-pane-basis-file')
+    expect(marked).toHaveTextContent('B_GR_EG· Index D· newer: Index E')
+    expect(same).toHaveTextContent('Raumliste· V3')
+    expect(within(same).queryByTestId('task-pane-newer-mark')).toBeNull()
+  })
+
+  test('the run lists the version it read, and what is newer now', async () => {
+    await renderPane([run()])
+    fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
+    const [a, b] = screen.getAllByTestId('run-ledger-file')
+    expect(a).toHaveTextContent('B_GR_EG · Index D · newer: Index E')
+    expect(b).toHaveTextContent('Raumliste · V3')
+    expect(within(b).queryByTestId('run-ledger-file-newer')).toBeNull()
+  })
+
+  test('repeating on the earlier versions stays possible, and says how many files stay older', async () => {
+    await renderPane([run()])
+    fireEvent.pointerDown(screen.getByTestId('task-pane-rerun-options'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    const exact = await screen.findByTestId('rerun-exact')
+    expect(exact).not.toHaveAttribute('data-disabled')
+    expect(exact).toHaveTextContent('1 file deliberately stays on its older version')
+    expect(screen.getByTestId('rerun-latest')).toHaveTextContent('Default')
+    fireEvent.click(exact)
+    expect(runJob).toHaveBeenCalledWith('p1', 't1', { mode: 'exact', fromRunId: 'r1' })
+  })
+})
+
+test('a run on earlier versions names one date, the one of the versions it read, and a neutral change', async () => {
+  await renderPane([
+    run({ id: 'r2', createdAt: '2026-12-08T09:00:00.000Z', grounding: read({ runId: 'r1', runAt: '2026-11-28T09:00:00.000Z' }) }),
+  ])
+  const row = screen.getByTestId('run-ledger-row')
+  expect(within(row).getByTestId('run-ledger-basis')).toHaveTextContent(/versions of 28 Nov/)
+  expect(within(row).getByTestId('run-ledger-basis')).not.toHaveTextContent(/08 Dec|8 Dec/)
+  const change = within(row).getByTestId('run-ledger-change')
+  expect(change).toHaveTextContent('on earlier versions')
+  expect(change.className).not.toMatch(/error|destructive|warning/)
+})
+
+test('clicking a run opens it', async () => {
+  await renderPane([run()])
+  fireEvent.click(screen.getByTestId('run-ledger-row'))
+  expect(openRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }))
+  fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
+  expect(openRun).toHaveBeenCalledTimes(1)
+})

@@ -40,6 +40,7 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/projects',
   '/app/projects/[id]',
   '/app/projects/[id]/automation',
+  '/app/projects/[id]/automation/recommended',
   '/app/projects/[id]/chat',
   '/app/projects/[id]/files',
   '/app/projects/[id]/files/bin',

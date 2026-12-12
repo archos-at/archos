@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CalendarPlus, FileText, MessageSquare, MessagesSquare } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -47,6 +48,9 @@ export function TaskDetail({
 }: TaskDetailProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const tCommon = useTranslations(commonCopy)
+  const [closing, setClosing] = useState<TaskRunView | null>(null)
+  if (task && closing !== task) setClosing(task)
+  const shown = task ?? (open ? null : closing)
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
@@ -56,10 +60,10 @@ export function TaskDetail({
         data-testid="task-detail"
         className="flex flex-col overflow-y-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       >
-        {task ? (
+        {shown ? (
           <TaskDetailBody
             projectId={projectId}
-            task={task}
+            task={shown}
             canManageJobs={canManageJobs}
             onPromoteToTask={onPromoteToTask}
           />
