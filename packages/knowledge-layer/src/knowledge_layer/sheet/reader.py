@@ -7,8 +7,8 @@ from array import array
 from contextlib import closing
 from typing import Any
 
-from knowledge_layer.ingest import pdfium_lock
-from knowledge_layer.ingest import pdfium_pause
+from knowledge_layer.pdfium_guard import pdfium_lock
+from knowledge_layer.pdfium_guard import pdfium_pause
 
 MAX_SEGMENTS_PER_PAGE = 2_000_000
 MAX_CHARACTERS_PER_PAGE = 400_000
@@ -202,7 +202,7 @@ def _open(source: str | bytes) -> Any:
     return pdfium.PdfDocument(source)
 
 
-def _read_page(raw: Any, page: Any, *, paths: bool) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
+def _read_page(raw: Any, page: Any) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
     drawn: dict[str, Any] = {"paths": [], "points": 0, "images": 0, "objects": 0}
     frame = _frame(page)
     text_page = page.get_textpage()
@@ -210,22 +210,19 @@ def _read_page(raw: Any, page: Any, *, paths: bool) -> tuple[dict[str, Any], lis
         characters = _raw_characters(raw, text_page)
     finally:
         text_page.close()
-    if paths:
-        count = raw.FPDFPage_CountObjects(page)
-        _walk(raw, count, lambda index: raw.FPDFPage_GetObject(page, index), _IDENTITY, 0, drawn)
+    count = raw.FPDFPage_CountObjects(page)
+    _walk(raw, count, lambda index: raw.FPDFPage_GetObject(page, index), _IDENTITY, 0, drawn)
     return frame, characters, drawn
 
 
-def _read_raw(
-    source: str | bytes, page_number: int, *, paths: bool
-) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
+def _read_raw(source: str | bytes, page_number: int) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
     from pypdfium2 import raw
 
     with pdfium_lock(), closing(_open(source)) as document:
         if not 1 <= page_number <= len(document):
             raise ValueError(f"page {page_number} is not in the document ({len(document)} pages)")
         with closing(document[page_number - 1]) as page:
-            return _read_page(raw, page, paths=paths)
+            return _read_page(raw, page)
 
 
 def _chords(points: list[tuple], place: Any) -> list[tuple[tuple[float, float], tuple[float, float]]]:
@@ -435,18 +432,8 @@ def read_page_entries(source: str | bytes, page_number: int) -> dict[str, Any]:
     return _page_entries(io.BytesIO(source), page_number)
 
 
-def read_characters(source: str | bytes, page_number: int) -> dict[str, Any]:
-    frame, raw_characters, _ = _read_raw(source, page_number, paths=False)
-    try:
-        user_unit = read_page_entries(source, page_number)["user_unit"]
-    except Exception:  # noqa: BLE001 - a page dictionary pdfminer cannot parse still has characters
-        user_unit = 1.0
-    page = _finish_frame(frame, user_unit)
-    return {"page": page, "characters": _characters(raw_characters, page)}
-
-
 def read_sheet(source: str | bytes, page_number: int) -> dict[str, Any]:
-    frame, raw_characters, drawn = _read_raw(source, page_number, paths=True)
+    frame, raw_characters, drawn = _read_raw(source, page_number)
     entries = read_page_entries(source, page_number)
     page = _finish_frame(frame, entries["user_unit"])
     segments = _segments(drawn, page)

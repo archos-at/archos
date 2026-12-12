@@ -150,7 +150,7 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     expect(screen.getByTestId('bin-toolbar')).toHaveTextContent('2 selected')
     await userEvent.click(screen.getByTestId('bin-restore-selected'))
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 entries restored. Their documents are read again.', { id: 'run-toast' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 entries restored.', { id: 'run-toast' }))
     expect(fetchSpy.mock.calls[0][0]).toBe('/api/documents/bin-entry-runs')
     expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toEqual({
       scope: 'project',
@@ -197,7 +197,7 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     render(<FolderBinPanel shelf={{ kind: 'personal', userId: 'u1' }} initial={listing([entry()])} />)
     await userEvent.click(screen.getByTestId('bin-restore-f-vertraege'))
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('“Verträge” is restored at the top of Meine Ablage, because its parent folder is deleted.')
+      expect(toast.success).toHaveBeenCalledWith('“Verträge” is restored at the top of My files, because its parent folder is deleted.')
     )
     expect(fetchSpy.mock.calls[0][0]).toBe('/api/personal-shelf/bin/f-vertraege/restore')
   })

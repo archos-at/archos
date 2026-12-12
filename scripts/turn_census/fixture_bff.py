@@ -527,17 +527,18 @@ class FixtureBFF:
                 path, _, query = self.path.partition("?")
                 if query and not body:
                     body = {key: values[0] for key, values in urllib.parse.parse_qs(query).items()}
-                objects = getattr(bff.workspace, "object_bytes", None)
-                blob = objects(path) if objects is not None and self.command == "GET" else None
-                if blob is not None:
+                trusted = self.headers.get("X-Internal-Token") == bff.token
+                files = getattr(bff.workspace, "file_service", None)
+                held = files(path, body) if files is not None and trusted and self.command == "GET" else None
+                if held is not None:
+                    media, blob = held
                     self.send_response(200)
-                    self.send_header("Content-Type", "application/pdf")
+                    self.send_header("Content-Type", media)
                     self.send_header("Content-Length", str(len(blob)))
                     self.end_headers()
                     self.wfile.write(blob)
                     return
                 conversation = _conversation_of(self.headers.get("X-Request-Context"))
-                trusted = self.headers.get("X-Internal-Token") == bff.token
                 answer = bff._answer(path, body, bff.office_for(conversation), conversation) if trusted else None
                 entry = {"path": path, "body": body, "served": answer is not None, "conversation": conversation}
                 if answer is not None and path == "/api/mcp":

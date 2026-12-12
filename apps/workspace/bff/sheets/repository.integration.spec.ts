@@ -68,9 +68,9 @@ describe.skipIf(!url)('the page map against live Postgres', () => {
     return first(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome, folder_id)
-          values (${ORG}, ${ids.project}::uuid, 'project', ${filename}, ${`k/${STAMP}/${filename}`}, ${collection},
+          values (${ORG}, ${ids.project}::uuid, 'project', ${filename}, gen_random_uuid(), ${collection},
                   ${options.held ? UPLOADER : USER}, ${options.held ? 'quarantined' : 'completed'},
                   ${options.held ? 'quarantined' : 'clean'}, ${options.folder ?? null}::uuid) returning id`)
       )

@@ -1,20 +1,14 @@
 'use client'
 
-import { useState, type FC } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import type { FC } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import { classifyIngestFailure, ingestFailureSentence } from '../lib/ingest-failure'
+import { ingestFailureSentence } from '../lib/ingest-failure'
 
-export function useIngestFailureText(
-  errorMessage: string | null | undefined
-): { sentence: string; raw: string } | null {
+export function useIngestFailureText(errorMessage: string | null | undefined): string | null {
   const t = useTranslations(filesCopy)
-  const failure = classifyIngestFailure(errorMessage)
-  if (!failure) return null
-  return { sentence: ingestFailureSentence(failure, t), raw: failure.raw }
+  return errorMessage ? ingestFailureSentence(errorMessage, t) : null
 }
 
 export interface IngestFailureNoticeProps {
@@ -24,49 +18,11 @@ export interface IngestFailureNoticeProps {
   testId?: string
 }
 
-export const IngestFailureNotice: FC<IngestFailureNoticeProps> = ({
-  errorMessage,
-  sentenceClassName,
-  className,
-  testId = 'ingest-failure',
-}) => {
+export const IngestFailureNotice: FC<IngestFailureNoticeProps> = ({ errorMessage, sentenceClassName, className, testId = 'ingest-failure' }) => {
   const t = useTranslations(filesCopy)
-  const [open, setOpen] = useState(false)
-  const text = useIngestFailureText(errorMessage)
-
-  const sentence = text?.sentence ?? t('ingestFailure.unknown')
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className={className} data-testid={testId}>
-      <p className={cn('break-words text-xs', sentenceClassName)}>{sentence}</p>
-      {text && (
-        <>
-          <CollapsibleTrigger
-            className={cn(
-              'text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 mt-0.5 flex items-center gap-1 pointer-coarse:min-h-11',
-              'rounded-control text-xs transition-colors duration-quick ease-out',
-              'focus-visible:outline-none focus-visible:ring-2'
-            )}
-            data-testid={`${testId}-details-trigger`}
-          >
-            <span>{t('ingestFailure.details')}</span>
-            <ChevronDown
-              className={cn(
-                'size-3 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none',
-                open && 'rotate-180'
-              )}
-              aria-hidden
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="mt-1">
-            <p
-              className="text-muted-foreground break-words font-mono text-[11px] leading-snug"
-              data-testid={`${testId}-raw`}
-            >
-              {text.raw}
-            </p>
-          </CollapsibleContent>
-        </>
-      )}
-    </Collapsible>
+    <div className={className} data-testid={testId}>
+      <p className={cn('break-words text-xs', sentenceClassName)}>{ingestFailureSentence(errorMessage, t)}</p>
+    </div>
   )
 }

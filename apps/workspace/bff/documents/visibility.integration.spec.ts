@@ -33,6 +33,9 @@ import {
   type DocumentReader,
   type ReadableFacts,
 } from './document-reader'
+import { filesDocument, held as heldBy, searchable } from '@/lib/files/files-document.fixtures'
+import type { FilesDocument, FilesState } from '@/lib/files-contract/types.generated'
+import { DECLARED_FILE_KEY, DECLARED_HASH_KEY, DECLARED_ROUND_KEY } from '@/lib/files/state-mapping'
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -53,8 +56,44 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
   let schema: typeof import('@/lib/db/schema')
   let visibility: typeof import('./visibility')
   let repo: typeof import('./repository')
+  let failing: typeof import('./repository/failing')
+  let ingestState: typeof import('./repository/ingest-state')
+  let reconcile: typeof import('./repository/reconcile')
+  let mapping: typeof import('@/lib/files/state-mapping')
   let projectId: string
+  let revision = 0
   const rows: Row[] = []
+
+  const SCREENED: FilesDocument['reading'] = {
+    priority: 'normal',
+    facts: { filed_mail: false },
+    screening: { check: 'policy' },
+  }
+  const passed = (): FilesState => searchable({ screened: 'clean' })
+  const unscreened = (): FilesState => searchable({ screened: 'unchecked' })
+
+  async function declare(documentId: string): Promise<string> {
+    const [row] = await inTenant(() =>
+      db.execute<{ file_id: string; content_hash: string | null }>(
+        sql`SELECT file_id, content_hash FROM documents WHERE id = ${documentId}::uuid`,
+      ),
+    )
+    await ingestState.stampDeclarations(ORG, [
+      {
+        documentId,
+        metadata: { [DECLARED_FILE_KEY]: row.file_id, [DECLARED_ROUND_KEY]: 0, [DECLARED_HASH_KEY]: row.content_hash },
+      },
+    ])
+    return String(row.file_id)
+  }
+
+  async function told(documentId: string, file: string, state: FilesState, reading = SCREENED): Promise<boolean> {
+    revision += 1
+    const applied = await reconcile.applyFilesState(ORG, documentId, revision, (row) =>
+      mapping.changeOf(row, filesDocument(documentId, state, { file, reading })),
+    )
+    return applied !== null
+  }
 
   const inTenant = <T>(run: () => Promise<T>): Promise<T> => withTenant({ organizationId: ORG, userId: UPLOADER }, run)
 
@@ -74,11 +113,11 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     const [row] = await inTenant(() =>
       db.execute<{ id: string }>(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
            screening_outcome, authored_by, authored_by_producer, authored_by_ref, authored_by_ref_kind, content_hash,
            screened_hash)
         VALUES
-          (${ORG}, ${fields.createdBy}, ${`f-${n}.pdf`}, ${`k/${n}`},
+          (${ORG}, ${fields.createdBy}, ${`f-${n}.pdf`}, gen_random_uuid(),
            ${fields.scope === 'project' ? COLLECTION : `archiv_${ORG}`}, ${fields.status}, ${fields.scope},
            ${fields.scope === 'project' ? projectId : null}::uuid, ${fields.outcome},
            ${fields.authoredBy}, ${agent ? 'deep_research' : null}, ${agent ? `run-${n}` : null},
@@ -108,6 +147,10 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     schema = await import('@/lib/db/schema')
     visibility = await import('./visibility')
     repo = await import('./repository')
+    failing = await import('./repository/failing')
+    ingestState = await import('./repository/ingest-state')
+    reconcile = await import('./repository/reconcile')
+    mapping = await import('@/lib/files/state-mapping')
 
     const projects = await inTenant(() =>
       db.execute<{ id: string }>(sql`
@@ -235,31 +278,18 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       return row
     }
 
-    it('records the dispatched bytes, writes them with the verdict, and holds bytes swapped in after', async () => {
+    it('records the declared bytes, writes them with the verdict, and holds bytes swapped in after', async () => {
       const upload = await insert({ scope: 'project', status: 'uploaded', outcome: null, authoredBy: 'user', createdBy: OTHER, screened: 'none' })
-      await expect(repo.setDocumentIngestJob(upload.id, ORG, 'job-0121')).resolves.toBe(true)
+      const file = await declare(upload.id)
       expect((await facts(upload.id)).hash).toBe(upload.contentHash)
 
       await inTenant(() => db.execute(sql`UPDATE documents SET content_hash = 'sha256:swapped' WHERE id = ${upload.id}::uuid`))
-      await expect(
-        repo.setDocumentReconciledStatus(
-          upload.id,
-          ORG,
-          { status: 'completed', errorMessage: null, screeningOutcome: 'clean' },
-          { status: 'pending', jobId: 'job-0121' },
-        ),
-      ).resolves.toBe(true)
+      await expect(told(upload.id, file, passed())).resolves.toBe(true)
       const after = await facts(upload.id)
       expect(after).toMatchObject({ status: 'completed', screened_hash: upload.contentHash, content_hash: 'sha256:swapped' })
       await expect(repo.findDocumentInOrg(upload.id, ORG, memberReader(UPLOADER))).resolves.toBeNull()
 
-      await expect(repo.setDocumentIngestJob(upload.id, ORG, 'job-0121-b')).resolves.toBe(true)
-      await repo.setDocumentReconciledStatus(
-        upload.id,
-        ORG,
-        { status: 'completed', errorMessage: null, screeningOutcome: 'clean' },
-        { status: 'pending', jobId: 'job-0121-b' },
-      )
+      await told(upload.id, await declare(upload.id), passed())
       expect((await facts(upload.id)).screened_hash).toBe('sha256:swapped')
       await expect(repo.findDocumentInOrg(upload.id, ORG, memberReader(UPLOADER))).resolves.toMatchObject({ id: upload.id })
     })
@@ -299,8 +329,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
         documentId,
         projectId,
         state: 'published',
-        storageKey: `k/${hash}`,
-        storageBucket: null,
+        fileId: crypto.randomUUID(),
         contentType: 'application/pdf',
         fileSize: 10,
         contentHash: hash,
@@ -318,20 +347,9 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       )
     }
 
-    async function screen(documentId: string, job: string, resolution: { status: 'completed' | 'quarantined'; outcome: 'clean' | 'quarantined' }) {
-      await expect(repo.setDocumentIngestJob(documentId, ORG, job)).resolves.toBe(true)
-      await expect(
-        repo.setDocumentReconciledStatus(
-          documentId,
-          ORG,
-          {
-            status: resolution.status,
-            errorMessage: resolution.status === 'quarantined' ? 'quarantined:{}' : null,
-            screeningOutcome: resolution.outcome,
-          },
-          { status: 'pending', jobId: job },
-        ),
-      ).resolves.toBe(true)
+    async function screen(documentId: string, verdict: 'clean' | 'quarantined'): Promise<void> {
+      const file = await declare(documentId)
+      await expect(told(documentId, file, verdict === 'clean' ? passed() : heldBy())).resolves.toBe(true)
     }
 
     const verdicts = async (documentId: string) =>
@@ -354,11 +372,11 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       const latest = `sha256:latest-${STAMP}`
 
       await upload(item.id, first)
-      await screen(item.id, 'job-0131-a', { status: 'completed', outcome: 'clean' })
+      await screen(item.id, 'clean')
       expect(await verdicts(item.id)).toEqual([`1:published=${first}`])
 
       await upload(item.id, held)
-      await screen(item.id, 'job-0131-b', { status: 'quarantined', outcome: 'quarantined' })
+      await screen(item.id, 'quarantined')
       expect(await verdicts(item.id)).toEqual([`1:superseded=${first}`, '2:published=-'])
 
       const releasedAt = new Date()
@@ -367,7 +385,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
 
       await upload(item.id, unread)
       await upload(item.id, latest)
-      await screen(item.id, 'job-0131-d', { status: 'completed', outcome: 'clean' })
+      await screen(item.id, 'clean')
       expect(await verdicts(item.id)).toEqual([
         `1:superseded=${first}`,
         `2:superseded=${held}`,
@@ -382,9 +400,9 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       const item = await insert({ scope: 'project', status: 'uploaded', outcome: null, authoredBy: 'user', createdBy: OTHER, screened: 'none' })
       const bytes = `sha256:again-${STAMP}`
       await upload(item.id, bytes)
-      await screen(item.id, 'job-0131-e', { status: 'completed', outcome: 'clean' })
+      await screen(item.id, 'clean')
       await upload(item.id, bytes)
-      await screen(item.id, 'job-0131-f', { status: 'quarantined', outcome: 'quarantined' })
+      await screen(item.id, 'quarantined')
       expect(await verdicts(item.id)).toEqual(['1:superseded=-', '2:published=-'])
     })
   })
@@ -431,14 +449,17 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       ).id
     })
 
-    it('is not reset to pending by a re-dispatch', async () => {
-      await expect(repo.setDocumentIngestJob(quarantinedId, ORG, 'job-redispatch')).resolves.toBe(false)
+    it('is not moved by the file service reading it again or passing it', async () => {
+      const file = await declare(quarantinedId)
+      await expect(told(quarantinedId, file, { state: 'queued' })).resolves.toBe(false)
+      await expect(told(quarantinedId, file, { state: 'reading' })).resolves.toBe(false)
+      await expect(told(quarantinedId, file, passed())).resolves.toBe(false)
       expect(await statusOf(quarantinedId)).toBe('quarantined')
     })
 
     it('is not moved by a local conversion or a failure either', async () => {
       await repo.markDocumentProcessing(quarantinedId, ORG)
-      await repo.markDocumentIngestFailed(quarantinedId, ORG, 'boom')
+      await failing.markDocumentIngestFailed(quarantinedId, ORG, 'crashed', 'declaration')
       expect(await statusOf(quarantinedId)).toBe('quarantined')
     })
 
@@ -469,7 +490,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       })
       expect(released).toBe(true)
       expect(await statusOf(quarantinedId)).toBe('uploaded')
-      await expect(repo.setDocumentIngestJob(quarantinedId, ORG, 'job-after-release')).resolves.toBe(true)
+      await expect(told(quarantinedId, await declare(quarantinedId), { state: 'queued' })).resolves.toBe(true)
       expect(await statusOf(quarantinedId)).toBe('pending')
     })
 
@@ -480,7 +501,6 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     })
 
     describe('a re-screen of a quarantined file (migration 0225)', () => {
-      const jobOf = (id: string) => `job-rescreen-${id}`
       const visibleTo = async (id: string, reader: DocumentReader): Promise<boolean> =>
         (await repo.findDocumentInOrg(id, ORG, reader)) !== null
       const expectHeld = async (id: string, at: string): Promise<void> => {
@@ -504,15 +524,10 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
         await expectHeld(held.id, 'quarantined')
         await repo.markForRescreening(held.id, ORG, held.contentHash!)
         await expectHeld(held.id, 'uploaded')
-        await expect(repo.setDocumentIngestJob(held.id, ORG, jobOf(held.id))).resolves.toBe(true)
+        const file = await declare(held.id)
+        await expect(told(held.id, file, { state: 'queued' })).resolves.toBe(true)
         await expectHeld(held.id, 'pending')
-        const passed = await repo.setDocumentReconciledStatus(
-          held.id,
-          ORG,
-          { status: 'completed', errorMessage: null, screeningOutcome: 'clean' },
-          { status: 'pending', jobId: jobOf(held.id) },
-        )
-        expect(passed).toBe(true)
+        await expect(told(held.id, file, passed())).resolves.toBe(true)
         expect(await visibleTo(held.id, memberReader(UPLOADER))).toBe(true)
         expect(await visibleTo(held.id, SCREENED_ONLY)).toBe(true)
       })
@@ -520,37 +535,19 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       it('is held again by a second verdict of quarantine', async () => {
         const held = await quarantined()
         await repo.markForRescreening(held.id, ORG, held.contentHash!)
-        await repo.setDocumentIngestJob(held.id, ORG, jobOf(held.id))
-        const again = await repo.setDocumentReconciledStatus(
-          held.id,
-          ORG,
-          {
-            status: 'quarantined',
-            errorMessage: null,
-            screeningOutcome: 'quarantined',
-            quarantine: { checked: 'full', reasons: [] },
-          },
-          { status: 'pending', jobId: jobOf(held.id) },
-        )
-        expect(again).toBe(true)
+        await expect(told(held.id, await declare(held.id), heldBy())).resolves.toBe(true)
         await expectHeld(held.id, 'quarantined')
       })
 
       it('stays held when the new reading ends without a verdict (screening off, or a failure)', async () => {
-        const unscreened = await quarantined()
-        await repo.markForRescreening(unscreened.id, ORG, unscreened.contentHash!)
-        await repo.setDocumentIngestJob(unscreened.id, ORG, jobOf(unscreened.id))
-        await repo.setDocumentReconciledStatus(
-          unscreened.id,
-          ORG,
-          { status: 'completed', errorMessage: null },
-          { status: 'pending', jobId: jobOf(unscreened.id) },
-        )
-        await expectHeld(unscreened.id, 'completed')
+        const notScreened = await quarantined()
+        await repo.markForRescreening(notScreened.id, ORG, notScreened.contentHash!)
+        await told(notScreened.id, await declare(notScreened.id), unscreened(), { ...SCREENED, screening: { check: 'off' } })
+        await expectHeld(notScreened.id, 'completed')
 
         const failed = await quarantined()
         await repo.markForRescreening(failed.id, ORG, failed.contentHash!)
-        await repo.markDocumentIngestFailed(failed.id, ORG, 'boom')
+        await failing.markDocumentIngestFailed(failed.id, ORG, 'crashed', 'declaration')
         await expectHeld(failed.id, 'failed')
       })
 
@@ -580,9 +577,18 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
       })
     })
 
-    it('still dispatches a row that is not quarantined', async () => {
+    it('counts a read on the row when the declaration that starts it is stamped, and none for a placement', async () => {
       const uploaded = await insert({ scope: 'project', status: 'uploaded', outcome: null, authoredBy: 'user', createdBy: OTHER })
-      await expect(repo.setDocumentIngestJob(uploaded.id, ORG, 'job-first')).resolves.toBe(true)
+      const stamp = { documentId: uploaded.id, metadata: { [DECLARED_ROUND_KEY]: 0 } }
+
+      await expect(ingestState.stampDeclarations(ORG, [{ ...stamp, reads: true }])).resolves.toEqual(new Map([[uploaded.id, 1]]))
+      await expect(ingestState.stampDeclarations(ORG, [stamp])).resolves.toEqual(new Map())
+      await expect(ingestState.stampDeclarations(ORG, [{ ...stamp, reads: true }])).resolves.toEqual(new Map([[uploaded.id, 2]]))
+    })
+
+    it('still moves a row that is not quarantined', async () => {
+      const uploaded = await insert({ scope: 'project', status: 'uploaded', outcome: null, authoredBy: 'user', createdBy: OTHER })
+      await expect(told(uploaded.id, await declare(uploaded.id), { state: 'queued' })).resolves.toBe(true)
       expect(await statusOf(uploaded.id)).toBe('pending')
     })
   })

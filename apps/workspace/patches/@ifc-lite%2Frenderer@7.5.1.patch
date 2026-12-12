@@ -1,0 +1,68 @@
+diff --git a/dist/outline-params.d.ts b/dist/outline-params.d.ts
+index 547801b9a57fdef8e6b6744aaf3e42b23c708dc4..cbbab896027754b0a8e92d72d56084d5c88b8e26 100644
+--- a/dist/outline-params.d.ts
++++ b/dist/outline-params.d.ts
+@@ -39,6 +39,8 @@ export declare const OUTLINE_UNIFORM_BYTES: number;
+ export interface OutlineFrameParams {
+     width: number;
+     height: number;
++    /** The selection and hover outline colour, sRGB-direct; the blue default when absent. */
++    color?: readonly [number, number, number, number] | null;
+ }
+ /** Pack one frame's `OutlineParams` into `out` (`OUTLINE_UNIFORM_BYTES / 4` floats). */
+ export declare function packOutlineUniforms(out: Float32Array, frame: OutlineFrameParams): void;
+diff --git a/dist/outline-params.js b/dist/outline-params.js
+index d1e4affbfb24a3c243ca6bda48368afb7eb4ab74..4de6b5f7282d05109421427cfd0681d30e78af7f 100644
+--- a/dist/outline-params.js
++++ b/dist/outline-params.js
+@@ -48,7 +48,8 @@ export function packOutlineUniforms(out, frame) {
+     out[L.viewport + 1] = frame.height;
+     out[L.viewport + 2] = 0;
+     out[L.viewport + 3] = 0;
+-    out.set([...SELECTION_OUTLINE_COLOR, SELECTION_VISIBLE_ALPHA], L.selectionColor);
+-    out.set([...HOVER_OUTLINE_COLOR, HOVER_VISIBLE_ALPHA], L.hoverColor);
++    const themed = frame.color ? [frame.color[0], frame.color[1], frame.color[2]] : null;
++    out.set([...(themed ?? SELECTION_OUTLINE_COLOR), SELECTION_VISIBLE_ALPHA], L.selectionColor);
++    out.set([...(themed ?? HOVER_OUTLINE_COLOR), HOVER_VISIBLE_ALPHA], L.hoverColor);
+ }
+ //# sourceMappingURL=outline-params.js.map
+\ No newline at end of file
+diff --git a/dist/overlay-theme.d.ts b/dist/overlay-theme.d.ts
+index 94509b7253c753317fde6d2b92899223f21fc503..fb7c0327a27f998e669f0202127509b3bda677e8 100644
+--- a/dist/overlay-theme.d.ts
++++ b/dist/overlay-theme.d.ts
+@@ -49,6 +49,8 @@ export interface OverlayTheme {
+      * never overrode.
+      */
+     overlayLine: Rgba;
++    /** Selection and hover outline colour, sRGB-direct RGBA; the blue `SELECTION_OUTLINE_COLOR` when absent. */
++    selectionOutline?: Rgba;
+     /**
+      * Clash element A highlight tint. sRGB-direct RGBA. The pair is painted
+      * through `Scene.setColorOverrides`, which bakes the colour into overlay
+diff --git a/dist/post-pass-chain.js b/dist/post-pass-chain.js
+index 85debca0593574448647cdb2c5d1affa0ca284e1..67aed57bfbe53b50c69e440ebb4a04b8cb6feb04 100644
+--- a/dist/post-pass-chain.js
++++ b/dist/post-pass-chain.js
+@@ -110,7 +110,7 @@ export class PostPassChain {
+                     encoder: frame.encoder,
+                     targetView: frame.targetView,
+                     mask,
+-                    params: { width: frame.width, height: frame.height },
++                    params: { width: frame.width, height: frame.height, color: frame.selectionOutlineColor ?? null },
+                 });
+             }
+         }
+diff --git a/dist/renderer.js b/dist/renderer.js
+index 9e49846ac6f5be4656edddfa9973b26027127257..ccb24623fc768cede7a22a19b2a9f7db2bf79530 100644
+--- a/dist/renderer.js
++++ b/dist/renderer.js
+@@ -2665,7 +2665,7 @@ export class Renderer {
+                 pixelRatio: this.pixelRatio,
+                 // EDL only when point clouds are loaded and the user enabled it.
+                 edl: this.edlOptions.enabled && this.pointCloudRenderer?.hasAssets() ? this.edlOptions : null,
+-                selectionOutline, geometricVisibility: this.pipeline.visibility.getBinding(), entityColorTable: this.scene.getEntityColorTable().getBuffer(),
++                selectionOutline, selectionOutlineColor: this.overlayTheme.selectionOutline ?? null, geometricVisibility: this.pipeline.visibility.getBinding(), entityColorTable: this.scene.getEntityColorTable().getBuffer(),
+             });
+             // Internal opt-in witness metadata: snapshot synchronously alongside the submitted copy.
+             if (colorCapture?.pending.diagnostic)

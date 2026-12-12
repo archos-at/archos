@@ -6,7 +6,6 @@ export function readAllowedRowAgain(rowId: string): void {
     status: 'ingesting',
     errorMessage: null,
     quarantine: null,
-    jobId: undefined,
     progress: 0,
   })
   UploadOrchestrator.watchDocuments([rowId])

@@ -32,6 +32,7 @@ const row = (overrides: Partial<RevisionRow> = {}): RevisionRow => ({
   state: 'published',
   createdBy: 'user_anna',
   createdAt: new Date('2026-11-27T10:00:00Z'),
+  publishedAt: null,
   changeNote: null,
   contentHash: 'h3',
   titleBlockCode: 'C',
@@ -81,7 +82,7 @@ describe('olderTitleBlockOf: the warning fires only for an older title block', (
 
 describe('currentTitleBlock', () => {
   it('keeps the live reading on the revision whose bytes it was read from', async () => {
-    mocks.reconcileDocumentStatuses.mockResolvedValue([{ status: 'ready', contentHash: 'h3', revisionFacts: { revision: 'Index C', revisionDate: '2026-11-27' } }])
+    mocks.reconcileDocumentStatuses.mockResolvedValue([{ status: 'completed', contentHash: 'h3', revisionFacts: { revision: 'Index C', revisionDate: '2026-11-27' } }])
     const { reading, row: kept } = await currentTitleBlock(session, doc, [row({ titleBlockCode: null, titleBlockIssuedOn: null })])
     expect(reading).toEqual({ code: 'C', issuedOn: '2026-11-27' })
     expect(kept).toMatchObject({ titleBlockCode: 'C', titleBlockIssuedOn: '2026-11-27' })
@@ -89,7 +90,7 @@ describe('currentTitleBlock', () => {
   })
 
   it('does not keep a reading of other bytes than the revision’s', async () => {
-    mocks.reconcileDocumentStatuses.mockResolvedValue([{ status: 'ready', contentHash: 'other', revisionFacts: { revision: 'C', revisionDate: '2026-11-27' } }])
+    mocks.reconcileDocumentStatuses.mockResolvedValue([{ status: 'completed', contentHash: 'other', revisionFacts: { revision: 'C', revisionDate: '2026-11-27' } }])
     const { reading } = await currentTitleBlock(session, doc, [row({ titleBlockCode: null, titleBlockIssuedOn: null })])
     expect(reading.code).toBe('C')
     expect(mocks.stampTitleBlock).not.toHaveBeenCalled()

@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-10
+fixes:
+  - >
+    Measuring a drawing through a connected assistant no longer changes how
+    {productName} sorts that page's symbols: only a count you ask for in the
+    chat keeps a sorting for the next question.

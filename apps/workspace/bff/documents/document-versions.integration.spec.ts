@@ -6,8 +6,7 @@
  * Every claim below is about what the database does when two requests arrive
  * at once — a per-document advisory lock, a UNIQUE constraint, a
  * compare-and-swap whose predicate carries the hash that was read, a
- * transaction rolled back by a thrown sentinel, the quota measured inside the
- * transaction that commits. A drizzle double agrees with whatever its fixture
+ * transaction rolled back by a thrown sentinel. A drizzle double agrees with whatever its fixture
  * says, so the unit specs pin the statements and this suite runs the races.
  * It runs under `task db:test:rls`, through the restricted runtime role:
  *
@@ -40,7 +39,7 @@ describe.skipIf(!url)('document versions under concurrency', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let repo: typeof import('./version-repository')
-  let storage: typeof import('@/lib/storage/repository')
+  let rows: typeof import('./repository/mutations')
   let conflicts: typeof import('./unique-conflicts')
   let projectId: string
 
@@ -48,37 +47,36 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     withTenant({ organizationId: ORG, userId: USER }, run)
 
   let seq = 0
-  async function seedDocument(fileSize = 1_000): Promise<{ id: string; storageKey: string }> {
+  async function seedDocument(fileSize = 1_000): Promise<{ id: string; fileId: string }> {
     seq += 1
-    const storageKey = `org/${ORG}/project/p/doc/d${seq}/plan-${seq}.md`
-    const rows = await inTenant(() =>
+    const fileId = randomUUID()
+    const seeded = await inTenant(() =>
       db.execute<{ id: string }>(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status,
+          (organization_id, created_by, filename, file_id, collection_name, status,
            scope, project_id, file_size, content_hash)
         VALUES
-          (${ORG}, ${USER}, ${`plan-${seq}.md`}, ${storageKey}, 'coll_versions', 'completed',
+          (${ORG}, ${USER}, ${`plan-${seq}.md`}, ${fileId}::uuid, 'coll_versions', 'completed',
            'project', ${projectId}::uuid, ${fileSize}, 'sha256:item')
         RETURNING id
       `),
     )
-    return { id: String(Array.from(rows)[0].id), storageKey }
+    return { id: String(Array.from(seeded)[0].id), fileId }
   }
 
-  const baseVersion = (documentId: string, storageKey: string, fileSize = 1_000) => ({
+  const baseVersion = (documentId: string, fileId: string, fileSize = 1_000) => ({
     organizationId: ORG,
     documentId,
     projectId,
-    storageKey,
-    storageBucket: null,
+    fileId,
     contentType: 'text/markdown',
     fileSize,
     contentHash: 'sha256:item',
     createdBy: USER,
   })
 
-  const published = (documentId: string, storageKey: string, fileSize = 1_000) => ({
-    ...baseVersion(documentId, storageKey, fileSize),
+  const published = (documentId: string, fileId: string, fileSize = 1_000) => ({
+    ...baseVersion(documentId, fileId, fileSize),
     state: 'published' as const,
     origin: 'upload' as const,
     publishedBy: USER,
@@ -88,8 +86,8 @@ describe.skipIf(!url)('document versions under concurrency', () => {
   const versionsOf = (documentId: string) =>
     inTenant(async () =>
       Array.from(
-        await db.execute<{ version_number: number; state: string; storage_key: string }>(sql`
-          SELECT version_number, state, storage_key FROM document_versions
+        await db.execute<{ version_number: number; state: string; file_id: string }>(sql`
+          SELECT version_number, state, file_id FROM document_versions
           WHERE document_id = ${documentId}::uuid ORDER BY version_number
         `),
       ),
@@ -101,17 +99,17 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     withTenant = context.withTenant
     db = (await import('@/lib/db')).getDb()
     repo = await import('./version-repository')
-    storage = await import('@/lib/storage/repository')
+    rows = await import('./repository/mutations')
     conflicts = await import('./unique-conflicts')
 
-    const rows = await inTenant(() =>
+    const projects = await inTenant(() =>
       db.execute<{ id: string }>(sql`
         INSERT INTO projects (organization_id, name, created_by, collection_name)
         VALUES (${ORG}, 'Versionen', ${USER}, 'coll_versions')
         RETURNING id
       `),
     )
-    projectId = String(Array.from(rows)[0].id)
+    projectId = String(Array.from(projects)[0].id)
   }, 60_000)
 
   afterAll(async () => {
@@ -128,27 +126,27 @@ describe.skipIf(!url)('document versions under concurrency', () => {
 
   it('gives two overlapping re-uploads consecutive numbers and one published row', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId)))
 
     await Promise.all([
-      inTenant(() => repo.insertPublishedVersion(published(doc.id, `${doc.storageKey}.a`))),
-      inTenant(() => repo.insertPublishedVersion(published(doc.id, `${doc.storageKey}.b`))),
+      inTenant(() => repo.insertPublishedVersion(published(doc.id, randomUUID()))),
+      inTenant(() => repo.insertPublishedVersion(published(doc.id, randomUUID()))),
     ])
 
-    const rows = await versionsOf(doc.id)
-    expect(rows.map((row) => Number(row.version_number))).toEqual([1, 2, 3])
-    expect(rows.filter((row) => row.state === 'published')).toHaveLength(1)
-    expect(rows[2].state).toBe('published')
+    const versions = await versionsOf(doc.id)
+    expect(versions.map((row) => Number(row.version_number))).toEqual([1, 2, 3])
+    expect(versions.filter((row) => row.state === 'published')).toHaveLength(1)
+    expect(versions[2].state).toBe('published')
   })
 
   it('refuses a second row with the same number (migration 0092)', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId)))
     const refusal = await inTenant(() =>
       db.execute(sql`
         INSERT INTO document_versions
-          (organization_id, document_id, project_id, version_number, state, storage_key, created_by)
-        VALUES (${ORG}, ${doc.id}::uuid, ${projectId}::uuid, 1, 'superseded', 'k/dup', ${USER})
+          (organization_id, document_id, project_id, version_number, state, file_id, created_by)
+        VALUES (${ORG}, ${doc.id}::uuid, ${projectId}::uuid, 1, 'superseded', ${randomUUID()}::uuid, ${USER})
       `),
     ).then(
       () => null,
@@ -162,10 +160,10 @@ describe.skipIf(!url)('document versions under concurrency', () => {
 
   it('answers the loser of a concurrent publish with null, never a thrown rollback', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId)))
     const approved = await inTenant(() =>
       repo.insertDocumentVersion({
-        ...baseVersion(doc.id, `${doc.storageKey}.v2`),
+        ...baseVersion(doc.id, randomUUID()),
         state: 'approved',
         approvedBy: USER,
         approvedAt: new Date(),
@@ -179,8 +177,8 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     ])
 
     expect(outcomes.filter((outcome) => outcome === null)).toHaveLength(1)
-    const rows = await versionsOf(doc.id)
-    expect(rows.map((row) => row.state)).toEqual(['superseded', 'published'])
+    const versions = await versionsOf(doc.id)
+    expect(versions.map((row) => row.state)).toEqual(['superseded', 'published'])
   })
 
   const roundsOf = (versionId: string) =>
@@ -196,7 +194,7 @@ describe.skipIf(!url)('document versions under concurrency', () => {
   it('opens a round on submit and decides it on the review, in the swap\'s transaction', async () => {
     const doc = await seedDocument()
     const draft = await inTenant(() =>
-      repo.insertDocumentVersion({ ...baseVersion(doc.id, `${doc.storageKey}.r1`), state: 'draft' }),
+      repo.insertDocumentVersion({ ...baseVersion(doc.id, randomUUID()), state: 'draft' }),
     )
     const submit = { state: 'in_review' as const, submittedBy: 'user_author', submittedByActor: 'agent' as const, submittedAt: new Date() }
     await inTenant(() =>
@@ -227,7 +225,7 @@ describe.skipIf(!url)('document versions under concurrency', () => {
   it('refuses a refusal round without its comment', async () => {
     const doc = await seedDocument()
     const version = await inTenant(() =>
-      repo.insertDocumentVersion({ ...baseVersion(doc.id, `${doc.storageKey}.r2`), state: 'draft' }),
+      repo.insertDocumentVersion({ ...baseVersion(doc.id, randomUUID()), state: 'draft' }),
     )
     const refusal = inTenant(() =>
       db.execute(sql`
@@ -243,12 +241,12 @@ describe.skipIf(!url)('document versions under concurrency', () => {
 
   it('publishes an upload without an approver, and refuses a draft published without one', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, `${doc.storageKey}.u1`)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, randomUUID())))
     expect(await versionsOf(doc.id)).toMatchObject([{ state: 'published' }])
 
     const other = await seedDocument()
     const unapproved = inTenant(() =>
-      repo.insertPublishedVersion({ ...published(other.id, `${other.storageKey}.d1`), origin: 'draft' }),
+      repo.insertPublishedVersion({ ...published(other.id, randomUUID()), origin: 'draft' }),
     ).then(
       () => null,
       (error: unknown) => error,
@@ -260,9 +258,9 @@ describe.skipIf(!url)('document versions under concurrency', () => {
 
   it('publishes a person’s filing without an approver, first and when filed again over a draft', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion({ ...published(doc.id, `${doc.storageKey}.f1`), origin: 'filing' }))
+    await inTenant(() => repo.insertPublishedVersion({ ...published(doc.id, randomUUID()), origin: 'filing' }))
     const draft = await inTenant(() =>
-      repo.insertDocumentVersion({ ...baseVersion(doc.id, `${doc.storageKey}.f2`), state: 'draft', origin: 'draft' }),
+      repo.insertDocumentVersion({ ...baseVersion(doc.id, randomUUID()), state: 'draft', origin: 'draft' }),
     )
     const stamp = { state: 'published' as const, origin: 'filing' as const, publishedBy: USER, publishedAt: new Date() }
 
@@ -272,9 +270,9 @@ describe.skipIf(!url)('document versions under concurrency', () => {
 
   it('approves in one step: the promotion and the round decision land together, or neither does', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, `${doc.storageKey}.a1`)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, randomUUID())))
     const draft = await inTenant(() =>
-      repo.insertDocumentVersion({ ...baseVersion(doc.id, `${doc.storageKey}.a2`), state: 'draft' }),
+      repo.insertDocumentVersion({ ...baseVersion(doc.id, randomUUID()), state: 'draft' }),
     )
     const submit = { state: 'in_review' as const, submittedBy: 'user_author', submittedByActor: 'human' as const, submittedAt: new Date() }
     await inTenant(() =>
@@ -311,107 +309,115 @@ describe.skipIf(!url)('document versions under concurrency', () => {
 
   it('lets exactly one of two writers holding the same If-Match win the content swap', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId)))
     const draft = await inTenant(() =>
       repo.insertDocumentVersion({
-        ...baseVersion(doc.id, `${doc.storageKey}.draft`),
+        ...baseVersion(doc.id, randomUUID()),
         state: 'draft',
         contentHash: 'sha256:read',
       }),
     )
-    const swap = (key: string) =>
+    const swap = (fileId: string) =>
       inTenant(() =>
         repo.swapVersionContent({
           versionId: draft.id,
           documentId: doc.id,
           organizationId: ORG,
-          expected: { state: 'draft', storageKey: draft.storageKey, contentHash: 'sha256:read' },
+          expected: { state: 'draft', fileId: draft.fileId, contentHash: 'sha256:read' },
           patch: {
             state: 'draft',
-            storageKey: key,
-            storageBucket: null,
+            fileId,
             contentType: 'text/markdown',
             fileSize: 10,
-            contentHash: `sha256:${key}`,
+            contentHash: `sha256:${fileId}`,
           },
           mirrorsItem: false,
-          quotaBytes: null,
         }),
       )
 
-    const outcomes = await Promise.all([swap('k/writer-a'), swap('k/writer-b')])
+    const outcomes = await Promise.all([swap(randomUUID()), swap(randomUUID())])
 
     const won = outcomes.filter((outcome) => outcome.ok)
     expect(won).toHaveLength(1)
     expect(outcomes.filter((outcome) => !outcome.ok)).toEqual([{ ok: false, reason: 'conflict' }])
-    const rows = await versionsOf(doc.id)
-    const winnerKey = won[0].ok ? won[0].version.storageKey : ''
-    expect(rows[1].storage_key).toBe(winnerKey)
-    expect(won[0].ok && won[0].previousKeyOrphaned).toBe(true)
+    const versions = await versionsOf(doc.id)
+    const winnerFile = won[0].ok ? won[0].version.fileId : ''
+    expect(versions[1].file_id).toBe(winnerFile)
+    expect(won[0].ok && won[0].previousFileUnnamed).toBe(true)
   })
 
-  it('charges a fresh fork’s first write in full, under the lock, and rolls back a crossing', async () => {
+  it('keeps the file a fresh fork shares with the published version named when the fork is first written', async () => {
     const doc = await seedDocument(1_000)
-    const live = await inTenant(() =>
-      repo.insertPublishedVersion(published(doc.id, doc.storageKey, 1_000)),
-    )
+    const live = await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId, 1_000)))
     const fork = await inTenant(() =>
-      repo.insertDocumentVersion({ ...baseVersion(doc.id, doc.storageKey, 1_000), state: 'draft' }),
+      repo.insertDocumentVersion({ ...baseVersion(doc.id, doc.fileId, 1_000), state: 'draft' }),
     )
-    const used = await inTenant(() =>
-      db.transaction((tx) => storage.readStorageUsage(tx, ORG)),
+    const written = randomUUID()
+
+    const swapped = await inTenant(() =>
+      repo.swapVersionContent({
+        versionId: fork.id,
+        documentId: doc.id,
+        organizationId: ORG,
+        expected: { state: 'draft', fileId: doc.fileId, contentHash: 'sha256:item' },
+        patch: { fileId: written, contentType: 'text/markdown', fileSize: 1_000, contentHash: 'sha256:fork' },
+        mirrorsItem: false,
+      }),
     )
-    const swap = (quotaBytes: number) =>
-      inTenant(() =>
-        repo.swapVersionContent({
-          versionId: fork.id,
-          documentId: doc.id,
-          organizationId: ORG,
-          expected: { state: 'draft', storageKey: doc.storageKey, contentHash: 'sha256:item' },
-          patch: {
-            storageKey: `${doc.storageKey}.fork`,
-            storageBucket: null,
-            contentType: 'text/markdown',
-            fileSize: 1_000,
-            contentHash: 'sha256:fork',
-          },
-          mirrorsItem: false,
-          quotaBytes,
-        }),
-      )
 
-    await expect(swap(used + 999)).resolves.toEqual({ ok: false, reason: 'quota', usedBytes: used })
-    expect((await versionsOf(doc.id))[1].storage_key).toBe(doc.storageKey)
-
-    const admitted = await swap(used + 1_000)
-    expect(admitted).toMatchObject({ ok: true, previousKeyOrphaned: false })
-    expect(live.version.storageKey).toBe(doc.storageKey)
+    expect(swapped).toMatchObject({ ok: true, previousFileUnnamed: false })
+    expect(live.version.fileId).toBe(doc.fileId)
+    expect((await versionsOf(doc.id)).map((row) => row.file_id)).toEqual([doc.fileId, written])
   })
 
-  it('charges a re-upload its full size, because the replaced bytes stay', async () => {
+  it('reports the file a draft stops naming as unnamed once it is rewritten a second time', async () => {
     const doc = await seedDocument(1_000)
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey, 1_000)))
-    const used = await inTenant(() =>
-      db.transaction((tx) => storage.readStorageUsage(tx, ORG)),
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId, 1_000)))
+    const first = randomUUID()
+    const draft = await inTenant(() =>
+      repo.insertDocumentVersion({ ...baseVersion(doc.id, first, 1_000), state: 'draft', contentHash: 'sha256:first' }),
     )
-    const next = (fileSize: number) => ({
-      storageKey: `${doc.storageKey}.v2`,
-      storageBucket: null,
-      fileSize,
-      contentType: 'text/markdown',
-      contentHash: 'sha256:v2',
-      folderId: null,
-      createdBy: USER,
-    })
 
-    await expect(
-      inTenant(() => storage.replaceDocumentWithinQuota(ORG, doc.id, next(900), used + 899)),
-    ).resolves.toEqual({ ok: false, usedBytes: used })
-    await expect(
-      inTenant(() => storage.replaceDocumentWithinQuota(ORG, doc.id, next(900), used + 900)),
-    ).resolves.toEqual({ ok: true })
-    const after = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
-    expect(after).toBe(used + 900)
+    const swapped = await inTenant(() =>
+      repo.swapVersionContent({
+        versionId: draft.id,
+        documentId: doc.id,
+        organizationId: ORG,
+        expected: { state: 'draft', fileId: first, contentHash: 'sha256:first' },
+        patch: { fileId: randomUUID(), contentType: 'text/markdown', fileSize: 20, contentHash: 'sha256:second' },
+        mirrorsItem: false,
+      }),
+    )
+
+    expect(swapped).toMatchObject({ ok: true, previousFileUnnamed: true })
+  })
+
+  it('names the new file on the document of a re-upload and leaves the replaced one to its version', async () => {
+    const doc = await seedDocument(1_000)
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId, 1_000)))
+    const next = randomUUID()
+
+    await inTenant(() =>
+      rows.replaceDocumentFile(ORG, doc.id, {
+        fileId: next,
+        fileSize: 900,
+        contentType: 'text/markdown',
+        contentHash: 'sha256:v2',
+        folderId: null,
+        createdBy: USER,
+      }),
+    )
+
+    const [row] = await inTenant(async () =>
+      Array.from(
+        await db.execute<{ file_id: string; file_size: string | number }>(sql`
+          SELECT file_id, file_size FROM documents WHERE id = ${doc.id}::uuid
+        `),
+      ),
+    )
+    expect(row.file_id).toBe(next)
+    expect(Number(row.file_size)).toBe(900)
+    expect((await versionsOf(doc.id)).map((version) => version.file_id)).toEqual([doc.fileId])
   })
 
   const firstUpload = (filename: string, fileSize: number) => {
@@ -422,8 +428,7 @@ describe.skipIf(!url)('document versions under concurrency', () => {
       projectId,
       createdBy: USER,
       filename,
-      storageKey: `org/${ORG}/project/p/doc/${id}/${filename}`,
-      storageBucket: null,
+      fileId: randomUUID(),
       collectionName: 'coll_versions',
       fileSize,
       contentType: 'application/pdf',
@@ -432,16 +437,15 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     }
   }
 
-  it('refuses the loser of two concurrent first uploads as a typed 409, charging it nothing', async () => {
+  it('refuses the loser of two concurrent first uploads as a typed 409, and keeps one row', async () => {
     seq += 1
     const filename = `race-${seq}.pdf`
-    const used = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
     const a = firstUpload(filename, 300)
     const b = firstUpload(filename, 300)
 
     const outcomes = await Promise.allSettled([
-      inTenant(() => storage.insertDocumentWithinQuota(a, null)),
-      inTenant(() => storage.insertDocumentWithinQuota(b, null)),
+      inTenant(() => rows.insertDocument(a)),
+      inTenant(() => rows.insertDocument(b)),
     ])
 
     expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1)
@@ -450,75 +454,61 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     expect(reason).toBeInstanceOf(conflicts.LiveFilenameTakenError)
     expect(reason).toMatchObject({ status: 409 })
 
-    const rows = await inTenant(async () =>
+    const kept = await inTenant(async () =>
       Array.from(
         await db.execute<{ id: string }>(sql`
           SELECT id FROM documents WHERE organization_id = ${ORG} AND filename = ${filename}
         `),
       ),
     )
-    expect(rows).toHaveLength(1)
-    const after = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
-    expect(after).toBe(used + 300)
+    expect(kept).toHaveLength(1)
   })
 
-  it('records the loser, retried as a re-upload, as the next version — charged what is kept', async () => {
+  it('records the loser, retried as a re-upload, as the next version, each naming its own file', async () => {
     seq += 1
     const filename = `race-${seq}.pdf`
-    const used = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
     const winner = firstUpload(filename, 300)
     const loser = firstUpload(filename, 200)
 
-    await inTenant(() => storage.insertDocumentWithinQuota(winner, null))
-    await expect(
-      inTenant(() => storage.insertDocumentWithinQuota(loser, null)),
-    ).rejects.toBeInstanceOf(conflicts.LiveFilenameTakenError)
+    await inTenant(() => rows.insertDocument(winner))
+    await expect(inTenant(() => rows.insertDocument(loser))).rejects.toBeInstanceOf(conflicts.LiveFilenameTakenError)
 
-    const retryKey = `org/${ORG}/project/p/doc/${winner.id}/v1/abcdef012345/${filename}`
     await inTenant(() =>
-      storage.replaceDocumentWithinQuota(
-        ORG,
-        winner.id,
-        {
-          storageKey: retryKey,
-          storageBucket: null,
-          fileSize: 200,
-          contentType: 'application/pdf',
-          contentHash: loser.contentHash,
-          folderId: null,
-          createdBy: USER,
-        },
-        null,
-      ),
+      rows.replaceDocumentFile(ORG, winner.id, {
+        fileId: loser.fileId,
+        fileSize: 200,
+        contentType: 'application/pdf',
+        contentHash: loser.contentHash,
+        folderId: null,
+        createdBy: USER,
+      }),
     )
     await Promise.all([
       inTenant(() =>
         repo.insertPublishedVersion({
-          ...published(winner.id, winner.storageKey, 300),
+          ...published(winner.id, winner.fileId, 300),
           contentHash: winner.contentHash,
         }),
       ),
       inTenant(() =>
         repo.insertPublishedVersion({
-          ...published(winner.id, retryKey, 200),
+          ...published(winner.id, loser.fileId, 200),
           contentHash: loser.contentHash,
         }),
       ),
     ])
 
-    const rows = await versionsOf(winner.id)
-    expect(rows.map((row) => Number(row.version_number))).toEqual([1, 2])
-    expect(rows.filter((row) => row.state === 'published')).toHaveLength(1)
-    expect(new Set(rows.map((row) => row.storage_key))).toEqual(new Set([winner.storageKey, retryKey]))
-    const after = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
-    expect(after).toBe(used + 500)
+    const versions = await versionsOf(winner.id)
+    expect(versions.map((row) => Number(row.version_number))).toEqual([1, 2])
+    expect(versions.filter((row) => row.state === 'published')).toHaveLength(1)
+    expect(new Set(versions.map((row) => row.file_id))).toEqual(new Set([winner.fileId, loser.fileId]))
   })
 
   it('refuses the loser of two concurrent forks as a typed 409, leaving one open draft', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId)))
     const fork = () =>
-      inTenant(() => repo.insertDocumentVersion({ ...baseVersion(doc.id, doc.storageKey), state: 'draft' }))
+      inTenant(() => repo.insertDocumentVersion({ ...baseVersion(doc.id, doc.fileId), state: 'draft' }))
 
     const outcomes = await Promise.allSettled([fork(), fork()])
 
@@ -527,15 +517,15 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     const reason = lost?.status === 'rejected' ? lost.reason : null
     expect(reason).toBeInstanceOf(conflicts.OpenVersionExistsError)
     expect(reason).toMatchObject({ status: 409, documentId: doc.id })
-    const rows = await versionsOf(doc.id)
-    expect(rows.filter((row) => row.state === 'draft')).toHaveLength(1)
+    const versions = await versionsOf(doc.id)
+    expect(versions.filter((row) => row.state === 'draft')).toHaveLength(1)
   })
 
   it('leaves a 23505 on any other document_versions constraint unmapped', async () => {
     const doc = await seedDocument()
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId)))
     const refusal = await inTenant(() =>
-      repo.insertDocumentVersion(published(doc.id, `${doc.storageKey}.again`)),
+      repo.insertDocumentVersion(published(doc.id, randomUUID())),
     ).then(
       () => null,
       (error: unknown) => error,
@@ -545,54 +535,45 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     expect(isUniqueViolation(refusal, 'uniq_document_versions_published_per_document')).toBe(true)
   })
 
-  it('reports a re-upload whose document was deleted after the probe, changing and charging nothing', async () => {
+  it('reports a re-upload whose document was deleted after the probe, and changes nothing', async () => {
     const doc = await seedDocument(1_000)
-    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.storageKey, 1_000)))
+    await inTenant(() => repo.insertPublishedVersion(published(doc.id, doc.fileId, 1_000)))
     await inTenant(() => db.execute(sql`DELETE FROM documents WHERE id = ${doc.id}::uuid`))
-    const used = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
 
     const replaced = inTenant(() =>
-      storage.replaceDocumentWithinQuota(
-        ORG,
-        doc.id,
-        {
-          storageKey: `${doc.storageKey}.v2`,
-          storageBucket: null,
-          fileSize: 400,
-          contentType: 'text/markdown',
-          contentHash: 'sha256:v2',
-          folderId: null,
-          createdBy: USER,
-        },
-        used + 10_000,
-      ),
+      rows.replaceDocumentFile(ORG, doc.id, {
+        fileId: randomUUID(),
+        fileSize: 400,
+        contentType: 'text/markdown',
+        contentHash: 'sha256:v2',
+        folderId: null,
+        createdBy: USER,
+      }),
     )
 
     await expect(replaced).rejects.toBeInstanceOf(conflicts.ReplacedDocumentGoneError)
-    const after = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
-    expect(after).toBe(used)
     expect(await versionsOf(doc.id)).toEqual([])
   })
 
-  async function seedOfficeShelfDocument(): Promise<{ id: string; storageKey: string }> {
+  async function seedOfficeShelfDocument(): Promise<{ id: string; fileId: string }> {
     seq += 1
-    const storageKey = `org/${ORG}/archiv/doc/a${seq}/norm-${seq}.pdf`
-    const rows = await inTenant(() =>
+    const fileId = randomUUID()
+    const seeded = await inTenant(() =>
       db.execute<{ id: string }>(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
         VALUES
-          (${ORG}, ${USER}, ${`norm-${seq}.pdf`}, ${storageKey}, ${`archiv_${ORG}`}, 'uploaded', 'office_shelf', NULL)
+          (${ORG}, ${USER}, ${`norm-${seq}.pdf`}, ${fileId}::uuid, ${`archiv_${ORG}`}, 'uploaded', 'office_shelf', NULL)
         RETURNING id
       `),
     )
-    return { id: String(Array.from(rows)[0].id), storageKey }
+    return { id: String(Array.from(seeded)[0].id), fileId }
   }
 
   it('takes an Archiv document’s versions with it when it is deleted (migration 0094)', async () => {
     const doc = await seedOfficeShelfDocument()
     await inTenant(() =>
-      repo.insertPublishedVersion({ ...published(doc.id, doc.storageKey), projectId: null }),
+      repo.insertPublishedVersion({ ...published(doc.id, doc.fileId), projectId: null }),
     )
     expect(await versionsOf(doc.id)).toHaveLength(1)
 
@@ -610,7 +591,7 @@ describe.skipIf(!url)('document versions under concurrency', () => {
 
     const recorded = inTenant(() =>
       repo.insertPublishedVersion({
-        ...published(doc.id, `${doc.storageKey}.upload`),
+        ...published(doc.id, randomUUID()),
         projectId: officeShelf ? null : projectId,
       }),
     )
@@ -643,8 +624,7 @@ describe.skipIf(!url)('document versions under concurrency', () => {
         conversationId,
         createdBy: USER,
         filename,
-        storageKey: `org/${ORG}/session/${conversationId}/doc/${id}/${filename}`,
-        storageBucket: null,
+        fileId: randomUUID(),
         collectionName: conversationId,
         fileSize,
         contentType: 'application/pdf',
@@ -656,17 +636,16 @@ describe.skipIf(!url)('document versions under concurrency', () => {
     it('refuses the loser of two simultaneous first attachments of one name as a typed 409', async () => {
       seq += 1
       const filename = `chat-race-${seq}.pdf`
-      const used = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
 
       const outcomes = await Promise.allSettled([
-        inTenant(() => storage.insertDocumentWithinQuota(sessionUpload(filename, 300), null)),
-        inTenant(() => storage.insertDocumentWithinQuota(sessionUpload(filename, 300), null)),
+        inTenant(() => rows.insertDocument(sessionUpload(filename, 300))),
+        inTenant(() => rows.insertDocument(sessionUpload(filename, 300))),
       ])
 
       expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1)
       const lost = outcomes.find((outcome) => outcome.status === 'rejected')
       expect(lost?.status === 'rejected' ? lost.reason : null).toBeInstanceOf(conflicts.LiveFilenameTakenError)
-      const rows = await inTenant(async () =>
+      const kept = await inTenant(async () =>
         Array.from(
           await db.execute<{ id: string }>(sql`
             SELECT id FROM documents
@@ -674,77 +653,58 @@ describe.skipIf(!url)('document versions under concurrency', () => {
           `),
         ),
       )
-      expect(rows).toHaveLength(1)
-      const after = await inTenant(() => db.transaction((tx) => storage.readStorageUsage(tx, ORG)))
-      expect(after).toBe(used + 300)
+      expect(kept).toHaveLength(1)
     })
 
-    it('records the retried loser as the next version of the winner, under its own write key', async () => {
+    it('records the retried loser as the next version of the winner, naming its own file', async () => {
       seq += 1
       const filename = `chat-race-${seq}.pdf`
       const winner = sessionUpload(filename, 300)
       const loser = sessionUpload(filename, 200)
-      await inTenant(() => storage.insertDocumentWithinQuota(winner, null))
-      await expect(
-        inTenant(() => storage.insertDocumentWithinQuota(loser, null)),
-      ).rejects.toBeInstanceOf(conflicts.LiveFilenameTakenError)
+      await inTenant(() => rows.insertDocument(winner))
+      await expect(inTenant(() => rows.insertDocument(loser))).rejects.toBeInstanceOf(conflicts.LiveFilenameTakenError)
 
-      const { versionWriteKey } = await import('./version-content')
-      const retryKey = versionWriteKey(winner.storageKey, 1, 'abcdef012345')
-      expect(retryKey).not.toBe(winner.storageKey)
       await inTenant(() =>
-        storage.replaceDocumentWithinQuota(
-          ORG,
-          winner.id,
-          {
-            storageKey: retryKey,
-            storageBucket: null,
-            fileSize: 200,
-            contentType: 'application/pdf',
-            contentHash: loser.contentHash,
-            folderId: null,
-            createdBy: USER,
-          },
-          null,
-        ),
+        rows.replaceDocumentFile(ORG, winner.id, {
+          fileId: loser.fileId,
+          fileSize: 200,
+          contentType: 'application/pdf',
+          contentHash: loser.contentHash,
+          folderId: null,
+          createdBy: USER,
+        }),
       )
-      const sessionVersion = (storageKey: string, fileSize: number, contentHash: string) => ({
-        ...published(winner.id, storageKey, fileSize),
+      const sessionVersion = (fileId: string, fileSize: number, contentHash: string) => ({
+        ...published(winner.id, fileId, fileSize),
         projectId: null,
         contentHash,
       })
       await Promise.all([
-        inTenant(() => repo.insertPublishedVersion(sessionVersion(winner.storageKey, 300, winner.contentHash))),
-        inTenant(() => repo.insertPublishedVersion(sessionVersion(retryKey, 200, loser.contentHash))),
+        inTenant(() => repo.insertPublishedVersion(sessionVersion(winner.fileId, 300, winner.contentHash))),
+        inTenant(() => repo.insertPublishedVersion(sessionVersion(loser.fileId, 200, loser.contentHash))),
       ])
 
-      const rows = await versionsOf(winner.id)
-      expect(rows.map((row) => Number(row.version_number))).toEqual([1, 2])
-      expect(new Set(rows.map((row) => row.storage_key))).toEqual(new Set([winner.storageKey, retryKey]))
+      const versions = await versionsOf(winner.id)
+      expect(versions.map((row) => Number(row.version_number))).toEqual([1, 2])
+      expect(new Set(versions.map((row) => row.file_id))).toEqual(new Set([winner.fileId, loser.fileId]))
     })
 
     it('reports a re-attachment whose attachment was deleted after the probe', async () => {
       seq += 1
       const doc = sessionUpload(`chat-gone-${seq}.pdf`, 100)
-      await inTenant(() => storage.insertDocumentWithinQuota(doc, null))
+      await inTenant(() => rows.insertDocument(doc))
       await inTenant(() => db.execute(sql`DELETE FROM documents WHERE id = ${doc.id}::uuid`))
 
       await expect(
         inTenant(() =>
-          storage.replaceDocumentWithinQuota(
-            ORG,
-            doc.id,
-            {
-              storageKey: `${doc.storageKey}.v2`,
-              storageBucket: null,
-              fileSize: 100,
-              contentType: 'application/pdf',
-              contentHash: 'sha256:v2',
-              folderId: null,
-              createdBy: USER,
-            },
-            null,
-          ),
+          rows.replaceDocumentFile(ORG, doc.id, {
+            fileId: randomUUID(),
+            fileSize: 100,
+            contentType: 'application/pdf',
+            contentHash: 'sha256:v2',
+            folderId: null,
+            createdBy: USER,
+          }),
         ),
       ).rejects.toBeInstanceOf(conflicts.ReplacedDocumentGoneError)
     })

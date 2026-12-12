@@ -1,6 +1,6 @@
 ---
-status: accepted
-date: 2026-12-04
+status: superseded by ADR-0218
+date: 2026-12-10
 decision-makers: product owner, Grid engineering
 consulted: Grid engineering
 informed: everyone working in this repo

@@ -1,21 +1,17 @@
 import 'server-only'
-import { randomUUID } from 'node:crypto'
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { fileTypeFromBuffer } from 'file-type'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { s3Client } from '@/lib/s3'
-import { resolveDocumentBucket } from '@/lib/storage/bucket'
+import { forgetBlobs, readBlob, storeBlob } from '@/lib/files/blobs'
+import { homeOf, type Housed } from '@/lib/files/home'
 import { requireWritableDocument } from './annotation-access'
 import { findDocumentAnnotation } from './repository'
 import { findViewpoint, setSnapshotOnce, viewpointsOf } from './viewpoint-repository'
 import { viewpointViewOf } from './viewpoint-view'
-import { annotationViewpointPrefix, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_EDGE_PX, SNAPSHOT_TYPES, type SnapshotType, type ViewpointResponse, type ViewpointView } from './viewpoint-wire'
-
-const EXTENSIONS: Record<SnapshotType, string> = { 'image/jpeg': 'jpg', 'image/png': 'png' }
+import { MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_EDGE_PX, SNAPSHOT_TYPES, type SnapshotType, type ViewpointResponse, type ViewpointView } from './viewpoint-wire'
 
 const IMAGE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -99,22 +95,17 @@ const SNAPSHOT_REFUSALS: Record<SnapshotRefusal, string> = {
 
 /** Store a viewpoint's picture once; the row is immutable otherwise. Answers false when it already had one. */
 export async function storeSnapshot(
-  doc: Pick<Document, 'id' | 'organizationId' | 'storageBucket'>,
+  doc: Pick<Document, 'organizationId'> & Housed,
   viewpoint: Pick<AnnotationViewpointRow, 'id'>,
   snapshot: AdmittedSnapshot
 ): Promise<boolean> {
-  const bucket = resolveDocumentBucket(doc.storageBucket)
-  const key = `${annotationViewpointPrefix(doc.organizationId, doc.id)}${viewpoint.id}-${randomUUID()}.${EXTENSIONS[snapshot.contentType]}`
-  await s3Client.send(
-    new PutObjectCommand({ Bucket: bucket, Key: key, Body: snapshot.bytes, ContentLength: snapshot.bytes.byteLength, ContentType: snapshot.contentType })
-  )
+  const fileId = await storeBlob(doc.organizationId, { home: homeOf(doc), contentType: snapshot.contentType, bytes: snapshot.bytes })
   const stored = await setSnapshotOnce(doc.organizationId, viewpoint.id, {
-    bucket,
-    key,
+    fileId,
     contentType: snapshot.contentType,
     bytes: snapshot.bytes.byteLength,
   })
-  if (!stored) await s3Client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })).catch(() => undefined)
+  if (!stored) await forgetBlobs(doc.organizationId, [fileId])
   return stored
 }
 
@@ -133,7 +124,7 @@ export async function addViewpointSnapshot(
   if (viewpoint.createdBy !== session.userId && record.createdBy !== session.userId) {
     throw new ForbiddenError('Only who set the view adds its snapshot.')
   }
-  if (viewpoint.snapshotKey) throw new ConflictError('This view has its snapshot already.')
+  if (viewpoint.snapshotFileId) throw new ConflictError('This view has its snapshot already.')
   const admitted = await admitSnapshot(new Uint8Array(await part.arrayBuffer()))
   if (!admitted.ok) throw new UnprocessableError(SNAPSHOT_REFUSALS[admitted.reason], { field: 'file', reason: admitted.reason })
   if (!(await storeSnapshot(doc, viewpoint, admitted.snapshot))) throw new ConflictError('This view has its snapshot already.')
@@ -142,18 +133,8 @@ export async function addViewpointSnapshot(
   return { viewpoint: viewpointViewOf(stored) }
 }
 
-const isMissing = (error: unknown): boolean => {
-  const candidate = error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } } | null
-  return candidate?.name === 'NoSuchKey' || candidate?.$metadata?.httpStatusCode === 404
-}
-
-export async function snapshotBytes(row: AnnotationViewpointRow): Promise<Uint8Array | null> {
-  if (!row.bucket || !row.snapshotKey) return null
-  const object = await s3Client.send(new GetObjectCommand({ Bucket: row.bucket, Key: row.snapshotKey })).catch((error: unknown) => {
-    if (isMissing(error)) return null
-    throw error
-  })
-  return (await object?.Body?.transformToByteArray()) ?? null
+export async function snapshotBytes(row: Pick<AnnotationViewpointRow, 'organizationId' | 'snapshotFileId'>): Promise<Uint8Array | null> {
+  return row.snapshotFileId ? readBlob(row.organizationId, row.snapshotFileId) : null
 }
 
 export async function viewpointSnapshotResponse(

@@ -12,7 +12,7 @@ const row = (id: string, folderId: string | null = null): DocumentWireRow => ({
   displayName: null,
   fileSize: 10,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId,
   createdAt: '2026-06-14T09:00:00.000Z',
   errorMessage: null,

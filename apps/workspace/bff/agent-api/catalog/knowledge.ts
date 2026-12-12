@@ -49,10 +49,10 @@ export const knowledgeOperations = [
     domain: 'knowledge',
     summary: 'Resolve a site address against official registers',
     description:
-      'Looks a typed address (`q`) up in the official address registers hosted here (Austria: BEV); nothing leaves to a third party. ' +
-      '`verified`: exactly one register address; `site` has country, `state`, `municipality`, the territory `chain` and the ' +
-      'competent `authority` (`decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ' +
-      'ask the person about; never treat it as placed. Then project-site-set with an `addressId`.',
+      'Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third' +
+      ' party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, ' +
+      'competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 ' +
+      '`candidates` to ask the person about; never treat it as placed. Then project-site-set with an `addressId`.',
     method: 'GET',
     path: '/api/sites/resolve',
     query: siteResolveQuerySchema,

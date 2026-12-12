@@ -15,7 +15,6 @@ from .legacy_names import LEGACY_DOCUMENT_ID_FIELD
 from .payload import ChunkRecord
 from .payload import document_facts
 from .payload import project_payload
-from .prefilter import FOLDER_FIELD
 from .schema import AI_PROCESSING_FIELD
 from .schema import COUNTRY_FIELD
 from .schema import DOCUMENT_ID_FIELD
@@ -133,50 +132,3 @@ def write_chunks(
         facts = facts_by_file(scope, [file_name]).get(file_name, {})
     base.update({key: value for key, value in facts.items() if value is not None})
     return get_store(identity).upsert(scope, records, base)
-
-
-FOLDER_FACTS = frozenset({"folder_path", FOLDER_FIELD})
-
-
-def _only(facts: dict[str, dict[str, Any]], wanted: set[str] | None) -> dict[str, dict[str, Any]]:
-    if wanted is None:
-        return facts
-    return {key: {name: value for name, value in values.items() if name in wanted} for key, values in facts.items()}
-
-
-def copy_facts(
-    scope: str,
-    file_names: Iterable[str] | None = None,
-    *,
-    document_ids: Iterable[str] | None = None,
-    fields: Iterable[str] | None = None,
-) -> int:
-    store = get_store()
-    wanted = set(fields) if fields is not None else None
-    documents = _documents(scope, file_names, document_ids)
-    names = {str(document.document_id): document.file_name for document in documents if document.document_id}
-    by_id, by_name = (_only(facts, wanted) for facts in _facts_by_key(documents))
-    store.set_file_payloads(scope, by_id, key="document_id", names=names)
-    store.set_file_payloads(scope, by_name, key="file_name")
-    if wanted is None or "doc_class" in wanted:
-        unclassified_ids = [document_id for document_id, values in by_id.items() if "doc_class" not in values]
-        store.restore_chunk_doc_classes(scope, unclassified_ids, key="document_id", names=names)
-        store.restore_chunk_doc_classes(scope, [name for name, values in by_name.items() if "doc_class" not in values])
-    return len(by_id) + len(by_name)
-
-
-def refresh_facts(
-    scope: str,
-    file_names: Iterable[str] | None = None,
-    *,
-    document_ids: Iterable[str] | None = None,
-    fields: Iterable[str] | None = None,
-) -> None:
-    try:
-        copy_facts(scope, file_names, document_ids=document_ids, fields=fields)
-    except Exception:  # noqa: BLE001 - see the docstring
-        logger.warning("Qdrant: copying the facts of %s onto its points failed", scope, exc_info=True)
-
-
-def rewrite_file_name(scope: str, document_id: str, file_name: str, *, previous_name: str | None = None) -> int:
-    return get_store().rewrite_file_name(scope, document_id, file_name, previous_name=previous_name)

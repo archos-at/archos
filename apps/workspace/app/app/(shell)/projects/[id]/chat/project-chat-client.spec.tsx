@@ -4,6 +4,7 @@ import { ProjectChatClient } from './project-chat-client'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
+import type { LinkAsk, ServerSideListing } from '@/features/chat/stores/server-sides'
 
 let mockSearchParams = new URLSearchParams()
 const mockReplace = vi.fn()
@@ -56,6 +57,8 @@ const chatState = {
   currentUserId: 'user-1' as string | null,
   conversations: [] as Conversation[],
   serverConversationsLoaded: true as boolean,
+  serverSides: {} as Record<string, ServerSideListing>,
+  linkAsks: {} as Record<string, LinkAsk>,
   pendingMessagesFor: null as string | null,
   composerSubject: null as { resourceId: string } | null,
   setProjectId: vi.fn(),
@@ -90,13 +93,15 @@ describe('ProjectChatClient ?session= hydration', () => {
     chatState.currentUserId = 'user-1'
     chatState.conversations = []
     chatState.serverConversationsLoaded = true
+    chatState.serverSides = {}
+    chatState.linkAsks = {}
     chatState.composerSubject = null
     chatState.pendingMessagesFor = null
   })
 
   test('the chat page itself enters its project, and gives the scope back when it leaves', () => {
     const { unmount } = render(<ProjectChatClient {...clientProps} />)
-    expect(chatState.enterSide).toHaveBeenCalledWith('p1')
+    expect(chatState.enterSide).toHaveBeenCalledWith('p1', null)
     expect(chatState.loadServerConversations).toHaveBeenCalledWith('p1', 'project')
 
     unmount()
@@ -148,9 +153,29 @@ describe('ProjectChatClient ?session= hydration', () => {
     expect(chatState.selectConversation).toHaveBeenCalledWith('conv-late')
   })
 
+  test('a link enters its project without reopening the chat remembered there', () => {
+    mockSearchParams = new URLSearchParams('session=conv-new')
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.enterSide).toHaveBeenCalledWith('p1', 'conv-new')
+  })
+
+  test('a listing older than the link does not give the linked chat up (QA, the document’s first question)', () => {
+    chatState.conversations = [conversation({ id: 'conv-1' })]
+    chatState.serverSides = { 'project:p1': { ids: ['conv-1'], since: 1_000 } }
+    chatState.linkAsks = { 'conv-new': { at: 1_095 } }
+    mockSearchParams = new URLSearchParams('session=conv-new')
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.pendingMessagesFor).toBe('conv-new')
+  })
+
   test('leaves a genuinely unknown id alone for stale handling', () => {
     chatState.conversations = [conversation({ id: 'conv-1' })]
-    chatState.serverConversationsLoaded = true
+    chatState.serverSides = { 'project:p1': { ids: ['conv-1'], since: 2_000 } }
+    chatState.linkAsks = { 'conv-gone': { at: 1_000 } }
     mockSearchParams = new URLSearchParams('session=conv-gone')
 
     render(<ProjectChatClient {...clientProps} />)

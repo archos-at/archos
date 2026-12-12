@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { InputArea } from '@/features/layout/components'
 import { useChatStore } from '@/features/chat/store'
 import { useLayoutStore } from '@/features/layout/store'
@@ -58,7 +59,7 @@ export default function ComposerPreviewPage() {
   return (
     <AppConfigProvider config={config}>
       <main className="min-h-dvh bg-muted/30 px-4 py-10">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
+        <div className={`mx-auto flex w-full max-w-3xl flex-col gap-10 ${CHAT_COLUMN}`}>
           <h1 className="font-mono text-xs text-muted-foreground" data-testid="composer-preview">
             /dev/composer — chat composer (empty-thread state, desktop + mobile)
           </h1>
@@ -79,7 +80,7 @@ export default function ComposerPreviewPage() {
 
           <div>
             <div className="mb-2 font-mono text-xs text-muted-foreground">↓ mobile width (390px)</div>
-            <div className="w-[390px] max-w-full">
+            <div className={`w-[390px] max-w-full ${CHAT_COLUMN}`}>
               <InputArea isAuthenticated connectionMode="sse" />
             </div>
           </div>

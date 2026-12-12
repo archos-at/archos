@@ -1,0 +1,494 @@
+{
+  "documents": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-000000000065",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "queued",
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-000000000066",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "policy"
+        }
+      },
+      "state": "reading",
+      "searchable_passages": 7,
+      "progress": {
+        "drawings": 3,
+        "drawings_read": 1,
+        "summary_pending": true
+      },
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000003",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-000000000067",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "policy"
+        }
+      },
+      "state": "searchable",
+      "pages": 3,
+      "passages": 7,
+      "screened": "clean",
+      "learned": {
+        "coverage": {
+          "pages": 3,
+          "unreadable": 0,
+          "text": 2,
+          "transcribed": 0,
+          "drawings": 1,
+          "drawings_read": 1,
+          "not_read": 0,
+          "render_cap": 0,
+          "vision_failed": 0,
+          "transcription_failed": 0,
+          "transcription_cap": 0
+        },
+        "sheet": null,
+        "document": null,
+        "permit": null
+      },
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-000000000068",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "released"
+        }
+      },
+      "state": "searchable",
+      "pages": 1,
+      "passages": 1,
+      "screened": "released",
+      "learned": null,
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-000000000069",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "kept",
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-00000000006a",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "policy"
+        }
+      },
+      "state": "held",
+      "verdict": {
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "reasons": [
+          {
+            "kind": "term",
+            "term": "payslip",
+            "count": 2,
+            "pages": [
+              1,
+              4
+            ],
+            "pages_truncated": false,
+            "sample": "the payslip of"
+          }
+        ],
+        "checked": "partial",
+        "omitted": 0,
+        "after_transcription": true
+      },
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-00000000006b",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "waiting",
+      "reason": "provider_busy",
+      "retry_at": "1970-01-01T00:00:00Z",
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000008",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-00000000006c",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "failed",
+      "reason": "encrypted",
+      "read_again": false,
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-00000000006d",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "failed",
+      "reason": "crashed",
+      "read_again": true,
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000a",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-00000000006e",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "waiting",
+      "reason": "database_unreachable",
+      "retry_at": "1970-01-01T00:00:00Z",
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-00000000006f",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "failed",
+      "reason": "gave_up",
+      "read_again": true,
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-000000000070",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false,
+          "tags": null,
+          "topics": null,
+          "type_tag": null,
+          "superseded": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "forgotten",
+      "searchable_passages": 7,
+      "progress": null,
+      "changed": "1970-01-01T00:00:00Z"
+    }
+  ]
+}

@@ -74,6 +74,31 @@ class TestTrigger:
             workflow.trigger("proj", ORG)
 
 
+class TestWorker:
+    def test_the_process_serves_the_three_workflows_under_its_own_name_and_starts(self, hatchet, monkeypatch):
+        monkeypatch.delenv(workflow.WORKER_SLOTS_ENV, raising=False)
+
+        workflow.serve(lambda: None)
+
+        (served,) = hatchet.workers
+        assert served.name == "folder-cards-worker"
+        assert [declared.options["name"] for declared in served.workflows] == [
+            "folder-cards-build",
+            "folder-cards-sweep",
+            "folder-cards-reconcile",
+        ]
+        assert hatchet.admin.put_calls == ["folder-cards-build", "folder-cards-sweep", "folder-cards-reconcile"]
+        assert (served.slots, served.durable_slots, served.started) == (2, 2, True)
+
+    @pytest.mark.parametrize(("stated", "slots"), [("5", 5), ("0", 2), ("many", 2)])
+    def test_it_runs_as_many_builds_at_once_as_the_deploy_states(self, hatchet, monkeypatch, stated, slots):
+        monkeypatch.setenv(workflow.WORKER_SLOTS_ENV, stated)
+
+        workflow.serve(lambda: None)
+
+        assert (hatchet.workers[0].slots, hatchet.workers[0].durable_slots) == (slots, slots)
+
+
 @pytest.fixture
 def project(agent_db, bff, monkeypatch):
     monkeypatch.setattr(queue, "QUIET_SECONDS", 0)

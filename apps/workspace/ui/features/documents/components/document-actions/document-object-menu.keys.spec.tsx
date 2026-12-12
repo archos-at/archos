@@ -14,7 +14,7 @@ function fileItem(id: string, filename: string, createdAt: string): FileItem {
     displayName: null,
     fileSize: 1_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt,
     errorMessage: null,

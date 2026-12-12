@@ -342,7 +342,7 @@ def _run(organization_id: str, project_id: str | None, model_name: str, name: st
     source = resolve_model_source(organization_id=organization_id, project_id=project_id, model_name=model_name or None)
     if not source.get("resolved"):
         return source, None, ""
-    handle = open_model(source)
+    handle = open_model(organization_id, source)
     return source, call_spatial_tool(handle, name, args), handle
 
 

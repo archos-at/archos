@@ -58,9 +58,6 @@ describe.skipIf(!url)('the files the closing extraction may read, against live P
     )
   }
 
-  let keys = 0
-  const storageKey = () => `k/${STAMP}/${(keys += 1)}`
-
   async function document(
     organizationId: string,
     owner: string,
@@ -70,9 +67,9 @@ describe.skipIf(!url)('the files the closing extraction may read, against live P
     return idOf(
       await inOrg(organizationId, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${organizationId}, ${owner}::uuid, 'project', ${filename}, ${storageKey()},
+          values (${organizationId}, ${owner}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${extra.collection ?? collection}, ${USER}, ${extra.status ?? 'completed'},
                   ${extra.outcome === undefined ? 'clean' : extra.outcome}) returning id`)
       )

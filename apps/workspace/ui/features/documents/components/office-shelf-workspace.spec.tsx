@@ -307,7 +307,7 @@ describe('OfficeShelfWorkspace — a settling document settles on screen', () =>
       http.get('/api/documents/:id/status', ({ params }) => {
         statusCalls += 1
         expect(params.id).toBe('doc-ifc')
-        return statusOf('ready')
+        return statusOf('completed')
       })
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -332,7 +332,7 @@ describe('OfficeShelfWorkspace — a settling document settles on screen', () =>
         documentCalls += 1
         return corpus('processing')
       }),
-      http.get('/api/documents/:id/status', () => statusOf('ready'))
+      http.get('/api/documents/:id/status', () => statusOf('completed'))
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
 
@@ -385,7 +385,7 @@ describe('OfficeShelfWorkspace — a settling document settles on screen', () =>
       shelfGet('office_shelf', '/api/documents', async () => {
         documentCalls += 1
         if (documentCalls > 1) await new Promise<void>((resolve) => (gate.release = resolve))
-        return corpus('ready')
+        return corpus('completed')
       })
     )
 
@@ -438,7 +438,7 @@ describe('OfficeShelfWorkspace — only the newest answer may win', () => {
     server.use(
       shelfGet('office_shelf', '/api/documents', () => {
         documentCalls += 1
-        return corpus(documentCalls === 1 ? 'processing' : 'ready')
+        return corpus(documentCalls === 1 ? 'processing' : 'completed')
       }),
       http.get('/api/documents/:id/status', async () => {
         statusCalls += 1

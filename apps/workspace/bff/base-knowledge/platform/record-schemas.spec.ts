@@ -20,6 +20,13 @@ describe('recordSchemas', () => {
     expect(JSON.stringify(all).length).toBeLessThanOrEqual(MAX_RESULT_CHARS)
   })
 
+  it('leaves out a default of null or none, which says only what leaving the field out says', () => {
+    const text = JSON.stringify(all)
+    expect(text).not.toContain('"default":null')
+    expect(text).not.toContain('"default":[]')
+    expect(text).toContain('"default":{}')
+  })
+
   it('writes the decision table once, and a ruleset’s body and an edition’s scope reference it', () => {
     const text = JSON.stringify(all.recordTypes)
     expect(all.$defs?.['decision_table.v1']).toMatchObject({ type: 'object', required: expect.arrayContaining(['inputs', 'rows']) })

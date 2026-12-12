@@ -85,12 +85,17 @@ export class MailReadRefusedError extends Error {
   }
 }
 
-export async function readMail(fileRef: string, timeoutMs: number = MAIL_READ_TIMEOUT_MS): Promise<MailRead> {
+export interface MailFileRef {
+  organizationId: string
+  fileId: string
+}
+
+export async function readMail(file: MailFileRef, timeoutMs: number = MAIL_READ_TIMEOUT_MS): Promise<MailRead> {
   const baseUrl = getBackendUrl()
   const response = await fetch(`${baseUrl}/v1/mail/read`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...internalServiceHeaders(baseUrl) },
-    body: JSON.stringify({ file_ref: fileRef }),
+    body: JSON.stringify({ organization_id: file.organizationId, file_id: file.fileId }),
     redirect: 'manual',
     signal: AbortSignal.timeout(Math.min(timeoutMs, MAIL_READ_TIMEOUT_MS)),
   })

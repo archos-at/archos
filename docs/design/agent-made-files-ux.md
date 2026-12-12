@@ -140,9 +140,10 @@ card in the answer.
   card, the format and the page image; phone width stacks the actions full
   width. The Markdown card shares its filing state through `useDraftFiling`.
 - **Preview.** `GET /api/conversations/[id]/draft/rendition?path=` answers a
-  PDF: a PDF draft as it is, an Office draft converted by Gotenberg
-  (`convertOfficeToPdf` in `bff/documents/rendition.ts`, the same converter and
-  concurrency slots as document renditions, a 45 s budget), cached in memory per
+  PDF: a PDF draft as it is, an Office draft made into one by the file service
+  (`files.pdf` in `bff/conversations/draft-rendition.ts`, a 45 s budget; `503`
+  while the service cannot make one, `502` when this file cannot be made into
+  one), cached in memory per
   organization, conversation and content hash, with an ETag. The card draws page
   one with pdf.js once it scrolls into view (`useFileThumbnailState`, shared with
   the mail attachments). Images come from the download route. CSV and other text

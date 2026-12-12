@@ -1,13 +1,4 @@
 import 'server-only'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
-import {
-  s3Client,
-  bucketAdminS3Client,
-  buildOfficeShelfStorageKey,
-  buildPersonalShelfStorageKey,
-  buildStorageKey,
-} from '@/lib/s3'
-import { ensureTenantBucketChecked } from '@/lib/storage/bucket'
 import { NotFoundError } from '@/lib/api/errors'
 import { folderReadOnlyError, getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
@@ -15,13 +6,14 @@ import { acceptedUploadBatchId } from '@/lib/upload-batches/service'
 import { auditScreeningOverride, type NameGateResult } from '@/lib/upload-screening/service'
 import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { admitOrDiscard, admitReplacementOrDiscard } from '@/lib/storage/admission'
+import { declareDocuments } from '@/lib/files/declaration'
+import { leftToTheSweep } from './stale-pending'
+import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
 import { announceDocumentUploaded, uploadShelfOf } from '@/lib/analytics/ingest-events'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { contentDigest } from './content-digest'
-import { documentReadFamily } from './document-status'
-import { nextVersionNumber, recordUploadedVersionOrDiscard } from './lifecycle'
+import { documentReadFamily, type DocumentStatus } from './document-status'
+import { FILING_CHOICE_METADATA_KEY, filingChoiceRecord } from './filing-choice'
 import { resolveRevisionOf, type RevisionOfIgnoredReason } from './revision-upload'
 import { documentNameKey } from './name-match'
 import { NameConflictError, nameConflictWith } from './name-conflict'
@@ -33,30 +25,41 @@ import { resolveShelfFolderPath } from './folder-path'
 import {
   findFreeDocumentName,
   findLiveDocumentByFilename,
+  replaceDocumentFile,
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './repository'
 import { retryRacedUpload } from './unique-conflicts'
-import { newVersionWriteId, versionWriteKey } from './version-content'
-import { shelfOwner, type DocumentShelf } from './shelf'
-import type { IngestPriority } from './ingest-dispatch'
+import { recordUploadedVersionOrForget } from './version-creation'
+import { projectShelf, shelfOwner, type DocumentShelf } from './shelf'
 import { requireShelfWrite } from './shelf-authz'
 import { admitUpload } from './upload-admission'
 import { storedContentType } from './preview-types'
+import { answeredStatusOf } from './upload-answer'
 import { shelfCollectionName } from './shelf-collection'
-import type { DispatchDocumentResult } from './document-dispatch'
 import type { DocumentTypeTag } from './tag-vocabulary'
 import type { MailOriginIngestFacts, MailThreadIngestFacts } from '@/lib/mail-thread/ingest-facts'
 
+export type UploadPriority = 'interactive' | 'bulk'
+
+export interface StoredSource {
+  name: string
+  type: string
+  size: number
+  fileId: string
+}
+
+export type UploadSource = File | StoredSource
+
 export interface ShelfUploadInput {
   beforeDispatch?: (documentId: string) => Promise<void>
-  file: File
+  file: UploadSource
   folderId: string | null
   originPath?: string | null
   screeningRelease?: boolean
   uploadBatchId?: string | null
   revisionOf?: string | null
-  priority?: IngestPriority
+  priority?: UploadPriority
   documentType?: DocumentTypeTag
   mailThread?: MailThreadIngestFacts
   mailOrigin?: MailOriginIngestFacts
@@ -70,8 +73,7 @@ export type UploadConflictPolicy = NameConflictResolution | 'refuse'
 
 export interface UploadDocumentResult {
   documentId: string
-  jobId: string | null
-  status: DispatchDocumentResult['status']
+  status: DocumentStatus
   filename: string
   unchanged?: true
   skipped?: true
@@ -83,23 +85,6 @@ const FOLDER_SHELF_NAME: Record<DocumentShelf['kind'], string> = {
   project: 'project',
   office_shelf: 'the Bürobibliothek',
   personal: 'your own shelf',
-}
-
-function uploadStorageKey(
-  shelf: DocumentShelf,
-  organizationId: string,
-  documentId: string,
-  filename: string,
-  folderPath: string | null,
-): string {
-  switch (shelf.kind) {
-    case 'project':
-      return buildStorageKey(organizationId, shelf.projectId, documentId, filename, folderPath)
-    case 'office_shelf':
-      return buildOfficeShelfStorageKey(organizationId, documentId, filename, folderPath)
-    case 'personal':
-      return buildPersonalShelfStorageKey(organizationId, shelf.userId, documentId, filename, folderPath)
-  }
 }
 
 async function uploadAuditEvent(
@@ -155,14 +140,10 @@ interface PlaceUploadInput {
   collectionName: string
   filename: string
   folderId: string | null
-  folderPath: string | null
   originPath: string | null
-  file: File
-  bytes: Buffer
-  contentHash: string
-  storageBucket: string
+  file: UploadSource
+  metadata: Record<string, unknown> | null
   uploadBatchId: string | null
-  revisionOf: string | null
   revisionOfId: string | null
   revisionOfIgnored: RevisionOfIgnoredReason | null
   onConflict: UploadConflictPolicy
@@ -172,7 +153,7 @@ interface PlaceUploadInput {
 
 type LeftAlone = { kind: 'unchanged' | 'skipped'; documentId: string; filename: string }
 
-type Placed = LeftAlone | { kind: 'stored'; documentId: string; filename: string; storageKey: string; replaced: boolean }
+type Placed = LeftAlone | { kind: 'stored'; documentId: string; filename: string; replaced: boolean }
 
 type Destination = { kind: 'new'; filename: string } | { kind: 'replace'; holder: LiveDocumentNameHolder } | LeftAlone
 
@@ -184,7 +165,7 @@ function sameBytesReadable(holder: LiveDocumentNameHolder, contentHash: string):
   return holder.contentHash === contentHash && documentReadFamily(holder.status) === 'readable'
 }
 
-async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documentId: string, file: File, choice: OlderRevisionChoice): Promise<void> {
+async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documentId: string, file: UploadSource, choice: OlderRevisionChoice): Promise<void> {
   const [{ getAccessibleDocument }, { keepCurrentTitleBlock, olderTitleBlockOf }, { OlderTitleBlockError }] = await Promise.all([
     import('./access'),
     import('./revision-title-block'),
@@ -192,7 +173,7 @@ async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documen
   ])
   const current = await getAccessibleDocument(session, documentId, 'read').catch(() => null)
   if (!current) return
-  if (choice === 'accept') {
+  if (choice === 'accept' || !(file instanceof File)) {
     await keepCurrentTitleBlock(session, current).catch((error: unknown) => console.warn('[revisions] keeping the title block before the replace failed', error))
     return
   }
@@ -200,7 +181,7 @@ async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documen
   if (older) throw new OlderTitleBlockError(older)
 }
 
-async function destinationFor(session: AuthorizedSession, input: PlaceUploadInput): Promise<Destination> {
+async function destinationFor(session: AuthorizedSession, input: PlaceUploadInput, contentHash: string): Promise<Destination> {
   const { filename, folderId } = input
   const place = namePlace(input.collectionName, folderId)
   const holder = await findLiveDocumentByFilename(session.organizationId, place, filename)
@@ -215,78 +196,72 @@ async function destinationFor(session: AuthorizedSession, input: PlaceUploadInpu
       return { kind: 'skipped', ...kept }
     case 'refuse':
       await refuseUnseenHolder(session, holder, filename)
-      if (sameBytesReadable(holder, input.contentHash)) return { kind: 'unchanged', ...kept }
+      if (sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', ...kept }
       throw new NameConflictError(nameConflictWith(holder, filename, folderId, await freeName()))
     case 'replace':
       await assertMayReplaceHeld(session, holder, filename)
-      if (sameBytesReadable(holder, input.contentHash)) return { kind: 'unchanged', ...kept }
+      if (sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', ...kept }
       return { kind: 'replace', holder }
   }
 }
 
-function placeUpload(session: AuthorizedSession, input: PlaceUploadInput): Promise<Placed> {
-  const { shelf, file, storageBucket } = input
+async function skippedBeforeStoring(session: AuthorizedSession, input: PlaceUploadInput): Promise<LeftAlone | null> {
+  if (input.onConflict !== 'skip') return null
+  const holder = await findLiveDocumentByFilename(session.organizationId, namePlace(input.collectionName, input.folderId), input.filename)
+  if (!holder) return null
+  await refuseUnseenHolder(session, holder, input.filename)
+  return { kind: 'skipped', documentId: holder.id, filename: holder.filename }
+}
+
+function storeSource(session: AuthorizedSession, shelf: DocumentShelf, file: UploadSource): Promise<StoredFile> {
+  const housed = { ...shelfOwner(shelf, session.organizationId), conversationId: null }
+  return file instanceof File
+    ? storeFile(session.organizationId, housed, { body: file, contentType: storedContentType(file) })
+    : copyFile(session.organizationId, housed, { fileId: file.fileId, fileSize: file.size })
+}
+
+function placeUpload(session: AuthorizedSession, input: PlaceUploadInput, stored: StoredFile): Promise<Placed> {
   return retryRacedUpload(async (): Promise<Placed> => {
-    const destination = await destinationFor(session, input)
+    const destination = await destinationFor(session, input, stored.contentHash)
     if (destination.kind !== 'new' && destination.kind !== 'replace') return destination
-    if (destination.kind === 'replace') await keepTitleBlockBeforeReplacing(session, destination.holder.id, file, input.olderRevision)
+    if (destination.kind === 'replace') await keepTitleBlockBeforeReplacing(session, destination.holder.id, input.file, input.olderRevision)
     const superseded = destination.kind === 'replace'
     const documentId = superseded ? destination.holder.id : crypto.randomUUID()
     const filename = superseded ? destination.holder.filename : destination.filename
-    const baseKey = uploadStorageKey(shelf, session.organizationId, documentId, filename, input.folderPath)
-    const storageKey = superseded
-      ? versionWriteKey(baseKey, await nextVersionNumber(documentId, session.organizationId), newVersionWriteId())
-      : baseKey
 
-    await s3Client.send(
-      new PutObjectCommand({
-        Bucket: storageBucket,
-        Key: storageKey,
-        Body: input.bytes,
-        ContentType: storedContentType(file) ?? 'application/octet-stream',
-      }),
-    )
-
-    await admitRow(session, input, { superseded, documentId, filename, storageKey })
-    return { kind: 'stored', documentId, filename, storageKey, replaced: superseded }
+    await writeRow(session, input, stored, { superseded, documentId, filename })
+    return { kind: 'stored', documentId, filename, replaced: superseded }
   })
 }
 
-async function admitRow(
+async function writeRow(
   session: AuthorizedSession,
   input: PlaceUploadInput,
-  placed: { superseded: boolean; documentId: string; filename: string; storageKey: string },
+  stored: StoredFile,
+  placed: { superseded: boolean; documentId: string; filename: string },
 ): Promise<void> {
-  const { file, storageBucket, contentHash, folderId } = input
-  const { documentId, storageKey } = placed
+  const bytes = {
+    fileId: stored.fileId,
+    fileSize: stored.fileSize,
+    contentType: storedContentType(input.file),
+    contentHash: stored.contentHash,
+    folderId: input.folderId ?? null,
+    createdBy: session.userId,
+    uploadBatchId: input.uploadBatchId,
+    metadata: input.metadata === null ? null : { ...input.metadata, ingestContentHash: stored.contentHash },
+  }
   if (placed.superseded) {
-    await admitReplacementOrDiscard(storageBucket, storageKey, session.organizationId, documentId, {
-      storageKey,
-      storageBucket,
-      fileSize: file.size,
-      contentType: storedContentType(file),
-      contentHash,
-      folderId: folderId ?? null,
-      createdBy: session.userId,
-      uploadBatchId: input.uploadBatchId,
-    })
+    await replaceDocumentFile(session.organizationId, placed.documentId, bytes)
     publishShelfChanged(session.organizationId, input.shelf)
     return
   }
-  await admitOrDiscard(storageBucket, storageKey, {
-    id: documentId,
+  await admitDocument({
+    id: placed.documentId,
     ...shelfOwner(input.shelf, session.organizationId),
-    folderId: folderId ?? null,
-    createdBy: session.userId,
+    ...bytes,
     filename: placed.filename,
-    storageKey,
-    storageBucket,
     collectionName: input.collectionName,
-    fileSize: file.size,
-    contentType: storedContentType(file),
-    contentHash,
     originPath: input.originPath,
-    uploadBatchId: input.uploadBatchId,
     status: 'uploaded',
   })
 }
@@ -315,6 +290,7 @@ async function prepareUpload(
   const nameGate = await admitUpload(session, {
     filename: file.name,
     size: file.size,
+    copiesStoredFile: !(file instanceof File),
     originPath: normalizeOriginPath(input.originPath),
     folderPath,
     projectId: shelf.kind === 'project' ? shelf.projectId : null,
@@ -324,22 +300,22 @@ async function prepareUpload(
   const filename = documentNameKey(file.name)
   const revision = await resolveRevisionOf(session, input.revisionOf, { shelf, collectionName, folderId, filename })
 
-  const storageBucket = await ensureTenantBucketChecked(bucketAdminS3Client, session.organizationId)
+  const filingChoice = filingChoiceRecord({
+    documentType: input.documentType,
+    revisionOfId: revision.revisionOf ? input.revisionOf : null,
+    mailThread: input.mailThread,
+    mailOrigin: input.mailThread ? null : input.mailOrigin,
+  })
 
-  const bytes = Buffer.from(await file.arrayBuffer())
   return {
     shelf,
     collectionName,
     filename,
     folderId,
-    folderPath,
     originPath,
     file,
-    bytes,
-    contentHash: contentDigest(bytes),
-    storageBucket,
+    metadata: filingChoice ? { [FILING_CHOICE_METADATA_KEY]: filingChoice } : null,
     uploadBatchId,
-    revisionOf: revision.revisionOf,
     revisionOfId: revision.revisionOf ? (input.revisionOf ?? null) : null,
     revisionOfIgnored: revision.ignored,
     onConflict: input.onConflict,
@@ -368,52 +344,44 @@ async function projectFolderGate(
   return { collectionName }
 }
 
+export interface UploadDocumentInput extends Omit<ShelfUploadInput, 'beforeDispatch'> {
+  projectId: string
+}
+
+export function uploadDocument(session: AuthorizedSession, input: UploadDocumentInput, request: Request): Promise<UploadDocumentResult> {
+  return uploadToShelf(session, projectShelf(input.projectId), input, request)
+}
+
 export async function uploadToShelf(
   session: AuthorizedSession,
   shelf: DocumentShelf,
   input: ShelfUploadInput,
   request?: Request,
 ): Promise<UploadDocumentResult> {
-  const { dispatchDocument } = await import('./document-dispatch')
   const upload = await prepareUpload(session, shelf, input)
-  const { file, collectionName, folderPath, storageBucket, contentHash } = upload
-
   const ignored = upload.revisionOfIgnored ? { revisionOfIgnored: upload.revisionOfIgnored } : {}
-  const placed = await placeUpload(session, upload)
+
+  const placed = (await skippedBeforeStoring(session, upload)) ?? (await storeAndPlace(session, shelf, upload))
   if (placed.kind !== 'stored') {
-    const left = { documentId: placed.documentId, jobId: null, status: 'uploaded' as const, filename: placed.filename }
+    const left = { documentId: placed.documentId, status: await answeredStatusOf(session, placed.documentId), filename: placed.filename }
     return placed.kind === 'unchanged'
       ? { ...left, unchanged: true, ...ignored }
       : { ...left, skipped: true, existingDocumentId: placed.documentId }
   }
-  const { documentId, storageKey, filename } = placed
+  const { documentId, filename, stored } = placed
 
-  await recordUploadedVersionOrDiscard(session, documentId, request, {
-    storageKey,
-    storageBucket,
-    contentType: storedContentType(file),
-    fileSize: file.size,
-    contentHash,
+  await recordUploadedVersionOrForget(session, documentId, request, {
+    fileId: stored.fileId,
+    contentType: storedContentType(upload.file),
+    fileSize: stored.fileSize,
+    contentHash: stored.contentHash,
     originConversationId: input.originConversationId ?? null,
   })
 
   await input.beforeDispatch?.(documentId)
-  const { jobId, status } = await dispatchDocument({
-    organizationId: session.organizationId,
-    projectId: shelf.kind === 'project' ? shelf.projectId : null,
-    documentId,
-    filename,
-    storageKey,
-    storageBucket,
-    collectionName,
-    folderPath,
-    priority: input.priority,
-    revisionOf: upload.revisionOf,
-    revisionOfId: upload.revisionOfId,
-    documentType: input.documentType,
-    mailThread: input.mailThread,
-    mailOrigin: input.mailOrigin,
-  })
+  await declareDocuments(session.organizationId, [documentId], { priority: input.priority === 'bulk' ? 'bulk' : 'normal' }).catch(
+    leftToTheSweep(documentId),
+  )
 
   announceDocumentUploaded(session.organizationId, session.userId, {
     source: input.priority === 'bulk' ? 'mail' : 'web',
@@ -427,8 +395,8 @@ export async function uploadToShelf(
   await uploadAuditEvent(session, shelf, request, {
     documentId,
     filename,
-    fileSize: file.size,
-    collectionName,
+    fileSize: stored.fileSize,
+    collectionName: upload.collectionName,
     folderId: upload.folderId,
     replaced: placed.replaced,
     revisionOf: upload.revisionOfId,
@@ -446,5 +414,20 @@ export async function uploadToShelf(
     request,
   )
 
-  return { documentId, jobId, status, filename, ...ignored }
+  return { documentId, status: await answeredStatusOf(session, documentId), filename, ...ignored }
+}
+
+type StoredAndPlaced = LeftAlone | (Extract<Placed, { kind: 'stored' }> & { stored: StoredFile })
+
+async function storeAndPlace(session: AuthorizedSession, shelf: DocumentShelf, upload: PlaceUploadInput): Promise<StoredAndPlaced> {
+  const stored = await storeSource(session, shelf, upload.file)
+  try {
+    const placed = await placeUpload(session, upload, stored)
+    if (placed.kind === 'stored') return { ...placed, stored }
+    await forgetFile(session.organizationId, stored.fileId)
+    return placed
+  } catch (error) {
+    await forgetFile(session.organizationId, stored.fileId)
+    throw error
+  }
 }

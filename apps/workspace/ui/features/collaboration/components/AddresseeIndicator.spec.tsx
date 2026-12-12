@@ -69,6 +69,14 @@ describe('AddresseeIndicator — teaching that @ exists', () => {
     expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
   })
 
+  test('is a quiet press like the row’s others, never the dotted underline a reference in the text wears', () => {
+    render(<AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={vi.fn()} />)
+    const offer = screen.getByTestId('composer-mention-offer')
+    expect(offer.tagName).toBe('BUTTON')
+    expect(offer).toHaveAccessibleName(/mention a colleague/i)
+    expect(offer.className).not.toMatch(/\bunderline\b|decoration-dotted/)
+  })
+
   test('steps aside while the thread waits on someone', () => {
     render(
       <AddresseeIndicator mentions={[]} awaitingHuman onMentionSomeone={vi.fn()} />,

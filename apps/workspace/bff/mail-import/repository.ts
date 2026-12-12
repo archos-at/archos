@@ -94,7 +94,7 @@ export type MailImportPatch = Partial<
   Pick<
     MailImport,
     | 'status'
-    | 'uploadId'
+    | 'partFileIds'
     | 'stagingDeletedAt'
     | 'rootFolderId'
     | 'totalItems'
@@ -121,6 +121,35 @@ export async function updateMailImport(
       .returning(),
   )
   return row ?? null
+}
+
+export interface RecordedPart {
+  recorded: boolean
+  replaced: string | null
+}
+
+export async function recordMailImportPart(
+  organizationId: string,
+  id: string,
+  partNumber: number,
+  fileId: string,
+): Promise<RecordedPart> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().execute<{ replaced: string | null }>(sql`
+      WITH held AS (
+        SELECT part_file_ids[${partNumber}::int] AS replaced
+          FROM mail_imports
+         WHERE id = ${id}::uuid AND status = 'uploading'
+           FOR UPDATE
+      )
+      UPDATE mail_imports
+         SET part_file_ids[${partNumber}::int] = ${fileId}::uuid, updated_at = now()
+        FROM held
+       WHERE mail_imports.id = ${id}::uuid
+      RETURNING held.replaced`),
+  )
+  const [row] = Array.from(rows)
+  return row ? { recorded: true, replaced: row.replaced } : { recorded: false, replaced: null }
 }
 
 export async function markInflight(

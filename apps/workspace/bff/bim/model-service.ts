@@ -1,10 +1,8 @@
 import 'server-only'
+import { fileOf } from '@/lib/documents/file-of'
 import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
-import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { s3Client, signingS3Client } from '@/lib/s3'
+import { files } from '@/lib/files/client'
 import { recordDocumentAccess } from '@/lib/download-log/service'
-import { resolveDocumentBucket } from '@/lib/storage/bucket'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { getHiddenFolderIds, isFolderVisibleTo } from '@/lib/authz/folder-access'
@@ -21,7 +19,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { buildComplianceBcf, type BcfExport } from './bcf'
-import { buildBimDerivedKeys } from './service'
+import { modelSourceFile } from './extraction-repository'
 import { attachConfirmations, BIM_RULES, canonicalBimRuleId } from './rules'
 import { ruleBasis } from './rule-basis'
 import { revisionSeriesKey } from './revision-series'
@@ -37,7 +35,7 @@ import {
 } from './repository'
 import { runBimQuery, type BimMainUse, type BimQuery, type BimQueryResult } from './query'
 
-const presignTtlSeconds = (): number => Number(process.env.SEAWEED_PRESIGNED_URL_TTL_SECONDS || 600)
+const MODEL_LINK_SECONDS = 600
 
 export function assertIfcModelsEnabled(session: AuthorizedSession): void {
   if (!isIfcModelsEnabled(session)) {
@@ -158,35 +156,16 @@ export interface BimModelSource {
   expiresInSeconds: number
 }
 
-async function hasObject(bucket: string, storageKey: string): Promise<string | null> {
-  const keys = buildBimDerivedKeys(storageKey)
-  if (!keys) return null
-  try {
-    await s3Client.send(new HeadObjectCommand({ Bucket: bucket, Key: keys.sourceKey }))
-    return keys.sourceKey
-  } catch {
-    return null
-  }
-}
-
 export async function getModelSource(
   session: AuthorizedSession,
   modelId: string
 ): Promise<BimModelSource> {
   const model = await getAccessibleModel(session, modelId)
   const document = await getAccessibleDocument(session, model.documentId, 'read')
-  if (!document.storageKey) throw new NotFoundError('Model file not available')
-
-  const expiresIn = presignTtlSeconds()
-  const bucket = resolveDocumentBucket(document.storageBucket)
-  const key = (await hasObject(bucket, document.storageKey)) ?? document.storageKey
-  const url = await getSignedUrl(
-    signingS3Client,
-    new GetObjectCommand({ Bucket: bucket, Key: key }),
-    { expiresIn }
-  )
+  const source = (await modelSourceFile(session.organizationId, model.id)) ?? fileOf(document)
+  const link = await files.link(session.organizationId, source, { name: document.filename, seconds: MODEL_LINK_SECONDS, inline: true })
   await recordDocumentAccess(session, document, 'model')
-  return { url, filename: document.filename, expiresInSeconds: expiresIn }
+  return { url: link.url, filename: document.filename, expiresInSeconds: MODEL_LINK_SECONDS }
 }
 
 async function revisionSiblingIds(

@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
 import { formatShortDay } from '@/lib/format'
@@ -31,6 +31,7 @@ export function MinutesPaper({ content, sheetImageUrl }: { content: MinutesConte
   const { locale } = useLocale()
   const day = (value: string) => formatShortDay(value, locale)
   const external = content.copy === 'external'
+  const [sheetLoads, setSheetLoads] = useState(true)
   const subtitle = [content.project, content.sheet, content.revisionNumber !== null ? t('minutes.paper.revision', { number: content.revisionNumber }) : null]
     .filter(Boolean)
     .join(' · ')
@@ -82,10 +83,10 @@ export function MinutesPaper({ content, sheetImageUrl }: { content: MinutesConte
         )}
       </p>
 
-      {content.contents.sheet && sheetImageUrl && (
+      {content.contents.sheet && sheetImageUrl && sheetLoads && (
         <figure className="relative border border-neutral-300" aria-label={t('minutes.paper.sheetLabel')}>
           {/* oxlint-disable-next-line nextjs/no-img-element -- a signed thumbnail URL the optimizer cannot fetch */}
-          <img src={sheetImageUrl} alt="" className="block h-auto w-full grayscale" />
+          <img src={sheetImageUrl} alt="" className="block h-auto w-full grayscale" onError={() => setSheetLoads(false)} />
           {pins.map((item) => (
             <Pin key={item.annotationId} number={item.number} byAgent={item.byAgent} x={item.pin.x} y={item.pin.y} />
           ))}

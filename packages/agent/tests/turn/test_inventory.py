@@ -18,6 +18,10 @@ from agent.turn.inventory import session_collection_name
 from agent.turn.inventory import wait_for_uploads
 
 
+def _nothing_findable(_names):
+    return {}
+
+
 def _scoped(names):
     return [ScopedCollection(name) for name in names]
 
@@ -242,7 +246,9 @@ class TestLoadInventory:
             order.append("in_flight")
             return {}
 
-        inventory = await load_inventory(self.SCOPE, fetch_one=fetch_one, read_in_flight=read_in_flight)
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=read_in_flight, read_findable=_nothing_findable
+        )
 
         assert [d.file_name for d in inventory.available_documents] == ["a.pdf"]
         assert inventory.in_flight_documents is None
@@ -253,7 +259,10 @@ class TestLoadInventory:
             return []
 
         inventory = await load_inventory(
-            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {"s_1": ["plan.pdf", "schnitt.pdf"]}
+            self.SCOPE,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {"s_1": ["plan.pdf", "schnitt.pdf"]},
+            read_findable=_nothing_findable,
         )
 
         assert inventory == Inventory(None, ["plan.pdf", "schnitt.pdf"], pending={"s_1": ["plan.pdf", "schnitt.pdf"]})
@@ -265,7 +274,10 @@ class TestLoadInventory:
 
         scope = [ScopedCollection("s_1", Shelf.SESSION), ScopedCollection("p_1", Shelf.PROJECT)]
         inventory = await load_inventory(
-            scope, fetch_one=fetch_one, read_in_flight=lambda _n: {"p_1": ["model.ifc"], "s_1": ["plan.pdf"]}
+            scope,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {"p_1": ["model.ifc"], "s_1": ["plan.pdf"]},
+            read_findable=_nothing_findable,
         )
 
         assert inventory.in_flight_documents == ["model.ifc", "plan.pdf"]
@@ -309,7 +321,12 @@ class TestTheWaitIsAnnouncedFirst:
             return [_Doc("plan.pdf")]
 
         inventory = await wait_for_uploads(
-            self.SCOPE, self.PENDING, fetch_one=fetch_one, read_in_flight=lambda _n: reads.pop(0), timeout_seconds=5.0
+            self.SCOPE,
+            self.PENDING,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: reads.pop(0),
+            read_findable=_nothing_findable,
+            timeout_seconds=5.0,
         )
 
         assert inventory == Inventory([_Doc("plan.pdf", collection="s_1", shelf="session")], None)
@@ -338,12 +355,65 @@ class TestTheWaitIsAnnouncedFirst:
         before = Inventory(None, ["model.ifc", "plan.pdf"], pending={"s_1": ["plan.pdf"]})
 
         after = await wait_for_uploads(
-            scope, before, fetch_one=fetch_one, read_in_flight=read_in_flight, timeout_seconds=5.0
+            scope,
+            before,
+            fetch_one=fetch_one,
+            read_in_flight=read_in_flight,
+            read_findable=_nothing_findable,
+            timeout_seconds=5.0,
         )
 
         assert polled == [["s_1"]]
         assert after.pending == {}
         assert after.in_flight_documents == ["model.ifc"], "the colleague's file is still being read and still said so"
+
+
+class TestAFindableUploadIsWaitedForNoLonger:
+    SCOPE = [ScopedCollection("s_1", Shelf.SESSION)]
+
+    async def test_the_wait_ends_when_the_upload_is_findable_and_names_it_as_still_read(self):
+        async def fetch_one(_collection):
+            return []
+
+        before = Inventory(None, ["plan.pdf"], pending={"s_1": ["plan.pdf"]})
+        after = await wait_for_uploads(
+            self.SCOPE,
+            before,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {},
+            read_findable=lambda _n: {"s_1": ["plan.pdf"]},
+            timeout_seconds=5.0,
+        )
+
+        assert after.in_flight_documents is None
+        assert after.still_reading == ["plan.pdf"], "its drawings are still being read, and the turn says so"
+
+    async def test_a_findable_upload_does_not_hold_the_turn(self):
+        async def fetch_one(_collection):
+            return []
+
+        inventory = await load_inventory(
+            self.SCOPE,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {},
+            read_findable=lambda _n: {"s_1": ["plan.pdf"]},
+        )
+
+        assert (inventory.pending, inventory.still_reading) == ({}, ["plan.pdf"])
+
+    async def test_a_failed_findable_read_costs_nothing(self):
+        async def fetch_one(_collection):
+            return [_Doc("a.pdf")]
+
+        def broken(_names):
+            raise RuntimeError("database down")
+
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=broken
+        )
+
+        assert [d.file_name for d in inventory.available_documents] == ["a.pdf"]
+        assert inventory.still_reading is None
 
 
 class TestTheFamiliesLeaveTheGather:
@@ -357,7 +427,9 @@ class TestTheFamiliesLeaveTheGather:
             return [_Doc("oib-rl_2_ausgabe_mai_2023.pdf"), _Doc("oib-rl_2.1_ausgabe_mai_2023.pdf")]
 
         set_norm_families(())
-        (inventory,) = await asyncio.gather(load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}))
+        (inventory,) = await asyncio.gather(
+            load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable)
+        )
 
         assert get_norm_families() == ()  # the var the read set did not survive the gather...
         assert [(f.key, f.members) for f in inventory.norm_families] == [("2", ("2", "2.1"))]  # ...the field did
@@ -373,7 +445,9 @@ class TestTheFamiliesLeaveTheGather:
             return [_Doc(f"plan_{i}.pdf") for i in range(10)]
 
         set_inventory_drops({})
-        (inventory,) = await asyncio.gather(load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}))
+        (inventory,) = await asyncio.gather(
+            load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable)
+        )
 
         assert get_inventory_drops() == {}  # the var the read set did not survive the gather...
         assert inventory.inventory_drops == {Shelf.SESSION: 7}  # ...the field did
@@ -388,7 +462,9 @@ class TestTheToolsSeeEveryRow:
         async def fetch_one(_collection):
             return [_Doc(f"plan_{index}.pdf") for index in range(5)]
 
-        inventory = await load_inventory(self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {})
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable
+        )
 
         assert len(inventory.available_documents) == 2
         assert sorted(d.file_name for d in inventory.all_documents) == [f"plan_{index}.pdf" for index in range(5)]

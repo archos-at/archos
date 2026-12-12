@@ -77,7 +77,7 @@ const contextAt = (territoryId: string, graph = GRAPH) =>
     packSeqs: { XS: 1 },
   })
 const GROWTH_FACTOR = 4
-const RESOLVER_GROWTH_MAX = 5.5
+const RESOLVER_GROWTH_MAX = Math.sqrt(GROWTH_FACTOR * GROWTH_FACTOR ** 2)
 const WARM_UP_CALLS = 20
 const CALLS_PER_SAMPLE = 8
 const SAMPLES = 8

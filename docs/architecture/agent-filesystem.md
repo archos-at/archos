@@ -74,9 +74,12 @@ Departures, each with its reason:
 7. **A restricted path resolves only once its collection may be named** (`may_name`): a
    search hit that returned it was admitted at its round's end, which is how a path "from a
    search hit" is told from a guess. Before that the answer is the miss's, word for word.
-8. **A stored `index.json` that names another document or version is not served**: the
-   read falls back to the chunk rebuild and logs the refusal, rather than refusing the
-   read, because the chunks are still the document's own text.
+8. **Page text is the file service's** (`GET /v1/files/{id}/pages`, whose answer counts the
+   file's pages, in windows of 200 and only over the pages asked for, `stored_pages.py`; a
+   read without `pages` that shows the opening page asks for the first 20 pages once): the page's text layer or the model's transcript of a scan, then
+   what a model said a drawing shows. The BFF says which file a document is. The chunk
+   rebuild is read only where no file is stored for the name (the base corpus); a file
+   service that does not answer is said as an outage, never served from the chunks.
 9. **`mount` has a sixth value, `estate`**, for a call over every estate mount (`grep`
    without a path); absent still means the drafts.
 10. **Deferred:** txt/md/csv are read from their chunks, not their original bytes (the
@@ -253,8 +256,8 @@ the turn's one.
 
 | Kind | Path | `read_file` returns | Address | Citable |
 |---|---|---|---|---|
-| PDF with a text layer | `<name>.pdf.md` | one grounding block per page, from `_text/pages.md` (ADR-0134), tables inline once, running headers and footers stripped | `pages`, `clause` | yes |
-| DOCX, PPTX | `<name>.docx.md` | as PDF, from the `_render.pdf` rendition's pages ([ADR-0071](../adr/0071-word-and-presentation-files-are-indexed-from-their-rendition.md)) | `pages` | yes |
+| PDF with a text layer | `<name>.pdf.md` | one grounding block per page, from the file service's page text, tables inline once, running headers and footers stripped | `pages`, `clause` | yes |
+| DOCX, PPTX | `<name>.docx.md` | as PDF, from the pages of the file's PDF form | `pages` | yes |
 | Scan | `<name>.pdf.md` | as PDF; the header says "transcribed by a vision model" | `pages` | yes |
 | Drawing page | `<name>.pdf.md` | the vision model's reading, `Content Type: drawing`, under a header line: a reading of the sheet, not its printed text; read off, not measured; `look` shows it | `pages` | yes, as today; a number quoted from it is `observed` only when it comes from `look` |
 | txt, md, csv | own name | the original bytes, real lines, one block per window (`page: None`) | `offset`, `limit` in lines | yes |
@@ -267,9 +270,10 @@ the turn's one.
 On a paginated document the description says "use `pages`", and a call that passes
 `offset`/`limit` there gets the pages they map to, with a note.
 
-Until a document's pages are stored, `read_file` rebuilds them from chunks (the
-existing `read_passage` path, de-overlapped, breadcrumbs stripped) and says so in the
-header: "rebuilt from the index; page breaks inside a passage are approximate".
+Where no file is stored for a document (the base corpus), `read_file` rebuilds its
+pages from chunks (the existing `read_passage` path, de-overlapped, breadcrumbs
+stripped) and says so in the header: "rebuilt from the index; page breaks inside a
+passage are approximate".
 
 ## 3. The tools
 
@@ -362,8 +366,8 @@ topic: knowledge_search finds it by meaning.`
    ([ADR-0116](../adr/0116-retrieval-scope-is-a-payload-filter-compiled-in-one-place.md)),
    proposes (document, page) pairs. This is `vector_store/retrieval.find_text`'s pre-filter
    today.
-2. **Verification.** The pattern runs on the stored page text (ADR-0134), read by a
-   range request through `index.json`. A breadcrumb is not in a page, so it cannot
+2. **Verification.** The pattern runs on the stored page text, read from the file
+   service. A breadcrumb is not in a page, so it cannot
    match, and a page is counted once, so the overlap cannot double a count. Before
    backfill, verification runs on chunk text with the overlap removed and the
    breadcrumb stripped (ADR-0133 slice 1).

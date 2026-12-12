@@ -93,9 +93,9 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
     return first(
       await inOrg(() =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${ORG}, ${ids.project}::uuid, 'project', ${filename}, ${`k/${STAMP}/${filename}`},
+          values (${ORG}, ${ids.project}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_guest_${STAMP}`}, ${OFFICE}, 'completed', 'clean') returning id`)
       )
     )
@@ -247,7 +247,7 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
 
     const who = await session.GET(asGuest('/api/guest/session'))
     expect(who.status).toBe(200)
-    expect(await who.json()).toMatchObject({ guest: { id: ids.guest, name: 'Lena Gruber' }, document: { id: ids.document } })
+    expect(await who.json()).toMatchObject({ guest: { id: ids.guest, name: 'Lena Gruber' }, document: { id: ids.document, picture: false } })
   })
 
   it('refuses a session cookie whose signature was changed', async () => {

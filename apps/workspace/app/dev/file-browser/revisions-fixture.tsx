@@ -33,7 +33,7 @@ function row(id: string, filename: string, extra: Partial<FileItem> = {}): FileI
     displayName: null,
     fileSize: 2_400_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-09-14T09:00:00Z',
     errorMessage: null,

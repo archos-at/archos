@@ -26,6 +26,7 @@ import {
   submitProductFeedbackSchema,
 } from '@/lib/product-feedback/types'
 import { similarPassagesRequestSchema } from '@/lib/similar-passages/types'
+import { answerAnnotationQuerySchema, answerAnnotationRequestSchema } from '@/lib/annotations/answer-annotation-wire'
 import type { AgentOperation } from '../operation'
 import { generatedRows } from '../ai-generated-meta'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -130,9 +131,11 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read the messages of a conversation',
     description:
-      'The newest messages of a conversation, oldest first within the page; earlier ones through `nextCursor`. Each has id, role, ' +
-      'content, author, time and mentions; an assistant’s content is plain Markdown, with its cards and project values resolved. `include` adds citations, steps or metadata. ' +
-      'Message ids feed conversation-message-changes. `withheldFrom`, when present, is the first message left out: from that turn on the chat rests on a source the person may not open, so it and everything after are withheld.',
+      'The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has' +
+      ' id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project' +
+      ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-message-changes. ' +
+      '`withheldFrom`, when present, is the first message left out; it and every later one are withheld, because ' +
+      'from that turn the chat rests on a source the person may not open.',
     method: 'GET',
     path: '/api/conversations/[id]/messages',
     params: conversationParams,
@@ -275,7 +278,7 @@ export const conversationsOperations = [
     summary: 'Read a Word, Excel or PowerPoint draft as a PDF',
     description:
       'The PDF of one Word, Excel, PowerPoint or PDF file in the conversation’s working directory, converted for reading, as an ' +
-      'attached resource (base64 `blob`) up to 5 MiB. 422 for any other type; 503 when no converter is configured.',
+      'attached resource (base64 `blob`) up to 5 MiB. 422 for any other type; 503 when no PDF can be made right now.',
     method: 'GET',
     path: '/api/conversations/[id]/draft/rendition',
     params: conversationParams,
@@ -307,6 +310,35 @@ export const conversationsOperations = [
     params: conversationParams,
     query: draftPreviewQuerySchema,
     load: () => import('@/app/api/conversations/[id]/draft/route'),
+  },
+  {
+    name: 'answer-annotation-draft',
+    domain: 'conversations',
+    summary: 'Draft an annotation from an answer',
+    description:
+      'What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: ' +
+      'the text (the answer’s point and its sources, naming only the document itself, building law and the web), the ' +
+      'first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet ' +
+      'once it is set there. Changes nothing; show it to the person to edit.',
+    method: 'GET',
+    path: '/api/conversations/[id]/messages/[messageId]/annotation',
+    params: messageParams,
+    query: answerAnnotationQuerySchema,
+    load: () => import('@/app/api/conversations/[id]/messages/[messageId]/annotation/route'),
+  },
+  {
+    name: 'answer-annotation-create',
+    domain: 'conversations',
+    summary: 'Set an answer as an annotation on a document',
+    description:
+      'Sets one answer once as an annotation on the document’s current version, visible to everyone who may open it, and ' +
+      'returns it with its number. Omitted body and place come from answer-annotation-draft. Refused: 422 no_place or ' +
+      'no_text, 409 already_set (with its id) or version_changed.',
+    method: 'POST',
+    path: '/api/conversations/[id]/messages/[messageId]/annotation',
+    params: messageParams,
+    body: answerAnnotationRequestSchema,
+    load: () => import('@/app/api/conversations/[id]/messages/[messageId]/annotation/route'),
   },
   {
     name: 'answer-feedback-list',
@@ -441,11 +473,11 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Find passages like one in the office’s documents',
     description:
-      'Given a passage (its document by id or legal-corpus file name, and its text), finds similar passages across every project ' +
-      'and document the person may read, grouped project, document, passage. Shows how the office handled it before. ' +
-      '`projectId` does not narrow the search: it names the project the person is working in, whose group comes first ' +
-      'as `current`; a stored project document names its own project and wins over it. `projectsSearched` counts the projects ' +
-      'besides that one.',
+      'Given a passage (its document by id or legal-corpus file name, and its text), finds similar passages in ' +
+      'every project and document the person may read, grouped by project and document: how the office handled it ' +
+      'before. `projectId` does not narrow the search; it names the project worked in, whose group comes first as ' +
+      '`current` (a stored project document’s own project wins). `projectsSearched` counts the projects besides ' +
+      'that one.',
     method: 'POST',
     path: '/api/passages/similar',
     body: similarPassagesRequestSchema,

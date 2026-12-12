@@ -10,7 +10,7 @@ vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:800
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 
 import { getAccessibleDocument } from './access'
-import { changedRevisionPages, compareRevisionPage, compareRevisionVisually } from './revision-compare-service'
+import { compareRevisionVisually } from './revision-compare-service'
 import { NO_VISIBLE_CHANGE } from './revision-compare-types'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession
@@ -80,7 +80,6 @@ describe('compareRevisionVisually', () => {
       older_id: 'doc-a',
       newer_id: 'doc-b',
       page: 2,
-      purpose: 'person',
     })
     expect(init.headers).toMatchObject({ 'x-organization-id': 'org-1', 'x-user-id': 'user-1' })
     expect(result).toEqual({
@@ -269,75 +268,5 @@ describe('compareRevisionVisually', () => {
 
       expect((await compareRevisionVisually(session, 'doc-b', 'doc-a', 1)).regions).toHaveLength(12)
     })
-  })
-})
-
-describe('compareRevisionPage (a notice, ADR-0130)', () => {
-  const TRACE = 'a'.repeat(32)
-
-  beforeEach(() => {
-    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
-    vi.stubGlobal('fetch', mockFetch)
-    mockFetch.mockReset()
-    vi.mocked(getAccessibleDocument).mockReset()
-    documentsById(NEWER, OLDER)
-  })
-
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
-  })
-
-  it('says it is a notice and keeps the trace of the call; the browser path never sees it', async () => {
-    mockFetch.mockResolvedValue(answer({ regions: [REGION], summary: ['s'], trace_id: TRACE }))
-
-    const result = await compareRevisionPage(session, 'doc-b', 'doc-a', 3, 'notice')
-
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toMatchObject({ page: 3, purpose: 'notice' })
-    expect(result.traceId).toBe(TRACE)
-    expect(await compareRevisionVisually(session, 'doc-b', 'doc-a', 3)).not.toHaveProperty('traceId')
-  })
-
-  it('reads a malformed trace id as none', async () => {
-    mockFetch.mockResolvedValue(answer({ regions: [], summary: [], trace_id: 'not-a-trace' }))
-
-    expect((await compareRevisionPage(session, 'doc-b', 'doc-a', 1, 'notice')).traceId).toBeNull()
-  })
-})
-
-describe('changedRevisionPages', () => {
-  beforeEach(() => {
-    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
-    vi.stubGlobal('fetch', mockFetch)
-    mockFetch.mockReset()
-    vi.mocked(getAccessibleDocument).mockReset()
-    documentsById(NEWER, OLDER)
-  })
-
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
-  })
-
-  it('asks the index under the same checks, and keeps only real page numbers', async () => {
-    mockFetch.mockResolvedValue(answer({ pages: [2, 0, 'x', 5.5, 7], newer_page_count: 9, comparable: true }))
-
-    const result = await changedRevisionPages(session, 'doc-b', 'doc-a')
-
-    expect(mockFetch.mock.calls[0][0]).toBe('http://backend:8000/v1/collections/proj_abc/revision-pages')
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
-      older: 'Grundriss_A.pdf',
-      newer: 'Grundriss_B.pdf',
-      older_id: 'doc-a',
-      newer_id: 'doc-b',
-    })
-    expect(result).toEqual({ pages: [2, 7], newerPageCount: 9, comparable: true })
-  })
-
-  it('refuses a restricted folder before the backend is asked', async () => {
-    documentsById(doc({ id: 'doc-b', collectionName: 'proj_abc_r0123456789ab' }), doc({ id: 'doc-a', collectionName: 'proj_abc_r0123456789ab' }))
-
-    await expect(changedRevisionPages(session, 'doc-b', 'doc-a')).rejects.toMatchObject({ status: 422 })
-    expect(mockFetch).not.toHaveBeenCalled()
   })
 })

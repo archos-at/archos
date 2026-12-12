@@ -58,7 +58,7 @@ describe('CitationDocumentDialog and a cited region', () => {
     expect(props.page).toBe(4)
     expect(props.regions).toEqual(regions)
     expect(props.highlight).toBeUndefined()
-    expect(props.highlightColor).toBe('var(--source-project)')
+    expect(props.highlightColor).toBe('var(--evidence-ink)')
   })
 
   test('a passage without a region keeps the text search', () => {

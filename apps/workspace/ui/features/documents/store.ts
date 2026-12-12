@@ -1,14 +1,10 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import type { DocumentsStore, DocumentsState, TrackedFile } from './types'
-import { DEFAULT_JOB_BANNER_STATE } from './types'
 
 const initialState: DocumentsState = {
   currentCollectionName: null,
-  collectionInfo: null,
   trackedFiles: [],
-  activeJobId: null,
-  isCreatingCollection: false,
   isUploading: false,
   isPolling: false,
   isLoadingFiles: false,
@@ -16,11 +12,7 @@ const initialState: DocumentsState = {
   recentlyDeletedIds: new Set<string>(),
   error: null,
   nameStopped: null,
-  shownBannersForJobs: {},
 }
-
-import { trackedStatusOfJobFile } from './utils'
-import { jobFileOfRow } from './lib/job-file-match'
 
 export const useDocumentsStore = create<DocumentsStore>()(
   devtools(
@@ -29,10 +21,6 @@ export const useDocumentsStore = create<DocumentsStore>()(
 
       setCurrentCollection: (name) => {
         set({ currentCollectionName: name }, false, 'setCurrentCollection')
-      },
-
-      setCollectionInfo: (info) => {
-        set({ collectionInfo: info }, false, 'setCollectionInfo')
       },
 
       addTrackedFile: (file) => {
@@ -147,14 +135,6 @@ export const useDocumentsStore = create<DocumentsStore>()(
         )
       },
 
-      setActiveJobId: (jobId) => {
-        set({ activeJobId: jobId }, false, 'setActiveJobId')
-      },
-
-      setCreatingCollection: (loading) => {
-        set({ isCreatingCollection: loading }, false, 'setCreatingCollection')
-      },
-
       setUploading: (loading) => {
         set({ isUploading: loading }, false, 'setUploading')
       },
@@ -177,36 +157,6 @@ export const useDocumentsStore = create<DocumentsStore>()(
 
       setNameStopped: (nameStopped) => {
         set({ nameStopped }, false, 'setNameStopped')
-      },
-
-      updateFilesFromJobStatus: (jobStatus) => {
-        set(
-          (state) => {
-            const updatedFiles = state.trackedFiles.map((file) => {
-              if (file.status === 'deleting' || file.status === 'canceled') return file
-
-              if (file.jobId && file.jobId !== jobStatus.job_id) return file
-              if (file.collectionName && file.collectionName !== jobStatus.collection_name) return file
-
-              const jobFile = jobFileOfRow(file, jobStatus.file_details)
-
-              if (!jobFile) return file
-
-              return {
-                ...file,
-                status: trackedStatusOfJobFile(jobFile),
-                progress: jobFile.progress_percent,
-                errorMessage: jobFile.error_message,
-                quarantine: jobFile.quarantine ?? null,
-                serverFileId: jobFile.file_id,
-              }
-            })
-
-            return { trackedFiles: updatedFiles }
-          },
-          false,
-          'updateFilesFromJobStatus'
-        )
       },
 
       setFilesFromServer: (collectionName, files) => {
@@ -260,13 +210,12 @@ export const useDocumentsStore = create<DocumentsStore>()(
                   id: file.file_id, // Use server ID as local ID
                   fileName: file.file_name,
                   fileSize: file.file_size || 0,
-                  status: trackedStatusOfJobFile(file),
+                  status: file.status,
                   progress: file.status === 'success' ? 100 : 0,
                   errorMessage: file.error_message,
                   quarantine: file.quarantine ?? null,
                   serverFileId: file.file_id,
                   collectionName, // Use parameter, not file.collection_name, for consistent filtering
-                  jobId: existingFile?.jobId,
                   uploadedAt: existingFile?.uploadedAt || file.uploaded_at,
                 }
               })
@@ -279,25 +228,6 @@ export const useDocumentsStore = create<DocumentsStore>()(
           },
           false,
           'setFilesFromServer'
-        )
-      },
-
-      markBannerShown: (jobId, type) => {
-        set(
-          (state) => {
-            const existing = state.shownBannersForJobs[jobId] || DEFAULT_JOB_BANNER_STATE
-            return {
-              shownBannersForJobs: {
-                ...state.shownBannersForJobs,
-                [jobId]: {
-                  ...existing,
-                  [type]: true,
-                },
-              },
-            }
-          },
-          false,
-          'markBannerShown'
         )
       },
     }),

@@ -164,3 +164,34 @@ class TestTheIndex:
         index = headings_index(sections)
 
         assert "index truncated" in index
+
+    def test_a_provision_without_a_heading_is_listed_by_its_opening_words(self):
+        text = (
+            "Präambel/Promulgationsklausel\n\nAuf Grund des § 118 wird verordnet:\n\n§ 1\n\nText\n\n§ 1.\n"
+            "Den Vorschriften wird entsprochen, wenn die Richtlinien des OIB eingehalten werden.\n\n"
+            "§ 2\n\nText\n\n§ 2.\nVon den Richtlinien kann abgewichen werden."
+        )
+
+        index = headings_index(split_sections(text))
+
+        assert index.splitlines() == [
+            '§ 1 begins: "Den Vorschriften wird entsprochen, wenn die Richtlinien des OIB eingehalten werden."',
+            '§ 2 begins: "Von den Richtlinien kann abgewichen werden."',
+        ]
+
+    def test_an_opening_is_cut_at_a_word_and_says_so(self):
+        long_sentence = " ".join(["Bauwerberin"] * 40)
+        index = headings_index(split_sections(f"Ein ganzer Satz.\n§ 1. {long_sentence}"))
+
+        opening = index.removeprefix('§ 1 begins: "').removesuffix('"')
+        assert opening.endswith(" …")
+        assert set(opening.removesuffix(" …").split()) == {"Bauwerberin"}
+        assert len(opening) <= 125
+
+    def test_an_opening_stops_before_the_next_provisions_heading(self):
+        text = "Ein ganzer Satz.\n§ 1. Der Inhalt.\nAbstellplätze\n§ 2. Mehr Inhalt."
+
+        sections = split_sections(text)
+
+        assert sections[0].opening == "Der Inhalt."
+        assert sections[1].heading == "Abstellplätze"

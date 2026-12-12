@@ -41,7 +41,7 @@ vi.mock('@/lib/documents/repository', async () => {
       makeDocument({
         id: documentId,
         projectId: documentId === 'doc-a' ? 'project-a' : 'project-b',
-        storageKey: 'k',
+        fileId: 'file-1',
       })
     ),
   }

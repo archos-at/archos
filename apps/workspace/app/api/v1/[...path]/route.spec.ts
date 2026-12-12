@@ -9,7 +9,6 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 vi.mock('@/lib/proxy/collection-authz', () => ({
   parseQueryContext: vi.fn(() => ({})),
-  resolveRequestContext: vi.fn(() => ({})),
   validateCollectionName: vi.fn().mockResolvedValue(null),
 }))
 
@@ -21,7 +20,7 @@ vi.mock('@/lib/proxy/proxy-request', () => ({
   buildProxyUrl: vi.fn(() => 'http://aiq-api:8000/v1/data_sources'),
 }))
 
-import { DELETE, GET, POST } from './route'
+import { GET } from './route'
 
 const originalRequireAuth = process.env.REQUIRE_AUTH
 
@@ -41,22 +40,11 @@ describe('/api/v1/[...path] proxy — control-plane path blocking', () => {
 
   it.each([
     ['GET', GET, ['admin', 'oib', 'sync']],
-    ['POST', POST, ['admin', 'oib', 'sync']],
-    ['DELETE', DELETE, ['admin', 'oib', 'sync']],
-    ['POST', POST, ['maintenance', 'purge-project-resources']],
-    ['POST', POST, ['maintenance', 'reconcile-summaries']],
-    ['POST', POST, ['maintenance', 'refresh-document-facts']],
-    ['POST', POST, ['chat', 'completions']],
-    ['POST', POST, ['chat', 'stream']],
-    ['POST', POST, ['chat']],
-    ['POST', POST, ['workflow']],
-    ['POST', POST, ['workflow', 'stream']],
-    ['POST', POST, ['jobs', 'async', 'submit']],
-    ['POST', POST, ['ingest']],
     ['GET', GET, ['collections']],
-    ['POST', POST, ['collections', 's_x', 'search']],
+    ['GET', GET, ['collections', 's_x']],
+    ['GET', GET, ['collections', 's_x', 'documents']],
+    ['GET', GET, ['documents', 'job-1', 'status']],
     ['GET', GET, ['collections', 's_x', 'documents', 'plan.pdf', 'visual-details']],
-    ['DELETE', DELETE, ['data_sources']],
   ])(
     '%s refuses %s with 404 and never forwards upstream',
     async (_method, handler, path) => {

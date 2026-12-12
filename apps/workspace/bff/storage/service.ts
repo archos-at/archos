@@ -1,17 +1,8 @@
 import 'server-only'
 import { getOrgSettings, updatePlatformOwnedOrgSettings } from '@/lib/organizations/service'
-import {
-  aggregateStorageUsage,
-  insertDocumentWithinQuota,
-  replaceDocumentWithinQuota,
-  sumStorageBytes,
-  type StorageUsageByScope,
-} from './repository'
+import { aggregateStorageUsage, sumStorageBytes, type StorageUsageByScope } from './repository'
 import { readKnownOrganizationUsage } from './known-organization'
 import { getEffectiveMaxUploadBytes } from './upload-limit'
-import type { NewDocument } from '@/lib/db/schema/documents'
-import { documentShelf } from '@/lib/documents/shelf'
-import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { InsufficientStorageError, UnprocessableError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { requirePlatformPermission } from '@/lib/authz/platform'
@@ -82,52 +73,6 @@ export async function assertWithinStorageQuota(
   throw new InsufficientStorageError(
     STORAGE_QUOTA_EXCEEDED_MESSAGE,
     { quotaBytes, usedBytes, requestedBytes: incomingBytes }
-  )
-}
-
-export async function admitDocumentWithinQuota(values: NewDocument): Promise<void> {
-  const quotaBytes = await getStorageQuotaBytes(values.organizationId)
-  const result = await insertDocumentWithinQuota(values, quotaBytes)
-  if (result.ok) {
-    publishShelfChanged(values.organizationId, documentShelf({ scope: values.scope, projectId: values.projectId ?? null, ownerUserId: values.ownerUserId ?? null }))
-    return
-  }
-
-  throw new InsufficientStorageError(
-    STORAGE_QUOTA_EXCEEDED_MESSAGE,
-    {
-      quotaBytes: quotaBytes ?? 0,
-      usedBytes: result.usedBytes,
-      requestedBytes: values.fileSize ?? 0,
-    }
-  )
-}
-
-export async function admitReplacementWithinQuota(
-  organizationId: string,
-  documentId: string,
-  next: {
-    storageKey: string
-    storageBucket: string | null
-    fileSize: number
-    contentType: string | null
-    contentHash: string | null
-    folderId: string | null
-    createdBy: string
-    uploadBatchId?: string | null
-  },
-): Promise<void> {
-  const quotaBytes = await getStorageQuotaBytes(organizationId)
-  const result = await replaceDocumentWithinQuota(organizationId, documentId, next, quotaBytes)
-  if (result.ok) return
-
-  throw new InsufficientStorageError(
-    STORAGE_QUOTA_EXCEEDED_MESSAGE,
-    {
-      quotaBytes: quotaBytes ?? 0,
-      usedBytes: result.usedBytes,
-      requestedBytes: next.fileSize,
-    }
   )
 }
 

@@ -13,7 +13,7 @@ Unified API plugin for the agent host: **Knowledge API** (collections, documents
 PROCESS_ROLE=api dotenv -f deploy/.env run nat serve --config configs/config_oib_openrouter.yml
 ```
 
-`PROCESS_ROLE` is required and has no default (ADR-0082): `api` serves the HTTP routes, `chat` the chat socket (run it on another port beside the `api` process when the UI is in use, as `scripts/start_e2e.sh` does). Ingestion is claimed by `PROCESS_ROLE=ingest-worker python apps/agent-host/entrypoint.py`; without one, set `INGEST_QUEUE=off` and `api` runs ingest jobs itself.
+`PROCESS_ROLE` is required and has no default (ADR-0082): `api` serves the HTTP routes, `chat` the chat socket (run it on another port beside the `api` process when the UI is in use, as `scripts/start_e2e.sh` does). Folder cards are built by `PROCESS_ROLE=folder-cards-worker python apps/agent-host/entrypoint.py`; files are read by the file service `apps/files`, not by this image.
 
 ### Production (PostgreSQL)
 
@@ -368,7 +368,7 @@ whole and runs them from `/app/apps/agent-host/`.
 | When you | You must | What fails you |
 |---|---|---|
 | Add a route | Put it in `src/agent_host/routes/` and register it in exactly one role's list in `plugin.py`: `api_routers` / `API_APP_REGISTRARS` for `api`, `CHAT_ROUTERS` for `chat` (ADR-0082). Almost every route is `api`'s; `chat` serves the socket and what KEDA reads from it | `tests/test_roles.py`: a router under `routes/` that no role mounts, or both do, fails it. Without the list, the route exists and nothing serves it |
-| Accept a URL this tier will fetch or upload to (a `file_ref`, a presigned archive URL) | Type the field `ObjectStoreUrl` (`agent_host/object_store_url.py`): its origin must be one of the object store's configured endpoints, or the request is a 422 before the handler runs. A URL that arrives another way (a row read back from the ingest queue) goes through `assert_fetchable_object_store_url` before any request | `tests/test_route_url_fields.py` fails a request model or route parameter named `url`, `*_url`, `*_ref`, `*_uri` or `*_href` typed as a plain `str`, unless `NOT_REQUESTED` there says why this tier never requests it. Skipping it is an SSRF hole. [`python-endpoints.md`](../../docs/api/python-endpoints.md#ingestion) |
+| Accept a URL this tier will fetch or upload to (a `file_ref`) | Type the field `ObjectStoreUrl` (`agent_host/object_store_url.py`): its origin must be one of the object store's configured endpoints, or the request is a 422 before the handler runs. A URL that arrives another way (a row read back from the ingest queue) goes through `assert_fetchable_object_store_url` before any request | `tests/test_route_url_fields.py` fails a request model or route parameter named `url`, `*_url`, `*_ref`, `*_uri` or `*_href` typed as a plain `str`, unless `NOT_REQUESTED` there says why this tier never requests it. Skipping it is an SSRF hole. [`python-endpoints.md`](../../docs/api/python-endpoints.md#ingestion) |
 | Accept a request | Authenticate through `auth/middleware.py`; the validator is resolved from the `agent_host.validators` entry point, not imported | The WorkOS validator is pluggable on purpose (ADR-0002). A direct import hard-wires identity into the API tier |
 | Add a job phase | Emit it through `jobs/phase_events.py` so the SSE stream and the event store agree. A research job's own steps (start, prepare, run, persist, finish) are functions in `jobs/agent_job.py`, `agent_job_setup.py` and `job_outcome.py`; a new step is a new function there, not a branch in `run_agent_job` | The UI's progress display and the stored history diverge, and only one of them is replayable |
 | Store job payloads | Go through `jobs/payload_crypto.py` | Job payloads carry tenant content into a shared store |
@@ -385,7 +385,7 @@ access belongs in the BFF, not here.
 **New background work joins as a Hatchet task** (ADR-0150, runbook
 [`docs/deployment/hatchet.md`](../../docs/deployment/hatchet.md)), never as an
 in-process pool alone or a claim table of our own. ADR-0150 describes how
-`research-run` and `ingest-document` behave (fairness per organization, priority,
+`research-run` behaves (fairness per organization, priority,
 retries, the on-failure task). What each task must keep:
 
 - Its input carries ids, the priority and the `payload_crypto` ciphertext, never
@@ -399,8 +399,8 @@ retries, the on-failure task). What each task must keep:
   `running` job silent past the ghost reaper's window), and a losing copy runs nothing.
 - A cancel with no INTERRUPTED recorded is the execution timeout, and ends as
   FAILURE (`agent_job._finish_cancelled`).
-- Only `jobs/ingest_worker.py` serves `ingest-document`; the `chat` and `api` roles
-  dispatch and never run a job.
+- Only `jobs/folder_cards_worker.py` serves the `folder-cards-*` workflows; the
+  `chat` and `api` roles trigger and never run one.
 
 The old `research_job_queue` and `ingest_job_queue` tables stay, unread, until a
 later migration drops them ([the cutover](../../docs/deployment/hatchet.md#cutover-from-the-claim-queues)).

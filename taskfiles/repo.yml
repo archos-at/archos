@@ -73,6 +73,14 @@ tasks:
     cmds:
       - '{{.RELNOTES}} publish --no-translate'
 
+  release:artifacts:present:
+    desc: Build the release-note artifacts only when a checkout lacks them (verify:fast runs it; the UI's types and specs read them)
+    status:
+      - test -f apps/workspace/bff/release-notes/release-notes.generated.json
+      - test -f apps/website/src/data/changelog.json
+    cmds:
+      - task: release:artifacts
+
   release:changelog:
     desc: Regenerate the public changelog (website) and the customer list (app) from the notes
     cmds:
