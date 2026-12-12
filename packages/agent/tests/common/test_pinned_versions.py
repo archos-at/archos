@@ -50,6 +50,6 @@ def test_a_pinned_version_with_no_stored_text_is_never_rebuilt_from_current_chun
 
     with pin_versions(_plan()):
         text = asyncio.run(
-            stored_pages.read_pages("p_x", "Raumliste.xlsx", resolve=nothing_stored, read_chunks=current_chunks, document_id=DOC)
+            stored_pages.read_pages("p_x", "Raumliste.xlsx", locate=nothing_stored, read_chunks=current_chunks, document_id=DOC)
         )
     assert text is None
