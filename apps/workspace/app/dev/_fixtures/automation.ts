@@ -14,6 +14,14 @@ const daysAgo = (days: number, hour = 10, minute = 0): string => {
   return at.toISOString()
 }
 
+const nextWeekday = (weekday: number, hour: number): string => {
+  const at = new Date(now)
+  at.setHours(hour, 0, 0, 0)
+  const ahead = (weekday - at.getDay() + 7) % 7
+  at.setDate(at.getDate() + (ahead === 0 && at <= now ? 7 : ahead))
+  return at.toISOString()
+}
+
 const doc = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
 interface FixtureVersion {
@@ -191,6 +199,7 @@ export function fixtureTasks(): TaskView[] {
       skillName: 'listen-abgleich',
       templateId: 'builtin:compare-files',
       scheduleCron: '0 7 * * 1',
+      nextRunAt: nextWeekday(1, 7),
       grounding: groundingView([10, 6, 7], []),
       pinnedAt: daysAgo(2),
       lastRunAt: daysAgo(1, 7),
@@ -202,6 +211,7 @@ export function fixtureTasks(): TaskView[] {
       prompt: 'Fasse die neuen Dateien, offenen Punkte und Fristen der Woche zusammen.',
       skillName: null,
       scheduleCron: '0 16 * * 5',
+      nextRunAt: nextWeekday(5, 16),
       grounding: null,
       pinnedAt: null,
       lastRunAt: daysAgo(3, 16),
@@ -478,7 +488,12 @@ export function installAutomationShim(): void {
       return json({ run }, 201)
     }
     if (method === 'PATCH') {
-      const next = { ...task, name: String(body.name ?? task.name), prompt: String(body.prompt ?? task.prompt) }
+      const next = {
+        ...task,
+        name: String(body.name ?? task.name),
+        prompt: String(body.prompt ?? task.prompt),
+        enabled: typeof body.enabled === 'boolean' ? body.enabled : task.enabled,
+      }
       tasks = tasks.map((row) => (row.id === task.id ? next : row))
       return json(next)
     }
